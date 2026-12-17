@@ -23,6 +23,8 @@ export function kindName(kind: LegalKind): string {
       return t('studio:legal.kind.terms', 'Terms');
     case 'withdrawal_info':
       return t('studio:legal.kind.withdrawal', 'Withdrawal information');
+    case 'accessibility':
+      return t('studio:legal.kind.accessibility', 'Accessibility statement');
   }
 }
 

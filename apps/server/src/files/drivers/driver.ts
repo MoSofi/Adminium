@@ -100,6 +100,25 @@ export interface FileDriver {
   /** put + head + open + remove of a 1 KiB probe. Never throws; reports. */
   probe(): Promise<ProbeResult>;
   usage?(): Promise<DriverUsage>;
+  /**
+   * A time-limited address a browser fetches the object from itself, with the
+   * type and disposition it is to be served as: only a driver whose store
+   * answers such addresses (S3). Absent: every byte goes through this server.
+   */
+  presignGet?(key: string, input: PresignInput): PresignedGet;
+}
+
+/** How long a presigned address lasts, and how the store is to serve the object. */
+export interface PresignInput {
+  expiresInSeconds: number;
+  contentType: string;
+  contentDisposition: string;
+}
+
+/** A presigned address, with the origin a page's `media-src` must name to play from it. */
+export interface PresignedGet {
+  url: string;
+  origin: string;
 }
 
 /**

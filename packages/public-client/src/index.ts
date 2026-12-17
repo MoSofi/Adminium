@@ -957,7 +957,28 @@ export interface PublicRefConfig {
 }
 
 /** The kinds of legal text an install keeps with Adminium. */
-export type PublicLegalKind = 'legal_notice' | 'privacy' | 'terms' | 'withdrawal_info';
+/** A signed link to a film, a recording or captions (`POST /public/media/...`). */
+export interface PublicMediaLink {
+  /** The full address a player plays. */
+  url: string;
+  /** Epoch ms after which it is refused: ask again before. */
+  expiresAt: number;
+  mime: string;
+  sizeBytes: number;
+  /** The film's length, when its own index says it. */
+  durationMs: number | null;
+}
+
+/** Where a person stopped in one media column of one row. */
+export interface PublicMediaPosition {
+  ref: string;
+  rowId: string;
+  column: string;
+  seconds: number;
+  durationSeconds?: number | null;
+}
+
+export type PublicLegalKind = 'legal_notice' | 'privacy' | 'terms' | 'withdrawal_info' | 'accessibility';
 
 /**
  * Where this key's install keeps its legal texts (`config().legal`): whose
@@ -1771,6 +1792,18 @@ export interface PublicClient {
    * first unless the client holds a session.
    */
   upload: (ref: string, column: string, file: Blob, name?: string, signal?: AbortSignal) => Promise<UploadedFile>;
+  /**
+   * A link a player plays a `media` column's film, recording or captions
+   * from (Adminium 0.4.0-rc.16): set `url` as the `<video>`, `<audio>` or
+   * `<track>` source. It needs no header, lasts the film's length and half an
+   * hour, and stops with the session; when the player is refused, ask again
+   * and set `currentTime` back to where it was.
+   */
+  mediaLink: (ref: string, id: string | number, column: string, signal?: AbortSignal) => Promise<PublicMediaLink>;
+  /** Keep where this session's person stopped, up to 20 places at once (a later save wins). */
+  saveMediaPositions: (positions: readonly PublicMediaPosition[], signal?: AbortSignal) => Promise<void>;
+  /** Where this session's person stopped, for up to 100 rows of one entry; none without a session. */
+  mediaPositions: (ref: string, ids: readonly (string | number)[], signal?: AbortSignal) => Promise<(PublicMediaPosition & { updatedAt: number })[]>;
   /**
    * The settings an add-on the app needs marks for a browser (payment
    * instructions), for a VERIFIED session; `PUBLIC_REF_NOT_FOUND` otherwise.
@@ -2663,6 +2696,27 @@ export function createPublicClient(
 
     async file(ref, id, column, signal) {
       return download(`/api/v1/public/files/${encodeURIComponent(ref)}/${encodeURIComponent(String(id))}/${encodeURIComponent(column)}`, signal);
+    },
+
+    async mediaLink(ref, id, column, signal) {
+      const init: RequestInit = { method: 'POST', ...(signal === undefined ? {} : { signal }) };
+      const out = await request<{ data: Omit<PublicMediaLink, 'url'> & { path: string } }>(
+        `/api/v1/public/media/${encodeURIComponent(ref)}/${encodeURIComponent(String(id))}/${encodeURIComponent(column)}`,
+        init,
+      );
+      const { path, ...rest } = out.data;
+      return { url: `${baseUrl}/api/v1${path}`, ...rest };
+    },
+
+    async saveMediaPositions(positions, signal) {
+      await request('/api/v1/public/media/positions', { method: 'PUT', body: JSON.stringify({ positions }), ...(signal === undefined ? {} : { signal }) });
+    },
+
+    async mediaPositions(ref, ids, signal) {
+      if (ids.length === 0) return [];
+      const query = new URLSearchParams({ ref, rowIds: ids.map(String).join(',') });
+      const out = await request<{ data: { positions: (PublicMediaPosition & { updatedAt: number })[] } }>(`/api/v1/public/media/positions?${query.toString()}`, signal === undefined ? {} : { signal });
+      return out.data.positions;
     },
 
     async upload(ref, column, file, name, signal) {

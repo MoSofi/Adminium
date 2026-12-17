@@ -190,11 +190,11 @@ export function signRequest(request: SigV4Request, credentials: SigV4Credentials
 /**
  * A time-limited GET URL that carries its own signature.
  *
- * WRITTEN, UNIT-TESTED, AND WITHOUT A CALLER IN v1 — deliberately. v1
- * proxies every byte through the server so the grant check, the audit row and
- * `nosniff` always apply; direct transfers are a phase-2 per-destination flag.
- * It lives here now because a presigner written later, against a signer that
- * has meanwhile grown assumptions from four callers, is a signer nobody trusts.
+ * One caller: a lesson's film played from the store itself, minutes at a time
+ * (`routes/public/media.ts`, through the S3 driver's `presignGet`), once the
+ * signed media link has been checked — its key, its session, its row and its
+ * file — on this server. Every other read still goes through the server, so
+ * the grant check, the audit row and `nosniff` apply.
  */
 export function presignGet(
   input: { url: string; region: string; service?: string; expiresInSeconds: number; now?: Date },

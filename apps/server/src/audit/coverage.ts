@@ -245,6 +245,7 @@ export const AUDIT_COVERAGE: Readonly<Record<string, AuditMark>> = {
   'PUT /api/v1/settings/security': audited('rbac'), // settings.security.update
   'PUT /api/v1/settings/telemetry': audited('rbac'), // settings.telemetry.update
   'PUT /api/v1/settings/maps': audited('rbac'), // settings.maps.update
+  'PUT /api/v1/settings/media': audited('rbac'), // settings.media.update
   'POST /api/v1/geo/places/match': auditExempt('The towns of up to 200 addresses, looked up in the shipped place list: read-only, a POST only for its body.'),
   'POST /api/v1/geo/route': auditExempt('The legs between stops the caller sends: nothing is stored, a POST only for its body.'),
   'POST /api/v1/branding/logo': audited('rbac'), // settings.branding.logo.update
@@ -329,6 +330,7 @@ export const AUDIT_COVERAGE: Readonly<Record<string, AuditMark>> = {
   'DELETE /api/v1/public-scopes/:id': audited('rbac'), // public-scope.delete
   'POST /api/v1/public-keys': audited('rbac'), // public-key.create
   'POST /api/v1/public-keys/:id/rotate': audited('rbac'), // public-key.rotate
+  'PUT /api/v1/public-keys/:id/classrooms': audited('rbac'), // public-key.classrooms
   'DELETE /api/v1/public-keys/:id': audited('rbac'), // public-key.revoke
 
   // ── Desktop-only doors. Registered only under

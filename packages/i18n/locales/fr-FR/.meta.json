@@ -40535,6 +40535,10 @@
     "status": "mt",
     "srcHash": "1690a39aafe7"
   },
+  "studio.legal.kind.accessibility": {
+    "status": "mt",
+    "srcHash": "a2f95bb940a6"
+  },
   "studio.legal.kind.legalNotice": {
     "status": "mt",
     "srcHash": "c0f11bb385d2"
@@ -40615,6 +40619,10 @@
     "status": "mt",
     "srcHash": "ee729437311d"
   },
+  "studio.legal.needs.accessibility": {
+    "status": "mt",
+    "srcHash": "c3a73dbe7aef"
+  },
   "studio.legal.needs.cardLabel": {
     "status": "mt",
     "srcHash": "ef4a33df0a99"
@@ -40634,6 +40642,10 @@
   "studio.legal.needs.line": {
     "status": "mt",
     "srcHash": "da7a284dfe38"
+  },
+  "studio.legal.needs.lineAccessibility": {
+    "status": "mt",
+    "srcHash": "fb1bb0c98ad0"
   },
   "studio.legal.needs.lineIdentity": {
     "status": "mt",
@@ -54755,6 +54767,18 @@
     "status": "mt",
     "srcHash": "80071cd75107"
   },
+  "studio.settingsHub.mediaCard.body": {
+    "status": "mt",
+    "srcHash": "882ff17e1889"
+  },
+  "studio.settingsHub.mediaCard.cta": {
+    "status": "mt",
+    "srcHash": "194b4f1e60fe"
+  },
+  "studio.settingsHub.mediaCard.heading": {
+    "status": "mt",
+    "srcHash": "64cbc233d24e"
+  },
   "studio.settingsHub.pagesCard.body": {
     "status": "mt",
     "srcHash": "c86309ff9216"
@@ -55050,6 +55074,34 @@
   "studio.settingsMaps.title": {
     "status": "mt",
     "srcHash": "80071cd75107"
+  },
+  "studio.settingsMedia.frames": {
+    "status": "mt",
+    "srcHash": "7a423a6a355a"
+  },
+  "studio.settingsMedia.intro": {
+    "status": "mt",
+    "srcHash": "5b1aba78aa35"
+  },
+  "studio.settingsMedia.loadFailed": {
+    "status": "mt",
+    "srcHash": "3a25898d1096"
+  },
+  "studio.settingsMedia.saveFailed": {
+    "status": "mt",
+    "srcHash": "3f1776c8613e"
+  },
+  "studio.settingsMedia.subtitle": {
+    "status": "mt",
+    "srcHash": "882ff17e1889"
+  },
+  "studio.settingsMedia.switch": {
+    "status": "mt",
+    "srcHash": "ea641d25bcce"
+  },
+  "studio.settingsMedia.title": {
+    "status": "mt",
+    "srcHash": "64cbc233d24e"
   },
   "studio.shipping.back": {
     "status": "mt",

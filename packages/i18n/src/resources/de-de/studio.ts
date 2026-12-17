@@ -3079,6 +3079,11 @@ export default {
       "body": "Ob Karten angezeigt werden, welche Server gefragt werden und was jeder von ihnen erfährt.",
       "cta": "Karten öffnen"
     },
+    "mediaCard": {
+      "heading": "Videoplayer",
+      "body": "Von welchen Videodiensten eine Kundenseite einen Film zeigen darf.",
+      "cta": "Videoplayer öffnen"
+    },
     "paymentsCard": {
       "heading": "Zahlungen",
       "body": "Lassen Sie Kunden bezahlen, was sie schulden: Zahlungslinks, eine Zahlungsseite, Stripe und PayPal und Zahlungswege von Hand.",
@@ -4806,6 +4811,15 @@ export default {
       "off": "Ist dies aus, sind Entfernungen gerade Linien, die auf diesem Server berechnet und mit „etwa“ gekennzeichnet werden. Nach außen wird nichts gefragt.",
       "whyEnvOff": "Die Betreiber dieses Servers haben den Routingserver ausgeschaltet (ADMINIUM_ROUTING_SERVER=off oder alle Aufrufe nach außen mit ADMINIUM_NETWORK_FEATURES=off), daher bewirkt dieser Schalter nichts."
     }
+  },
+  "settingsMedia": {
+    "title": "Videoplayer",
+    "subtitle": "Von welchen Videodiensten eine Kundenseite einen Film zeigen darf.",
+    "loadFailed": "Diese Einstellungen konnten nicht gelesen werden. Laden Sie die Seite neu.",
+    "intro": "Ein Film, den Sie hochladen, wird von diesem Server abgespielt, nur für die Personen, die ihn sehen dürfen, und braucht hier nichts. Ein Film bei einem Videodienst läuft im Player dieses Dienstes, eingebettet in die Seite: Schalten Sie jeden Dienst ein, den die Seiten einer App nutzen. Der Dienst sieht die Internetadresse der Besucher und was sie ansehen.",
+    "saveFailed": "Das konnte nicht gespeichert werden. Versuchen Sie es erneut.",
+    "frames": "Kundenseiten dürfen {hosts} einbetten.",
+    "switch": "Videos von {name} erlauben"
   },
   "payments": {
     "service": {
@@ -8542,7 +8556,8 @@ export default {
       "legalNotice": "Impressum",
       "privacy": "Datenschutz",
       "terms": "AGB",
-      "withdrawal": "Widerrufsbelehrung"
+      "withdrawal": "Widerrufsbelehrung",
+      "accessibility": "Erklärung zur Barrierefreiheit"
     },
     "cell": {
       "own": "Eigener Text, Version {number}",
@@ -8579,6 +8594,7 @@ export default {
       "terms": "Diese App hat keine AGB",
       "withdrawalEu": "Diese App verkauft an Verbraucher in der EU, hat aber keine Widerrufsbelehrung",
       "withdrawal": "Diese App hat keine Widerrufsbelehrung",
+      "accessibility": "Diese App hat keine Erklärung zur Barrierefreiheit",
       "identity": "Diese App nennt kein Unternehmen",
       "identityBody": "Ihr Impressum, ihre Zahlungsseite und ihre Belege nennen keinen Verkäufer, bis die Angaben zum Unternehmen ausgefüllt sind.",
       "paused": "Bestellungen gehen weiter ein. Nichts wird pausiert.",
@@ -8587,6 +8603,7 @@ export default {
       "linePrivacy": "keine Datenschutzerklärung",
       "lineTerms": "keine AGB",
       "lineWithdrawal": "keine Widerrufsbelehrung",
+      "lineAccessibility": "keine Erklärung zur Barrierefreiheit",
       "warningTitle": "Bei einigen Apps fehlen Rechtstexte",
       "line": "{name} ({address}): {missing}",
       "lineIdentity": "keine Angaben zum Unternehmen",

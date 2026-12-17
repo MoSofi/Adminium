@@ -331,3 +331,24 @@ describe("a guest's own account and their order's own link", () => {
     expect(heard).toEqual(['elsewhere']);
   });
 });
+
+describe('a film by its signed link', () => {
+  it('asks for a link and gives the full address a player plays', async () => {
+    const { c, calls } = client(() => json(200, { data: { path: '/public/media/abc.def', expiresAt: 9, mime: 'video/mp4', sizeBytes: 3, durationMs: 1000 } }));
+    const got = await c.mediaLink('lessons', 7, 'film');
+    expect(calls[0]!.url).toBe('https://studio.example.com/api/v1/public/media/lessons/7/film');
+    expect(calls[0]!.init?.method).toBe('POST');
+    expect(got).toEqual({ url: 'https://studio.example.com/api/v1/public/media/abc.def', expiresAt: 9, mime: 'video/mp4', sizeBytes: 3, durationMs: 1000 });
+  });
+
+  it('keeps and reads back where a person stopped', async () => {
+    const { c, calls } = client((url) => (url.includes('?') ? json(200, { data: { positions: [{ ref: 'lessons', rowId: '7', column: 'film', seconds: 42, durationSeconds: 90, updatedAt: 1 }] } }) : json(200, { data: { saved: 1 } })));
+    await c.saveMediaPositions([{ ref: 'lessons', rowId: '7', column: 'film', seconds: 42, durationSeconds: 90 }]);
+    expect(calls[0]!.init?.method).toBe('PUT');
+    expect(JSON.parse(calls[0]!.init!.body as string)).toEqual({ positions: [{ ref: 'lessons', rowId: '7', column: 'film', seconds: 42, durationSeconds: 90 }] });
+    const read = await c.mediaPositions('lessons', [7, 8]);
+    expect(calls[1]!.url).toBe('https://studio.example.com/api/v1/public/media/positions?ref=lessons&rowIds=7%2C8');
+    expect(read[0]!.seconds).toBe(42);
+    expect(await c.mediaPositions('lessons', [])).toEqual([]);
+  });
+});

@@ -13,7 +13,7 @@
 import { localeOf, type InEvery, type Locale } from './locales.js';
 
 /** The texts an install can need. */
-export const NEEDED_KINDS = ['legal_notice', 'privacy', 'terms', 'withdrawal_info'] as const;
+export const NEEDED_KINDS = ['legal_notice', 'privacy', 'terms', 'withdrawal_info', 'accessibility'] as const;
 export type NeededKind = (typeof NEEDED_KINDS)[number];
 
 /** What one line is about. */
@@ -35,6 +35,7 @@ export interface LegalNeedWords {
   privacy: string;
   terms: string;
   withdrawal_info: string;
+  accessibility: string;
   identity: string;
   import: string;
   where: string;
@@ -48,6 +49,7 @@ export const LEGAL_NEED_WORDS: InEvery<LegalNeedWords> = {
     privacy: "no privacy notice",
     terms: "no terms",
     withdrawal_info: "no withdrawal information",
+    accessibility: "no accessibility statement",
     identity: "no business identity",
     import: "earlier texts not copied yet",
     where: "Write them in Adminium: Studio › Legal texts.",
@@ -58,6 +60,7 @@ export const LEGAL_NEED_WORDS: InEvery<LegalNeedWords> = {
     privacy: "keine Datenschutzerklärung",
     terms: "keine AGB",
     withdrawal_info: "keine Widerrufsbelehrung",
+    accessibility: "keine Erklärung zur Barrierefreiheit",
     identity: "keine Angaben zum Unternehmen",
     import: "bisherige Texte noch nicht übernommen",
     where: "Schreiben Sie sie im Adminium unter Studio › Rechtstexte.",
@@ -68,6 +71,7 @@ export const LEGAL_NEED_WORDS: InEvery<LegalNeedWords> = {
     privacy: "pas de politique de confidentialité",
     terms: "pas de conditions générales",
     withdrawal_info: "pas d’informations sur la rétractation",
+    accessibility: "pas de déclaration d’accessibilité",
     identity: "pas d’informations sur l’entreprise",
     import: "textes précédents pas encore repris",
     where: "Rédigez-les dans Adminium : Studio › Textes juridiques.",
@@ -78,6 +82,7 @@ export const LEGAL_NEED_WORDS: InEvery<LegalNeedWords> = {
     privacy: "ingen privatlivspolitik",
     terms: "ingen handelsbetingelser",
     withdrawal_info: "ingen fortrydelsesoplysninger",
+    accessibility: "ingen tilgængelighedserklæring",
     identity: "ingen virksomhedsoplysninger",
     import: "tidligere tekster ikke overført endnu",
     where: "Skriv dem i Adminium: Studio › Juridiske tekster.",
@@ -88,6 +93,7 @@ export const LEGAL_NEED_WORDS: InEvery<LegalNeedWords> = {
     privacy: "žádné zásady ochrany osobních údajů",
     terms: "žádné obchodní podmínky",
     withdrawal_info: "žádné poučení o odstoupení od smlouvy",
+    accessibility: "žádné prohlášení o přístupnosti",
     identity: "žádné údaje o firmě",
     import: "dřívější texty zatím nepřevzaty",
     where: "Napište je v Adminiu: Studio › Právní texty.",
@@ -98,6 +104,7 @@ export const LEGAL_NEED_WORDS: InEvery<LegalNeedWords> = {
     privacy: "بلا إشعار خصوصية",
     terms: "بلا شروط",
     withdrawal_info: "بلا معلومات انسحاب",
+    accessibility: "بلا بيان إمكانية الوصول",
     identity: "بلا بيانات نشاط تجاري",
     import: "لم تُنسخ النصوص السابقة بعد",
     where: "اكتبها في Adminium: Studio › النصوص القانونية.",
@@ -108,6 +115,7 @@ export const LEGAL_NEED_WORDS: InEvery<LegalNeedWords> = {
     privacy: "没有隐私声明",
     terms: "没有条款",
     withdrawal_info: "没有撤回信息",
+    accessibility: "没有无障碍声明",
     identity: "没有商家信息",
     import: "之前的文本尚未复制",
     where: "请在 Adminium 中填写：Studio › 法律文本。",
@@ -118,6 +126,7 @@ export const LEGAL_NEED_WORDS: InEvery<LegalNeedWords> = {
     privacy: "沒有隱私權聲明",
     terms: "沒有條款",
     withdrawal_info: "沒有撤回資訊",
+    accessibility: "沒有無障礙聲明",
     identity: "沒有商家資訊",
     import: "先前的文字尚未複製",
     where: "請在 Adminium 中填寫：Studio › 法律文本。",

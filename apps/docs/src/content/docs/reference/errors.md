@@ -93,6 +93,8 @@ headers are exposed to cross-origin pages, so `headers.get()` reads them, and
 | `PUBLIC_TOO_LATE` | 409 | Too close to the time for this change online. | `at` when known |
 | `PUBLIC_PRICE_CHANGED` | 409 | The write came to another price than the one the guest was shown. Nothing was written. | `total`, `lines` |
 | `LEGAL_VERSION_MOVED` | 409 | The legal texts version an order sent is not one the install takes now: texts were published while the page was open. Nothing was written. Read the texts again, show them, and let the customer press again. | `latest` |
+| `PUBLIC_MEDIA_EXPIRED` | 410 | A film's signed link ran out, or its key was revoked: ask for a new link and play on from the second it reached. | |
+| `PUBLIC_MEDIA_SESSION_ENDED` | 401 | The session a film's link was made for has ended (signed out, or every session of the person was ended): sign in again, then ask for a new link. | |
 | `LEGAL_VERSION_FIXED` | 409 | A change that names another legal texts version than the one the row was placed under: by anybody but the customer, or (from 0.3.89) by the customer to an older version. | `column` |
 | `PUBLIC_LIMIT_REACHED` | 409 | As many as may be made online have been made. See [below](#limits-reached). | none |
 | `PUBLIC_CLAIM_NO_MATCH` | 403 | A lookup that matched no row. | none |

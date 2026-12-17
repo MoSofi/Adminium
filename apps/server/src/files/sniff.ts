@@ -57,6 +57,10 @@ export const SNIFF_TYPE_KEYS = [
   'stl',
   '3mf',
   'woff2',
+  // Audio in an MP4 box (a phone's voice memo, `M4A `), apart from `mp4` so a column taking a recording takes no film.
+  'm4a',
+  // A video's captions (WebVTT): text with a signature, its whole head strict UTF-8.
+  'vtt',
 ] as const;
 
 export type SniffTypeKey = (typeof SNIFF_TYPE_KEYS)[number];
@@ -91,6 +95,21 @@ interface Signature {
 const ascii = (s: string): number[] => [...s].map((c) => c.charCodeAt(0));
 
 /**
+ * The `ftyp` major brands a film is taken by. HEIC's (`heic`, `mif1`) and
+ * audio's (`M4A `, `M4B `) are told apart by their own rows; any other brand
+ * is no file this server knows.
+ */
+export const MP4_VIDEO_BRANDS = ['isom', 'iso2', 'iso4', 'iso5', 'iso6', 'mp41', 'mp42', 'avc1', 'M4V ', 'dash', 'MSNV'] as const;
+
+/** `WEBVTT` as a captions file starts, after an optional byte-order mark, then a space, a tab or a line end. */
+function looksLikeVtt(head: Buffer): boolean {
+  const start = head.length >= 3 && head[0] === 0xef && head[1] === 0xbb && head[2] === 0xbf ? 3 : 0;
+  if (head.toString('latin1', start, start + 6) !== 'WEBVTT') return false;
+  const next = head[start + 6];
+  return (next === undefined || next === 0x20 || next === 0x09 || next === 0x0a || next === 0x0d) && isUtf8Text(head.subarray(start));
+}
+
+/**
  * Ordered: the first match wins, so a more specific signature must precede a
  * more general one. The only pair where that matters today is HEIC/MP4 — both
  * are ISO base media containers whose discriminator is the `ftyp` brand at
@@ -107,9 +126,12 @@ const SIGNATURES: readonly Signature[] = [
   { key: 'wav', mime: 'audio/wav', ext: 'wav', at: [{ offset: 0, bytes: ascii('RIFF') }, { offset: 8, bytes: ascii('WAVE') }] },
   { key: 'heic', mime: 'image/heic', ext: 'heic', at: [{ offset: 4, bytes: ascii('ftyp') }, { offset: 8, bytes: ascii('heic') }] },
   { key: 'heic', mime: 'image/heif', ext: 'heif', at: [{ offset: 4, bytes: ascii('ftyp') }, { offset: 8, bytes: ascii('mif1') }] },
-  { key: 'mp4', mime: 'video/mp4', ext: 'mp4', at: [{ offset: 4, bytes: ascii('ftyp') }, { offset: 8, bytes: ascii('isom') }] },
-  { key: 'mp4', mime: 'video/mp4', ext: 'mp4', at: [{ offset: 4, bytes: ascii('ftyp') }, { offset: 8, bytes: ascii('mp42') }] },
+  // The MP4 brands encoders write in practice (ISO base media, MP4 v1/v2, AVC, iTunes video, DASH, Sony), each a film.
+  ...MP4_VIDEO_BRANDS.map((brand) => ({ key: 'mp4' as const, mime: 'video/mp4', ext: 'mp4', at: [{ offset: 4, bytes: ascii('ftyp') }, { offset: 8, bytes: ascii(brand) }] })),
   { key: 'mp4', mime: 'video/quicktime', ext: 'mov', at: [{ offset: 4, bytes: ascii('ftyp') }, { offset: 8, bytes: ascii('qt  ') }] },
+  // Audio alone in an MP4 box: iTunes audio (`M4A `), an audiobook (`M4B `).
+  { key: 'm4a', mime: 'audio/mp4', ext: 'm4a', at: [{ offset: 4, bytes: ascii('ftyp') }, { offset: 8, bytes: ascii('M4A ') }] },
+  { key: 'm4a', mime: 'audio/mp4', ext: 'm4a', at: [{ offset: 4, bytes: ascii('ftyp') }, { offset: 8, bytes: ascii('M4B ') }] },
   { key: 'mp3', mime: 'audio/mpeg', ext: 'mp3', at: [{ offset: 0, bytes: ascii('ID3') }] },
   // A frame-synced MP3 with no ID3 tag: 11 sync bits. 0xFB/0xF3/0xF2 are the
   // MPEG-1/2 Layer III variants that appear in practice.
@@ -135,6 +157,9 @@ export const MODEL_TYPES = {
   stl: { key: 'stl', mime: 'model/stl', ext: 'stl' },
   '3mf': { key: '3mf', mime: 'model/3mf', ext: '3mf' },
 } as const satisfies Readonly<Record<string, SniffedType>>;
+
+/** A captions file, told by its first line. */
+export const VTT_TYPE = { key: 'vtt', mime: 'text/vtt', ext: 'vtt' } as const satisfies SniffedType;
 
 /** Office documents are zips; only the head's entry names tell them apart. */
 const OFFICE_BY_ENTRY: readonly { entry: string; mime: string; ext: string }[] = [
@@ -243,6 +268,7 @@ export function sniff(head: Buffer, filename: string): SniffResult {
     return { ok: true, type: sniffZip(head) };
   }
   if (looksLikeSvg(head)) return { ok: true, type: { key: 'svg', mime: 'image/svg+xml', ext: 'svg' } };
+  if (looksLikeVtt(head)) return { ok: true, type: VTT_TYPE };
 
   const ext = extensionOf(filename);
   const text = TEXT_BY_EXTENSION[ext];
@@ -274,6 +300,7 @@ export function mimesForKeys(keys: readonly SniffTypeKey[]): string[] {
   for (const office of OFFICE_BY_ENTRY) if (keys.includes('office')) set.add(office.mime);
   for (const text of Object.values(TEXT_BY_EXTENSION)) if (keys.includes(text.key)) set.add(text.mime);
   if (keys.includes('svg')) set.add('image/svg+xml');
+  if (keys.includes('vtt')) set.add(VTT_TYPE.mime);
   if (keys.includes('zip')) set.add('application/zip');
   for (const model of Object.values(MODEL_TYPES)) if (keys.includes(model.key)) set.add(model.mime);
   return [...set].sort();

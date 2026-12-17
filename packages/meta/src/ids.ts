@@ -256,6 +256,8 @@ export const ID_PREFIXES = {
   mbe: 'adminium_membership_events',
   mst: 'adminium_membership_settings',
   trh: 'adminium_trial_history',
+  // wave 0217 — where a signed-in person stopped in a film.
+  mpo: 'adminium_media_positions',
 } as const;
 
 export type IdPrefix = keyof typeof ID_PREFIXES;

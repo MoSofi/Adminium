@@ -237,6 +237,8 @@ export interface KeyShareIdentity {
   staffSessionId?: string | undefined;
   /** The request's public session, once the gate has verified it. */
   sessionId?: string | undefined;
+  /** The seats of a classroom the key names at this address: an address's share is one a seat. */
+  seats?: number | null | undefined;
 }
 
 /** A place held on the whole key: handed back when the request was refused. */
@@ -270,6 +272,16 @@ export const PUBLIC_FAILED_RESOLUTION = { max: 30, windowMs: 60_000 } as const;
  * /64, as every public counter does.
  */
 export const PUBLIC_PICTURES = { max: 1200, windowMs: 60_000 } as const;
+
+/**
+ * A film's pieces asked by a signed media link (`routes/public/media.ts`),
+ * per address — before any key is read, and in place of the flood guard: a
+ * player asks for a film piece by piece, a few times a second while it
+ * fills its buffer. A classroom's address counts {@link MEDIA_SEAT_BUDGET} a seat.
+ */
+export const PUBLIC_MEDIA = { max: 1200, windowMs: 60_000 } as const;
+/** What one seat of a classroom adds to its address's media count, a minute. */
+export const MEDIA_SEAT_BUDGET = 120;
 
 /**
  * Codes a guest types (a discount, a presale code): each MISS is a guess at a
@@ -354,8 +366,11 @@ export const HARD_CAP = 100_000;
 const WHOLE_KEY_COUNTER = /^(?:guess\|)?pubkey:[^:|]+(?::[A-Za-z]+)?$/;
 
 export interface PublicRateLimiter {
-  /** Before resolution. Takes the address and nothing the caller chose. */
-  hitUnverified: (ip: string) => RateDecision;
+  /**
+   * Before resolution. Takes the address and nothing the caller chose; `seats`, the largest classroom a live key names
+   * at that address (`classrooms.ts`), raises the ceiling by a seat's budget each.
+   */
+  hitUnverified: (ip: string, seats?: number | null) => RateDecision;
   /** After resolution, on the ladder in the header. */
   hit: (limit: PublicLimit, identity: RateIdentity) => RateDecision;
   /** An endpoint's own `rate`, instead of the class bucket. `cost` defaults to 1. */
@@ -386,6 +401,8 @@ export interface PublicRateLimiter {
   knownCodes: (keyId: string, ip: string, codes: readonly string[]) => void;
   /** A picture asked for, per address, before any key is resolved. */
   hitPicture: (ip: string) => RateDecision;
+  /** A film's piece asked by a signed media link, per address, before any key is read; a classroom's address by its seats. */
+  hitMedia: (ip: string, seats?: number | null) => RateDecision;
   /** Test seam only. */
   reset: () => void;
 }
@@ -401,6 +418,11 @@ export interface RateIdentity {
   sessionId?: string | undefined;
   /** A staff-bound key's staff sign-in: the device every waiting patient shares. */
   staffSessionId?: string | undefined;
+  /**
+   * The seats of a classroom the RESOLVED key names at this address (`classrooms.ts`): its per-address count is
+   * multiplied by them, a claim's never.
+   */
+  seats?: number | null | undefined;
 }
 
 export interface EndpointRateIdentity extends RateIdentity {
@@ -488,6 +510,29 @@ export function rateKeyFor(limit: PublicLimit, id: RateIdentity): string {
   if (id.sessionId !== undefined && bySession) return `${limit}|pubs:${id.sessionId}`;
   if (id.staffSessionId !== undefined) return `${limit}|staff:${id.keyId}:${id.staffSessionId}`;
   return `${limit}|pub:${id.keyId}:ip:${rateAddress(id.ip)}`;
+}
+
+/**
+ * What one seat adds to the flood guard and the core backstop of its address,
+ * a minute: about one signed-in student's classes (reads, writes, links)
+ * with room for a page load's burst.
+ */
+export const CLASSROOM_SEAT_BUDGET = 150;
+
+/** The flood guard's (and the core backstop's) ceiling for an address with this many seats: never below `base`. */
+export function classroomFloodMax(base: number, seats: number | null): number {
+  return seats === null ? base : Math.max(base, seats * CLASSROOM_SEAT_BUDGET);
+}
+
+/** The rungs a classroom never widens: a claim is a guess at a person, however many students sit behind the address. */
+const ONE_ADDRESS_ALWAYS: ReadonlySet<PublicLimit> = new Set(['public-claim', 'public-staff-claim']);
+
+/** The seats a count is multiplied by: a classroom's, on a count kept by the key and the address alone; else null. */
+function classroomSeatsOf(limit: PublicLimit, identity: RateIdentity): number | null {
+  const seats = identity.seats;
+  if (seats === undefined || seats === null || seats <= 1 || ONE_ADDRESS_ALWAYS.has(limit)) return null;
+  // Only the `pub:<key>:ip:<addr>` rung: a session or a staff sign-in counts on its own already.
+  return rateKeyFor(limit, identity).includes(':ip:') ? seats : null;
 }
 
 /**
@@ -584,14 +629,20 @@ export function createPublicRateLimiter(now: () => number = Date.now, scale = 1)
   };
 
   return {
-    hitUnverified(ip) {
-      return count(floodKeyFor(ip), PUBLIC_FLOOD_GUARD);
+    hitUnverified(ip, seats) {
+      return count(floodKeyFor(ip), { max: classroomFloodMax(PUBLIC_FLOOD_GUARD.max, seats ?? null), windowMs: PUBLIC_FLOOD_GUARD.windowMs });
     },
     hit(limit, identity) {
-      return count(rateKeyFor(limit, identity), PUBLIC_LIMITS[limit]);
+      const spec = PUBLIC_LIMITS[limit];
+      const seats = classroomSeatsOf(limit, identity);
+      return count(rateKeyFor(limit, identity), seats === null ? spec : { max: spec.max * seats, windowMs: spec.windowMs });
     },
     hitEndpoint(identity, rate, cost = 1) {
-      return decide(endpointWindows, endpointRateKeyFor(identity), rate, cost, true);
+      const key = endpointRateKeyFor(identity);
+      // A classroom's address: an endpoint's own rate a seat, on the address rung only (a session counts on its own).
+      const seats = identity.seats;
+      const counted = seats !== undefined && seats !== null && seats > 1 && key.includes(':ip:') ? { max: rate.max * seats, windowMs: rate.windowMs } : rate;
+      return decide(endpointWindows, key, counted, cost, true);
     },
     hitKey(keyId, side, cost = 1) {
       return decide(windows, keyRateKeyFor(keyId, side), PUBLIC_KEY_LIMITS[side], cost, true);
@@ -599,8 +650,12 @@ export function createPublicRateLimiter(now: () => number = Date.now, scale = 1)
     holdKey(keyId, side, visitor, max) {
       // An app's own peak raises the key's budget, and each visitor's twelfth of it with it.
       const spec = max === undefined ? PUBLIC_KEY_LIMITS[side] : { max, windowMs: PUBLIC_KEY_LIMITS[side].windowMs };
+      const share = max === undefined ? PUBLIC_KEY_SHARES[side] : max / KEY_SHARE_VISITORS;
+      // A classroom's address holds a share a seat, never more than the whole key (a signed-in student holds their own).
+      const byAddress = visitor.staffSessionId === undefined && visitor.sessionId === undefined;
+      const seats = byAddress && visitor.seats !== undefined && visitor.seats !== null && visitor.seats > 1 ? visitor.seats : 1;
       const counters: [string, { max: number; windowMs: number }][] = [
-        [keyShareKeyFor(keyId, side, visitor), { max: max === undefined ? PUBLIC_KEY_SHARES[side] : max / KEY_SHARE_VISITORS, windowMs: spec.windowMs }],
+        [keyShareKeyFor(keyId, side, visitor), { max: Math.min(share * seats, spec.max), windowMs: spec.windowMs }],
         [keyRateKeyFor(keyId, side), spec],
       ];
       // Both judged before either is added to: a visitor over their share never counts as the key's.
@@ -687,6 +742,10 @@ export function createPublicRateLimiter(now: () => number = Date.now, scale = 1)
     },
     hitPicture(ip) {
       return count(`picture|ip:${rateAddress(ip)}`, PUBLIC_PICTURES);
+    },
+    hitMedia(ip, seats) {
+      const max = seats === undefined || seats === null ? PUBLIC_MEDIA.max : Math.max(PUBLIC_MEDIA.max, seats * MEDIA_SEAT_BUDGET);
+      return count(`media|ip:${rateAddress(ip)}`, { max, windowMs: PUBLIC_MEDIA.windowMs });
     },
     reset() {
       windows.clear();

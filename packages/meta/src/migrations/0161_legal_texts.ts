@@ -57,7 +57,7 @@ import { createIndexUnlessMade } from './probe.js';
 
 /** A scope: `'server'` or an install's id. */
 export const LEGAL_SCOPE_WIDTH = 64;
-/** A kind of legal text: `legal_notice`, `privacy`, `terms`, `withdrawal_info`. */
+/** A kind of legal text: `legal_notice`, `privacy`, `terms`, `withdrawal_info` (and since rc.16 `accessibility`). */
 export const LEGAL_KIND_WIDTH = 32;
 /** An app's key. */
 export const LEGAL_APP_KEY_WIDTH = 80;

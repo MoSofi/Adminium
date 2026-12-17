@@ -15,7 +15,8 @@
  * see apps/server/scripts/demo-v01.mjs.
  */
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
-import { settingsRepo, type MetaDb, type SettingValue } from '@adminium/meta';
+import { MEDIA_PLAYER_KEYS, settingsRepo, type MetaDb, type SettingValue } from '@adminium/meta';
+import { MEDIA_PLAYER_ORIGINS } from '../../public-api/media-players.js';
 
 import { audited } from '../../audit/coverage.js';
 import { BRANDING_UPDATED, readBranding } from '../../branding/service.js';
@@ -46,6 +47,8 @@ import {
   settingsEmailReply,
   settingsEmailWaitingReply,
   settingsMapsPutBody,
+  settingsMediaPutBody,
+  settingsMediaReply,
   settingsMapsReply,
   settingsSecurityPutBody,
   settingsSecurityReply,
@@ -587,6 +590,48 @@ export function settingsRoutes(deps: SettingsRoutesDeps): FastifyPluginAsyncZod 
         });
 
         return { data: after };
+      },
+    );
+
+    // --- video players (plan 92, LA3) ---------------------------------------
+    // The players a customer page may embed: the owner's yes for each, from Adminium's fixed list. Read by the
+    // customer pages' policy within half a minute (`public-api/media-players.ts`).
+    const mediaReply = async () => ({
+      data: {
+        players: [...new Set(await settings.get('media.players'))],
+        known: MEDIA_PLAYER_KEYS.map((key) => ({ key, origins: [...MEDIA_PLAYER_ORIGINS[key]] })),
+      },
+    });
+
+    app.get(
+      '/settings/media',
+      {
+        preHandler: app.rbac.require(PERMISSIONS.settingsManage),
+        schema: { response: { 200: settingsMediaReply } },
+      },
+      async () => mediaReply(),
+    );
+
+    app.put(
+      '/settings/media',
+      {
+        preHandler: app.rbac.require(PERMISSIONS.settingsManage),
+        schema: { body: settingsMediaPutBody, response: { 200: settingsMediaReply } },
+      },
+      async (request) => {
+        const before = (await mediaReply()).data.players;
+        const players = [...new Set(request.body.players)];
+        const actingUserId =
+          request.apiKeyPrincipal === null
+            ? ((request as unknown as { user?: { id?: string } }).user?.id ?? null)
+            : null;
+        await settings.set('media.players', players, { updatedBy: actingUserId, at: app.rbac.now() });
+        await app.rbac.audit(request, {
+          category: 'settings',
+          action: 'settings.media.update',
+          changes: { before: { players: before }, after: { players } },
+        });
+        return mediaReply();
       },
     );
 

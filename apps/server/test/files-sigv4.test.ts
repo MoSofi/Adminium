@@ -186,7 +186,7 @@ describe('SigV4 vectors — the four traps', () => {
   });
 });
 
-describe('presignGet (written for O4, no caller in v1)', () => {
+describe('presignGet (a signed media link’s S3 redirect, `routes/public/media.ts`)', () => {
   const url = presignGet(
     { url: 'https://examplebucket.s3.amazonaws.com/test.txt', region: 'us-east-1', expiresInSeconds: 86400, now: AT },
     CREDENTIALS,

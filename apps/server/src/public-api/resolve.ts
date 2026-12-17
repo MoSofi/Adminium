@@ -21,6 +21,7 @@
  */
 
 import { CUSTOMER_KEY_PURPOSE, keyEnabledBy, keyStaffBinding, type KeyEnabledBy, type KeyStaffBinding } from '@adminium/meta';
+import { readClassrooms, seatsByAddress } from './classrooms.js';
 import { compileScope, type InheritedTenantConfig, ScopeCompileError, type CompiledScope, type TableColumnLookup } from './scope.js';
 import {
   hashPublishableKey,
@@ -54,6 +55,11 @@ export interface ResolvedKey {
   enabledBy: KeyEnabledBy | null;
   /** The key's own reads and writes a minute at its app's peak; null for Adminium's own budget. */
   peak: { reads: number; writes: number } | null;
+  /**
+   * The addresses a class sits behind, each with its seats (`classrooms.ts`): that key's per-address counts are
+   * multiplied by them there. Absent or empty: none.
+   */
+  classrooms?: ReadonlyMap<string, number> | undefined;
 }
 
 export interface PublicKeyRow {
@@ -78,6 +84,8 @@ export interface PublicKeyRow {
   /** Absent on rows written before a key could have its own peak (wave 0048). */
   peakReads?: number | null;
   peakWrites?: number | null;
+  /** Absent on rows written before a key could name classrooms (wave 0216). */
+  classrooms?: string | null;
 }
 
 export interface PublicScopeRow {
@@ -98,6 +106,8 @@ export type ResolveFailure =
 
 export interface ResolverDeps {
   findKeysByPrefix: (prefix: string) => Promise<PublicKeyRow[]>;
+  /** One key by its id: what a signed media link names (`resolveId`). Absent: `resolveId` answers null. */
+  findKeyById?: (id: string) => Promise<PublicKeyRow | null>;
   findScopeById: (id: string) => Promise<PublicScopeRow | null>;
   /** Column existence per physical table, from the connection's snapshot. */
   columnsOf?: (connectionId: string) => Promise<TableColumnLookup | undefined>;
@@ -115,6 +125,12 @@ export interface ResolverDeps {
 
 export interface PublicKeyResolver {
   resolve: (token: string) => Promise<ResolvedKey | null>;
+  /**
+   * A key by its id, for a request that carries no key but a link the server
+   * signed naming it (`routes/public/media.ts`): live, its scope compiled, as
+   * `resolve` would answer for its token. Cached apart, emptied by `invalidate`.
+   */
+  resolveId?: (keyId: string) => Promise<ResolvedKey | null>;
   /** Called when a key or scope is written, so an edit takes effect at once. */
   invalidate: (keyId?: string) => void;
 }
@@ -190,7 +206,11 @@ export function createPublicKeyResolver(deps: ResolverDeps): PublicKeyResolver {
     // A kind this server does not know answers nothing: never read as the nearest one it does.
     const kind = storedKeyKind(matched.kind);
     if (kind === null || keyKindOf(token) !== kind) return fail('hash-mismatch', { prefix });
+    return compile(matched, kind, at, started, tokenHash);
+  };
 
+  /** A live key's row, its scope compiled: cached under `cacheKey` while no invalidation happened since `started`. */
+  const compile = async (matched: PublicKeyRow, kind: NonNullable<ReturnType<typeof storedKeyKind>>, at: number, started: number, cacheKey: string): Promise<ResolvedKey | null> => {
     const scopeRow = await deps.findScopeById(matched.scopeId);
     if (scopeRow === null) return fail('scope-missing', { keyId: matched.id, scopeId: matched.scopeId });
 
@@ -259,14 +279,26 @@ export function createPublicKeyResolver(deps: ResolverDeps): PublicKeyResolver {
         typeof matched.peakReads === 'number' && typeof matched.peakWrites === 'number' && matched.peakReads > 0 && matched.peakWrites > 0
           ? { reads: Number(matched.peakReads), writes: Number(matched.peakWrites) }
           : null,
+      // A line that does not read is no classroom: a malformed column never widens a count.
+      classrooms: seatsByAddress(readClassrooms(matched.classrooms)),
     };
     if (started === generation) {
       // Never cached past the key's own expiry: a key must stop at
       // `expires_at`, not up to a TTL later.
       const expiresAt = Math.min(at + ttl, matched.expiresAt ?? Number.POSITIVE_INFINITY);
-      cache.set(tokenHash, { value: resolved, expiresAt });
+      cache.set(cacheKey, { value: resolved, expiresAt });
     }
     return resolved;
+  };
+
+  const lookupId = async (keyId: string, at: number): Promise<ResolvedKey | null> => {
+    const started = generation;
+    const matched = (await deps.findKeyById?.(keyId)) ?? null;
+    if (matched === null) return fail('no-prefix-match', { keyId });
+    if (!keyIsLive(matched, at)) return fail('not-live', { keyId: matched.id });
+    const kind = storedKeyKind(matched.kind);
+    if (kind === null) return fail('hash-mismatch', { keyId });
+    return compile(matched, kind, at, started, `id:${keyId}`);
   };
 
   return {
@@ -284,6 +316,20 @@ export function createPublicKeyResolver(deps: ResolverDeps): PublicKeyResolver {
         if (inFlight.get(tokenHash) === fill) inFlight.delete(tokenHash);
       });
       inFlight.set(tokenHash, fill);
+      return fill;
+    },
+
+    async resolveId(keyId) {
+      const at = now();
+      const cacheKey = `id:${keyId}`;
+      const cached = cache.get(cacheKey);
+      if (cached !== undefined && cached.expiresAt > at) return cached.value;
+      const pending = inFlight.get(cacheKey);
+      if (pending !== undefined) return pending;
+      const fill = lookupId(keyId, at).finally(() => {
+        if (inFlight.get(cacheKey) === fill) inFlight.delete(cacheKey);
+      });
+      inFlight.set(cacheKey, fill);
       return fill;
     },
 

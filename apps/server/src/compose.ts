@@ -45,6 +45,7 @@ import {
   automationRunsRepo,
   DAY_MS,
   destinationsRepo,
+  type S3DestinationConfig,
   exportsRepo,
   formMarksRepo,
   HOUR_MS,
@@ -333,6 +334,7 @@ import { storageRootPolicyFor } from './files/root-guard.js';
 import { createNamedUploads } from './files/named-uploads.js';
 import { createFileReconciler } from './files/reconcile.js';
 import { FILES_DIR } from './files/drivers/local.js';
+import { s3BucketUrl } from './files/drivers/s3.js';
 import { storageCryptoFromSecret } from './files/crypto.js';
 import { createSpool } from './files/spool.js';
 import { createFileStore } from './files/store.js';
@@ -643,6 +645,8 @@ import { createPublicApiGate } from './public-api/enabled.js';
 import { createEndpointService } from './public-api/endpoint-service.js';
 import { writeStores } from './crud/write-stores.js';
 import { createPublicResolver, createPublicViews, createRevisionWatch } from './public-api/runtime.js';
+import { createClassroomIndex } from './public-api/classrooms.js';
+import { createMediaPolicy } from './public-api/media-players.js';
 import { createRequestStats } from './public-api/stats.js';
 import { removeCleanedPicture } from './public-api/picture-store.js';
 import type { OnMetaRelocated } from './meta/relocate.js';
@@ -1338,6 +1342,31 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   // the environment) and every NEW file of every kind follows it, which
   // is what makes a host with no persistent disk viable at all.
   const storageCrypto = storageCryptoFromSecret(env.ADMINIUM_SECRET);
+  /*
+   * A customer page's players and stores (plan 92, LA3): the video players the owner switched on in Studio go into
+   * its `frame-src`, and the S3 stores a signed media link may send a player to into its `media-src`
+   * (`public-api/media-players.ts`). Customer pages only; every other reply keeps its policy.
+   */
+  const mediaPolicy = createMediaPolicy({
+    players: () => settingsRepo(meta).get('media.players'),
+    storeOrigins: async () =>
+      (await destinationsRepo(meta, storageCrypto).list()).flatMap((row) => {
+        if (row.driver !== 's3') return [];
+        try {
+          return [new URL(s3BucketUrl(row.config as S3DestinationConfig)).origin];
+        } catch {
+          return [];
+        }
+      }),
+  });
+  app.addHook('onSend', async (request, reply, payload) => {
+    if (request.method !== 'GET' && request.method !== 'HEAD') return payload;
+    const policy = reply.getHeader('content-security-policy');
+    if (typeof policy !== 'string') return payload;
+    const next = await mediaPolicy.apply(request.url.split('?', 1)[0] as string, policy);
+    if (next !== policy) reply.header('content-security-policy', next);
+    return payload;
+  });
   const storageRoots = storageRootPolicyFor(env, opts.metaStore);
   const destinationResolver = createDestinationResolver({
     repo: destinationsRepo(meta, storageCrypto),
@@ -3432,6 +3461,11 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     tenantConfigOf: async (connectionId) => (await connectionTenantConfig(meta, connectionId)) ?? undefined,
   });
   const publicResolver = createPublicResolver(meta, publicViews);
+  // The classrooms browser keys name (`public-api/classrooms.ts`): read by the public routes, reloaded by the key admin.
+  const publicClassrooms = createClassroomIndex({ list: () => publicKeysRepo(meta).listWithClassrooms() });
+  app.addHook('onClose', async () => publicClassrooms.close());
+  // On the root, so the core backstop (`plugins/core.ts`) and every public route read the same rooms.
+  app.decorate('classroomSeatsAt', (ip: string) => publicClassrooms.seatsAt(ip));
   // Saving endpoints and making keys: one service for the API keys page and
   // the app installer, so both check against the same views.
   const endpointService = createEndpointService({
@@ -4141,6 +4175,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           invalidateResolver: (keyId) => {
             publicResolver.invalidate(keyId);
           },
+          classroomsChanged: () => publicClassrooms.reload(),
           onChange: () => {
             apiCatalogue.invalidate();
           },
@@ -5763,6 +5798,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         meta,
         mailFileServed: (fileId) => mailFiles.servedAs(fileId),
         limiter: opts.publicLimiter,
+        classrooms: publicClassrooms,
         manager,
         isEnabled: publicGate.isEnabled,
         switches: publicSwitches,

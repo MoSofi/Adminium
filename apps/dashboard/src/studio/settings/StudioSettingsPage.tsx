@@ -28,6 +28,7 @@ import {
   Banknote,
   Blocks,
   Building2,
+  Clapperboard,
   Archive,
   Download,
   FileText,
@@ -69,6 +70,7 @@ import {
 
 import { bootstrapQuery, holdsSystemAction } from '../../app/bootstrap.js';
 import { MapsSettingsPage } from './MapsSettingsPage.js';
+import { MediaSettingsPage } from './MediaSettingsPage.js';
 import { LinkOriginLocked } from './LinkOriginLocked.js';
 import { EmailSignIn, EmailSignInReturn } from './EmailSignIn.js';
 import { signsInToMicrosoft365WithPassword } from './microsoftSmtp.js';
@@ -1749,6 +1751,7 @@ export interface StudioSettingsPageProps {
   privacy?: undefined;
   texts?: undefined;
   mailboxes?: undefined;
+  media?: undefined;
 }
 
 /** The privacy page: a chunk of its own, loaded from this one's only when it is opened. */
@@ -1793,20 +1796,23 @@ function MailboxesRoute(): ReactNode {
  * `doNotEmail` — the do-not-email list, or — for `/studio/privacy`, with
  * `privacy` — the privacy page (its own chunk, fetched from here), or — for
  * `/studio/texts`, with `texts` — the Texts page (likewise), or — for
- * `/settings/mailboxes`, with `mailboxes` — Settings → Mailboxes (likewise), which
+ * `/settings/mailboxes`, with `mailboxes` — Settings → Mailboxes (likewise), or — for
+ * `/settings/media`, with `media` — Settings → Video players, which
  * ride in the hub's chunk so that they add no lazy ref of their own to
  * everybody's first load.
  */
 export type StudioSettingsOrMapsProps =
   | StudioSettingsPageProps
-  | { maps: true; doNotEmail?: undefined; privacy?: undefined; texts?: undefined; mailboxes?: undefined }
-  | { doNotEmail: true; maps?: undefined; privacy?: undefined; texts?: undefined; mailboxes?: undefined }
-  | { privacy: true; maps?: undefined; doNotEmail?: undefined; texts?: undefined; mailboxes?: undefined }
-  | { texts: true; maps?: undefined; doNotEmail?: undefined; privacy?: undefined; mailboxes?: undefined }
-  | { mailboxes: true; maps?: undefined; doNotEmail?: undefined; privacy?: undefined; texts?: undefined };
+  | { maps: true; doNotEmail?: undefined; privacy?: undefined; texts?: undefined; mailboxes?: undefined; media?: undefined }
+  | { doNotEmail: true; maps?: undefined; privacy?: undefined; texts?: undefined; mailboxes?: undefined; media?: undefined }
+  | { privacy: true; maps?: undefined; doNotEmail?: undefined; texts?: undefined; mailboxes?: undefined; media?: undefined }
+  | { texts: true; maps?: undefined; doNotEmail?: undefined; privacy?: undefined; mailboxes?: undefined; media?: undefined }
+  | { mailboxes: true; maps?: undefined; doNotEmail?: undefined; privacy?: undefined; texts?: undefined; media?: undefined }
+  | { media: true; maps?: undefined; doNotEmail?: undefined; privacy?: undefined; texts?: undefined; mailboxes?: undefined };
 
 export function StudioSettingsPage(props: StudioSettingsOrMapsProps): ReactNode {
   if (props.mailboxes === true) return <MailboxesRoute />;
+  if (props.media === true) return <MediaSettingsPage />;
   if (props.texts === true) {
     return (
       <Suspense fallback={null}>
@@ -1950,6 +1956,17 @@ function StudioSettingsHub({
             body={t('studio:settingsHub.mapsCard.body', 'Whether maps are shown, which servers are asked, and what each of them learns.')}
             cta={t('studio:settingsHub.mapsCard.cta', 'Open maps')}
             onOpen={() => void navigate({ to: '/settings/maps' })}
+          />
+        ) : null}
+
+        {/* Video players (/settings/media): its routes check `settings.manage`. */}
+        {holds('settings.manage') ? (
+          <LinkRow
+            icon={<Clapperboard />}
+            heading={t('studio:settingsHub.mediaCard.heading', 'Video players')}
+            body={t('studio:settingsHub.mediaCard.body', 'Which video services a customer page may show a film from.')}
+            cta={t('studio:settingsHub.mediaCard.cta', 'Open video players')}
+            onOpen={() => void navigate({ to: '/settings/media' })}
           />
         ) : null}
 

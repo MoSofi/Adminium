@@ -80,6 +80,7 @@ export const ASSISTANT_PLACES: readonly AssistantPlace[] = Object.freeze([
   { path: '/email-templates/do-not-email', guard: 'settings.manage', name: 'Do-not-email list', what: 'The addresses marketing mail never goes to: who unsubscribed, bounced or asked, and adding or removing addresses by hand.' },
   { path: '/studio/privacy/records', guard: 'privacy.records|privacy.manage', name: 'Record keeping', what: 'What is kept and for how long, who is on hold, and who opened whose record.' },
   { path: '/studio/privacy', guard: 'privacy.manage|privacy.people', name: 'Privacy', what: 'The privacy notice address, everything kept about one person (find it, download it, erase the person), and how long things are kept.' },
+  { path: '/settings/media', guard: 'settings.manage', name: 'Video players', what: 'Which video services (YouTube, Vimeo, Bunny, Mux, Wistia, Loom, Cloudflare Stream) a customer page may show a film from, each switched on alone.' },
   { path: '/settings/maps', guard: 'settings.manage', name: 'Maps', what: 'Whether maps are shown and whether routes follow roads; which map server and routing server are asked, and what each of them learns.' },
   { path: '/studio', guard: 'connections.manage', name: 'Data connections', what: 'Connect a database, rename, pause or delete a connection, read its schema again, its regional settings (currency, time zone).' },
   { path: '/studio/pages', guard: 'pages.manage', name: 'Pages', what: 'Create, edit, reorder, hide and delete pages; a page\'s columns, filters, layout and place in the sidebar.' },

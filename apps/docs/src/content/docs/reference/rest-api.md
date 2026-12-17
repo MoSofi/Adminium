@@ -164,10 +164,10 @@ Forty-eight namespaces. Counts are operations, not paths.
 | `/api/v1/presence` | 1 | Someone is using this dashboard: an empty answer the dashboard asks for once a minute while its person is active, only where the operator set ADMINIUM_PRESENCE=on, for a proxy that counts any request as use |
 | `/api/v1/privacy/*` | 40 | A person’s data by their e-mail address — finding everything kept about them, downloading it as a .zip of JSON and CSV, erasing them in place (with a preview of what goes and what stays), and how long things are kept — plus the privacy notice (business name, notice address), the sender’s postal address and visitor counting (Off, Counts only or Per visitor, and the visitor banner’s words). Needs privacy.manage (only the Super Admin holds it unless granted) and a signed-in person; the postal address needs settings.manage. |
 | `/api/v1/project/*` | 13 | A project folder on the server that runs one — which pages and schema customizations differ from the deployed files, settling a page changed on both sides, the changed copies `adminium pull --from` writes into the project, running the project’s actions, the built files of its own pages and widgets, and what Studio shows about the project |
-| `/api/v1/public/*` | 75 | The scoped public API for customer- and staff-facing pages (off by default) |
+| `/api/v1/public/*` | 79 | The scoped public API for customer- and staff-facing pages (off by default) |
 | `/api/v1/public-api/*` | 3 | Turn the public API on or off, and see whether this instance opted in |
 | `/api/v1/public-endpoints/*` | 5 | Build the endpoints a key can be granted — source, columns, filters, methods and limits |
-| `/api/v1/public-keys/*` | 5 | Issue, reveal, rotate and revoke the browser-safe keys your pages use |
+| `/api/v1/public-keys/*` | 6 | Issue, reveal, rotate and revoke the browser-safe keys your pages use |
 | `/api/v1/public-scopes/*` | 4 | Define what a public key may read — resources, columns, filters and time zone |
 | `/api/v1/readyz` | 1 | Readiness — per-dependency verdicts, 503 when a dependency is down |
 | `/api/v1/report-documents/*` | 9 | Report templates and reports — the block documents behind the report builder, the starters, duplicates, and building a report from a template |
@@ -176,7 +176,7 @@ Forty-eight namespaces. Counts are operations, not paths.
 | `/api/v1/scheduled-reports/*` | 5 | Recurring exports delivered on a schedule |
 | `/api/v1/schema-import` | 1 | Parse a schema file (SQL, Prisma, Drizzle, the JSON IR, …) into the IR |
 | `/api/v1/search` | 1 | Cross-resource search for the command palette |
-| `/api/v1/settings/*` | 17 | Instance settings — defaults, branding, email, security, telemetry |
+| `/api/v1/settings/*` | 19 | Instance settings — defaults, branding, email, security, telemetry |
 | `/api/v1/setup/*` | 5 | First-boot super-admin creation, whether setup is still open, the one-time setup token, and — in that same window — checking a database for an Adminium store already in it and adopting that store |
 | `/api/v1/sites` | 1 | A site app as Studio shows it: whether it is published and at which revision, the tables and columns anyone may see on it, and the tables its forms write into |
 | `/api/v1/sms/*` | 35 | Text messages: the business’s own Twilio or Telnyx account, its sender, the daily limit and sending hours, Activity, the do-not-text list, text templates, and marketing texts (who a run reaches and why not, runs and their numbers, a person’s marketing yes with its double opt-in). Changes need a signed-in person, never an API key |
@@ -1316,6 +1316,10 @@ POST /api/v1/public/claim/link/resend
 POST /api/v1/public/claim/link/peek
 POST /api/v1/public/claim/link/verify
 GET /api/v1/public/files/{ref}/{rowId}/{column}
+POST /api/v1/public/media/{ref}/{rowId}/{column}
+GET /api/v1/public/media/{*}
+GET /api/v1/public/media/positions
+PUT /api/v1/public/media/positions
 POST /api/v1/public/uploads
 GET /api/v1/public/desk/requests
 POST /api/v1/public/desk/requests
@@ -1392,6 +1396,7 @@ GET /api/v1/public-keys
 POST /api/v1/public-keys
 GET /api/v1/public-keys/{id}/reveal
 POST /api/v1/public-keys/{id}/rotate
+PUT /api/v1/public-keys/{id}/classrooms
 DELETE /api/v1/public-keys/{id}
 ```
 
@@ -1480,6 +1485,8 @@ GET /api/v1/settings/telemetry
 PUT /api/v1/settings/telemetry
 GET /api/v1/settings/maps
 PUT /api/v1/settings/maps
+GET /api/v1/settings/media
+PUT /api/v1/settings/media
 GET /api/v1/settings/email
 PUT /api/v1/settings/email
 GET /api/v1/settings/email/waiting
@@ -2186,6 +2193,35 @@ and a page's `@font-face` can load it; the route answers the browser's preflight
 `assets` gives the base. Each refusal is `404` `PUBLIC_REF_NOT_FOUND`. See
 [Assets](/reference/manifest/#assets) and
 [Models, fonts and SVG pieces on public pages](/guides/apps/public-assets/).
+
+### Films, recordings and captions
+
+`POST /public/media/{ref}/{rowId}/{column}` hands out a link to the film, the recording or the
+captions a [`media`](/reference/manifest/#media) column of a row names, read through the entry as
+`GET /public/files` reads it; on an entry a person signs in to, only with their session. It sends
+no body and answers:
+
+```json
+{ "data": { "path": "/public/media/eyJ…", "expiresAt": 1765990000000, "mime": "video/mp4", "sizeBytes": 73400320, "durationMs": 1512000 } }
+```
+
+The player plays `<API base>` + `data.path` (`GET` and `HEAD`, no key and no session header), in pieces
+(`Range: bytes=…` answers `206`; a piece past the end `416` with `Content-Range: bytes */{size}`).
+A file in an S3 store answers `302` to an address minutes long, made again for each request. The link
+is bound to the key, the session, the row, the column and the file: a link changed in any of them
+is a `404`. It lasts the film's length (read from an MP4's own index) and half an hour, three hours
+when the length is unknown, twelve at most, and is checked again at every request: `410
+PUBLIC_MEDIA_EXPIRED` when it ran out or the key was revoked, `401 PUBLIC_MEDIA_SESSION_ENDED` when
+the session ended, and `404` when the entry stopped playing the column or the file left the row.
+Ask for a new link then, and set the player's `currentTime` back. A signed-in person's film is kept
+by no cache; an open entry's by the browser only. An address is held to 1,200 pieces a minute
+(a [classroom](/guides/public-api/endpoints-and-keys/#rate-limits) 120 a seat).
+
+`PUT /public/media/positions` keeps where a signed-in person stopped, for up to 20 places at once:
+`{ "positions": [{ "ref", "rowId", "column", "seconds", "durationSeconds"? }] }` (a later save wins;
+only a column some entry plays). `GET /public/media/positions?ref={ref}&rowIds=1,2,3` (up to 100
+rows) gives them back to that person alone. Without a session the first is a `404` and the second
+an empty list. A person's places go with the key.
 
 ### The server's clock
 

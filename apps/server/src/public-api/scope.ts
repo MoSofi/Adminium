@@ -420,6 +420,13 @@ const resourceSchema = z
      */
     files: z.array(columnSchema).min(1).max(8).optional(),
     /**
+     * File columns a page plays by a signed media link (`POST /public/media`,
+     * then `GET /public/media/:token` with byte ranges): bound to the key, the
+     * session (none on a resource anyone may read), the row, the column and
+     * the file (`routes/public/media.ts`).
+     */
+    media: z.array(columnSchema).min(1).max(8).optional(),
+    /**
      * File columns a guest may upload into (`POST /public/uploads`): the
      * upload is named by the guest's next create or change here, and becomes
      * the row's own file. Writable columns only.
@@ -767,6 +774,8 @@ export interface CompiledResource {
   requiresWhen?: Readonly<Record<string, Readonly<Record<string, readonly (string | number | boolean)[]>>>>;
   /** File columns a signed-in person may download (absent: none). */
   files?: readonly string[];
+  /** File columns played by a signed media link (absent: none). */
+  media?: readonly string[];
   /** File columns a guest may upload into, named by a write here (absent: none). */
   uploads?: readonly string[];
   /** The state a row must be in for an update to touch it. */
@@ -1114,11 +1123,17 @@ export function compileScope(
         issues.push({ code: 'SCOPE_FILES_NOT_EXPOSED', message: `"${c}" offers its file for download, so it is one of the columns shown`, ref: r.ref, column: c });
       }
     }
+    // Media is played by a link the server hands out for the file the row names: a column shown, which no caller writes.
+    for (const c of r.media ?? []) {
+      if (r.writable.includes(c)) issues.push({ code: 'SCOPE_MEDIA_WRITABLE', message: `"${c}" is played by a signed link, so a caller never writes it`, ref: r.ref, column: c });
+      if (!r.expose.includes(c)) issues.push({ code: 'SCOPE_MEDIA_NOT_EXPOSED', message: `"${c}" is played by a signed link, so it is one of the columns shown`, ref: r.ref, column: c });
+    }
     // A guest's upload is named by a write: a column the write may write.
     for (const c of r.uploads ?? []) {
       if (!r.writable.includes(c)) issues.push({ code: 'SCOPE_UPLOADS_NOT_WRITABLE', message: `"${c}" is filled by naming an upload, so it is writable`, ref: r.ref, column: c });
     }
-    if ((r.files ?? []).length > 0 && ((r.claim === undefined && r.visibleWith === undefined) || r.claim?.optional === true)) {
+    // A row a membership or a purchase opens (`holds`) is a signed-in person's as a claimed one is.
+    if ((r.files ?? []).length > 0 && ((r.claim === undefined && r.visibleWith === undefined && r.holds === undefined) || r.claim?.optional === true)) {
       issues.push({ code: 'SCOPE_FILES_UNCLAIMED', message: `ref "${r.ref}" offers files, which are a signed-in person's own: it needs a claim or a parent`, ref: r.ref });
     }
     issues.push(...unlockShapeIssues(r));
@@ -1637,6 +1652,7 @@ export function compileScope(
       requires: [...(r.requires ?? [])],
       ...(r.requiresWhen === undefined ? {} : { requiresWhen: structuredClone(r.requiresWhen) }),
       files: [...(r.files ?? [])],
+      media: [...(r.media ?? [])],
       uploads: [...(r.uploads ?? [])],
       writableWhen: { ...(r.writableWhen ?? {}) },
       level: r.level ?? 'lookup',
@@ -2068,6 +2084,8 @@ function projectResource(r: CompiledResource): {
   pictures?: string[];
   /** File columns of product assets any visitor's browser may load, at `/public/assets`. */
   assets?: string[];
+  /** File columns played by a signed media link, at `/public/media`. */
+  media?: string[];
   /** Answers on every customer surface, a closed one too. */
   everySurface?: true;
 } {
@@ -2101,6 +2119,7 @@ function projectResource(r: CompiledResource): {
     ...(r.unlockBy === undefined || r.unlockBy === null ? {} : { unlock: true as const }),
     ...(r.pictures === undefined || r.pictures.length === 0 ? {} : { pictures: [...r.pictures] }),
     ...(r.assets === undefined || r.assets.length === 0 ? {} : { assets: [...r.assets] }),
+    ...(r.media === undefined || r.media.length === 0 ? {} : { media: [...r.media] }),
     ...(r.everySurface === true ? { everySurface: true as const } : {}),
   };
 }

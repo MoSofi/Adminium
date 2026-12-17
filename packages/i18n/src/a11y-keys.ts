@@ -11,7 +11,7 @@
  *   pnpm --filter @adminium/i18n gen:a11y-keys
  */
 
-/** `namespace:key` — 4863 entries. */
+/** `namespace:key` — 4869 entries. */
 export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'addOns:failed.title',
   'addOns:noBundle.title',
@@ -2756,6 +2756,7 @@ export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'studio:legal.identity.vat',
   'studio:legal.legend.label',
   'studio:legal.loadFailed',
+  'studio:legal.needs.accessibility',
   'studio:legal.needs.cardLabel',
   'studio:legal.needs.identity',
   'studio:legal.needs.importFailed',
@@ -3772,6 +3773,11 @@ export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'studio:settingsMaps.saveFailed',
   'studio:settingsMaps.subtitle',
   'studio:settingsMaps.title',
+  'studio:settingsMedia.loadFailed',
+  'studio:settingsMedia.saveFailed',
+  'studio:settingsMedia.subtitle',
+  'studio:settingsMedia.switch',
+  'studio:settingsMedia.title',
   'studio:shipping.carrierGone',
   'studio:shipping.close',
   'studio:shipping.limits.abroadOff',

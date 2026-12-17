@@ -125,7 +125,7 @@ export const publicLegalReply = z.object({
     version: z.number().int().nullable(),
     publishedAt: z.string().nullable(),
     // `language`: the language the text is written in (a BCP 47 tag): the one it was published in, else the server's own.
-    texts: z.partialRecord(z.enum(['legal_notice', 'privacy', 'terms', 'withdrawal_info']), z.object({ body: z.string(), source: z.enum(['own', 'server']), language: z.string() })),
+    texts: z.partialRecord(z.enum(['legal_notice', 'privacy', 'terms', 'withdrawal_info', 'accessibility']), z.object({ body: z.string(), source: z.enum(['own', 'server']), language: z.string() })),
     identity: z
       .object({
         name: z.string().optional(),
@@ -719,6 +719,14 @@ export const PUBLIC_ERROR_CODES = [
   'LEGAL_VERSION_MOVED',
   /** The legal texts an order was placed under are written once (409). */
   'LEGAL_VERSION_FIXED',
+  /**
+   * A film's link (`/public/media/<token>`) has run out, or its key has gone
+   * (410): ask `POST /public/media/...` for a new one and set it as the
+   * player's source again at the second it reached.
+   */
+  'PUBLIC_MEDIA_EXPIRED',
+  /** The session a film's link was made for has ended (401): sign in again, then ask for a new link. */
+  'PUBLIC_MEDIA_SESSION_ENDED',
 ] as const;
 export type PublicErrorCode = (typeof PUBLIC_ERROR_CODES)[number];
 

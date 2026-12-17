@@ -62,7 +62,9 @@ import { DEFAULT_REF_SHAPE, formatRef, parseRef, type RefShape } from '../../fil
 import { SpoolTooLargeError } from '../../files/spool.js';
 import { UnsupportedFileTypeError, type FileStore } from '../../files/store.js';
 import type { SniffTypeKey } from '../../files/sniff.js';
+import { parseRange } from '../../files/range.js';
 import { mimesForKeys, SNIFF_TYPE_KEYS } from '../../files/sniff.js';
+import { STRANGER_SHOWN_TYPES } from '../../public-api/private-file.js';
 import { PICTURE_MAX_BYTES } from '../../public-api/picture.js';
 import { assetCapsFor, assetTooLargeWords } from '../../public-api/asset.js';
 import {
@@ -102,15 +104,17 @@ const HARD_BODY_LIMIT = 2_147_483_648;
 
 /**
  * Of a stranger's file, the kinds that may be shown: a picture, which the
- * server wrote again as it was taken. A mail's file is held to the same
- * (`email/inbound/attachments`). Anything else is bytes to save.
+ * server wrote again as it was taken, and a recording, which a browser only
+ * plays (a student's spoken answer, heard where it is marked). A mail's file
+ * is held to the pictures (`email/inbound/attachments`). Anything else is
+ * bytes to save. The public file route keeps the same list (`private-file.ts`).
  *
  * A stranger's file is an upload no person uploaded: one a guest sent (a
  * customer's on the desk's web form, a guest's for an app's column) became
  * its row's own as one "uploaded by nobody" (`adoptStranger`); a person's
  * upload always names them.
  */
-const STRANGER_SHOWN: ReadonlySet<string> = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp']);
+const STRANGER_SHOWN: ReadonlySet<string> = STRANGER_SHOWN_TYPES;
 
 /** Kinds a browser may render inline without becoming a delivery vector. */
 const INLINE_SAFE: ReadonlySet<string> = new Set([
@@ -122,6 +126,7 @@ const INLINE_SAFE: ReadonlySet<string> = new Set([
   'image/heif',
   'application/pdf',
   'audio/mpeg',
+  'audio/mp4',
   'audio/wav',
   'audio/ogg',
   'video/mp4',
@@ -252,25 +257,6 @@ function requireUserId(request: FastifyRequest): string {
 function contentDisposition(disposition: 'attachment' | 'inline', filename: string): string {
   const ascii = filename.replaceAll(/[^\x20-\x7e]/g, '_').replaceAll(/["\\]/g, '_');
   return `${disposition}; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(filename)}`;
-}
-
-/** `bytes=<start>-<end>` — the only Range form this server answers. */
-function parseRange(header: string | undefined, size: number): { start: number; end: number } | null {
-  if (header === undefined) return null;
-  const match = /^bytes=(\d*)-(\d*)$/.exec(header.trim());
-  if (match === null) return null;
-  const [, rawStart, rawEnd] = match;
-  if (rawStart === '' && rawEnd === '') return null;
-  if (rawStart === '') {
-    // A suffix range: the LAST n bytes.
-    const suffix = Number(rawEnd);
-    if (!Number.isFinite(suffix) || suffix <= 0) return null;
-    return { start: Math.max(size - suffix, 0), end: size - 1 };
-  }
-  const start = Number(rawStart);
-  const end = rawEnd === '' ? size - 1 : Number(rawEnd);
-  if (!Number.isFinite(start) || !Number.isFinite(end) || start > end || start >= size) return null;
-  return { start, end: Math.min(end, size - 1) };
 }
 
 export function filesRoutes(deps: FilesRoutesDeps): FastifyPluginAsyncZod {

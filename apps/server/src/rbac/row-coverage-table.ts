@@ -935,6 +935,7 @@ export const ROW_COVERAGE: Readonly<Record<string, RowMark>> = {
   'DELETE /api/v1/public-keys/:id': noRows('Publishable keys.'),
   'GET /api/v1/public-keys/:id/reveal': noRows('Publishable keys.'),
   'POST /api/v1/public-keys/:id/rotate': noRows('Publishable keys.'),
+  'PUT /api/v1/public-keys/:id/classrooms': noRows('Publishable keys.'),
   // --- /public-scopes
   'GET /api/v1/public-scopes': noRows('What a public key may reach.'),
   'POST /api/v1/public-scopes': noRows('What a public key may reach.'),
@@ -991,6 +992,8 @@ export const ROW_COVERAGE: Readonly<Record<string, RowMark>> = {
   'POST /api/v1/geo/route': noRows('The way between positions the caller sends; reads no row.'),
   'GET /api/v1/settings/maps': noRows('Server settings.'),
   'PUT /api/v1/settings/maps': noRows('Server settings.'),
+  'GET /api/v1/settings/media': noRows('Server settings.'),
+  'PUT /api/v1/settings/media': noRows('Server settings.'),
   'GET /api/v1/settings/workspace': noRows('Server settings.'),
   // --- /setup
   'POST /api/v1/setup/adopt': noRows('First-run setup.'),

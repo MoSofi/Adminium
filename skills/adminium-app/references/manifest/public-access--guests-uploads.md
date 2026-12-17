@@ -21,7 +21,7 @@ column lists it in `uploads`. Needs Adminium 0.3.43.
 
 | `file.upload` field | Rule |
 |---|---|
-| `kinds` | 1–6 of `jpg`, `png`, `pdf`, `text`, `tiff`, `svg`, each a kind the column's `accept` names (`jpg` is `jpeg`). Judged by the file's bytes. |
+| `kinds` | 1–6 of `jpg`, `png`, `pdf`, `text`, `tiff`, `svg`, and from Adminium 0.4.0-rc.16 (`file.guestKinds`) `office` (a Word, Excel or PowerPoint file), `zip`, `mp3`, `m4a`, `wav` and `ogg`, each a kind the column's `accept` names (`jpg` is `jpeg`). Judged by the file's bytes. A guest's file other than a picture or a recording is handed back only as a download. |
 | `maxBytes` | The most bytes of one file, 1024 up to the column's `maxBytes`. |
 | `maxCount` | A `json` column only: how many files one write may name, up to the column's `maxCount` (absent: one). |
 

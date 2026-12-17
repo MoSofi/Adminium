@@ -3069,6 +3069,11 @@
       "body": "Si les cartes sont affichées, quels serveurs sont interrogés et ce que chacun apprend.",
       "cta": "Ouvrir les cartes"
     },
+    "mediaCard": {
+      "heading": "Lecteurs vidéo",
+      "body": "Les services vidéo depuis lesquels une page client peut afficher un film.",
+      "cta": "Ouvrir les lecteurs vidéo"
+    },
     "paymentsCard": {
       "heading": "Paiements",
       "body": "Laissez vos clients régler ce qu’ils doivent : liens de paiement, page de paiement, Stripe et PayPal, et moyens de paiement manuels.",
@@ -4796,6 +4801,15 @@
       "off": "Quand ce réglage est désactivé, les distances sont des lignes droites calculées sur ce serveur et marquées « environ ». Rien n’est demandé à l’extérieur.",
       "whyEnvOff": "La personne qui exploite ce serveur a désactivé le serveur d’itinéraires (ADMINIUM_ROUTING_SERVER=off, ou tous les appels extérieurs avec ADMINIUM_NETWORK_FEATURES=off) ; ce réglage n’a donc aucun effet."
     }
+  },
+  "settingsMedia": {
+    "title": "Lecteurs vidéo",
+    "subtitle": "Les services vidéo depuis lesquels une page client peut afficher un film.",
+    "loadFailed": "Ces réglages n’ont pas pu être lus. Rechargez la page.",
+    "intro": "Un film que vous téléversez est lu depuis ce serveur, uniquement pour les personnes autorisées à le voir, et ne demande rien ici. Un film hébergé sur un service vidéo est lu dans le lecteur de ce service, intégré à la page : activez chaque service qu’utilisent les pages d’une application. Le service voit l’adresse internet du visiteur et ce qu’il regarde.",
+    "saveFailed": "Impossible d’enregistrer. Réessayez.",
+    "frames": "Les pages client peuvent intégrer {hosts}.",
+    "switch": "Autoriser les vidéos {name}"
   },
   "payments": {
     "service": {
@@ -8532,7 +8546,8 @@
       "legalNotice": "Mentions légales",
       "privacy": "Confidentialité",
       "terms": "Conditions générales",
-      "withdrawal": "Informations sur la rétractation"
+      "withdrawal": "Informations sur la rétractation",
+      "accessibility": "Déclaration d’accessibilité"
     },
     "cell": {
       "own": "Propre texte, version {number}",
@@ -8569,6 +8584,7 @@
       "terms": "Cette application n’a pas de conditions générales",
       "withdrawalEu": "Cette application vend à des consommateurs de l’UE mais n’a pas d’informations sur la rétractation",
       "withdrawal": "Cette application n’a pas d’informations sur la rétractation",
+      "accessibility": "Cette application n’a pas de déclaration d’accessibilité",
       "identity": "Cette application ne nomme aucune entreprise",
       "identityBody": "Ses mentions légales, sa page de paiement et ses reçus ne nomment aucun vendeur tant que les informations sur l’entreprise ne sont pas remplies.",
       "paused": "Les commandes continuent d’arriver. Rien n’est suspendu.",
@@ -8577,6 +8593,7 @@
       "linePrivacy": "pas de politique de confidentialité",
       "lineTerms": "pas de conditions générales",
       "lineWithdrawal": "pas d’informations sur la rétractation",
+      "lineAccessibility": "pas de déclaration d’accessibilité",
       "warningTitle": "Des applications n’ont pas tous leurs textes juridiques",
       "line": "{name} ({address}) : {missing}",
       "lineIdentity": "pas d’informations sur l’entreprise",

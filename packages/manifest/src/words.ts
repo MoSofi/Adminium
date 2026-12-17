@@ -32,6 +32,9 @@ type Doc = Readonly<Record<string, unknown>>;
 const isDoc = (value: unknown): value is Doc => typeof value === 'object' && value !== null && !Array.isArray(value);
 const list = (value: unknown): readonly unknown[] => (Array.isArray(value) ? value : []);
 
+/** The most any file column took before plan 92's film columns: past this, a column needs the release that reads it (`file.mediaLarge`). */
+export const FILE_COLUMN_EARLIER_MEDIA_BYTES = 100 * 1024 * 1024;
+
 /** The most a file column took before guests could upload into it: past this, a column needs the release that reads it. */
 export const FILE_COLUMN_EARLIER_MAX_BYTES = 25 * 1024 * 1024;
 
@@ -59,6 +62,13 @@ export const REVIEW_MODERATION_FLOOR = '0.4.0-rc.5';
  * (`publicAccess[].identity.staff`). The release round sets the real version here, in this one edit.
  */
 export const STAFF_PERSON_FLOOR = '0.4.0-rc.10';
+
+/**
+ * The first Adminium that reads plan 92's media words: captions and M4A in a file column, a guest's Office document, zip
+ * or recording, media served by a signed link, and video columns past 100 MiB. The release round sets the real version
+ * here, in this one edit.
+ */
+export const GATED_MEDIA_FLOOR = '0.4.0-rc.16';
 
 /** The top-level blocks an add-on shares with an app since the install floor. */
 export const ADD_ON_INSTALL_BLOCKS = [
@@ -289,6 +299,16 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   // loaded by every visitor's browser.
   'file.assetKinds',
   'publicAccess.assets',
+  // A file column that takes a phone's recording (M4A) or a video's captions (WebVTT); a guest's Office document, zip or
+  // recording uploaded into one.
+  'file.mediaKinds',
+  'file.guestKinds',
+  // A file column of films and recordings past 100 MiB.
+  'file.mediaLarge',
+  // Media a page plays by a signed link: an entry's media columns.
+  'publicAccess.media',
+  // The accessibility statement among an app's legal texts.
+  'legal.accessibility',
   // An add-on's link key opening its row as the row's own link, which may change it while it is in a state; an add-on's
   // read for a session the app's own sign-in opened; a copy of a person's other details (a design's words, in JSON).
   'publicAccess.ownLink',
@@ -952,6 +972,12 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'adjuster.person.groups.active': '0.4.0-rc.14',
   'ledger.manyActions': '0.4.0-rc.14',
   'posting.onChange': '0.4.0-rc.15',
+  // Captions and M4A in a file column, and a guest's Office document, zip or recording: a release before refuses the kind.
+  'file.mediaKinds': GATED_MEDIA_FLOOR,
+  'file.guestKinds': GATED_MEDIA_FLOOR,
+  'file.mediaLarge': GATED_MEDIA_FLOOR,
+  'publicAccess.media': GATED_MEDIA_FLOOR,
+  'legal.accessibility': GATED_MEDIA_FLOOR,
   'memberships.periodPlan': '0.4.0-rc.14',
   'memberships.trialPeriods': '0.4.0-rc.14',
   'roles.texts': SMS_WORDS_FLOOR,
@@ -977,6 +1003,10 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
 
 /** The kinds of file a column takes from the release that cleans SVG and reads models and fonts whole (`ASSET_FILE_KINDS`). */
 const ASSET_KINDS: ReadonlySet<string> = new Set(['svg', 'glb', 'stl', '3mf', 'woff2']);
+/** The file kinds `file.mediaKinds` names (the schema's `MEDIA_FILE_KINDS`, said again here so the files import nothing of each other). */
+const MEDIA_KINDS: ReadonlySet<string> = new Set(['m4a', 'vtt']);
+/** The guest kinds `file.guestKinds` names (the schema's `LATER_UPLOAD_KINDS`). */
+const GUEST_LATER_KINDS: ReadonlySet<string> = new Set(['office', 'zip', 'mp3', 'm4a', 'wav', 'ogg']);
 
 /** Whether a formula, at any depth, rounds up or down (`ceil`, `floor`). */
 function roundsUpOrDown(node: unknown): boolean {
@@ -1295,6 +1325,9 @@ export function installFloorWords(document: unknown): ManifestWord[] {
       if (file !== null && list(file['accept']).includes('tiff')) out.push({ word: 'file.tiff', path: `${here}.file.accept` });
       if (file !== null && typeof file['maxBytes'] === 'number' && file['maxBytes'] > FILE_COLUMN_EARLIER_MAX_BYTES) out.push({ word: 'file.large', path: `${here}.file.maxBytes` });
       if (isDoc(rules['file']) && list(rules['file']['accept']).some((kind) => typeof kind === 'string' && ASSET_KINDS.has(kind))) out.push({ word: 'file.assetKinds', path: `${here}.file.accept` });
+      if (file !== null && list(file['accept']).some((kind) => typeof kind === 'string' && MEDIA_KINDS.has(kind))) out.push({ word: 'file.mediaKinds', path: `${here}.file.accept` });
+      if (file !== null && typeof file['maxBytes'] === 'number' && file['maxBytes'] > FILE_COLUMN_EARLIER_MEDIA_BYTES) out.push({ word: 'file.mediaLarge', path: `${here}.file.maxBytes` });
+      if (file !== null && isDoc(file['upload']) && list(file['upload']['kinds']).some((kind) => typeof kind === 'string' && GUEST_LATER_KINDS.has(kind))) out.push({ word: 'file.guestKinds', path: `${here}.file.upload.kinds` });
       if (rules['changes'] !== undefined) out.push({ word: 'column.changes', path: `${here}.changes` });
       if (rules['history'] !== undefined) out.push({ word: 'column.history', path: `${here}.history` });
       for (const key of ['announce', 'plainText', 'customerKey', 'codeLast4'] as const) {
@@ -1330,6 +1363,12 @@ export function installFloorWords(document: unknown): ManifestWord[] {
 
   if (document['legal'] !== undefined) out.push({ word: 'legal', path: 'legal' });
   if (isDoc(document['legal']) && document['legal']['import'] !== undefined) out.push({ word: 'legal.import', path: 'legal.import' });
+  if (isDoc(document['legal'])) {
+    const legal = document['legal'];
+    const named = [...list(legal['kinds']), ...list(legal['whenEu'])].includes('accessibility');
+    const imported = isDoc(legal['import']) && [legal['import']['settings'], legal['import']['versions']].some((from) => isDoc(from) && isDoc(from['columns']) && from['columns']['accessibility'] !== undefined);
+    if (named || imported) out.push({ word: 'legal.accessibility', path: 'legal.kinds' });
+  }
   if (document['staffAccounts'] !== undefined) out.push({ word: 'staffAccounts', path: 'staffAccounts' });
   if (document['personImport'] !== undefined) out.push({ word: 'personImport', path: 'personImport' });
   list(document['roles']).forEach((role, r) => {
@@ -1626,6 +1665,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
     };
     uploadsIn(entry, `publicAccess.${String(e)}`);
     if (isDoc(entry) && entry['assets'] !== undefined) out.push({ word: 'publicAccess.assets', path: `publicAccess.${String(e)}.assets` });
+    if (isDoc(entry) && entry['media'] !== undefined) out.push({ word: 'publicAccess.media', path: `publicAccess.${String(e)}.media` });
     // The wider methods and the endpoint's own address, pages, rate and reply.
     if (isDoc(entry) && Array.isArray(entry['methods'])) {
       if (entry['methods'].includes('PUT')) out.push({ word: 'publicAccess.put', path: `publicAccess.${String(e)}.methods` });

@@ -16,13 +16,15 @@
  * Streamed from this server, never redirected, with the headers a file
  * opened on the portal's own origin needs: a sandboxing CSP (a hostile PDF or
  * image runs no script there), `nosniff`, `private` caching, and no referrer.
- * Only the kinds a page draws as they are open inline: PNG, JPEG, WebP, GIF
- * and PDF. Everything else is a download: SVG (a document that can carry
+ * Only the kinds a page draws or plays as they are open inline: PNG, JPEG,
+ * WebP, GIF, PDF, a film, a recording and captions. Everything else is a download: SVG (a document that can carry
  * script), TIFF (stored for print, drawn by some browsers and not others), and
  * any kind added later until it is put on the list on purpose. A file that
  * came with a received mail is a stranger's: unless it is a checked picture
  * it goes out as bare bytes to save (`download`), a PDF included, so no
- * browser renders it whatever the page asks of it.
+ * browser renders it whatever the page asks of it. A guest's upload is held
+ * to the staff route's rule: a picture or a recording may be shown, anything
+ * else is bytes to save (`STRANGER_SHOWN_TYPES`).
  */
 import type { StoredFile } from '@adminium/meta';
 import { z } from 'zod';
@@ -43,12 +45,44 @@ export function fileIdOf(value: unknown): string | null {
   return parsed?.kind === 'id' ? parsed.id : null;
 }
 
-/** The only types a file opens inline as: what a page draws as it is. */
-const INLINE_TYPES: ReadonlySet<string> = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'application/pdf']);
+/**
+ * The only types a file opens inline as: what a page draws or plays as it is.
+ * Pictures and PDF; a lesson's film (MP4, WebM), a recording (MP3, M4A, Ogg,
+ * WAV) and its captions (WebVTT), which a browser only plays or reads as
+ * text. Each is put here on purpose; a kind added to the sniffer later is a
+ * download until it is.
+ */
+export const INLINE_TYPES: ReadonlySet<string> = new Set([
+  'image/png',
+  'image/jpeg',
+  'image/webp',
+  'image/gif',
+  'application/pdf',
+  'video/mp4',
+  'video/webm',
+  'audio/mpeg',
+  'audio/mp4',
+  'audio/ogg',
+  'audio/wav',
+  'text/vtt',
+]);
 
 /** Whether a file may open inline on the page: one of the types on the list, nothing else. */
 export function opensInline(mime: string): boolean {
   return INLINE_TYPES.has(mime.toLowerCase().split(';')[0]!.trim());
+}
+
+/**
+ * Of a stranger's file (one a guest uploaded: a file "uploaded by nobody"),
+ * the kinds that may be shown, on this route and the staff one alike: a
+ * picture, written again as it was taken, and a recording, which a browser
+ * only plays. A guest's PDF, Office document, zip or text is bytes to save.
+ */
+export const STRANGER_SHOWN_TYPES: ReadonlySet<string> = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'audio/mpeg', 'audio/mp4', 'audio/wav', 'audio/ogg']);
+
+/** Whether a file is a stranger's: an upload no person made (a guest's, adopted by its row). */
+export function isStrangers(file: Pick<StoredFile, 'kind' | 'uploadedBy'>): boolean {
+  return file.kind === 'upload' && file.uploadedBy === null;
 }
 
 /** How a file goes out: `download` keeps it from opening, whatever its type. */
@@ -64,9 +98,14 @@ export function dispositionOf(file: Pick<StoredFile, 'filename' | 'mime'>, send:
 }
 
 /** The headers every private download carries, whatever its type. */
-export function privateFileHeaders(file: Pick<StoredFile, 'filename' | 'mime' | 'sha256' | 'sizeBytes'> & { scan?: StoredFile['scan'] | undefined }, given: PrivateFileSend = {}): Record<string, string> {
+export function privateFileHeaders(
+  file: Pick<StoredFile, 'filename' | 'mime' | 'sha256' | 'sizeBytes'> & { scan?: StoredFile['scan'] | undefined; kind?: StoredFile['kind'] | undefined; uploadedBy?: StoredFile['uploadedBy'] | undefined },
+  given: PrivateFileSend = {},
+): Record<string, string> {
   // A stranger's file the owner's malware scanner could not answer for: bytes to save, whatever else is asked.
-  const send = file.scan === 'not-scanned' ? { ...given, download: true } : given;
+  // A guest's file that is no picture and no recording (a PDF, a Word file, a zip): bytes to save too, as staff get it.
+  const stranger = file.kind !== undefined && file.uploadedBy !== undefined && isStrangers({ kind: file.kind, uploadedBy: file.uploadedBy }) && !STRANGER_SHOWN_TYPES.has(file.mime);
+  const send = file.scan === 'not-scanned' || stranger ? { ...given, download: true } : given;
   return {
     'content-type': send.download === true ? 'application/octet-stream' : file.mime,
     'content-length': String(file.sizeBytes),

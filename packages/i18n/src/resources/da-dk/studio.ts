@@ -3079,6 +3079,11 @@ export default {
       "body": "Om kort vises, hvilke servere der spørges, og hvad hver af dem får at vide.",
       "cta": "Åbn kort"
     },
+    "mediaCard": {
+      "heading": "Videoafspillere",
+      "body": "Hvilke videotjenester en kundeside må vise en film fra.",
+      "cta": "Åbn videoafspillere"
+    },
     "paymentsCard": {
       "heading": "Betalinger",
       "body": "Lad kunderne betale det, de skylder: betalingslinks, en betalingsside, Stripe og PayPal og manuelle betalingsmåder.",
@@ -4806,6 +4811,15 @@ export default {
       "off": "Når dette er slået fra, er afstande rette linjer, der beregnes på denne server og mærkes “cirka”. Der spørges ikke om noget udefra.",
       "whyEnvOff": "Den, der driver denne server, har slået ruteserveren fra (ADMINIUM_ROUTING_SERVER=off, eller alle kald udadtil med ADMINIUM_NETWORK_FEATURES=off), så denne kontakt gør ingenting."
     }
+  },
+  "settingsMedia": {
+    "title": "Videoafspillere",
+    "subtitle": "Hvilke videotjenester en kundeside må vise en film fra.",
+    "loadFailed": "Indstillingerne kunne ikke læses. Genindlæs siden.",
+    "intro": "En film, du uploader, afspilles fra denne server, kun for dem, der må se den, og kræver intet her. En film hos en videotjeneste afspilles i tjenestens egen afspiller, indlejret på siden: slå hver tjeneste til, som en apps sider bruger. Tjenesten ser den besøgendes internetadresse og hvad de ser.",
+    "saveFailed": "Det kunne ikke gemmes. Prøv igen.",
+    "frames": "Kundesider må indlejre {hosts}.",
+    "switch": "Tillad videoer fra {name}"
   },
   "payments": {
     "service": {
@@ -8542,7 +8556,8 @@ export default {
       "legalNotice": "Juridisk meddelelse",
       "privacy": "Privatlivspolitik",
       "terms": "Handelsbetingelser",
-      "withdrawal": "Fortrydelsesoplysninger"
+      "withdrawal": "Fortrydelsesoplysninger",
+      "accessibility": "Tilgængelighedserklæring"
     },
     "cell": {
       "own": "Egen, version {number}",
@@ -8579,6 +8594,7 @@ export default {
       "terms": "Denne app har ingen handelsbetingelser",
       "withdrawalEu": "Denne app sælger til forbrugere i EU, men har ingen fortrydelsesoplysninger",
       "withdrawal": "Denne app har ingen fortrydelsesoplysninger",
+      "accessibility": "Denne app har ingen tilgængelighedserklæring",
       "identity": "Denne app angiver ingen virksomhed",
       "identityBody": "Dens juridiske meddelelse, betalingsside og kvitteringer angiver ingen sælger, før virksomhedsoplysningerne er udfyldt.",
       "paused": "Ordrer kommer fortsat ind. Intet er sat på pause.",
@@ -8587,6 +8603,7 @@ export default {
       "linePrivacy": "ingen privatlivspolitik",
       "lineTerms": "ingen handelsbetingelser",
       "lineWithdrawal": "ingen fortrydelsesoplysninger",
+      "lineAccessibility": "ingen tilgængelighedserklæring",
       "warningTitle": "Nogle apps mangler juridiske tekster",
       "line": "{name} ({address}): {missing}",
       "lineIdentity": "ingen virksomhedsoplysninger",

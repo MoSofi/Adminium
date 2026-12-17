@@ -808,6 +808,18 @@ export const publicAccessSchema = z
     /** File columns a claimed person may download (the file the row names, never by its id). */
     files: z.array(refSchema).min(1).max(8).optional(),
     /**
+     * File columns a page plays or shows by a signed media link
+     * (`POST /public/media/:ref/:rowId/:column` hands one out; `GET
+     * /public/media/:token` serves it, with byte ranges, to a `<video>`,
+     * `<audio>` or `<track>` that sends no header). The link is bound to the
+     * key, the session, the row, the column and the file, and lasts for the
+     * film's length and half an hour, never past the session. On an entry a
+     * person reaches by signing in (a claim, `claimedBy`, `visibleWith`,
+     * `holds`), the link is theirs; on an entry that only reads rows anyone
+     * may read (an open course), an anonymous link anyone with the page gets.
+     */
+    media: z.array(refSchema).min(1).max(8).optional(),
+    /**
      * File columns a guest may upload into (`POST /public/uploads`): each a
      * `writable` file column whose rule says what a guest may send
      * (`rules.file.upload`). The upload is kept for a day; the guest's next
@@ -2064,7 +2076,8 @@ export function publicAccessIssues(entries: readonly PublicAccess[], ctx: Public
       else if (found.type !== 'text') out.push({ path: at('files'), message: `"${entry.table}.${ref}" is not a text column holding a file` });
       if (entry.select !== undefined && !entry.select.includes(ref)) out.push({ path: at('files'), message: `"${ref}" is not one of the columns the entry shows` });
     }
-    if ((entry.files !== undefined || entry.documents !== undefined) && entry.claimedBy === undefined && entry.visibleWith === undefined && entry.claim === undefined) {
+    // A row a membership or a purchase opens (`holds`) is a signed-in person's as a claimed one is.
+    if ((entry.files !== undefined || entry.documents !== undefined) && entry.claimedBy === undefined && entry.visibleWith === undefined && entry.claim === undefined && entry.holds === undefined) {
       out.push({ path: at(entry.files !== undefined ? 'files' : 'documents'), message: 'files and documents are a signed-in person\'s own: the entry needs a claim' });
     }
 
@@ -2338,6 +2351,7 @@ export function publicAccessIssues(entries: readonly PublicAccess[], ctx: Public
       out.push(...uploadIssues(ctx.index, entry.table, entry.uploads, entry.writable ?? [], at('uploads')));
     }
     if (entry.assets !== undefined) out.push(...assetIssues(entry, entry.assets, entries, ctx, at));
+    if (entry.media !== undefined) out.push(...mediaIssues(entry, entry.media, entries, ctx, at));
   });
   out.push(...treeIssues(entries, ctx, identities, shareCodes));
   out.push(...personIssues(entries, ctx, identities));
@@ -2570,6 +2584,55 @@ function assetIssues(
     }
     if (found.rules?.personal === true) out.push({ path: at('assets'), message: `"${entry.table}.${ref}" is personal data, so it is no asset for everyone` });
     if (guests.has(ref)) out.push({ path: at('assets'), message: `guests upload into "${entry.table}.${ref}", and a guest's file is kept private, so it is no asset for everyone` });
+  }
+  return out;
+}
+
+/**
+ * Media a page plays by a signed link (`media`): shown file columns that no
+ * browser writes. On an entry a person signs in to, the link is theirs. On an
+ * open read (no claim, no code, no session-only rows, the customer key), it
+ * is anyone's, so the columns are held to what anyone may see: nothing kept
+ * from readers, nothing personal, no guest's private upload.
+ */
+function mediaIssues(
+  entry: PublicAccess,
+  media: readonly string[],
+  entries: readonly PublicAccess[],
+  ctx: PublicAccessContext,
+  at: (...rest: (string | number)[]) => (string | number)[],
+): ReferenceIssue[] {
+  const out: ReferenceIssue[] = [];
+  const gated = entry.claim !== undefined || entry.claimedBy !== undefined || entry.visibleWith !== undefined || entry.holds !== undefined;
+  if (!gated) {
+    if (entry.methods.length !== 1 || entry.methods[0] !== 'GET' || entry.kind === 'availability') {
+      out.push({ path: at('media'), message: 'media anyone may play is served through an entry that only reads rows; a signed-in person\'s media needs a claim' });
+    }
+    if (entry.unlockBy !== undefined) out.push({ path: at('media'), message: 'media anyone may play is never on rows a code unlocks' });
+    if (entry.level !== undefined) out.push({ path: at('media'), message: 'media anyone may play is never on rows read by a signed-in session alone; give the entry a claim' });
+    if ((entry.key ?? CUSTOMER_KEY) !== CUSTOMER_KEY) out.push({ path: at('key'), message: "media anyone may play is served through the app's customer key" });
+  }
+  const writes = new Set([...(entry.writable ?? []), ...Object.keys(entry.defaults ?? {})]);
+  const shareCodes = shareCodeColumns(entries, entry.table, ctx.index);
+  const guests = guestUploadColumns(entries, entry.table);
+  if (new Set(media).size !== media.length) out.push({ path: at('media'), message: 'a media column is named twice' });
+  for (const ref of media) {
+    const found = ctx.index.column(entry.table, ref) as
+      | (ColumnShape & { rules?: { code?: unknown; secret?: boolean; personal?: boolean; file?: { accept?: readonly string[] } } })
+      | undefined;
+    if (found === undefined) {
+      out.push({ path: at('media'), message: `"${entry.table}" has no column "${ref}"` });
+      continue;
+    }
+    if (found.type !== 'text' || found.rules?.file === undefined) out.push({ path: at('media'), message: `"${entry.table}.${ref}" holds no file: a text column with a file rule (rules.file)` });
+    if (writes.has(ref)) out.push({ path: at('media'), message: `"${ref}" is played by a link the server hands out, so a browser never writes it` });
+    if (entry.select !== undefined && !entry.select.includes(ref)) out.push({ path: at('media'), message: `"${ref}" is not one of the columns the entry shows` });
+    if (gated) continue;
+    if (found.rules?.secret === true || found.rules?.code !== undefined || shareCodes.includes(ref)) {
+      out.push({ path: at('media'), message: `"${entry.table}.${ref}" is kept from readers, so it is no media anyone may play` });
+    }
+    if (found.rules?.personal === true) out.push({ path: at('media'), message: `"${entry.table}.${ref}" is personal data, so it is no media anyone may play` });
+    if (guests.has(ref)) out.push({ path: at('media'), message: `guests upload into "${entry.table}.${ref}", and a guest's file is kept private, so it is no media anyone may play` });
   }
   return out;
 }

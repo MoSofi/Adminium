@@ -498,6 +498,8 @@ export const publicEndpointDefinitionSchema = z
     pictures: z.array(columnSchema).min(1).max(4).optional(),
     /** File columns of product assets any visitor's browser may load, through the rows this endpoint reads. */
     assets: z.array(columnSchema).min(1).max(8).optional(),
+    /** File columns of films, recordings and captions a page plays by a signed link (`routes/public/media.ts`). */
+    media: z.array(columnSchema).min(1).max(8).optional(),
     /**
      * An add-on's endpoint on every attached app's key: the text column that
      * holds the key of the app a row is for. Each key's scope is derived held
@@ -702,6 +704,7 @@ function ordered(def: PublicEndpointDefinition): Record<string, unknown> {
   }
   if (def.pictures !== undefined) out['pictures'] = [...def.pictures];
   if (def.assets !== undefined) out['assets'] = [...def.assets];
+  if (def.media !== undefined) out['media'] = [...def.media];
   if (def.app_column !== undefined) out['app_column'] = def.app_column;
   if (def.held_by !== undefined) out['held_by'] = def.held_by;
   if (def.held_from !== undefined) out['held_from'] = def.held_from;
@@ -1185,6 +1188,7 @@ export function definitionToResource(
   }
   if (def.pictures !== undefined) resource.pictures = [...def.pictures];
   if (def.assets !== undefined) resource.assets = [...def.assets];
+  if (def.media !== undefined) resource.media = [...def.media];
   if (def.every_surface === true) resource.everySurface = true;
   if (def.counted !== undefined) resource.counted = def.counted;
   return resource;
@@ -1428,6 +1432,23 @@ function assetIssues(def: PublicEndpointDefinition, table: ResolvedTable): Scope
   return out;
 }
 
+/** Films, recordings and captions a page plays by a signed link: shown file columns no caller writes. */
+function mediaIssues(def: PublicEndpointDefinition, table: ResolvedTable): ScopeIssue[] {
+  const out: ScopeIssue[] = [];
+  const visible = visibleColumns(table);
+  const written = new Set([...(def.writable ?? []), ...Object.keys(def.defaults ?? {})]);
+  for (const column of def.media ?? []) {
+    if (!visible.has(column)) {
+      out.push({ code: 'ENDPOINT_MEDIA_UNKNOWN_COLUMN', message: `"${column}" is not a column of ${def.source}`, column });
+      continue;
+    }
+    if (!def.select.includes(column)) out.push({ code: 'ENDPOINT_MEDIA_NOT_SELECTED', message: `"${column}" is played by a link, so it is one of the columns shown`, column });
+    if (table.columns.get(column)?.file === undefined) out.push({ code: 'ENDPOINT_MEDIA_NO_FILE', message: `"${column}" holds no file: a column with a file rule`, column });
+    if (written.has(column)) out.push({ code: 'ENDPOINT_MEDIA_WRITABLE', message: `"${column}" is played by a link the server hands out, so no caller writes it`, column });
+  }
+  return out;
+}
+
 /**
  * Every issue with a definition, in one list — the scope compiler's
  * discipline, because an operator fixing a definition should see all of it.
@@ -1599,6 +1620,7 @@ export function endpointIssues(input: unknown, ctx: EndpointCompileContext): Sco
     uploadIssues(table, def.uploads, def.writable ?? [], def.source, push);
   }
   if (def.assets !== undefined) issues.push(...assetIssues(def, table).map((issue) => ({ ...issue, ref })));
+  if (def.media !== undefined) issues.push(...mediaIssues(def, table).map((issue) => ({ ...issue, ref })));
   if (def.app_column !== undefined) {
     const column = table.columns.get(def.app_column);
     if (column === undefined) push('ENDPOINT_APP_COLUMN', `"${def.app_column}" is not a column of ${def.source}`, 'app_column');

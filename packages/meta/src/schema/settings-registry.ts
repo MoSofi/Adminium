@@ -61,6 +61,14 @@ function def<T>(
 /** Shorthand for the common case: operator-authored config that a bundle carries. */
 const P: DefOptions = { portable: true };
 
+/**
+ * The video players a customer page may embed, a fixed list: each names the
+ * player's own frame origins in `apps/server/src/public-api/media-players.ts`.
+ * Growing it is a release, never a setting.
+ */
+export const MEDIA_PLAYER_KEYS = ['youtube', 'vimeo', 'bunny', 'mux', 'wistia', 'loom', 'cloudflare'] as const;
+export type MediaPlayerKey = (typeof MEDIA_PLAYER_KEYS)[number];
+
 /** Where the owner's clamd listens: a socket on this machine, or a host and port. */
 export const fileScannerSchema = z
   .discriminatedUnion('via', [
@@ -392,6 +400,10 @@ export const SETTINGS_REGISTRY = {
    * with the tick on. NOT portable: showing a map makes each browser fetch
    * map pictures from a map server, which is this install's own decision.
    */
+  // The video players a customer page may embed in a frame (plan 92, LA3): names from Adminium's own fixed list
+  // (`MEDIA_PLAYER_KEYS`), switched on by the owner in Studio; their origins go into `frame-src` on customer pages
+  // only. An origin off the list can never be stored: the list is the schema.
+  'media.players': def<MediaPlayerKey[]>(z.array(z.enum(MEDIA_PLAYER_KEYS)).max(MEDIA_PLAYER_KEYS.length), [], 'Video players customer pages may embed', P),
   'maps.enabled': def<boolean | null>(z.boolean().nullable(), null, 'Show maps (their pictures come from the map server)'),
   /*
    * Whether the SERVER asks the routing server for a route along roads. Off
@@ -769,8 +781,9 @@ export const SETTINGS_REGISTRY = {
   'files.allowedTypes': def(
     z.array(z.string().min(1).max(20)),
     // TIFF (kept, handed back as a download), and a shop's models and web fonts (each read whole as it is uploaded),
-    // since the release that knows them.
-    ['pdf', 'png', 'jpeg', 'gif', 'webp', 'heic', 'svg', 'zip', 'office', 'mp4', 'mp3', 'wav', 'webm', 'ogg', 'csv', 'text', 'markdown', 'json', 'tiff', 'glb', 'stl', '3mf', 'woff2'],
+    // since the release that knows them; a phone's recording (M4A) and a video's captions (WebVTT) since plan 92's,
+    // added to a list an owner already saved by migration 0215 (where it took MP3 or text).
+    ['pdf', 'png', 'jpeg', 'gif', 'webp', 'heic', 'svg', 'zip', 'office', 'mp4', 'mp3', 'wav', 'webm', 'ogg', 'csv', 'text', 'markdown', 'json', 'tiff', 'glb', 'stl', '3mf', 'woff2', 'm4a', 'vtt'],
     'File types accepted on upload (the sniffed type must be one of these)',
     P,
   ),

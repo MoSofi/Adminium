@@ -318,7 +318,14 @@ export const COLUMN_SEMANTICS = [
  * anything that could run (`files/svg.ts`); a model (GLB, STL, 3MF) and a web
  * font (WOFF2) only when their whole bytes are what they say (`files/models.ts`).
  */
-export const FILE_COLUMN_KINDS = ['png', 'jpeg', 'webp', 'gif', 'pdf', 'office', 'zip', 'csv', 'text', 'markdown', 'json', 'mp4', 'webm', 'mp3', 'wav', 'ogg', 'tiff', 'svg', 'glb', 'stl', '3mf', 'woff2'] as const;
+export const FILE_COLUMN_KINDS = ['png', 'jpeg', 'webp', 'gif', 'pdf', 'office', 'zip', 'csv', 'text', 'markdown', 'json', 'mp4', 'webm', 'mp3', 'wav', 'ogg', 'tiff', 'svg', 'glb', 'stl', '3mf', 'woff2', 'm4a', 'vtt'] as const;
+
+/**
+ * The kinds a file column's `accept` names that only a newer Adminium takes
+ * (`file.mediaKinds` in `words.ts`): audio alone in an MP4 box (`m4a`) and a
+ * video's captions (`vtt`).
+ */
+export const MEDIA_FILE_KINDS = ['m4a', 'vtt'] as const satisfies readonly (typeof FILE_COLUMN_KINDS)[number][];
 
 /**
  * The kinds of file a guest may upload into a file column (`rules.file.upload`),
@@ -326,12 +333,32 @@ export const FILE_COLUMN_KINDS = ['png', 'jpeg', 'webp', 'gif', 'pdf', 'office',
  * (`accept`) it is: pictures, PDF, plain text, TIFF (a print shop's artwork,
  * kept and handed back as a download, never drawn on a page) and SVG (a
  * customer's logo, kept only as the server writes it again, and never served
- * to anyone but staff and the guest who sent it). The column's `accept` names
+ * to anyone but staff and the guest who sent it), and since `file.guestKinds`
+ * an Office document, a zip and a recording. The column's `accept` names
  * each kind its upload takes. Models and fonts are no guest's: customers send
  * logos, photos and finished print files, and the shop makes its own assets.
  */
-export const FILE_UPLOAD_KINDS = { jpg: 'jpeg', png: 'png', pdf: 'pdf', text: 'text', tiff: 'tiff', svg: 'svg' } as const satisfies Readonly<Record<string, (typeof FILE_COLUMN_KINDS)[number]>>;
+export const FILE_UPLOAD_KINDS = {
+  jpg: 'jpeg',
+  png: 'png',
+  pdf: 'pdf',
+  text: 'text',
+  tiff: 'tiff',
+  svg: 'svg',
+  // A student's essay or a filled-in sheet (Word, Excel, PowerPoint), a folder of work as a zip, and a spoken answer
+  // (MP3, a phone's M4A, WAV, Ogg): kept, scanned when the owner has a scanner, and handed to staff as a download
+  // (a recording may play in the dashboard), never drawn as a page.
+  office: 'office',
+  zip: 'zip',
+  mp3: 'mp3',
+  m4a: 'm4a',
+  wav: 'wav',
+  ogg: 'ogg',
+} as const satisfies Readonly<Record<string, (typeof FILE_COLUMN_KINDS)[number]>>;
 export type FileUploadKind = keyof typeof FILE_UPLOAD_KINDS;
+
+/** The guest kinds only a newer Adminium takes (`file.guestKinds` in `words.ts`). */
+export const LATER_UPLOAD_KINDS = ['office', 'zip', 'mp3', 'm4a', 'wav', 'ogg'] as const satisfies readonly FileUploadKind[];
 
 /**
  * The kinds a file column's `accept` names that only a newer Adminium takes
@@ -376,6 +403,25 @@ export function takesPicturesOnly(accept: readonly string[]): boolean {
  * upload, and the owner may set it lower.
  */
 export const FILE_COLUMN_MAX_BYTES = 100 * 1024 * 1024;
+
+/**
+ * The most a file column of films and recordings may say (`maxBytes`): 2 GiB,
+ * the install's own hard ceiling (`files.maxBytes`). Only a column whose
+ * `accept` names nothing but video and audio kinds ({@link MEDIA_PLAY_KINDS})
+ * goes past {@link FILE_COLUMN_MAX_BYTES}, a lesson's film being larger than
+ * any print file; a guest's upload stays within the smaller one. The install's
+ * own `files.maxBytes` (200 MiB unless the owner raises it) still holds every
+ * upload. Past 100 MiB, a column needs the release that reads it (`file.mediaLarge`).
+ */
+export const FILE_COLUMN_MEDIA_MAX_BYTES = 2 * 1024 * 1024 * 1024;
+
+/** The kinds a file column of films and recordings takes, and nothing else, to go past 100 MiB. */
+export const MEDIA_PLAY_KINDS = ['mp4', 'webm', 'mp3', 'm4a', 'wav', 'ogg'] as const satisfies readonly (typeof FILE_COLUMN_KINDS)[number][];
+
+/** Whether a file rule takes films and recordings and nothing else. */
+export function takesMediaOnly(accept: readonly string[]): boolean {
+  return accept.length > 0 && accept.every((kind) => (MEDIA_PLAY_KINDS as readonly string[]).includes(kind));
+}
 
 /**
  * The largest picture served to every visitor (an entry's `pictures`, through
@@ -1059,12 +1105,13 @@ export const columnRulesSchema = z
     file: z
       .object({
         accept: z.array(z.enum(FILE_COLUMN_KINDS)).min(1).max(FILE_COLUMN_KINDS.length),
-        maxBytes: z.number().int().min(1024).max(FILE_COLUMN_MAX_BYTES),
+        // Past FILE_COLUMN_MAX_BYTES only for a column of films and recordings (checked with the column's rules).
+        maxBytes: z.number().int().min(1024).max(FILE_COLUMN_MEDIA_MAX_BYTES),
         maxCount: z.number().int().min(1).max(FILE_COLUMN_MAX_COUNT).optional(),
         /**
          * What a GUEST may upload into the column, through a public entry that
-         * lists it in `uploads`: the kinds (pictures, PDF, plain text, TIFF, SVG;
-         * each one the column's `accept` names), the most bytes of one (at most
+         * lists it in `uploads`: the kinds (pictures, PDF, plain text, TIFF, SVG,
+         * Office documents, a zip, a recording; each one the column's `accept` names), the most bytes of one (at most
          * the column's `maxBytes`) and, in a list, how many (at most the
          * column's `maxCount`). The file is kept unattached for a day; the
          * guest's next write through the entry names it, and it becomes the
@@ -3195,6 +3242,9 @@ export function appReferenceIssues(
           out.push({ path: here('file'), message: `a file is kept in a text column, a list of files in a json column, and "${table.ref}.${column.ref}" is ${column.type}` });
         }
         if (new Set(rules.file.accept).size !== rules.file.accept.length) out.push({ path: here('file', 'accept'), message: 'each kind of file is named once' });
+        if (rules.file.maxBytes > FILE_COLUMN_MAX_BYTES && !takesMediaOnly(rules.file.accept)) {
+          out.push({ path: here('file', 'maxBytes'), message: `a file column takes at most ${String(FILE_COLUMN_MAX_BYTES)} bytes; only a column of films and recordings (${MEDIA_PLAY_KINDS.join(', ')}) takes more` });
+        }
         // What a guest uploads is a file the column takes, no larger, and no more of them than it holds.
         const upload = rules.file.upload;
         if (upload !== undefined) {

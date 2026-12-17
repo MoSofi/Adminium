@@ -1600,6 +1600,8 @@ export interface AdminiumPublicKeysTable {
   /** The key's budget a minute at its app's peak (wave 0048); null for Adminium's own. */
   peakReads: number | null;
   peakWrites: number | null;
+  /** JSON `[{ address, seats, label }]`: the addresses a class sits behind, each counted as that many visitors (wave 0216). */
+  classrooms: ColumnType<string | null, string | null | undefined, string | null>;
   expiresAt: Ts | null;
   revokedAt: Ts | null;
   lastUsedAt: Ts | null;
@@ -1898,6 +1900,20 @@ export interface AdminiumAssistantUseTable {
 }
 
 /** Pictures made with AI by everybody, one row a UTC day. */
+/** Where a signed-in person stopped in a film (wave 0217): one row per key, person, entry, row and column. */
+export interface AdminiumMediaPositionsTable {
+  id: Id;
+  keyId: string;
+  /** A hash of the session's claim: the row it names, never an address. */
+  person: string;
+  ref: string;
+  rowId: string;
+  columnRef: string;
+  seconds: number;
+  durationSeconds: number | null;
+  updatedAt: Ts;
+}
+
 export interface AdminiumPictureUseTable {
   day: string;
   made: ColumnType<number, number | undefined, number>;
@@ -3818,6 +3834,7 @@ export interface MetaDB {
   adminium_assistant_turns: AdminiumAssistantTurnsTable;
   adminium_assistant_use: AdminiumAssistantUseTable;
   adminium_picture_use: AdminiumPictureUseTable;
+  adminium_media_positions: AdminiumMediaPositionsTable;
   adminium_teams: AdminiumTeamsTable;
   adminium_team_members: AdminiumTeamMembersTable;
   adminium_automation_spells: AdminiumAutomationSpellsTable;

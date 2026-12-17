@@ -129,6 +129,7 @@ import {
   issueCsrfToken,
   type CsrfDeps,
 } from '../security/csrf.js';
+import { classroomFloodMax } from '../public-api/limiter.js';
 
 declare module 'fastify' {
   interface FastifyContextConfig {
@@ -144,6 +145,10 @@ declare module 'fastify' {
      * read; a `rateLimitSubject` that reads the body asks for `preHandler`.
      */
     rateLimitHook?: 'preHandler' | undefined;
+  }
+  interface FastifyInstance {
+    /** The most seats a live browser key names as a classroom at this address, or null (the public routes decorate it). */
+    classroomSeatsAt: (ip: string) => number | null;
   }
 }
 
@@ -347,6 +352,13 @@ export const RATE_BUCKETS = {
    * plugin counts them again per /64 and per key; this is the backstop.
    */
   'public-picture': { max: 1200, timeWindowMs: 60_000, keyBy: 'ip' },
+  /**
+   * A film played by a signed media link (`/public/media/:token`): a player
+   * asks for its pieces a few times a second while it fills its buffer. The
+   * public plugin counts them again per /64, a classroom by its seats; this
+   * is the backstop, raised for a classroom's address as `public` is.
+   */
+  'public-media': { max: 2400, timeWindowMs: 60_000, keyBy: 'ip' },
   // The pay page: whoever holds a pay link, by network address. Reading the
   // page is cheap; starting a checkout is capped harder here and again per
   // link and per install in meta (`routes/pay`), where every process counts.
@@ -819,10 +831,19 @@ export const corePlugin = fp<CorePluginOptions>(
       // A route may count some requests by a subject of its own (the mail door: a genuine link); the rest by the bucket's rule.
       const subjectOf = route.config?.rateLimitSubject;
       const byRule = (request: FastifyRequest) => (spec.keyBy === 'ip' ? request.ip : principalKey(request));
+      // The public backstop of an address a browser key names as a classroom goes by its seats, as the public
+      // flood guard does (`public-api/classrooms.ts`); the public routes say which addresses those are.
+      const classroomMax =
+        bucket === 'public' || bucket === 'public-media'
+          ? (request: FastifyRequest) => {
+              const seatsAt = request.server.hasDecorator('classroomSeatsAt') ? request.server.classroomSeatsAt : undefined;
+              return classroomFloodMax(spec.max, seatsAt === undefined ? null : seatsAt(request.ip)) * scale;
+            }
+          : null;
       route.config = {
         ...route.config,
         rateLimit: {
-          max: spec.max * scale,
+          max: classroomMax ?? spec.max * scale,
           timeWindow: spec.timeWindowMs,
           ...(route.config?.rateLimitHook === undefined ? {} : { hook: route.config.rateLimitHook }),
           keyGenerator:

@@ -137,7 +137,11 @@ import type { NotificationPublisher } from '../../notifications/notify.js';
 import { holdingOf, holdingRow, type HoldsAnswer } from '../../public-api/holds.js';
 import { addressesOf, hashToken, normaliseToken, stillOpen, tokenClaimOf, tokenSessionOpen, type TokenClaim, type TokenGrant } from '../../public-api/token-claim.js';
 import { addOnSettingsParams, addOnSettingsReply, publicAddOnSettings } from '../../public-api/add-on-settings.js';
+import { createClassroomIndex, seatsFor, type ClassroomIndex } from '../../public-api/classrooms.js';
 import { fileIdOf, privateFileHeaders, privateFileParams } from '../../public-api/private-file.js';
+import { mediaKey } from '../../public-api/media-token.js';
+import { createDurationCache } from '../../files/media-duration.js';
+import { registerMedia, type MediaFileOf } from './media.js';
 import {
   LINK_CODE_FAILURES_DAY,
   LINK_SESSION_IDLE_MS,
@@ -364,6 +368,8 @@ export interface PublicRoutesDeps {
   switches?: Switches | undefined;
   /** Injectable for tests; a fresh limiter otherwise. */
   limiter?: PublicRateLimiter | undefined;
+  /** Injectable for tests; read from the live keys otherwise (`classrooms.ts`). */
+  classrooms?: ClassroomIndex | undefined;
   /**
    * The document pipeline. Absent = this build cannot draw documents, and
    * every `/public/documents*` route says so with the same refusal a key
@@ -1365,6 +1371,12 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
   const views = deps.views ?? createPublicViews(meta);
   const viewFor = views.viewFor;
   const resolver = deps.resolver ?? createPublicResolver(meta, views);
+  // The largest classroom any live key names at each address: what the flood guard goes by before a key is read.
+  // Signed media links (`media.ts`): their own key, and the films' lengths read once each.
+  const mediaSecret = mediaKey(env.ADMINIUM_SECRET);
+  const mediaDurations = createDurationCache();
+  const classroomsUnread: { log: (error: unknown) => void } = { log: () => undefined };
+  const classrooms = deps.classrooms ?? createClassroomIndex({ list: () => publicKeysRepo(meta).listWithClassrooms(), onError: (error) => classroomsUnread.log(error) });
   /** What the sign-in link's job and routes share. */
   const linkDeps: SignInLinkDeps = { meta, manager, views, crypto: addressCrypto, addressSecret, codeSecret };
   const keyTouches = createTouchThrottle();
@@ -1540,7 +1552,8 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
      * either was a fresh bucket per random value. The class
      * limits come after resolution, below.
      */
-    if (!admit(reply, limiter.hitUnverified(request.ip))) return null;
+    // A classroom a live key names at this address (`classrooms.ts`) raises the ceiling: the address, never the token, says so.
+    if (!admit(reply, limiter.hitUnverified(request.ip, classrooms.seatsAt(request.ip)))) return null;
 
     /*
      * Resolution comes AFTER the flood guard, so an invalid-key flood buys at
@@ -1741,6 +1754,8 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
       sessionId: session?.id,
       // A kiosk counts per staff sign-in: every waiting patient shares its address.
       ...(key.requiresStaff !== null && request.session !== null ? { staffSessionId: request.session.id } : {}),
+      // A class behind one address the owner named on this key: its per-address counts go by the seats (`classrooms.ts`).
+      seats: seatsFor(key.classrooms, request.ip),
     };
     const counts: PublicLimit = key.requiresStaff !== null && limit === 'public-claim' ? 'public-staff-claim' : limit;
     const ref = (request.params as { ref?: unknown } | undefined)?.ref;
@@ -1794,6 +1809,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
           ip: request.ip,
           ...(counted.staffSessionId === undefined ? {} : { staffSessionId: counted.staffSessionId }),
           ...(session === null ? {} : { sessionId: session.id }),
+          seats: counted.seats,
         },
         key.peak === null ? undefined : rung === 'read' ? key.peak.reads : key.peak.writes,
       );
@@ -2322,6 +2338,12 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
   };
 
   return async (app) => {
+    // Read as the routes register (an injected index too: a test's, or compose's shared with the key admin).
+    classroomsUnread.log = (error) => app.log.warn({ err: error }, 'could not read the classrooms of the public keys');
+    await classrooms.reload().catch(classroomsUnread.log);
+    if (deps.classrooms === undefined) app.addHook('onClose', async () => classrooms.close());
+    // The core backstop of the public bucket reads the same index (`plugins/core.ts`).
+    if (!app.hasDecorator('classroomSeatsAt')) app.decorate('classroomSeatsAt', (ip: string) => classrooms.seatsAt(ip));
     // Doors anybody may open: hidden with the other public pages (`security/route-audience.ts`).
     tagRoutes(app, 'public');
     /*
@@ -5910,6 +5932,108 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         return reply.send(opened.stream as unknown as never);
       },
     );
+
+    /* ---------------------------------------------------------- gated media */
+    /*
+     * A film, a recording or captions played by a signed link (`media.ts`):
+     * the link is handed out for the file a media column of a row names, the
+     * row read as the private file route above reads it; the link itself is
+     * served to a player that sends no header.
+     */
+    const mediaFileOf = async (
+      request: FastifyRequest,
+      reply: FastifyReply,
+      ok: { key: ResolvedKey; session: PublicSessionContext | null },
+      ref: string,
+      rowId: string,
+      column: string,
+    ): Promise<MediaFileOf | null | 'replied'> => {
+      const found = await resolveResource(request, reply, ok, ref, 'read');
+      if (found === null) return 'replied';
+      if (!(found.resource.media ?? []).includes(column)) return null;
+      let pk;
+      try {
+        pk = parseRecordId(found.table, rowId);
+      } catch {
+        return null;
+      }
+      const byKey: RecordFilter[] = Object.entries(pk).map(([name, value]) => ({ column: name, op: 'eq', value }) as RecordFilter);
+      const keyFilter: RecordFilter = byKey.length === 1 ? (byKey[0] as RecordFilter) : { and: byKey };
+      let value: unknown;
+      const withheld = withholding(found.resource, ok.key.scope, ok.session, found.view, found.table, await declaredWithholds(ok.key.connectionId, found.resource), ok.key.purpose);
+      try {
+        const result = await runList({
+          db: readerFor(found, found.table, found.visibility),
+          view: found.view,
+          table: found.table,
+          params: { limit: 1, count: 'none' },
+          canReadPii: readsOwnPii(ok.key.scope, found.resource, ok.session, found.table, found.view),
+          dialect: found.dialect,
+          mandatory: combinePredicates(found.predicate, keyFilter) ?? keyFilter,
+          ...heldAs(found.resource),
+          exposeColumns: [...new Set([column, ...withheld.expose])],
+        });
+        const row = result.data[0];
+        if (row !== undefined) await withheld.prepare(found.db, [row]);
+        value = row === undefined ? undefined : withheld.apply(row)[column];
+      } catch {
+        return null;
+      }
+      const fileId = fileIdOf(value);
+      if (fileId === null) return null;
+      const file = await filesRepo(meta).findById(fileId);
+      const entityTable = auditEntityKeyPart(found.table.id);
+      const entityId = auditEntityKeyPart(pkLabel(found.table, pk));
+      if (
+        file === null ||
+        file.kind === SHIPPING_LABEL_FILE_KIND ||
+        file.deletedAt !== null ||
+        file.entityConnectionId !== ok.key.connectionId ||
+        file.attachedAt === null ||
+        file.entityTable !== entityTable ||
+        file.entityId !== entityId
+      ) {
+        return null;
+      }
+      const mail = file.kind === MAIL_FILE_KIND ? ((await deps.mailFileServed?.(file.id)) ?? null) : undefined;
+      if (mail === null) return null;
+      await touchKey(ok.key.keyId);
+      return { file, mail, resource: found.resource, entityTable, entityId };
+    };
+    registerMedia(app as unknown as FastifyInstance, {
+      meta,
+      storage: deps.storage,
+      signingKey: mediaSecret,
+      durations: mediaDurations,
+      limiter,
+      gate: (request, reply, limit) => gate(request, reply, limit),
+      fileOf: mediaFileOf,
+      keyById: async (keyId) => {
+        const key = (await resolver.resolveId?.(keyId)) ?? null;
+        return key === null ? null : withOpenDoors(meta, key);
+      },
+      sessionAlive: async (sessionId, keyId) => {
+        const session = await sessions.findById(sessionId);
+        if (session === null || session.keyId !== keyId) return false;
+        // A film that plays is a session in use: a link's and an account's slide as a request through the gate does.
+        if (sessionTouches.due(session.id)) {
+          const at = Date.now();
+          const [idle, most] = session.kind === 'account' ? [ACCOUNT_SESSION_IDLE_MS, ACCOUNT_SESSION_MAX_MS] : [LINK_SESSION_IDLE_MS, LINK_SESSION_MAX_MS];
+          // Kept from failing the piece: a slide that did not land is tried again at the next due touch.
+          const touched: Promise<unknown> = session.kind === 'link' || session.kind === 'account' ? sessions.slide(session.id, Math.min(at + idle, Number(session.createdAt) + most), at) : sessions.touch(session.id, at);
+          void touched.catch(() => undefined);
+        }
+        return true;
+      },
+      mailFileServed: deps.mailFileServed,
+      seatsAt: (ip) => classrooms.seatsAt(ip),
+      applyCors,
+      isEnabled,
+      admit,
+      fail,
+      preflight,
+      personal: (request) => personal.add(request),
+    });
 
     /* ------------------------------------------------- a guest's file for a column */
     // One file a guest uploads for an app's file column, for their next write to name (`uploads.ts`).

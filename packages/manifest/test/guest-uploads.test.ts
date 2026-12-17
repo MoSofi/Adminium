@@ -65,7 +65,8 @@ describe("a guest's upload into a file column", () => {
     expect(FILE_COLUMN_MAX_BYTES).toBe(100 * MB);
     expect(FILE_COLUMN_EARLIER_MAX_BYTES).toBe(25 * MB);
     expect(FILE_COLUMN_KINDS).toContain('tiff');
-    expect(FILE_UPLOAD_KINDS).toEqual({ jpg: 'jpeg', png: 'png', pdf: 'pdf', text: 'text', tiff: 'tiff', svg: 'svg' });
+    // And since plan 92's release (`file.guestKinds`): Word and the other Office files, a zip, and a recording.
+    expect(FILE_UPLOAD_KINDS).toEqual({ jpg: 'jpeg', png: 'png', pdf: 'pdf', text: 'text', tiff: 'tiff', svg: 'svg', office: 'office', zip: 'zip', mp3: 'mp3', m4a: 'm4a', wav: 'wav', ogg: 'ogg' });
     const m = printShop();
     (columnOf(m, 'order_items', 'artwork')['rules'] as { file: Doc }).file['maxBytes'] = 100 * MB + 1;
     expect(issuesText(m)).toContain('maxBytes');

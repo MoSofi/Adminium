@@ -3079,6 +3079,11 @@ export default {
       "body": "是否显示地图、会询问哪些服务器，以及每台服务器会得知什么。",
       "cta": "打开地图设置"
     },
+    "mediaCard": {
+      "heading": "视频播放器",
+      "body": "客户页面可以从哪些视频服务播放影片。",
+      "cta": "打开视频播放器"
+    },
     "paymentsCard": {
       "heading": "付款",
       "body": "让客户支付应付款项：付款链接、付款页面、Stripe 和 PayPal，以及手动付款方式。",
@@ -4806,6 +4811,15 @@ export default {
       "off": "关闭时，距离是在本服务器上算出的直线距离，并标为“约”。不会向外部询问任何内容。",
       "whyEnvOff": "运行本服务器的人已关闭路线服务器（ADMINIUM_ROUTING_SERVER=off，或用 ADMINIUM_NETWORK_FEATURES=off 关闭所有对外请求），所以这个开关不起作用。"
     }
+  },
+  "settingsMedia": {
+    "title": "视频播放器",
+    "subtitle": "客户页面可以从哪些视频服务播放影片。",
+    "loadFailed": "无法读取这些设置。请重新加载页面。",
+    "intro": "你上传的影片从本服务器播放，仅限获准观看的人，这里无需任何设置。保存在视频服务上的影片会在该服务的播放器中播放，嵌入页面：请开启应用页面所用的每个服务。该服务会看到访客的网络地址及其观看的内容。",
+    "saveFailed": "无法保存。请重试。",
+    "frames": "客户页面可以嵌入 {hosts}。",
+    "switch": "允许 {name} 视频"
   },
   "payments": {
     "service": {
@@ -8542,7 +8556,8 @@ export default {
       "legalNotice": "法律声明",
       "privacy": "隐私",
       "terms": "条款",
-      "withdrawal": "撤回信息"
+      "withdrawal": "撤回信息",
+      "accessibility": "无障碍声明"
     },
     "cell": {
       "own": "自有，版本 {number}",
@@ -8579,6 +8594,7 @@ export default {
       "terms": "该应用没有条款",
       "withdrawalEu": "该应用向欧盟消费者销售，但没有撤回信息",
       "withdrawal": "该应用没有撤回信息",
+      "accessibility": "该应用没有无障碍声明",
       "identity": "该应用没有注明任何商家",
       "identityBody": "在填写商家信息之前，其法律声明、支付页面和收据都不会注明卖方。",
       "paused": "订单仍会继续进来，没有任何内容被暂停。",
@@ -8587,6 +8603,7 @@ export default {
       "linePrivacy": "没有隐私声明",
       "lineTerms": "没有条款",
       "lineWithdrawal": "没有撤回信息",
+      "lineAccessibility": "没有无障碍声明",
       "warningTitle": "部分应用缺少法律文本",
       "line": "{name}（{address}）：{missing}",
       "lineIdentity": "没有商家信息",

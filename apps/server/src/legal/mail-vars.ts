@@ -5,7 +5,7 @@
  * `{{<row>.legal.<kind>}}` — for a row a message reads (`order`, `booking`)
  * whose table keeps the legal texts it was placed under (`rules.legalVersion`):
  * the texts of THAT version, as it was published, whatever was published
- * since. `<kind>` is `terms`, `privacy`, `withdrawal_info` or `legal_notice`;
+ * since. `<kind>` is `terms`, `privacy`, `withdrawal_info`, `legal_notice` or `accessibility`;
  * beside them `{{<row>.legal.version}}` (its number) and
  * `{{<row>.legal.accepted_at}}` (when the customer accepted it, as the row's
  * own column prints it).

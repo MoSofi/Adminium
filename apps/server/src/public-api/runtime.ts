@@ -91,6 +91,7 @@ export function createPublicResolver(
   const scopes = publicScopesRepo(meta);
   return createPublicKeyResolver({
     findKeysByPrefix: (prefix) => keys.findByPrefix(prefix),
+    findKeyById: (id) => keys.findById(id),
     findScopeById: (id) => scopes.findById(id),
     /*
      * Column existence, so `compileScope` refuses a scope naming a column the
