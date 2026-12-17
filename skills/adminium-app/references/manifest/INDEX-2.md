@@ -18,7 +18,8 @@
 | `references/manifest/public-access-4.md` | Public access (part 4) | 1077 |
 | `references/manifest/public-access--filters.md` | Public access — Filters | 835 |
 | `references/manifest/public-access--windows-on-a-moment.md` | Public access — Windows on a moment | 2049 |
-| `references/manifest/public-access--a-person-s-own-rows.md` | Public access — A person's own rows | 7450 |
+| `references/manifest/public-access--a-person-s-own-rows.md` | Public access — A person's own rows | 6622 |
+| `references/manifest/public-access--a-person-s-own-rows-2.md` | Public access — A person's own rows (part 2) | 1576 |
 | `references/manifest/public-access--rows-visible-with-their-parent.md` | Public access — Rows visible with their parent | 2567 |
 | `references/manifest/public-access--a-create-with-its-child-rows.md` | Public access — A create with its child rows | 5159 |
 | `references/manifest/public-access--dry-runs-price-checks-and-retries.md` | Public access — Dry runs, price checks and retries | 1764 |
@@ -68,7 +69,8 @@
 | `references/manifest/a-self-made-app--apps-requires.md` | A self-made app — `apps.requires` | 1407 |
 | `references/manifest/a-self-made-app--instance.md` | A self-made app — `instance` | 2455 |
 | `references/manifest/a-self-made-app--reports-invoicelayouts-and-scheduledreports.md` | A self-made app — `reports`, `invoiceLayouts` and `scheduledReports` | 1310 |
-| `references/manifest/a-self-made-app--payments.md` | A self-made app — `payments` | 6915 |
+| `references/manifest/a-self-made-app--payments.md` | A self-made app — `payments` | 6703 |
+| `references/manifest/a-self-made-app--payments-2.md` | A self-made app — `payments` (part 2) | 2311 |
 | `references/manifest/add-on-manifests.md` | Add-on manifests | 5803 |
 | `references/manifest/add-on-manifests--an-add-on-with-tables-of-its-own.md` | Add-on manifests — An add-on with tables of its own | 7692 |
 | `references/manifest/add-on-manifests--an-add-on-with-tables-of-its-own-2.md` | Add-on manifests — An add-on with tables of its own (part 2) | 4149 |
@@ -76,7 +78,5 @@
 | `references/manifest/add-on-manifests--ledgers.md` | Add-on manifests — Ledgers | 6974 |
 | `references/manifest/add-on-manifests--the-price-question.md` | Add-on manifests — The price question | 2135 |
 | `references/manifest/add-on-manifests--the-design-question.md` | Add-on manifests — The design question | 1816 |
-| `references/manifest/add-on-manifests--shapes.md` | Add-on manifests — Shapes | 2541 |
-| `references/manifest/add-on-manifests--steps-for-automations.md` | Add-on manifests — Steps for Automations | 5011 |
 
 More: `references/manifest/INDEX-3.md`

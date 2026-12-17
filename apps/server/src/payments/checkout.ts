@@ -338,6 +338,8 @@ export function createCheckoutService(deps: CheckoutDeps) {
         takenCurrency: state.currency,
         paidWith: state.paidWith,
         settledAt: state.settledAt ?? at,
+        // What the service kept for itself, when it says (LA16): the app's payment row carries it.
+        ...(state.fee == null ? {} : { feeAmount: state.fee.amount, feeCurrency: state.fee.currency }),
       });
       if (ok) {
         await enqueueRecord(deps.enqueue, attempt.id);

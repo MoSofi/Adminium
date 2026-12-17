@@ -353,6 +353,8 @@ function storedMapping(payable: SavedPayable, realId: (ref: string) => string | 
       ...(payments.currency === undefined ? {} : { currency: payments.currency }),
       ...(payments.refundedElsewhere === undefined ? {} : { refundedElsewhere: payments.refundedElsewhere }),
       ...(payments.tip === undefined ? {} : { tip: payments.tip }),
+      ...(payments.country === undefined ? {} : { country: payments.country }),
+      ...(payments.fee === undefined ? {} : { fee: payments.fee }),
     };
     // Dated money events (LA21): their table by its name here.
     if (payments.events !== undefined) {

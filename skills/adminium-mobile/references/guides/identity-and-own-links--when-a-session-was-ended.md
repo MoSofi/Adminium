@@ -3,7 +3,9 @@
 # Guests, their details and their own links: When a session was ended
 
 A session ended by **Sign out everywhere** or by **Delete my details** answers its next request as
-no session, with the header `x-adminium-session-ended` set to `elsewhere` or `forgotten`. It is
+no session, with the header `x-adminium-session-ended` set to `elsewhere` or `forgotten` (and
+`ended` or `reused` for a session a remembered device minted, when that device was signed out from
+the device list or found copied). It is
 said once, only to the holder of that session's token: after that the token is simply unknown,
 as a lapsed one is. The client drops the session, calls `onSessionEnded(reason)`, and
 `sessionEnded()` answers the reason, so the page can say "You were signed out on another device"

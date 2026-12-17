@@ -11,13 +11,14 @@
  * dispute's money is its own event, never a refund too. A test payment, and
  * an app that names no events table, write nothing.
  */
-import { paymentAttemptsRepo, refundsRepo, type PaymentAttempt } from '@adminium/meta';
+import { payableProfilesRepo, paymentAttemptsRepo, refundsRepo, type PaymentAttempt } from '@adminium/meta';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import type { WriteContext } from '../src/crud/write-context.js';
 import { createPayableSources } from '../src/payments/payables.js';
 import { moneyEventsOf } from '../src/payments/money-events.js';
+import { recordAttempt } from '../src/payments/record.js';
 import { disputeEvent, followRecord, refundEvent, type RefundDeps } from '../src/payments/refunds.js';
 import { installInvoicing, invoicingManifest, LEGS, writerFor, type InvoicingHarness } from './invoicing-install.helpers.js';
 
@@ -33,7 +34,7 @@ function school(): Doc {
     { ref: 'purchases', columns: [id, { ref: 'number', type: 'text', maxLength: 40, nullable: true }, money('total'), money('balance')] },
     {
       ref: 'payments',
-      columns: [id, { ref: 'purchase_id', type: 'fk', references: 'purchases' }, money('amount'), { ref: 'method', type: 'enum', enum: ['cash', 'online'], default: 'cash' }, { ref: 'payment_ref', type: 'text', maxLength: 64, nullable: true, unique: true }, { ref: 'paid_on', type: 'date', nullable: true }, money('refunded')],
+      columns: [id, { ref: 'purchase_id', type: 'fk', references: 'purchases' }, money('amount'), { ref: 'method', type: 'enum', enum: ['cash', 'online'], default: 'cash' }, { ref: 'payment_ref', type: 'text', maxLength: 64, nullable: true, unique: true }, { ref: 'paid_on', type: 'date', nullable: true }, money('refunded'), { ref: 'country', type: 'text', maxLength: 2, nullable: true }, { ref: 'fee', type: 'decimal', scale: 2, nullable: true }],
     },
     {
       ref: 'money_events',
@@ -69,6 +70,8 @@ function school(): Doc {
           method: { column: 'method', values: { '*': 'online' } },
           reference: 'payment_ref',
           refunded: 'refunded',
+          country: 'country',
+          fee: 'fee',
           events: { table: 'money_events', payment: 'payment_id', ref: 'ref', kind: 'kind', amount: 'amount', at: 'at', currency: 'currency', source: 'source' },
         },
       },
@@ -95,18 +98,20 @@ describe.each(LEGS)('dated money events — %s', (dialect, available) => {
     await attempts.move(made.id, 'open', { providerRef: `cs_${String(n)}` });
     await attempts.move(made.id, 'succeeded', { takenAmount: '40.00', takenCurrency: 'EUR', paymentRef: `pi_${dialect}_${String(n)}`, paidWith: { method: 'card', label: 'Visa', delayed: false } });
     await h.rows(`insert into ${h.real('purchases')} (id, number, total, balance) values (${String(n)}, 'P-${String(n)}', 40.00, 0.00)`);
-    await h.rows(`insert into ${h.real('payments')} (id, purchase_id, amount, method, payment_ref) values (${String(n)}, ${String(n)}, 40.00, 'online', '${made.id}')`);
+    await h.rows(`insert into ${h.real('payments')} (purchase_id, amount, method, payment_ref) values (${String(n)}, 40.00, 'online', '${made.id}')`);
+    const [payment] = await h.rows(`select id from ${h.real('payments')} where payment_ref = '${made.id}'`);
     await attempts.move(made.id, 'recording', {});
-    await attempts.move(made.id, 'recorded', { recordedKey: `row:${w.targetOf('payments').table.id}:${String(n)}`, recordedAt: Date.now() });
+    await attempts.move(made.id, 'recorded', { recordedKey: `row:${w.targetOf('payments').table.id}:${String(payment!['id'])}`, recordedAt: Date.now() });
     return (await attempts.byId(made.id))!;
   };
   const momentOf = (value: unknown): number => {
     if (value instanceof Date) return value.getTime();
     const text = String(value).replace(' ', 'T');
-    return Date.parse(/Z|[+-]\d\d:?\d\d$/.test(text) ? text : `${text}Z`);
+    // SQLite keeps a moment as the connection's wall time, which the harness takes from this machine's zone.
+    return /Z|[+-]\d\d:?\d\d$/.test(text) ? Date.parse(text) : new Date(text).getTime();
   };
   const eventsOf = async (payment: number) =>
-    (await h.rows(`select ref, kind, amount, at, currency, source from ${h.real('money_events')} where payment_id = ${String(payment)} order by id`)).map((row) => ({ ...row, amount: Number(row['amount']), at: momentOf(row['at']) }));
+    (await h.rows(`select e.ref, e.kind, e.amount, e.at, e.currency, e.source from ${h.real('money_events')} e join ${h.real('payments')} p on p.id = e.payment_id where p.purchase_id = ${String(payment)} order by e.id`)).map((row) => ({ ...row, amount: Number(row['amount']), at: momentOf(row['at']) }) as { ref: string; kind: string; amount: number; at: number; currency: string | null; source: string | null });
 
   beforeAll(async () => {
     if (!available) return;
@@ -198,6 +203,26 @@ describe.each(LEGS)('dated money events — %s', (dialect, available) => {
     await expect(w.create('money_events', { payment_id: 1, ref: 'made-by-hand', kind: 'refund', amount: '1.00', at }, asPerson)).rejects.toMatchObject({ code: 'TABLE_FORBIDDEN' });
     await expect(w.update('money_events', first!['id'] as number, { amount: '99.00' }, asPerson)).rejects.toMatchObject({ code: 'TABLE_FORBIDDEN' });
     await expect(w.writes.delete({ target: w.targetOf('money_events'), pk: { id: first!['id'] }, context: asPerson, announce: async () => {} } as never)).rejects.toMatchObject({ code: 'TABLE_FORBIDDEN' });
+  });
+
+  it.skipIf(!available)("writes the payer's country and the service's fee the service gave to the payment row, and lets nobody else", async () => {
+    n += 1;
+    const attempts = paymentAttemptsRepo(h.meta);
+    await h.rows(`insert into ${h.real('purchases')} (id, number, total, balance) values (${String(n)}, 'P-${String(n)}', 40.00, 40.00)`);
+    const made = (await attempts.create({ provider: 'fakepay', mode: 'live', accountId: 'acct', payable: { kind: 'profile', connectionId: h.connectionId, tableName: w.targetOf('purchases').table.id, rowKey: String(n) }, payableLabel: `P-${String(n)}`, amount: '40.00', currency: 'EUR', linkId: null, nonce: `nonce-ev-${dialect}`.padEnd(22, 'x'), createdBy: null }))!;
+    await attempts.move(made.id, 'open', { providerRef: `cs_ev_${dialect}` });
+    await attempts.move(made.id, 'succeeded', { takenAmount: '40.00', takenCurrency: 'EUR', paymentRef: `pi_ev_${dialect}`, paidWith: { method: 'card', label: 'Visa ••4242', delayed: false, country: 'AT' }, feeAmount: '1.45', feeCurrency: 'EUR', settledAt: Date.now() });
+    expect((await attempts.byId(made.id))?.fee).toEqual({ amount: '1.45', currency: 'EUR' });
+    // The app's payments switched on, as a payment manager does.
+    const profile = (await payableProfilesRepo(h.meta).byTable(h.connectionId, w.targetOf('purchases').table.id))!;
+    await payableProfilesRepo(h.meta).update(profile.id, { enabled: true });
+    const outcome = await recordAttempt({ meta: h.meta, sources: deps.sources }, made.id);
+    if (outcome.state !== 'recorded') throw new Error(`not recorded: ${JSON.stringify(outcome)}`);
+    const [row] = await h.rows(`select country, fee from ${h.real('payments')} where purchase_id = ${String(n)}`);
+    expect(row!['country']).toBe('AT');
+    expect(Number(row!['fee'])).toBe(1.45);
+    // A person's payment by hand may not say what only the service says.
+    await expect(w.create('payments', { purchase_id: n, amount: '1.00', method: 'cash', country: 'DE' }, asPerson)).rejects.toMatchObject({ code: 'TABLE_FORBIDDEN' });
   });
 
   it.skipIf(!available)('writes nothing for a test payment', async () => {

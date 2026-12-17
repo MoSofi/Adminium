@@ -187,6 +187,7 @@ import { up as up0186 } from './0186_memberships.js';
 import { up as up0187 } from './0187_membership_period_notes.js';
 import { up as up0225 } from './0225_public_devices.js';
 import { up as up0226 } from './0226_refund_occurred.js';
+import { up as up0227 } from './0227_payment_fee.js';
 import { up as up0030 } from './0030_report_documents.js';
 
 export interface MetaMigration {
@@ -361,4 +362,5 @@ export const ALL_MIGRATIONS: readonly MetaMigration[] = [
   { name: '0187_membership_period_notes', up: up0187 },
   { name: '0225_public_devices', up: up0225 },
   { name: '0226_refund_occurred', up: up0226 },
+  { name: '0227_payment_fee', up: up0227 },
 ];

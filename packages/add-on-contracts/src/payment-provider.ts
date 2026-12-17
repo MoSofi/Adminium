@@ -300,6 +300,16 @@ export interface PaidWith {
   readonly label: string;
   /** True for a method whose money arrives later (SEPA, vouchers). */
   readonly delayed: boolean;
+  /**
+   * The country the service knows the payer by, ISO 3166-1 alpha-2: the
+   * card's issuing country (Stripe `payment_method_details.card.country`),
+   * the payer account's country (PayPal `payer.address.country_code`), a
+   * bank account's. A third party's word on where the buyer is: EU VAT's
+   * evidence of the place of supply (Reg. 282/2011 Art. 24f), never typed by
+   * the buyer. Optional; null when the service does not say. Plan 92 LA16;
+   * from engine 0.4.0-rc.16.
+   */
+  readonly country?: string | null;
 }
 
 export const paidWithSchema = z
@@ -311,8 +321,18 @@ export const paidWithSchema = z
       .max(120)
       .refine((text) => !/\d{9,}/.test(text.replace(/[\s-]/g, '')), 'never a card or account number'),
     delayed: z.boolean(),
+    country: z.string().regex(/^[A-Z]{2}$/, 'an ISO 3166-1 alpha-2 code such as DE').nullable().optional(),
   })
   .strict();
+
+/** What the service kept of a payment for itself (LA16): its fee, in the currency it charged it in. */
+export interface ServiceFee {
+  /** A decimal in major units ("1.75"). */
+  readonly amount: string;
+  readonly currency: string;
+}
+
+export const serviceFeeSchema = z.object({ amount: decimalAmountSchema, currency: currencyCodeSchema }).strict();
 
 /** How a checkout stands, re-read from the provider (never from a webhook body). */
 export interface CheckoutState {
@@ -332,6 +352,13 @@ export interface CheckoutState {
   readonly settledAt: number | null;
   /** The provider's words for a failure, if any. */
   readonly failureMessage: string | null;
+  /**
+   * What the service kept for itself (Stripe's balance transaction `fee`,
+   * PayPal's `seller_receivable_breakdown.paypal_fee`), once it says. A
+   * ledger's line of fees (plan 92 LA16, LM2). Optional; from engine
+   * 0.4.0-rc.16.
+   */
+  readonly fee?: ServiceFee | null;
 }
 
 export const checkoutStateSchema = z
@@ -347,6 +374,7 @@ export const checkoutStateSchema = z
     paidWith: paidWithSchema.nullable(),
     settledAt: z.number().int().nonnegative().nullable(),
     failureMessage: z.string().max(2000).nullable(),
+    fee: serviceFeeSchema.nullable().optional(),
   })
   .strict()
   .refine((state) => (state.amount === null) === (state.currency === null), 'amount and currency come together')

@@ -206,6 +206,8 @@ export interface PaymentAttempt {
   takenAmount: string | null;
   takenCurrency: string | null;
   paidWith: unknown;
+  /** What the payment service kept for itself (LA16), once it says. */
+  fee: { amount: string; currency: string } | null;
   problem: AttemptProblem | null;
   recordedKey: string | null;
   createdBy: string | null;
@@ -288,6 +290,9 @@ export interface AttemptPatch {
   takenAmount?: string | null;
   takenCurrency?: string | null;
   paidWith?: unknown;
+  /** What the payment service kept for itself (LA16). */
+  feeAmount?: string | null;
+  feeCurrency?: string | null;
   problem?: AttemptProblem | null;
   recordedKey?: string | null;
   settledAt?: number | null;
@@ -325,6 +330,7 @@ function decodeAttempt(row: Selectable<AdminiumPaymentAttemptsTable>): PaymentAt
     takenAmount: row.takenAmount,
     takenCurrency: row.takenCurrency,
     paidWith: readJsonOrNull(row.paidWith),
+    fee: row.feeAmount != null && row.feeCurrency != null ? { amount: row.feeAmount, currency: row.feeCurrency } : null,
     problem: readJsonOrNull<AttemptProblem>(row.problem),
     recordedKey: row.recordedKey,
     createdBy: row.createdBy,

@@ -69,7 +69,9 @@ export function paymentRowsOf(meta: MetaDb): (target: Pick<WriteTarget, 'connect
       const payments = profile.mapping?.payments;
       if (payments === undefined || payments.kind !== 'table' || payments.table !== tableId) continue;
       const elsewhere = payments.refundedElsewhere == null ? [] : [payments.refundedElsewhere];
-      return { reference: payments.reference, engineOnly: [payments.reference, ...elsewhere, ...(refunds?.engineOnly ?? [])], ...(refunds?.refund === undefined ? {} : { refund: refunds.refund }) };
+      // The payer's country and the service's fee (LA16): the service's word, never a person's.
+      const evidence = [payments.country, payments.fee].filter((one): one is string => typeof one === 'string');
+      return { reference: payments.reference, engineOnly: [payments.reference, ...elsewhere, ...evidence, ...(refunds?.engineOnly ?? [])], ...(refunds?.refund === undefined ? {} : { refund: refunds.refund }) };
     }
     if (refunds !== undefined) return { reference: null, ...refunds };
     const real = realOfTableId(target.view.model, tableId);

@@ -2048,6 +2048,9 @@ export interface AdminiumPaymentAttemptsTable {
   takenAmount: string | null;
   takenCurrency: string | null;
   paidWith: JsonColumn | null;
+  /** What the service kept for itself (0227, LA16): a decimal and its currency; null when it said nothing. */
+  feeAmount?: ColumnType<string | null, string | null | undefined, string | null>;
+  feeCurrency?: ColumnType<string | null, string | null | undefined, string | null>;
   problem: JsonColumn | null;
   recordedKey: string | null;
   createdBy: Id | null;

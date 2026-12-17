@@ -131,6 +131,15 @@ const ownPaymentsSchema = z
     refundedElsewhere: refSchema.optional(),
     /** The tip a customer added on a card reader, beside what was asked. */
     tip: refSchema.optional(),
+    /**
+     * Sale evidence the payment service gives (plan 92 LA16), written by
+     * Adminium alone: the country it knows the payer by (a card's issuing
+     * country, a PayPal account's: a third party's word on where the buyer
+     * is, for EU VAT), and the fee it kept, in the amount's unit (written
+     * when it is in the payment's currency).
+     */
+    country: refSchema.optional(),
+    fee: refSchema.optional(),
     amountUnit: z.enum(['units', 'minor']).optional(),
     /**
      * Dated money events (plan 92 LA21): a table of the app's own that
@@ -560,6 +569,8 @@ export function savedPartsIssues(m: SavedPartsManifest, index: TableIndex): Refe
         ['currency', kept.currency],
         ['refundedElsewhere', kept.refundedElsewhere],
         ['tip', kept.tip],
+        ['country', kept.country],
+        ['fee', kept.fee],
       ] as const;
       for (const [name, ref] of named) {
         if (ref !== undefined && !index.has(kept.table, ref)) out.push({ path: at('payments', name), message: `"${kept.table}" has no column "${ref}"` });
@@ -572,7 +583,7 @@ export function savedPartsIssues(m: SavedPartsManifest, index: TableIndex): Refe
         out.push({ path: at('payments', 'reference'), message: `"${kept.table}.${kept.reference}" holds each payment's reference: a text column marked unique` });
       }
       const strangers = publicWrites(kept.table);
-      for (const [name, ref] of [['reference', kept.reference], ['provider', kept.provider], ['approvalCode', kept.approvalCode], ['last4', kept.last4], ['refundedElsewhere', kept.refundedElsewhere]] as const) {
+      for (const [name, ref] of [['reference', kept.reference], ['provider', kept.provider], ['approvalCode', kept.approvalCode], ['last4', kept.last4], ['refundedElsewhere', kept.refundedElsewhere], ['country', kept.country], ['fee', kept.fee]] as const) {
         if (ref !== undefined && strangers.has(ref)) out.push({ path: at('payments', name), message: `"${kept.table}.${ref}" is written only by a payment, so no public entry may write it` });
       }
       // Dated money events (LA21): a table Adminium alone writes, a row per event about a payment of this table.

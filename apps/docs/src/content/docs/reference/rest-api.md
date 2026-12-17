@@ -164,7 +164,7 @@ Forty-eight namespaces. Counts are operations, not paths.
 | `/api/v1/presence` | 1 | Someone is using this dashboard: an empty answer the dashboard asks for once a minute while its person is active, only where the operator set ADMINIUM_PRESENCE=on, for a proxy that counts any request as use |
 | `/api/v1/privacy/*` | 40 | A person’s data by their e-mail address — finding everything kept about them, downloading it as a .zip of JSON and CSV, erasing them in place (with a preview of what goes and what stays), and how long things are kept — plus the privacy notice (business name, notice address), the sender’s postal address and visitor counting (Off, Counts only or Per visitor, and the visitor banner’s words). Needs privacy.manage (only the Super Admin holds it unless granted) and a signed-in person; the postal address needs settings.manage. |
 | `/api/v1/project/*` | 13 | A project folder on the server that runs one — which pages and schema customizations differ from the deployed files, settling a page changed on both sides, the changed copies `adminium pull --from` writes into the project, running the project’s actions, the built files of its own pages and widgets, and what Studio shows about the project |
-| `/api/v1/public/*` | 75 | The scoped public API for customer- and staff-facing pages (off by default) |
+| `/api/v1/public/*` | 79 | The scoped public API for customer- and staff-facing pages (off by default) |
 | `/api/v1/public-api/*` | 3 | Turn the public API on or off, and see whether this instance opted in |
 | `/api/v1/public-endpoints/*` | 5 | Build the endpoints a key can be granted — source, columns, filters, methods and limits |
 | `/api/v1/public-keys/*` | 5 | Issue, reveal, rotate and revoke the browser-safe keys your pages use |
@@ -1353,6 +1353,10 @@ POST /api/v1/public/memberships/withdraw
 GET /api/v1/public/texts/standing
 GET /api/v1/public/texts
 POST /api/v1/public/session/revoke-all
+POST /api/v1/public/session/renew
+POST /api/v1/public/session/alive
+GET /api/v1/public/session/devices
+DELETE /api/v1/public/session/devices/{id}
 DELETE /api/v1/public/account
 POST /api/v1/public/records/{ref}/{id}/new-link
 GET /api/v1/public/records/{ref}/{id}/review
@@ -2053,8 +2057,17 @@ transaction as the new code: when it cannot be, nothing is made and nothing coun
 | `DELETE /public/session` | `signOut` | Ends this session. Always `200` `{ "data": {} }`. |
 | `POST /public/session/revoke-all` | `signOutEverywhere` | Ends every session of the person, this one too, and takes back every sign-in link still open to their address. |
 | `DELETE /public/account` | `forgetMe` | Deletes the person's details, then ends every session and sends the old address one last email. |
+| `POST /public/session/renew` | `resume` | "Keep me signed in": the device token (`{ "device": "adm_dev_…" }`, no session) for a new short session and a new device token; the old token is spent. `401` `PUBLIC_DEVICE_SIGNED_OUT` once the device is signed out, `409` `PUBLIC_DEVICE_RACED` when another tab renewed it a moment ago. |
+| `POST /public/session/alive` | `keepAlive` | Keeps this session, and the device it came from, alive while the page sends nothing else. `401` `PUBLIC_SESSION_REQUIRED` with no session. |
+| `GET /public/session/devices` | `devices` | The devices the person is kept signed in on: `id`, `label`, `signedInAt`, `lastUsedAt`, `expiresAt`, `current`. |
+| `DELETE /public/session/devices/:id` | `endDevice` | Signs one device out, with every session it minted. Another person's device is `404`. |
 
-The last two need a verified session of a person signed in by email: a row's own link is refused
+`DELETE /public/session` with `{ "device": "adm_dev_…" }` signs that device out too. A device token
+comes only from a sign-in that ticked "keep me signed in" (`remember: true` on
+`/public/claim/link/verify`, where `/public/config` says `claim.remember`); see
+[Identity and own links](/guides/apps/identity-and-own-links/#keep-me-signed-in-on-this-device).
+
+`revoke-all`, `account` and the device list need a verified session of a person signed in by email: a row's own link is refused
 `403` `PUBLIC_CLAIM_UNAVAILABLE`, a `lookup` session `403` `PUBLIC_CLAIM_LEVEL`, and no session
 `404` `PUBLIC_REF_NOT_FOUND`. Both answer `200` `{ "data": {} }`.
 
