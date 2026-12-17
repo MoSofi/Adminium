@@ -183,6 +183,18 @@ describe('a posting', () => {
     expect(issuesOf(host('visits', posting({ post: { on: { to: ['seen'] } } }))).join('\n')).toContain('"visits" declares no states to move between: name a column and its values instead');
   });
 
+  it('a row\'s own posting with a post and a reverse may be posted again on a change; a line\'s, a hold\'s or one with no give-back may not', () => {
+    const rc15 = { compatibility: { minAdminiumVersion: '0.4.0-rc.15' } };
+    expect(issuesOf(host('visits', posting({ onChange: 'repost' }), rc15))).toEqual([]);
+    expect(issuesOf(host('visits', posting({ onChange: 'again' }))).join('\n')).toContain('requiredSchema.tables.2.postings.0.onChange');
+    expect(issuesOf(host('order_lines', posting({ onChange: 'repost' }))).join('\n')).toContain('a posting of lines ("via") is never posted again on a change');
+    expect(issuesOf(host('order_lines', posting({ onChange: 'repost' }))).join('\n')).toContain('a posting that holds first ("reserve") is never posted again on a change');
+    expect(issuesOf(host('visits', posting({ onChange: 'repost', reverse: undefined }))).join('\n')).toContain('says when it posts ("post") and when it is given back ("reverse")');
+    // A word an older Adminium does not read: from the release that reads it.
+    expect(installFloorWords(host('visits', posting({ onChange: 'repost' }))).find((one) => one.word === 'posting.onChange')).toEqual({ word: 'posting.onChange', path: 'requiredSchema.tables.2.postings.0.onChange' });
+    expect(issuesOf(host('visits', posting({ onChange: 'repost' }), { compatibility: { minAdminiumVersion: '0.4.0-rc.14' } })).join('\n')).toContain('"posting.onChange" is read by Adminium 0.4.0-rc.15 and later');
+  });
+
   it('a column point names a column of the judged row; "own" is said under via', () => {
     expect(issuesOf(host('visits', posting({ post: { on: { column: 'state', in: ['seen'] } } }))).join('\n')).toContain('"visits" has no column "state"');
     expect(issuesOf(host('visits', posting({ reverse: { on: { column: 'voided_at', set: true, own: true } } }))).join('\n')).toContain('"own" judges a point on the line itself: it is said under "via"');
@@ -252,6 +264,15 @@ describe('a posting against the action it names', () => {
   it('a hold is given back, and lasts until a time', () => {
     expect(fit({ reverse: undefined })).toContain('the action "use" holds: say when the hold is given back ("reverse")');
     expect(fit({ heldUntil: undefined })).toContain('the action "use" holds: say until when ("heldUntil")');
+  });
+
+  it('an action that decides an amount is never posted again on a change', () => {
+    const deciding = ledgersSchema.parse([
+      { ...LEDGER, actions: { pay: { inputs: { account: 'link', due: 'decimal', amount: 'decimal' }, phases: ['post', 'reverse'], reads: LEDGER.actions.count.reads, locks: LEDGER.actions.count.locks, decides: [{ input: 'amount', min: '0', max: { input: 'due' } }] } } },
+    ])[0] as Ledger;
+    const pay: Posting = postingSchema.parse({ id: 'pay', into: { addOn: 'ledger-kit', ledger: 'units', action: 'pay' }, post: { on: { column: 'status', in: ['paid'] } }, reverse: { on: { column: 'status', in: ['void'] } }, map: { account: 'account_id', due: 'due' }, onChange: 'repost' });
+    expect(postingFitIssues(pay, deciding, { timed: false }).map((issue) => issue.message)).toContain('the action "pay" decides an amount: it is never posted again on a change');
+    expect(postingFitIssues({ ...pay, onChange: undefined }, deciding, { timed: false })).toEqual([]);
   });
 
   it('an amount decided at the create has an end', () => {

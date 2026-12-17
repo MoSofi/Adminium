@@ -513,6 +513,8 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   // A price add-on's group a person is kept in while a yes/no column says so, and a ledger of more than sixteen actions.
   'adjuster.person.groups.active',
   'ledger.manyActions',
+  // A posting given back and posted again when a column it reads changes while it stands.
+  'posting.onChange',
   // The plan a membership's period is paid for, written by the engine.
   'memberships.periodPlan',
   'memberships.trialPeriods',
@@ -949,6 +951,7 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'roles.membershipsManage': MEMBERSHIPS_MIN,
   'adjuster.person.groups.active': '0.4.0-rc.14',
   'ledger.manyActions': '0.4.0-rc.14',
+  'posting.onChange': '0.4.0-rc.15',
   'memberships.periodPlan': '0.4.0-rc.14',
   'memberships.trialPeriods': '0.4.0-rc.14',
   'roles.texts': SMS_WORDS_FLOOR,
@@ -1198,6 +1201,9 @@ export function installFloorWords(document: unknown): ManifestWord[] {
     const at = `requiredSchema.tables.${String(t)}`;
     if (table['indexes'] !== undefined) out.push({ word: 'table.indexes', path: `${at}.indexes` });
     if (table['postings'] !== undefined) out.push({ word: 'table.postings', path: `${at}.postings` });
+    list(table['postings']).forEach((posting, p) => {
+      if (isDoc(posting) && posting['onChange'] !== undefined) out.push({ word: 'posting.onChange', path: `${at}.postings.${String(p)}.onChange` });
+    });
     if (table['adjust'] !== undefined) out.push({ word: 'table.adjust', path: `${at}.adjust` });
     if (table['check'] !== undefined) out.push({ word: 'table.check', path: `${at}.check` });
     if (table['review'] !== undefined) out.push({ word: 'table.review', path: `${at}.review` });

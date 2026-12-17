@@ -208,6 +208,8 @@ export function storedPostingIssue({ model, table, posting, manifest }: PostingJ
   if (missing !== undefined) return `The action "${posting.into.action}" needs "${missing}", which the rule does not map.`;
   const unknown = Object.keys(posting.map).find((input) => action.inputs[input] === undefined);
   if (unknown !== undefined) return `The action "${posting.into.action}" takes no input "${unknown}".`;
+  // Posted again on a change: an amount Adminium decided would be decided anew, and the row would read two of them.
+  if (posting.onChange === 'repost' && action.decides !== undefined) return `The action "${posting.into.action}" decides an amount: it is never posted again on a change.`;
   const settings = settingsOf(manifest);
   for (const [input, mapping] of [...Object.entries(posting.map), ...Object.entries(posting.multipliers ?? {})]) {
     if (typeof mapping !== 'object' || mapping === null || !('setting' in mapping)) continue;

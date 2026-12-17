@@ -58,6 +58,12 @@ export interface FiredPoint {
   role: 'source' | 'line' | 'parent';
   /** With `parent`: where the lines are. */
   lines?: { child: string; via: string; parentKey: string };
+  /**
+   * A change of what a standing round read, on a rule posted again on a
+   * change (`onChange: 'repost'`): `back` gives the round back as it was
+   * posted, planned on the row as it was; `again` posts on the row as it is.
+   */
+  repost?: 'back' | 'again';
 }
 
 /** The scope of a table's rules, or null when it hands nothing to any ledger: the write then runs as it always did. */
@@ -117,11 +123,44 @@ export function firedPoints(scope: PostingScope, before: Row | null, after: Row 
       out.push({ posting, phase, role, ...(lines === undefined ? {} : { lines }) });
     }
   };
-  for (const posting of scope.postings) phasesOf(posting, () => true, 'source');
+  for (const posting of scope.postings) {
+    if (repostOn(posting, before, after, action)) out.push(...reposted(posting, before!, after, stateColumn));
+    else phasesOf(posting, () => true, 'source');
+  }
   // A line answers for its own create and its `own` points; its parent for the rest.
   for (const posting of scope.asLine) phasesOf(posting, ownPoint, 'line');
   for (const line of scope.linePostings) phasesOf(line.posting, (point) => !ownPoint(point), 'parent', { child: line.child, via: line.via, parentKey: line.parentKey });
   return out.sort(byRule);
+}
+
+/** Whether an update changes what a rule posted again on a change reads of its row. */
+function repostOn(posting: DeclaredPosting, before: Row | null, after: Row, action: 'create' | 'update' | 'delete'): boolean {
+  if (posting.onChange !== 'repost' || posting.via !== undefined || action !== 'update' || before === null) return false;
+  return frozenColumns(posting).row.some((column) => !sameValue(before[column], after[column]));
+}
+
+/**
+ * The phases a change of what such a rule reads reaches. The round is given
+ * back on the row as it was (`back`) whatever else the save does — a reverse
+ * point crossed in the same save gives it back there, and nothing is posted
+ * again. Otherwise the rule posts again (`again`) on the row as it is, when
+ * the row stands where it posts: a round that was not open (a member who had
+ * no group yet) is simply posted now.
+ */
+function reposted(posting: DeclaredPosting, before: Row, after: Row, stateColumn: string | undefined): FiredPoint[] {
+  const back: FiredPoint = { posting, phase: 'reverse', role: 'source', repost: 'back' };
+  const reverse = posting.reverse?.on;
+  if (reverse !== undefined && pointReached(reverse, before, after, stateColumn)) return [back];
+  return postStands(posting, after, stateColumn) ? [back, { posting, phase: 'post', role: 'source', repost: 'again' }] : [back];
+}
+
+/** Whether a row stands where its rule posts: at its post point — or, for a rule that posts at the create, anywhere short of its reverse point. */
+export function postStands(posting: DeclaredPosting, row: Row, stateColumn?: string): boolean {
+  const post = posting.post?.on;
+  if (post === undefined) return false;
+  const reverse = posting.reverse?.on;
+  if (reverse !== undefined && standsAt(reverse, row, stateColumn)) return false;
+  return 'create' in post ? true : standsAt(post, row, stateColumn);
 }
 
 /**

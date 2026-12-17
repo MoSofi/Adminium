@@ -529,6 +529,8 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   // A person out of a price add-on's group while its row says so (crud/adjust/load.ts), and a ledger of up to 24 actions.
   'adjuster.person.groups.active',
   'ledger.manyActions',
+  // A posting given back and posted again when a column it reads changes while it stands (crud/ledger-points.ts reposted).
+  'posting.onChange',
   // The plan a period pays for, written with the period (memberships/mirror.ts periodValues), and a no-card trial's
   // credits written as a trial period (memberships/signup.ts).
   'memberships.periodPlan',

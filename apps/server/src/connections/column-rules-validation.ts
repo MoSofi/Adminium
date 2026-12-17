@@ -1740,6 +1740,11 @@ export function postingsRuleIssue(raw: unknown, table: TableModel, model: Databa
       if (sibling === undefined) return `${named} names the table ${JSON.stringify(refusal.table)}, which is not in this database.`;
       if (!has(sibling, refusal.column)) return `${named} reads ${JSON.stringify(refusal.column)}, which is not a column of ${sibling.name}.`;
     }
+    if (posting.onChange === 'repost') {
+      if (posting.via !== undefined) return `${named} posts lines of another row: only a row's own posting is posted again on a change.`;
+      if (posting.reserve !== undefined) return `${named} holds first: a posting that holds is never posted again on a change.`;
+      if (posting.post === undefined || posting.reverse === undefined) return `${named} is posted again on a change: it says when it posts and when it is given back.`;
+    }
   }
   return null;
 }

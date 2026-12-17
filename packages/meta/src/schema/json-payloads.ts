@@ -955,6 +955,7 @@ export const storedPosting = z
         z.object({ column: ruleColumn, set: z.literal(true) }).strict(),
       ])
       .optional(),
+    onChange: z.literal('repost').optional(),
   })
   .strict();
 export type StoredPosting = z.infer<typeof storedPosting>;

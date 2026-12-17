@@ -224,6 +224,16 @@ export const postingSchema = z
         z.object({ column: refSchema, set: z.literal(true) }).strict(),
       ])
       .optional(),
+    /**
+     * `"repost"`: while the posting stands, a change of a column it reads
+     * (its `map`, its multipliers, `only`, `unlessSet`) gives the round back,
+     * planned on the row as it was posted, and posts again on the row as it
+     * is now (a member moved to a plan with another group leaves the old one
+     * and joins the new). Without it such a change is refused while a round
+     * is open. A row's own rule only (no `via`), with a `post` and a
+     * `reverse` and no `reserve`.
+     */
+    onChange: z.literal('repost').optional(),
   })
   .strict();
 export type Posting = z.infer<typeof postingSchema>;
@@ -330,6 +340,11 @@ export function postingIssues(
       }
     }
     if (posting.reserve === undefined && posting.post === undefined) out.push({ path: here(), message: 'a posting declares when it reserves, when it posts, or both' });
+    if (posting.onChange === 'repost') {
+      if (posting.via !== undefined) out.push({ path: here('onChange'), message: 'a posting of lines ("via") is never posted again on a change: only a row\'s own posting is' });
+      if (posting.reserve !== undefined) out.push({ path: here('onChange'), message: 'a posting that holds first ("reserve") is never posted again on a change' });
+      if (posting.post === undefined || posting.reverse === undefined) out.push({ path: here('onChange'), message: 'a posting posted again on a change says when it posts ("post") and when it is given back ("reverse")' });
+    }
 
     for (const phase of POSTING_PHASES) {
       const point = posting[phase]?.on;
@@ -461,6 +476,9 @@ export function postingFitIssues(posting: Posting, ledger: Ledger, facts: { time
   if (action.holds === true) {
     if (posting.reverse === undefined) out.push({ path: ['reverse'], message: `the action "${posting.into.action}" holds: say when the hold is given back ("reverse")` });
     if (posting.reserve !== undefined && posting.heldUntil === undefined) out.push({ path: ['heldUntil'], message: `the action "${posting.into.action}" holds: say until when ("heldUntil")` });
+  }
+  if (posting.onChange === 'repost' && action.decides !== undefined) {
+    out.push({ path: ['onChange'], message: `the action "${posting.into.action}" decides an amount: it is never posted again on a change` });
   }
   if (action.decides !== undefined) {
     const onCreate = [posting.reserve, posting.post].some((phase) => phase !== undefined && 'create' in phase.on);

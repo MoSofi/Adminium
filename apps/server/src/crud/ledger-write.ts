@@ -316,6 +316,12 @@ export interface PostingCall {
   catchUp?: boolean | undefined;
   /** Giving back only what these receipts still keep until a time (see `OnePhase.kept`). */
   kept?: ReadonlySet<string> | undefined;
+  /**
+   * A change of what a standing round read, on a rule posted again on a
+   * change: `back` is planned on the row as it was posted, `again` on the
+   * row as it is, in the round after the one given back.
+   */
+  repost?: 'back' | 'again' | undefined;
 }
 
 /** One row of a create with child rows: the root first. */
@@ -566,7 +572,8 @@ function tableFacts(kit: LedgerKit, target: WriteTarget, ledger: ResolvedLedger,
 /** The refusals an operator can act on: each leaves one audit row. An add-on's own "no" (out of stock) leaves none. */
 const AUDITED: ReadonlySet<string> = new Set(['planner-failed', 'too-large', 'add-on-unavailable', 'hooked', 'guarded']);
 
-const callKey = (call: { posting: { id: string }; phase: string; role?: string; late?: boolean | undefined }): string => `${call.posting.id}|${call.phase}|${call.role ?? 'source'}${call.late === true ? '|late' : ''}`;
+const callKey = (call: { posting: { id: string }; phase: string; role?: string; late?: boolean | undefined; repost?: string | undefined }): string =>
+  `${call.posting.id}|${call.phase}|${call.role ?? 'source'}${call.late === true ? '|late' : ''}${call.repost === undefined ? '' : `|${call.repost}`}`;
 const NUMBER = /^-?\d+(\.\d+)?$/;
 /** Whether a value sent is the value stored: a number is the same number however many zeros it is written with. */
 const unchanged = (stored: unknown, sent: unknown): boolean =>
@@ -720,6 +727,9 @@ export function createLedgerWriter(kit: LedgerKit) {
       }
       // An off rule starts no round; whether one is open to give back is read under the locks. (A quote says that it is off.)
       if (state.state === 'off' && point.phase !== 'reverse' && input.dry !== true) continue;
+      // A round given back to be posted again is planned on what it read, or not at all: a give-back nobody planned would be planned
+      // later on the row as it is by then, and take back what was never given. The change waits for the add-on.
+      if (point.repost !== undefined && state.state === 'unavailable' && input.dry !== true) throw refused('add-on-unavailable', null, { posting: point.posting.id });
       // A phase the action does not have is asked of nobody.
       if (only !== undefined && !state.action.phases.includes(point.phase)) continue;
       calls.push({
@@ -735,6 +745,7 @@ export function createLedgerWriter(kit: LedgerKit) {
         late: point.late,
         catchUp: only?.catchUp,
         kept: only?.kept,
+        repost: point.repost,
       });
     }
     return calls;
@@ -815,7 +826,9 @@ export function createLedgerWriter(kit: LedgerKit) {
         out.push(overtaken ? { line, pending, overtaken, round, mapped: { inputs: {}, multipliers: {} } as MappedLine } : { line, pending, round, mapped: mapOrRefuse(call, target, line, settings) });
         continue;
       }
-      const round = roundOf(receipts, call.posting.id, line.key, line.ref);
+      let round = roundOf(receipts, call.posting.id, line.key, line.ref);
+      // Posted again after its round is given back in the same save: in the next round (the look before the locks sees it still open).
+      if (call.repost === 'again' && (round.reserved !== null || round.posted !== null)) round = { round: round.round + 1, reserved: null, posted: null };
       if (!phaseDue(round, call.phase)) continue;
       // The clock gives back what is STILL kept until a time that had passed when it looked, read again here under the row's lock: a hold taken
       // for good a moment ago, a payment that stands, and the other lines of the same order are none of its business.
@@ -955,7 +968,7 @@ export function createLedgerWriter(kit: LedgerKit) {
       calls: live,
       tables,
       addOns: [...new Set(live.map((call) => call.ledger.addOn))].sort(),
-      names: (row) => namesFor(live.map((call) => ({ call, gathered: () => gather(target.db, call, target, row, false) })), target, input.context, tables, input.uses),
+      names: (row) => namesFor(live.map((call) => ({ call, gathered: () => gather(target.db, call, target, postedFrom(call, input.before, row), false) })), target, input.context, tables, input.uses),
     };
   }
 
@@ -1047,7 +1060,7 @@ export function createLedgerWriter(kit: LedgerKit) {
     return runCalls(
       trx,
       peeked,
-      fired.map((call) => ({ call, gathered: () => gather(trx, call, target, row, true) })),
+      fired.map((call) => ({ call, gathered: () => gather(trx, call, target, postedFrom(call, input.before, row), true) })),
       {
         target,
         context: input.context,
@@ -1635,7 +1648,7 @@ export function createLedgerWriter(kit: LedgerKit) {
     const { target } = input;
     let row = input.row;
     const fired = callsFor({ target, rules: input.rules, action: input.action, before: input.before, after: row, dry: true });
-    return runCalls(trx, null, fired.map((call) => ({ call, gathered: () => gather(trx, call, target, row, false) })), {
+    return runCalls(trx, null, fired.map((call) => ({ call, gathered: () => gather(trx, call, target, postedFrom(call, input.before, row), false) })), {
       target,
       context: input.context,
       clock: input.clock,
@@ -1751,6 +1764,8 @@ export function createLedgerWriter(kit: LedgerKit) {
     const moved = (columns: readonly string[]): string | undefined =>
       input.action === 'delete' ? undefined : columns.find((column) => Object.prototype.hasOwnProperty.call(input.values ?? {}, column) && !unchanged(stood[column], input.values![column]));
     const judge = async (posting: DeclaredPosting, owner: ResolvedTable, as: 'source' | 'line' | 'parent'): Promise<void> => {
+      // A rule posted again on a change is told of it, by the save itself: its round is given back as it was and posted again.
+      if (as === 'source' && input.action === 'update' && reposts(posting)) return;
       const frozen = frozenColumns(posting);
       const state = ledgers.resolve(target.view, owner, posting);
       if (!('ledger' in state) || state.ledger === undefined) return;
@@ -1856,6 +1871,14 @@ export function createLedgerWriter(kit: LedgerKit) {
         throw error;
       }
       for (const call of calls) {
+        // Given back to be posted again: only a round that is open has anything to give, and nothing posts again without one standing.
+        if (call.repost === 'back' && before !== null) {
+          const gathered = await gather(target.db, call, target, before, false);
+          if (gathered === null || gathered.source.key === '') continue;
+          const receipts = await receiptsOfSource(target.db, call.ledger, { table: gathered.source.ref, row: gathered.source.key });
+          if (gathered.lines.some((line) => phaseDue(roundOf(receipts, call.posting.id, line.key, line.ref), 'reverse'))) return call.posting.id;
+          continue;
+        }
         if (call.late !== true) return call.posting.id;
         // A line that would join a round its siblings reached.
         const gathered = await gather(target.db, call, target, after, false);
@@ -1939,6 +1962,12 @@ export function createLedgerWriter(kit: LedgerKit) {
 
   return { watched, refuseBatch, peek, firesAsStored, postStep, closeHeld, holdEndMoved, quoteStep, treePeek, treeStep, treeQuote, guard, holdParents, audited };
 }
+
+/** Whether a rule is posted again on a change of what it reads: a row's own rule only. */
+const reposts = (posting: DeclaredPosting): boolean => posting.onChange === 'repost' && posting.via === undefined;
+
+/** The row a call is planned on: the row as it was for a round given back to be posted again, else the row as it is. */
+const postedFrom = (call: Pick<PostingCall, 'repost'>, before: Row | null, row: Row): Row => (call.repost === 'back' && before !== null ? before : row);
 
 const isLabel = (value: unknown): value is { '@row': string } => typeof value === 'object' && value !== null && '@row' in value;
 /** A planned row without the links it carries to rows of its own plan: what its totals are read from before those rows are in. */
