@@ -34,7 +34,7 @@ const proofOf = (init: RequestInit | undefined) => (init?.headers as Record<stri
 const away = (calls: { url: string; init?: RequestInit }[]) => calls.filter((call) => !call.url.includes('/challenge')).map((call) => [call.init?.method ?? 'GET', new URL(call.url).pathname + new URL(call.url).search]);
 
 const PLAN = { key: '7', name: 'Movement 4', amount: '150.00', currency: 'USD', period: 'month', periodCount: 1, trialDays: 14, joiningFee: '25.00', minimumPeriods: null, maxPeriods: null, maxQuantity: 1 };
-const HELD = { id: 'mbr_1', status: 'active', current: true, plan: '7', nextPlan: null, quantity: 1, way: 'provider', paidThrough: '2026-10-12T22:00:00.000Z', renewsAt: '2026-10-13T08:00:00.000Z', trialEndsAt: null, endsAt: null, actions: ['cancel', 'manage', 'change', 'upgrade'] };
+const HELD = { id: 'mbr_1', status: 'active', current: true, plan: '7', nextPlan: null, quantity: 1, way: 'provider', paidThrough: '2026-10-12T22:00:00.000Z', renewsAt: '2026-10-13T08:00:00.000Z', trialEndsAt: null, endsAt: null, startedAt: '2026-09-12T08:00:00.000Z', service: 'stripe-payments', graceEndsAt: null, pausesAt: null, cancelTakesAt: '2026-10-12T22:00:00.000Z', actions: ['cancel', 'manage', 'change', 'upgrade'] };
 
 describe('the plans, and joining', () => {
   it('reads the plans and the ways open, of the only member table or the one named', async () => {

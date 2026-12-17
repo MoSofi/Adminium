@@ -171,6 +171,13 @@ const mineLine = z.object({
   renewsAt: z.string().nullable(),
   trialEndsAt: z.string().nullable(),
   endsAt: z.string().nullable(),
+  startedAt: z.string(),
+  /** The payment service that charges it, or null (a pay link, a no-card trial). */
+  service: z.string().nullable(),
+  graceEndsAt: z.string().nullable(),
+  pausesAt: z.string().nullable(),
+  /** When a cancel asked now would take effect, or null when it cannot be cancelled. */
+  cancelTakesAt: z.string().nullable(),
   /** What the person may do now. */
   actions: z.array(z.enum(ACTIONS)),
 });
@@ -403,10 +410,14 @@ export function registerMembershipsPublic(app: FastifyInstance, deps: Membership
       const shown = held.filter((one) => LIVE_STATUSES.includes(one.status) || (one.endedAt !== null && at - one.endedAt < 90 * 86_400_000));
       const dues = new Set<string>();
       for (const one of shown) if (one.way === 'link' && (await duePeriodOf(one.id)) !== null) dues.add(one.id);
+      const lines = shown.map((one) => ({ one, actions: actionsOf(one, settings, service, at, dues.has(one.id)) }));
+      // The plans, read once, for when a cancel would take effect (a minimum term may hold it).
+      const plans = lines.some((line) => line.actions.includes('cancel')) ? await plansOf(request, ok, entry) : null;
+      const takesAt = (one: Membership) => cancelTakesAt(one, plans?.find((plan) => plan.key === one.planKey) ?? null, addInterval);
       return reply.send({
         data: {
           member: shown.some((one) => isCurrent(one, at)),
-          memberships: shown.map((one) => ({
+          memberships: lines.map(({ one, actions }) => ({
             id: one.id,
             status: one.status,
             current: isCurrent(one, at),
@@ -419,7 +430,12 @@ export function registerMembershipsPublic(app: FastifyInstance, deps: Membership
             trialEndsAt: iso(one.trialEndsAt),
             // A trial with a card that was cancelled paid nothing: it ends with the trial.
             endsAt: iso(one.cancelAtPeriodEnd || one.status === 'cancelling' ? (one.paidThrough ?? one.trialEndsAt) : one.endedAt),
-            actions: actionsOf(one, settings, service, at, dues.has(one.id)),
+            startedAt: new Date(one.createdAt).toISOString(),
+            service: one.way === 'provider' ? one.provider : null,
+            graceEndsAt: one.status === 'past_due' ? iso(one.graceEndsAt) : null,
+            pausesAt: one.status === 'ended' ? null : iso(one.pauseFrom),
+            cancelTakesAt: actions.includes('cancel') ? iso(takesAt(one)) : null,
+            actions,
           })),
         },
       });

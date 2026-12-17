@@ -606,6 +606,16 @@ export interface PublicMembership {
   trialEndsAt: string | null;
   /** When it ends (cancelled at its period's end), or ended. */
   endsAt: string | null;
+  /** When it was taken out. */
+  startedAt: string;
+  /** The payment service that charges it (an add-on's key), or null when it is paid by link or is a no-card trial. */
+  service: string | null;
+  /** When a past-due membership's grace ends under the business's rule; null outside a grace. */
+  graceEndsAt: string | null;
+  /** When a pause booked begins, or began; null with no pause. */
+  pausesAt: string | null;
+  /** When a cancel asked now would take effect: the end of what was paid, or of the minimum term; null when it cannot be cancelled. */
+  cancelTakesAt: string | null;
   actions: PublicMembershipAction[];
 }
 

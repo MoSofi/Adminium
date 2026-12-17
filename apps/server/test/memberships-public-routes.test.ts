@@ -187,6 +187,11 @@ describe.each(LEGS)('the public membership routes — %s', (dialect, available) 
     await profiles.update(periods.id, { enabled: false });
     const mine = await g.request('GET', '/memberships/mine', { session: mia });
     expect(mine.json()).toMatchObject({ data: { member: true } });
+    // A no-card trial: no service charges it, no grace, no pause; a cancel now takes effect when the trial ends.
+    const trial = mine.json().data.memberships[0];
+    expect(trial).toMatchObject({ way: 'trial', service: null, graceEndsAt: null, pausesAt: null, startedAt: expect.any(String) });
+    expect(trial.actions).toContain('cancel');
+    expect(trial.cancelTakesAt).toBeNull();
     const held = (await repo.forCustomer({ connectionId: h.connectionId, appKey: 'studio', membersTable: tableId('memberships') }, '1')).filter((one) => one.live);
     for (const one of held) await repo.move(one.id, one.version, { status: 'ended' });
   });
