@@ -104,6 +104,47 @@ function tables(): Record<string, unknown>[] {
       { ref: 'voided', type: 'bool', default: false },
     ],
   });
+  // The third version (CR-INV-1): paid counts what was taken, and refunds are credit notes, capped at what was paid.
+  all.push({
+    ref: 'shape3_invoices',
+    columns: [
+      { ref: 'id', type: 'int', role: 'pk' },
+      { ref: 'number', type: 'text', maxLength: 24, nullable: true },
+      { ref: 'status', type: 'enum', enum: ['draft', 'sent', 'void'], default: 'draft' },
+      { ref: 'currency', type: 'text', maxLength: 3, nullable: true },
+      { ref: 'total', type: 'decimal', scale: 2, nullable: true },
+      { ref: 'paid', type: 'decimal', scale: 2, nullable: true, rules: { rollup: { from: 'shape3_payments', via: 'document_id', sum: 'amount', where: { column: 'voided', eq: false }, balance: { column: 'balance', of: 'total' }, cap: true } } },
+      { ref: 'balance', type: 'decimal', scale: 2, nullable: true },
+      { ref: 'credited', type: 'decimal', scale: 2, nullable: true, rules: { rollup: { from: 'shape3_credits', via: 'document_id', sum: 'amount', balance: { column: 'creditable', of: 'paid' }, cap: true } } },
+      { ref: 'creditable', type: 'decimal', scale: 2, nullable: true },
+    ],
+  });
+  all.push({
+    ref: 'shape3_payments',
+    columns: [
+      { ref: 'id', type: 'int', role: 'pk' },
+      { ref: 'document_id', type: 'fk', references: 'shape3_invoices' },
+      { ref: 'amount', type: 'decimal', scale: 2 },
+      { ref: 'currency', type: 'text', maxLength: 3, nullable: true },
+      { ref: 'paid_on', type: 'date', nullable: true },
+      { ref: 'method', type: 'text', maxLength: 40, nullable: true },
+      { ref: 'method_note', type: 'text', maxLength: 120, nullable: true },
+      { ref: 'payment_ref', type: 'text', maxLength: 64, nullable: true, unique: true },
+      { ref: 'refunded_amount', type: 'decimal', scale: 2, default: 0 },
+      { ref: 'voided', type: 'bool', default: false },
+    ],
+  });
+  all.push({
+    ref: 'shape3_credits',
+    columns: [
+      { ref: 'id', type: 'int', role: 'pk' },
+      { ref: 'document_id', type: 'fk', references: 'shape3_invoices' },
+      { ref: 'amount', type: 'decimal', scale: 2 },
+      { ref: 'reason', type: 'text', maxLength: 300, nullable: true },
+      { ref: 'payment_id', type: 'fk', references: 'shape3_payments', nullable: true },
+      { ref: 'refund_ref', type: 'text', maxLength: 80, nullable: true, unique: true },
+    ],
+  });
   return all;
 }
 
@@ -203,6 +244,9 @@ describe.each(LEGS)('refunds — %s', (dialect, available) => {
     // Built on the invoice shape's second version: its document and its payments part.
     for (const [ref, part] of [['shape_invoices', 'document'], ['shape_payments', 'payments']] as const) {
       await h.meta.db.updateTable('adminium_app_tables').set({ builtOn: `invoices/invoice@2#${part}` } as never).where('connectionId', '=', h.connectionId).where('ref', '=', ref).execute();
+    }
+    for (const [ref, part] of [['shape3_invoices', 'document'], ['shape3_payments', 'payments'], ['shape3_credits', 'credits']] as const) {
+      await h.meta.db.updateTable('adminium_app_tables').set({ builtOn: `invoices/invoice@3#${part}` } as never).where('connectionId', '=', h.connectionId).where('ref', '=', ref).execute();
     }
     // …and switched on for online payments in Payments.
     await payableProfilesRepo(h.meta).create({ connectionId: h.connectionId, tableName: shapeInvoicesId, mapping: { kind: 'shape' }, ownerApp: null, createdBy: null });
@@ -834,6 +878,52 @@ describe.each(LEGS)('refunds — %s', (dialect, available) => {
     const row = (await h.rows(`select refunded_amount, net_amount from ${h.real('shape_payments')} where payment_ref = '${attemptId}'`))[0]!;
     expect([Number(row['refunded_amount']), Number(row['net_amount'])]).toEqual([35, 65]);
     expect((await resolvePayable(sources, ref))?.due).toBe('35.00');
+  });
+
+  it.runIf(available)('follows an invoice on invoice@3: it stays paid, and each refund is one credit note, never more than was paid', async () => {
+    const invoice = await w.create('shape3_invoices', { number: 'SINV-3', currency: 'EUR', total: '100.00' });
+    await w.update('shape3_invoices', invoice['id'], { status: 'sent' });
+    const shape3Id = w.targetOf('shape3_invoices').table.id;
+    const ref: PayableRef = { kind: 'shape', connectionId: h.connectionId, tableName: shape3Id, rowKey: String(invoice['id']) };
+    const resolved = await resolvePayable(sources, ref);
+    expect(resolved).toMatchObject({ recordInto: { kind: 'table', refunded: 'refunded_amount', credits: { ref: 'refund_ref', amount: 'amount' } } });
+    const attemptId = await paid(ref, 'SINV-3', '100.00');
+    const notes = async () => h.rows(`select amount, refund_ref, reason, payment_id from ${h.real('shape3_credits')} order by id`);
+    const doc = async () => (await h.rows(`select paid, balance, credited, creditable from ${h.real('shape3_invoices')} where id = ${String(invoice['id'])}`))[0]!;
+
+    const first = await requestRefund(deps, { attemptId, amount: '35.00', reason: 'other', note: 'Moved to the evening group', key: key(), requestedBy: null });
+    expect(first).toMatchObject({ ok: true, refund: { state: 'succeeded' } });
+    const refundId = (first as { refund: { id: string } }).refund.id;
+    const paymentId = (await h.rows(`select id from ${h.real('shape3_payments')} where payment_ref = '${attemptId}'`))[0]!['id'];
+    expect((await notes()).map((row) => [Number(row['amount']), row['refund_ref'], row['reason'], Number(row['payment_id'])])).toEqual([[35, `refund:${refundId}`, 'Moved to the evening group', Number(paymentId)]]);
+    // Paid stays what was taken: nothing reopens, and there is nothing to pay.
+    expect(Object.values(await doc()).map(Number)).toEqual([100, 0, 35, 65]);
+    expect(await resolvePayable(sources, ref)).toMatchObject({ due: '0.00', refusal: { code: 'NOTHING_DUE' } });
+    // Followed again (a retry, a sweep): still one note.
+    await followRecord(deps, attemptId);
+    expect(await notes()).toHaveLength(1);
+
+    // Money given back another way, credited by hand; a later refund credits only what is left, then nothing.
+    await w.create('shape3_credits', { document_id: invoice['id'], amount: '50.00', reason: 'Paid back by bank' });
+    expect(await requestRefund(deps, { attemptId, amount: '30.00', reason: 'other', note: null, key: key(), requestedBy: null })).toMatchObject({ ok: true });
+    expect((await notes()).map((row) => Number(row['amount']))).toEqual([35, 50, 15]);
+    expect(await requestRefund(deps, { attemptId, amount: '10.00', reason: 'other', note: null, key: key(), requestedBy: null })).toMatchObject({ ok: true });
+    expect((await notes()).map((row) => Number(row['amount']))).toEqual([35, 50, 15]);
+    expect(Object.values(await doc()).map(Number)).toEqual([100, 0, 100, 0]);
+    // The refunds themselves are all on the payment row.
+    expect(Number((await h.rows(`select refunded_amount from ${h.real('shape3_payments')} where payment_ref = '${attemptId}'`))[0]!['refunded_amount'])).toBe(75);
+  });
+
+  it.runIf(available)('writes no credit note for an invoice on invoice@2, whose balance reopens as before', async () => {
+    const before = (await h.rows(`select count(*) as n from ${h.real('shape3_credits')}`))[0]!['n'];
+    const invoice = await w.create('shape_invoices', { number: 'SINV-2b', currency: 'EUR', total: '40.00' });
+    await w.update('shape_invoices', invoice['id'], { status: 'sent' });
+    const ref: PayableRef = { kind: 'shape', connectionId: h.connectionId, tableName: shapeInvoicesId, rowKey: String(invoice['id']) };
+    expect((await resolvePayable(sources, ref))?.recordInto).toMatchObject({ credits: null });
+    const attemptId = await paid(ref, 'SINV-2b', '40.00');
+    await requestRefund(deps, { attemptId, amount: '10.00', reason: 'other', note: null, key: key(), requestedBy: null });
+    expect((await resolvePayable(sources, ref))?.due).toBe('10.00');
+    expect((await h.rows(`select count(*) as n from ${h.real('shape3_credits')}`))[0]!['n']).toEqual(before);
   });
 
   it.runIf(available)('lets only a signed-in person who may refund see the preview and refund, never one who only manages payments', async () => {
