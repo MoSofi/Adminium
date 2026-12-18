@@ -4,6 +4,9 @@
 
 | Code | Status | When | params |
 |---|---|---|---|
+| `PUBLIC_MEDIA_SESSION_ENDED` | 401 | The session a film's link was made for has ended (signed out, or every session of the person was ended): sign in again, then ask for a new link. | |
+| `LEGAL_VERSION_FIXED` | 409 | A change that names another legal texts version than the one the row was placed under: by anybody but the customer, or (from 0.3.89) by the customer to an older version. | `column` |
+| `PUBLIC_LIMIT_REACHED` | 409 | As many as may be made online have been made. See [below](https://docs.adminium.dev/reference/errors/#limits-reached). | none |
 | `PUBLIC_CLAIM_NO_MATCH` | 403 | A lookup that matched no row. | none |
 | `PUBLIC_CLAIM_UNAVAILABLE` | 403 | The key has no claim or identity for this, or the identity declares no "delete my details". | none |
 | `PUBLIC_CLAIM_LEVEL` | 403 | The session found the person but has not confirmed the emailed code, on an entry that needs it. | none |

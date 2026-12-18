@@ -121,6 +121,14 @@ const leadMaxSchema = z.number().int().min(1).max(24 * 60);
  */
 const leadAtSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'a time such as 09:00');
 
+/** A condition on a link row an `each` passes through: a value among some, empty or filled, a time come or not yet gone. */
+const eachConditionSchema = z.union([
+  z.object({ column: refSchema, in: z.array(scalarSchema).min(1).max(8) }).strict(),
+  z.object({ column: refSchema, empty: z.boolean() }).strict(),
+  z.object({ column: refSchema, notAfter: z.enum(['now', 'today']), orEmpty: z.literal(true).optional() }).strict(),
+  z.object({ column: refSchema, notBefore: z.enum(['now', 'today']), orEmpty: z.literal(true).optional() }).strict(),
+]);
+
 const producerBase = {
   /** The kind of row it queues (a key of `outbox.kinds`). */
   kind: z.string().min(1).max(40),
@@ -247,7 +255,24 @@ const producerBase = {
     })
     .strict()
     .optional(),
+  /**
+   * One message to each of many people (a timetable change told to every
+   * member of the class, and to their guardians): from a column of the row
+   * the message is about, through one to three link tables, each with
+   * conditions of its own, to the keys of the recipient's table. Each person
+   * gets their own message, once. On a producer of a create or a change.
+   */
+  each: z
+    .object({
+      from: refSchema,
+      through: z.array(z.object({ table: refSchema, from: refSchema, to: refSchema, where: z.array(eachConditionSchema).min(1).max(6).optional() }).strict()).min(1).max(3),
+    })
+    .strict()
+    .optional(),
 };
+
+/** The most people one message of an `each` producer goes to: past it, nobody is told and the log says why. */
+export const EACH_MOST = 2000;
 
 export const outboxProducerSchema = z.union([
   z
@@ -354,6 +379,12 @@ const recipientSchema = z
     language: z.union([refSchema, z.object({ column: refSchema }).strict()]).optional(),
     /** A bool the person sets: false means no reminders. */
     optIn: refSchema.optional(),
+    /**
+     * A moment column of the person's row Adminium stamps when a message to
+     * the address the row holds is not delivered (a bounce): the office sees
+     * which invitations never arrived. Emptied by whoever fixes the address.
+     */
+    bounced: refSchema.optional(),
     /**
      * The text column of the person's row that holds their mobile number,
      * which a text kind (`channels`) is sent to. A row with a number and an
@@ -1041,6 +1072,11 @@ export function outboxIssues(
   out.push(...surveyLinkIssues(m, box, at));
   out.push(...reviewLinkIssues(m, box, index, at));
 
+  if (r.bounced !== undefined) {
+    const bounced = index.column(r.table, r.bounced);
+    if (bounced === undefined) out.push({ path: at('recipient', 'bounced'), message: `"${r.table}" has no column "${r.bounced}"` });
+    else if (!['timestamptz', 'timestamp', 'datetime'].includes(bounced.type) || bounced.nullable !== true) out.push({ path: at('recipient', 'bounced'), message: `"${r.table}.${r.bounced}" must be a moment that may be empty` });
+  }
   const unlisted = (table: string, column: string) => unlistedColumn(m, table, column);
   (box.producers ?? []).forEach((producer, p) => {
     const here = (...rest: (string | number)[]) => at('producers', p, ...rest);
@@ -1059,6 +1095,21 @@ export function outboxIssues(
     }
     if (producer.optIn === true && r.optIn === undefined) {
       out.push({ path: here('optIn'), message: 'the recipient names no opt-in column' });
+    }
+    // One message to each of many: a create's or a change's, to the people of the recipient's table the links reach.
+    if (producer.each !== undefined) {
+      if (!('onCreate' in producer) && !('onChange' in producer)) out.push({ path: here('each'), message: 'one message to each of many is sent on a create or a change' });
+      if (producer.recipient !== undefined) out.push({ path: here('each'), message: 'the people `each` reaches are the recipients: no other recipient is named' });
+      const first = 'onCreate' in producer ? producer.onCreate : 'onChange' in producer ? producer.onChange : undefined;
+      if (first !== undefined && !index.has(first.table, producer.each.from)) out.push({ path: here('each', 'from'), message: `"${first.table}.${producer.each.from}" is not a column` });
+      producer.each.through.forEach((hop, h) => {
+        for (const ref of [hop.from, hop.to, ...(hop.where ?? []).map((condition) => condition.column)]) {
+          if (!index.has(hop.table, ref)) out.push({ path: here('each', 'through', h), message: `"${hop.table}.${ref}" is not a column` });
+        }
+      });
+      const last = producer.each.through.at(-1)!;
+      const to = index.column(last.table, last.to);
+      if (to !== undefined && to.type === 'fk' && to.references !== r.table) out.push({ path: here('each', 'through', producer.each.through.length - 1, 'to'), message: `"${last.table}.${last.to}" names rows of "${String(to.references)}", not the recipient's "${r.table}"` });
     }
     const source = 'onCreate' in producer ? producer.onCreate : 'onChange' in producer ? producer.onChange : 'onDelete' in producer ? producer.onDelete : producer.before;
     // Payments on or off, for the row the message is about: one of the app's payable tables (a child row's, through `via`).

@@ -1,0 +1,108 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * GUARDIAN REACH: a verified guardian session reads a linked student's own
+ * rows, read-only, while the link between them is active — and writes for the
+ * student only where an entry says so (`publicAccess.guardian`, see the
+ * manifest's `guardians.ts`).
+ *
+ * A link reaches only while ALL of these hold, read live on every request,
+ * never from a session or a cache:
+ *   - its state column holds the active value;
+ *   - it is not ended (the end stamp, when named, is empty);
+ *   - the guardian's proof is there (their mailbox, proved by a verified
+ *     session of theirs through the prove door);
+ *   - and the student's accept is there, or the office's outside check.
+ *
+ * The guardian's and the student's proofs are Adminium's to write: the doors
+ * here stamp them, and every other door refuses them (`crud/guardian-links.ts`).
+ */
+import { sql, type Kysely } from 'kysely';
+import type { Dialect } from '@adminium/engine';
+import { z } from 'zod';
+
+import { compileFilter, type RecordFilter } from '../crud/filters.js';
+import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
+
+const ref = z.string().min(1).max(200);
+const column = z.string().min(1).max(128);
+
+/** The wire's spelling of `guardians`, the link table by its real id. */
+export const guardiansWireSchema = z
+  .object({
+    table: ref,
+    guardian: column,
+    student: column,
+    state: z.object({ column, active: z.string().min(1).max(64), ended: z.string().min(1).max(64) }).strict(),
+    proofs: z.object({ guardian: column, student: column, office: column }).strict(),
+    ended: column.optional(),
+    endedBy: column.optional(),
+    minor: column.optional(),
+  })
+  .strict();
+export type GuardiansSpec = z.infer<typeof guardiansWireSchema>;
+
+/** The wire's spelling of `guardian` on an entry. */
+export const guardianWireSchema = z.union([
+  z.literal(true),
+  z.object({ writes: z.array(z.enum(['POST', 'PATCH'])).min(1).max(2), stamp: column }).strict(),
+]);
+export type GuardianReach = z.infer<typeof guardianWireSchema>;
+
+/** The links that reach: active, not ended, and proved on both sides. */
+export function reachingFilter(spec: GuardiansSpec): RecordFilter {
+  return {
+    and: [
+      { column: spec.state.column, op: 'eq', value: spec.state.active },
+      ...(spec.ended === undefined ? [] : [{ column: spec.ended, op: 'is_null' } as RecordFilter]),
+      { column: spec.proofs.guardian, op: 'not_null' },
+      { or: [{ column: spec.proofs.student, op: 'not_null' }, { column: spec.proofs.office, op: 'not_null' }] },
+    ],
+  };
+}
+
+export interface LinkStore {
+  db: Kysely<never>;
+  view: SnapshotView;
+  dialect: Dialect;
+}
+
+function tableOf(view: SnapshotView, id: string): ResolvedTable | null {
+  try {
+    return view.table(id);
+  } catch {
+    return null;
+  }
+}
+
+/** The values a person column of the link table is compared with: as text, since a key travels as text. */
+const sameKey = (column: string, value: string): RecordFilter => ({ column, op: 'eq', value });
+
+/** The most characters a student's key named in the header may have. */
+export const FOR_KEY_MOST = 200;
+
+/**
+ * The student `guardian` reaches now by the key named, as the link row holds
+ * it (so it reads the student's rows by the same value their own session
+ * would), or null. An empty or long key, the guardian themselves, a link
+ * table gone from the snapshot: null.
+ */
+export async function linkedStudent(store: LinkStore, spec: GuardiansSpec, guardian: string, student: string): Promise<unknown> {
+  if (guardian === '' || student === '' || student.length > FOR_KEY_MOST || guardian === student) return null;
+  const table = tableOf(store.view, spec.table);
+  if (table === null) return null;
+  // A key that cannot be one of the column's values is nobody's, asked of no engine (Postgres refuses "1 or 1=1" for a number).
+  const type = table.columns.get(spec.student)?.logicalType;
+  if ((type === 'integer' || type === 'bigint') && !/^-?\d{1,19}$/.test(student)) return null;
+  if (type === 'uuid' && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(student)) return null;
+  const filter: RecordFilter = { and: [sameKey(spec.guardian, guardian), sameKey(spec.student, student), reachingFilter(spec)] };
+  const db = store.db as unknown as Kysely<Record<string, Record<string, unknown>>>;
+  const found = (await db
+    .selectFrom(spec.table)
+    .select(sql.ref(spec.student).as('student') as never)
+    .where((eb) => compileFilter(eb as never, { view: store.view, table, canReadPii: true, dynamic: db.dynamic as never, dialect: store.dialect }, filter) as never)
+    .limit(1)
+    .executeTakeFirst()) as { student?: unknown } | undefined;
+  // The key named, exactly: an engine that reads "1 or 1=1" as the number 1 (MySQL) reaches nobody by it.
+  if (found?.student === undefined || found.student === null || String(found.student) !== student) return null;
+  return found.student;
+}

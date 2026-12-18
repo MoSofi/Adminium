@@ -3,8 +3,9 @@
  * A PERSON'S PRIVATE CALENDAR FEED: the feed itself, for a calendar service,
  * and the two staff calls about its link.
  *
- *   GET|HEAD /x/cal/<token>.ics        the feed: the token is the only gate (a booking feed, or a
- *                                      leave feed, `leave/feed.ts`: each link opens only its own kind)
+ *   GET|HEAD /x/cal/<token>.ics        the feed: the token is the only gate (a booking feed, a leave
+ *                                      feed, `leave/feed.ts`, or a person's own, `calendar/customer-feed.ts`:
+ *                                      each link opens only its own kind)
  *   GET  /api/v1/calendar-feed         whether I may renew this person's link, and the link if it is my own
  *   POST /api/v1/calendar-feed/renew   a new link: the old one stops now
  *
@@ -22,6 +23,7 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 
 import { auditExempt, audited } from '../../audit/coverage.js';
+import { customerFeedSubject, renderCustomerFeed } from '../../calendar/customer-feed.js';
 import { CALENDAR_FEED_PREFIX, feedTargetOf, feedUrl, makeFeedToken, readFeedToken, renderFeed, type FeedDeps } from '../../calendar/feed.js';
 import type { SnapshotView } from '../../crud/identifiers.js';
 import type { Row } from '../../crud/mask.js';
@@ -55,7 +57,7 @@ export function calendarFeedDoor(deps: FeedDeps & { leave?: Pick<LeaveFeed, 'ren
       const install = await settingsRepo(deps.meta).get('system.instanceId');
       if (token === '' || typeof install !== 'string') return null;
       const claim = readFeedToken(await mailLinkKeys(deps.meta, deps.secret).feedAll(), install, token);
-      if (claim === null) return (await deps.leave?.subject(token)) ?? null;
+      if (claim === null) return (await deps.leave?.subject(token)) ?? (await customerFeedSubject(deps, token));
       return createHash('sha256').update(JSON.stringify([claim.connection, claim.app, claim.table, claim.row, claim.nonce])).digest('base64url');
     };
     const none = (reply: FastifyReply) => reply.code(404).header('cache-control', 'no-store').header('x-robots-tag', 'noindex').header('referrer-policy', 'no-referrer').type('text/plain; charset=utf-8').send('Not found');
@@ -67,7 +69,8 @@ export function calendarFeedDoor(deps: FeedDeps & { leave?: Pick<LeaveFeed, 'ren
       schema: { hide: true, params: tokenParams },
       handler: async (request, reply) => {
         const token = tokenOf(request.params);
-        const feed = token === '' ? null : ((await renderFeed(deps, token)) ?? (await deps.leave?.render(token)) ?? null);
+        // A booking feed, a leave feed, or a person's own (`calendar/customer-feed.ts`): each link opens only its own kind.
+        const feed = token === '' ? null : ((await renderFeed(deps, token)) ?? (await deps.leave?.render(token)) ?? (await renderCustomerFeed(deps, token)));
         if (feed === null) return none(reply);
         reply
           .header('cache-control', 'private, no-store')

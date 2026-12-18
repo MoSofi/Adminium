@@ -276,6 +276,7 @@ export default defineConfig({
                 { label: 'Ready-by dates in working days', link: '/guides/apps/working-days/' },
                 { label: 'Courses held by enrolments, credits and classes', link: '/guides/apps/course-gates/' },
                 { label: 'Quizzes, their goes and their grading', link: '/guides/apps/quizzes/' },
+                { label: 'People of a school: guardians, seats, codes, feeds and mail', link: '/guides/apps/school-people/' },
                 { label: 'Timed moves', link: '/guides/apps/timed-moves/' },
                 { label: 'Rows that post into a ledger', link: '/guides/apps/postings/' },
                 { label: 'Discounts, codes and refunds', link: '/guides/apps/discounts-and-codes/' },

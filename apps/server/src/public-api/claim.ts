@@ -77,6 +77,11 @@ export interface PublicSessionContext {
   expiresAt?: number | undefined;
   /** The remembered device that minted it (LA13): never a code typed moments ago. */
   deviceId?: string | null | undefined;
+  /**
+   * Set only while a guardian acts for a linked student (`public-api/guardians.ts`): the guardian's own key. The
+   * grant then carries the student's, for that one request, on an entry that lets a guardian in.
+   */
+  guardian?: string | undefined;
 }
 
 export function parseGrant(json: string): ClaimGrant | null {

@@ -650,6 +650,18 @@ export const PUBLIC_ERROR_CODES = [
    */
   'PUBLIC_NOT_HOLDING',
   /**
+   * A guardian's request for a student (`x-adminium-public-for`) whom no
+   * active link of theirs reaches: not linked, still invited, ended, or
+   * proved on one side only (403). Never more.
+   */
+  'PUBLIC_NOT_GUARDIAN',
+  /**
+   * A seat a buyer hands out, or frees, refused (409): `params.reason` is `closed` (the purchase is not open), `full`
+   * (every seat is held), `invites` (today's invitations for the purchase are spent), `taken` (the address holds a
+   * seat already) or `moved` (a taken seat moved as often as a period allows). Never more.
+   */
+  'PUBLIC_SEATS_REFUSED',
+  /**
    * A staff-bound key (a kiosk's) used without its staff member signed in on
    * this screen, from this page, holding the key's role (403). One code for
    * every reason.

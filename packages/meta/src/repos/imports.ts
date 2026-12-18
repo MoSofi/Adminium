@@ -24,7 +24,8 @@ import { affected, packJson, readJson, readJsonOrNull } from './util.js';
 export type ImportStatus = 'validating' | 'ready' | 'running' | 'succeeded' | 'failed' | 'cancelled';
 
 export interface ImportMapping {
-  columns: { from: string; to: string | null }[];
+  /** `by`: on a link column, the linked table's column (one no two rows share) a cell names its row by. */
+  columns: { from: string; to: string | null; by?: string | undefined }[];
 }
 
 export interface ImportOptions {

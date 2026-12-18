@@ -3121,7 +3121,17 @@ export const exportFormatSchema = z.enum(['csv', 'json', 'xlsx']);
 export const exportStatusSchema = z.enum(['processing', 'ready', 'failed', 'cancelled', 'expired']);
 
 export const importMappingSchema = z.object({
-  columns: z.array(z.object({ from: z.string(), to: z.string().nullable() })),
+  columns: z.array(
+    z.object({
+      from: z.string(),
+      to: z.string().nullable(),
+      /**
+       * On a link column: the cell names the linked row by this column of its table, one no two rows share (a
+       * student's e-mail, a course's code), never by its key. A cell that names no row refuses its line.
+       */
+      by: z.string().min(1).max(128).optional(),
+    }),
+  ),
 });
 export const importOptionsSchema = z.object({
   /** `skip` matches as `upsert` does and leaves a line that is already here as it is. */

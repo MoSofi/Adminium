@@ -552,6 +552,16 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'roles.membershipsManage',
   // Who may enrol outside the public door (rbac/permissions.ts appHoldsEnrolPermission), read by the source door (crud/holds-source-door.ts).
   'roles.holdsEnrol',
+  // A school's people: a guardian's reach (public-api/guardians.ts, crud/guardian-links.ts), seats (public-api/seats.ts),
+  // a session's code (public-api/session-code.ts), a person's own calendar (calendar/customer-feed.ts), one message to
+  // each of many (outbox/each.ts) and a bounce stamped on the person (outbox/sender.ts markBounced).
+  'publicAccess.guardians',
+  'publicAccess.guardian',
+  'publicAccess.seats',
+  'publicAccess.sessionCode',
+  'publicAccess.calendar',
+  'outbox.each',
+  'outbox.recipient.bounced',
   // A person out of a price add-on's group while its row says so (crud/adjust/load.ts), and a ledger of up to 24 actions.
   'adjuster.person.groups.active',
   'ledger.manyActions',

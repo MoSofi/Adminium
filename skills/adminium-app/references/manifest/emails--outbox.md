@@ -45,7 +45,7 @@
 | `channels` | no | `{ "<kind>": "sms" }`: the kinds sent as [texts](https://docs.adminium.dev/reference/manifest/#texts). A kind not named is email. Needs Adminium 0.3.76. |
 | `waiting` | no | The text kinds a customer is waiting for right now, which may go outside the sending hours; see [Text kinds in the outbox](https://docs.adminium.dev/reference/manifest/#text-kinds-in-the-outbox). Needs Adminium 0.3.76. |
 
-**`recipient`** is `{ "via", "table", "email", "name"?, "language"?, "optIn"?, "phone"?, "fallback"? }`.
+**`recipient`** is `{ "via", "table", "email", "name"?, "language"?, "optIn"?, "phone"?, "fallback"?, "bounced"? }`. `bounced` is a nullable moment column of the person's row that Adminium stamps when a message to the address the row holds is not delivered (from Adminium 0.4.0-rc.16).
 `phone` is the mobile number a [text](https://docs.adminium.dev/reference/manifest/#texts) kind goes to (Adminium 0.3.76), and an outbox whose
 every kind is a text may leave out `email`.
 `via` is the outbox's foreign key to the person, `table` the person's table, and the rest are its

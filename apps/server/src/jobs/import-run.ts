@@ -47,7 +47,7 @@ import {
   type RecordWriteService,
 } from '../crud/write-service.js';
 import { EXPORT_BOM, createCsvParser, serializeCsvRow } from '../data-io/csv.js';
-import { openImportJudge, type ImportLine, type MappedColumn } from '../data-io/import-judge.js';
+import { linkLines, openImportJudge, type ImportLine, type MappedColumn } from '../data-io/import-judge.js';
 import { fromTemplateOf, namesTemplate } from '../crud/from-template.js';
 import { NotFoundError } from '../errors.js';
 import type { FileStore } from '../files/store.js';
@@ -186,9 +186,13 @@ async function runImport(
 
   async function flushChunk(): Promise<void> {
     if (pending.length === 0) return;
-    const chunk = pending;
+    const asked = pending;
     pending = [];
     if (ctx.signal.aborted) throw new JobCancelledError(ctx.jobId);
+    // Cells that name their linked row by another of its columns (a student's e-mail): read now, the line refused if it names none.
+    const unnamed = await linkLines(db as never, dialect, asked);
+    for (const [item, verdict] of unnamed) if (verdict.status === 'refused') refuseRow(item, verdict);
+    const chunk = asked.filter((item) => !unnamed.has(item));
 
     // A row made from a template takes the template's rows in its own write: such a table's lines are written one at a time.
     if (!judge.fast || fromTemplateOf(table) !== undefined) {

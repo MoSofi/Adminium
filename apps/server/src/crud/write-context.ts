@@ -118,6 +118,11 @@ export interface WriteContext {
   stamps?: 'left-out' | undefined;
   /** The leave door's act (`origin: 'leave'`). */
   leave?: LeaveAct | undefined;
+  /**
+   * Adminium's guardian doors (`routes/public` `/public/guardians/…`): the only writers of a guardian link's
+   * guardian and student proofs (`crud/guardian-links.ts`).
+   */
+  guardianDoor?: true | undefined;
   /** The desk door's act (`origin: 'desk'`). */
   desk?: DeskAct | undefined;
   /**

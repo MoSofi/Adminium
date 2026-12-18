@@ -48,7 +48,7 @@ export const TEXT_REPLIES = ['on', 'off'] as const;
 export type TextReplies = (typeof TEXT_REPLIES)[number];
 
 /** Links the engine mints for one person. */
-const MINTED_LINKS: ReadonlySet<string> = new Set(['signInLink', SURVEY_LINK_VARIABLE, REVIEW_LINK_VARIABLE, STOP_LINK_VARIABLE, OBJECT_LINK_VARIABLE, CALENDAR_GOOGLE_VARIABLE, CALENDAR_OUTLOOK_VARIABLE]);
+const MINTED_LINKS: ReadonlySet<string> = new Set(['signInLink', 'inviteLink', SURVEY_LINK_VARIABLE, REVIEW_LINK_VARIABLE, STOP_LINK_VARIABLE, OBJECT_LINK_VARIABLE, CALENDAR_GOOGLE_VARIABLE, CALENDAR_OUTLOOK_VARIABLE]);
 
 const CREDENTIAL_NAME = /(?:^|[_-])(?:code|otp|pin|passcode|password|passwd|token|secret)$|[a-z0-9](?:Code|Otp|Pin|Passcode|Password|Passwd|Token|Secret)$/;
 /** Codes that open nothing. */

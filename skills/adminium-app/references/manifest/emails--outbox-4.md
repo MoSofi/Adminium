@@ -2,6 +2,11 @@
 
 # Manifest spec: Emails — outbox
 
+A due that cannot be worked out (no date yet, a value with no days, a setting that is not there)
+is left empty. A held message with no due waits for a person: it is never ready and overtakes
+nothing. A queued message with no due goes at once, so give a producer that queues for later a
+date it always has.
+
 `where` is one condition on the source row: `{ "column", "eq" }`, `{ "column", "in": [values] }`
 or `{ "column", "isNull": true|false }`, exactly one of the three. It may also be a list of 2–4
 such conditions, all of which must hold (needs Adminium 0.4.0). `before.lead` is

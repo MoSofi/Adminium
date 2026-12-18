@@ -8,11 +8,18 @@ that a route exists and what it answers.
 
 | Method | Path | What | Answers |
 |---|---|---|---|
+| `GET` | `/api/v1/public/records/{ref}/{id}/quiz` |  | 200, 400, 401, 403, 404, 409, 429, 503 |
+| `POST` | `/api/v1/public/records/{ref}/{id}/quiz/attempts` |  | 200, 201, 400, 401, 403, 404, 409, 429, 503 |
+| `GET` | `/api/v1/public/records/{ref}/{id}/quiz/attempts/{n}` |  | 200, 400, 401, 403, 404, 409, 429, 503 |
+| `PUT` | `/api/v1/public/records/{ref}/{id}/quiz/attempts/{n}/answers` |  | 200, 400, 401, 403, 404, 409, 429, 503 |
+| `POST` | `/api/v1/public/records/{ref}/{id}/quiz/attempts/{n}/hand-in` |  | 200, 400, 401, 403, 404, 409, 429, 503 |
 | `GET` | `/api/v1/public/records/{ref}/{id}/quiz/attempts/{n}/result` |  | 200, 400, 401, 403, 404, 409, 429, 503 |
 | `GET` | `/api/v1/public/records/{ref}/{id}/review` |  | 200, 401, 403, 404, 429, 503 |
 | `POST` | `/api/v1/public/records/{ref}/{id}/review` |  | 201, 400, 401, 403, 404, 409, 429, 503 |
 | `POST` | `/api/v1/public/review-link` |  | 200, 401, 403, 404, 429, 503 |
 | `POST` | `/api/v1/public/review-link/take` |  | 201, 400, 401, 403, 404, 409, 429, 503 |
+| `POST` | `/api/v1/public/seats/{ref}/{id}/remove` |  | 200, 400, 401, 403, 404, 409, 429, 503 |
+| `POST` | `/api/v1/public/seats/{ref}/{id}/take` |  | 200, 401, 403, 404, 409, 429, 503 |
 | `GET` | `/api/v1/public/session` |  | 200, 401, 403, 429, 503 |
 | `DELETE` | `/api/v1/public/session` |  | 200, 401, 429, 503 |
 | `POST` | `/api/v1/public/session/alive` |  | 200, 401, 403, 429, 503 |

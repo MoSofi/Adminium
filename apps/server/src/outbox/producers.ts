@@ -85,7 +85,8 @@
  */
 import { appPartIsOn } from '../rbac/app-parts.js';
 import type { Dialect } from '@adminium/engine';
-import { isTextKind, removalTableOf, resendAddressOf, sameDecimal, type Outbox, type OutboxProducer, type SettingSource } from '@adminium/manifest';
+import { EACH_MOST, isTextKind, removalTableOf, resendAddressOf, sameDecimal, type Outbox, type OutboxProducer, type SettingSource } from '@adminium/manifest';
+import { eachRecipients } from './each.js';
 import { appOutboxesRepo, appTablesRepo, connectionTenantConfig, manifestsRepo, membershipsRepo, outboxDayCountsRepo, usersRepo, type AppOutboxRow, type MetaDb } from '@adminium/meta';
 import { dayKey } from '../sms/send/policy.js';
 
@@ -237,6 +238,8 @@ export function withRealTables(definition: Outbox, realId: (name: string) => str
         ...producer,
         ...(typeof producer.gate === 'object' && 'setting' in producer.gate ? { gate: { ...producer.gate, setting: { ...producer.gate.setting, table: realId(producer.gate.setting.table) } } } : {}),
         ...(producer.onSent === undefined ? {} : { onSent: { ...producer.onSent, table: realId(producer.onSent.table) } }),
+        // The link tables one message to each of many passes through.
+        ...(producer.each === undefined ? {} : { each: { ...producer.each, through: producer.each.through.map((hop) => ({ ...hop, table: realId(hop.table) })) } }),
         ...(producer.recipient === undefined || !('setting' in producer.recipient) ? {} : { recipient: { setting: setting(producer.recipient.setting) } }),
         ...(producer.due !== undefined && typeof days === 'object' && 'setting' in days ? { due: { ...producer.due, days: { ...days, setting: setting(days.setting) } } } : {}),
       };
@@ -596,6 +599,8 @@ export function createOutboxProducers(deps: OutboxDeps): OutboxProducers {
       if (repeat !== undefined) seen = repeat.key === null ? seen.where(repeat.column as never, 'is', null) : seen.where(repeat.column as never, '=', repeat.key as never);
       // One per change heard of (`repeat`): each change is its own message, never one already there.
       // …nor one for a row that is gone: its link is empty, so the log has nothing to find it by.
+      // One message to each of many: each person's own, once — another member's message is not theirs.
+      if (producer.each !== undefined && opts.person !== undefined) seen = seen.where(box.definition.recipient.via as never, '=', opts.person as never);
       if (producer.repeat !== true && opts.removed !== true && opts.dry !== true && (await seen.executeTakeFirst()) !== undefined) return null;
 
       // The links the template reads through, and the recipient's. A removed row is named by no link.
@@ -754,6 +759,22 @@ export function createOutboxProducers(deps: OutboxDeps): OutboxProducers {
             }
           } else continue;
           if (event.cause === 'undo' && 'onCreate' in producer) continue;
+          if (producer.each !== undefined) {
+            // One message to each of the people the links reach, each their own.
+            const view = await deps.viewFor(box.connectionId);
+            if (view === null) continue;
+            const handle = await deps.manager.data(box.connectionId);
+            const people = await eachRecipients({ db: handle.db, view, dialect: handle.dialect, each: producer.each, row: event.after, timezone: await zoneOf(box.connectionId), now });
+            if (people === 'too-many') {
+              deps.logger?.warn({ appKey: box.appKey, kind: producer.kind, table: event.table.id }, `one message to each of many reaches more than ${String(EACH_MOST)} people: nobody was told`);
+              continue;
+            }
+            for (const person of people) {
+              const made = await queue(box, producer, event.table, event.after, { now, before: event.before, person });
+              queued = (made && producer.hold !== true) || queued;
+            }
+            continue;
+          }
           const made = await queue(box, producer, event.table, event.after, { now, before: event.before });
           queued = (made && producer.hold !== true) || queued;
         }

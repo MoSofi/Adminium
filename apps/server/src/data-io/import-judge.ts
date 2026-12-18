@@ -156,6 +156,8 @@ export interface MappedColumn {
   index: number;
   from: string;
   column: ResolvedColumn;
+  /** A link column whose cell names its row by another column of the linked table (`mapping.columns[].by`). */
+  by?: { table: ResolvedTable; column: string; key: string } | undefined;
 }
 
 export interface ImportJudge {
@@ -205,10 +207,81 @@ function resolveMapping(header: readonly string[], mapping: DataImport['mapping'
     if (index === undefined) {
       throw new Error(`mapped source column ${JSON.stringify(entry.from)} is not in the file header`);
     }
-    out.push({ index, from: entry.from, column: view.column(table, entry.to) });
+    out.push({ index, from: entry.from, column: view.column(table, entry.to), ...(entry.by === undefined ? {} : { by: linkedBy(view, table, entry.to, entry.by) }) });
   }
   if (out.length === 0) throw new Error('the mapping imports no columns');
   return out;
+}
+
+/**
+ * The linked table a link column's cells name their row in, by a column no
+ * two of its rows share: its key, a unique column, or one alone in a unique
+ * rule of the table's. Anything else is no way to name ONE row, and the
+ * import is refused before a line is read.
+ */
+function linkedBy(view: SnapshotView, table: ResolvedTable, column: string, by: string): { table: ResolvedTable; column: string; key: string } {
+  const relation = view.model.relations.find((one) => one.through === null && one.from.tableId === table.id && one.from.columns.length === 1 && one.from.columns[0] === column);
+  if (relation === undefined || relation.to.columns.length !== 1) throw new Error(`${column} links to no table, so a cell cannot name its row by ${by}`);
+  const target = view.table(relation.to.tableId);
+  const found = target.table.columns.find((candidate) => candidate.name === by);
+  const alone = (target.table.uniques ?? []).some((unique) => unique.columns.length === 1 && unique.columns[0] === by);
+  if (found === undefined || !(found.isUnique === true || alone || target.primaryKey.length === 1 && target.primaryKey[0] === by)) {
+    throw new Error(`${by} is not a column of ${target.name} that no two rows share, so a cell cannot name a row by it`);
+  }
+  return { table: target, column: by, key: relation.to.columns[0]! };
+}
+
+/** A cell naming its linked row by another column of that table, until the lines are judged. */
+export class NamedRow {
+  constructor(
+    readonly target: MappedColumn,
+    readonly text: string,
+  ) {}
+}
+
+/**
+ * The linked rows a chunk's cells name, read in one query per column and in
+ * place of each cell: the row's key. A line whose cell names no row is
+ * refused, with the text it named. The lines are changed where they stand.
+ */
+export async function linkLines(db: Db, dialect: Dialect, items: readonly ImportLine[]): Promise<Map<ImportLine, LineVerdict>> {
+  const refused = new Map<ImportLine, LineVerdict>();
+  const asked = new Map<string, { target: MappedColumn; texts: Set<string> }>();
+  for (const item of items) {
+    for (const value of Object.values(item.values)) {
+      if (!(value instanceof NamedRow)) continue;
+      const name = `${value.target.column.name}`;
+      const entry = asked.get(name) ?? { target: value.target, texts: new Set<string>() };
+      entry.texts.add(value.text);
+      asked.set(name, entry);
+    }
+  }
+  const keys = new Map<string, Map<string, unknown>>();
+  for (const [name, { target, texts }] of asked) {
+    const by = target.by!;
+    const found = new Map<string, unknown>();
+    const all = [...texts];
+    for (let i = 0; i < all.length; i += 200) {
+      const rows = (await db
+        .selectFrom(by.table.id)
+        .select([sql.ref(by.key).as('k'), sql.ref(by.column).as('b')] as never)
+        .where(sql.ref(by.column), 'in', all.slice(i, i + 200).map((text) => bindValue(dialect, text)) as never)
+        .execute()) as { k: unknown; b: unknown }[];
+      for (const row of rows) found.set(String(row.b), row.k);
+    }
+    keys.set(name, found);
+  }
+  for (const item of items) {
+    for (const [column, value] of Object.entries(item.values)) {
+      if (!(value instanceof NamedRow)) continue;
+      const key = keys.get(column)?.get(value.text);
+      if (key === undefined) {
+        refused.set(item, { status: 'refused', code: 'NOT_FOUND', column, message: `${column}: no ${value.target.by!.table.name} has ${value.target.by!.column} "${value.text}"` });
+        delete item.values[column];
+      } else item.values[column] = key;
+    }
+  }
+  return refused;
 }
 
 /** A match value as a key two lines, or a line and a stored row, are told alike by. */
@@ -723,6 +796,13 @@ export async function openImportJudge(deps: ImportJudgeDeps, row: DataImport, ac
       const issues: CellIssue[] = [];
       for (const target of mapped) {
         const raw = record[target.index] ?? '';
+        // A row named by another of its columns: the cell's text, read against that table when the lines are judged (`linkLines`).
+        if (target.by !== undefined) {
+          if (raw.trim() !== '') values[target.column.name] = new NamedRow(target, raw.trim());
+          else if (!target.column.nullable) issues.push({ row: rowNumber, column: target.column.name, code: 'required', message: 'names no row', raw });
+          else values[target.column.name] = null;
+          continue;
+        }
         if (raw.trim() === '' && !target.column.nullable && filledByRule.has(target.column.name)) continue;
         // An empty cell under a column with a default says nothing: a new row takes the default (a blank "may be e-mailed" is no), a row already there keeps its value.
         if (raw.trim() === '' && defaulted.has(target.column.name)) continue;

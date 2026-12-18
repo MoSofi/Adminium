@@ -25,6 +25,7 @@
 import { createHash } from 'node:crypto';
 
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
+import { z } from 'zod';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 
 import type { DocumentRow, MetaDb, RecordRef } from '@adminium/meta';
@@ -92,7 +93,7 @@ import { hostReviewOf } from '../../reviews/host.js';
 import { reviewsReadable, takeModeration } from '../../reviews/publish.js';
 import { forgetReviews } from '../../reviews/erase.js';
 import { followPath, lostToAnother, reviewOpen, reviewProved, shownNameFor, takeReview } from '../../reviews/take.js';
-import { personOfLink, readReviewToken } from '../../reviews/link.js';
+import { addressDigest, personOfLink, readReviewToken } from '../../reviews/link.js';
 import { forgetOf, forgetsOn, isForgotten } from '../../public-api/forgets-on.js';
 import { bookingEntry, calendarRuleOf } from '../../calendar/entry.js';
 import { downloadFile, googleCalendarLink, outlookCalendarLink } from '../../calendar/ics.js';
@@ -120,7 +121,7 @@ import { priceAnswer, type AppliedReply, type PriceAnswer } from '../../crud/adj
 import { DesignRefused } from '../../crud/check/step.js';
 import type { AdjustedOrder } from '../../crud/adjust/step.js';
 import { paymentOf } from '../../ledgers/payment.js';
-import { pathOf, ratioText, REVIEW_BODY_MAX, REVIEW_TITLE_MAX, sameDecimal, SHOPPER_COUNT_MOST, SHOPPER_OFFSET_MOST, SHOPPER_SEARCH_MIN, SHOPPER_SEARCHES_A_MINUTE, toRatio } from '@adminium/manifest';
+import { GUARDIAN_FOR_HEADER, pathOf, ratioText, REVIEW_BODY_MAX, REVIEW_TITLE_MAX, sameDecimal, SHOPPER_COUNT_MOST, SHOPPER_OFFSET_MOST, SHOPPER_SEARCH_MIN, SHOPPER_SEARCHES_A_MINUTE, toRatio } from '@adminium/manifest';
 import { CLIENT_KEY_FORMAT, childValues, clientKeyHash, clientKeySecret, hiddenInQuote, placeOf, placeheldTexts, placesOfColumn, quotePlaceholders, treeShape } from './tree.js';
 import { afterNow, aheadWithin, beforeToday, fromToday, isMomentWindow, isTimeWindow, mandatoryAt } from '../../public-api/relative-filters.js';
 import { publicWindows, withPublicWindows } from '../../public-api/moment-windows.js';
@@ -136,6 +137,12 @@ import { registerMembershipsPublic, type MembershipsPublicDeps } from './members
 import { registerQuizPublic } from './quiz.js';
 import { CANCEL_FORM_JOB_KIND, cancelFormPayload, registerCancelFormJob, runCancelForm, type CancelFormDeps } from '../../memberships/cancel-form.js';
 import type { NotificationPublisher } from '../../notifications/notify.js';
+import { customerFeedNonces, customerFeedOf, makeCustomerFeedToken } from '../../calendar/customer-feed.js';
+import { feedUrl } from '../../calendar/feed.js';
+import { storedPublicOrigin } from '../../email/door-reach.js';
+import { linkedStudent } from '../../public-api/guardians.js';
+import { sessionCodeAnswer } from '../../public-api/session-code.js';
+import { inviteRefusal, moveRefusal, openPurchase, overfull, type SeatPlace, type SeatRefusal } from '../../public-api/seats.js';
 import { gatedColumns, holdingOf, holdingRow, type HoldsAnswer, type HoldsTarget } from '../../public-api/holds.js';
 import { addressesOf, hashToken, normaliseToken, stillOpen, tokenClaimOf, tokenSessionOpen, type TokenClaim, type TokenGrant } from '../../public-api/token-claim.js';
 import { addOnSettingsParams, addOnSettingsReply, publicAddOnSettings } from '../../public-api/add-on-settings.js';
@@ -217,6 +224,7 @@ import {
   hashCode,
   maskAddress,
   newCode,
+  normaliseAddress,
   plausibleAddress,
   subjectOf,
   tryCode,
@@ -515,6 +523,29 @@ function logRefused(request: FastifyRequest, ref: string, error: PublicWriteRefu
  * (or is held by another writer this instant). It says no more than the
  * availability of that time already does.
  */
+/** What a buyer is told when a seat is refused, by reason (`params.reason`). */
+const SEAT_REFUSALS: Record<SeatRefusal, string> = {
+  closed: 'These seats are not open yet.',
+  full: 'Every seat is taken.',
+  invites: 'That is as many invitations as can go today.',
+  taken: 'That address holds a seat already.',
+  moved: 'A taken seat moves once a period: this one cannot move again yet.',
+};
+
+/** A seats entry's purchase and holders, as the scope and the snapshot have them; null when either is gone. */
+function seatPlaceOf(scope: CompiledScope, view: SnapshotView, resource: CompiledResource): SeatPlace | null {
+  const spec = resource.seats;
+  const parent = resource.visibleWith ?? null;
+  if (spec === undefined || parent === null) return null;
+  const purchaseRef = scope.byRef.get(parent.ref)?.table;
+  if (purchaseRef === undefined) return null;
+  try {
+    return { spec, purchase: view.table(purchaseRef), holders: view.table(resource.table), via: { local: parent.localColumn, foreign: parent.foreignColumn } };
+  } catch {
+    return null;
+  }
+}
+
 class PublicSlotRefused extends Error {
   constructor(
     readonly code: 'PUBLIC_SLOT_FULL' | 'PUBLIC_SLOT_BUSY' | 'PUBLIC_TOO_LATE' | 'PUBLIC_SOLD_OUT' | 'PUBLIC_NO_ROOM' | 'PUBLIC_TOO_EARLY' | 'PUBLIC_OUT_OF_STOCK' | 'PUBLIC_CARD_REFUSED',
@@ -662,6 +693,8 @@ function linkOpensByLongCode(scope: CompiledScope, identity: NonNullable<Compile
 
 function readsOwnPii(scope: CompiledScope, resource: CompiledResource, session: PublicSessionContext | null, table?: ResolvedTable, view?: SnapshotView): boolean {
   if (session === null) return false;
+  // A guardian reads a student's rows, never the personal columns on them: those are the student's alone.
+  if (session.guardian !== undefined) return false;
   // A child's rows are theirs only through a parent they reach: the same rule, one step removed.
   const own = (resource.claim !== null && resource.claim.optional !== true) || parentOf(resource) !== null;
   if (own && resource.level === 'verified' && session.level === 'verified') return true;
@@ -1448,7 +1481,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
     // delete's; PUT replaces a record. A browser refuses to send
     // any method this list does not name.
     reply.header('Access-Control-Allow-Methods', 'GET, POST, PATCH, PUT, DELETE, OPTIONS');
-    reply.header('Access-Control-Allow-Headers', `authorization, content-type, x-adminium-public-session, x-adminium-proof, x-adminium-framed, ${CODE_HEADER}`);
+    reply.header('Access-Control-Allow-Headers', `authorization, content-type, x-adminium-public-session, x-adminium-proof, x-adminium-framed, ${CODE_HEADER}, ${GUARDIAN_FOR_HEADER}`);
     reply.header('Access-Control-Max-Age', '600');
     return reply.code(204).send();
   };
@@ -2059,6 +2092,61 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
   };
 
   /**
+   * The student's session for a guardian's request: the guardian's own,
+   * verified, session with the student's key in its grant — or null, answered.
+   * Only through an entry that lets a guardian in, for what it lets them do,
+   * and only while an active link with both proofs joins them, read now.
+   */
+  const actingForStudent = async (
+    request: FastifyRequest,
+    reply: FastifyReply,
+    ok: { key: ResolvedKey; session: PublicSessionContext | null },
+    resource: CompiledResource | undefined,
+    action: PublicAction,
+    student: string,
+    door: boolean,
+  ): Promise<PublicSessionContext | null> => {
+    const unknown = (): null => {
+      fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such resource.');
+      return null;
+    };
+    const reach = resource?.guardian;
+    if (!door || resource === undefined || reach === undefined) return unknown();
+    const allowed = action === 'read' || (reach !== true && ((action === 'create' && reach.writes.includes('POST')) || (action === 'update' && reach.writes.includes('PATCH'))));
+    if (!allowed) return unknown();
+    const session = ok.session;
+    // A guardian is a person who proved their own mailbox; a row's own link is nobody's guardian.
+    if (session === null || session.kind === 'token' || session.guardian !== undefined) return unknown();
+    if (session.level !== 'verified') {
+      fail(reply, 403, 'PUBLIC_CLAIM_LEVEL', 'Confirm the code we emailed you first.');
+      return null;
+    }
+    const spec = ok.key.scope.byRef.get(session.grant.ref)?.guardians;
+    if (spec === undefined || (resource.claim?.ref !== undefined && resource.claim.ref !== session.grant.ref)) return unknown();
+    const view = await viewFor(ok.key.connectionId);
+    if (view === null) {
+      fail(reply, 503, 'PUBLIC_UPSTREAM_UNAVAILABLE', 'The connection has no schema snapshot.');
+      return null;
+    }
+    let handle;
+    try {
+      handle = await manager.data(ok.key.connectionId);
+    } catch (error) {
+      if (!(error instanceof ConnectionDisabledError)) throw error;
+      fail(reply, 503, 'PUBLIC_UPSTREAM_UNAVAILABLE', 'The resource is unavailable.');
+      return null;
+    }
+    const value = await linkedStudent({ db: handle.db as never, view, dialect: handle.dialect }, spec, String(session.grant.value), student.trim());
+    if (value === null) {
+      fail(reply, 403, 'PUBLIC_NOT_GUARDIAN', 'You do not follow this student.');
+      return null;
+    }
+    // What a guardian reads of a student is theirs alone: never kept by a browser or a cache.
+    personal.add(request);
+    return { ...session, grant: { ...session.grant, value: value as never }, guardian: String(session.grant.value) };
+  };
+
+  /**
    * Whether a signed-in person already holds as many open rows as the
    * endpoint's `maxOpen` allows: rows of theirs whose column is one of the
    * values (and, with `upcoming`, still ahead). Not asked without a session.
@@ -2145,9 +2233,26 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
        * orders were switched off since. Its caller refuses anything new.
        */
       deferSwitch?: boolean;
+      /**
+       * A door a guardian may act through for a linked student (`x-adminium-public-for`): a read, a create or a
+       * change of one row. Any other door asked with the header answers as for an unknown ref.
+       */
+      guardian?: true;
     } = {},
   ) => {
     const resource = ok.key.scope.byRef.get(ref);
+    /*
+     * A GUARDIAN ACTING FOR A STUDENT. Checked first, and the session handed
+     * on is the student's for this one request: `ok` is the request's own, so
+     * every step after this (the claim, the parent, the write's own values)
+     * reads the student's key, and the guardian's own goes in `guardian`.
+     */
+    const forHeader = request.headers[GUARDIAN_FOR_HEADER];
+    if (forHeader !== undefined) {
+      const acting = await actingForStudent(request, reply, ok, resource, action, typeof forHeader === 'string' ? forHeader : '', opts.guardian === true);
+      if (acting === null) return null;
+      ok.session = acting;
+    }
     /*
      * ONE answer for: no such ref, a ref this scope has but not for this
      * action, and a claim-gated ref with no session. `routes/data`
@@ -2604,7 +2709,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         const ok = await gate(request, reply, 'public-read', { search: typeof request.query.q === 'string' && request.query.q.length > 0 });
         if (ok === null) return reply;
 
-        const found = await resolveResource(request, reply, ok, request.params.ref, 'read');
+        const found = await resolveResource(request, reply, ok, request.params.ref, 'read', { guardian: true });
         if (found === null) return reply;
         const { resource, view, table, db, dialect, predicate } = found;
         const single = resource.response.shape === 'single';
@@ -2960,7 +3065,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
       async (request, reply) => {
         const ok = await gate(request, reply, 'public-read');
         if (ok === null) return reply;
-        const found = await resolveResource(request, reply, ok, request.params.ref, 'read');
+        const found = await resolveResource(request, reply, ok, request.params.ref, 'read', { guardian: true });
         if (found === null) return reply;
 
         let pk;
@@ -3917,7 +4022,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         const ok = await gate(request, reply, 'public-write', { proof: 'create' });
         if (ok === null) return reply;
         // A retry of a create that went through replays even once creates are switched off: the tree path says which.
-        const found = await resolveResource(request, reply, ok, request.params.ref, 'create', { deferSwitch: true });
+        const found = await resolveResource(request, reply, ok, request.params.ref, 'create', { deferSwitch: true, guardian: true });
         if (found === null) return reply;
         // An entry with child rows, a dry run, a price check, a retry key or a person found by address: the one tree path, rows below or none.
         if (treeEntry(found.resource)) return treeWrite(request, reply, ok, found, 'save', request.body);
@@ -3945,6 +4050,29 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         if (missing !== null) return fail(reply, 400, 'PUBLIC_WRITE_REFUSED', 'A value this write needs is missing.', { column: missing });
         // On an entry open only to holders, the row made is one of theirs (a class their plan covers).
         if (found.holding !== null && !holdingRow(found.holding, values)) return fail(reply, 403, 'PUBLIC_NOT_HOLDING', 'This is open to members only.');
+        // A mark taken only with the open code of the session it names (an attendance by the code on the board): a miss is a guess spent.
+        if (found.resource.sessionCode !== undefined) {
+          const typed = typedCodeOf(request);
+          if (typed === null) return fail(reply, 403, 'PUBLIC_CODE_WRONG', 'Type the code shown in the session.');
+          if (!admitGuess(request, reply, ok, [typed])) return reply;
+          const answer = await sessionCodeAnswer({ db: found.db as never, view: found.view, dialect: found.dialect, spec: found.resource.sessionCode, session: values[found.resource.sessionCode.link], typed, now: Date.now() });
+          if (answer === 'wrong') {
+            guesses.missed(request);
+            return fail(reply, 403, 'PUBLIC_CODE_WRONG', 'That is not the code shown in the session.');
+          }
+          if (answer === 'closed') return fail(reply, 410, 'PUBLIC_CODE_EXPIRED', 'That code is not open now.');
+        }
+        // Seats a buyer hands out: their purchase open, a seat free, today's invites left, the address not holding one already.
+        const seatPlace = found.resource.seats === undefined ? null : seatPlaceOf(ok.key.scope, found.view, found.resource);
+        if (found.resource.seats !== undefined) {
+          const purchase = seatPlace === null ? undefined : values[seatPlace.via.local];
+          const email = seatPlace === null ? undefined : values[seatPlace.spec.email];
+          if (seatPlace === null || purchase === undefined || purchase === null || typeof email !== 'string' || !plausibleAddress(email)) return fail(reply, 400, 'PUBLIC_WRITE_REFUSED', 'That write was refused.');
+          const refusal = await inviteRefusal({ db: found.db as never, view: found.view, dialect: found.dialect }, seatPlace, purchase, email, Date.now());
+          if (refusal !== null) return fail(reply, 409, 'PUBLIC_SEATS_REFUSED', SEAT_REFUSALS[refusal], { reason: refusal });
+          // Adminium's own moment: when the invite went.
+          values[seatPlace.spec.invited] = new Date().toISOString();
+        }
         // A signed-in person may hold only so many open rows: a found session
         // cannot fill someone's diary in their name.
         if ((await openRowsFull(found, ok.session)) === true) {
@@ -4086,6 +4214,28 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         if (!made.ok && made.why === 'plain-text') return fail(reply, 400, 'PUBLIC_WRITE_REFUSED', PLAIN_TEXT_REFUSED, { column: made.column });
         if (!made.ok) return fail(reply, 409, 'PUBLIC_LIMIT_REACHED', 'As many of these as can be made online have been made. Please get in touch instead.');
         const inserted = made.row;
+        /*
+         * Two invites that raced past the count together: the purchase holds more seats than it has, so this one is
+         * taken back at once (both may be, and the buyer asks again). Read after the commit, where each race shows.
+         */
+        if (seatPlace !== null && (await overfull({ db: found.db as never, view: found.view, dialect: found.dialect }, seatPlace, inserted[seatPlace.via.local]))) {
+          // Taken back through the write service, so hooks, rules and live screens hear the seat go as they heard it come.
+          const pk = Object.fromEntries(found.table.primaryKey.map((column) => [column, inserted[column]]));
+          await writes.delete({
+            target: { connectionId: ok.key.connectionId, view: found.view, table: found.table, db: found.db, dialect: found.dialect, timezone: ok.key.scope.timezone },
+            pk,
+            before: inserted,
+            skipIfNone: true,
+            context: await publicWriteContext(request, ok),
+            mapError: refuseWrite,
+            announce: async () => {
+              await auditWrite(request, ok, 'public.seat.full', {}, { connectionId: ok.key.connectionId, table: found.table.id, pk, label: pkLabel(found.table, pk) });
+              invalidateWidgetData(app, ok.key.connectionId, found.table.id);
+            },
+          });
+          await held.release();
+          return fail(reply, 409, 'PUBLIC_SEATS_REFUSED', SEAT_REFUSALS.full, { reason: 'full' });
+        }
         // Made: the guest's files are the row's own now.
         await held.adopt([{ table: found.table, record: inserted }]);
         // Made through a surface other than surface one: the mail about it links to that surface's own domain.
@@ -4139,7 +4289,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         // A quote of a change costs a read, in its own bucket where the endpoint has its own rate.
         const ok = quote === 'dry' ? await gate(request, reply, 'public-read', { bucket: `${request.params.ref}#dry-run` }) : await gate(request, reply, 'public-write');
         if (ok === null) return reply;
-        const found = await resolveResource(request, reply, ok, request.params.ref, mode);
+        const found = await resolveResource(request, reply, ok, request.params.ref, mode, mode === 'update' && quote === 'save' ? { guardian: true } : {});
         if (found === null) return reply;
         if (quote === 'dry' && found.resource.dryRun !== true) return fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such resource.');
         // The price a guest was shown for the change: only where the entry checks one.
@@ -6749,6 +6899,428 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         },
       });
     }
+
+    /* -------------------------------------------------------------- guardians */
+
+    /**
+     * GUARDIAN LINKS, from either side, for a verified session of the
+     * key's sign-in identity whose entry names `guardians`:
+     *
+     *   GET  /public/guardians              the links naming me: whom I follow, and who follows me
+     *   POST /public/guardians/:id/prove    as the guardian: I proved my mailbox (this session did)
+     *   POST /public/guardians/:id/accept   as an adult student: I accept
+     *   POST /public/guardians/:id/end      as either: it ends now (a minor student asks the office)
+     *
+     * A link becomes active by these doors once both proofs are there; staff
+     * confirm a minor's by hand. Each move is audited, and a proof is fresh:
+     * the mailbox proved within the step-up window, as for deleting an account.
+     */
+    const guardianLinksOf = async (request: FastifyRequest, reply: FastifyReply, ok: { key: ResolvedKey; session: PublicSessionContext | null }) => {
+      const person = await accountOf(request, reply, ok);
+      if (person === null) return null;
+      const spec = ok.key.scope.byRef.get(person.claim.ref)?.guardians;
+      if (spec === undefined) {
+        fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such resource.');
+        return null;
+      }
+      let links: ResolvedTable;
+      try {
+        links = person.found.view.table(spec.table);
+      } catch {
+        fail(reply, 503, 'PUBLIC_UPSTREAM_UNAVAILABLE', 'The resource is unavailable.');
+        return null;
+      }
+      return { ...person, spec, links, me: String(person.session.grant.value) };
+    };
+    type GuardianPlace = NonNullable<Awaited<ReturnType<typeof guardianLinksOf>>>;
+    const guardianLinkShape = z.object({
+      id: z.string(),
+      state: z.string(),
+      person: z.object({ key: z.string(), name: z.string().nullable() }),
+      guardianProved: z.boolean(),
+      studentAccepted: z.boolean(),
+      officeConfirmed: z.boolean(),
+      reaches: z.boolean(),
+      ended: z.boolean(),
+    });
+    const guardianLinksReply = z.object({ data: z.object({ following: z.array(guardianLinkShape), followedBy: z.array(guardianLinkShape) }) });
+    const guardianLinkReply = z.object({ data: guardianLinkShape });
+    const guardianDoorParams = z.object({ id: z.string().min(1).max(200) });
+
+    /** One link as either side reads it: the other person's key and name, and where its proofs stand. Never an address. */
+    const linkView = (place: GuardianPlace, row: Row, names: ReadonlyMap<string, string | null>) => {
+      const { spec } = place;
+      const other = String(row[spec.guardian]) === place.me ? String(row[spec.student]) : String(row[spec.guardian]);
+      const has = (column: string) => row[column] !== null && row[column] !== undefined && row[column] !== '';
+      const ended = row[spec.state.column] === spec.state.ended || (spec.ended !== undefined && has(spec.ended));
+      const proved = has(spec.proofs.guardian) && (has(spec.proofs.student) || has(spec.proofs.office));
+      return {
+        id: String(row[place.links.primaryKey[0]!]),
+        state: String(row[spec.state.column] ?? ''),
+        person: { key: other, name: names.get(other) ?? null },
+        guardianProved: has(spec.proofs.guardian),
+        studentAccepted: has(spec.proofs.student),
+        officeConfirmed: has(spec.proofs.office),
+        reaches: !ended && proved && row[spec.state.column] === spec.state.active,
+        ended,
+      };
+    };
+
+    /** The names of the people a set of links names, by key: the column the app's mails greet them by. */
+    const namesOf = async (place: GuardianPlace, ok: { key: ResolvedKey }, keys: readonly string[]): Promise<Map<string, string | null>> => {
+      const out = new Map<string, string | null>();
+      if (keys.length === 0) return out;
+      const column = await greetingColumn(ok.key, place.found.table, place.claim.email);
+      const keyColumn = place.session.grant.column;
+      if (column === null) return out;
+      const rows = (await place.found.db
+        .selectFrom(place.found.table.id)
+        .select([sql.ref(keyColumn).as('k'), sql.ref(column).as('n')] as never)
+        .where((eb) => eb(place.found.db.dynamic.ref(keyColumn), 'in', keys as never))
+        .limit(keys.length)
+        .execute()) as { k: unknown; n: unknown }[];
+      for (const row of rows) out.set(String(row.k), typeof row.n === 'string' ? row.n : null);
+      return out;
+    };
+
+    /** The link `id` naming me on `side`, as stored; null when there is none (the same answer as no link at all). */
+    const myLink = async (place: GuardianPlace, id: string, side: 'guardian' | 'student' | 'either'): Promise<Row | null> => {
+      let pk: Row;
+      try {
+        pk = parseRecordId(place.links, id);
+      } catch {
+        return null;
+      }
+      const row = (await fetchByPk(place.found.db, place.links, pk)) as Row | undefined;
+      if (row === undefined) return null;
+      const isGuardian = String(row[place.spec.guardian]) === place.me;
+      const isStudent = String(row[place.spec.student]) === place.me;
+      if (side === 'guardian' ? !isGuardian : side === 'student' ? !isStudent : !isGuardian && !isStudent) return null;
+      return row;
+    };
+
+    /** Proved moments ago: a link pressed, or a code typed, within the step-up window. */
+    const freshlyProved = async (session: PublicSessionContext, now: number): Promise<boolean> =>
+      session.kind === 'link' ? session.openedAt !== undefined && now - session.openedAt <= STEP_UP_MS : await challenges.markedSince(session.id, 'verified', now - STEP_UP_MS);
+
+    /** Whether the student named on a link is a minor, by the identity's own column (none named: no). */
+    const minorOf = async (place: GuardianPlace, row: Row): Promise<boolean> => {
+      const column = place.spec.minor;
+      if (column === undefined) return false;
+      const student = (await place.found.db
+        .selectFrom(place.found.table.id)
+        .select(sql.ref(column).as('m') as never)
+        .where((eb) => eb(place.found.db.dynamic.ref(place.session.grant.column), '=', row[place.spec.student] as never))
+        .limit(1)
+        .executeTakeFirst()) as { m?: unknown } | undefined;
+      // A person not found is treated as one who may not decide alone.
+      return student === undefined || student.m === true || student.m === 1 || student.m === '1' || student.m === 't';
+    };
+
+    /** Writes a link's move through the ordinary write, as Adminium's guardian door, and audits it. */
+    const moveLink = async (request: FastifyRequest, ok: { key: ResolvedKey; session: PublicSessionContext | null }, place: GuardianPlace, row: Row, values: Row, verb: string) => {
+      const pk = Object.fromEntries(place.links.primaryKey.map((column) => [column, row[column]]));
+      const written = await writes.update({
+        target: { connectionId: ok.key.connectionId, view: place.found.view, table: place.links, db: place.found.db, dialect: place.found.dialect, timezone: ok.key.scope.timezone },
+        pk,
+        values,
+        before: row,
+        context: { ...(await publicWriteContext(request, ok)), guardianDoor: true },
+        mapError: refuseWrite,
+        announce: async () => {
+          await auditWrite(request, ok, `public.guardian.${verb}`, {}, { connectionId: ok.key.connectionId, table: place.links.id, pk, label: pkLabel(place.links, pk) });
+          invalidateWidgetData(app, ok.key.connectionId, place.links.id);
+        },
+      });
+      return { ...row, ...values, ...((written as { record?: Row } | undefined)?.record ?? {}) };
+    };
+
+    app.options('/public/guardians', { schema: { hide: true } }, preflight);
+    app.get(
+      '/public/guardians',
+      {
+        config: { rateLimitBucket: 'public' },
+        schema: { response: { 200: guardianLinksReply, 401: publicErrorReply, 403: publicErrorReply, 404: publicErrorReply, 429: publicErrorReply, 503: publicErrorReply } },
+      },
+      async (request, reply) => {
+        const ok = await gate(request, reply, 'public-read');
+        if (ok === null) return reply;
+        const place = await guardianLinksOf(request, reply, ok);
+        if (place === null) return reply;
+        const { spec } = place;
+        const rows = (await place.found.db
+          .selectFrom(spec.table)
+          .selectAll()
+          .where((eb) => eb.or([eb(place.found.db.dynamic.ref(spec.guardian), '=', place.session.grant.value as never), eb(place.found.db.dynamic.ref(spec.student), '=', place.session.grant.value as never)]))
+          .orderBy(place.found.db.dynamic.ref(place.links.primaryKey[0]!))
+          .limit(200)
+          .execute()) as Row[];
+        const others = [...new Set(rows.map((row) => (String(row[spec.guardian]) === place.me ? String(row[spec.student]) : String(row[spec.guardian]))))];
+        const names = await namesOf(place, ok, others);
+        personal.add(request);
+        return reply.send({
+          data: {
+            following: rows.filter((row) => String(row[spec.guardian]) === place.me).map((row) => linkView(place, row, names)),
+            followedBy: rows.filter((row) => String(row[spec.student]) === place.me).map((row) => linkView(place, row, names)),
+          },
+        });
+      },
+    );
+
+    const guardianMove = (side: 'guardian' | 'student' | 'either', verb: 'prove' | 'accept' | 'end') => async (request: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) => {
+      const ok = await gate(request, reply, 'public-code');
+      if (ok === null) return reply;
+      const place = await guardianLinksOf(request, reply, ok);
+      if (place === null) return reply;
+      const now = Date.now();
+      if (!(await freshlyProved(place.session, now))) return fail(reply, 403, 'PUBLIC_CODE_STEP_UP', 'Confirm a new code first.');
+      const row = await myLink(place, request.params.id, side);
+      if (row === null) return fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such resource.');
+      const { spec } = place;
+      const has = (column: string) => row[column] !== null && row[column] !== undefined && row[column] !== '';
+      const ended = row[spec.state.column] === spec.state.ended || (spec.ended !== undefined && has(spec.ended));
+      if (ended) return fail(reply, 409, 'PUBLIC_WRITE_REFUSED', 'This link has ended.');
+      // As text: every engine's write takes a moment so, and SQLite takes no date object.
+      const stamp = new Date(now).toISOString();
+      const values: Row = {};
+      if (verb === 'end') {
+        // A minor ends a link through the office; a guardian may always stop following.
+        const asStudent = String(row[spec.guardian]) !== place.me;
+        if (asStudent && (await minorOf(place, row))) return fail(reply, 403, 'PUBLIC_WRITE_REFUSED', 'Ask the school to end this link.');
+        values[spec.state.column] = spec.state.ended;
+        if (spec.ended !== undefined) values[spec.ended] = stamp;
+        if (spec.endedBy !== undefined) values[spec.endedBy] = asStudent ? 'student' : 'guardian';
+      } else {
+        if (verb === 'accept' && (await minorOf(place, row))) return fail(reply, 403, 'PUBLIC_WRITE_REFUSED', 'The school confirms this link.');
+        const proof = verb === 'prove' ? spec.proofs.guardian : spec.proofs.student;
+        if (!has(proof)) values[proof] = stamp;
+        const after = { ...row, ...values };
+        const complete = (after[spec.proofs.guardian] ?? null) !== null && ((after[spec.proofs.student] ?? null) !== null || has(spec.proofs.office));
+        if (complete && row[spec.state.column] !== spec.state.active) values[spec.state.column] = spec.state.active;
+        if (Object.keys(values).length === 0) return reply.send({ data: linkView(place, row, await namesOf(place, ok, [String(row[side === 'guardian' ? spec.student : spec.guardian])])) });
+      }
+      const moved = await moveLink(request, ok, place, row, values, verb);
+      const other = String(moved[spec.guardian]) === place.me ? String(moved[spec.student]) : String(moved[spec.guardian]);
+      personal.add(request);
+      return reply.send({ data: linkView(place, moved, await namesOf(place, ok, [other])) });
+    };
+    for (const [verb, side] of [['prove', 'guardian'], ['accept', 'student'], ['end', 'either']] as const) {
+      app.options(`/public/guardians/:id/${verb}`, { schema: { hide: true } }, preflight);
+      app.post(
+        `/public/guardians/:id/${verb}`,
+        {
+          config: { rateLimitBucket: 'public', audit: audited('rbac') },
+          schema: { params: guardianDoorParams, response: { 200: guardianLinkReply, 401: publicErrorReply, 403: publicErrorReply, 404: publicErrorReply, 409: publicErrorReply, 429: publicErrorReply, 503: publicErrorReply } },
+        },
+        guardianMove(side, verb),
+      );
+    }
+
+    /* ------------------------------------------------------------------ seats */
+
+    /**
+     * SEATS, beside the holders' own entry:
+     *
+     *   POST /public/seats/:ref/:id/remove   the buyer frees a seat (a taken one moves at most once a period)
+     *   POST /public/seats/:ref/:id/take     the holder takes the seat the invite named, signed in with its address
+     *
+     * The buyer reaches a holder only through their own purchase, as a read of the entry does; the holder reaches
+     * the row by the address it went to, never by the purchase.
+     */
+    const seatDoorParams = z.object({ ref: z.string().min(1).max(64), id: z.string().min(1).max(200) });
+    const seatReply = z.object({ data: z.object({ id: z.string(), invitedAt: z.string().nullable(), acceptedAt: z.string().nullable(), removedAt: z.string().nullable() }) });
+    const seatView = (place: SeatPlace, row: Row, dialect: Dialect) => {
+      const moment = (column: string) => {
+        const value = wallTimesAsInstants({ [column]: row[column] }, place.holders.columns, dialect)[column];
+        return value === null || value === undefined ? null : value instanceof Date ? value.toISOString() : String(value);
+      };
+      return { id: String(row[place.holders.primaryKey[0]!]), invitedAt: moment(place.spec.invited), acceptedAt: moment(place.spec.accepted), removedAt: moment(place.spec.removed) };
+    };
+    const seatWrite = async (request: FastifyRequest, ok: { key: ResolvedKey; session: PublicSessionContext | null }, found: { view: SnapshotView; table: ResolvedTable; db: Kysely<SourceDatabase>; dialect: Dialect }, row: Row, values: Row, verb: string) => {
+      const pk = Object.fromEntries(found.table.primaryKey.map((column) => [column, row[column]]));
+      await writes.update({
+        target: { connectionId: ok.key.connectionId, view: found.view, table: found.table, db: found.db, dialect: found.dialect, timezone: ok.key.scope.timezone },
+        pk,
+        values,
+        before: row,
+        context: await publicWriteContext(request, ok),
+        mapError: refuseWrite,
+        announce: async () => {
+          await auditWrite(request, ok, `public.seat.${verb}`, {}, { connectionId: ok.key.connectionId, table: found.table.id, pk, label: pkLabel(found.table, pk) });
+          invalidateWidgetData(app, ok.key.connectionId, found.table.id);
+        },
+      });
+      return { ...row, ...values };
+    };
+
+    app.options('/public/seats/:ref/:id/remove', { schema: { hide: true } }, preflight);
+    app.post(
+      '/public/seats/:ref/:id/remove',
+      {
+        config: { rateLimitBucket: 'public', audit: audited('rbac') },
+        schema: { params: seatDoorParams, response: { 200: seatReply, 400: publicErrorReply, 401: publicErrorReply, 403: publicErrorReply, 404: publicErrorReply, 409: publicErrorReply, 429: publicErrorReply, 503: publicErrorReply } },
+      },
+      async (request, reply) => {
+        const ok = await gate(request, reply, 'public-write');
+        if (ok === null) return reply;
+        // The holder as the buyer reads it: the write is Adminium's own, so the entry need not take a change.
+        const found = await resolveResource(request, reply, ok, request.params.ref, 'read');
+        if (found === null) return reply;
+        const place = seatPlaceOf(ok.key.scope, found.view, found.resource);
+        if (place === null || ok.session === null) return fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such resource.');
+        let pk: Row;
+        try {
+          pk = parseRecordId(found.table, request.params.id);
+        } catch {
+          return fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such resource.');
+        }
+        // The holder as the buyer reaches it: through their own purchase, as a read of the entry would find it.
+        const conditions = [found.predicate, ...Object.entries(pk).map(([column, value]): RecordFilter => ({ column, op: 'eq', value }))].filter((one): one is RecordFilter => one !== null);
+        const ctx = { view: found.view, table: found.table, canReadPii: true, dynamic: found.db.dynamic, dialect: found.dialect };
+        const row = (await readerFor(found, found.table, found.visibility)
+          .selectFrom(found.table.id)
+          .selectAll()
+          .where((eb) => compileFilter(eb as never, ctx, { and: conditions }))
+          .limit(1)
+          .executeTakeFirst()) as Row | undefined;
+        if (row === undefined) return fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such resource.');
+        if (row[place.spec.removed] !== null && row[place.spec.removed] !== undefined) return reply.send({ data: seatView(place, row, found.dialect) });
+        const now = Date.now();
+        // A seat somebody took moves at most once a period; an invite nobody took is withdrawn freely.
+        if (row[place.spec.accepted] !== null && row[place.spec.accepted] !== undefined) {
+          const refusal = await moveRefusal({ db: found.db as never, view: found.view, dialect: found.dialect }, place, row[place.via.local], now);
+          if (refusal !== null) return fail(reply, 409, 'PUBLIC_SEATS_REFUSED', SEAT_REFUSALS[refusal], { reason: refusal });
+        }
+        const moved = await seatWrite(request, ok, found, row, { [place.spec.removed]: new Date(now).toISOString() }, 'removed');
+        personal.add(request);
+        return reply.send({ data: seatView(place, moved, found.dialect) });
+      },
+    );
+
+    app.options('/public/seats/:ref/:id/take', { schema: { hide: true } }, preflight);
+    app.post(
+      '/public/seats/:ref/:id/take',
+      {
+        config: { rateLimitBucket: 'public', audit: audited('rbac') },
+        schema: { params: seatDoorParams, response: { 200: seatReply, 401: publicErrorReply, 403: publicErrorReply, 404: publicErrorReply, 409: publicErrorReply, 429: publicErrorReply, 503: publicErrorReply } },
+      },
+      async (request, reply) => {
+        const ok = await gate(request, reply, 'public-write');
+        if (ok === null) return reply;
+        const person = await accountOf(request, reply, ok);
+        if (person === null) return reply;
+        const resource = ok.key.scope.byRef.get(request.params.ref);
+        const place = resource === undefined ? null : seatPlaceOf(ok.key.scope, person.found.view, resource);
+        if (place === null || person.row === null) return fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such resource.');
+        let pk: Row;
+        try {
+          pk = parseRecordId(place.holders, request.params.id);
+        } catch {
+          return fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such resource.');
+        }
+        const row = (await fetchByPk(person.found.db, place.holders, pk)) as Row | undefined;
+        // The seat is the address's it went to: a row for another address is not there, whoever asks.
+        const mine = person.row[person.claim.email];
+        const sentTo = row?.[place.spec.email];
+        if (row === undefined || typeof mine !== 'string' || typeof sentTo !== 'string' || normaliseAddress(mine) !== normaliseAddress(sentTo) || (row[place.spec.removed] ?? null) !== null) {
+          return fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such resource.');
+        }
+        const found = { view: person.found.view, table: place.holders, db: person.found.db, dialect: person.found.dialect };
+        const taken = row[place.spec.person];
+        if (taken !== null && taken !== undefined) {
+          if (String(taken) !== String(person.session.grant.value)) return fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such resource.');
+          return reply.send({ data: seatView(place, row, found.dialect) });
+        }
+        const store = { db: person.found.db as never, view: person.found.view, dialect: person.found.dialect };
+        // A purchase no longer open hands nothing out, whatever an invite said.
+        if ((await openPurchase(store, place, row[place.via.local])) === null) {
+          return fail(reply, 409, 'PUBLIC_SEATS_REFUSED', SEAT_REFUSALS.closed, { reason: 'closed' });
+        }
+        const moved = await seatWrite(request, ok, found, row, { [place.spec.person]: person.session.grant.value, [place.spec.accepted]: new Date().toISOString() }, 'taken');
+        personal.add(request);
+        return reply.send({ data: seatView(place, moved, found.dialect) });
+      },
+    );
+
+    /* ---------------------------------------------------------- calendar feed */
+
+    /**
+     * A PERSON'S OWN CALENDAR FEED, for a signed-in person who proved
+     * their mailbox, on a key whose sign-in entry names one (`calendar`):
+     *
+     *   GET    /public/calendar-feed          my link (made the first time it is asked for)
+     *   POST   /public/calendar-feed/renew    a new link: the old one stops now
+     *   DELETE /public/calendar-feed          no link: the old one stops now
+     *
+     * The link is on this server's public address and is the only gate the
+     * feed has, so it is told to its own person alone and never kept by a cache.
+     */
+    const feedReply = z.object({ data: z.object({ link: z.string().nullable() }) });
+    const customerFeedPlace = async (request: FastifyRequest, reply: FastifyReply, ok: { key: ResolvedKey; session: PublicSessionContext | null }) => {
+      const person = await accountOf(request, reply, ok);
+      if (person === null) return null;
+      // A guardian's own feed is their own: never a student's through the header.
+      if (person.session.guardian !== undefined || ok.key.managedBy === null || person.row === null) {
+        fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such resource.');
+        return null;
+      }
+      const found = await customerFeedOf({ meta }, person.found.view, ok.key.connectionId, ok.key.managedBy, person.found.table.id);
+      const address = person.row[found?.email ?? ''];
+      if (found === null || typeof address !== 'string' || address.trim() === '') {
+        fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such resource.');
+        return null;
+      }
+      const row = rowKeyOf(person.found.table, person.row);
+      return { place: { connection: ok.key.connectionId, app: ok.key.managedBy, table: person.found.table.id, row }, address: addressDigest(address) };
+    };
+    const feedLinkOf = async (place: { connection: string; app: string; table: string; row: string }, address: string, nonce: string | null): Promise<string | null> => {
+      const origin = await storedPublicOrigin(meta);
+      const install = await settingsRepo(meta).get('system.instanceId');
+      if (origin === null || nonce === null || typeof install !== 'string' || install === '') return null;
+      const token = makeCustomerFeedToken(await mailLinkKeys(meta, deps.env.ADMINIUM_SECRET).feed(), { install, ...place, address, nonce });
+      return feedUrl(origin, token);
+    };
+    app.options('/public/calendar-feed', { schema: { hide: true } }, preflight);
+    app.get(
+      '/public/calendar-feed',
+      { config: { rateLimitBucket: 'public' }, schema: { response: { 200: feedReply, 401: publicErrorReply, 403: publicErrorReply, 404: publicErrorReply, 429: publicErrorReply, 503: publicErrorReply } } },
+      async (request, reply) => {
+        const ok = await gate(request, reply, 'public-read');
+        if (ok === null) return reply;
+        const found = await customerFeedPlace(request, reply, ok);
+        if (found === null) return reply;
+        personal.add(request);
+        return reply.send({ data: { link: await feedLinkOf(found.place, found.address, await customerFeedNonces(meta).ensure(found.place, Date.now())) } });
+      },
+    );
+    app.options('/public/calendar-feed/renew', { schema: { hide: true } }, preflight);
+    app.post(
+      '/public/calendar-feed/renew',
+      { config: { rateLimitBucket: 'public', audit: audited('rbac') }, schema: { response: { 200: feedReply, 401: publicErrorReply, 403: publicErrorReply, 404: publicErrorReply, 429: publicErrorReply, 503: publicErrorReply } } },
+      async (request, reply) => {
+        const ok = await gate(request, reply, 'public-code');
+        if (ok === null) return reply;
+        const found = await customerFeedPlace(request, reply, ok);
+        if (found === null) return reply;
+        const nonce = await customerFeedNonces(meta).renew(found.place, Date.now());
+        await auditWrite(request, ok, 'public.calendar-feed.renewed', {});
+        personal.add(request);
+        return reply.send({ data: { link: await feedLinkOf(found.place, found.address, nonce) } });
+      },
+    );
+    app.delete(
+      '/public/calendar-feed',
+      { config: { rateLimitBucket: 'public', audit: audited('rbac') }, schema: { response: { 200: feedReply, 401: publicErrorReply, 403: publicErrorReply, 404: publicErrorReply, 429: publicErrorReply, 503: publicErrorReply } } },
+      async (request, reply) => {
+        const ok = await gate(request, reply, 'public-code');
+        if (ok === null) return reply;
+        const found = await customerFeedPlace(request, reply, ok);
+        if (found === null) return reply;
+        await customerFeedNonces(meta).stop(found.place);
+        await auditWrite(request, ok, 'public.calendar-feed.stopped', {});
+        return reply.send({ data: { link: null } });
+      },
+    );
 
     /* ------------------------------------------------------------ memberships */
 

@@ -48,7 +48,7 @@ import { privilegeRefusal, writeRefused } from '../../connections/privileges.js'
 import { SnapshotView, type ResolvedTable } from '../../crud/identifiers.js';
 import { coerceCell } from '../../data-io/coerce.js';
 import { createCsvParser, parseCsv, serializeCsvRow, sniffDelimiter } from '../../data-io/csv.js';
-import { assertMatchReadable, assertUpsertUpdates, defaultedColumns, openImportJudge, type EarlierLines, type ImportLine, type LineVerdict } from '../../data-io/import-judge.js';
+import { assertMatchReadable, assertUpsertUpdates, defaultedColumns, linkLines, openImportJudge, type EarlierLines, type ImportLine, type LineVerdict } from '../../data-io/import-judge.js';
 import { canReadPii } from '../../crud/mask.js';
 import type { RecordWriteService } from '../../crud/write-service.js';
 import { loadSnapshotView } from '../../data-io/snapshot-view.js';
@@ -146,6 +146,8 @@ export function validateRows(
   for (const entry of mapping.columns) {
     if (entry.to === null) continue;
     const index = byName.get(entry.from.trim());
+    // A cell naming its linked row by another of its columns is text here: it is read against that table when the lines are judged.
+    if (entry.by !== undefined && index !== undefined) continue;
     if (index === undefined) {
       throw new ValidationFailedError(
         `Mapped source column ${JSON.stringify(entry.from)} is not in the file header.`,
@@ -577,9 +579,12 @@ export function importsRoutes(deps: ImportsRoutesDeps): FastifyPluginAsyncZod {
             if (parsed.line !== null) batch.push(parsed.line);
             else unread.set(index + 1, parsed.issues[0]!);
           }
+          // Cells naming their linked row by another of its columns: read as the run reads them, a miss refused.
+          const unnamed = await linkLines(judge.db, judge.dialect, batch);
+          const named = batch.filter((line) => !unnamed.has(line));
           // No hook runs, and no number is claimed: nothing is written anywhere.
-          const verdicts = await judge.lines(batch, { hooks: false, earlier, earlierKeys });
-          const byRow = new Map(batch.map((line, index) => [line.rowNumber, verdicts[index]!]));
+          const verdicts = await judge.lines(named, { hooks: false, earlier, earlierKeys });
+          const byRow = new Map<number, LineVerdict>([...named.map((line, index) => [line.rowNumber, verdicts[index]!] as const), ...[...unnamed].map(([line, verdict]) => [line.rowNumber, verdict] as const)]);
           for (let rowNumber = at + 1; rowNumber <= Math.min(judged, at + PREVIEW_BATCH); rowNumber += 1) {
             const cell = unread.get(rowNumber);
             told(rowNumber, cell !== undefined ? { status: 'refused', ...cell } : byRow.get(rowNumber)!);

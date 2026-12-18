@@ -131,5 +131,15 @@ export const prepareValues = (
   }
   // The same for a claim through another table's column: the row is the claimed person's, never a value they chose.
   if (session !== null && resource.claim?.via !== undefined) out[resource.claim.via.localColumn] = session.grant.value;
+  /*
+   * A GUARDIAN WRITING FOR A STUDENT: the row is the student's (the grant above carries their key), and the guardian's
+   * own key goes in the entry's stamp column, last, so nothing a browser sends can name another guardian. An entry
+   * that lets no guardian write takes nothing from one.
+   */
+  if (session?.guardian !== undefined) {
+    const reach = resource.guardian;
+    if (reach === undefined || reach === true || !reach.writes.includes(action === 'create' ? 'POST' : 'PATCH')) return null;
+    out[reach.stamp] = session.guardian;
+  }
   return out;
 };

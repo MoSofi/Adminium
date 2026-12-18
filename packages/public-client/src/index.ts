@@ -121,6 +121,10 @@ export const PUBLIC_ERROR_CODES = [
    * (403): offer them the plans that do.
    */
   'PUBLIC_NOT_HOLDING',
+  /** A guardian asked for a student no active link of theirs reaches (403): show their links instead. */
+  'PUBLIC_NOT_GUARDIAN',
+  /** A seat refused (409): `params.reason` is `closed`, `full`, `invites`, `taken` or `moved`. */
+  'PUBLIC_SEATS_REFUSED',
   /**
    * A kiosk's key used without its staff member signed in on this screen
    * (403). One code for every reason, so do not try to tell them apart.
