@@ -1254,7 +1254,7 @@ export function createOutboxSender(deps: OutboxSenderDeps): OutboxSender {
     const manifest = (await appFacts(box.row.manifestId)).manifest;
     const declared = (manifest?.outbox?.producers ?? []).find((candidate) => candidate.kind === producer.kind);
     // A removed row opens nothing: no key reads it.
-    const source = declared === undefined || 'onDelete' in declared ? undefined : 'onCreate' in declared ? declared.onCreate : 'onChange' in declared ? declared.onChange : declared.before;
+    const source = declared === undefined || 'onDelete' in declared ? undefined : 'onCreate' in declared ? declared.onCreate : 'onChange' in declared ? declared.onChange : 'every' in declared ? declared.every : declared.before;
     if (source === undefined || ('via' in source && source.via !== undefined)) return undefined;
     const opener = (manifest?.publicAccess ?? []).find((entry) => {
       const claim = entry.claim;
@@ -2880,6 +2880,8 @@ export function createOutboxSender(deps: OutboxSenderDeps): OutboxSender {
       const due = slotInstant(cols.due === undefined ? null : row[cols.due]);
       if (moment === null || due === null || Math.abs(moment.getTime() - due.getTime()) >= 1_000) return false;
     }
+    // A message by the clock: its row still there and still meeting its conditions.
+    if ('every' in producer && (about === null || !holds(producer.every.where, about))) return false;
     return true;
   }
 

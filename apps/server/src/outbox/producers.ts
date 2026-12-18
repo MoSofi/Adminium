@@ -85,8 +85,10 @@
  */
 import { appPartIsOn } from '../rbac/app-parts.js';
 import type { Dialect } from '@adminium/engine';
-import { EACH_MOST, isTextKind, removalTableOf, resendAddressOf, sameDecimal, type Outbox, type OutboxProducer, type SettingSource } from '@adminium/manifest';
+import { EACH_MOST, isTextKind, removalTableOf, EVERY_ROWS_MOST, STAFF_MOST, resendAddressOf, sameDecimal, type Outbox, type OutboxProducer, type SettingSource } from '@adminium/manifest';
 import { eachRecipients } from './each.js';
+import { staffRecipients, type StaffRecipient } from './staff-recipients.js';
+import { clockMoment } from './clock-moment.js';
 import { appOutboxesRepo, appTablesRepo, connectionTenantConfig, manifestsRepo, membershipsRepo, outboxDayCountsRepo, usersRepo, type AppOutboxRow, type MetaDb } from '@adminium/meta';
 import { dayKey } from '../sms/send/policy.js';
 
@@ -240,6 +242,16 @@ export function withRealTables(definition: Outbox, realId: (name: string) => str
         ...(producer.onSent === undefined ? {} : { onSent: { ...producer.onSent, table: realId(producer.onSent.table) } }),
         // The link tables one message to each of many passes through.
         ...(producer.each === undefined ? {} : { each: { ...producer.each, through: producer.each.through.map((hop) => ({ ...hop, table: realId(hop.table) })) } }),
+        // The staff rows a message to staff reads, and the link tables on the way.
+        ...(producer.staff === undefined
+          ? {}
+          : {
+              staff: {
+                ...producer.staff,
+                user: { ...producer.staff.user, table: realId(producer.staff.user.table) },
+                ...(producer.staff.through === undefined ? {} : { through: producer.staff.through.map((hop) => ({ ...hop, table: realId(hop.table) })) }),
+              },
+            }),
         ...(producer.recipient === undefined || !('setting' in producer.recipient) ? {} : { recipient: { setting: setting(producer.recipient.setting) } }),
         ...(producer.due !== undefined && typeof days === 'object' && 'setting' in days ? { due: { ...producer.due, days: { ...days, setting: setting(days.setting) } } } : {}),
       };
@@ -518,6 +530,8 @@ export function createOutboxProducers(deps: OutboxDeps): OutboxProducers {
       alone?: boolean | undefined;
       /** Figures kept in the `was` column (`KindInput.kept`). */
       kept?: KindInput['kept'];
+      /** A message to one of the staff (`staff`): their sign-in address, in place of the outbox's recipient. */
+      staff?: StaffRecipient | undefined;
     },
   ): Promise<boolean> {
     const view = await deps.viewFor(box.connectionId);
@@ -601,6 +615,8 @@ export function createOutboxProducers(deps: OutboxDeps): OutboxProducers {
       // …nor one for a row that is gone: its link is empty, so the log has nothing to find it by.
       // One message to each of many: each person's own, once — another member's message is not theirs.
       if (producer.each !== undefined && opts.person !== undefined) seen = seen.where(box.definition.recipient.via as never, '=', opts.person as never);
+      // One message to each of the staff: each their own, by the address it went to.
+      if (opts.staff !== undefined) seen = seen.where(cols.to as never, '=', opts.staff.address as never);
       if (producer.repeat !== true && opts.removed !== true && opts.dry !== true && (await seen.executeTakeFirst()) !== undefined) return null;
 
       // The links the template reads through, and the recipient's. A removed row is named by no link.
@@ -623,13 +639,17 @@ export function createOutboxProducers(deps: OutboxDeps): OutboxProducers {
 
       // Who it goes to, as they are now: a setting's address, the person, else what a first visit carries.
       // A removed row is read from the copy in hand, as if the message still named it: an address or a fallback it holds is found there.
-      const addressed = await addressFor(
-        { db, view, outboxId: outbox.id, read },
-        box.definition,
-        producer,
-        opts.removed === true ? { ...values, [producer.link]: about.row[aboutKey] } : values,
-        { tableId: about.table.id, row: about.row },
-      );
+      // A message to one of the staff goes to their own sign-in address, written in the workspace's language.
+      const addressed =
+        opts.staff !== undefined
+          ? { address: opts.staff.address, language: null, identity: null, person: null, bySetting: true }
+          : await addressFor(
+              { db, view, outboxId: outbox.id, read },
+              box.definition,
+              producer,
+              opts.removed === true ? { ...values, [producer.link]: about.row[aboutKey] } : values,
+              { tableId: about.table.id, row: about.row },
+            );
       if (addressed.person !== null && producer.optIn === true && recipient.optIn !== undefined && !sameValue(true, addressed.person[recipient.optIn])) return null;
       // Asked only whether it would go: an address to send it to.
       if (opts.dry === true) {
@@ -759,20 +779,12 @@ export function createOutboxProducers(deps: OutboxDeps): OutboxProducers {
             }
           } else continue;
           if (event.cause === 'undo' && 'onCreate' in producer) continue;
-          if (producer.each !== undefined) {
-            // One message to each of the people the links reach, each their own.
+          if (producer.each !== undefined || producer.staff !== undefined) {
+            // One message to each of the people the links reach (or the staff), each their own.
             const view = await deps.viewFor(box.connectionId);
             if (view === null) continue;
-            const handle = await deps.manager.data(box.connectionId);
-            const people = await eachRecipients({ db: handle.db, view, dialect: handle.dialect, each: producer.each, row: event.after, timezone: await zoneOf(box.connectionId), now });
-            if (people === 'too-many') {
-              deps.logger?.warn({ appKey: box.appKey, kind: producer.kind, table: event.table.id }, `one message to each of many reaches more than ${String(EACH_MOST)} people: nobody was told`);
-              continue;
-            }
-            for (const person of people) {
-              const made = await queue(box, producer, event.table, event.after, { now, before: event.before, person });
-              queued = (made && producer.hold !== true) || queued;
-            }
+            const made = await queueEach(box, view, producer, event.table, event.after, { now, before: event.before });
+            queued = (made > 0 && producer.hold !== true) || queued;
             continue;
           }
           const made = await queue(box, producer, event.table, event.after, { now, before: event.before });
@@ -841,8 +853,74 @@ export function createOutboxProducers(deps: OutboxDeps): OutboxProducers {
         // "The day before at 09:00": the venue's day the lead reaches, at that wall time.
         const due = before.lead.at === undefined ? reached : (wallOn(venueClock(new Date(reached), zone).day, before.lead.at, zone)?.getTime() ?? reached);
         if (due > now) continue;
-        if (await queue(box, producer, source, row, { at: instant, now })) queued += 1;
+        queued += await queueEach(box, view, producer, source, row, { at: instant, now });
       }
+    }
+    return queued + (await everyTime(box, view, db, now));
+  }
+
+  /**
+   * One message about `row`, or — with `each` — one to each of the people its links reach, each their own (a class
+   * tomorrow told to every member). Answers how many were queued.
+   */
+  async function queueEach(box: LiveOutbox, view: SnapshotView, producer: OutboxProducer, source: ResolvedTable, row: Row, opts: { at?: number | undefined; now: number; before?: Row | null | undefined }): Promise<number> {
+    if (producer.staff !== undefined) {
+      const handle = await deps.manager.data(box.connectionId);
+      // The staff are reached from the row the message is about: the source row, or the row a child source's link names.
+      const via = sourceOf(producer).via;
+      const aboutRow = via === undefined ? row : await rowOf(handle.db, view, referenced(view, source.id, via), row[via]);
+      if (aboutRow === null) return 0;
+      const staff = await staffRecipients({ meta: deps.meta, db: handle.db, view, dialect: handle.dialect, staff: producer.staff, row: aboutRow, timezone: await zoneOf(box.connectionId), now: opts.now });
+      if (staff === 'too-many') {
+        deps.logger?.warn({ appKey: box.appKey, kind: producer.kind, table: source.id }, `a message to staff reaches more than ${String(STAFF_MOST)} people: nobody was told`);
+        return 0;
+      }
+      let made = 0;
+      for (const one of staff) if (await queue(box, producer, source, row, { ...opts, staff: one })) made += 1;
+      return made;
+    }
+    if (producer.each === undefined) return (await queue(box, producer, source, row, opts)) ? 1 : 0;
+    const handle = await deps.manager.data(box.connectionId);
+    const people = await eachRecipients({ db: handle.db, view, dialect: handle.dialect, each: producer.each, row, timezone: await zoneOf(box.connectionId), now: opts.now });
+    if (people === 'too-many') {
+      deps.logger?.warn({ appKey: box.appKey, kind: producer.kind, table: source.id }, `one message to each of many reaches more than ${String(EACH_MOST)} people: nobody was told`);
+      return 0;
+    }
+    let made = 0;
+    for (const person of people) if (await queue(box, producer, source, row, { ...opts, person })) made += 1;
+    return made;
+  }
+
+  /** The moment a producer by the clock last finished, by producer: its rows are not read again until the next. */
+  const everyDone = new Map<string, number>();
+
+  /**
+   * The messages by the clock now due (`every`): today's moment (or this week's, with a `day`), `at` on the venue's
+   * clock, once it has come and for a day after (a server away longer sends that one none). Each row meeting `where`
+   * then, one message a row (or person) each time: the moment is the message's due, which the log finds it by.
+   */
+  async function everyTime(box: LiveOutbox, view: SnapshotView, db: Kysely<SourceDatabase>, now: number): Promise<number> {
+    let queued = 0;
+    const zone = await zoneOf(box.connectionId);
+    for (const [index, producer] of (box.definition.producers ?? []).entries()) {
+      if (!('every' in producer)) continue;
+      const moment = clockMoment(producer.every.day, producer.every.at, zone, now);
+      if (moment === null || now - moment > 24 * HOUR) continue;
+      const done = `${box.connectionId}|${box.appKey}|${String(index)}`;
+      if (everyDone.get(done) === moment) continue;
+      let source: ResolvedTable;
+      try {
+        source = view.table(producer.every.table);
+      } catch {
+        continue;
+      }
+      const rows = (await db.selectFrom(source.id as never).selectAll().limit(EVERY_ROWS_MOST + 1).execute()) as Row[];
+      if (rows.length > EVERY_ROWS_MOST) deps.logger?.warn({ appKey: box.appKey, kind: producer.kind, table: source.id }, `a message by the clock reads more than ${String(EVERY_ROWS_MOST)} rows: the rest wait for the next time`);
+      for (const row of rows.slice(0, EVERY_ROWS_MOST)) {
+        if (!holds(producer.every.where, row)) continue;
+        queued += await queueEach(box, view, producer, source, row, { at: moment, now });
+      }
+      everyDone.set(done, moment);
     }
     return queued;
   }

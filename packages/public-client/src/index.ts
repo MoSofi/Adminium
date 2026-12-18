@@ -128,6 +128,8 @@ export const PUBLIC_ERROR_CODES = [
   'PUBLIC_SEATS_REFUSED',
   /** An enrolment refused (409): `params.reason` is `way`, `person`, `membership`, `plan`, `credits` or `exists`. */
   'PUBLIC_ENROL_REFUSED',
+  /** A guardian invitation past its end (409): the school sends a new one. */
+  'PUBLIC_GUARDIAN_INVITATION_ENDED',
   /**
    * A kiosk's key used without its staff member signed in on this screen
    * (403). One code for every reason, so do not try to tell them apart.

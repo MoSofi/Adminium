@@ -28,7 +28,8 @@ entry names the link table:
     "proofs": { "guardian": "guardian_proved_at", "student": "student_accepted_at", "office": "office_confirmed_at" },
     "ended": "ended_at",
     "endedBy": "ended_by",
-    "minor": "minor"
+    "minor": "minor",
+    "expires": "expires_at"
   }
 }
 ```
@@ -51,6 +52,13 @@ Paying, being named on a form, a file brought in or a staff edit never makes a l
 - **No public entry writes the link table.** The install refuses one.
 
 An app's own sample rows bring their links as they are.
+
+**An invitation can end** (`expires`, from Adminium 0.4.0-rc.19): a moment of the link the app fills
+(a stamp two weeks after it is made). Past it, a link not yet active is proved, accepted and
+confirmed by nobody (`409 PUBLIC_GUARDIAN_INVITATION_ENDED` at the doors, `403` with
+`reason: GUARDIAN_INVITATION_ENDED` on the staff side); the office invites again with a new end.
+Ending it stays open to either side, and a link already active keeps reaching. The doors' answers
+carry `invitationEndsAt` and `invitationEnded`, so the invitation page says until when.
 
 ### The doors
 

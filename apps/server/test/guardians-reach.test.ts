@@ -22,7 +22,7 @@ import { installInvoicing, LEGS, writerFor, type InvoicingHarness } from './invo
 import { guest, mailReady } from './person-fixture.js';
 import { servePublic, type Served } from './public-lane.helpers.js';
 
-vi.mock('../src/version.js', () => ({ APP_VERSION: '0.4.0-rc.17' }));
+vi.mock('../src/version.js', () => ({ APP_VERSION: '0.4.0-rc.19' }));
 vi.mock('../src/crud/unbuilt-rules.js', async (original) => ({ ...(await original<typeof import('../src/crud/unbuilt-rules.js')>()), refuseUnbuiltManifest: () => undefined }));
 
 type Doc = Record<string, unknown>;
@@ -35,6 +35,12 @@ function manifest(): Doc {
   (customers['columns'] as Doc[]).push({ ref: 'link_token', type: 'text', maxLength: 32, nullable: true, rules: { code: { length: 16 } } });
   doc['publicKeys'] = { card: {} };
   (doc['publicAccess'] as Doc[]).push({ table: 'customers', methods: ['GET'], select: ['name'], claim: { by: 'token', column: 'link_token' }, key: 'card' });
+  // An invitation that ends (plan 92 LA43).
+  const links = (doc['requiredSchema'] as { tables: Doc[] }).tables.find((table) => table['ref'] === 'guardian_links')!;
+  (links['columns'] as Doc[]).push({ ref: 'expires_at', type: 'timestamptz', nullable: true });
+  const identity = (doc['publicAccess'] as Doc[]).find((entry) => entry['guardians'] !== undefined)!;
+  identity['guardians'] = { ...(identity['guardians'] as Doc), expires: 'expires_at' };
+  doc['compatibility'] = { minAdminiumVersion: '0.4.0-rc.19' };
   return doc;
 }
 
@@ -166,6 +172,20 @@ describe.each(LEGS)('guardian reach — %s', (dialect, available) => {
     expect((await linkRow(3))['state']).toBe('invited');
     // An app's own sample rows carry history: not asked.
     await w.create('guardian_links', { id: 11, guardian_id: 4, student_id: 3, state: 'ended', guardian_proved_at: '2026-12-01T10:00:00Z' }, { ...STAFF, origin: 'import' });
+  });
+
+  it.skipIf(!available)('takes no proof past an invitation\'s end, from the guardian or the office, and says when it ends', async () => {
+    await h.rows(`update guardian_links set expires_at = '2020-01-01 00:00:00' where id = 3`);
+    const late = await move(s.sam, 3, 'prove');
+    expect(late.statusCode, late.body).toBe(409);
+    expect((late.json() as { error: { code: string } }).error.code).toBe('PUBLIC_GUARDIAN_INVITATION_ENDED');
+    await expect(w.update('guardian_links', 3, { office_confirmed_at: '2026-12-17T10:00:00Z' }, STAFF)).rejects.toMatchObject({ statusCode: 403, details: { reason: 'GUARDIAN_INVITATION_ENDED' } });
+    expect((await links(s.sam)).data.following[0]).toMatchObject({ invitationEnded: true, invitationEndsAt: expect.stringMatching(/^2020-01-01/) });
+    // Invited again with a new end: the guardian proves.
+    await h.rows(`update guardian_links set expires_at = '2999-01-01 00:00:00' where id = 3`);
+    const proved = await move(s.sam, 3, 'prove');
+    expect(proved.statusCode, proved.body).toBe(200);
+    expect(proved.json()).toMatchObject({ data: { guardianProved: true, invitationEnded: false } });
   });
 
   it.skipIf(!available)('ends at once from either side, and reaches nothing after', async () => {

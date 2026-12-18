@@ -36,6 +36,18 @@ function refuse(message: string, table: string, column: string): never {
   throw new ForbiddenError(message, 'FORBIDDEN', { reason: 'GUARDIAN_LINK_PROOF', table, columns: [column] });
 }
 
+/**
+ * Whether a link is an invitation that has run out (`guardians.expires`): not active, and its end has passed. Proved,
+ * accepted or confirmed by nobody then; a link already active keeps reaching.
+ */
+export function invitationExpired(spec: { state: { column: string; active: string }; expires?: string | undefined }, row: Row, now: number): boolean {
+  if (spec.expires === undefined || row[spec.state.column] === spec.state.active) return false;
+  const value = row[spec.expires];
+  if (!filled(value)) return false;
+  const at = value instanceof Date ? value.getTime() : new Date(typeof value === 'string' && !/[zZ]|[+-]\d\d:?\d\d$/.test(value) ? `${value.replace(' ', 'T')}Z` : String(value)).getTime();
+  return Number.isFinite(at) && at <= now;
+}
+
 /** Everything wrong with one row of a write to a link table. */
 export function checkGuardianLink(spec: Guardians, table: string, context: WriteContext, values: Row, stored: Row | null | undefined): void {
   if (history(context)) return;
@@ -46,6 +58,11 @@ export function checkGuardianLink(spec: Guardians, table: string, context: Write
   if (changes(spec.proofs.office) && !OFFICE_WRITERS.has(context.origin)) refuse('The office confirms a guardian link by hand, after its own check.', table, spec.proofs.office);
   // The row as it will be: what is written over what is stored.
   const after: Row = { ...(stored ?? {}), ...values };
+  // An invitation that ran out is proved by nobody: the office invites again (a new end, or a new link).
+  const proving = [spec.proofs.guardian, spec.proofs.student, spec.proofs.office].find((column) => changes(column));
+  if (proving !== undefined && invitationExpired(spec, after, Date.now())) {
+    throw new ForbiddenError('This invitation has ended: the school sends a new one.', 'FORBIDDEN', { reason: 'GUARDIAN_INVITATION_ENDED', table, columns: [proving] });
+  }
   const activating = Object.prototype.hasOwnProperty.call(values, spec.state.column) && after[spec.state.column] === spec.state.active && stored?.[spec.state.column] !== spec.state.active;
   const creatingActive = (stored === null || stored === undefined) && after[spec.state.column] === spec.state.active;
   if (activating || creatingActive) {
