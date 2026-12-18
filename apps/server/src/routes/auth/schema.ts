@@ -103,6 +103,15 @@ export const authResetBody = z.object({
 });
 export type AuthResetBody = z.infer<typeof authResetBody>;
 
+/**
+ * Setting up a second factor asks for the password: a role that needs one grants nothing until it is set up, so
+ * the set-up is what turns those grants on. A stolen session alone must not enrol its holder's own authenticator.
+ */
+export const auth2faEnrollBody = z.object({
+  password: z.string().min(1).max(200),
+});
+export type Auth2faEnrollBody = z.infer<typeof auth2faEnrollBody>;
+
 export const auth2faEnrollReply = z.object({
   data: z.object({
     /** Base32 secret for manual entry. Shown once; encrypted at rest. */

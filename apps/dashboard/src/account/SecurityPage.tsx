@@ -107,11 +107,14 @@ function TwoFactorCard({ enabled }: { enabled: boolean }): ReactNode {
   const [code, setCode] = useState('');
   const [disabling, setDisabling] = useState(false);
   const [password, setPassword] = useState('');
+  // Asked before the set-up starts, because the endpoint asks: a session left open must not enrol a stranger's app.
+  const [enrollPassword, setEnrollPassword] = useState('');
 
   const enroll = useMutation({
     // The secret is lifted into state and NOT returned — see the header.
-    mutationFn: async (): Promise<{ started: true }> => {
-      setEnrollment(await enroll2fa());
+    mutationFn: async (input: string): Promise<{ started: true }> => {
+      setEnrollment(await enroll2fa({ password: input }));
+      setEnrollPassword('');
       return { started: true };
     },
   });
@@ -191,15 +194,34 @@ function TwoFactorCard({ enabled }: { enabled: boolean }): ReactNode {
             </Button>
           </div>
         ) : enrollment === null ? (
-          <div className="flex justify-end">
-            <Button
-              loading={enroll.isPending}
-              onClick={() => enroll.mutate()}
-              data-testid="security-2fa-enroll"
-            >
-              {t('security.twoFactor.enroll', 'Set up two-factor')}
-            </Button>
-          </div>
+          <form
+            className="flex flex-col gap-4"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (enrollPassword === '' || enroll.isPending) return;
+              enroll.mutate(enrollPassword);
+            }}
+          >
+            <FormField label={t('security.twoFactor.disablePassword', 'Your password')} required>
+              <Input
+                type="password"
+                autoComplete="current-password"
+                value={enrollPassword}
+                onChange={(event) => setEnrollPassword(event.target.value)}
+                data-testid="security-2fa-enroll-password"
+              />
+            </FormField>
+            <div className="flex justify-end">
+              <Button
+                type="submit"
+                disabled={enrollPassword === ''}
+                loading={enroll.isPending}
+                data-testid="security-2fa-enroll"
+              >
+                {t('security.twoFactor.enroll', 'Set up two-factor')}
+              </Button>
+            </div>
+          </form>
         ) : (
           <form
             className="flex flex-col gap-4"

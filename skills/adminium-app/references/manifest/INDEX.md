@@ -67,7 +67,7 @@
 | `references/manifest/whose-a-row-is-3.md` | Whose a row is (part 3) | 3108 |
 | `references/manifest/roles.md` | Roles | 7641 |
 | `references/manifest/roles-2.md` | Roles (part 2) | 5033 |
-| `references/manifest/roles--a-role-that-needs-a-second-factor.md` | Roles — A role that needs a second factor | 1266 |
+| `references/manifest/roles--a-role-that-needs-a-second-factor.md` | Roles — A role that needs a second factor | 1340 |
 | `references/manifest/roles--a-role-on-an-add-on-s-tables.md` | Roles — A role on an add-on's tables | 4043 |
 | `references/manifest/settings.md` | Settings | 1211 |
 | `references/manifest/add-ons.md` | Add-ons | 5863 |

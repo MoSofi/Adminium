@@ -31,6 +31,7 @@ import {
   auth2faActivateBody,
   auth2faActivateReply,
   auth2faDisableBody,
+  auth2faEnrollBody,
   auth2faEnrollReply,
   auth2faVerifyBody,
   authForgotBody,
@@ -260,9 +261,9 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
     '/auth/2fa/enroll',
     {
       preHandler: [app.requireMeta, app.requireAuth],
-      schema: { response: { 200: auth2faEnrollReply } },
+      schema: { body: auth2faEnrollBody, response: { 200: auth2faEnrollReply } },
     },
-    async (request) => enroll2faHandler(ctx(), request),
+    async (request) => enroll2faHandler(ctx(), request, request.body),
   );
 
   app.post(

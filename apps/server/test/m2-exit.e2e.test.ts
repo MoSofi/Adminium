@@ -451,6 +451,7 @@ describe('M2 exit criteria — one continuous scenario on a single server', () =
       method: 'POST',
       url: '/api/v1/auth/2fa/enroll',
       headers: { cookie },
+      payload: { password: ADMIN_PASSWORD },
     });
     expect(enroll.statusCode).toBe(200);
     totpSecret = (enroll.json() as { data: { secret: string } }).data.secret;

@@ -73,6 +73,7 @@ import type {
   Auth2faActivateBody,
   Auth2faActivateReply,
   Auth2faDisableBody,
+  Auth2faEnrollBody,
   Auth2faEnrollReply,
   Auth2faVerifyBody,
   AuthForgotBody,
@@ -586,11 +587,17 @@ export async function changePasswordHandler(
 export async function enroll2faHandler(
   ctx: AuthContext,
   request: FastifyRequest,
+  body: Auth2faEnrollBody,
 ): Promise<Auth2faEnrollReply> {
   const now = Date.now();
   const { user } = principal(request);
   if (user.totpEnabled) {
     throw new ConflictError('Two-factor authentication is already enabled.');
+  }
+  // The set-up turns on the grants of a role that waits for it, and locks the person to this authenticator:
+  // the session alone (a stolen cookie) may not do that, so the person proves it is them, as disabling asks.
+  if (user.passwordHash === null || !(await verifyPassword(user.passwordHash, body.password))) {
+    throw invalidCredentials('Invalid password.');
   }
 
   const enrollment = generateTotpEnrollment(signInNameOf(user.email) ?? user.email);

@@ -98,7 +98,8 @@ import { instanceLanguages, type InstanceLanguage } from '../i18n/instance-langu
 import { KIT_WORDS_PART } from '../translations/locks.js';
 import { KIT_LEGAL_SCOPE } from '@adminium/legal-kit';
 import { labelEdits, packageScope, packageWords, roleNamesFor } from '../i18n/label-for.js';
-import { loadAppParts, offeredRoles, partsOfOwner } from '../rbac/app-parts.js';
+import { loadAppParts, partsOfOwner } from '../rbac/app-parts.js';
+import { heldRoles } from '../rbac/held-roles.js';
 import { loadOverrideMap, recipientLocale } from '../i18n/server-i18n.js';
 import { openPublishableKey, storedPageKey } from '../public-api/keys.js';
 import { CSRF_FORM_FIELD, normalizeHost } from '../security/csrf.js';
@@ -1599,9 +1600,8 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
       const metaDb = opts.metaDb;
       const crypto = opts.crypto;
       if (metaDb === undefined || crypto === undefined) return {};
-      const roles = await rolesRepo(metaDb).rolesForUser(userId);
-      // A role whose part of the app is off is not offered: it holds no kiosk key.
-      const held = new Set((await offeredRoles(metaDb, roles)).filter((role) => role.appKey === appKey).map((role) => role.slug));
+      // A role whose part of the app is off, or one waiting on a second factor the person has not set up, holds no kiosk key.
+      const held = new Set((await heldRoles(metaDb, userId)).filter((role) => role.appKey === appKey).map((role) => role.slug));
       if (held.size === 0) return {};
       const keys = publicKeysRepo(metaDb);
       const out: Record<string, string> = {};

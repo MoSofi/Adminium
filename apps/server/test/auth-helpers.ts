@@ -103,11 +103,12 @@ export function totpCode(secretBase32: string): string {
 }
 
 /** enroll + activate for the signed-in admin; returns secret + recovery codes. */
-export async function enable2fa(app: AdminiumServer, cookie: string) {
+export async function enable2fa(app: AdminiumServer, cookie: string, password: string = ADMIN_PASSWORD) {
   const enroll = await app.inject({
     method: 'POST',
     url: '/api/v1/auth/2fa/enroll',
     headers: { cookie },
+    payload: { password },
   });
   expect(enroll.statusCode).toBe(200);
   const { secret, otpauthUrl } = (enroll.json() as { data: { secret: string; otpauthUrl: string } })

@@ -565,6 +565,7 @@ describe('learning system.publicOrigin', () => {
       method: 'POST',
       url: '/api/v1/auth/2fa/enroll',
       headers: { ...BROWSER, cookie: cookie ?? '', [CSRF_HEADER]: token },
+      payload: { password: ADMIN_PASSWORD },
     });
     expect(write.statusCode, write.body).toBe(200);
     expect(await publicOrigin(meta)).toBe(PUBLIC);
