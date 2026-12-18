@@ -103,7 +103,7 @@ export interface FileDriver {
   /**
    * A time-limited address a browser fetches the object from itself, with the
    * type and disposition it is to be served as: only a driver whose store
-   * answers such addresses (S3). Absent: every byte goes through this server.
+   * answers such addresses, as S3 does. Absent: every byte goes through this server.
    */
   presignGet?(key: string, input: PresignInput): PresignedGet;
 }
