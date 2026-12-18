@@ -21,7 +21,7 @@ import { createPublicViews } from '../src/public-api/runtime.js';
 import { TEST_SECRET } from './helpers.js';
 import { installInvoicing, LEGS, type InvoicingHarness } from './invoicing-install.helpers.js';
 
-vi.mock('../src/version.js', () => ({ APP_VERSION: '0.4.0-rc.16' }));
+vi.mock('../src/version.js', () => ({ APP_VERSION: '0.4.0-rc.17' }));
 vi.mock('../src/crud/unbuilt-rules.js', async (original) => ({ ...(await original<typeof import('../src/crud/unbuilt-rules.js')>()), refuseUnbuiltManifest: () => undefined }));
 
 describe.each(LEGS)('an office’s files and invitations — %s', (dialect, available) => {

@@ -14,7 +14,7 @@ import { installInvoicing, LEGS, type InvoicingHarness } from './invoicing-insta
 import { guest, mailReady } from './person-fixture.js';
 import { servePublic, type Served } from './public-lane.helpers.js';
 
-vi.mock('../src/version.js', () => ({ APP_VERSION: '0.4.0-rc.16' }));
+vi.mock('../src/version.js', () => ({ APP_VERSION: '0.4.0-rc.17' }));
 vi.mock('../src/crud/unbuilt-rules.js', async (original) => ({ ...(await original<typeof import('../src/crud/unbuilt-rules.js')>()), refuseUnbuiltManifest: () => undefined }));
 
 type Doc = Record<string, unknown>;

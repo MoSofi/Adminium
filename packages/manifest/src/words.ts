@@ -49,6 +49,8 @@ export const SMS_WORDS_FLOOR = '0.3.76';
  * gated changes and files, whose filters read released rows, and which takes more than 64 public entries. The release round sets the real version here, in this one edit.
  */
 export const LEARNING_GATES_FLOOR = '0.4.0-rc.16';
+/** A school's people (plan 92 T10): guardians, seats, a session's code, a person's calendar feed, one mail to each. */
+export const SCHOOL_PEOPLE_FLOOR = '0.4.0-rc.17';
 
 /** The most public entries an Adminium took before {@link LEARNING_GATES_FLOOR}. */
 export const PUBLIC_ENTRIES_EARLIER_MAX = 64;
@@ -1048,13 +1050,13 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'roles.membershipsManage': MEMBERSHIPS_MIN,
   // Who may enrol: make and move the rows a course's gate is held by, outside the public door.
   'roles.holdsEnrol': LEARNING_GATES_FLOOR,
-  'publicAccess.guardians': LEARNING_GATES_FLOOR,
-  'publicAccess.guardian': LEARNING_GATES_FLOOR,
-  'publicAccess.seats': LEARNING_GATES_FLOOR,
-  'publicAccess.sessionCode': LEARNING_GATES_FLOOR,
-  'publicAccess.calendar': LEARNING_GATES_FLOOR,
-  'outbox.each': LEARNING_GATES_FLOOR,
-  'outbox.recipient.bounced': LEARNING_GATES_FLOOR,
+  'publicAccess.guardians': SCHOOL_PEOPLE_FLOOR,
+  'publicAccess.guardian': SCHOOL_PEOPLE_FLOOR,
+  'publicAccess.seats': SCHOOL_PEOPLE_FLOOR,
+  'publicAccess.sessionCode': SCHOOL_PEOPLE_FLOOR,
+  'publicAccess.calendar': SCHOOL_PEOPLE_FLOOR,
+  'outbox.each': SCHOOL_PEOPLE_FLOOR,
+  'outbox.recipient.bounced': SCHOOL_PEOPLE_FLOOR,
   'adjuster.person.groups.active': '0.4.0-rc.14',
   'ledger.manyActions': '0.4.0-rc.14',
   'posting.onChange': '0.4.0-rc.15',

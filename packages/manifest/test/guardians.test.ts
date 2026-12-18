@@ -8,7 +8,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { installFloorWords, LEARNING_GATES_FLOOR, validateManifest, WORD_FLOORS } from '../src/index.js';
+import { installFloorWords, SCHOOL_PEOPLE_FLOOR, validateManifest, WORD_FLOORS } from '../src/index.js';
 import { GUARDIANS, schoolPeople, withClassMail } from './school-people-fixture.js';
 
 type Doc = Record<string, unknown>;
@@ -32,10 +32,10 @@ describe('guardians', () => {
     const words = installFloorWords(schoolPeople()).map((one) => one.word);
     for (const word of ['publicAccess.guardians', 'publicAccess.guardian'] as const) {
       expect(words).toContain(word);
-      expect(WORD_FLOORS[word]).toBe(LEARNING_GATES_FLOOR);
+      expect(WORD_FLOORS[word]).toBe(SCHOOL_PEOPLE_FLOOR);
     }
-    const early = { ...schoolPeople(), compatibility: { minAdminiumVersion: '0.4.0-rc.15' } };
-    expect(found(early)).toContain(`is read by Adminium ${LEARNING_GATES_FLOOR} and later`);
+    const early = { ...schoolPeople(), compatibility: { minAdminiumVersion: '0.4.0-rc.16' } };
+    expect(found(early)).toContain(`is read by Adminium ${SCHOOL_PEOPLE_FLOOR} and later`);
   });
 
   it('names a link table of the people who sign in, with proofs of their own', () => {
@@ -93,7 +93,7 @@ describe('seats', () => {
   it('validates a buyer’s holders read through the purchase, from the release that reads it', () => {
     expect(issues(schoolPeople())).toEqual([]);
     expect(installFloorWords(schoolPeople()).map((one) => one.word)).toContain('publicAccess.seats');
-    expect(WORD_FLOORS['publicAccess.seats']).toBe(LEARNING_GATES_FLOOR);
+    expect(WORD_FLOORS['publicAccess.seats']).toBe(SCHOOL_PEOPLE_FLOOR);
   });
   it('is read through the purchase, and shows a holder’s status only', () => {
     expect(found(seated({ visibleWith: undefined, claimedBy: { table: 'customers', column: 'person_id' } }))).toContain('seats are read through the buyer\'s purchase');
@@ -112,7 +112,7 @@ describe('a session code', () => {
   it('validates a mark taken by the code, from the release that reads it', () => {
     expect(issues(schoolPeople())).toEqual([]);
     expect(installFloorWords(schoolPeople()).map((one) => one.word)).toContain('publicAccess.sessionCode');
-    expect(WORD_FLOORS['publicAccess.sessionCode']).toBe(LEARNING_GATES_FLOOR);
+    expect(WORD_FLOORS['publicAccess.sessionCode']).toBe(SCHOOL_PEOPLE_FLOOR);
   });
   it('checks a code Adminium makes, against the session the row names', () => {
     const plainCode = schoolPeople();
@@ -133,7 +133,7 @@ describe('one message to each of many', () => {
   it('validates a mail to each member of a class and their guardians, from the release that reads it', () => {
     expect(issues(withClassMail(schoolPeople()))).toEqual([]);
     expect(installFloorWords(withClassMail(schoolPeople())).map((one) => one.word)).toContain('outbox.each');
-    expect(WORD_FLOORS['outbox.each']).toBe(LEARNING_GATES_FLOOR);
+    expect(WORD_FLOORS['outbox.each']).toBe(SCHOOL_PEOPLE_FLOOR);
   });
   it('reaches the recipient’s table, through columns that are there', () => {
     const wrong = withClassMail(schoolPeople());
@@ -153,7 +153,7 @@ describe('a person’s own calendar', () => {
   it('validates the sessions a student attends, from the release that reads it', () => {
     expect(issues(schoolPeople())).toEqual([]);
     expect(installFloorWords(schoolPeople()).map((one) => one.word)).toContain('publicAccess.calendar');
-    expect(WORD_FLOORS['publicAccess.calendar']).toBe(LEARNING_GATES_FLOOR);
+    expect(WORD_FLOORS['publicAccess.calendar']).toBe(SCHOOL_PEOPLE_FLOOR);
   });
   it('starts from the person and ends at the feed’s rows', () => {
     const wrongEnd = schoolPeople();

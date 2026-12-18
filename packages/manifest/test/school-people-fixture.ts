@@ -166,7 +166,7 @@ export function schoolPeople(over: { more?: Doc[] } = {}): Doc {
   // A seat holder's lessons, beside every other way in.
   const lessons = (doc['publicAccess'] as Doc[]).find((one) => one['table'] === 'lessons')!;
   ((lessons['holds'] as Doc)['rows'] as Doc[]).push(structuredClone(SEAT_SOURCE));
-  doc['compatibility'] = { minAdminiumVersion: '0.4.0-rc.16' };
+  doc['compatibility'] = { minAdminiumVersion: '0.4.0-rc.17' };
   const tables = (doc['requiredSchema'] as { tables: Doc[] }).tables;
   const customers = tables.find((table) => table['ref'] === 'customers')!;
   (customers['columns'] as Doc[]).push({ ref: 'minor', type: 'bool', default: false });

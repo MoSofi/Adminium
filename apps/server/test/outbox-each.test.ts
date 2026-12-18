@@ -15,7 +15,7 @@ import { createOutboxProducers } from '../src/outbox/producers.js';
 import { createPublicViews } from '../src/public-api/runtime.js';
 import { installInvoicing, LEGS, type InvoicingHarness } from './invoicing-install.helpers.js';
 
-vi.mock('../src/version.js', () => ({ APP_VERSION: '0.4.0-rc.16' }));
+vi.mock('../src/version.js', () => ({ APP_VERSION: '0.4.0-rc.17' }));
 vi.mock('../src/crud/unbuilt-rules.js', async (original) => ({ ...(await original<typeof import('../src/crud/unbuilt-rules.js')>()), refuseUnbuiltManifest: () => undefined }));
 
 describe.each(LEGS)('one message to each of many — %s', (dialect, available) => {

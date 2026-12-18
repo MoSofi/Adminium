@@ -8,7 +8,7 @@ seats. What each may see comes from rows that link them: an enrolment, a guardia
 This page covers the words an app uses for those links, beside the course gates of
 [Courses held by enrolments, credits and classes](/guides/apps/course-gates/).
 
-Everything here needs Adminium 0.4.0-rc.16.
+Everything here needs Adminium 0.4.0-rc.17.
 
 ## Guardians
 
