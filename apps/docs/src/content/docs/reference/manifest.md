@@ -4309,7 +4309,7 @@ venue's clock), or once a week on `day` (`monday` … `sunday`), one message abo
   "every": { "table": "guardian_links", "day": "monday", "at": "08:00", "where": { "column": "state", "eq": "active" } },
   "each": { "from": "id", "through": [{ "table": "guardian_links", "from": "id", "to": "guardian_id" }] } },
 { "kind": "questions-waiting", "link": "course_id",
-  "every": { "table": "courses", "at": "08:00", "where": { "column": "questions_waiting", "gte": 1 } },
+  "every": { "table": "courses", "at": "08:00", "where": { "column": "has_questions", "eq": 1 } },
   "staff": { "from": "id", "through": [{ "table": "course_staff", "from": "course_id", "to": "staff_id" }],
              "user": { "table": "staff", "column": "user_id" } } }
 ```
@@ -4317,8 +4317,8 @@ venue's clock), or once a week on `day` (`monday` … `sunday`), one message abo
 The moment is kept in the outbox's `due` column (the outbox names one), so each row, and each
 person, gets one message each time however often the minute scan runs. A moment that passed while
 the server was away is sent within the day after it, never later. A digest's figures are columns
-of the row the message is about (a course's total of questions waiting, a rollup), read by the
-template as any other. At most 5000 rows a time; past that the rest wait for the next. It takes
+of the row the message is about (a course's total of questions waiting, a rollup; `has_questions`,
+a formula of it that is 1 or 0, for `where`), read by the template as any other. At most 5000 rows a time; past that the rest wait for the next. It takes
 none of `due`, `batchMinutes`, `holdSeconds` and `repeatBy`. Needs Adminium 0.4.0-rc.19 (the word
 `outbox.every`).
 
