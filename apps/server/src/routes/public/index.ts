@@ -785,6 +785,21 @@ function treeEntry(resource: CompiledResource): boolean {
 }
 
 /**
+ * The session columns a typed code guards on a table: an entry of the scope
+ * takes a mark there only with the open code of the session it names. Any
+ * other write that names one of them (a change, a batch, a tree's row, a
+ * create through another entry) would mark a person present without a code.
+ * An install made before the app's check refused those paths may still have
+ * them; this keeps them shut.
+ */
+function codedSessionNamed(scope: CompiledScope, table: string, values: Readonly<Record<string, unknown>>): boolean {
+  for (const resource of scope.byRef.values()) {
+    if (resource.table === table && resource.sessionCode !== undefined && Object.prototype.hasOwnProperty.call(values, resource.sessionCode.link)) return true;
+  }
+  return false;
+}
+
+/**
  * An entry's agreements (`agrees`), judged on its row as a create or a change
  * leaves it, inside the write: a miss is the guest's own value, told by
  * column and why, as a create with child rows tells it.
@@ -3528,7 +3543,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
             const at = [...prefix, name, index];
             const where = { child: name, index, path: at };
             const own = childValues(child, row.values, dialect, childTable.columns);
-            if (own === null) return where;
+            if (own === null || codedSessionNamed(ok.key.scope, child.table, own)) return where;
             sent.set(place(at), new Set(Object.keys(row.values)));
             if (dry) {
               const shown = quotePlaceholders(view, childTable, child.writable, child.requires ?? [], own, child.writableValues);
@@ -4053,6 +4068,10 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         // A retry of a create that went through replays even once creates are switched off: the tree path says which.
         const found = await resolveResource(request, reply, ok, request.params.ref, 'create', { deferSwitch: true, guardian: true });
         if (found === null) return reply;
+        // The session's code is checked on the plain create alone: any other create naming a coded session is refused.
+        if ((found.resource.sessionCode === undefined || treeEntry(found.resource)) && codedSessionNamed(ok.key.scope, found.resource.table, request.body.values)) {
+          return fail(reply, 400, 'PUBLIC_WRITE_REFUSED', 'That column is not writable here.');
+        }
         // An entry with child rows, a dry run, a price check, a retry key or a person found by address: the one tree path, rows below or none.
         if (treeEntry(found.resource)) return treeWrite(request, reply, ok, found, 'save', request.body);
         if (found.switchedOff) return fail(reply, 403, 'PUBLIC_SWITCHED_OFF', 'This is not open online right now.');
@@ -4333,7 +4352,8 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
           'update',
           found.dialect,
         );
-        if (values === null) {
+        // A mark moved to another session would be at a session whose code nobody typed.
+        if (values === null || codedSessionNamed(ok.key.scope, found.resource.table, values)) {
           return fail(reply, 400, 'PUBLIC_WRITE_REFUSED', 'That column is not writable here.');
         }
         // A gated change never moves a row out from under what holds it: the columns the gate reads stay as they are.
@@ -5018,6 +5038,9 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         const { resource, table } = found;
         // A code a guest types is tried one write at a time, where each miss is counted.
         if (rows.some((row) => typesCode(table, row as Row, found.view).length > 0)) return fail(reply, 400, 'PUBLIC_WRITE_REFUSED', 'A code is applied one write at a time.');
+        // A session's code is typed into one create at a time: no batch row names a coded session.
+        const codedRow = rows.findIndex((row) => codedSessionNamed(ok.key.scope, resource.table, row as Row));
+        if (codedRow !== -1) return fail(reply, 400, 'PUBLIC_WRITE_REFUSED', 'That column is not writable here.', { index: codedRow });
 
         const refuseRow = (index: number, message: string, named: { column: string; reason: string } | null = null) =>
           fail(reply, 400, 'PUBLIC_WRITE_REFUSED', message, { index, ...(named ?? {}) });

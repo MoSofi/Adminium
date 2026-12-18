@@ -177,6 +177,10 @@ The attendance entry takes the code:
   `410 PUBLIC_CODE_EXPIRED`.
 - Every wrong code is a guess, held to the visitor's guess limits (`429` once spent).
 - No public entry shows, filters, searches or orders by the code. The install refuses one.
+- The code is checked on the entry's plain create, one row at a time. So the entry takes `GET`,
+  `POST` and `DELETE` alone, with no `clientKey`, `dryRun`, `expect`, `agrees`, `identity`,
+  `children`, `shareLink` or `pay`, and no other public entry writes its session column. The
+  install refuses each; the server refuses any change, batch or row of a tree that names it.
 - A state action `set: { "code_opened_at": { "now": true } }` is the teacher's "Show the code"
   button.
 
