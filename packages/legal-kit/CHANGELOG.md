@@ -1,5 +1,11 @@
 # @adminium/legal-kit
 
+## 0.4.0-rc.18
+
+### Patch Changes
+
+- b03d23f: The legal kit has a start-now line for digital content (`EARLY_ACCESS_DIGITAL`, § 356(5) BGB) in its eight languages, beside the service line: the customer agrees to be given a recorded course or a download inside the 14 days, knowing the right of withdrawal ends once it starts.
+
 ## 0.4.0-rc.17
 
 No changes in this release.

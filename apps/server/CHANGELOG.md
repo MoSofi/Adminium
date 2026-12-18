@@ -1,5 +1,27 @@
 # @adminium/server
 
+## 0.4.0-rc.18
+
+### Patch Changes
+
+- 91c5f4b: An invoice built on the Invoices add-on's `invoice@3` stays paid when money goes back: a refund done online is written as a credit note in the invoice's `credits` part, once per refund (its `refund_ref`), never for more than is still creditable on the invoice (money credited by hand counts), and none for a lost dispute. The balance and the pay link do not reopen, since that version's `paid` counts what was taken.
+- 3139e2f: The quiz door also writes, where a forms add-on's answers table has the columns, which go an answer is (`attempt`), whether it passed (`passed`) and whether an essay waits for a teacher (`essay_waiting`), at hand-in and at each grading.
+- 793073a: A teacher reaches the quiz they just made in Forms: a form no app row links yet is reached, through a role's `host` reach, by the person who made it, so they can open it, write its key and link it to their lesson. Once an app row links it, that row alone says who reaches it. The maker is the column Forms stamps on create, and no writer or file may set it.
+- Updated dependencies [b03d23f]
+  - @adminium/legal-kit@0.4.0-rc.18
+  - @adminium/adapter-mysql@0.4.0-rc.18
+  - @adminium/adapter-postgres@0.4.0-rc.18
+  - @adminium/adapter-sqlite@0.4.0-rc.18
+  - @adminium/add-on-contracts@0.4.0-rc.18
+  - @adminium/engine@0.4.0-rc.18
+  - @adminium/i18n@0.4.0-rc.18
+  - @adminium/llm@0.4.0-rc.18
+  - @adminium/manifest@0.4.0-rc.18
+  - @adminium/meta@0.4.0-rc.18
+  - @adminium/schema-import@0.4.0-rc.18
+  - @adminium/site@0.4.0-rc.18
+  - @adminium/skin-kit@0.4.0-rc.18
+
 ## 0.4.0-rc.17
 
 ### Patch Changes

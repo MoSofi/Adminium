@@ -1,5 +1,21 @@
 # @adminium/dashboard
 
+## 0.4.0-rc.18
+
+### Patch Changes
+
+- b9ebc83: An app framed in the dashboard is opened with the query its address carries: Forms' "new quiz" sends the teacher back to the lesson's screen with `?form=<key>`, and the app now sees it. Only a query is passed on, after the app's own staff path on this origin.
+- Updated dependencies [b03d23f]
+  - @adminium/legal-kit@0.4.0-rc.18
+  - @adminium/add-on-contracts@0.4.0-rc.18
+  - @adminium/charts@0.4.0-rc.18
+  - @adminium/engine@0.4.0-rc.18
+  - @adminium/i18n@0.4.0-rc.18
+  - @adminium/site@0.4.0-rc.18
+  - @adminium/tokens@0.4.0-rc.18
+  - @adminium/ui@0.4.0-rc.18
+  - @adminium/widgets@0.4.0-rc.18
+
 ## 0.4.0-rc.17
 
 ### Patch Changes

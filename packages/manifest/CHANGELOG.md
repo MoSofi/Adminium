@@ -1,5 +1,11 @@
 # @adminium/manifest
 
+## 0.4.0-rc.18
+
+### Patch Changes
+
+- @adminium/add-on-contracts@0.4.0-rc.18
+
 ## 0.4.0-rc.17
 
 ### Patch Changes
