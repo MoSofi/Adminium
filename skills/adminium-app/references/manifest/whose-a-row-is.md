@@ -19,6 +19,7 @@ a person is read from:
   { "column": "owner_id", "set": "team" },
   { "through": { "table": "deal_members", "link": "deal_id", "user": "user_id" } },
   { "through": { "table": "covers", "link": "owner_id", "on": "owner_id", "user": "cover_id", "from": "starts_on", "to": "ends_on" } },
+  { "through": { "table": "class_members", "link": "person_id", "via": "class_id", "while": { "column": "left_on", "isNull": true } } },
   { "via": "company_id" }
 ]
 ```
@@ -26,7 +27,7 @@ a person is read from:
 | Way | Fields |
 |---|---|
 | a column | `column`: a staff column of this table. `set` says whom a writer limited on the table may put there: `self` (the default: only themselves), `team` (somebody in a team they lead) or `anyone`. With `person`, `column` is instead a link to a row of the app, and `person` names the staff column on that row (a ticket's `assignee_id` to an agent's `user_id`). |
-| a listing | `through`: `table` lists people against rows; `link` is the listing's column that equals this row's key, or this row's `on` column when it is not the key; `user` is the listing's staff column (or, with `person`, a link to a row that holds one). `from` and `to` are date columns of the listing: the listing counts from the first to the second, by the business's day, and either may be empty. `while` makes a listing row count only while another column of it holds one of some values (`{ "column": "kind", "in": ["helper"] }`) or is empty, or not (`{ "column": "ended_on", "isNull": true }`, for a nullable column): a member row whose end is set lists nobody, from that moment, on every read. Not the `user` or the `link` column. `while` needs Adminium 0.3.28. |
+| a listing | `through`: `table` lists people against rows; `link` is the listing's column that equals this row's key, or this row's `on` column when it is not the key; `user` is the listing's staff column (or, with `person`, a link to a row that holds one). `from` and `to` are date columns of the listing: the listing counts from the first to the second, by the business's day, and either may be empty. `while` makes a listing row count only while another column of it holds one of some values (`{ "column": "kind", "in": ["helper"] }`) or is empty, or not (`{ "column": "ended_on", "isNull": true }`, for a nullable column): a member row whose end is set lists nobody, from that moment, on every read. Not the `user` or the `link` column. `while` needs Adminium 0.3.28. In place of `user`, `via`: a link of the listing, and the people of the row it points at are this row's people while the listing counts (a person is a teacher's while they hold a place in a class of the teacher's, or an active enrolment on a course of theirs). The row it points at is judged by its own ways; a listing's link takes none of the two links below, and a path crosses one at most. A rule's step to "the people listed" does not read such a listing. Needs Adminium 0.4.0-rc.19. |
 | a parent | `via`: a link of this table. Whoever reaches the row it points at reaches this one. |
 
 A row is reached through at most two links (`via` of a table that is itself reached `via`
@@ -103,16 +104,3 @@ colleague's moved onto her, is refused (`403` `COLUMN_FORBIDDEN`, reason `not-by
 column). A record page does not show her the buttons of a row whose own staff column names her,
 where every reach of hers says so. Never on a read, a private table, or a grant on an add-on's
 table. Needs Adminium 0.3.35 (`rows.notBy`).
-
-**`via`** beside `by` judges a row of a table that hangs off a parent (its `belongs` has
-`{ "via": "<link>" }`) by a staff column of THAT parent, and by nothing else: `by` then names a
-column of the row the link points at. A sales manager reaches the visits of the deals somebody
-she leads owns, and not a visit on another team's deal, even where her rep helps on that deal or
-the visit itself names her rep:
-
-```json
-"limits": {
-  "deals":       { "rows": { "read": { "reach": "team", "by": "owner_id" }, "update": { "reach": "team", "by": "owner_id" } } },
-  "site_visits": { "rows": { "read": { "reach": "team", "via": "deal_id", "by": "owner_id" },
-                             "update": { "reach": "team", "via": "deal_id", "by": "owner_id" } } } }
-```

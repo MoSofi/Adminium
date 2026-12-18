@@ -4,6 +4,9 @@
 
 | Field | Required | Rule |
 |---|---|---|
+| `guardians` | no | On the entry a person signs in through: `{ "table", "guardian", "student", "state": { "column", "active", "ended", "invited"? }, "proofs": { "guardian", "student", "office" }, "ended"?, "endedBy"?, "minor"? }`, the link table that makes a person another's guardian. A link reaches only in its active state, not ended, with the guardian's proof and the student's or the office's. When the sign-in address of one of its people changes, the proofs made from the old address go, and an active link goes back to `invited` (from Adminium 0.4.0-rc.19; without it, the link ends). See [People of a school](https://docs.adminium.dev/guides/apps/school-people/#guardians). Needs Adminium 0.4.0-rc.17. |
+| `guardian` | no | `true`: a linked guardian reads the student's own rows here, read-only (`x-adminium-public-for`). `{ "writes": ["POST" and/or "PATCH"], "stamp", "only"? }`: they write for the student too, their own key in `stamp`. With `"only": true` those writes are the guardian's alone: the student reads the row and never makes them (a minor's purchase waits for a guardian's yes), and the entry takes no other write; needs Adminium 0.4.0-rc.19. Never with `holds`, `heldBy`, consent, `identity`, `children`, `uploads` and the other words that would make them the student. See [People of a school](https://docs.adminium.dev/guides/apps/school-people/#reading-and-writing-for-a-student). Needs Adminium 0.4.0-rc.17. |
+| `seats` | no | `{ "count", "open", "email", "person", "invited", "accepted", "removed", "invitesPerDay", "movesWithinDays" }` on a holders entry read through the buyer's purchase (`visibleWith`). See [People of a school](https://docs.adminium.dev/guides/apps/school-people/#seats). Needs Adminium 0.4.0-rc.17. |
 | `sessionCode` | no | `{ "table", "link", "column", "opened", "minutes" }`: a create taken only with the open code of the session its `link` names, sent in `x-adminium-code`. See [People of a school](https://docs.adminium.dev/guides/apps/school-people/#a-session-code). Needs Adminium 0.4.0-rc.17. |
 | `calendar` | no | On the entry a person signs in through: `{ "table", "through", "title", "starts", "ends", "location"?, "name"? }`, the person's own calendar feed. See [People of a school](https://docs.adminium.dev/guides/apps/school-people/#a-persons-own-calendar). Needs Adminium 0.4.0-rc.17. |
 | `rank` | no | `{ "orderBy", "where"? }`: a create also answers where the new row stands, as the number of rows ordered by `orderBy` at or before it. `where` is `{ "column", "eq" }`. Needs `POST`. |
@@ -32,27 +35,3 @@
 | `rule`, `showLeft`, `under` | no | On an `availability` entry: which limit it answers, whether it says what is left, and the column a page asks by. See [Availability](https://docs.adminium.dev/reference/manifest/#availability). |
 | `path` | no | A self-made app's only: the endpoint's own address (`/open_orders`) in place of the one Adminium names: `/`, a lower-case letter, then letters, digits and `_`. Needs Adminium 0.3.49. |
 | `pagination` | no | A self-made app's only: `{ "defaultLimit", "maxLimit", "order"? }`, 1–200 rows a page, the default no longer than the longest, and `order` as `column.asc` or `column.desc`. Needs Adminium 0.3.49. |
-| `rateLimit` | no | A self-made app's only: `{ "requests", "window" }`, 1–10,000 requests a guest may make per `1s`, `1m` or `1h`. Needs Adminium 0.3.49. |
-| `response` | no | A self-made app's only: `wrapped` (rows in `data`). An app's own key reads rows wrapped, so `array` and `single` are refused for an app's entries. Needs Adminium 0.3.49. |
-
-`writableValues` and `writableWhen` pin both ends of a change: `status` may become `cancelled`,
-and only while it is `booked`. `writableWhen` is part of the change itself, never of a read, so a
-finished visit still lists but cannot be moved; a change to a row in any other state answers as if
-the row were not there. An entry with `claimedBy` that changes an enum column must list its
-`writableValues`: permission to cancel is not permission to mark a visit seen.
-
-#### A value asked for with a choice
-
-One entry often carries two answers: a customer accepts a quote, typing a name, or declines it,
-typing none. `requires` would ask for the name on both. `requiresWhen` asks for it only with the
-choice it belongs to:
-
-```json
-{ "table": "quotes", "key": "quote", "methods": ["GET", "PATCH"],
-  "claim": { "by": "token", "column": "share_code", "own": true, "address": "sent_to_email" },
-  "select": ["number", "status", "valid_until", "total"],
-  "writable": ["status", "accepted_name"],
-  "writableValues": { "status": ["accepted", "declined"] },
-  "writableWhen": { "status": ["sent"] },
-  "requiresWhen": { "accepted_name": { "status": ["accepted"] } } }
-```

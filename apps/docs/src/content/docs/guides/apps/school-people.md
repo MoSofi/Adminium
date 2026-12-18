@@ -60,6 +60,19 @@ confirmed by nobody (`409 PUBLIC_GUARDIAN_INVITATION_ENDED` at the doors, `403` 
 Ending it stays open to either side, and a link already active keeps reaching. The doors' answers
 carry `invitationEndsAt` and `invitationEnded`, so the invitation page says until when.
 
+**A proof is of an address** (from Adminium 0.4.0-rc.19). When the sign-in address of a person on a
+link changes, by any writer (the dashboard, a bulk edit, a person's file, an undo, a rule):
+
+- the **guardian's** address: every proof of the link goes. The new mailbox may prove itself, but
+  nobody has said yes to whoever holds it: the adult student accepts again, or the office checks
+  again outside the app;
+- the **student's** address: the student's accept goes. The office's check stays;
+- a link that was active and is no longer proved goes back to the state an invitation waits in,
+  named as `state.invited`. Without it, the link ends and the office invites again.
+
+A change of case or of spaces around the address is no change. An ended link stays as it ended, and
+an app's own sample rows are not asked.
+
 ### The doors
 
 Each door takes a verified session of the key's sign-in identity (the emailed link, or the
@@ -115,6 +128,17 @@ guardian's own key goes in:
 
 The row is the student's, and Adminium fills both the student's column and the stamp. A browser
 that sends the stamp column is refused.
+
+A write that is the guardian's alone (a minor's purchase waits for a guardian's yes) says `only`
+(from Adminium 0.4.0-rc.19):
+
+```json
+"guardian": { "writes": ["PATCH"], "stamp": "guardian_id", "only": true }
+```
+
+The student reads the row and never makes these writes themselves: their own `PATCH` answers `404`,
+as a method the entry lacks, and the entry takes no other write. Without `only`, the student writes
+through the entry too (an adult student's own absence note).
 
 ## Seats
 
