@@ -81,7 +81,7 @@ function school(): Doc {
   };
 }
 
-describe.each(LEGS)('who sees which earnings (O6) — %s', (dialect, available) => {
+describe.each(LEGS)('who sees which earnings — %s', (dialect, available) => {
   const run = available && earnings !== null;
   let h: Harness;
   let composed: ComposedServer;
