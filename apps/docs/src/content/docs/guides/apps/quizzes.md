@@ -95,7 +95,9 @@ score, the copy's hash and the kept answers: the quiz door shows them by the rev
 
 A student reaches a quiz through the host row's public entry, signed in on the app's people table
 with a verified session (a code typed, a sign-in link or an account). The host's entry decides who
-may read the row at all; the go is the student's own.
+may read the row at all; the go is the student's own. When the host table is read through a gated
+entry (`holds`, a claim, `visibleWith`) and also through an open one (a catalogue), the quiz opens
+through the gated entry alone: through the open one it is `404`.
 
 | Route | Does |
 |---|---|

@@ -179,7 +179,7 @@ import {
   type SignInLinkDeps,
   type SignInLinkJob,
 } from '../../public-api/sign-in-link.js';
-import { opensWithoutSession, parentOf, readerFor, referencesAllowed, visibilityOf, visibleCondition, type Visibility } from '../../public-api/visible-with.js';
+import { gatedOnTheWay, opensWithoutSession, parentOf, readerFor, referencesAllowed, visibilityOf, visibleCondition, type Visibility } from '../../public-api/visible-with.js';
 import {
   CLAIM_SESSION_TTL_MS,
   KIOSK_SESSION_TTL_MS,
@@ -6885,6 +6885,17 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         hostRow: async (request, reply, ok, ref, id) => {
           const found = await resolveResource(request, reply, ok, ref, 'read');
           if (found === null) return null;
+          /*
+           * A quiz is reached through the host table's gate. When the table is
+           * read both through a gate (the enrolled learners) and openly (a
+           * catalogue), the open entry shows the row but opens no quiz:
+           * otherwise anyone starts, reads and hands in any course's quiz.
+           */
+          const scope = ok.key.scope;
+          if (!gatedOnTheWay(scope, found.resource) && [...scope.byRef.values()].some((other) => other.table === found.resource.table && other.actions.has('read') && gatedOnTheWay(scope, other))) {
+            fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such record.');
+            return null;
+          }
           let pk: Row;
           try {
             pk = parseRecordId(found.table, id);
