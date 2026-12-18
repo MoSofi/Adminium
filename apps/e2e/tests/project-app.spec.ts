@@ -139,6 +139,13 @@ test('a staff screen follows the dashboard’s sidebar, and the sidebar follows 
   await expect(side.getByRole('link', { name: /^Done/ })).toHaveAttribute('aria-current', 'page');
   await page.reload();
   await expect(side.getByRole('link', { name: /^Done/ })).toHaveAttribute('aria-current', 'page');
+
+  // Opened with a query (Forms sends a new quiz back with `?form=<key>`): the side is opened with it too, on this origin.
+  const opened = page.waitForRequest((request) => request.frame() !== page.mainFrame() && new URL(request.url()).pathname === '/apps/repairs/staff/done');
+  await page.goto('/a/repairs/done?form=K7');
+  expect((await opened).url()).toBe(`${PROJECT_URL}/apps/repairs/staff/done?form=K7`);
+  await expect(page.locator('iframe')).toHaveAttribute('src', '/apps/repairs/staff/done?form=K7');
+  await expect(side.getByRole('link', { name: /^Done/ })).toHaveAttribute('aria-current', 'page');
 });
 
 test('a table part edited in the folder changes the open page, with no restart', async ({ page }) => {

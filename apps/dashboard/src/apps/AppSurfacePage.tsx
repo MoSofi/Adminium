@@ -19,7 +19,7 @@
  * one screen and an operator who cannot tell which one to bookmark.
  */
 import { useCallback } from 'react';
-import { useNavigate, useParams, useRouteContext } from '@tanstack/react-router';
+import { useNavigate, useParams, useRouteContext, useRouterState } from '@tanstack/react-router';
 
 import {
   activeHostedItem,
@@ -68,6 +68,8 @@ export function AppSurfacePage() {
   const bootstrap = context.bootstrap;
   const appKey = params.appKey;
   const path = (params._splat ?? '').replace(/^\/+|\/+$/g, '');
+  // The query the address was opened with goes to the app too (LA35: `?form=K` from Forms' "new quiz").
+  const search = useRouterState({ select: (state) => state.location.searchStr });
 
   /*
    * The app told us it moved. `replace`, not `push`: the app's internal screen
@@ -159,6 +161,7 @@ export function AppSurfacePage() {
       <AppFrame
         appKey={appKey}
         path={path}
+        search={search}
         title={item?.label ?? app.label}
         onNavigate={onNavigate}
         {...(item?.persona === undefined ? {} : { persona: item.persona })}
