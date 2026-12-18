@@ -44,7 +44,8 @@ const fk = (ref: string, references: string, nullable = false) => ({ ref, type: 
 /** The ways into a course, on the course row itself: an active enrolment, a credit while its membership is current. */
 const heldCourses = {
   rows: [
-    { table: 'enrolments', by: 'person_id', where: [{ column: 'state', in: ['active'] }], match: { column: 'course_id', row: 'id' } },
+    // A credit's enrolment is left out: the credit row opens the course, while its membership is current.
+    { table: 'enrolments', by: 'person_id', where: [{ column: 'state', in: ['active'] }, { column: 'way', in: ['paid', 'free'] }], match: { column: 'course_id', row: 'id' } },
     {
       table: 'course_unlocks',
       by: 'person_id',

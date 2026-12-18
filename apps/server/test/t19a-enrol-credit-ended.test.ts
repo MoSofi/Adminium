@@ -34,7 +34,8 @@ const when = (offset: number): string => new Date(Date.now() + offset).toISOStri
 /** The ways into a course, on the course row itself: an active enrolment, a credit while its membership is current. */
 const heldCourses = {
   rows: [
-    { table: 'enrolments', by: 'person_id', where: [{ column: 'state', in: ['active'] }], match: { column: 'course_id', row: 'id' } },
+    // The fixed shape (F8): a credit's enrolment is left out, or the install refuses the enrol door.
+    { table: 'enrolments', by: 'person_id', where: [{ column: 'state', in: ['active'] }, { column: 'way', in: ['paid', 'free'] }], match: { column: 'course_id', row: 'id' } },
     {
       table: 'course_unlocks',
       by: 'person_id',

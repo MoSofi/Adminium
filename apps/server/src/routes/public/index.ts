@@ -7316,6 +7316,14 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         const personColumn = found.resource.claim?.column;
         if (spec === undefined || personColumn === undefined) return fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such resource.');
         const claim = { column: personColumn };
+        // The entry's own switches hold for its door as for a create: a school that closed enrolling online enrols nobody here.
+        for (const setting of found.resource.requireSetting) {
+          if (setting.when === 'anonymous') continue;
+          if (!(await switches.isOn(ok.key.connectionId, setting.table, setting.column, setting.in))) return fail(reply, 403, 'PUBLIC_SWITCHED_OFF', 'This is not open online right now.');
+        }
+        if (found.resource.requirePayments !== undefined && (await paymentsOnFor(request, ok.key, found.table.id)) !== (found.resource.requirePayments === 'on')) {
+          return fail(reply, 403, 'PUBLIC_SWITCHED_OFF', 'This is not open online right now.');
+        }
         const way = request.body.way;
         const wayRule = way === 'free' ? spec.free : spec.credit;
         if (wayRule === undefined) return fail(reply, 409, 'PUBLIC_ENROL_REFUSED', ENROL_REFUSALS.way, { reason: 'way' });
@@ -7406,6 +7414,12 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
 
         // ── by a credit ──
         const credit = spec.credit!;
+        const [had] = await rowsOf(store, table, mine, 1);
+        const active = (row: Row) => holdsAll(row, Object.entries(spec.values ?? {}).map(([column, value]) => ({ column, in: [value] })));
+        const byCredit = (row: Row) => holdsAll(row, Object.entries(credit.values ?? {}).map(([column, value]) => ({ column, in: [value] })));
+        // An enrolment the school ended is not reopened by a credit, and one the learner holds another way spends none.
+        if (had !== undefined && !active(had)) return fail(reply, 409, 'PUBLIC_ENROL_REFUSED', ENROL_REFUSALS.exists, { reason: 'exists' });
+        if (had !== undefined && !byCredit(had)) return answer(had, false);
         const rehearsing = (await rehearsingPerson(request, meta, { sameOrigin: isSameOriginRequest, csrfOk: (one) => csrfHeaderMatches(one, csrfKey) })) !== null;
         const current = (await currentMemberships(meta, { connectionId: ok.key.connectionId, appKey: ok.key.managedBy, membersTable: credit.membership.table, customerKey: personKey, rehearsing, now })).filter(
           (one) => request.body.membership === undefined || one.memberKey === request.body.membership,

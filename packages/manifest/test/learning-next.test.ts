@@ -29,6 +29,10 @@ function base(): Doc {
   columnsOf(doc, 'membership_plans').push({ ref: 'credits', type: 'int', nullable: true });
   columnsOf(doc, 'course_unlocks').push({ ref: 'period', type: 'text', maxLength: 7 });
   columnsOf(doc, 'customers').push({ ref: 'minor', type: 'bool', default: false }, { ref: 'short_name', type: 'text', maxLength: 80, nullable: true, rules: { formula: { shortName: 'name' } } });
+  // A credit's enrolment opens nothing by itself: the gate's enrolments source leaves it out.
+  const lessons = (doc['publicAccess'] as Doc[]).find((entry) => entry['table'] === 'lessons')!;
+  const enrolled = ((lessons['holds'] as Doc)['rows'] as Doc[]).find((source) => source['table'] === 'enrolments')!;
+  enrolled['where'] = [...(enrolled['where'] as Doc[]), { column: 'way', in: ['paid', 'free'] }];
   return doc;
 }
 
@@ -83,6 +87,16 @@ describe('the enrol door (LA36)', () => {
   it('opens free and by a credit on the person\'s own read of their enrolments, and names its word', () => {
     expect(said(withEntries(base(), enrolments()))).toBe('');
     expect(installFloorWords(withEntries(base(), enrolments())).filter((one) => one.word === 'publicAccess.enrol').map((one) => one.path)).toEqual(['publicAccess.3.enrol']);
+  });
+
+  it('refuses a gate that opens on the credit way\'s enrolment by itself', () => {
+    const open = withEntries(base(), enrolments());
+    const lessons = (open['publicAccess'] as Doc[]).find((entry) => entry['table'] === 'lessons')!;
+    const enrolled = ((lessons['holds'] as Doc)['rows'] as Doc[]).find((source) => source['table'] === 'enrolments')!;
+    enrolled['where'] = (enrolled['where'] as Doc[]).filter((condition) => condition['column'] !== 'way');
+    expect(said(open)).toContain('so the course stays open after the credit\'s membership lapses');
+    // A door with no credit way writes no such enrolment.
+    expect(said(withEntries(withEntries(base()), enrolments({ credit: undefined })))).toBe('');
   });
 
   it('is a person\'s own door, read verified, on a pair unique together', () => {
