@@ -48,8 +48,10 @@ function spelled(part: Json, names: Record<string, string>): Json {
   if (states?.['children'] !== undefined) states['children'] = Object.fromEntries(Object.entries(states['children'] as Json).map(([ref, rule]) => [names[ref] ?? ref, rule]));
   for (const moves of Object.values((states?.['moves'] ?? {}) as Record<string, (string | Json)[]>)) {
     for (const move of moves) {
-      const kids = typeof move === 'string' ? undefined : move['requires']?.['children'];
-      if (kids !== undefined) move['requires']['children'] = Object.fromEntries(Object.entries(kids as Json).map(([ref, n]) => [names[ref] ?? ref, n]));
+      if (typeof move === 'string') continue;
+      const requires = move['requires'] as Json | undefined;
+      const kids = requires?.['children'];
+      if (requires !== undefined && kids !== undefined) requires['children'] = Object.fromEntries(Object.entries(kids as Json).map(([ref, n]) => [names[ref] ?? ref, n]));
     }
   }
   return out;
