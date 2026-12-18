@@ -16,7 +16,7 @@ import { queryOptions } from '@tanstack/react-query';
 import { api, installOptions } from '../../app/api.js';
 
 /** The four texts, in the order every screen lists them. */
-export const LEGAL_KINDS = ['legal_notice', 'privacy', 'terms', 'withdrawal_info'] as const;
+export const LEGAL_KINDS = ['legal_notice', 'privacy', 'terms', 'withdrawal_info', 'accessibility'] as const;
 export type LegalKind = (typeof LEGAL_KINDS)[number];
 /** The kinds the server keeps a text of, and an install may take from it. */
 export const SERVER_LEGAL_KINDS = ['legal_notice', 'privacy'] as const satisfies readonly LegalKind[];

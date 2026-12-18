@@ -3079,6 +3079,11 @@ export default {
       "body": "Whether maps are shown, which servers are asked, and what each of them learns.",
       "cta": "Open maps"
     },
+    "mediaCard": {
+      "heading": "Video players",
+      "body": "Which video services a customer page may show a film from.",
+      "cta": "Open video players"
+    },
     "paymentsCard": {
       "heading": "Payments",
       "body": "Let customers pay what they owe: pay links, a pay page, Stripe and PayPal, and ways to pay by hand.",
@@ -4806,6 +4811,15 @@ export default {
       "off": "With this off, distances are straight lines worked out on this server and marked “about”. Nothing is asked outside.",
       "whyEnvOff": "Whoever runs this server switched the routing server off (ADMINIUM_ROUTING_SERVER=off, or all outside calls with ADMINIUM_NETWORK_FEATURES=off), so this switch does nothing."
     }
+  },
+  "settingsMedia": {
+    "title": "Video players",
+    "subtitle": "Which video services a customer page may show a film from.",
+    "loadFailed": "These settings could not be read. Reload the page.",
+    "intro": "A film you upload plays from this server, only for the people allowed to see it, and needs nothing here. A film kept on a video service plays in that service’s player, framed in the page: switch on each service an app’s pages use. The service sees the visitor’s internet address and what they watch.",
+    "saveFailed": "This could not be saved. Try again.",
+    "frames": "Customer pages may frame {hosts}.",
+    "switch": "Allow {name} videos"
   },
   "payments": {
     "service": {
@@ -8542,7 +8556,8 @@ export default {
       "legalNotice": "Legal notice",
       "privacy": "Privacy",
       "terms": "Terms",
-      "withdrawal": "Withdrawal information"
+      "withdrawal": "Withdrawal information",
+      "accessibility": "Accessibility statement"
     },
     "cell": {
       "own": "Own, version {number}",
@@ -8579,6 +8594,7 @@ export default {
       "terms": "This app has no terms",
       "withdrawalEu": "This app sells to consumers in the EU but has no withdrawal information",
       "withdrawal": "This app has no withdrawal information",
+      "accessibility": "This app has no accessibility statement",
       "identity": "This app names no business",
       "identityBody": "Its legal notice, pay page and receipts name no seller until its business identity is filled in.",
       "paused": "Orders keep coming in. Nothing is paused.",
@@ -8587,6 +8603,7 @@ export default {
       "linePrivacy": "no privacy notice",
       "lineTerms": "no terms",
       "lineWithdrawal": "no withdrawal information",
+      "lineAccessibility": "no accessibility statement",
       "warningTitle": "Some apps are missing legal texts",
       "line": "{name} ({address}): {missing}",
       "lineIdentity": "no business identity",

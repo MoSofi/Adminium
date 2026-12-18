@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * TIFF, by its bytes, and what opens inline: a TIFF is found in either byte
- * order and never by its name alone; only PNG, JPEG, WebP, GIF and PDF open
- * on the page, and every other kind (SVG, TIFF, HEIC, video, anything added
- * later) is a download.
+ * order and never by its name alone; PNG, JPEG, WebP, GIF and PDF open on the
+ * page, and the films, recordings and captions a player plays (MP4, WebM, the
+ * audio kinds, WebVTT, listed on purpose since plan 92); every other kind
+ * (SVG, TIFF, HEIC, anything added later) is a download.
  */
 import { describe, expect, it } from 'vitest';
 
@@ -23,9 +24,10 @@ describe('a TIFF, by its bytes', () => {
 });
 
 describe('what opens inline', () => {
-  it('is PNG, JPEG, WebP, GIF and PDF only', () => {
+  it('is PNG, JPEG, WebP, GIF, PDF and what a player plays only', () => {
     for (const mime of ['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'application/pdf', 'IMAGE/PNG; charset=binary']) expect(opensInline(mime)).toBe(true);
-    for (const mime of ['image/tiff', 'image/svg+xml', 'image/heic', 'image/bmp', 'video/mp4', 'text/plain', 'application/zip', 'image/x-icon']) expect(opensInline(mime)).toBe(false);
+    for (const mime of ['video/mp4', 'video/webm', 'audio/mpeg', 'audio/mp4', 'audio/wav', 'audio/ogg', 'text/vtt']) expect(opensInline(mime)).toBe(true);
+    for (const mime of ['image/tiff', 'image/svg+xml', 'image/heic', 'image/bmp', 'video/quicktime', 'text/plain', 'text/html', 'application/zip', 'image/x-icon']) expect(opensInline(mime)).toBe(false);
     expect(dispositionOf({ filename: 'scan.tif', mime: 'image/tiff' })).toMatch(/^attachment; filename="scan\.tif"/);
     expect(dispositionOf({ filename: 'logo.png', mime: 'image/png' })).toMatch(/^inline;/);
   });

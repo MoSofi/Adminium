@@ -55,8 +55,8 @@ describe('the legal block', () => {
     expect(messages(app({ kinds: ['legal_notice', 'privacy'] }))).toEqual([]);
   });
 
-  it('names the same four kinds Adminium keeps', () => {
-    expect([...LEGAL_TEXT_KINDS]).toEqual(['legal_notice', 'privacy', 'terms', 'withdrawal_info']);
+  it('names the same kinds Adminium keeps: four, and the accessibility statement since plan 92', () => {
+    expect([...LEGAL_TEXT_KINDS]).toEqual(['legal_notice', 'privacy', 'terms', 'withdrawal_info', 'accessibility']);
   });
 
   it('asks for the release that reads it, so an older server says so', () => {

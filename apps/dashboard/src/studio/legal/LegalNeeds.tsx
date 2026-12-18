@@ -49,6 +49,8 @@ export function needLines(needs: LegalNeeds): NeedLine[] {
           title: needs.eu === true ? t('studio:legal.needs.withdrawalEu', 'This app sells to consumers in the EU but has no withdrawal information') : t('studio:legal.needs.withdrawal', 'This app has no withdrawal information'),
           body: unknown,
         };
+      case 'accessibility':
+        return { key: kind, kind, title: t('studio:legal.needs.accessibility', 'This app has no accessibility statement'), body: null };
     }
   });
   if (needs.identityMissing) {
@@ -112,6 +114,8 @@ function kindLine(kind: LegalKind): string {
       return t('studio:legal.needs.lineTerms', 'no terms');
     case 'withdrawal_info':
       return t('studio:legal.needs.lineWithdrawal', 'no withdrawal information');
+    case 'accessibility':
+      return t('studio:legal.needs.lineAccessibility', 'no accessibility statement');
   }
 }
 

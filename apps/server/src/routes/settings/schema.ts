@@ -6,7 +6,7 @@
  * axis).
  */
 import { z } from 'zod';
-import { accentSchema, densitySchema, localeSchema, themeSchema } from '@adminium/meta';
+import { accentSchema, densitySchema, localeSchema, MEDIA_PLAYER_KEYS, themeSchema } from '@adminium/meta';
 
 import { PUBLIC_ORIGIN_MAX_LENGTH, normalizePublicOrigin } from '../../security/public-origin.js';
 import { settingLockSchema } from '../../trial/operator-lock.js';
@@ -168,6 +168,24 @@ export const settingsMapsReply = z.object({
   }),
 });
 export type SettingsMapsReply = z.infer<typeof settingsMapsReply>;
+
+/**
+ * The video players a customer page may embed (plan 92, LA3): names from
+ * Adminium's fixed list, each standing for its player's own frame origins
+ * (`public-api/media-players.ts`). A name off the list is refused.
+ */
+export const settingsMediaPutBody = z.object({ players: z.array(z.enum(MEDIA_PLAYER_KEYS)).max(MEDIA_PLAYER_KEYS.length) }).strict();
+export type SettingsMediaPutBody = z.infer<typeof settingsMediaPutBody>;
+
+export const settingsMediaReply = z.object({
+  data: z.object({
+    /** The players switched on. */
+    players: z.array(z.enum(MEDIA_PLAYER_KEYS)),
+    /** Every player Adminium knows, with the origins it adds to a customer page's `frame-src`. */
+    known: z.array(z.object({ key: z.enum(MEDIA_PLAYER_KEYS), origins: z.array(z.string()) })),
+  }),
+});
+export type SettingsMediaReply = z.infer<typeof settingsMediaReply>;
 
 // --- email / SMTP (sectioned puts) --------------------------------------
 // The first settings section whose stored value is a SECRET, so it is also the

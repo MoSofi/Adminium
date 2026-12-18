@@ -4,7 +4,7 @@
  *
  * ```json
  * "legal": {
- *   "kinds": ["legal_notice", "privacy", "terms", "withdrawal_info"],
+ *   "kinds": ["legal_notice", "privacy", "terms", "withdrawal_info", "accessibility"],
  *   "whenEu": ["withdrawal_info"],
  *   "eu": { "table": "settings", "column": "eu_on" },
  *   "identity": { "table": "settings", "name": "shop_name", "address": ["street", "city"], "email": "shop_email" }
@@ -41,8 +41,13 @@ import { z } from 'zod';
 
 import { refSchema, type ColumnShape, type ReferenceIssue, type TableIndex } from './refs.js';
 
-/** The kinds of legal text Adminium keeps, a closed list. */
-export const LEGAL_TEXT_KINDS = ['legal_notice', 'privacy', 'terms', 'withdrawal_info'] as const;
+/**
+ * The kinds of legal text Adminium keeps, a closed list. `accessibility` is
+ * the accessibility statement (the EU Accessibility Act; in Germany the
+ * BFSG) a business selling to consumers online publishes; an app that names
+ * it needs Adminium 0.4.0-rc.16 (`legal.accessibility`).
+ */
+export const LEGAL_TEXT_KINDS = ['legal_notice', 'privacy', 'terms', 'withdrawal_info', 'accessibility'] as const;
 export type LegalTextKind = (typeof LEGAL_TEXT_KINDS)[number];
 
 /** The first Adminium that keeps an app's legal texts. If the release number moves, this line moves. */
@@ -56,7 +61,7 @@ const kindsSchema = z.array(kindSchema).min(1).max(LEGAL_TEXT_KINDS.length);
 
 /** Columns of one table, by the kind of text each holds. */
 const columnsByKind = z
-  .object({ legal_notice: refSchema.optional(), privacy: refSchema.optional(), terms: refSchema.optional(), withdrawal_info: refSchema.optional() })
+  .object({ legal_notice: refSchema.optional(), privacy: refSchema.optional(), terms: refSchema.optional(), withdrawal_info: refSchema.optional(), accessibility: refSchema.optional() })
   .strict()
   .refine((columns) => Object.keys(columns).length > 0, 'name at least one kind');
 

@@ -42,9 +42,11 @@ import {
   type OpenedBytes,
   type ProbeResult,
   type PutSource,
+  type PresignedGet,
+  type PresignInput,
 } from './driver.js';
 import { datedKey, isSafeRemoteKey } from './keys.js';
-import { EMPTY_SHA256, signRequest, uriEncode, type SigV4Credentials } from './sigv4.js';
+import { EMPTY_SHA256, presignGet, signRequest, uriEncode, type SigV4Credentials } from './sigv4.js';
 
 export interface S3DriverOptions {
   config: S3DestinationConfig;
@@ -124,6 +126,15 @@ export function createS3Driver(opts: S3DriverOptions): FileDriver {
 
   return {
     kind: 's3',
+
+    // A lesson's film fetched by the browser itself, minutes at a time (`routes/public/media.ts`): the type and the
+    // disposition are signed into the address, so the store serves it as this server would have.
+    presignGet(key: string, input: PresignInput): PresignedGet {
+      const url = new URL(urlFor(key));
+      url.searchParams.set('response-content-type', input.contentType);
+      url.searchParams.set('response-content-disposition', input.contentDisposition);
+      return { url: presignGet({ url: url.toString(), region: config.region, expiresInSeconds: input.expiresInSeconds }, credentials), origin: url.origin };
+    },
 
     keyFor(file: KeyRequest): string {
       return datedKey({ prefix: config.prefix, id: file.id, kind: file.kind, filename: file.filename, createdAt: file.createdAt });

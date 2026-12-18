@@ -425,6 +425,16 @@ function MapsSettingsRouteComponent() {
   );
 }
 
+function MediaSettingsRouteComponent() {
+  return (
+    <StudioGuard requires="settings.manage">
+      <StudioBody>
+        <StudioSettingsPageLazy media />
+      </StudioBody>
+    </StudioGuard>
+  );
+}
+
 function MailboxesRouteComponent() {
   return (
     <StudioBody>
@@ -706,6 +716,12 @@ export function studioRoutes(parent: AnyRoute): AnyRoute[] {
     component: MapsSettingsRouteComponent,
   });
 
+  const mediaSettingsRoute = createRoute({
+    getParentRoute: () => parent,
+    path: '/settings/media',
+    component: MediaSettingsRouteComponent,
+  });
+
   /*
    * `/settings/mailboxes` and one mailbox at `/settings/mailboxes/$id`. No
    * `StudioGuard`: the page gates on `settings.manage` itself and says who may.
@@ -887,6 +903,7 @@ export function studioRoutes(parent: AnyRoute): AnyRoute[] {
     projectSettingsRoute,
     exportEverythingRoute,
     mapsSettingsRoute,
+    mediaSettingsRoute,
     mailboxesRoute,
     mailboxRoute,
     doNotEmailRoute,

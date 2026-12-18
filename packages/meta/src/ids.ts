@@ -259,6 +259,8 @@ export const ID_PREFIXES = {
   // wave 0200 — a quiz's key, and each attempt's copy (plan 92, LA4).
   qzk: 'adminium_quiz_keys',
   qzd: 'adminium_quiz_draws',
+  // wave 0217 — where a signed-in person stopped in a film.
+  mpo: 'adminium_media_positions',
 } as const;
 
 export type IdPrefix = keyof typeof ID_PREFIXES;

@@ -419,6 +419,7 @@ function definitionOf(
         }),
     ...(entry.pictures === undefined ? {} : { pictures: [...entry.pictures] }),
     ...(entry.assets === undefined ? {} : { assets: [...entry.assets] }),
+    ...(entry.media === undefined ? {} : { media: [...entry.media] }),
     // Open on every customer surface, a closed one too (the legal pages, "Cancel a contract").
     ...(entry.everySurface === true ? { every_surface: true } : {}),
     // A look at one row counted for the Visitors tab, under the entry's own name for its rows.

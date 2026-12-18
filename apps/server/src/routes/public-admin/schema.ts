@@ -11,6 +11,7 @@
  */
 import { z } from 'zod';
 
+import { classroomsSchema } from '../../public-api/classrooms.js';
 import { workspaceIdQuery } from '../../workspaces/list-filter.js';
 
 export const publicScopeDto = z.object({
@@ -117,6 +118,8 @@ export const publicKeyDto = z.object({
   requiresStaff: z.object({ appKey: z.string(), roleSlug: z.string() }).nullable(),
   /** The key's own reads and writes a minute at its app's peak; null for Adminium's own. */
   peak: z.object({ reads: z.number(), writes: z.number() }).nullable(),
+  /** The addresses a class sits behind, each counted as that many visitors on this key (`PUT /public-keys/:id/classrooms`). */
+  classrooms: z.array(z.object({ address: z.string(), seats: z.number().int(), label: z.string().nullable() })),
   origins: z.array(z.string()),
   expiresAt: z.number().nullable(),
   revokedAt: z.number().nullable(),
@@ -181,6 +184,12 @@ export const publicKeyCreateBody = z.object({
 export const publicKeyCreateReply = z.object({ key: publicKeyDto, token: z.string() });
 export const publicKeyRevealReply = z.object({ token: z.string() });
 export const publicKeyIdParams = z.object({ id: z.string().min(1) });
+
+/** A browser key's classrooms, the whole list: an empty one takes them all away. */
+export const publicKeyClassroomsBody = z.object({ classrooms: classroomsSchema }).strict();
+
+/** One key, as the list shows it. */
+export const publicKeyGetReply = z.object({ key: publicKeyDto });
 export const publicKeyOkReply = z.object({ ok: z.literal(true) });
 
 /** The runtime off switch (level 2). */

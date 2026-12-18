@@ -4,6 +4,9 @@
 
 | Code | Status | When | params |
 |---|---|---|---|
+| `PUBLIC_CLAIM_NO_MATCH` | 403 | A lookup that matched no row. | none |
+| `PUBLIC_CLAIM_UNAVAILABLE` | 403 | The key has no claim or identity for this, or the identity declares no "delete my details". | none |
+| `PUBLIC_CLAIM_LEVEL` | 403 | The session found the person but has not confirmed the emailed code, on an entry that needs it. | none |
 | `PUBLIC_CLAIM_NO_EMAIL` | 409 | The person has no address a code could go to. | none |
 | `PUBLIC_CLAIM_LOCKED` | 403 | Too many wrong codes for this person today. | none |
 | `PUBLIC_CODE_TOO_SOON` | 429 | A code went a moment ago. | `retryAfter` |

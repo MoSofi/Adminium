@@ -161,6 +161,10 @@ Add a [`legal` block](/reference/manifest/#legal-texts) and raise `minAdminiumVe
 }
 ```
 
+A shop that sells to consumers online in the EU also publishes an accessibility statement (the
+European Accessibility Act; in Germany the BFSG): add `accessibility` to `kinds` and raise
+`minAdminiumVersion` to `0.4.0-rc.16`. The owner writes it in Studio like the others.
+
 `identity` names the settings columns read while the owner has written no business in Studio.
 `import` copies texts the app kept itself before (see
 [Texts kept before 0.3.86](/reference/manifest/#texts-kept-before-0386)). Give the shop owner's role
@@ -236,7 +240,7 @@ placed under, never one published later:
 
 | Variable | What it prints |
 |---|---|
-| `{{order.legal.terms}}`, `.privacy`, `.withdrawal_info`, `.legal_notice` | That version's text. |
+| `{{order.legal.terms}}`, `.privacy`, `.withdrawal_info`, `.legal_notice`, `.accessibility` | That version's text. |
 | `{{order.legal.version}}`, `{{order.legal.accepted_at}}` | Its number, and when the customer accepted it. |
 | `{{legal.terms}}`, `{{legal.privacy}}`, … , `{{legal.version}}` | The install's texts as published now, for a mail about no order. |
 | `{{legal.business.name}}`, `.address`, `.email`, `.phone` | The install's business. |

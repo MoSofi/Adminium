@@ -694,7 +694,14 @@ it says. See [Models, fonts and SVG pieces on public pages](/guides/apps/public-
 
 `accept` also takes `tiff` (Adminium 0.3.43): a TIFF is kept and handed back only as a download,
 never drawn on a page. `maxBytes` may say up to 100 MiB (104857600) from Adminium 0.3.43, 25 MiB
-before. The install's own `files.maxBytes` still holds every upload, and the owner may set it
+before.
+
+From Adminium 0.4.0-rc.16 `accept` also takes `m4a`, a phone's recording (`file.mediaKinds`), and
+`vtt`, a film's captions (WebVTT, known by its first word), and an MP4 is known by every brand a
+web encoder writes. A column whose `accept` names only `mp4`, `webm`, `mp3`, `m4a`, `wav` and
+`ogg` may say a `maxBytes` up to 2 GiB (2147483648, `file.mediaLarge`); every other column stays at
+100 MiB. The install's `files.allowedTypes` takes `m4a` and `vtt` by default, and an owner's saved
+list takes them where it took `mp3` and `text`. See [Media](#media). The install's own `files.maxBytes` still holds every upload, and the owner may set it
 lower. A column may also say what a guest may upload into it (`upload`, below).
 
 - **The upload.** `POST /api/v1/files?connectionId=…&table=…&column=…&filename=…`, the body the file
@@ -5016,7 +5023,7 @@ versions; the app reads the newest one from the public API. Needs Adminium 0.3.8
 
 | Field | Required | Rule |
 |---|---|---|
-| `kinds` | yes | 1–4 of `legal_notice`, `privacy`, `terms` and `withdrawal_info`, each once: the texts the app shows. Each is needed: while one is empty, the owner is told so. Nothing is ever paused. |
+| `kinds` | yes | 1–5 of `legal_notice`, `privacy`, `terms`, `withdrawal_info` and `accessibility` (the accessibility statement the EU Accessibility Act asks of a business selling online; Adminium 0.4.0-rc.16, `legal.accessibility`), each once: the texts the app shows. Each is needed: while one is empty, the owner is told so. Nothing is ever paused. |
 | `whenEu` | no | Some of `kinds`, needed only while the app sells to consumers in the EU. Needs `eu`. |
 | `eu` | with `whenEu` | `{ "table", "column" }`: a `bool` or `int` column of the app's one-row settings table that says the app sells to consumers in the EU. While it can't be read, or holds neither yes nor no, the `whenEu` texts count as needed, except in a column with a `formula` rule (Adminium 0.3.87 or later): there an empty value is the formula's no. The legal kit's `eu_on` is such a column: 1 while there is no country set, the country is in the EU or the owner says yes, empty otherwise. |
 | `identity` | no | `{ "table", "name", "address"?, "email"?, "phone"? }`: the `text` or `enum` columns of the settings table that hold the business's name, its address (1–6 columns, one per line, in order), its e-mail and its phone. |
@@ -5281,6 +5288,7 @@ the update's check, which sends `"publicAccess": true` to `POST /api/v1/apps/{ke
 | `unlockBy` | no | Rows readable only with a code that unlocks them. See [Codes that unlock rows](#codes-that-unlock-rows). |
 | `pictures` | no | 1–6 image columns any visitor may see (1–4 before Adminium 0.3.91). See [Pictures](#pictures). |
 | `assets` | no | 1–8 file columns of product assets (models, fonts, SVG pieces) any visitor's browser may load. See [Assets](#assets). Needs Adminium 0.3.43. |
+| `media` | no | 1–8 file columns of films, recordings and captions a page plays by a signed link: a signed-in person's on an entry with a claim, anyone's on one that only reads. See [Media](#media). Needs Adminium 0.4.0-rc.16. |
 | `everySurface` | no | `true`: the entry answers on every [customer surface](/guides/apps/building-a-side/#which-customer-surface-it-is) of the install, whatever its audience and on one switched off. For what a shop must keep reachable for everyone: its legal pages and the form to cancel a contract. |
 | `rule`, `showLeft`, `under` | no | On an `availability` entry: which limit it answers, whether it says what is left, and the column a page asks by. See [Availability](#availability). |
 | `path` | no | A self-made app's only: the endpoint's own address (`/open_orders`) in place of the one Adminium names: `/`, a lower-case letter, then letters, digits and `_`. Needs Adminium 0.3.49. |
@@ -5995,7 +6003,7 @@ column lists it in `uploads`. Needs Adminium 0.3.43.
 
 | `file.upload` field | Rule |
 |---|---|
-| `kinds` | 1–6 of `jpg`, `png`, `pdf`, `text`, `tiff`, `svg`, each a kind the column's `accept` names (`jpg` is `jpeg`). Judged by the file's bytes. |
+| `kinds` | 1–6 of `jpg`, `png`, `pdf`, `text`, `tiff`, `svg`, and from Adminium 0.4.0-rc.16 (`file.guestKinds`) `office` (a Word, Excel or PowerPoint file), `zip`, `mp3`, `m4a`, `wav` and `ogg`, each a kind the column's `accept` names (`jpg` is `jpeg`). Judged by the file's bytes. A guest's file other than a picture or a recording is handed back only as a download. |
 | `maxBytes` | The most bytes of one file, 1024 up to the column's `maxBytes`. |
 | `maxCount` | A `json` column only: how many files one write may name, up to the column's `maxCount` (absent: one). |
 
@@ -6053,6 +6061,39 @@ or cleaned as it was uploaded), and only up to its kind's size: a model 30 MiB, 
 A column a guest uploads into (an entry's `uploads`) is never one of them.
 `/public/config` gives the base as `assets`, and each entry's asset columns. Needs Adminium 0.3.43.
 See [Models, fonts and SVG pieces on public pages](/guides/apps/public-assets/).
+
+### Media
+
+`media` lists 1–8 file columns a page plays in a `<video>`, an `<audio>` or a `<track>`: a lesson's
+film, a recorded class, its captions.
+
+```json
+{ "table": "lessons", "methods": ["GET"], "select": ["id", "title", "film", "captions"],
+  "claimedBy": { "table": "students", "column": "student_id" }, "media": ["film", "captions"] }
+```
+
+Each is a `text` column with a [`file` rule](#files-in-a-column), in `select` and never writable.
+On an entry a person signs in to (a `claim`, `claimedBy`, `visibleWith` or `holds`) a film plays
+for a session only. On any other entry it plays for anyone, and that entry only reads rows, on the
+app's `customer` key, with no `unlockBy` or `level`, and its media columns are never personal, kept
+from readers or uploaded into by guests.
+
+A player sends no header, so a page asks for a link first:
+`POST /api/v1/public/media/{ref}/{rowId}/{column}`, with the key and the person's session, for the
+file the column of that row names, read as `GET /public/files` reads it. The reply's `data.path` is set as
+the player's source on the API's origin; it lasts the film's length and half an hour (three hours
+when its length is unknown), and is refused once the session ends, the key is revoked, the entry
+stops playing the column or the file leaves the row. A link the player is refused for (`410
+PUBLIC_MEDIA_EXPIRED`, `401 PUBLIC_MEDIA_SESSION_ENDED`) is asked for again, and played from the
+second it reached. The page keeps a person's place with `PUT /public/media/positions` every half
+minute or so, and reads it back with `GET /public/media/positions`. See
+[the REST API](/reference/rest-api/#films-recordings-and-captions). Needs Adminium 0.4.0-rc.16.
+
+A film kept on a video service (YouTube, Vimeo, Bunny, Mux, Wistia, Loom, Cloudflare Stream)
+plays in that service's own player in a frame. The owner switches each on in Studio › Settings ›
+Video players (`PUT /api/v1/settings/media`, `{ "players": ["vimeo"] }`); a customer page Adminium
+serves frames only the players switched on (within half a minute of the switch), and loads media
+from this server and its file stores.
 
 ### Availability
 

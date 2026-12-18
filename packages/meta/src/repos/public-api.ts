@@ -117,7 +117,13 @@ function scopeRow(row: PublicScope): PublicScope {
  * origin answered every origin on the instance's list.
  */
 function keyRow(row: PublicKey): PublicKey {
-  return { ...row, origins: jsonText(row.origins), access: row.access === null ? null : jsonText(row.access) };
+  return {
+    ...row,
+    origins: jsonText(row.origins),
+    access: row.access === null ? null : jsonText(row.access),
+    // Absent on a row read before wave 0216 ran: no classroom.
+    classrooms: row.classrooms === null || row.classrooms === undefined ? null : jsonText(row.classrooms),
+  };
 }
 
 /**
@@ -197,6 +203,8 @@ export async function clearInertPublicKeys(
   await trx.deleteFrom('adminium_public_keys').where('id', 'in', ids).execute();
   // Request counts carry no foreign key (wave 0038), so they go by hand.
   await trx.deleteFrom('adminium_public_request_stats').where('keyId', 'in', ids).execute();
+  // So do the places people stopped in a film (wave 0217): a person's rows go with their key.
+  await trx.deleteFrom('adminium_media_positions').where('keyId', 'in', ids).execute();
 }
 
 export function publicScopesRepo(meta: MetaDb) {
@@ -358,10 +366,12 @@ export function publicKeysRepo(meta: MetaDb) {
         enabledBy: input.enabledBy === undefined || input.enabledBy === null ? null : JSON.stringify(input.enabledBy),
         peakReads: input.peak?.reads ?? null,
         peakWrites: input.peak?.writes ?? null,
+        classrooms: null,
       };
       // The peak's columns only when there is one: a key made against a store not yet migrated past 0048 writes none.
       // The install's id only when there is one: a store not yet past 0076 has no such column.
-      const { peakReads, peakWrites, installId, ...rest } = row;
+      // No classroom at birth: the column is not written, so a store not yet past 0216 takes the key too.
+      const { peakReads, peakWrites, installId, classrooms: _classrooms, ...rest } = row;
       await on.insertInto('adminium_public_keys').values({ ...rest, ...(input.peak == null ? {} : { peakReads, peakWrites }), ...(installId === null ? {} : { installId }) }).execute();
       return row;
     },
@@ -553,6 +563,27 @@ export function publicKeysRepo(meta: MetaDb) {
         .set({ peakReads: peak?.reads ?? null, peakWrites: peak?.writes ?? null })
         .where('id', '=', id)
         .execute();
+    },
+
+    /** A browser key's classrooms (wave 0216): the addresses a class sits behind, or null for none. */
+    async setClassrooms(id: string, classrooms: readonly { address: string; seats: number; label: string | null }[] | null, at: number = Date.now()): Promise<void> {
+      await db
+        .updateTable('adminium_public_keys')
+        .set({ classrooms: classrooms === null || classrooms.length === 0 ? null : JSON.stringify(classrooms), updatedAt: at })
+        .where('id', '=', id)
+        .execute();
+    },
+
+    /** Every live browser key that names a classroom: what the limiter counts by before a key is read. */
+    async listWithClassrooms(at: number = Date.now()): Promise<PublicKey[]> {
+      const rows = await db
+        .selectFrom('adminium_public_keys')
+        .selectAll()
+        .where('classrooms', 'is not', null)
+        .where('revokedAt', 'is', null)
+        .where((eb) => eb.or([eb('expiresAt', 'is', null), eb('expiresAt', '>', at)]))
+        .execute();
+      return rows.map(keyRow);
     },
 
     async list(): Promise<PublicKey[]> {

@@ -25,7 +25,7 @@ export const PREVIEW_WORDS: Record<PreviewLanguage, PreviewWords> = {
   en: {
     dir: 'ltr',
     back: 'Back',
-    kinds: { legal_notice: 'Legal notice', privacy: 'Privacy', terms: 'Terms', withdrawal_info: 'Withdrawal information' },
+    kinds: { legal_notice: 'Legal notice', privacy: 'Privacy', terms: 'Terms', withdrawal_info: 'Withdrawal information', accessibility: 'Accessibility' },
     version: (number) => `Version ${String(number)}`,
     draft: (number) => `Draft preview · version ${String(number)}`,
     band: 'Legal links',
@@ -34,7 +34,7 @@ export const PREVIEW_WORDS: Record<PreviewLanguage, PreviewWords> = {
   ar: {
     dir: 'rtl',
     back: 'العودة',
-    kinds: { legal_notice: 'الإشعار القانوني', privacy: 'الخصوصية', terms: 'الشروط', withdrawal_info: 'معلومات الانسحاب' },
+    kinds: { legal_notice: 'الإشعار القانوني', privacy: 'الخصوصية', terms: 'الشروط', withdrawal_info: 'معلومات الانسحاب', accessibility: 'إمكانية الوصول' },
     version: (number) => `الإصدار ${String(number)}`,
     draft: (number) => `معاينة المسودة · الإصدار ${String(number)}`,
     band: 'روابط قانونية',

@@ -3069,6 +3069,11 @@
       "body": "是否顯示地圖、會詢問哪些伺服器，以及每台伺服器會得知什麼。",
       "cta": "開啟地圖設定"
     },
+    "mediaCard": {
+      "heading": "影片播放器",
+      "body": "客戶頁面可以從哪些影片服務播放影片。",
+      "cta": "開啟影片播放器"
+    },
     "paymentsCard": {
       "heading": "付款",
       "body": "讓客戶支付應付款項：付款連結、付款頁面、Stripe 和 PayPal，以及手動付款方式。",
@@ -4796,6 +4801,15 @@
       "off": "關閉時，距離是在本伺服器上算出的直線距離，並標為「約」。不會向外部詢問任何內容。",
       "whyEnvOff": "執行本伺服器的人已關閉路線伺服器（ADMINIUM_ROUTING_SERVER=off，或用 ADMINIUM_NETWORK_FEATURES=off 關閉所有對外請求），所以這個開關沒有作用。"
     }
+  },
+  "settingsMedia": {
+    "title": "影片播放器",
+    "subtitle": "客戶頁面可以從哪些影片服務播放影片。",
+    "loadFailed": "無法讀取這些設定。請重新載入頁面。",
+    "intro": "你上傳的影片從本伺服器播放，僅限獲准觀看的人，這裡無需任何設定。存放在影片服務上的影片會在該服務的播放器中播放，嵌入頁面：請開啟應用程式頁面所使用的每個服務。該服務會看到訪客的網路位址及其觀看的內容。",
+    "saveFailed": "無法儲存。請再試一次。",
+    "frames": "客戶頁面可以嵌入 {hosts}。",
+    "switch": "允許 {name} 影片"
   },
   "payments": {
     "service": {
@@ -8532,7 +8546,8 @@
       "legalNotice": "法律聲明",
       "privacy": "隱私權",
       "terms": "條款",
-      "withdrawal": "撤回資訊"
+      "withdrawal": "撤回資訊",
+      "accessibility": "無障礙聲明"
     },
     "cell": {
       "own": "自有，版本 {number}",
@@ -8569,6 +8584,7 @@
       "terms": "此應用程式沒有條款",
       "withdrawalEu": "此應用程式向歐盟消費者銷售，但沒有撤回資訊",
       "withdrawal": "此應用程式沒有撤回資訊",
+      "accessibility": "此應用程式沒有無障礙聲明",
       "identity": "此應用程式沒有註明任何商家",
       "identityBody": "在填寫商家資訊之前，其法律聲明、付款頁面和收據都不會註明賣方。",
       "paused": "訂單仍會持續進來，沒有任何內容被暫停。",
@@ -8577,6 +8593,7 @@
       "linePrivacy": "沒有隱私權聲明",
       "lineTerms": "沒有條款",
       "lineWithdrawal": "沒有撤回資訊",
+      "lineAccessibility": "沒有無障礙聲明",
       "warningTitle": "部分應用程式缺少法律文字",
       "line": "{name}（{address}）：{missing}",
       "lineIdentity": "沒有商家資訊",

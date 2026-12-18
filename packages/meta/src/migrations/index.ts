@@ -186,6 +186,9 @@ import { up as up0185 } from './0185_review_moderation.js';
 import { up as up0186 } from './0186_memberships.js';
 import { up as up0187 } from './0187_membership_period_notes.js';
 import { up as up0200 } from './0200_quiz_store.js';
+import { up as up0215 } from './0215_media_file_kinds.js';
+import { up as up0216 } from './0216_public_key_classrooms.js';
+import { up as up0217 } from './0217_media_positions.js';
 import { up as up0030 } from './0030_report_documents.js';
 
 export interface MetaMigration {
@@ -359,4 +362,7 @@ export const ALL_MIGRATIONS: readonly MetaMigration[] = [
   { name: '0186_memberships', up: up0186 },
   { name: '0187_membership_period_notes', up: up0187 },
   { name: '0200_quiz_store', up: up0200 },
+  { name: '0215_media_file_kinds', up: up0215 },
+  { name: '0216_public_key_classrooms', up: up0216 },
+  { name: '0217_media_positions', up: up0217 },
 ];

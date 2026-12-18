@@ -3079,6 +3079,11 @@ export default {
       "body": "Zda se zobrazují mapy, kterých serverů se systém ptá a co se každý z nich dozví.",
       "cta": "Otevřít mapy"
     },
+    "mediaCard": {
+      "heading": "Videopřehrávače",
+      "body": "Ze kterých videoslužeb smí stránka pro zákazníky zobrazit film.",
+      "cta": "Otevřít videopřehrávače"
+    },
     "paymentsCard": {
       "heading": "Platby",
       "body": "Nechte zákazníky zaplatit, co dluží: platební odkazy, platební stránka, Stripe a PayPal a ruční způsoby platby.",
@@ -4806,6 +4811,15 @@ export default {
       "off": "Když je to vypnuté, vzdálenosti jsou přímé čáry spočítané na tomto serveru a označené „asi“. Nikoho venku se systém neptá.",
       "whyEnvOff": "Provozovatel tohoto serveru směrovací server vypnul (ADMINIUM_ROUTING_SERVER=off, nebo všechna volání ven pomocí ADMINIUM_NETWORK_FEATURES=off), takže tento přepínač nic nedělá."
     }
+  },
+  "settingsMedia": {
+    "title": "Videopřehrávače",
+    "subtitle": "Ze kterých videoslužeb smí stránka pro zákazníky zobrazit film.",
+    "loadFailed": "Tato nastavení nešlo načíst. Obnovte stránku.",
+    "intro": "Film, který nahrajete, se přehrává z tohoto serveru jen lidem, kteří ho smějí vidět, a nic tady nepotřebuje. Film uložený ve videoslužbě se přehrává v přehrávači té služby vloženém do stránky: zapněte každou službu, kterou stránky aplikace používají. Služba vidí internetovou adresu návštěvníka a co sleduje.",
+    "saveFailed": "Nepodařilo se uložit. Zkuste to znovu.",
+    "frames": "Stránky pro zákazníky smějí vkládat {hosts}.",
+    "switch": "Povolit videa z {name}"
   },
   "payments": {
     "service": {
@@ -8542,7 +8556,8 @@ export default {
       "legalNotice": "Právní informace",
       "privacy": "Ochrana osobních údajů",
       "terms": "Obchodní podmínky",
-      "withdrawal": "Poučení o odstoupení od smlouvy"
+      "withdrawal": "Poučení o odstoupení od smlouvy",
+      "accessibility": "Prohlášení o přístupnosti"
     },
     "cell": {
       "own": "Vlastní, verze {number}",
@@ -8579,6 +8594,7 @@ export default {
       "terms": "Tato aplikace nemá obchodní podmínky",
       "withdrawalEu": "Tato aplikace prodává spotřebitelům v EU, ale nemá poučení o odstoupení od smlouvy",
       "withdrawal": "Tato aplikace nemá poučení o odstoupení od smlouvy",
+      "accessibility": "Tato aplikace nemá prohlášení o přístupnosti",
       "identity": "Tato aplikace neuvádí žádnou firmu",
       "identityBody": "Její právní informace, platební stránka a účtenky neuvádějí prodejce, dokud nejsou vyplněny údaje o firmě.",
       "paused": "Objednávky stále přicházejí. Nic není pozastaveno.",
@@ -8587,6 +8603,7 @@ export default {
       "linePrivacy": "žádné zásady ochrany osobních údajů",
       "lineTerms": "žádné obchodní podmínky",
       "lineWithdrawal": "žádné poučení o odstoupení od smlouvy",
+      "lineAccessibility": "žádné prohlášení o přístupnosti",
       "warningTitle": "Některým aplikacím chybí právní texty",
       "line": "{name} ({address}): {missing}",
       "lineIdentity": "žádné údaje o firmě",

@@ -225,6 +225,7 @@ const DOORS: { name: string; method?: 'GET' | 'POST'; url: string; host?: string
   { name: 'a payment link’s checkout', method: 'POST', url: '/pay/api/not-a-token/checkout' },
   { name: 'the public API', url: '/api/v1/public/config' },
   { name: 'a guest’s files', url: '/api/v1/public/files/orders/1/photo' },
+  { name: 'a film by its signed link', url: '/api/v1/public/media/not-a-token' },
   { name: 'the public API docs', url: '/api/v1/api-docs' },
   { name: 'the privacy notice strangers read', url: '/api/v1/privacy/notice/public' },
 ];

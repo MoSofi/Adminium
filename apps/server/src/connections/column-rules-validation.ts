@@ -18,7 +18,7 @@
  * contradicted by the database.
  */
 import { parseEnumCheck, type ColumnModel, type DatabaseModel, type LogicalType, type RelationKind, type TableModel } from '@adminium/engine';
-import { DESK_COLUMNS, DESK_HELP_COLUMNS, DESK_HELP_KEYS, DESK_SETUP_COLUMNS, DESK_TABLE_KEYS, DESK_TICKET_COLUMNS, type DeskKeptKey, type DeskSetupKey, LEAVE_COLUMNS, LEAVE_REQUEST_COLUMNS, LEAVE_SETUP_COLUMNS, LEAVE_TABLE_KEYS, type LeaveKeptKey, type LeaveSetupKey, dayColumns, FILE_COLUMN_KINDS, FILE_UPLOAD_KINDS, formulaColumns, formulaExprSchema, isChangeEffect, isJoinColumn, momentColumns, notPastIssues, supersedesIssues, undoMoveIssues, type States } from '@adminium/manifest';
+import { DESK_COLUMNS, DESK_HELP_COLUMNS, DESK_HELP_KEYS, DESK_SETUP_COLUMNS, DESK_TABLE_KEYS, DESK_TICKET_COLUMNS, type DeskKeptKey, type DeskSetupKey, LEAVE_COLUMNS, LEAVE_REQUEST_COLUMNS, LEAVE_SETUP_COLUMNS, LEAVE_TABLE_KEYS, type LeaveKeptKey, type LeaveSetupKey, dayColumns, FILE_COLUMN_KINDS, FILE_COLUMN_MAX_BYTES, FILE_UPLOAD_KINDS, MEDIA_PLAY_KINDS, takesMediaOnly, formulaColumns, formulaExprSchema, isChangeEffect, isJoinColumn, momentColumns, notPastIssues, supersedesIssues, undoMoveIssues, type States } from '@adminium/manifest';
 
 import { storedAdjust, storedCheck, storedPosting } from '@adminium/meta';
 import { z } from 'zod';
@@ -636,6 +636,10 @@ export function columnRuleIssue(
       if (!list && !TEXTUAL_TYPES.has(column.logicalType)) return `A file is kept in text; ${name} is ${column.logicalType}.`;
       const accept = value['accept'];
       if (!Array.isArray(accept) || accept.some((kind) => !(FILE_COLUMN_KINDS as readonly unknown[]).includes(kind))) return `Say which kinds of file ${name} takes, from: ${FILE_COLUMN_KINDS.join(', ')}.`;
+      // Past 100 MiB only a column of films and recordings: a lesson's film is larger than any print file.
+      if (typeof value['maxBytes'] === 'number' && value['maxBytes'] > FILE_COLUMN_MAX_BYTES && !takesMediaOnly(accept as string[])) {
+        return `${name} takes at most 100 MB a file; only a column of films and recordings (${MEDIA_PLAY_KINDS.join(', ')}) takes more.`;
+      }
       // What a guest may upload: kinds of the guest list the column takes, no larger, no more than it holds.
       const upload = value['upload'] as { kinds?: unknown; maxBytes?: unknown; maxCount?: unknown } | undefined;
       if (upload !== undefined) {

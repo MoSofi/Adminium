@@ -262,9 +262,9 @@ describe('the matrix', () => {
     expect(within(table).getByText('Which text each app shows, per kind. One row per app install.')).toBeTruthy();
     const rows = within(table).getAllByTestId('legal-row');
     expect(rows).toHaveLength(3);
-    // This server: its own sequence, terms and withdrawal are each app's own.
+    // This server: its own sequence; terms, withdrawal and the accessibility statement are each app's own.
     expect(within(rows[0]!).getAllByText('Version 2')).toHaveLength(2);
-    expect(within(rows[0]!).getAllByText('Each app writes its own')).toHaveLength(2);
+    expect(within(rows[0]!).getAllByText('Each app writes its own')).toHaveLength(3);
     // The shop: every cell names version 3, the install's number, whose ever text it is.
     expect(within(rows[1]!).getByText('Server’s, version 3')).toBeTruthy();
     expect(within(rows[1]!).getAllByText('Own, version 3')).toHaveLength(3);

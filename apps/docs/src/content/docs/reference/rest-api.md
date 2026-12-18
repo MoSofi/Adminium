@@ -164,10 +164,10 @@ Forty-eight namespaces. Counts are operations, not paths.
 | `/api/v1/presence` | 1 | Someone is using this dashboard: an empty answer the dashboard asks for once a minute while its person is active, only where the operator set ADMINIUM_PRESENCE=on, for a proxy that counts any request as use |
 | `/api/v1/privacy/*` | 40 | A person’s data by their e-mail address — finding everything kept about them, downloading it as a .zip of JSON and CSV, erasing them in place (with a preview of what goes and what stays), and how long things are kept — plus the privacy notice (business name, notice address), the sender’s postal address and visitor counting (Off, Counts only or Per visitor, and the visitor banner’s words). Needs privacy.manage (only the Super Admin holds it unless granted) and a signed-in person; the postal address needs settings.manage. |
 | `/api/v1/project/*` | 13 | A project folder on the server that runs one — which pages and schema customizations differ from the deployed files, settling a page changed on both sides, the changed copies `adminium pull --from` writes into the project, running the project’s actions, the built files of its own pages and widgets, and what Studio shows about the project |
-| `/api/v1/public/*` | 81 | The scoped public API for customer- and staff-facing pages (off by default) |
+| `/api/v1/public/*` | 85 | The scoped public API for customer- and staff-facing pages (off by default) |
 | `/api/v1/public-api/*` | 3 | Turn the public API on or off, and see whether this instance opted in |
 | `/api/v1/public-endpoints/*` | 5 | Build the endpoints a key can be granted — source, columns, filters, methods and limits |
-| `/api/v1/public-keys/*` | 5 | Issue, reveal, rotate and revoke the browser-safe keys your pages use |
+| `/api/v1/public-keys/*` | 6 | Issue, reveal, rotate and revoke the browser-safe keys your pages use |
 | `/api/v1/public-scopes/*` | 4 | Define what a public key may read — resources, columns, filters and time zone |
 | `/api/v1/quiz-attempts/*` | 2 | Marking a quiz attempt: its answers beside the key, and essay points a grader gives once it is handed in. Each route asks your update reach on the attempt’s row, a listedWhile limit included |
 | `/api/v1/quiz-keys/*` | 2 | A quiz’s key on a forms table: the right answers and points the quiz door scores with, kept in the meta store and never in the form row. Each route asks your update reach on the form’s row |
@@ -178,7 +178,7 @@ Forty-eight namespaces. Counts are operations, not paths.
 | `/api/v1/scheduled-reports/*` | 5 | Recurring exports delivered on a schedule |
 | `/api/v1/schema-import` | 1 | Parse a schema file (SQL, Prisma, Drizzle, the JSON IR, …) into the IR |
 | `/api/v1/search` | 1 | Cross-resource search for the command palette |
-| `/api/v1/settings/*` | 17 | Instance settings — defaults, branding, email, security, telemetry |
+| `/api/v1/settings/*` | 19 | Instance settings — defaults, branding, email, security, telemetry |
 | `/api/v1/setup/*` | 5 | First-boot super-admin creation, whether setup is still open, the one-time setup token, and — in that same window — checking a database for an Adminium store already in it and adopting that store |
 | `/api/v1/sites` | 1 | A site app as Studio shows it: whether it is published and at which revision, the tables and columns anyone may see on it, and the tables its forms write into |
 | `/api/v1/sms/*` | 35 | Text messages: the business’s own Twilio or Telnyx account, its sender, the daily limit and sending hours, Activity, the do-not-text list, text templates, and marketing texts (who a run reaches and why not, runs and their numbers, a person’s marketing yes with its double opt-in). Changes need a signed-in person, never an API key |
@@ -1318,6 +1318,10 @@ POST /api/v1/public/claim/link/resend
 POST /api/v1/public/claim/link/peek
 POST /api/v1/public/claim/link/verify
 GET /api/v1/public/files/{ref}/{rowId}/{column}
+POST /api/v1/public/media/{ref}/{rowId}/{column}
+GET /api/v1/public/media/{*}
+GET /api/v1/public/media/positions
+PUT /api/v1/public/media/positions
 POST /api/v1/public/uploads
 GET /api/v1/public/desk/requests
 POST /api/v1/public/desk/requests
@@ -1400,6 +1404,7 @@ GET /api/v1/public-keys
 POST /api/v1/public-keys
 GET /api/v1/public-keys/{id}/reveal
 POST /api/v1/public-keys/{id}/rotate
+PUT /api/v1/public-keys/{id}/classrooms
 DELETE /api/v1/public-keys/{id}
 ```
 
@@ -1502,6 +1507,8 @@ GET /api/v1/settings/telemetry
 PUT /api/v1/settings/telemetry
 GET /api/v1/settings/maps
 PUT /api/v1/settings/maps
+GET /api/v1/settings/media
+PUT /api/v1/settings/media
 GET /api/v1/settings/email
 PUT /api/v1/settings/email
 GET /api/v1/settings/email/waiting

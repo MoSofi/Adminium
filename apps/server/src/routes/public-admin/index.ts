@@ -67,6 +67,7 @@ import {
   type EndpointService,
 } from '../../public-api/endpoint-service.js';
 import { createPublicViews, type PublicViews } from '../../public-api/runtime.js';
+import { normaliseClassrooms, readClassrooms } from '../../public-api/classrooms.js';
 import { registerEndpointRoutes } from './endpoints.js';
 import {
   publicApiStatsQuery,
@@ -74,7 +75,9 @@ import {
   publicApiStateBody,
   publicApiStateReply,
   publicKeyCreateBody,
+  publicKeyClassroomsBody,
   publicKeyCreateReply,
+  publicKeyGetReply,
   publicKeyIdParams,
   publicKeyListReply,
   publicKeyOkReply,
@@ -97,6 +100,8 @@ export interface PublicAdminRoutesDeps {
   invalidateDocsGate?: (() => void) | undefined;
   /** Drops a cached resolved key so a scope edit takes effect at once. */
   invalidateResolver?: ((keyId?: string) => void) | undefined;
+  /** A key's classrooms changed: the counts before a key is read go by them from now (`public-api/classrooms.ts`). */
+  classroomsChanged?: (() => Promise<void>) | undefined;
   /**
    * Any successful write through these routes — the things that change what a
    * key may call. The `/api-docs` catalogue listens.
@@ -166,6 +171,7 @@ function keyToDto(row: PublicKey, extras: KeyExtras = NO_EXTRAS): PublicKeyDto {
     // Stored but unreadable reads as bound to nobody, as the gate treats it.
     requiresStaff: row.requiresStaff === null ? null : (keyStaffBinding(row) ?? { appKey: '', roleSlug: '' }),
     peak: row.peakReads === null || row.peakWrites === null ? null : { reads: Number(row.peakReads), writes: Number(row.peakWrites) },
+    classrooms: readClassrooms(row.classrooms),
     origins,
     expiresAt: row.expiresAt,
     revokedAt: row.revokedAt,
@@ -841,6 +847,43 @@ export function publicAdminRoutes(deps: PublicAdminRoutesDeps): FastifyPluginAsy
       },
     );
 
+    /*
+     * A browser key's classrooms: the addresses a class sits behind, each with
+     * its seats. That key's per-address counts go by the seats there, and the
+     * counts before any key is read by the largest classroom named there
+     * (`public-api/classrooms.ts`). An empty list takes them all away.
+     */
+    app.put(
+      '/public-keys/:id/classrooms',
+      {
+        preHandler: app.rbac.require(PERMISSIONS.apiKeysManage),
+        schema: { params: publicKeyIdParams, body: publicKeyClassroomsBody, response: { 200: publicKeyGetReply } },
+      },
+      async (request) => {
+        const row = await keys.findById(request.params.id);
+        if (row === null) throw new NotFoundError('Key not found.', { id: request.params.id });
+        if (row.revokedAt !== null) throw new ConflictError('This key is revoked; create a new one.', 'CONFLICT', { id: row.id });
+        // A server key is one backend, counted key-wide: no address of it is a classroom.
+        if (!hasVisitorReach(managedKeyKind(row.kind))) {
+          throw new ValidationFailedError('Only a browser key has classrooms.', { issues: [{ path: 'classrooms', message: 'a server key is counted as one caller wherever it calls from' }] });
+        }
+        const before = readClassrooms(row.classrooms);
+        const after = normaliseClassrooms(request.body.classrooms);
+        await keys.setClassrooms(row.id, after, app.rbac.now());
+        deps.invalidateResolver?.(row.id);
+        await deps.classroomsChanged?.();
+        await bump();
+        await app.rbac.audit(request, {
+          category: 'system',
+          action: 'public-key.classrooms',
+          changes: { before: { keyId: row.id, classrooms: before }, after: { keyId: row.id, classrooms: after } },
+        });
+        const saved = (await keys.findById(row.id)) ?? row;
+        const extras = await keyExtras([saved]);
+        return { key: keyToDto(saved, extras.get(saved.id)) };
+      },
+    );
+
     app.delete(
       '/public-keys/:id',
       {
@@ -855,6 +898,8 @@ export function publicAdminRoutes(deps: PublicAdminRoutesDeps): FastifyPluginAsy
         }
         await keys.revoke(row.id, app.rbac.now());
         deps.invalidateResolver?.(row.id);
+        // Its classrooms count no more, from now rather than the next minute's reload.
+        if (row.classrooms !== null && row.classrooms !== undefined) await deps.classroomsChanged?.();
         await bump();
         await app.rbac.audit(request, {
           category: 'system',

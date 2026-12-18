@@ -100,6 +100,14 @@ export const PUBLIC_UPLOAD_KINDS = {
   text: 'text',
   tiff: 'tiff',
   svg: 'svg',
+  // An Office document, a zip, a recording (MP3, M4A, WAV, Ogg): a student's essay, a folder of work, a spoken answer.
+  // Handed to staff as a download (a recording may play), as every stranger's file that is no picture.
+  office: 'office',
+  zip: 'zip',
+  mp3: 'mp3',
+  m4a: 'm4a',
+  wav: 'wav',
+  ogg: 'ogg',
 } as const satisfies Readonly<Record<string, SniffTypeKey>>;
 export type PublicUploadKind = keyof typeof PUBLIC_UPLOAD_KINDS;
 

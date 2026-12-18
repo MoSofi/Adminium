@@ -100,5 +100,16 @@ member signed in on it. Separately, every address is held
 to 600 requests a minute across all endpoints. The counters live in each server process,
 so with several replicas each one counts on its own.
 
+**A classroom.** A school's whole class reaches the server from one address (the school's
+network), so before they sign in its visitors share that address's limits. Name the address on
+the browser key as a classroom, with its seats (2–200, up to 20 rooms a key), and every count kept
+by the address alone is raised a seat's share each: the visitor's twelfth of the key (never more
+than the whole key), an endpoint's own limit, the 450 a minute before a key is read and the 600 a
+minute across all endpoints (150 a seat for both), and a film's pieces (1,200 a minute, 120 a
+seat). A signed-in student, a sign-in code's tries and a claim still count on their own. Set it with
+`PUT /api/v1/public-keys/{id}/classrooms` and `{ "classrooms": [{ "address": "203.0.113.9",
+"seats": 30, "label": "Room 4" }] }` (an IPv6 room counts by its /64); a server key takes none. Needs
+Adminium 0.4.0-rc.16.
+
 **Requests · 24h** on the keys page is counted in memory and written every minute, so it
 is approximate.

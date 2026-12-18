@@ -27,7 +27,7 @@ import { isDuplicateKeyError, packJson, readBool, readJsonOrNull, writeBool } fr
 export { LEGAL_ADDRESS_WIDTH, LEGAL_APP_KEY_WIDTH, LEGAL_LANGUAGE_WIDTH, LEGAL_PERSON_NAME_WIDTH };
 
 /** The kinds of legal text, a closed list: each app names the ones it shows. */
-export const LEGAL_KINDS = ['legal_notice', 'privacy', 'terms', 'withdrawal_info'] as const;
+export const LEGAL_KINDS = ['legal_notice', 'privacy', 'terms', 'withdrawal_info', 'accessibility'] as const;
 export type LegalKind = (typeof LEGAL_KINDS)[number];
 
 /** The kinds an install may take from the server's set: what one business says once for all its apps. */

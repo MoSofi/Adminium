@@ -37,7 +37,7 @@ import { newId } from '@adminium/meta';
 import { AppError } from '../errors.js';
 
 import type { DestinationResolver } from './destinations.js';
-import type { ByteRange, FileDriver, OpenedBytes } from './drivers/driver.js';
+import type { ByteRange, FileDriver, OpenedBytes, PresignedGet, PresignInput } from './drivers/driver.js';
 import { cleanPicture, isPictureMime, PictureRefused } from '../public-api/picture.js';
 import { confirmKind, ModelRefused } from './models.js';
 import { sniff, type SniffTypeKey, type SniffedType } from './sniff.js';
@@ -168,6 +168,9 @@ export interface FileStore {
 
   /** Read a row's bytes, optionally a range. */
   open(file: ByteLocation, range?: ByteRange): Promise<OpenedBytes>;
+
+  /** A presigned address for a row's bytes, or null when its store has none (this server's disk, WebDAV). */
+  presign?(file: ByteLocation, input: PresignInput): Promise<PresignedGet | null>;
 
   /** Read a row's bytes as a stream — the shape the pre-0024 callers used. */
   read(file: ByteLocation): Promise<Readable>;
@@ -350,6 +353,11 @@ export function createFileStore(opts: FileStoreOptions): FileStore {
     async open(file, range) {
       const driver = await destinations.driverFor(file.destinationId);
       return driver.open(file.storageKey, range);
+    },
+
+    async presign(file, input) {
+      const driver = await destinations.driverFor(file.destinationId);
+      return driver.presignGet === undefined ? null : driver.presignGet(file.storageKey, input);
     },
 
     async read(file) {
