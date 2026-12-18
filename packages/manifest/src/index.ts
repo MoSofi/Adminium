@@ -518,10 +518,11 @@ export {
 } from './leads.js';
 export { REMEMBER_DAYS_MAX, REMEMBER_FLOOR, REMEMBER_IDLE_DAYS_MAX, rememberSchema, type Remember } from './public-access.js';
 export { seatsSchema, type Seats } from './seats.js';
+export { enrolConditionSchema, enrolSchema, type Enrol, type EnrolCondition } from './enrol.js';
 export { customerFeedSchema, type CustomerFeed } from './customer-feed.js';
 export { sessionCodeSchema, type SessionCode } from './session-code.js';
 export { GUARDIAN_FOR_HEADER, GUARDIAN_WRITES, guardianEntrySchema, guardianLinkTables, guardiansSchema, type GuardianEntry, type Guardians } from './guardians.js';
-export { CUSTOMER_KEY, PUBLIC_ENTRIES_MAX, heldColumns, holdsSources, holdsConditionSchema, type Holds, type HoldsCondition, claimKind, claimSchema, codeSchemaOf, codeWhereSchema, hiddenFromStaff, openChild, ownLinksOfPerson, personalColumn, publicKeySchema, shareCodeColumns, type Claim, type CodeSchema, type PersonOwnLink, type PublicKey } from './public-access.js';
+export { CUSTOMER_KEY, PUBLIC_ENTRIES_MAX, heldColumns, holdsSources, holdsConditionSchema, type Holds, type HoldsCondition, claimKind, claimSchema, codeSchemaOf, codeWhereSchema, ENTRY_NAME_PATTERN, hiddenFromStaff, openChild, ownLinksOfPerson, parentEntryIndex, viaEntryIndex, personalColumn, publicKeySchema, shareCodeColumns, type Claim, type CodeSchema, type PersonOwnLink, type PublicKey } from './public-access.js';
 export { resendAddressOf, type ResendAddress, type ResendColumns, type ResendOutbox } from './public-access.js';
 export {
   addOnReviewsSchema,
@@ -581,12 +582,14 @@ export {
   dayColumns,
   dayNumberOf,
   isJoinColumn,
+  isTextFormula,
   JOIN_COLUMN_TYPES,
   joinText,
   nightlyRates,
   NightlyRuleUnreadable,
   normalizedText,
   PER_NIGHT_MAX,
+  shortenedName,
   weekdaysOf,
   ratioText,
   rollupValue,

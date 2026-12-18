@@ -700,6 +700,14 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'issues',
   // A sample's member rows recorded as test memberships (memberships/sample.ts recordSampleMembers).
   'sampleData.memberships',
+  // Plan 92's next asks: an entry named by its children (apps/manifest-public.ts parentOf, holdsWire); a row held
+  // through two others (public-api/holds.ts, a step budget); the enrol door (public-api/enrol.ts); a link filled by
+  // matching columns (crud/link-by.ts); a person's short name (manifest formula.ts, worked out as any formula).
+  'publicAccess.name',
+  'publicAccess.holds.viaTwo',
+  'publicAccess.enrol',
+  'rules.linkBy',
+  'formula.shortName',
 ];
 
 /**

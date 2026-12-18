@@ -142,8 +142,40 @@ A learner's progress is theirs, and only on lessons they hold:
 ```
 
 `via` holds a row through the row its `column` names: the key's one `GET` entry of `table` with
-`holds` (not itself held through another) decides, with its own filters. A row held through another
-is held by that row alone.
+`holds` decides, with its own filters. A row held through another is held by that row alone.
+
+That entry may itself be held through one more (0.4.0-rc.18): a report is held through its post,
+and the post through its course. Two steps at most; a third is refused at install. Each step reads
+the keys the step above holds (up to 5000, as every list the gate builds): a learner whose courses
+hold more posts than that cannot report the oldest ones.
+
+### A course's own rows, through the course
+
+One gated read of the courses a person holds writes the gate once, and the course's posts, rooms
+and work are held through it. Beside the catalogue anyone reads, that is a second entry of the same
+table, so each is named (`name`, unique on its key), and an entry naming its parent says which
+(0.4.0-rc.18):
+
+```json
+{ "table": "courses", "name": "catalogue", "methods": ["GET"], "select": ["id", "title"],
+  "filters": [{ "column": "state", "op": "eq", "value": "published" }] },
+{ "table": "courses", "name": "held", "methods": ["GET"], "select": ["id", "title"], "level": "verified",
+  "holds": { "rows": [{ "table": "enrolments", "by": "person_id", "where": [{ "column": "state", "in": ["active"] }],
+                        "match": { "column": "course_id", "row": "id" } }] } },
+{ "table": "modules", "methods": ["GET"], "select": ["id", "course_id", "title"],
+  "visibleWith": { "table": "courses", "via": "course_id", "entry": "catalogue" } },
+{ "table": "posts", "methods": ["GET"], "select": ["id", "course_id", "body", "author_name"], "level": "verified",
+  "holds": { "via": { "column": "course_id", "table": "courses", "entry": "held" } } },
+{ "table": "reports", "methods": ["POST"], "select": ["id"], "writable": ["post_id", "reason"],
+  "claimedBy": { "table": "customers", "column": "person_id" }, "level": "verified",
+  "holds": { "via": { "column": "post_id", "table": "posts" } } }
+```
+
+A name is a handle only: the endpoints keep the addresses Adminium gives them (`courses`,
+`courses_verified`). Unnamed, a child of a table two entries read is refused ("the parent is not
+clear"), as before. The same gate written on each table instead (`holds.rows` on posts, rooms and
+work, each matching the table's own `course_id`) works too, and is the way for a table whose rows
+are a class's rather than a course's.
 
 `changes: true` gates updates, replaces and deletes too: only a held row is changed, and a change
 never moves it to another row (`400 PUBLIC_WRITE_REFUSED`). The entry then needs `PATCH`, `PUT` or
@@ -178,6 +210,58 @@ payments engine, the memberships door, the app's own rules and actions, and its 
 removal opens nothing, so the table's delete grant is enough. Writing the same value again is no
 move. Only an app's role may give `holds:@:enrol`, and only when one of its entries holds by `rows`.
 
+## Enrolling from the page: the enrol door
+
+A learner enrols themself on a free course, or spends a credit of their membership, through
+Adminium's door, never by writing the enrolment (0.4.0-rc.18). The door sits on the person's own
+read of their enrolments:
+
+```json
+{ "table": "enrolments", "methods": ["GET"], "select": ["id", "course_id", "state", "way"],
+  "claimedBy": { "table": "customers", "column": "person_id" }, "level": "verified",
+  "enrol": {
+    "target": { "column": "course_id", "where": [{ "column": "state", "in": ["published"] }] },
+    "values": { "state": "active" },
+    "at": "starts_at",
+    "free": { "where": [{ "column": "free_signup", "in": [true] }], "values": { "way": "free" } },
+    "credit": {
+      "where": [{ "column": "credit_able", "in": [true] }],
+      "membership": { "table": "memberships" },
+      "plan": { "table": "membership_plans", "credits": "credits", "where": [{ "column": "covers", "in": ["credits"] }] },
+      "unlocks": { "table": "course_unlocks", "by": "person_id", "target": "course_id", "membership": "membership_id",
+                   "period": "period", "where": [{ "column": "recalled_at", "empty": true }] },
+      "values": { "way": "credit" }
+    }
+  } }
+```
+
+`POST /api/v1/public/enrol/<ref>/<course>` with `{ "way": "free" }` or `{ "way": "credit",
+"membership"?: "<member row key>" }` (`enrol(ref, id, input)` in the public client):
+
+- **free**: the course holds `target.where` and `free.where`; the enrolment is written with
+  `values`, the way's `values`, the person, the course and `at` stamped now.
+- **credit**: the course holds `credit.where`; a membership of the person's own (Adminium's record,
+  live, or test while they rehearse) is current, its plan holds `plan.where` (and, with `cover`, its
+  link table names the course), and it has spent fewer of this month's credits (`unlocks` of it
+  with this `period`, `YYYY-MM` on the venue's clock, holding `unlocks.where`) than the plan's
+  `credits`. A credit row is written, then the enrolment if there is none. A credit of a current
+  membership already opening the course spends nothing. Two asks racing for the last credit keep
+  one: the later row is taken back and refused.
+- `person`: conditions on the person's own row (`[{ "column": "minor", "in": [false] }]`): unmet,
+  nothing is written.
+- An enrolment already there is answered (`200`, `created: false`); one whose `values` no longer
+  hold (an enrolment the school ended) is refused (`exists`).
+
+Refusals are `409 PUBLIC_ENROL_REFUSED` with `params.reason` `way`, `person`, `membership`, `plan`,
+`credits` or `exists`; a course the door's `target.where` leaves out answers `404`. The person and
+the course must be `unique` together on the enrolments table. The rows go through the write
+service: formulas, totals, stamps, rules and emails run as for any row.
+
+A credit enrolment opens the course through its credit row, which stops counting when the
+membership lapses. An enrolments source in the gate with no end (`state` active, no `ends_at`)
+would keep opening it, so leave the credit's enrolments out of that source
+(`{ "column": "way", "in": ["paid", "free", "office"] }`).
+
 ## Completion, worked out on the server
 
 A lesson is complete when enough of it was watched, and a course when every lesson is. The app keeps
@@ -185,7 +269,11 @@ both in formulas and stamps, so no browser can claim either:
 
 ```json
 { "ref": "progress", "columns": [
-  { "ref": "enrolment_id", "type": "fk", "references": "enrolments" },
+  { "ref": "course_id", "type": "fk", "references": "courses",
+    "rules": { "copy": { "via": "lesson_id", "from": "course_id", "mode": "always" } } },
+  { "ref": "enrolment_id", "type": "fk", "references": "enrolments", "nullable": true,
+    "rules": { "linkBy": { "table": "enrolments", "on": [{ "column": "person_id", "equals": "person_id" },
+                                                          { "column": "course_id", "equals": "course_id" }] } } },
   { "ref": "lesson_id", "type": "fk", "references": "lessons" },
   { "ref": "seconds", "type": "int", "nullable": true },
   { "ref": "minutes", "type": "int", "nullable": true, "rules": { "copy": { "via": "lesson_id", "from": "minutes" } } },
@@ -207,6 +295,14 @@ both in formulas and stamps, so no browser can claim either:
     "rules": { "stamp": { "set": "now", "on": { "column": "complete", "values": [1] } } } }
 ] }
 ```
+
+A learner's own save never names the enrolment: `linkBy` (0.4.0-rc.18) fills the link with the one
+enrolment whose `person_id` and `course_id` are the row's, on a create and whenever one of them
+moves. The `on` columns are a unique key of the matched table, so it is one row or none. Progress
+saved before its enrolment was written is linked by a job once the enrolment is made, and a moved
+enrolment lets go of the progress that no longer matches; each through the write service, so the
+total settles. A writer's own value for the link is dropped (an import and an undo keep theirs), no
+public entry may list it, and no `copy` may read through it.
 
 A stamp that watches a formula fires once the formulas are worked out, and one that watches a
 column a total moves fires when the total settles. `"announce": true` on `complete` tells the move
@@ -230,5 +326,10 @@ courses, lessons, quizzes, classes and its people's own rows each through entrie
 | The filters `not-after-now` and `not-before-now` | 0.4.0-rc.16 |
 | More than 64 `publicAccess` entries | 0.4.0-rc.16 |
 | `holds:@:enrol` in a role | 0.4.0-rc.16 |
+| An entry's `name`, `visibleWith.entry`, `holds.via.entry` | 0.4.0-rc.18 |
+| A row held through two others (`via` through a `via`) | 0.4.0-rc.18 |
+| `enrol` on an entry | 0.4.0-rc.18 |
+| `rules.linkBy` | 0.4.0-rc.18 |
+| The formulas `shortName` and `initials` | 0.4.0-rc.18 |
 
 The first `holds` (a membership, `rows` with `in` conditions) needs 0.4.0-rc.13, as before.

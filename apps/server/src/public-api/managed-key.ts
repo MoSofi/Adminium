@@ -39,6 +39,7 @@ export const DECIDED_COLUMN_OPS: readonly string[] = [
   'column.format',
   'column.lookup',
   'column.band',
+  'column.linkBy',
   'column.perNight',
   'column.customerKey',
   'column.codeLast4',

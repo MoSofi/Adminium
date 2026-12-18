@@ -18,7 +18,7 @@
  * contradicted by the database.
  */
 import { parseEnumCheck, type ColumnModel, type DatabaseModel, type LogicalType, type RelationKind, type TableModel } from '@adminium/engine';
-import { DESK_COLUMNS, DESK_HELP_COLUMNS, DESK_HELP_KEYS, DESK_SETUP_COLUMNS, DESK_TABLE_KEYS, DESK_TICKET_COLUMNS, type DeskKeptKey, type DeskSetupKey, LEAVE_COLUMNS, LEAVE_REQUEST_COLUMNS, LEAVE_SETUP_COLUMNS, LEAVE_TABLE_KEYS, type LeaveKeptKey, type LeaveSetupKey, dayColumns, FILE_COLUMN_KINDS, FILE_COLUMN_MAX_BYTES, FILE_UPLOAD_KINDS, MEDIA_PLAY_KINDS, takesMediaOnly, formulaColumns, formulaExprSchema, isChangeEffect, isJoinColumn, momentColumns, notPastIssues, supersedesIssues, undoMoveIssues, type States } from '@adminium/manifest';
+import { DESK_COLUMNS, DESK_HELP_COLUMNS, DESK_HELP_KEYS, DESK_SETUP_COLUMNS, DESK_TABLE_KEYS, DESK_TICKET_COLUMNS, type DeskKeptKey, type DeskSetupKey, LEAVE_COLUMNS, LEAVE_REQUEST_COLUMNS, LEAVE_SETUP_COLUMNS, LEAVE_TABLE_KEYS, type LeaveKeptKey, type LeaveSetupKey, dayColumns, FILE_COLUMN_KINDS, FILE_COLUMN_MAX_BYTES, FILE_UPLOAD_KINDS, MEDIA_PLAY_KINDS, takesMediaOnly, formulaColumns, formulaExprSchema, isChangeEffect, isJoinColumn, isTextFormula, momentColumns, notPastIssues, supersedesIssues, undoMoveIssues, type States } from '@adminium/manifest';
 
 import { storedAdjust, storedCheck, storedPosting } from '@adminium/meta';
 import { z } from 'zod';
@@ -116,7 +116,7 @@ export interface RelatedRules {
 }
 
 /** The rules through which Adminium fills a column itself: nobody is asked for it. */
-const FILLING_OPS: ReadonlySet<string> = new Set(['column.copy', 'column.sequence', 'column.code', 'column.rollup', 'column.stamp', 'column.format', 'column.formula', 'column.lookup', 'column.band', 'column.perNight', 'column.customerKey', 'column.codeLast4']);
+const FILLING_OPS: ReadonlySet<string> = new Set(['column.copy', 'column.sequence', 'column.code', 'column.rollup', 'column.stamp', 'column.format', 'column.formula', 'column.lookup', 'column.band', 'column.linkBy', 'column.perNight', 'column.customerKey', 'column.codeLast4']);
 
 /** Whether a rule saved beside this one has Adminium fill the column. */
 function filledByRule(related: RelatedRules | undefined, column: string): boolean {
@@ -180,6 +180,7 @@ export function columnRuleIssue(
     | 'column.bounds'
     | 'column.lookup'
     | 'column.band'
+    | 'column.linkBy'
     | 'column.perNight'
     | 'column.announce'
     | 'column.tableRef'
@@ -421,9 +422,9 @@ export function columnRuleIssue(
 
     case 'column.formula': {
       if (column.isGenerated || column.isPrimaryKey) return `${name} is filled by the database, so Adminium cannot work it out.`;
-      const joins = typeof value['formula'] === 'object' && value['formula'] !== null && 'join' in value['formula'];
+      const joins = isTextFormula(value['formula']);
       if (joins) {
-        if (!TEXTUAL_TYPES.has(column.logicalType)) return `A joined text needs a text column; ${name} is ${column.logicalType}.`;
+        if (!TEXTUAL_TYPES.has(column.logicalType)) return `A joined text or a shortened name needs a text column; ${name} is ${column.logicalType}.`;
       } else if (!NUMERIC_TYPES.has(column.logicalType) || column.logicalType === 'float') {
         // SQLite keeps every decimal as a REAL, and reports it as float.
         if (!(column.logicalType === 'float' && model.dialect === 'sqlite')) {
@@ -442,6 +443,8 @@ export function columnRuleIssue(
         if (read === undefined) return `${table?.name ?? 'This table'} has no column ${JSON.stringify(ref)} for the formula.`;
         // A decimal, a yes or no or a time is spelled differently by each database: a join reads text and whole numbers.
         if (joined.includes(ref) && !JOINED_TYPES.has(read.logicalType)) return `A joined text reads text and whole-number columns; ${JSON.stringify(ref)} is ${read.logicalType}.`;
+        // A name is shortened from text alone.
+        if (typeof parsed.data === 'object' && ('shortName' in parsed.data || 'initials' in parsed.data) && !TEXTUAL_TYPES.has(read.logicalType)) return `A name is shortened from a text column; ${JSON.stringify(ref)} is ${read.logicalType}.`;
         // SQLite keeps a timestamp as text, and may say so.
         const moment = read.logicalType === 'timestamp' || read.logicalType === 'timestamptz' || (model.dialect === 'sqlite' && TEXTUAL_TYPES.has(read.logicalType));
         if (moments.has(ref) && !moment) return `${JSON.stringify(ref)} is not a moment, so no hours are counted from it.`;
@@ -758,6 +761,23 @@ export function columnRuleIssue(
       for (const scope of (value['scope'] ?? []) as Value[]) {
         if (target?.columns.some((c) => c.name === String(scope['column'])) !== true) return `${target?.name ?? JSON.stringify(targetId)} has no column ${JSON.stringify(scope['column'])}.`;
         if (table?.columns.some((c) => c.name === String(scope['equals'])) !== true) return `${table?.name ?? 'The table'} has no column ${JSON.stringify(scope['equals'])}.`;
+      }
+      return null;
+    }
+
+    case 'column.linkBy': {
+      // A link filled with the one row whose columns match: the link itself, and each pair on both tables.
+      const table = model.tables.find((candidate) => candidate.columns.includes(column));
+      const targetId = String(value['table']);
+      const relation = model.relations.find(
+        (r) => r.through === null && r.from.tableId === table?.id && r.from.columns.length === 1 && r.from.columns[0] === column.name && r.to.columns.length === 1,
+      );
+      if (relation === undefined || relation.to.tableId !== targetId) return `${name} does not link this table to ${JSON.stringify(targetId)}, so no match can fill it.`;
+      if (!column.nullable) return `A row that matches none leaves ${name} empty, so it must be a column that may be empty.`;
+      const target = model.tables.find((candidate) => candidate.id === targetId);
+      for (const pair of (value['on'] ?? []) as Value[]) {
+        if (target?.columns.some((c) => c.name === String(pair['column'])) !== true) return `${target?.name ?? JSON.stringify(targetId)} has no column ${JSON.stringify(pair['column'])}.`;
+        if (table?.columns.some((c) => c.name === String(pair['equals'])) !== true) return `${table?.name ?? 'The table'} has no column ${JSON.stringify(pair['equals'])}.`;
       }
       return null;
     }

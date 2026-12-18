@@ -43,6 +43,7 @@ import { sql, type Kysely } from 'kysely';
 import type { EffectiveModel, EffectiveTable } from '../connections/effective-schema.js';
 import type { SourceDatabase } from '../connections/manager.js';
 import { bandMoved, linkOf, pickBand, type ColumnBand } from './band.js';
+import { linkByMoved, pickLink } from './link-by.js';
 import { canonicalCode, clearedLinks, reservedStart, resolveLookups, type LookupOptions } from './code-lookup.js';
 import type { ColumnCode, ColumnSequence, TableRules } from './column-rules.js';
 import type { ResolvedTable } from './identifiers.js';
@@ -221,6 +222,8 @@ interface ResolveTarget {
 export type ResolveOptions = LookupOptions & {
   /** A column's own `default {from}` as it stands now: what a change of link falls back on where the new row holds nothing. */
   defaultOf?: (column: string) => Promise<unknown>;
+  /** The fill job's own write (`link-fill/watch.ts`): the matched link it carries is Adminium's pick, kept. */
+  linkFill?: boolean | undefined;
 };
 
 /** Whether two values of a link name the same row: a key reads as a number from one door and as text from another. */
@@ -326,6 +329,16 @@ export async function resolveRow(
   }
   // A band nothing is copied through is picked all the same.
   for (const band of [...pending]) await pick(band);
+  // A link matched by columns of the row, read after the copies (a course copied in from the lesson).
+  for (const rule of rules.linkBys ?? []) {
+    const current = out ?? looked;
+    // History brings its own link (an import, an undo); the fill job brings Adminium's own pick.
+    if ((lookups?.origin === 'import' || lookups?.origin === 'undo' || lookups?.linkFill === true) && has(current, rule.column)) continue;
+    if (!linkByMoved(rule, action === 'create' ? 'create' : 'update', current)) continue;
+    const row = action === 'create' ? current : { ...((await storedRow()) ?? {}), ...current };
+    out ??= { ...looked };
+    out[rule.column] = await pickLink(target.db, rule, row);
+  }
   if (action === 'create') {
     for (const code of rules.codes ?? []) {
       if (codeGiven(values, code.column, keepEmptyCodes)) continue;

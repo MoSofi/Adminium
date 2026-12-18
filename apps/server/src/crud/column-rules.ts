@@ -50,7 +50,7 @@
 import { randomUUID } from 'node:crypto';
 
 import type { Dialect, EnumDef, LogicalType, Relation } from '@adminium/engine';
-import { formulaColumns, weekdaysOf, type FormulaExpr, type Moment, type StateCondition } from '@adminium/manifest';
+import { formulaColumns, isTextFormula, weekdaysOf, type FormulaExpr, type Moment, type StateCondition } from '@adminium/manifest';
 
 import type {
   ColumnCodeRule,
@@ -80,6 +80,7 @@ import { namesNoWhen } from './when-text.js';
 import { LEAVE_DECIDED, PLAIN_TEXT_MAX } from '@adminium/manifest';
 import { linkFreeText, NAME_RULE, type PlainTextRule } from '../public-api/plain-text.js';
 import { codeLookupsOf, type CodeLookup } from './code-lookup.js';
+import { linkBysOf, type ColumnLinkBy } from './link-by.js';
 import { isNowType, renderNow } from './instants.js';
 import { clockOf } from './moments.js';
 import { booleanOf, sameValue } from './write-values.js';
@@ -558,6 +559,8 @@ export interface TableRules {
   codeLookups?: CodeLookup[];
   /** Links filled with the band a number of the row falls in (`crud/band.ts`): only Adminium writes them. */
   bands?: ColumnBand[];
+  /** Links filled with the one row whose columns match the row's own (`crud/link-by.ts`): only Adminium writes them. */
+  linkBys?: ColumnLinkBy[];
   /** Values written when something happens (a check-in's time, who booked). */
   stamps?: ColumnStamp[];
   /** Parent totals kept in step when this table's rows change. */
@@ -1084,6 +1087,7 @@ export function tableRulesFor(target: { view: SnapshotView; table: ResolvedTable
   const booking: TableBookingRule | PlainBooking | undefined = target.table.table?.booking ?? (occupies === undefined ? undefined : { plain: occupies });
   const leave = target.table.table?.leave;
   const bands = self === undefined ? [] : bandsOf(self, target.view?.model);
+  const linkBys = self === undefined ? [] : linkBysOf(self, target.view?.model);
   // A copy through a link another copy fills runs after that copy; one through a band, after what the band reads.
   orderCopies(copies, bands);
   const decided = copies.length + sequences.length + codes.length + stamps.length > 0;
@@ -1102,6 +1106,7 @@ export function tableRulesFor(target: { view: SnapshotView; table: ResolvedTable
     normalizes.length === 0 &&
     codeLookups.length === 0 &&
     bands.length === 0 &&
+    linkBys.length === 0 &&
     bounds.length === 0 &&
     linkable.length === 0 &&
     changes.length === 0 &&
@@ -1155,6 +1160,7 @@ export function tableRulesFor(target: { view: SnapshotView; table: ResolvedTable
           ...(normalizes.length === 0 ? {} : { normalizes }),
           ...(codeLookups.length === 0 ? {} : { codeLookups }),
           ...(bands.length === 0 ? {} : { bands }),
+          ...(linkBys.length === 0 ? {} : { linkBys }),
           ...(bounds.length === 0 ? {} : { bounds }),
           ...(linkable.length === 0 ? {} : { linkable }),
           ...(changes.length === 0 ? {} : { changes }),
@@ -1277,7 +1283,7 @@ export function formulasOf(table: Pick<EffectiveTable, 'columns'>): ColumnFormul
     for (const read of reads) if (byName.has(read)) visit(read);
     const limit = limitOf(column);
     const lengths = [column.maxLength, column.validation?.maxLength].filter((n): n is number => typeof n === 'number' && n > 0);
-    const joined = typeof column.formula === 'object' && 'join' in column.formula && lengths.length > 0 ? Math.min(...lengths) : undefined;
+    const joined = isTextFormula(column.formula) && lengths.length > 0 ? Math.min(...lengths) : undefined;
     out.push({
       column: name,
       expr: column.formula!,

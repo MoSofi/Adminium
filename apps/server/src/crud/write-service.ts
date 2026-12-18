@@ -134,6 +134,7 @@ import {
 import { inTransaction, withNamedLock } from './capacity-guard.js';
 import { evaluateAll, placesFor, touchedFormulas, workOut } from './formulas.js';
 import { bandsAfterFormulas, settleBands } from './band.js';
+import { withoutMatched } from './link-by.js';
 import { claimsNumbers, insertNumbered, numberLockName, prepareNumbers, seriesOf, withSeriesLocks } from './gapless.js';
 import { defaultOfColumn, fillFromElsewhere, fillLinksFromElsewhere, settingsReaderOn, type RuleSettingsStore } from './rule-settings.js';
 import { attachSeals, sealRows, sealsOf, type WriteSeals } from './seal.js';
@@ -2427,11 +2428,14 @@ function withoutStamped(rules: TableRules | null, values: Row, origin: WriteOrig
  * edit, a rule, an add-on — is dropped. History keeps its own: an import and
  * an undo bring the link as it was.
  */
-function withoutBanded(rules: TableRules | null, values: Row, origin: WriteOrigin): Row {
+function withoutBanded(rules: TableRules | null, values: Row, origin: WriteOrigin, linkFill = false): Row {
+  if (origin === 'import' || origin === 'undo') return values;
+  // A link matched by columns of the row (`column.linkBy`) is Adminium's too; its fill job carries the pick itself.
+  const matched = linkFill ? values : withoutMatched(rules?.linkBys ?? [], values);
   const bands = rules?.bands ?? [];
-  if (bands.length === 0 || origin === 'import' || origin === 'undo') return values;
-  if (!bands.some((band) => Object.prototype.hasOwnProperty.call(values, band.column))) return values;
-  const out = { ...values };
+  if (bands.length === 0) return matched;
+  if (!bands.some((band) => Object.prototype.hasOwnProperty.call(matched, band.column))) return matched;
+  const out = { ...matched };
   for (const band of bands) delete out[band.column];
   return out;
 }
@@ -2873,6 +2877,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
             context.stamps,
           ),
           context.origin,
+          context.linkFill === true,
         ),
         context.origin,
       ),
@@ -3577,6 +3582,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
           now,
           stored,
           rights: target.rights,
+          linkFill: context.linkFill === true,
           defaultOf: (column) => defaultOfColumn(rules, column, target, settingsReaderOn(opts.settings, target.connectionId)),
         },
       ),

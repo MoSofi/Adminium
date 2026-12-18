@@ -1423,6 +1423,20 @@ export const overridePatchSchema = z.discriminatedUnion('op', [
       .strict(),
   }),
   /**
+   * A foreign key filled with the one row of `table` (its id in the snapshot)
+   * whose `on` columns hold what this row's `equals` columns hold: a unique key
+   * of that table, so one row or none (plan 92 LA38).
+   */
+  z.object({
+    op: z.literal('column.linkBy'),
+    value: z
+      .object({
+        table: ruleTable,
+        on: z.array(z.object({ column: ruleColumn, equals: ruleColumn }).strict()).min(1).max(3),
+      })
+      .strict(),
+  }),
+  /**
    * A date kept within dates: never later than today on the venue's calendar,
    * and never earlier than another date — of the same row, or (with `via`, a
    * foreign key of the row) of the row it points at.

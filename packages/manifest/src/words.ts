@@ -60,13 +60,23 @@ export const SCHOOL_PEOPLE_FLOOR = '0.4.0-rc.17';
  */
 export const LEARNING_ASKS_FLOOR = '0.4.0-rc.17';
 
+/**
+ * The first Adminium that answers plan 92's next asks (LA35–LA39): an entry named by its children, a row held through
+ * two others, an enrol door, a link filled by matching columns, and a person's short name. The release round sets the
+ * real version here, in this one edit.
+ */
+export const LEARNING_NEXT_FLOOR = '0.4.0-rc.18';
+
 /** Whether an entry's chain of `visibleWith` parents ends on an entry that asks nothing of its reader (`openChild`, raw). */
 function openParent(entries: readonly unknown[], index: number, seen: ReadonlySet<number> = new Set()): boolean {
   const entry = entries[index];
   if (!isDoc(entry) || !isDoc(entry['visibleWith']) || seen.has(index)) return false;
   const key = entry['key'] ?? 'customer';
   const table = entry['visibleWith']['table'];
-  const parent = entries.findIndex((other, i) => i !== index && isDoc(other) && other['table'] === table && (other['key'] ?? 'customer') === key && list(other['methods']).includes('GET') && other['kind'] !== 'availability');
+  const named = entry['visibleWith']['entry'];
+  const parent = entries.findIndex(
+    (other, i) => i !== index && isDoc(other) && other['table'] === table && (other['key'] ?? 'customer') === key && list(other['methods']).includes('GET') && other['kind'] !== 'availability' && (named === undefined || other['name'] === named),
+  );
   if (parent === -1) return false;
   const up = entries[parent] as Doc;
   if (up['visibleWith'] !== undefined) return openParent(entries, parent, new Set([...seen, index]));
@@ -90,6 +100,53 @@ function learningAsksWords(document: Doc, out: ManifestWord[]): void {
   });
   list(document['memberships']).forEach((entry, m) => {
     if (isDoc(entry) && isDoc(entry['plans']) && entry['plans']['content'] !== undefined) out.push({ word: 'memberships.content', path: `memberships.${String(m)}.plans.content` });
+  });
+}
+
+/** Whether a formula uses a word that shortens a person's name (`shortName`, `initials`). */
+function shortensName(formula: unknown): boolean {
+  if (Array.isArray(formula)) return formula.some(shortensName);
+  if (!isDoc(formula)) return false;
+  return Object.entries(formula).some(([word, value]) => word === 'shortName' || word === 'initials' || shortensName(value));
+}
+
+/** The words of plan 92's next asks: what an Adminium before {@link LEARNING_NEXT_FLOOR} does not read. */
+function learningNextWords(document: Doc, out: ManifestWord[]): void {
+  const entries = list(document['publicAccess']);
+  /** The gated entry a row is held `via`, raw: the named one, else the one of the table on the key that reads with holds. */
+  const viaTarget = (index: number): Doc | undefined => {
+    const entry = entries[index];
+    if (!isDoc(entry) || !isDoc(entry['holds']) || !isDoc(entry['holds']['via'])) return undefined;
+    const via = entry['holds']['via'];
+    const key = entry['key'] ?? 'customer';
+    const found = entries.filter(
+      (other, i): other is Doc =>
+        i !== index && isDoc(other) && other['table'] === via['table'] && (other['key'] ?? 'customer') === key && list(other['methods']).includes('GET') && other['holds'] !== undefined && (via['entry'] === undefined || other['name'] === via['entry']),
+    );
+    return found.length === 1 ? found[0] : undefined;
+  };
+  entries.forEach((entry, e) => {
+    if (!isDoc(entry)) return;
+    const at = `publicAccess.${String(e)}`;
+    if (entry['name'] !== undefined) out.push({ word: 'publicAccess.name', path: `${at}.name` });
+    if (isDoc(entry['visibleWith']) && entry['visibleWith']['entry'] !== undefined) out.push({ word: 'publicAccess.name', path: `${at}.visibleWith.entry` });
+    const holds = isDoc(entry['holds']) ? entry['holds'] : undefined;
+    if (holds !== undefined && isDoc(holds['via'])) {
+      if (holds['via']['entry'] !== undefined) out.push({ word: 'publicAccess.name', path: `${at}.holds.via.entry` });
+      const target = viaTarget(e);
+      if (target !== undefined && isDoc(target['holds']) && target['holds']['via'] !== undefined) out.push({ word: 'publicAccess.holds.viaTwo', path: `${at}.holds.via` });
+    }
+    if (entry['enrol'] !== undefined) out.push({ word: 'publicAccess.enrol', path: `${at}.enrol` });
+  });
+  const tables = isDoc(document['requiredSchema']) ? list(document['requiredSchema']['tables']) : [];
+  tables.forEach((table, t) => {
+    if (!isDoc(table)) return;
+    list(table['columns']).forEach((column, c) => {
+      if (!isDoc(column) || !isDoc(column['rules'])) return;
+      const at = `requiredSchema.tables.${String(t)}.columns.${String(c)}.rules`;
+      if (column['rules']['linkBy'] !== undefined) out.push({ word: 'rules.linkBy', path: `${at}.linkBy` });
+      if (shortensName(column['rules']['formula'])) out.push({ word: 'formula.shortName', path: `${at}.formula` });
+    });
   });
 }
 
@@ -679,6 +736,16 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'issues',
   // A sample's member rows recorded as Adminium's own test memberships.
   'sampleData.memberships',
+  // Plan 92's next asks (LEARNING_NEXT_FLOOR): an entry named by the entries that read through it.
+  'publicAccess.name',
+  // A row held through a row that is itself held through another (a report, its post, the course).
+  'publicAccess.holds.viaTwo',
+  // A signed-in person enrols free or by a membership credit, Adminium writing the rows.
+  'publicAccess.enrol',
+  // A link Adminium fills with the one row whose columns match the row's own.
+  'rules.linkBy',
+  // A formula that shortens a person's name ("Ana S.", "A. S.").
+  'formula.shortName',
 ] as const;
 export type ManifestWordName = (typeof INSTALL_FLOOR_WORD_NAMES)[number];
 
@@ -1154,6 +1221,11 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'publicAccess.visibleWith.open': LEARNING_ASKS_FLOOR,
   issues: LEARNING_ASKS_FLOOR,
   'sampleData.memberships': LEARNING_ASKS_FLOOR,
+  'publicAccess.name': LEARNING_NEXT_FLOOR,
+  'publicAccess.holds.viaTwo': LEARNING_NEXT_FLOOR,
+  'publicAccess.enrol': LEARNING_NEXT_FLOOR,
+  'rules.linkBy': LEARNING_NEXT_FLOOR,
+  'formula.shortName': LEARNING_NEXT_FLOOR,
 };
 
 /** The kinds of file a column takes from the release that cleans SVG and reads models and fonts whole (`ASSET_FILE_KINDS`). */
@@ -1863,5 +1935,6 @@ export function installFloorWords(document: unknown): ManifestWord[] {
     }
   });
   learningAsksWords(document, out);
+  learningNextWords(document, out);
   return out;
 }

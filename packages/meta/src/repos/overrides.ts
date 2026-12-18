@@ -54,6 +54,7 @@ const COLUMN_OPS: ReadonlySet<string> = new Set([
   'column.bounds',
   'column.lookup',
   'column.band',
+  'column.linkBy',
   'column.perNight',
   'column.announce',
   'column.tableRef',

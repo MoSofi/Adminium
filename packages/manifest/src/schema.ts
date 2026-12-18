@@ -867,6 +867,23 @@ export const columnRulesSchema = z
      * Adminium writes the link. A `value` that is a total of child rows, or
      * a formula, is picked again whenever the total settles.
      */
+    /**
+     * A foreign key filled with the one row of `table` whose `on` columns hold
+     * what this row's `equals` columns hold: a lesson's progress linked to the
+     * learner's enrolment on its course (person and course). The `on` columns
+     * are a unique key of `table`, so it is one row or none (empty). Picked on
+     * a create and whenever an `equals` column moves; a row of `table` made
+     * later (or moved onto these values) links the rows naming none. Only
+     * Adminium writes the link: a writer's value is dropped (an import and an
+     * undo keep theirs), and no public entry may list it.
+     */
+    linkBy: z
+      .object({
+        table: refSchema,
+        on: z.array(z.object({ column: refSchema, equals: refSchema }).strict()).min(1).max(3),
+      })
+      .strict()
+      .optional(),
     band: z
       .object({
         table: refSchema,
@@ -2730,7 +2747,7 @@ export function appReferenceIssues(
       const rules = column.rules;
       if (rules === undefined) return;
       const here = (...rest: (string | number)[]) => at('columns', c, 'rules', ...rest);
-      const deciders = (['copy', 'sequence', 'code', 'rollup', 'stamp', 'formula', 'format', 'default', 'lookup', 'band', 'perNight'] as const).filter(
+      const deciders = (['copy', 'sequence', 'code', 'rollup', 'stamp', 'formula', 'format', 'default', 'lookup', 'band', 'linkBy', 'perNight'] as const).filter(
         (name) => rules[name] !== undefined,
       );
       if (deciders.length > 0) decide(table.ref, column.ref);
@@ -3183,7 +3200,7 @@ export function appReferenceIssues(
             out.push({ path: [...path, 'filled'], message: `"${table.ref}.${watched.ref}" is never empty, so it is never first filled` });
           }
         });
-        const others = (['copy', 'sequence', 'code', 'rollup', 'formula', 'format', 'default', 'lookup', 'band', 'perNight'] as const).filter((name) => rules[name] !== undefined);
+        const others = (['copy', 'sequence', 'code', 'rollup', 'formula', 'format', 'default', 'lookup', 'band', 'linkBy', 'perNight'] as const).filter((name) => rules[name] !== undefined);
         if (others.length > 0) out.push({ path: here('stamp'), message: `a stamped column is not also decided by ${others.join(', ')}` });
         if (stamp.clearOnBack === true) out.push(...clearOnBackIssues(table, column, triggers, here('stamp', 'clearOnBack')));
       }
@@ -3195,12 +3212,13 @@ export function appReferenceIssues(
         out.push(...codeLookupIssues(table, column, rules.lookup, here('lookup'), { index, tables, shareCodes: (ref) => shareCodeColumns(m.publicAccess ?? [], ref, index) }));
       }
       if (rules.band !== undefined) out.push(...bandIssues(table, column, rules.band, here('band'), tables));
+      if (rules.linkBy !== undefined) out.push(...linkByIssues(table, column, rules.linkBy, here('linkBy'), tables));
       if (rules.addOnLink !== undefined) {
         const link = rules.addOnLink;
         if (!['int', 'bigint', 'text'].includes(column.type) || column.nullable !== true || column.references !== undefined) {
           out.push({ path: here('addOnLink'), message: `a link into an add-on is a nullable int, bigint or text column with no "references": the add-on may not be there` });
         }
-        const others = (['copy', 'sequence', 'code', 'rollup', 'stamp', 'formula', 'format', 'band', 'perNight'] as const).filter((name) => rules[name] !== undefined);
+        const others = (['copy', 'sequence', 'code', 'rollup', 'stamp', 'formula', 'format', 'band', 'linkBy', 'perNight'] as const).filter((name) => rules[name] !== undefined);
         if (others.length > 0) out.push({ path: here('addOnLink'), message: `a link into an add-on is filled by a person, a lookup or the settings row, not by ${others.join(', ')}` });
         if (rules.default !== undefined) {
           /*
@@ -3551,7 +3569,7 @@ export function appReferenceIssues(
     for (const column of table.columns) {
       const rules = column.rules;
       if (rules === undefined) continue;
-      if ((['copy', 'sequence', 'code', 'rollup', 'stamp', 'lookup', 'band', 'perNight', 'customerKey', 'codeLast4'] as const).some((name) => rules[name] !== undefined)) filled.add(column.ref);
+      if ((['copy', 'sequence', 'code', 'rollup', 'stamp', 'lookup', 'band', 'linkBy', 'perNight', 'customerKey', 'codeLast4'] as const).some((name) => rules[name] !== undefined)) filled.add(column.ref);
       if (rules.rollup?.balance !== undefined) filled.add(rules.rollup.balance.column);
     }
     if (table.booking?.cancel?.flag !== undefined) filled.add(table.booking.cancel.flag);
@@ -3568,6 +3586,8 @@ export function appReferenceIssues(
       index,
       appKey: m.key,
       memberTables: new Set(((m as { memberships?: readonly { members: string }[] }).memberships ?? []).map((one) => one.members)),
+      memberPlans: new Map(((m as { memberships?: readonly { members: string; plans: { table: string } }[] }).memberships ?? []).map((one) => [one.members, one.plans.table])),
+      uniqueSets: (table) => [...(tables.get(table)?.unique ?? []), ...(tables.get(table)?.columns ?? []).filter((column) => column.unique === true).map((column) => [column.ref])],
       decided: (table) => decided.get(table) ?? new Set(),
       filled: filledOf,
       answersAvailability: (table) => tables.get(table)?.capacity !== undefined || tables.get(table)?.booking !== undefined,
@@ -3903,7 +3923,7 @@ function slotPartyIssues(m: { requiredSchema: { tables: readonly RequiredTableSh
 }
 
 /** The rules through which Adminium decides a column: nobody else writes it. */
-const DECIDING_RULES = ['copy', 'sequence', 'code', 'rollup', 'stamp', 'formula', 'format', 'default', 'lookup', 'band'] as const;
+const DECIDING_RULES = ['copy', 'sequence', 'code', 'rollup', 'stamp', 'formula', 'format', 'default', 'lookup', 'band', 'linkBy'] as const;
 const decidedByRules = (rules: ColumnRules | undefined) => DECIDING_RULES.some((name) => rules?.[name] !== undefined);
 
 /**
@@ -4120,6 +4140,53 @@ function bandIssues(
 }
 
 /**
+ * A link filled by matching columns: a nullable foreign key to `table`; each
+ * pair a column of `table` and one of this row holding the same kind of
+ * value, never the link itself; the `on` columns exactly a unique key of
+ * `table` (its own `unique`, or one column marked unique), so the match is one
+ * row or none; and no copy reads through it (the copies run before it picks).
+ */
+function linkByIssues(
+  table: RequiredTableShape,
+  column: RequiredTableShape['columns'][number],
+  linkBy: NonNullable<ColumnRules['linkBy']>,
+  path: (string | number)[],
+  tables: ReadonlyMap<string, RequiredTableShape>,
+): { path: (string | number)[]; message: string }[] {
+  const out: { path: (string | number)[]; message: string }[] = [];
+  if (column.type !== 'fk' || column.nullable !== true || column.references !== linkBy.table) {
+    out.push({ path: [...path, 'table'], message: `a match fills this table's link to "${linkBy.table}": the column is a nullable foreign key to it` });
+  }
+  const found = tables.get(linkBy.table);
+  if (found === undefined) {
+    out.push({ path: [...path, 'table'], message: `"${linkBy.table}" is not a table of this app` });
+    return out;
+  }
+  const seen = new Set<string>();
+  linkBy.on.forEach((pair, k) => {
+    const at = [...path, 'on', k];
+    const theirs = found.columns.find((c) => c.ref === pair.column);
+    const ours = table.columns.find((c) => c.ref === pair.equals);
+    if (theirs === undefined) out.push({ path: [...at, 'column'], message: `"${linkBy.table}" has no column "${pair.column}"` });
+    if (ours === undefined) out.push({ path: [...at, 'equals'], message: `"${table.ref}" has no column "${pair.equals}"` });
+    else if (ours.ref === column.ref) out.push({ path: [...at, 'equals'], message: 'a link is matched by other columns than itself' });
+    if (theirs !== undefined && ours !== undefined && (theirs.type !== ours.type || (theirs.type === 'fk' && theirs.references !== ours.references))) {
+      out.push({ path: at, message: `"${table.ref}.${ours.ref}" and "${linkBy.table}.${theirs.ref}" hold different things` });
+    }
+    if (seen.has(pair.column)) out.push({ path: [...at, 'column'], message: `"${pair.column}" is matched twice` });
+    seen.add(pair.column);
+  });
+  const keys = [...(found.unique ?? []).map((set) => [...set]), ...found.columns.filter((c) => c.unique === true).map((c) => [c.ref])];
+  const on = [...seen].sort();
+  if (!keys.some((set) => set.length === on.length && [...set].sort().every((ref, i) => ref === on[i]))) {
+    out.push({ path: [...path, 'on'], message: `${on.map((ref) => `"${ref}"`).join(' and ')} are not a unique key of "${linkBy.table}", so more than one row could match` });
+  }
+  const readThrough = table.columns.some((other) => (other.rules as ColumnRules | undefined)?.copy?.via === column.ref);
+  if (readThrough) out.push({ path, message: `a copy reads through "${table.ref}.${column.ref}", which is matched after the copies: copy from "${linkBy.table}" another way` });
+  return out;
+}
+
+/**
  * Whether a band's number reads its own link: followed through the row's
  * formulas, the totals it adds up from child rows, the copies it takes
  * through a link and other bands, at most a few tables deep.
@@ -4254,6 +4321,8 @@ export interface RequiredTableShape {
   fromTemplate?: FromTemplate | undefined;
   expiryNotice?: ExpiryNotice | undefined;
   module?: string | undefined;
+  /** Sets of columns unique together. */
+  unique?: readonly (readonly string[])[] | undefined;
 }
 
 /**
