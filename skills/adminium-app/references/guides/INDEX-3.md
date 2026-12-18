@@ -38,7 +38,7 @@
 | `references/guides/course-gates--more-public-entries.md` | More public entries | 382 |
 | `references/guides/course-gates--which-adminium-each-word-needs.md` | Which Adminium each word needs | 719 |
 | `references/guides/quizzes--overview.md` | Quizzes, their goes and their grading | 632 |
-| `references/guides/quizzes--where-a-quiz-lives.md` | Where a quiz lives | 1132 |
+| `references/guides/quizzes--where-a-quiz-lives.md` | Where a quiz lives | 1313 |
 | `references/guides/quizzes--the-app-the-attempts-table.md` | The app: the attempts table | 3857 |
 | `references/guides/quizzes--the-quiz-door.md` | The quiz door | 2834 |
 | `references/guides/quizzes--the-answer-key.md` | The answer key | 1366 |

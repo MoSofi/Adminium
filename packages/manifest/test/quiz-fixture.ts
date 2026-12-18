@@ -26,11 +26,20 @@ export const SCHOOL = 'school';
 const GRADES = { table: 'course_staff', column: 'grades', in: [true] };
 export const QUIZ_FLOOR_FIXTURE = '0.4.0-rc.16';
 
-/** The forms add-on, with quizzes: its answers keep a quiz's score where it has the columns (CR-FORMS-2). */
+/**
+ * The forms add-on, with quizzes: its answers keep how a quiz's go went where it has the columns (CR-FORMS-2): the
+ * score, what it was out of, the go's number, its pass and whether an essay waits.
+ */
 export function quizFormsAddOn(): Record<string, unknown> {
   const addOn = formsAddOn() as { requiredSchema: { tables: { ref: string; columns: unknown[] }[] } };
   const answers = addOn.requiredSchema.tables.find((table) => table.ref === 'answers')!;
-  answers.columns.push({ ref: 'score', type: 'decimal', scale: 2, nullable: true }, { ref: 'score_of', type: 'decimal', scale: 2, nullable: true });
+  answers.columns.push(
+    { ref: 'score', type: 'decimal', scale: 2, nullable: true },
+    { ref: 'score_of', type: 'decimal', scale: 2, nullable: true },
+    { ref: 'attempt', type: 'int', nullable: true },
+    { ref: 'passed', type: 'bool', nullable: true },
+    { ref: 'essay_waiting', type: 'bool', nullable: true },
+  );
   return addOn as unknown as Record<string, unknown>;
 }
 
