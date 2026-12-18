@@ -599,6 +599,20 @@ export interface TableMembershipRule {
 export type TableFormsPartRule = { part: 'forms' } | { part: 'answers'; forms: string; link: string };
 
 /**
+ * Who made a row of a forms add-on's forms table (plan 92, LA34): the column
+ * its add-on stamps with the writer on create, and on nothing else (Forms'
+ * `created_by_id`). A quiz no app row links yet is reached by its maker
+ * through their `host` reach, so the column is the server's alone: its stamp
+ * is held strict (`crud/column-rules.ts`). Null for any other table, or a
+ * forms table that names no maker.
+ */
+export function formMakerColumn(table: Pick<EffectiveTable, 'formsPart' | 'columns'>): string | null {
+  if (table.formsPart?.part !== 'forms') return null;
+  const found = table.columns.find((column) => column.stamp !== undefined && column.stamp.set === 'user-id' && column.stamp.on === 'create');
+  return found?.name ?? null;
+}
+
+/**
  * `table.quiz` (plan 92, LA5): this table is an app's attempts table, as its
  * `quiz` word names it. The columns named are made and moved by the quiz door
  * alone (`origin: 'quiz'`); staff move `state` only to `staffMoves`. The

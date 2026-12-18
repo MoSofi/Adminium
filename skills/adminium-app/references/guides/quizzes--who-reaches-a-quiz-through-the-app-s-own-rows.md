@@ -24,3 +24,11 @@ An app's role reaches them with a `host` reach on its grant of the add-on's tabl
 `via`) to the add-on table this one's `via` column links to. The reach is judged on the app's rows:
 a teacher reaches the quizzes of the assignments of their own courses, and the answers to them.
 Nothing else goes beside `host` in that reach.
+
+A quiz just made is linked by no app row yet. Through the same `host` reach, a form that no row
+of `host.table` links is reached by the person who made it (the column Forms stamps with its maker
+on create): the teacher opens the quiz they made, writes its key and links it to their lesson. Give
+the role `create` on the forms table for that. Nobody else reaches it that way, and the maker column
+is the server's alone (a write's value is dropped, a file's line refused). Once a row links the
+quiz, that row alone decides: linked to another teacher's course, it is that course's. Needs
+Adminium 0.4.0-rc.18.

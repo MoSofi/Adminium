@@ -63,9 +63,27 @@ export interface AppFrameProps {
   src?: string | undefined;
   /** The origin `src` is served from: the bridge speaks to it and listens to it only. Defaults to this page's. */
   origin?: string | undefined;
+  /**
+   * The query the dashboard's address was opened with (`?form=K`), for the
+   * app's own staff mount: a screen another page sends the operator back to
+   * reads it there (Forms' "new quiz" hands back its key). Read once, like the
+   * path; ignored when `src` is given.
+   */
+  search?: string | undefined;
 }
 
-export function AppFrame({ appKey, path, persona, title, onNavigate, src, origin }: AppFrameProps) {
+/**
+ * A query and nothing else: it starts with `?`, says something, and loses any
+ * fragment. Put after the app's own staff path, it can only name that screen
+ * on this origin.
+ */
+function frameQuery(search: string | undefined): string {
+  if (search === undefined || !search.startsWith('?')) return '';
+  const query = search.split('#', 1)[0]!;
+  return query.length > 1 ? query : '';
+}
+
+export function AppFrame({ appKey, path, persona, title, onNavigate, src, origin, search }: AppFrameProps) {
   const target = origin ?? window.location.origin;
   const frame = useRef<HTMLIFrameElement>(null);
   const resolved = useTheme();
@@ -177,7 +195,7 @@ export function AppFrame({ appKey, path, persona, title, onNavigate, src, origin
   const { appKey: mountKey, instance } = splitAppKeyParam(appKey);
   const mountPrefix =
     instance === null ? `/apps/${mountKey}/staff` : `/apps/${mountKey}/${instance}/staff`;
-  const initialSrc = useRef(src ?? `${mountPrefix}/${path}`).current;
+  const initialSrc = useRef(src ?? `${mountPrefix}/${path}${frameQuery(search)}`).current;
 
   return (
     <iframe

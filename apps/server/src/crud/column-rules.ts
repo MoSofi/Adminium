@@ -72,6 +72,7 @@ import type {
   EffectiveCapacityRule,
   TablePosting,
 } from '../connections/effective-schema.js';
+import { formMakerColumn } from '../connections/effective-schema.js';
 import type { LinePosting } from './ledger-points.js';
 import { adjustParentsOf, compileAdjust, type AdjustParent, type CompiledAdjust } from './adjust/rule.js';
 import { checkParentsOf, compileCheck, type CheckParent, type CompiledCheck } from './check/rule.js';
@@ -828,6 +829,7 @@ export function tableRulesFor(target: { view: SnapshotView; table: ResolvedTable
   const scales: { column: string; scale: Scale }[] = [];
   const defaultsFrom: ColumnDefaultFrom[] = [];
   const seals: ColumnStamp[] = [];
+  const maker = target.table.table === undefined ? null : formMakerColumn(target.table.table);
   const normalizes: { column: string; how: 'trim' | 'email' | 'code' }[] = [];
   const bounds: DateBound[] = [];
   const linkable: LinkableRule[] = [];
@@ -895,7 +897,9 @@ export function tableRulesFor(target: { view: SnapshotView; table: ResolvedTable
       });
     }
     if (column.stamp !== undefined) {
-      const stamp = { ...column.stamp, column: column.name, logicalType: column.logicalType };
+      // A form's maker reaches it while no app row links it (LA34): never a writer's to say, nor a file's.
+      const held = column.name === maker ? { strict: true as const } : {};
+      const stamp = { ...column.stamp, ...held, column: column.name, logicalType: column.logicalType };
       // A fingerprint is sealed last, over the row as the whole write leaves it.
       if (typeof stamp.set === 'object' && 'hashOf' in stamp.set) seals.push(stamp);
       else stamps.push(stamp);

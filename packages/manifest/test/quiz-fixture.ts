@@ -28,7 +28,8 @@ export const QUIZ_FLOOR_FIXTURE = '0.4.0-rc.16';
 
 /**
  * The forms add-on, with quizzes: its answers keep how a quiz's go went where it has the columns (CR-FORMS-2): the
- * score, what it was out of, the go's number, its pass and whether an essay waits.
+ * score, what it was out of, the go's number, its pass and whether an essay waits. A form says who made it, as
+ * Forms' own `created_by_id` does (LA34: a quiz no assignment links yet is its maker's).
  */
 export function quizFormsAddOn(): Record<string, unknown> {
   const addOn = formsAddOn() as { requiredSchema: { tables: { ref: string; columns: unknown[] }[] } };
@@ -40,6 +41,8 @@ export function quizFormsAddOn(): Record<string, unknown> {
     { ref: 'passed', type: 'bool', nullable: true },
     { ref: 'essay_waiting', type: 'bool', nullable: true },
   );
+  const forms = addOn.requiredSchema.tables.find((table) => table.ref === 'forms')!;
+  forms.columns.push({ ref: 'created_by_id', type: 'text', maxLength: 36, nullable: true, rules: { stamp: { set: 'user-id', on: 'create' } } });
   return addOn as unknown as Record<string, unknown>;
 }
 
