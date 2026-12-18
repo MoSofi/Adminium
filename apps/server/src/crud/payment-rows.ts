@@ -15,6 +15,12 @@
  *    (`invoices/invoice@N#payments`), whose reference is `payment_ref` and whose
  *    service is `provider` (`payments/payables.ts`, `resolveShape`).
  *
+ * The shape's credit notes part (`invoices/invoice@N#credits`) holds the note
+ * Adminium writes for each online refund, found again by its `refund_ref`
+ * (`payments/credit-notes.ts`). A person's note may stand beside it, but never
+ * carries that reference: a note written first under it would be taken for
+ * the refund's own, with its writer's amount and reason.
+ *
  * Read from the meta store on each write, so a profile saved a moment ago
  * guards its table at once.
  */
@@ -49,6 +55,7 @@ function refundRule(rows: RefundRowsMapping, ownerApp: string | null): Pick<Paym
 const SHAPE_RULE: PaymentRowRule = { reference: 'payment_ref', engineOnly: ['payment_ref', 'provider'] };
 
 const SHAPE_PAYMENTS = /^invoices\/invoice@\d+#payments$/;
+const SHAPE_CREDITS = /^invoices\/invoice@\d+#credits$/;
 
 export function paymentRowsOf(meta: MetaDb): (target: Pick<WriteTarget, 'connectionId' | 'view' | 'table'>) => Promise<PaymentRowRule | null> {
   return async (target) => {
@@ -79,6 +86,7 @@ export function paymentRowsOf(meta: MetaDb): (target: Pick<WriteTarget, 'connect
     if (records.some((record) => SHAPE_PAYMENTS.test(record.builtOn ?? '')) && has('payment_ref')) {
       return { reference: SHAPE_RULE.reference, engineOnly: SHAPE_RULE.engineOnly.filter(has) };
     }
+    if (records.some((record) => SHAPE_CREDITS.test(record.builtOn ?? '')) && has('refund_ref')) return { reference: null, engineOnly: ['refund_ref'] };
     return null;
   };
 }

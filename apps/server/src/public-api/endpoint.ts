@@ -1448,6 +1448,8 @@ function mediaIssues(def: PublicEndpointDefinition, table: ResolvedTable): Scope
   const out: ScopeIssue[] = [];
   const visible = visibleColumns(table);
   const written = new Set([...(def.writable ?? []), ...Object.keys(def.defaults ?? {})]);
+  // A link the server hands out plays without the code a row is unlocked by, and on after the code changes: as an app's entry, never both.
+  if (def.unlock_by !== undefined && (def.media ?? []).length > 0) out.push({ code: 'ENDPOINT_MEDIA_UNLOCK', message: 'rows a code unlocks play no media: a link would play without the code', column: def.media![0]! });
   for (const column of def.media ?? []) {
     if (!visible.has(column)) {
       out.push({ code: 'ENDPOINT_MEDIA_UNKNOWN_COLUMN', message: `"${column}" is not a column of ${def.source}`, column });

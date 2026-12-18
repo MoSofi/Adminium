@@ -41,10 +41,10 @@
 | `references/guides/quizzes--overview.md` | Quizzes, their goes and their grading | 632 |
 | `references/guides/quizzes--where-a-quiz-lives.md` | Where a quiz lives | 1313 |
 | `references/guides/quizzes--the-app-the-attempts-table.md` | The app: the attempts table | 3857 |
-| `references/guides/quizzes--the-quiz-door.md` | The quiz door | 2834 |
+| `references/guides/quizzes--the-quiz-door.md` | The quiz door | 3042 |
 | `references/guides/quizzes--the-answer-key.md` | The answer key | 1366 |
 | `references/guides/quizzes--who-reaches-a-quiz-through-the-app-s-own-rows.md` | Who reaches a quiz: through the app's own rows | 2162 |
-| `references/guides/quizzes--grading-a-listing-that-says-who-grades.md` | Grading: a listing that says who grades | 2372 |
+| `references/guides/quizzes--grading-a-listing-that-says-who-grades.md` | Grading: a listing that says who grades | 2731 |
 | `references/guides/quizzes--sample-quizzes.md` | Sample quizzes | 1241 |
 | `references/guides/quizzes--which-adminium-each-word-needs.md` | Which Adminium each word needs | 366 |
 | `references/guides/quantity-prices--overview.md` | Prices by quantity, sheets and weight | 980 |

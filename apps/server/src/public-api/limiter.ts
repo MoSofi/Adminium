@@ -524,8 +524,8 @@ export function classroomFloodMax(base: number, seats: number | null): number {
   return seats === null ? base : Math.max(base, seats * CLASSROOM_SEAT_BUDGET);
 }
 
-/** The rungs a classroom never widens: a claim is a guess at a person, however many students sit behind the address. */
-const ONE_ADDRESS_ALWAYS: ReadonlySet<PublicLimit> = new Set(['public-claim', 'public-staff-claim']);
+/** The rungs a classroom never widens: a claim is a guess at a person, and a shared row's code a guess at that code, however many students sit behind the address. */
+const ONE_ADDRESS_ALWAYS: ReadonlySet<PublicLimit> = new Set(['public-claim', 'public-staff-claim', 'public-token']);
 
 /** The seats a count is multiplied by: a classroom's, on a count kept by the key and the address alone; else null. */
 function classroomSeatsOf(limit: PublicLimit, identity: RateIdentity): number | null {

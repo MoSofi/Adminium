@@ -347,6 +347,22 @@ function grantsOf(role: RoleShape, roles: readonly RoleShape[]): Set<string> {
   return new Set([...(from?.permissions ?? []), ...(role.permissions ?? [])]);
 }
 
+/**
+ * Whether a role may itself write a listing's column to a value that counts
+ * (`listedWhile`): by a change of a row of the listing table, or a new row.
+ * A limit that keeps the column out, or its values off every counted value,
+ * says no. `counted` null: any value counts (an "is empty" test).
+ */
+function writesListingColumn(role: RoleShape, roles: readonly RoleShape[], grants: ReadonlySet<string>, table: string, column: string, counted: readonly unknown[] | null): boolean {
+  const limit = role.limits?.[table] ?? (role.cloneFrom === undefined ? undefined : roles.find((other) => other.key === role.cloneFrom)?.limits?.[table]);
+  const reaches = (columns: readonly string[] | undefined, values: Readonly<Record<string, readonly unknown[]>> | undefined): boolean => {
+    if (columns !== undefined && !columns.includes(column)) return false;
+    const allowed = values?.[column];
+    return allowed === undefined || counted === null || counted.some((value) => allowed.includes(value));
+  };
+  return (grants.has(`table:@${table}:update`) && reaches(limit?.writable, limit?.writableValues)) || (grants.has(`table:@${table}:create`) && reaches(limit?.creatable, limit?.creatableValues));
+}
+
 /** Every `limits` problem across the app's roles. */
 export function roleLimitIssues<C extends ColumnShape>(roles: readonly RoleShape[], index: TableIndex<C>, rowTables?: RowTables): ReferenceIssue[] {
   const out: ReferenceIssue[] = [];
@@ -483,6 +499,10 @@ export function roleLimitIssues<C extends ColumnShape>(roles: readonly RoleShape
                 else if ('in' in one) {
                   for (const value of one.in) if (!valueFits(found, value)) out.push({ path: [...at, 'in'], message: `${JSON.stringify(value)} is not a value of "${one.table}.${one.column}"` });
                 } else if (one.isNull && found.nullable !== true) out.push({ path: [...at, 'isNull'], message: `"${one.table}.${one.column}" is never empty` });
+                // A reach the role could widen by its own write is no limit: a teacher who may tick their own listing's "grades" grades every course they list on.
+                if (found !== undefined && writesListingColumn(role, roles, grants, one.table, one.column, 'in' in one ? one.in : null)) {
+                  out.push({ path: [...at, 'column'], message: `the role may write "${one.table}.${one.column}" itself, so it would widen its own reach: keep the column out of its "writable" and "creatable" on "${one.table}", or its values off the ones counted` });
+                }
               }
             });
           }

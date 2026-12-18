@@ -179,7 +179,7 @@ import {
   type SignInLinkDeps,
   type SignInLinkJob,
 } from '../../public-api/sign-in-link.js';
-import { opensWithoutSession, parentOf, readerFor, referencesAllowed, visibilityOf, visibleCondition, type Visibility } from '../../public-api/visible-with.js';
+import { gatedOnTheWay, opensWithoutSession, parentOf, readerFor, referencesAllowed, visibilityOf, visibleCondition, type Visibility } from '../../public-api/visible-with.js';
 import {
   CLAIM_SESSION_TTL_MS,
   KIOSK_SESSION_TTL_MS,
@@ -783,6 +783,21 @@ function treeEntry(resource: CompiledResource): boolean {
     (resource.agrees?.length ?? 0) > 0 ||
     resource.pay === true
   );
+}
+
+/**
+ * The session columns a typed code guards on a table: an entry of the scope
+ * takes a mark there only with the open code of the session it names. Any
+ * other write that names one of them (a change, a batch, a tree's row, a
+ * create through another entry) would mark a person present without a code.
+ * An install made before the app's check refused those paths may still have
+ * them; this keeps them shut.
+ */
+function codedSessionNamed(scope: CompiledScope, table: string, values: Readonly<Record<string, unknown>>): boolean {
+  for (const resource of scope.byRef.values()) {
+    if (resource.table === table && resource.sessionCode !== undefined && Object.prototype.hasOwnProperty.call(values, resource.sessionCode.link)) return true;
+  }
+  return false;
 }
 
 /**
@@ -3568,7 +3583,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
             const at = [...prefix, name, index];
             const where = { child: name, index, path: at };
             const own = childValues(child, row.values, dialect, childTable.columns);
-            if (own === null) return where;
+            if (own === null || codedSessionNamed(ok.key.scope, child.table, own)) return where;
             sent.set(place(at), new Set(Object.keys(row.values)));
             if (dry) {
               const shown = quotePlaceholders(view, childTable, child.writable, child.requires ?? [], own, child.writableValues);
@@ -4093,6 +4108,10 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         // A retry of a create that went through replays even once creates are switched off: the tree path says which.
         const found = await resolveResource(request, reply, ok, request.params.ref, 'create', { deferSwitch: true, guardian: true });
         if (found === null) return reply;
+        // The session's code is checked on the plain create alone: any other create naming a coded session is refused.
+        if ((found.resource.sessionCode === undefined || treeEntry(found.resource)) && codedSessionNamed(ok.key.scope, found.resource.table, request.body.values)) {
+          return fail(reply, 400, 'PUBLIC_WRITE_REFUSED', 'That column is not writable here.');
+        }
         // An entry with child rows, a dry run, a price check, a retry key or a person found by address: the one tree path, rows below or none.
         if (treeEntry(found.resource)) return treeWrite(request, reply, ok, found, 'save', request.body);
         if (found.switchedOff) return fail(reply, 403, 'PUBLIC_SWITCHED_OFF', 'This is not open online right now.');
@@ -4137,6 +4156,14 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
           const purchase = seatPlace === null ? undefined : values[seatPlace.via.local];
           const email = seatPlace === null ? undefined : values[seatPlace.spec.email];
           if (seatPlace === null || purchase === undefined || purchase === null || typeof email !== 'string' || !plausibleAddress(email)) return fail(reply, 400, 'PUBLIC_WRITE_REFUSED', 'That write was refused.');
+          /*
+           * The purchase is the buyer's before anything is said of it: why a
+           * seat is refused (taken, full, closed) describes the purchase, and
+           * told to anyone it says who holds a seat in another company's. The
+           * write checks the reference again, inside its own transaction.
+           */
+          const theirs = await referencesAllowed({ db: found.db as never, dialect: found.dialect, view: found.view, scope: ok.key.scope, session: ok.session, resource: found.resource, table: found.table, values, supplied: new Set(Object.keys(request.body.values)) });
+          if (!theirs) return fail(reply, 400, 'PUBLIC_WRITE_REFUSED', 'That write was refused.');
           const refusal = await inviteRefusal({ db: found.db as never, view: found.view, dialect: found.dialect }, seatPlace, purchase, email, Date.now());
           if (refusal !== null) return fail(reply, 409, 'PUBLIC_SEATS_REFUSED', SEAT_REFUSALS[refusal], { reason: refusal });
           // Adminium's own moment: when the invite went.
@@ -4373,7 +4400,8 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
           'update',
           found.dialect,
         );
-        if (values === null) {
+        // A mark moved to another session would be at a session whose code nobody typed.
+        if (values === null || codedSessionNamed(ok.key.scope, found.resource.table, values)) {
           return fail(reply, 400, 'PUBLIC_WRITE_REFUSED', 'That column is not writable here.');
         }
         // A gated change never moves a row out from under what holds it: the columns the gate reads stay as they are.
@@ -5058,6 +5086,9 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         const { resource, table } = found;
         // A code a guest types is tried one write at a time, where each miss is counted.
         if (rows.some((row) => typesCode(table, row as Row, found.view).length > 0)) return fail(reply, 400, 'PUBLIC_WRITE_REFUSED', 'A code is applied one write at a time.');
+        // A session's code is typed into one create at a time: no batch row names a coded session.
+        const codedRow = rows.findIndex((row) => codedSessionNamed(ok.key.scope, resource.table, row as Row));
+        if (codedRow !== -1) return fail(reply, 400, 'PUBLIC_WRITE_REFUSED', 'That column is not writable here.', { index: codedRow });
 
         const refuseRow = (index: number, message: string, named: { column: string; reason: string } | null = null) =>
           fail(reply, 400, 'PUBLIC_WRITE_REFUSED', message, { index, ...(named ?? {}) });
@@ -6935,6 +6966,17 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         hostRow: async (request, reply, ok, ref, id) => {
           const found = await resolveResource(request, reply, ok, ref, 'read');
           if (found === null) return null;
+          /*
+           * A quiz is reached through the host table's gate. When the table is
+           * read both through a gate (the enrolled learners) and openly (a
+           * catalogue), the open entry shows the row but opens no quiz:
+           * otherwise anyone starts, reads and hands in any course's quiz.
+           */
+          const scope = ok.key.scope;
+          if (!gatedOnTheWay(scope, found.resource) && [...scope.byRef.values()].some((other) => other.table === found.resource.table && other.actions.has('read') && gatedOnTheWay(scope, other))) {
+            fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such record.');
+            return null;
+          }
           let pk: Row;
           try {
             pk = parseRecordId(found.table, id);

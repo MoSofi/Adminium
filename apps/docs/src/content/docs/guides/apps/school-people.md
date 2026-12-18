@@ -49,6 +49,10 @@ Paying, being named on a form, a file brought in or a staff edit never makes a l
 - **The office's proof is written by hand on the staff side**: the dashboard, a bulk edit, an
   undo or a state action. A rule or a file cannot write it.
 - **A move to the active state is refused by every writer** until both proofs are there.
+- **A link joins the pair that proved it.** Once it carries a proof or is active, no writer moves
+  its guardian or its student to another person (`403`, `reason: GUARDIAN_LINK_PROOF`): end it and
+  invite the new pair. A change that also empties every proof and leaves the active state is a
+  new invite, and goes through.
 - **No public entry writes the link table.** The install refuses one.
 
 An app's own sample rows bring their links as they are.
@@ -148,7 +152,10 @@ through the buyer's purchase:
 
   Otherwise it is refused `409 PUBLIC_SEATS_REFUSED` with `params.reason` `closed`, `full`,
   `invites` or `taken`. Adminium stamps `invited`. Two invites that race past the count are taken
-  back after they are made.
+  back after they are made. An invite into a purchase that is not the buyer's is refused
+  `400 PUBLIC_WRITE_REFUSED` first, so nothing is told of another company's seats.
+- **The entry takes `GET` and `POST` alone.** The install refuses any other method: a change
+  would move a holder into a full or closed purchase.
 - **The buyer sees each holder's status only**: the address and the three moments. The install
   refuses any other column in `select`.
 - **The holder takes the seat** with `POST /api/v1/public/seats/<ref>/<id>/take`, signed in with
@@ -181,6 +188,10 @@ The attendance entry takes the code:
   `410 PUBLIC_CODE_EXPIRED`.
 - Every wrong code is a guess, held to the visitor's guess limits (`429` once spent).
 - No public entry shows, filters, searches or orders by the code. The install refuses one.
+- The code is checked on the entry's plain create, one row at a time. So the entry takes `GET`,
+  `POST` and `DELETE` alone, with no `clientKey`, `dryRun`, `expect`, `agrees`, `identity`,
+  `children`, `shareLink` or `pay`, and no other public entry writes its session column. The
+  install refuses each; the server refuses any change, batch or row of a tree that names it.
 - A state action `set: { "code_opened_at": { "now": true } }` is the teacher's "Show the code"
   button.
 
@@ -262,6 +273,10 @@ A producer of a create or a change may write one message to each person the link
 
   - A cell that names no row refuses its line, with what it named.
   - A `by` column two rows could share refuses the import.
+  - Naming a row by another column is a look in the linked table, so it is for an importer who
+    reads that table, reads the column unmasked, and reaches every row of it. Anyone else is
+    refused the import (`403`): a line's "no such row" would tell them whether an address is a
+    customer's.
   - An enrolment brought in this way is still held to the enrol right
     (`holds:@:enrol`).
 

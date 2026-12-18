@@ -95,7 +95,9 @@ score, the copy's hash and the kept answers: the quiz door shows them by the rev
 
 A student reaches a quiz through the host row's public entry, signed in on the app's people table
 with a verified session (a code typed, a sign-in link or an account). The host's entry decides who
-may read the row at all; the go is the student's own.
+may read the row at all; the go is the student's own. When the host table is read through a gated
+entry (`holds`, a claim, `visibleWith`) and also through an open one (a catalogue), the quiz opens
+through the gated entry alone: through the open one it is `404`.
 
 | Route | Does |
 |---|---|
@@ -209,6 +211,11 @@ it hangs off) and what its row must hold to count: `in` some values, or `isNull`
 four listings. A row the reach leaves out is not there to the person for that action (`404`); a new
 mark under a course they do not grade is refused (`403`, reason `parent-not-theirs`). The listing's
 own `while` holds as well, and the role editor says it in words.
+
+The install refuses a role that may write the column its own `listedWhile` reads, on the listing
+table, by a change or a new row: a teacher who keeps their own listing would tick its `grades` and
+grade the course. Leave the column out of the role's `writable` and `creatable` there, or keep its
+`writableValues` and `creatableValues` off the counted values.
 
 A person who may change a go grades the questions the key leaves to a person:
 

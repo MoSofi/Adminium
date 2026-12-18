@@ -125,6 +125,24 @@ export function visibilityOf(input: {
   return { reachable: true, steps };
 }
 
+/**
+ * Whether an entry asks something of its reader on the way to a row: itself,
+ * or any parent it is read under. A parent this scope no longer holds counts
+ * as asking, since nobody reaches a row through it.
+ */
+export function gatedOnTheWay(scope: CompiledScope, resource: CompiledResource): boolean {
+  let at = resource;
+  for (let step = 0; step <= VISIBLE_WITH_MAX_STEPS; step += 1) {
+    if (!readByAnyone(at)) return true;
+    const link = parentOf(at);
+    if (link === null) return false;
+    const parent = scope.byRef.get(link.ref);
+    if (parent === undefined) return true;
+    at = parent;
+  }
+  return true;
+}
+
 /** Whether a child's chain of parents ends on a list anyone reads (LA24), so it is read with no session. */
 export function opensWithoutSession(scope: CompiledScope, resource: CompiledResource): boolean {
   let at = resource;

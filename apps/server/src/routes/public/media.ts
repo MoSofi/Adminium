@@ -47,6 +47,7 @@ import { mediaTokenEnd, readMediaToken, signMediaToken, MEDIA_TOKEN_MAX_LENGTH }
 import { privateFileHeaders } from '../../public-api/private-file.js';
 import type { ResolvedKey } from '../../public-api/resolve.js';
 import type { CompiledResource } from '../../public-api/scope.js';
+import { readByAnyone } from '../../public-api/visible-with.js';
 import { publicErrorReply, type PublicErrorCode } from './schema.js';
 
 /** How long a presigned address to a store lasts: minutes, and handed out again on every request. */
@@ -154,11 +155,13 @@ export const mediaPositionsReply = z.object({
   data: z.object({ positions: z.array(z.object({ ref: z.string(), rowId: z.string(), column: z.string(), seconds: z.number(), durationSeconds: z.number().nullable(), updatedAt: z.number() })) }),
 });
 
-/** Whether an entry is reached only by signing in: its media links are a session's, never anyone's. */
-export function gatedEntry(resource: Pick<CompiledResource, 'claim' | 'visibleWith' | 'holds' | 'sessionOnly'>): boolean {
-  // Each is null or absent where the entry has none (`claim` is always there, null for an open entry).
-  const has = (value: unknown): boolean => value !== undefined && value !== null;
-  return has(resource.claim) || has(resource.visibleWith) || has(resource.holds) || resource.sessionOnly === true;
+/**
+ * Whether an entry asks anything of its reader: its media links are a
+ * session's, never anyone's. A row a code unlocks counts too: an anonymous
+ * link would play without the code, and on after the code changed.
+ */
+export function gatedEntry(resource: Pick<CompiledResource, 'claim' | 'visibleWith' | 'holds' | 'sessionOnly' | 'unlockBy'>): boolean {
+  return !readByAnyone(resource);
 }
 
 /** The person a session's places are kept under: a hash of the row its claim names, never an address. */
