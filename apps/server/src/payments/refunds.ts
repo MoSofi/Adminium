@@ -40,7 +40,9 @@
  * Adminium only: the record's balance is left to the table's own rules. A
  * record's status changes only through its "refunded in full" rule (and
  * back to its "paid" one when a refund fails afterwards). A pay link is never
- * revived: the old one stays retired.
+ * revived: the old one stays retired. An invoice on the invoice shape's third
+ * version never reopens: its `paid` counts what was taken, and each refund
+ * done is written as a credit note beside it (`credit-notes.ts`).
  *
  * Only a live payment writes to the shop's tables: a test or demo refund is
  * kept in Adminium alone, like the payment it refunds. A refund made before
@@ -144,6 +146,7 @@ import type { ProviderLookup } from './providers.js';
 import type { SubscriptionLookup } from './subscription-providers.js';
 import type { TerminalLookup } from './terminals.js';
 import { followDocumentStatus } from './document-status.js';
+import { writeCreditNotes } from './credit-notes.js';
 import { writeMoneyEvents } from './money-events.js';
 import type { RecordDeps } from './record-deps.js';
 import { noteKeyRefused } from './services.js';
@@ -579,6 +582,8 @@ export async function followRecord(deps: FollowDeps, attemptId: string): Promise
   if (outcome === 'gone') for (const row of rows) if (recordBehind(row)) await refunds.setProblem(row.id, 'RECORD_GONE', at);
   // Each refund and dispute as a dated row the app's ledger hears (LA21), once each.
   if (outcome === 'written') await writeMoneyEvents(deps, attempt);
+  // An invoice that stays paid (invoice@3): each refund done as a credit note, once each (CR-INV-1).
+  if (outcome === 'written') await writeCreditNotes(deps, attempt);
   await moneyMoved(deps, attempt);
   return outcome;
 }

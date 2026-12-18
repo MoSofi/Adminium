@@ -162,6 +162,11 @@ export type RecordInto =
       fee?: string | null;
       /** Where each payment's dated money events are written (LA21), when the app keeps them. */
       events?: MoneyEventsMapping | null;
+      /**
+       * An invoice on the invoice shape's third version (CR-INV-1): where a refund's credit note is written, and the
+       * invoice's columns that say what is still creditable. Null or absent elsewhere.
+       */
+      credits?: { tableName: string; link: string; payment: string; ref: string; amount: string; reason: string; paid: string; credited: string } | null;
       /** Columns the shape adds (currency, provider, recorded by). */
       shapeColumns: boolean;
       /** A profile's own columns for the moment paid, the service, a terminal's approval code, the last four and the currency; null when it keeps none. */
@@ -213,7 +218,7 @@ export interface PayableSources {
   table(connectionId: string, tableName: string): Promise<{ table: ResolvedTable; target: WriteTarget } | null>;
   readRow(connectionId: string, tableName: string, rowKey: string): Promise<Row | null>;
   /** The invoice shape a table is built on, and its payments part, or null. */
-  shapeOf(connectionId: string, tableName: string): Promise<{ version: number; paymentsTable: string | null } | null>;
+  shapeOf(connectionId: string, tableName: string): Promise<{ version: number; paymentsTable: string | null; creditsTable?: string | null } | null>;
   connectionCurrency(connectionId: string): Promise<string | null>;
   /** A column of a one-row settings table (its id), read from its first row by key (`crud/settings-row.ts`); null when it holds none. */
   setting?(connectionId: string, tableName: string, column: string): Promise<unknown>;
@@ -340,8 +345,12 @@ async function resolveShape(sources: PayableSources, ref: PayableRef, connection
     method: { column: 'method', values: SHAPE_METHODS },
     note: 'method_note',
     reference: 'payment_ref',
-    // `@2` keeps each payment's refunds; its `paid` sums what is left of each.
+    // `@2` keeps each payment's refunds; its `paid` sums what is left of each. `@3`'s sums what was taken, and a refund is a credit note.
     refunded: shape.version >= 2 ? 'refunded_amount' : null,
+    credits:
+      shape.version >= 3 && shape.creditsTable !== null && shape.creditsTable !== undefined
+        ? { tableName: shape.creditsTable, link: 'document_id', payment: 'payment_id', ref: 'refund_ref', amount: 'amount', reason: 'reason', paid: 'paid', credited: 'credited' }
+        : null,
     shapeColumns: true,
   };
   if (total === null || due === null) {
@@ -579,9 +588,11 @@ export function createPayableSources(deps: PayableSourceDeps): PayableSources {
       const version = Number(/@(\d+)#/.exec(document.builtOn!)![1]);
       const siblings = await appTablesRepo(deps.meta).forInstall(connectionId, document.appKey);
       const payments = siblings.find((record) => record.builtOn === `invoices/invoice@${version}#payments`);
-      if (payments === undefined) return { version, paymentsTable: null };
+      const credits = siblings.find((record) => record.builtOn === `invoices/invoice@${version}#credits`);
+      const creditsTable = credits === undefined || view === null ? null : tableIdOrNull(view.model, realTableOf(credits));
+      if (payments === undefined) return { version, paymentsTable: null, creditsTable };
       const id = view === null ? null : tableIdOrNull(view.model, realTableOf(payments));
-      return { version, paymentsTable: id };
+      return { version, paymentsTable: id, creditsTable };
     },
     async connectionCurrency(connectionId) {
       return (await connectionTenantConfig(deps.meta, connectionId))?.currency ?? null;
