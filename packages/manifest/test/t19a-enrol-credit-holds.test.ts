@@ -36,7 +36,7 @@ function sources(row: 'id' | 'course_id', notCredit: boolean): Doc[] {
 
 function manifest(notCredit: boolean): Doc {
   const doc = school({ lessons: { holds: { rows: sources('course_id', notCredit) } } });
-  doc['compatibility'] = { minAdminiumVersion: '0.4.0-rc.18' };
+  doc['compatibility'] = { minAdminiumVersion: '0.4.0-rc.19' };
   const tables = (doc['requiredSchema'] as { tables: Doc[] }).tables;
   const table = (ref: string) => tables.find((one) => one['ref'] === ref)!;
   const columns = (ref: string) => table(ref)['columns'] as Doc[];

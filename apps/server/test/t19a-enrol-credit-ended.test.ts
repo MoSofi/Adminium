@@ -21,7 +21,7 @@ import { installInvoicing, LEGS, type InvoicingHarness } from './invoicing-insta
 import { guest, mailReady } from './person-fixture.js';
 import { servePublic, type Served } from './public-lane.helpers.js';
 
-vi.mock('../src/version.js', () => ({ APP_VERSION: '0.4.0-rc.18' }));
+vi.mock('../src/version.js', () => ({ APP_VERSION: '0.4.0-rc.19' }));
 // The memberships word installs here as it will once the release runs it.
 vi.mock('../src/crud/unbuilt-rules.js', async (original) => ({ ...(await original<typeof import('../src/crud/unbuilt-rules.js')>()), refuseUnbuiltManifest: () => undefined }));
 
@@ -51,7 +51,7 @@ const heldCourses = {
 /** `learning-next.test.ts`'s school, without the posts it does not need here. */
 function manifest(): Doc {
   const doc = school({ lessons: { holds: { rows: heldCourses.rows.map((source) => ({ ...source, match: { column: 'course_id', row: 'course_id' } })) } } });
-  doc['compatibility'] = { minAdminiumVersion: '0.4.0-rc.18' };
+  doc['compatibility'] = { minAdminiumVersion: '0.4.0-rc.19' };
   const tables = (doc['requiredSchema'] as { tables: Doc[] }).tables;
   const table = (ref: string) => tables.find((one) => one['ref'] === ref)!;
   const columns = (ref: string) => table(ref)['columns'] as Doc[];
