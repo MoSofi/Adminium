@@ -32,7 +32,7 @@ export const guardiansWireSchema = z
     table: ref,
     guardian: column,
     student: column,
-    state: z.object({ column, active: z.string().min(1).max(64), ended: z.string().min(1).max(64) }).strict(),
+    state: z.object({ column, active: z.string().min(1).max(64), ended: z.string().min(1).max(64), invited: z.string().min(1).max(64).optional() }).strict(),
     proofs: z.object({ guardian: column, student: column, office: column }).strict(),
     ended: column.optional(),
     expires: column.optional(),
@@ -45,9 +45,21 @@ export type GuardiansSpec = z.infer<typeof guardiansWireSchema>;
 /** The wire's spelling of `guardian` on an entry. */
 export const guardianWireSchema = z.union([
   z.literal(true),
-  z.object({ writes: z.array(z.enum(['POST', 'PATCH'])).min(1).max(2), stamp: column }).strict(),
+  z.object({ writes: z.array(z.enum(['POST', 'PATCH'])).min(1).max(2), stamp: column, only: z.literal(true).optional() }).strict(),
 ]);
 export type GuardianReach = z.infer<typeof guardianWireSchema>;
+
+/**
+ * Whether `action` on an entry is a write the entry keeps for the guardian (`guardian.only`): made only by a guardian
+ * acting for a student, never by the student the row is about (a minor's yes to their own purchase).
+ */
+export function keptForGuardian(reach: GuardianReach | undefined, action: string): boolean {
+  if (reach === undefined || reach === true || reach.only !== true) return false;
+  if (action === 'create') return reach.writes.includes('POST');
+  if (action === 'update' || action === 'replace') return reach.writes.includes('PATCH');
+  // Any other write (a batch) carries rows the guardian alone may write: the entry takes none, so none here either.
+  return action !== 'read';
+}
 
 /** The links that reach: active, not ended, and proved on both sides. */
 export function reachingFilter(spec: GuardiansSpec): RecordFilter {

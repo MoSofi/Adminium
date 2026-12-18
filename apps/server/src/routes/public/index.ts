@@ -143,7 +143,8 @@ import type { NotificationPublisher } from '../../notifications/notify.js';
 import { customerFeedNonces, customerFeedOf, makeCustomerFeedToken } from '../../calendar/customer-feed.js';
 import { feedUrl } from '../../calendar/feed.js';
 import { storedPublicOrigin } from '../../email/door-reach.js';
-import { linkedStudent } from '../../public-api/guardians.js';
+import { keptForGuardian, linkedStudent } from '../../public-api/guardians.js';
+import { measureChange } from '../../public-api/measured.js';
 import { sessionCodeAnswer } from '../../public-api/session-code.js';
 import { inviteRefusal, moveRefusal, openPurchase, overfull, type SeatPlace, type SeatRefusal } from '../../public-api/seats.js';
 import { conditionFilter, currentMemberships, ENROL_REFUSALS, holdsAll, periodOf, rowsOf } from '../../public-api/enrol.js';
@@ -2265,6 +2266,11 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
       const acting = await actingForStudent(request, reply, ok, resource, action, typeof forHeader === 'string' ? forHeader : '', opts.guardian === true);
       if (acting === null) return null;
       ok.session = acting;
+    }
+    // A write the entry keeps for the guardian is nobody else's, the student's own least of all: as a method it lacks.
+    if (keptForGuardian(resource?.guardian, action) && ok.session?.guardian === undefined) {
+      fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such resource.');
+      return null;
     }
     /*
      * ONE answer for: no such ref, a ref this scope has but not for this
@@ -4534,6 +4540,14 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
           for (const [column, value] of Object.entries(pk)) peek = peek.where(found.db.dynamic.ref(column), '=', value as never);
           quotedFrom = ((await inScope(peek).executeTakeFirst()) as Row | undefined) ?? null;
         }
+        // A number the server measures (time on a lesson): kept only as far as its clock since the last counted save allows.
+        const measured = found.resource.measured;
+        if (measured !== undefined && Object.prototype.hasOwnProperty.call(values, measured.column)) {
+          let query = found.db.selectFrom(found.table.id).selectAll();
+          for (const [column, value] of Object.entries(pk)) query = query.where(found.db.dynamic.ref(column), '=', value as never);
+          const stored = ((await inScope(query).executeTakeFirst()) as Row | undefined) ?? null;
+          Object.assign(values, measureChange(measured, values, stored, new Date(), found.table.columns));
+        }
         // The guest's files the change names: held for the row now, its own once the change is made. A quote holds none.
         const held = await holdUploads(reply, context, ok.key.connectionId, [{ table: found.table, uploads: new Set(found.resource.uploads ?? []), values, key: updatedRef.label }], quote === 'dry');
         if (held === null) {
@@ -5022,6 +5036,8 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
 
         const refuseRow = (index: number, message: string, named: { column: string; reason: string } | null = null) =>
           fail(reply, 400, 'PUBLIC_WRITE_REFUSED', message, { index, ...(named ?? {}) });
+        // A number the server measures is counted one save at a time, against its row.
+        if (resource.measured !== undefined) return fail(reply, 400, 'PUBLIC_WRITE_REFUSED', 'Rows here are written one at a time.');
         // A proved resource takes its creates one at a time, each with its proof:
         // one proof must not buy a batch of rows.
         if (resource.humanCheck && hasVisitorReach(ok.key.kind) && !proofExcused(resource, ok.session) && rows.some((raw) => table.primaryKey.every((c) => !Object.prototype.hasOwnProperty.call(raw, c)))) {

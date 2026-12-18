@@ -21,6 +21,8 @@ import { sameValue } from '../crud/write-values.js';
 
 import type { PublicSessionContext } from './claim.js';
 import { readGenerator, resolveDefaults } from './generate.js';
+import { keptForGuardian } from './guardians.js';
+import { measureCreate } from './measured.js';
 import type { CompiledResource } from './scope.js';
 
 /**
@@ -136,10 +138,15 @@ export const prepareValues = (
    * own key goes in the entry's stamp column, last, so nothing a browser sends can name another guardian. An entry
    * that lets no guardian write takes nothing from one.
    */
+  // A write the entry keeps for the guardian: never made by the student the row is about, on any path a row takes.
+  if (session?.guardian === undefined && keptForGuardian(resource.guardian, action)) return null;
   if (session?.guardian !== undefined) {
     const reach = resource.guardian;
     if (reach === undefined || reach === true || !reach.writes.includes(action === 'create' ? 'POST' : 'PATCH')) return null;
     out[reach.stamp] = session.guardian;
   }
+  // A number the server measures: a new row has counted none of it yet, and its clock starts now. A change is measured
+  // against the stored row, by the route that reads it.
+  if (resource.measured !== undefined && action === 'create') return measureCreate(resource.measured, out, new Date(), columns);
   return out;
 };
