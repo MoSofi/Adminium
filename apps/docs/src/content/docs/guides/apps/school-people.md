@@ -48,6 +48,10 @@ Paying, being named on a form, a file brought in or a staff edit never makes a l
 - **The office's proof is written by hand on the staff side**: the dashboard, a bulk edit, an
   undo or a state action. A rule or a file cannot write it.
 - **A move to the active state is refused by every writer** until both proofs are there.
+- **A link joins the pair that proved it.** Once it carries a proof or is active, no writer moves
+  its guardian or its student to another person (`403`, `reason: GUARDIAN_LINK_PROOF`): end it and
+  invite the new pair. A change that also empties every proof and leaves the active state is a
+  new invite, and goes through.
 - **No public entry writes the link table.** The install refuses one.
 
 An app's own sample rows bring their links as they are.

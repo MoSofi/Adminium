@@ -11,7 +11,11 @@
  *     the staff side: the dashboard, a bulk edit, an undo or a state action.
  *     Never a person's file, an automation, a hook or the public door;
  *   - a link is put in its active state only with both proofs there and no
- *     end: by any writer, Adminium's doors included.
+ *     end: by any writer, Adminium's doors included;
+ *   - the guardian and the student a link joins are who its proofs were made
+ *     for: once a link carries a proof or is active, no writer moves either
+ *     side to another person. A move that also empties every proof and leaves
+ *     the active state is a new invite, and may go through.
  *
  * An app's own sample and seed rows carry history and are the app's: not asked.
  * A removal is not asked: it only takes reach away.
@@ -46,6 +50,13 @@ export function checkGuardianLink(spec: Guardians, table: string, context: Write
   if (changes(spec.proofs.office) && !OFFICE_WRITERS.has(context.origin)) refuse('The office confirms a guardian link by hand, after its own check.', table, spec.proofs.office);
   // The row as it will be: what is written over what is stored.
   const after: Row = { ...(stored ?? {}), ...values };
+  if (stored !== null && stored !== undefined) {
+    // A proof belongs to the pair it was made for: kept on another pair, it would hand a student to a guardian nobody proved.
+    const carriesProof = [spec.proofs.guardian, spec.proofs.student, spec.proofs.office].some((column) => filled(after[column])) || after[spec.state.column] === spec.state.active;
+    for (const column of [spec.guardian, spec.student]) {
+      if (changes(column) && carriesProof) refuse('A proved guardian link joins the guardian and the student who proved it: end it and invite the new pair instead.', table, column);
+    }
+  }
   const activating = Object.prototype.hasOwnProperty.call(values, spec.state.column) && after[spec.state.column] === spec.state.active && stored?.[spec.state.column] !== spec.state.active;
   const creatingActive = (stored === null || stored === undefined) && after[spec.state.column] === spec.state.active;
   if (activating || creatingActive) {
