@@ -212,6 +212,11 @@ four listings. A row the reach leaves out is not there to the person for that ac
 mark under a course they do not grade is refused (`403`, reason `parent-not-theirs`). The listing's
 own `while` holds as well, and the role editor says it in words.
 
+The install refuses a role that may write the column its own `listedWhile` reads, on the listing
+table, by a change or a new row: a teacher who keeps their own listing would tick its `grades` and
+grade the course. Leave the column out of the role's `writable` and `creatable` there, or keep its
+`writableValues` and `creatableValues` off the counted values.
+
 A person who may change a go grades the questions the key leaves to a person:
 
 | Route | Does |
