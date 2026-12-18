@@ -176,6 +176,9 @@ export interface RateBucket {
  * - `auth-password-reset` — `/auth/password/reset`: the token CONSUME side.
  *  Not in the table by name, but single-use + 30-min-TTL reset tokens are
  *  only as strong as the guess rate this cap sets.
+ * - `auth-second-factor` — `/auth/2fa/enroll` and `/auth/2fa/disable` (5/min):
+ *  both check the password of a signed-in person, so whoever holds a stolen
+ *  session could otherwise try passwords there at the general `api` rate.
  * - `search` — `GET /search` (60/min, row 5): each request fans out parallel
  *  ILIKE queries over up to 20 tables, the cheapest DoS lever of the
  *  unbucketed routes.
@@ -255,6 +258,8 @@ export const RATE_BUCKETS = {
   'auth-login-ip': { max: 60, timeWindowMs: 60_000, keyBy: 'ip' },
   'auth-password-forgot': { max: 3, timeWindowMs: 3_600_000, keyBy: 'ip' },
   'auth-password-reset': { max: 5, timeWindowMs: 60_000, keyBy: 'ip' },
+  // Setting up or turning off a second factor checks the password: a stolen session must not guess it faster here.
+  'auth-second-factor': { max: 5, timeWindowMs: 60_000, keyBy: 'ip' },
   search: { max: 60, timeWindowMs: 60_000, keyBy: 'principal' },
   'import-preview': { max: 30, timeWindowMs: 60_000, keyBy: 'principal' },
   api: { max: 300, timeWindowMs: 60_000, keyBy: 'principal' },

@@ -58,7 +58,7 @@ import { rateLimitScale } from '../../config/rate-limit-scale.js';
 import { tagRoutes } from '../../security/route-audience.js';
 
 /**
- * Rate-limit bucket markers (5/min login+verify+reset, 3/hour forgot —
+ * Rate-limit bucket markers (5/min login+verify+reset and the second factor, 3/hour forgot —
  * the limits themselves live in `RATE_BUCKETS`, plugins/core.ts).
  */
 export const RATE_LIMIT_BUCKETS = {
@@ -66,6 +66,7 @@ export const RATE_LIMIT_BUCKETS = {
   loginIp: 'auth-login-ip',
   forgot: 'auth-password-forgot',
   reset: 'auth-password-reset',
+  secondFactor: 'auth-second-factor',
 } as const;
 
 declare module 'fastify' {
@@ -261,6 +262,8 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
     '/auth/2fa/enroll',
     {
       preHandler: [app.requireMeta, app.requireAuth],
+      // It checks the password: counted per address, as the other password doors are.
+      config: { rateLimitBucket: RATE_LIMIT_BUCKETS.secondFactor },
       schema: { body: auth2faEnrollBody, response: { 200: auth2faEnrollReply } },
     },
     async (request) => enroll2faHandler(ctx(), request, request.body),
@@ -279,6 +282,7 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
     '/auth/2fa/disable',
     {
       preHandler: [app.requireMeta, app.requireAuth],
+      config: { rateLimitBucket: RATE_LIMIT_BUCKETS.secondFactor },
       schema: { body: auth2faDisableBody, response: { 200: okReply } },
     },
     async (request) => disable2faHandler(ctx(), request, request.body),
