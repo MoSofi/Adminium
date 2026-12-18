@@ -138,6 +138,8 @@ describe.each(LEGS)('seats — %s', (dialect, available) => {
     const raced = await Promise.all(['r1', 'r2', 'r3', 'r4'].map((name) => invite(5, `${name}@example.com`, s.ben)));
     expect(raced.filter((res) => res.statusCode === 201).length).toBeLessThanOrEqual(2);
     expect(await live(5)).toBeLessThanOrEqual(2);
+    // Every racer may have been taken back (each saw the others): the buyer asks again, alone.
+    if ((await live(5)) === 0) expect(reason(await invite(5, 'r5@example.com', s.ben))).toBe('made');
     // Lowering the count hands nothing more out; the holders already there stay.
     await h.rows(`update seats set count = 1 where id = 5`);
     expect(reason(await invite(5, 'r9@example.com', s.ben))).toBe('409 full');

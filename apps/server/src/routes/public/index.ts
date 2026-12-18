@@ -4130,8 +4130,21 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
          * taken back at once (both may be, and the buyer asks again). Read after the commit, where each race shows.
          */
         if (seatPlace !== null && (await overfull({ db: found.db as never, view: found.view, dialect: found.dialect }, seatPlace, inserted[seatPlace.via.local]))) {
-          const key = found.table.primaryKey[0]!;
-          await found.db.deleteFrom(found.table.id).where((eb) => eb(found.db.dynamic.ref(key), '=', inserted[key] as never)).execute();
+          // Taken back through the write service, so hooks, rules and live screens hear the seat go as they heard it come.
+          const pk = Object.fromEntries(found.table.primaryKey.map((column) => [column, inserted[column]]));
+          await writes.delete({
+            target: { connectionId: ok.key.connectionId, view: found.view, table: found.table, db: found.db, dialect: found.dialect, timezone: ok.key.scope.timezone },
+            pk,
+            before: inserted,
+            skipIfNone: true,
+            context: await publicWriteContext(request, ok),
+            mapError: refuseWrite,
+            announce: async () => {
+              await auditWrite(request, ok, 'public.seat.full', {}, { connectionId: ok.key.connectionId, table: found.table.id, pk, label: pkLabel(found.table, pk) });
+              invalidateWidgetData(app, ok.key.connectionId, found.table.id);
+            },
+          });
+          await held.release();
           return fail(reply, 409, 'PUBLIC_SEATS_REFUSED', SEAT_REFUSALS.full, { reason: 'full' });
         }
         // Made: the guest's files are the row's own now.
