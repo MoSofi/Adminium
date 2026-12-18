@@ -21,10 +21,11 @@
  * Switching the app off already suspends its roles (the resolver); this adds
  * the add-on's side of the same question.
  */
-import { offeredRoles } from './app-parts.js';
 import { permissionsRepo, rolesRepo, type InstalledManifest, type MetaDb, type Role } from '@adminium/meta';
 
 import { grantKeyOf } from '../installs/resolve.js';
+import { offeredRoles } from './app-parts.js';
+import { heldRoles } from './held-roles.js';
 import { addOnSettingsRef } from './permissions.js';
 import type { RbacPrincipal } from './principal.js';
 
@@ -48,12 +49,12 @@ export async function addOnSettingsGrantHeld(meta: MetaDb, principal: RbacPrinci
   let held: Role[];
   if (principal.kind === 'api-key') {
     const role = await roles.findById(principal.roleId);
-    held = role === null ? [] : [role];
+    // A role that is not offered (its part of the app is off) gives nothing, this grant included.
+    held = role === null ? [] : await offeredRoles(meta, [role]);
   } else {
-    held = await roles.rolesForUser(principal.id);
+    // Not offered, or waiting on a second factor the person has not set up: it gives nothing, this grant included.
+    held = await heldRoles(meta, principal.id);
   }
-  // A role that is not offered (its part of the app is off) gives nothing, this grant included.
-  held = await offeredRoles(meta, held);
   const permissions = permissionsRepo(meta);
   const key = install.row.manifestKey;
   const named = addOnSettingsRef(grantKeyOf(install.row));

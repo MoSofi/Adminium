@@ -42,7 +42,6 @@ import {
   publicProofsRepo,
   publicSessionsRepo,
   publicDevicesRepo,
-  rolesRepo,
   settingsRepo,
   surfaceMembersRepo,
   rowSurfacesRepo,
@@ -197,7 +196,8 @@ import type { RequestStats } from '../../public-api/stats.js';
 import { fetchByPk, parseRecordId, pkLabel } from '../../crud/records.js';
 import { tableRulesFor, unstorableText } from '../../crud/column-rules.js';
 import { quoteNights } from '../../crud/per-night.js';
-import { loadAppParts, offeredRoles, partsOfOwner, withOpenDoors } from '../../rbac/app-parts.js';
+import { loadAppParts, partsOfOwner, withOpenDoors } from '../../rbac/app-parts.js';
+import { heldRoles } from '../../rbac/held-roles.js';
 import { appOutboxesRepo, connectionTenantConfig, legalTextsRepo, payableProfilesRepo } from '@adminium/meta';
 import { needsStored } from '../../crud/decide.js';
 import { keptRow, type Row } from '../../crud/mask.js';
@@ -1260,8 +1260,8 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         .map(([host]) => host.toLowerCase());
       if (hosts.length > 0 && !hosts.includes(request.hostname.toLowerCase())) return false;
     }
-    // A role whose part of the app is off opens no kiosk: it is not offered, so it is not held for this.
-    const roles = await offeredRoles(meta, await rolesRepo(meta).rolesForUser(user.id));
+    // A role whose part of the app is off, or one waiting on a second factor the person has not set up, opens no kiosk.
+    const roles = await heldRoles(meta, user.id);
     return roles.some((role) => role.slug === binding.roleSlug && role.appKey === binding.appKey);
   };
   /**
