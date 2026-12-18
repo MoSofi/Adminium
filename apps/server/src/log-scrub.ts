@@ -239,14 +239,31 @@ function scrubSessionCodePath(segments: readonly string[]): string | null {
   return null;
 }
 
+const MEDIA_PATH = ['', 'api', 'v1', 'public', 'media'] as const;
+
+/**
+ * A signed media link's path with its token replaced: the token alone plays a person's film for hours, so a log
+ * line must not carry it. Kept readable: where a person stopped (`positions`), and the door that mints a link,
+ * which names the entry, the row and the column (no dot: a token always has one, between payload and signature).
+ * Anything else after `media/` is redacted whole, a token with junk after it included.
+ */
+function scrubMediaPath(segments: readonly string[]): string | null {
+  if (segments.length <= MEDIA_PATH.length) return null;
+  if (!MEDIA_PATH.every((name, index) => segmentName(segments[index] ?? '') === name)) return null;
+  const rest = segments.slice(MEDIA_PATH.length).map(segmentName);
+  if (rest.length === 1 && (rest[0] === 'positions' || rest[0] === '')) return null;
+  if (rest.length === 3 && !rest[0]!.includes('.')) return null;
+  return `${segments.slice(0, MEDIA_PATH.length).join('/')}/${REDACTED}`;
+}
+
 /** The channels of the inbound door, each with the sources that stay readable in a logged path. */
 const INBOUND_DOORS: Readonly<Record<string, readonly string[]>> = { sms: SMS_PROVIDERS, [MAIL_INBOUND_CHANNEL]: MAIL_DOOR_SOURCES };
 
 /**
  * The path with a door's token replaced by {@link REDACTED}: a mail link's, a
  * calendar feed's, a password or invitation link's, a pay link's (or a way
- * back's nonce), a notice address's, an inbound door's, or a signed-in door's
- * one-use code.
+ * back's nonce), a notice address's, an inbound door's, a signed-in door's
+ * one-use code, or a signed media link's.
  *
  * Compared segment by segment, decoded, because the router also accepts
  * `/p%61y/…` and `/m/%6F/…`. What is kept is kept as it was sent.
@@ -262,7 +279,8 @@ export function scrubPathForLog(path: string): string {
     scrubPayPath(segments) ??
     scrubNoticePath(segments) ??
     scrubInboundPath(segments, INBOUND_DOORS) ??
-    scrubSessionCodePath(segments);
+    scrubSessionCodePath(segments) ??
+    scrubMediaPath(segments);
   return scrubbed === null ? path : `${origin}${extra}${scrubbed}`;
 }
 
