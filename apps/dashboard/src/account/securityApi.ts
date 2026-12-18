@@ -63,8 +63,9 @@ export interface TotpEnrollment {
   otpauthUrl: string;
 }
 
-export async function enroll2fa(): Promise<TotpEnrollment> {
-  return (await api.post<{ data: TotpEnrollment }>('/api/v1/auth/2fa/enroll')).data;
+/** Starting the set-up asks for the password: it is what turns on a role that waits for a second factor. */
+export async function enroll2fa(body: { password: string }): Promise<TotpEnrollment> {
+  return (await api.post<{ data: TotpEnrollment }>('/api/v1/auth/2fa/enroll', body)).data;
 }
 
 /** Ten single-use recovery codes — returned exactly once, stored hashed. */

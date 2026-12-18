@@ -139,8 +139,9 @@ describe('the requests — and the two one-time secrets', () => {
     // Encrypted at rest and never re-read, so a reader that dropped it would
     // leave the user with an enrolment they can never complete.
     const fetchMock = stubFetch({ data: { secret: 'JBSWY3DP', otpauthUrl: 'otpauth://totp/x' } });
-    expect(await enroll2fa()).toEqual({ secret: 'JBSWY3DP', otpauthUrl: 'otpauth://totp/x' });
-    expect(callOf(fetchMock)).toMatchObject({ url: '/api/v1/auth/2fa/enroll', method: 'POST' });
+    expect(await enroll2fa({ password: 'hunter2' })).toEqual({ secret: 'JBSWY3DP', otpauthUrl: 'otpauth://totp/x' });
+    // The password goes with it: the server will not start a set-up on the session alone.
+    expect(callOf(fetchMock)).toEqual({ url: '/api/v1/auth/2fa/enroll', method: 'POST', body: { password: 'hunter2' } });
   });
 
   it('returns the recovery codes — also exactly once, stored hashed', async () => {

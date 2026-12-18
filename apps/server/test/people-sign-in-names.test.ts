@@ -104,7 +104,7 @@ describe.skipIf(!available)(`signing in with a name [${dialect}]`, () => {
   it('their authenticator is labelled with the name, not the reserved address', async () => {
     const signedIn = await login('noa.hughes');
     const cookie = sessionCookie(signedIn.headers['set-cookie']);
-    const res = await s.app.inject({ method: 'POST', url: '/api/v1/auth/2fa/enroll', headers: { cookie } });
+    const res = await s.app.inject({ method: 'POST', url: '/api/v1/auth/2fa/enroll', headers: { cookie }, payload: { password: ADMIN_PASSWORD } });
     expect(res.statusCode, res.body).toBe(200);
     const url = decodeURIComponent((res.json() as { data: { otpauthUrl: string } }).data.otpauthUrl);
     expect(url).toContain('noa.hughes');

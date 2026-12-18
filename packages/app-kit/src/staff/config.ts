@@ -52,7 +52,7 @@ export interface StaffConfig {
   /**
    * A role this person holds needs a second factor they have not set up (Adminium 0.4.0-rc.17, an app role's
    * `secondFactor`): until they do, it opens these screens and grants nothing else. Send them to set one up
-   * (`POST /api/v1/auth/2fa/enroll`, then `/activate`). False from an earlier Adminium.
+   * (`POST /api/v1/auth/2fa/enroll` with their password, then `/activate`). False from an earlier Adminium.
    */
   secondFactorNeeded: boolean;
   /**

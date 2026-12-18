@@ -333,6 +333,7 @@ describe('auth.* settings are enforced, not stored', () => {
       method: 'POST',
       url: '/api/v1/auth/2fa/enroll',
       headers: { cookie: cookie ?? '' },
+      payload: { password: ADMIN_PASSWORD },
     });
     expect(enroll.statusCode).toBe(200);
 
