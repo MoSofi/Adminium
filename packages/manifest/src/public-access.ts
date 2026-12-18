@@ -353,8 +353,34 @@ const lookupClaimSchema = z
     path: ['email'],
   });
 
+/** The first Adminium that keeps a person signed in on a device (LA13). */
+export const REMEMBER_FLOOR = '0.4.0-rc.17';
+
+/** The longest a remembered device may last, and stay unused (LA13): the engine's own account limits. */
+export const REMEMBER_DAYS_MAX = 60;
+export const REMEMBER_IDLE_DAYS_MAX = 14;
+
+/**
+ * "Keep me signed in on this device" (plan 92 LA13, Q20). Offered on the
+ * sign-in, unticked by default; a device it is ticked on stays signed in up
+ * to `days` from that sign-in, and is signed out after `idleDays` unused.
+ * `setting` names the app's own settings-row columns (whole days) a school
+ * lowers these with; a value above the manifest's, below one or unreadable
+ * reads as the manifest's own. Never on a shared key (a kiosk's, a row's
+ * link).
+ */
+export const rememberSchema = z
+  .object({
+    days: z.number().int().min(1).max(REMEMBER_DAYS_MAX),
+    idleDays: z.number().int().min(1).max(REMEMBER_IDLE_DAYS_MAX),
+    setting: z.object({ days: settingRefSchema.optional(), idleDays: settingRefSchema.optional() }).strict().optional(),
+  })
+  .strict()
+  .refine((r) => r.idleDays <= r.days, { message: 'a device signed out after idle days cannot outlast its days', path: ['idleDays'] });
+export type Remember = z.infer<typeof rememberSchema>;
+
 /** Signing in by a link emailed to the address in `email`. */
-const linkClaimSchema = z.object({ verify: z.literal('email-link'), email: refSchema }).strict();
+const linkClaimSchema = z.object({ verify: z.literal('email-link'), email: refSchema, remember: rememberSchema.optional() }).strict();
 
 /** The one or two columns of a row whose addresses its own link may go to. */
 const ownAddressSchema = z.union([refSchema, z.tuple([refSchema, refSchema])]);
@@ -2125,6 +2151,20 @@ export function publicAccessIssues(entries: readonly PublicAccess[], ctx: Public
       // Anyone can type an address: the link is only as hard to farm as its request.
       if (kind === 'link' && entry.humanCheck !== true) {
         out.push({ path: at('humanCheck'), message: 'a sign-in link is emailed on request, so the request asks the human check' });
+      }
+      // LA13: a device kept signed in is one person's own; never a screen anyone walks up to.
+      if ('remember' in claim && claim.remember !== undefined) {
+        if (ctx.publicKeys?.[key]?.requiresStaff !== undefined) {
+          out.push({ path: at('claim', 'remember'), message: `"${key}" is a shared screen's key: nobody is kept signed in on it` });
+        }
+        for (const field of ['days', 'idleDays'] as const) {
+          const ref = claim.remember.setting?.[field];
+          if (ref === undefined) continue;
+          const found = ctx.index.column(ref.table, ref.column);
+          if (found === undefined || found.type !== 'int') {
+            out.push({ path: at('claim', 'remember', 'setting', field), message: `"${ref.table}.${ref.column}" is not a whole number of this app` });
+          }
+        }
       }
       if (kind === 'token' && 'by' in claim) {
         const token = column(claim.column) as (ReturnType<typeof column> & { rules?: { code?: { length: number } } }) | undefined;

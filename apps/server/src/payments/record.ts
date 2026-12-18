@@ -354,6 +354,10 @@ export interface PaymentWrite {
   provider: string | null;
   approvalCode: string | null;
   cardLast4: string | null;
+  /** The payer's country as the payment service knows it (LA16); absent for a payment recorded by hand. */
+  country?: string | null;
+  /** What the service kept for itself (LA16). */
+  fee?: { amount: string; currency: string } | null;
   /** A card reader payment's tip, beside the amount asked. */
   tip?: string | null;
   /** The system for an online payment; the person who recorded one by hand. */
@@ -382,9 +386,18 @@ function attemptWrite(attempt: PaymentAttempt, taken: string, currency: string, 
     provider: attempt.provider,
     approvalCode: reader?.approvalCode ?? null,
     cardLast4: reader?.last4 ?? null,
+    // The payer's country as the service knows it, and the fee it kept (LA16).
+    country: countryOf(attempt.paidWith),
+    fee: attempt.fee,
     actor: actorOf(attempt),
     request: null,
   };
+}
+
+/** The country a service said it knows the payer by, as a code; null when it said none. */
+function countryOf(paidWith: unknown): string | null {
+  const country = (paidWith as { country?: unknown } | null)?.country;
+  return typeof country === 'string' && /^[A-Z]{2}$/.test(country) ? country : null;
 }
 
 /** Writes a payment into the payable's payments table through the write service. */
@@ -411,6 +424,12 @@ export async function writePaymentRow(deps: RecordDeps, payable: ResolvedPayable
   if (into.approvalCode !== undefined && into.approvalCode !== null && write.approvalCode !== null) values[into.approvalCode] = write.approvalCode;
   if (into.last4 !== undefined && into.last4 !== null && write.cardLast4 !== null) values[into.last4] = write.cardLast4;
   if (into.currency !== undefined && into.currency !== null) values[into.currency] = write.currency;
+  if (into.country != null && write.country != null) values[into.country] = write.country;
+  // The fee in the payment's own currency only: a fee in another is the service's statement's, not this row's.
+  if (into.fee != null && write.fee != null && write.fee.currency === write.currency) {
+    const fee = into.amountUnit === 'minor' ? decimalToMinor(write.fee.amount, currencyScale(write.currency)) : write.fee.amount;
+    if (fee !== null) values[into.fee] = fee;
+  }
   if (into.tip !== undefined && into.tip !== null && write.tip != null) {
     const tip = into.amountUnit === 'minor' ? decimalToMinor(write.tip, currencyScale(write.currency)) : write.tip;
     if (tip !== null) values[into.tip] = tip;

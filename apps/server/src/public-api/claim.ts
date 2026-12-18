@@ -75,6 +75,8 @@ export interface PublicSessionContext {
   surface?: string | null | undefined;
   /** When it ends as it stands (ms), before a use slides it on: a quiz is not started past it (plan 92, LA4). */
   expiresAt?: number | undefined;
+  /** The remembered device that minted it (LA13): never a code typed moments ago. */
+  deviceId?: string | null | undefined;
 }
 
 export function parseGrant(json: string): ClaimGrant | null {

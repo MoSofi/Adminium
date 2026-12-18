@@ -32,12 +32,15 @@ export const SWITCH_TTL_MS = 15_000;
 export interface Switches {
   /** On: the settings row holds true — or, given `values`, one of those values (a choice: "nothing", "optional", "required"). */
   isOn(connectionId: string, table: string, column: string, values?: readonly string[]): Promise<boolean>;
+  /** The value a column of the settings row holds, trusted as a switch is; undefined when there is no row or the read fails. */
+  value(connectionId: string, table: string, column: string): Promise<unknown>;
   /** A row of `table` was written: its switches are read again on the next ask. A table is named by its id or its bare name. */
   forget(connectionId: string, table: string): void;
 }
 
 export function createSwitches(dbFor: (connectionId: string) => Promise<Kysely<SourceDatabase>>, now: () => number = () => Date.now()): Switches {
   const cache = new Map<string, { at: number; on: boolean }>();
+  const values = new Map<string, { at: number; value: unknown }>();
   return {
     async isOn(connectionId, table, column, values) {
       const key = JSON.stringify([connectionId, table, column, ...(values === undefined ? [] : [[...values].sort()])]);
@@ -56,11 +59,29 @@ export function createSwitches(dbFor: (connectionId: string) => Promise<Kysely<S
       cache.set(key, { at: now(), on });
       return on;
     },
+    async value(connectionId, table, column) {
+      const key = JSON.stringify([connectionId, table, column, '=']);
+      const hit = values.get(key);
+      if (hit !== undefined && now() - hit.at < SWITCH_TTL_MS) return hit.value;
+      let value: unknown;
+      try {
+        const db = await dbFor(connectionId);
+        value = (await settingsRow(db, table, [column]))?.[column];
+      } catch {
+        value = undefined;
+      }
+      values.set(key, { at: now(), value });
+      return value;
+    },
     forget(connectionId, table) {
       const bare = (name: string) => name.slice(name.lastIndexOf('.') + 1);
       for (const key of [...cache.keys()]) {
         const [owner, kept] = JSON.parse(key) as [string, string, ...unknown[]];
         if (owner === connectionId && (kept === table || bare(kept) === bare(table))) cache.delete(key);
+      }
+      for (const key of [...values.keys()]) {
+        const [owner, kept] = JSON.parse(key) as [string, string, ...unknown[]];
+        if (owner === connectionId && (kept === table || bare(kept) === bare(table))) values.delete(key);
       }
     },
   };

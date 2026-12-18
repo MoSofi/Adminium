@@ -607,6 +607,12 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'publicAccess.site',
   // A look at one row of an entry anyone reads, counted for the Visitors tab ("Product views").
   'publicAccess.counted',
+  // "Keep me signed in on this device" (plan 92 LA13).
+  'publicAccess.claim.remember',
+  // Dated money events on a payable's payments table (plan 92 LA21).
+  'payments.events',
+  // The payer's country and the service's fee on a payable's payments table (plan 92 LA16).
+  'payments.evidence',
 ] as const;
 export type ManifestWordName = (typeof INSTALL_FLOOR_WORD_NAMES)[number];
 
@@ -1064,6 +1070,10 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'app.remix': '0.3.95',
   // A look at one row of an entry counted (`COUNTED_FLOOR` in `public-access.ts`).
   'publicAccess.counted': '0.3.98',
+  // "Keep me signed in on this device" on an emailed-link sign-in (`REMEMBER_FLOOR` in `public-access.ts`).
+  'publicAccess.claim.remember': '0.4.0-rc.17',
+  'payments.events': '0.4.0-rc.17',
+  'payments.evidence': '0.4.0-rc.17',
 };
 
 /** The kinds of file a column takes from the release that cleans SVG and reads models and fonts whole (`ASSET_FILE_KINDS`). */
@@ -1240,6 +1250,8 @@ export function installFloorWords(document: unknown): ManifestWord[] {
         (payments !== null && payments['kind'] === 'table' && (payments['date'] === undefined || PAYMENT_EXTRAS.some((key) => payments[key] !== undefined)));
       if (extra) out.push({ word: 'payments.payableExtras', path: `payments.payables.${String(p)}` });
       if (status !== null && status['set'] !== undefined) out.push({ word: 'payments.statusSet', path: `payments.payables.${String(p)}.status.set` });
+      if (payments !== null && payments['events'] !== undefined) out.push({ word: 'payments.events', path: `payments.payables.${String(p)}.payments.events` });
+      if (payments !== null && (payments['country'] !== undefined || payments['fee'] !== undefined)) out.push({ word: 'payments.evidence', path: `payments.payables.${String(p)}.payments` });
       const refundOn = isDoc(payable['refundOn']) ? payable['refundOn'] : null;
       if (refundOn !== null && ((isDoc(refundOn['before']) && refundOn['before']['binds'] !== undefined) || list(refundOn['moves']).some((move) => isDoc(move) && list(move['by']).includes('staff')))) {
         out.push({ word: 'payments.refundOnStaff', path: `payments.payables.${String(p)}.refundOn` });
@@ -1732,6 +1744,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
     if (isDoc(entry) && entry['key'] === 'chat') out.push({ word: 'publicAccess.chat', path: `publicAccess.${String(e)}.key` });
     if (isDoc(entry) && entry['key'] === 'site') out.push({ word: 'publicAccess.site', path: `publicAccess.${String(e)}.key` });
     if (isDoc(entry) && entry['counted'] !== undefined) out.push({ word: 'publicAccess.counted', path: `publicAccess.${String(e)}.counted` });
+    if (isDoc(entry) && isDoc(entry['claim']) && entry['claim']['remember'] !== undefined) out.push({ word: 'publicAccess.claim.remember', path: `publicAccess.${String(e)}.claim.remember` });
     if (isDoc(entry) && entry['source'] !== undefined) out.push({ word: 'publicAccess.forms.source', path: `publicAccess.${String(e)}.source` });
     if (isDoc(entry) && entry['appColumn'] !== undefined) out.push({ word: 'publicAccess.appColumn', path: `publicAccess.${String(e)}.appColumn` });
     if (isDoc(entry) && entry['heldBy'] !== undefined) out.push({ word: 'publicAccess.heldBy', path: `publicAccess.${String(e)}.heldBy` });

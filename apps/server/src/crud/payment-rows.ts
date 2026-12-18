@@ -57,11 +57,21 @@ export function paymentRowsOf(meta: MetaDb): (target: Pick<WriteTarget, 'connect
     const profiles = await payableProfilesRepo(meta).list(target.connectionId);
     // A refund table of the app's own; a payments table may be one too (a hotel keeps its given-back money there).
     const refunds = profiles.flatMap((profile) => (profile.mapping?.refunds?.model === 'rows' && profile.mapping.refunds.table === tableId ? [refundRule(profile.mapping.refunds, profile.ownerApp)] : []))[0];
+    // A payable's dated money events (LA21): every row Adminium's alone, made, changed and deleted by nobody else.
+    for (const profile of profiles) {
+      const payments = profile.mapping?.payments;
+      const events = payments?.kind === 'table' ? payments.events : undefined;
+      if (events === undefined || events.table !== tableId) continue;
+      const columns = [events.ref, events.payment, events.kind, events.amount, events.at, ...(events.currency === undefined ? [] : [events.currency]), ...(events.source === undefined ? [] : [events.source])];
+      return { reference: events.ref, engineOnly: columns };
+    }
     for (const profile of profiles) {
       const payments = profile.mapping?.payments;
       if (payments === undefined || payments.kind !== 'table' || payments.table !== tableId) continue;
       const elsewhere = payments.refundedElsewhere == null ? [] : [payments.refundedElsewhere];
-      return { reference: payments.reference, engineOnly: [payments.reference, ...elsewhere, ...(refunds?.engineOnly ?? [])], ...(refunds?.refund === undefined ? {} : { refund: refunds.refund }) };
+      // The payer's country and the service's fee (LA16): the service's word, never a person's.
+      const evidence = [payments.country, payments.fee].filter((one): one is string => typeof one === 'string');
+      return { reference: payments.reference, engineOnly: [payments.reference, ...elsewhere, ...evidence, ...(refunds?.engineOnly ?? [])], ...(refunds?.refund === undefined ? {} : { refund: refunds.refund }) };
     }
     if (refunds !== undefined) return { reference: null, ...refunds };
     const real = realOfTableId(target.view.model, tableId);

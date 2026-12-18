@@ -181,6 +181,21 @@ export function parseBearerPublishableKey(authorization: string | undefined): st
 }
 
 /** Same, for the end-customer session token (a separate header). */
+/** A remembered device's token (LA13): it only renews a session, and is replaced on every use. */
+export const PUBLIC_DEVICE_PREFIX = 'adm_dev_';
+
+export function generatePublicDeviceToken(): { token: string; tokenHash: string } {
+  const token = `${PUBLIC_DEVICE_PREFIX}${secret(PUBLIC_SESSION_SECRET_LENGTH)}`;
+  return { token, tokenHash: hashPublishableKey(token) };
+}
+
+/** A device token as sent, or null when it is not one. */
+export function parsePublicDeviceToken(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const token = value.trim();
+  return token.startsWith(PUBLIC_DEVICE_PREFIX) && token.length <= 200 ? token : null;
+}
+
 export function parsePublicSessionToken(header: string | undefined): string | null {
   if (header === undefined) return null;
   const token = header.trim();

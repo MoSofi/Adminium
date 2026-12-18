@@ -321,6 +321,8 @@ export {
   minorAmountSchema,
   missedEventsSchema,
   paidWithSchema,
+  serviceFeeSchema,
+  type ServiceFee,
   paymentEventSchema,
   providerError,
   providerErrorSchema,

@@ -5437,6 +5437,13 @@ opens at `verified` from the link; a typed address alone opens nothing. `email` 
 column holding the address. The entry asks the human check (`"humanCheck": true`), because anyone
 can type an address, and every entry its sessions read says `level: "verified"`.
 
+`remember` (Adminium 0.4.0-rc.17 and later, plan 92 LA13) offers **Keep me signed in on this device**:
+`{ "days", "idleDays", "setting"?: { "days"?, "idleDays"? } }`. `days` (1–60) is the longest a device
+stays signed in from the sign-in, `idleDays` (1–14, at most `days`) how long it may go unused;
+`setting` names `int` columns of the settings row a school lowers them with (never raises). Never on a
+key a staff member signs in on. See
+[Identity and own links](/guides/apps/identity-and-own-links/#keep-me-signed-in-on-this-device).
+
 The link opens a page that asks the person to continue and greets them by first name, before
 anything is proved. It shows the first word of one column and nothing else: the name the
 [outbox](#outbox)'s `recipient.name` declares, when the recipient lives in the same table; with no
@@ -7090,8 +7097,10 @@ What Adminium guards in the payments table, whoever writes (staff, an API key, t
 - **A row taken online** (its reference holds the payment's attempt id) is the payment's whole: only the
   payment makes it and only a refund changes it. Nobody edits any of its columns — its amount, service,
   approval code, last four — nor voids or deletes it (`403 TABLE_FORBIDDEN`, `reason: online-payment`).
-- **The reference** and **`refundedElsewhere`** are filled by Adminium alone, on any row
-  (`reason: payment-column`); so are a refund table's `providerRef` and `state` stamps.
+- **The reference**, **`refundedElsewhere`**, **`country`** and **`fee`** are filled by Adminium alone,
+  on any row (`reason: payment-column`); so are a refund table's `providerRef` and `state` stamps.
+- **A dated money events table** (`events`, below) is Adminium's whole: nobody else makes, changes or
+  deletes a row of it.
 - **A row recorded by hand** (no reference, or the `hand_…` one Payments gives a hand payment) stays its
   person's: made, corrected and removed as before — its approval code and last four included, which a
   card paid on the counter's own terminal is written with. The same goes for `provider` and `paidAt`.
@@ -7099,6 +7108,8 @@ What Adminium guards in the payments table, whoever writes (staff, an API key, t
 | Field | Rule |
 |---|---|
 | `payables` | Up to 16 payable tables, each once: `table`; `amount: { "column", "unit"? }` (`units` or `minor`); `currency` as `{ "column" }`, `{ "fixed": "EUR" }` or `{ "connection": true }`; `due: { "column" }`; `payments` as `{ "kind": "kept" }` (Adminium keeps them) or the table's own payments table, column by column (then `due` is required); and optionally `label`, `status: { "column", "paid", "refunded"?, "from"?, "refundedFrom"?, "set"? }`, `customerEmail`, `customerCountry` and up to 50 `pageFields`. Every column is one of that table's. `currency` may also be `{ "setting": { "table", "column" } }`, a text column of the app's one-row settings table. The payments table may leave out `date` when it names `paidAt` (the moment), and names `provider`, `approvalCode`, `last4` and `currency` columns, which Adminium fills on a payment taken online (a payment recorded by hand fills them as its person writes them: what is guarded is listed above). `status.from` lists the states a payment moves a row to `paid` from (`["paying"]`); a row in any other state keeps its state. `status.set` (Adminium 0.3.62 and later) names up to 4 more columns of the record, with fixed values, that a payment made on the pay page writes in the same write as its move to `paid` — a ticket order's `{ "paid_method": "online" }`; a payment recorded by hand, or taken on a card reader, writes none of them. Only plain columns of the payable's own table: never the state column, the amount, the balance, the currency, a money column, a key or a link. Also: `payableWhen` (1–8 conditions on the row, the `requires` grammar: outside them there is no link and no checkout), `returnTo` (a path on the app's customer side, no query and no fragment), `receipt` (`app` or `engine`: who mails the receipt, never both), `onlyOnline` (the pay page offers no way to pay by hand) and `instantOnly` (`true`, or `{ "where": [...] }`: only ways that settle at once). An invoice built on the Invoices shape at version 2 or later is `{ "table", "shape": true }` with only `returnTo`, `receipt` and `onlyOnline`. |
+| `payments.country`, `payments.fee` | Adminium 0.4.0-rc.17 and later (plan 92 LA16). Columns of the payments table Adminium fills on a payment taken online with what the payment service says: `country`, the two-letter country it knows the payer by (a card's issuing country, a PayPal account's), a third party's word on where the buyer is for EU VAT, never typed by the buyer; `fee`, what the service kept, in the amount's unit, written when it is in the payment's currency. Either may stay empty: a service that does not say. |
+| `payments.events` | Adminium 0.4.0-rc.17 and later (plan 92 LA21). `{ "table", "payment", "ref", "kind", "amount", "at", "currency"?, "source"? }`: a table of the app's own where Adminium writes one row for each refund done (`refund`) or undone (`refund_undone`) and each dispute opened (`dispute_opened`), won (`dispute_won`) or lost (`dispute_lost`) on a payment taken online and recorded in the payments table. `payment` links to the payments table; `ref` is a unique text column (Adminium's key: each event is written once, however often a payment's record follows); `kind` holds the five kinds (an enum lists them all); `amount` is in the amount's unit; `at` is a `timestamptz`, when the money moved (a refund as the payment service dates it, else when its event was made, else when it succeeded; a dispute when it opened and when it closed); `source` says who sent a refund (`staff`, `member`, `app`, `auto`, `provider` for one made in the service's dashboard). A lost dispute's money is its own event, never a refund too. The rows are written as a payment's and told to the app's outbox, rules and postings as every write is, so an add-on's ledger posts dated lines from them. No public entry writes the table. A test payment writes none. |
 | `ways` | Up to 32 ways to pay, each `{ "source", "method" }` once: `manual` or a payment service's key, and the way to pay, with `enabled`, a `label` per language, `rules` (`countries`, `currencies`, `min`, `max`) and `position`. |
 | `payPage` | The pay page's plain settings: `shopName`, `shopCountry` (two letters) and `showLines`. Never a logo or a contact. |
 

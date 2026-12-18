@@ -671,6 +671,11 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'outbox.columns.textReason',
   // A file of people at the app's people door: each person written whole with their parts, then managers set and roles brought in line.
   'personImport',
+  // Keep me signed in on this device (public-api/remember.ts, routes/public session renew); dated money events an app's
+  // ledger hears (payments/money-events.ts); the payer's country and the service's fee on the payment row (payments/record.ts).
+  'publicAccess.claim.remember',
+  'payments.events',
+  'payments.evidence',
 ];
 
 /**

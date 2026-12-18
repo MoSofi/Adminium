@@ -249,6 +249,7 @@ export function deriveScopeDocument(
         ...(spec.stopped === undefined ? {} : { stopped: spec.stopped }),
         ...(spec.own === true ? { own: true as const } : {}),
         ...(spec.address === undefined ? {} : { address: [...spec.address] }),
+        ...(spec.remember === undefined ? {} : { remember: structuredClone(spec.remember) }),
         // Every claim through this identity is proved to be a person's.
         ...(identity.definition.human_check === undefined ? {} : { humanCheck: true as const }),
       };

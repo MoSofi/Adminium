@@ -206,6 +206,8 @@ export interface PaymentAttempt {
   takenAmount: string | null;
   takenCurrency: string | null;
   paidWith: unknown;
+  /** What the payment service kept for itself (LA16), once it says. */
+  fee: { amount: string; currency: string } | null;
   problem: AttemptProblem | null;
   recordedKey: string | null;
   createdBy: string | null;
@@ -288,6 +290,9 @@ export interface AttemptPatch {
   takenAmount?: string | null;
   takenCurrency?: string | null;
   paidWith?: unknown;
+  /** What the payment service kept for itself (LA16). */
+  feeAmount?: string | null;
+  feeCurrency?: string | null;
   problem?: AttemptProblem | null;
   recordedKey?: string | null;
   settledAt?: number | null;
@@ -325,6 +330,7 @@ function decodeAttempt(row: Selectable<AdminiumPaymentAttemptsTable>): PaymentAt
     takenAmount: row.takenAmount,
     takenCurrency: row.takenCurrency,
     paidWith: readJsonOrNull(row.paidWith),
+    fee: row.feeAmount != null && row.feeCurrency != null ? { amount: row.feeAmount, currency: row.feeCurrency } : null,
     problem: readJsonOrNull<AttemptProblem>(row.problem),
     recordedKey: row.recordedKey,
     createdBy: row.createdBy,
@@ -984,6 +990,12 @@ export function paymentEventsRepo(meta: MetaDb) {
       }
     },
 
+    /** One stored event, or null. */
+    async byId(id: string): Promise<PaymentEventRow | null> {
+      const row = await db.selectFrom('adminium_payment_events').selectAll().where('id', '=', id).executeTakeFirst();
+      return row === undefined ? null : decodeEvent(row);
+    },
+
     /** Marks an event handled. Guarded, so a second handler cannot claim it was first. */
     async markProcessed(id: string, at: number = Date.now()): Promise<boolean> {
       const res = await db
@@ -1323,6 +1335,8 @@ export interface RefundRow {
   check: AttemptCheck | null;
   /** The app's own refund row it was asked for (the rows model), or null. */
   appRow: AppRefundRow | null;
+  /** When the payment service says it was made (LA21); null when it said none. */
+  occurredAt: number | null;
 }
 
 /** An app's refund row, by its database, table and key. */
@@ -1371,6 +1385,8 @@ export interface CreateRefundInput {
   appRow?: AppRefundRow | null;
   /** Why it failed, for a refund kept as failed from the start (one that could not be asked). */
   failureMessage?: string | null;
+  /** When the payment service says it was made (LA21). */
+  occurredAt?: number | null;
 }
 
 export interface RefundPatch {
@@ -1405,6 +1421,7 @@ function decodeRefund(row: Selectable<AdminiumRefundsTable>): RefundRow {
     problemCode: (REFUND_PROBLEM_CODES as readonly string[]).includes(row.problemCode ?? '') ? (row.problemCode as RefundProblemCode) : null,
     check: row.checkedAt === null ? null : { at: Number(row.checkedAt), by: row.checkedBy, note: row.checkNote },
     appRow: row.appConnection != null && row.appTable != null && row.appRowKey != null ? { connectionId: row.appConnection, table: row.appTable, rowKey: row.appRowKey } : null,
+    occurredAt: row.occurredAt == null ? null : Number(row.occurredAt),
   };
 }
 
@@ -1462,6 +1479,7 @@ export function refundsRepo(meta: MetaDb) {
         appConnection: input.appRow?.connectionId ?? null,
         appTable: input.appRow?.table ?? null,
         appRowKey: input.appRow?.rowKey ?? null,
+        occurredAt: input.occurredAt ?? null,
       };
       try {
         await db.insertInto('adminium_refunds').values(row).execute();
@@ -1661,6 +1679,12 @@ export function refundsRepo(meta: MetaDb) {
         .where('checkedAt', 'is', null)
         .executeTakeFirst();
       return Number(row?.n ?? 0);
+    },
+
+    /** When the payment service says the refund was made (LA21): kept once, the first moment it says. */
+    async setOccurred(id: string, occurredAt: number): Promise<boolean> {
+      const res = await db.updateTable('adminium_refunds').set({ occurredAt }).where('id', '=', id).where('occurredAt', 'is', null).executeTakeFirst();
+      return affected(res.numUpdatedRows) === 1;
     },
 
     /** A failure after success took the refund back out of the shop's record. Once. */

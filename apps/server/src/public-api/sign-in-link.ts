@@ -31,6 +31,7 @@
  * one way a session begins for such a person. The link stays valid only while
  * the address on the person's row is still the one it was sent to.
  */
+import type { RememberDefinition } from './remember.js';
 import { createHash, randomBytes } from 'node:crypto';
 
 import type { Outbox } from '@adminium/manifest';
@@ -136,6 +137,8 @@ export interface LinkIdentity {
   email: string;
   /** The column a session is pinned to (the row's key). */
   column: string;
+  /** "Keep me signed in on this device" (LA13), when the app offers it. */
+  remember?: RememberDefinition | undefined;
 }
 
 /** The link identity of a compiled scope, or null when the key signs nobody in that way. */
@@ -145,7 +148,7 @@ export function linkIdentityOf(scope: CompiledScope): LinkIdentity | null {
   const resource = scope.byRef.get(claim.ref);
   const column = resource?.claim?.column;
   if (resource === undefined || column === undefined) return null;
-  return { ref: claim.ref, resource, email: claim.email, column };
+  return { ref: claim.ref, resource, email: claim.email, column, ...(claim.remember === undefined ? {} : { remember: claim.remember }) };
 }
 
 /** The identity's table rows, narrowed by the identity's own filters — what a claim would see. */

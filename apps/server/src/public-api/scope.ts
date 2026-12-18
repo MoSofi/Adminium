@@ -24,6 +24,7 @@
 import { linkedConditionSchema, SELF_UNLOCK_MIN_LENGTH, SHOPPER_OPS, stateConditionSchema, type ShopperOp, type StateCondition } from '@adminium/manifest';
 import { ANONYMOUS_PER_IP_HOUR, plainColumns, plainTextListSchema, type AnonymousCaps } from './anonymous-caps.js';
 import type { WithholdWhen } from './withhold-when.js';
+import { rememberDefinitionSchema } from './remember.js';
 import { z } from 'zod';
 
 import type { CodeUnlock } from '../crud/code-lookup.js';
@@ -659,6 +660,8 @@ export const publicScopeDocumentSchema = z
         own: z.literal(true).optional(),
         /** An own link: the text columns of its row whose addresses the link may be emailed to. */
         address: z.array(columnSchema).min(1).max(2).optional(),
+        /** `email-link`: "keep me signed in on this device" (LA13), with its limits. */
+        remember: rememberDefinitionSchema.optional(),
       })
       .strict()
       .optional(),
@@ -2003,7 +2006,7 @@ export function publicConfigOf(scope: CompiledScope): {
   timezone: string;
   currency: string | null;
   /** `verify` says a found session can be raised by an emailed code (the page offers the step). */
-  claim: { strategy: ClaimStrategy; ref: string; match: string[]; verify?: 'email-code' | 'email-link' } | null;
+  claim: { strategy: ClaimStrategy; ref: string; match: string[]; verify?: 'email-code' | 'email-link'; remember?: { days: number; idleDays: number } } | null;
   /**
    * A capability, not a rule about rows — the page needs to know whether it
    * may offer "email me a copy" at all, and hiding that would make it
@@ -2026,6 +2029,8 @@ export function publicConfigOf(scope: CompiledScope): {
           ref: scope.claim.ref,
           match: [...scope.claim.match],
           ...(scope.claim.verify === undefined ? {} : { verify: scope.claim.verify }),
+          // The page offers "keep me signed in" (LA13), unticked; the most it may last, before a school lowers it.
+          ...(scope.claim.remember === undefined ? {} : { remember: { days: scope.claim.remember.days, idleDays: scope.claim.remember.idleDays } }),
         }
       : null,
     documents: { create: scope.documents.create },

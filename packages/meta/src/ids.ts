@@ -123,6 +123,8 @@ export const ID_PREFIXES = {
   pbk: 'adminium_public_keys',
   psc: 'adminium_public_scopes',
   pss: 'adminium_public_sessions',
+  // wave 0225 — a device its person keeps signed in on (LA13).
+  pdv: 'adminium_public_devices',
   pch: 'adminium_public_challenges',
   // wave 0157 — an address invited to a customer surface's group.
   smb: 'adminium_surface_members',

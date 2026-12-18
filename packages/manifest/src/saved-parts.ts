@@ -131,9 +131,45 @@ const ownPaymentsSchema = z
     refundedElsewhere: refSchema.optional(),
     /** The tip a customer added on a card reader, beside what was asked. */
     tip: refSchema.optional(),
+    /**
+     * Sale evidence the payment service gives (plan 92 LA16), written by
+     * Adminium alone: the country it knows the payer by (a card's issuing
+     * country, a PayPal account's: a third party's word on where the buyer
+     * is, for EU VAT), and the fee it kept, in the amount's unit (written
+     * when it is in the payment's currency).
+     */
+    country: refSchema.optional(),
+    fee: refSchema.optional(),
     amountUnit: z.enum(['units', 'minor']).optional(),
+    /**
+     * Dated money events (plan 92 LA21): a table of the app's own that
+     * Adminium alone writes, one row for each refund done (`refund`) or
+     * undone (`refund_undone`) and each dispute opened (`dispute_opened`), won
+     * (`dispute_won`) or lost (`dispute_lost`) on a payment of this table,
+     * dated when the money moved, written once each (`ref`), and heard by the
+     * app's outbox, rules and postings (a ledger's lines) as every write is.
+     */
+    events: z
+      .object({
+        table: refSchema,
+        payment: refSchema,
+        ref: refSchema,
+        kind: refSchema,
+        amount: refSchema,
+        at: refSchema,
+        currency: refSchema.optional(),
+        source: refSchema.optional(),
+      })
+      .strict()
+      .optional(),
   })
   .strict();
+
+/** The kinds of a dated money event (LA21), as Adminium writes them. */
+export const MONEY_EVENT_KINDS = ['refund', 'refund_undone', 'dispute_opened', 'dispute_won', 'dispute_lost'] as const;
+export type MoneyEventKind = (typeof MONEY_EVENT_KINDS)[number];
+/** The sources of a refund event, as Adminium writes them. */
+export const MONEY_EVENT_SOURCES = ['staff', 'member', 'app', 'auto', 'provider', 'dispute'] as const;
 
 /** A state a refund move starts from or goes to. */
 const refundState = z.string().min(1).max(64);
@@ -533,6 +569,8 @@ export function savedPartsIssues(m: SavedPartsManifest, index: TableIndex): Refe
         ['currency', kept.currency],
         ['refundedElsewhere', kept.refundedElsewhere],
         ['tip', kept.tip],
+        ['country', kept.country],
+        ['fee', kept.fee],
       ] as const;
       for (const [name, ref] of named) {
         if (ref !== undefined && !index.has(kept.table, ref)) out.push({ path: at('payments', name), message: `"${kept.table}" has no column "${ref}"` });
@@ -545,8 +583,36 @@ export function savedPartsIssues(m: SavedPartsManifest, index: TableIndex): Refe
         out.push({ path: at('payments', 'reference'), message: `"${kept.table}.${kept.reference}" holds each payment's reference: a text column marked unique` });
       }
       const strangers = publicWrites(kept.table);
-      for (const [name, ref] of [['reference', kept.reference], ['provider', kept.provider], ['approvalCode', kept.approvalCode], ['last4', kept.last4], ['refundedElsewhere', kept.refundedElsewhere]] as const) {
+      for (const [name, ref] of [['reference', kept.reference], ['provider', kept.provider], ['approvalCode', kept.approvalCode], ['last4', kept.last4], ['refundedElsewhere', kept.refundedElsewhere], ['country', kept.country], ['fee', kept.fee]] as const) {
         if (ref !== undefined && strangers.has(ref)) out.push({ path: at('payments', name), message: `"${kept.table}.${ref}" is written only by a payment, so no public entry may write it` });
+      }
+      // Dated money events (LA21): a table Adminium alone writes, a row per event about a payment of this table.
+      const events = kept.events;
+      if (events !== undefined) {
+        if (index.table(events.table) === undefined) {
+          out.push({ path: at('payments', 'events', 'table'), message: `"${events.table}" is not a table of this app` });
+        } else {
+          for (const name of ['payment', 'ref', 'kind', 'amount', 'at', 'currency', 'source'] as const) {
+            const ref = events[name];
+            if (ref !== undefined && !index.has(events.table, ref)) out.push({ path: at('payments', 'events', name), message: `"${events.table}" has no column "${ref}"` });
+          }
+          const payment = index.column(events.table, events.payment) as { type?: string; references?: string } | undefined;
+          if (payment !== undefined && (payment.type !== 'fk' || payment.references !== kept.table)) {
+            out.push({ path: at('payments', 'events', 'payment'), message: `"${events.table}.${events.payment}" names the payment an event is about: a link to "${kept.table}"` });
+          }
+          const ref = index.column(events.table, events.ref) as { type: string; unique?: boolean } | undefined;
+          if (!local && ref !== undefined && (ref.type !== 'text' || ref.unique !== true)) {
+            out.push({ path: at('payments', 'events', 'ref'), message: `"${events.table}.${events.ref}" keeps each event once: a text column marked unique` });
+          }
+          const kind = index.column(events.table, events.kind) as { type?: string; enum?: readonly string[] } | undefined;
+          if (kind !== undefined && kind.type === 'enum' && !MONEY_EVENT_KINDS.every((one) => (kind.enum ?? []).includes(one))) {
+            out.push({ path: at('payments', 'events', 'kind'), message: `"${events.table}.${events.kind}" holds every kind of money event: ${MONEY_EVENT_KINDS.join(', ')}` });
+          }
+          const when = index.column(events.table, events.at) as { type?: string } | undefined;
+          if (when !== undefined && when.type !== 'timestamptz') out.push({ path: at('payments', 'events', 'at'), message: `"${events.table}.${events.at}" is when the money moved: a moment (timestamptz)` });
+          const written = publicWrites(events.table);
+          if (written.size > 0) out.push({ path: at('payments', 'events', 'table'), message: `"${events.table}" is written only by Adminium, so no public entry may write it` });
+        }
       }
     }
     // A catalog app's payment moves a record to paid only from the states it names: never a seen visit back to booked.

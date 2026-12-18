@@ -144,6 +144,7 @@ import type { ProviderLookup } from './providers.js';
 import type { SubscriptionLookup } from './subscription-providers.js';
 import type { TerminalLookup } from './terminals.js';
 import { followDocumentStatus } from './document-status.js';
+import { writeMoneyEvents } from './money-events.js';
 import type { RecordDeps } from './record-deps.js';
 import { noteKeyRefused } from './services.js';
 
@@ -422,6 +423,11 @@ function rowStateOf(status: RefundState['status']): RefundRowState {
 
 /** Moves a row to what the provider says, then makes the record follow. */
 async function follow(deps: RefundDeps, refund: RefundRow, state: RefundState): Promise<RefundRow> {
+  // When the service made it, as it says (LA21): kept the first time it says.
+  if (refund.occurredAt === null && typeof state.createdAt === 'number' && state.createdAt > 0) {
+    await refundsRepo(deps.meta).setOccurred(refund.id, state.createdAt);
+    refund = { ...refund, occurredAt: state.createdAt };
+  }
   const to = rowStateOf(state.status);
   const patch = { providerRefundId: state.ref, failureMessage: state.failureMessage === null ? null : state.failureMessage.slice(0, 2000) };
   // Nothing new: the row already says it.
@@ -571,6 +577,8 @@ export async function followRecord(deps: FollowDeps, attemptId: string): Promise
   }
   // The payment row it refunds is no longer there: a person looks; it is not tried again.
   if (outcome === 'gone') for (const row of rows) if (recordBehind(row)) await refunds.setProblem(row.id, 'RECORD_GONE', at);
+  // Each refund and dispute as a dated row the app's ledger hears (LA21), once each.
+  if (outcome === 'written') await writeMoneyEvents(deps, attempt);
   await moneyMoved(deps, attempt);
   return outcome;
 }
@@ -678,7 +686,7 @@ export async function settleRefund(deps: RefundDeps, refundId: string, options: 
  * A refund event: the refund Adminium asked for, asked about again; or one
  * made in the provider's own dashboard, recorded as made there and flagged.
  */
-export async function refundEvent(deps: RefundDeps, input: { provider: string; mode: PaymentMode; refundRef: string }): Promise<RefundRow | null> {
+export async function refundEvent(deps: RefundDeps, input: { provider: string; mode: PaymentMode; refundRef: string; occurredAt?: number | null }): Promise<RefundRow | null> {
   const refunds = refundsRepo(deps.meta);
   const known = await refunds.byProviderId(input.provider, input.mode, input.refundRef);
   if (known !== null) return settleRefund(deps, known.id, { strict: true });
@@ -730,6 +738,8 @@ export async function refundEvent(deps: RefundDeps, input: { provider: string; m
           source: 'provider',
           requestedBy: null,
           state: rowStateOf(state.status) === 'requested' ? 'pending' : rowStateOf(state.status),
+          // The service's own moment, else its event's (LA21): a ledger dates the money given back by it.
+          occurredAt: typeof state.createdAt === 'number' && state.createdAt > 0 ? state.createdAt : (input.occurredAt ?? null),
         },
         at,
       );
@@ -799,6 +809,12 @@ export async function disputeEvent(deps: DisputeDeps, attempt: PaymentAttempt, e
   const now = await attempts.byId(attempt.id);
   if (moved && state === 'open' && now?.dispute?.state === 'open') await tellDisputeOpened(deps, attempt, now.dispute.at).catch(() => undefined);
   if (moved && now !== null) await moneyMoved(deps, now);
+  // The dispute as dated rows the app's ledger hears (LA21): its opening now; a close once the record follows it.
+  if (moved && now !== null) {
+    await writeMoneyEvents(deps, now, event.dispute == null ? null : { amount: event.dispute.amount, currency: event.dispute.currency }).catch((error: unknown) => {
+      deps.log?.warn({ attempt: attempt.id, err: error }, 'dispute noted; writing its money event failed, written when the record next follows');
+    });
+  }
   if (now?.dispute?.state !== 'closed') return;
   // A lost dispute is money gone back, once; one since won gives it back.
   if (now.dispute.outcome === 'lost') await disputeLost(deps, now, event.dispute ?? null);
@@ -1016,13 +1032,21 @@ export function registerPaymentsRefundHandler(registry: JobRegistry, deps: Refun
         if (refund !== null) await followStrict(deps, refund.id);
         return { state: refund?.state ?? 'gone' };
       }
-      const refund = await refundEvent(deps, { provider: payload.provider, mode: payload.mode, refundRef: payload.refundRef });
+      // The event's moment dates a refund the service dates by nothing else (LA21).
+      const heard = payload.eventId === undefined ? null : await paymentEventsRepo(deps.meta).byId(payload.eventId);
+      const refund = await refundEvent(deps, { provider: payload.provider, mode: payload.mode, refundRef: payload.refundRef, occurredAt: heard === null ? null : eventMomentOf(heard) });
       if (refund !== null) await followStrict(deps, refund.id);
       if (payload.eventId !== undefined) await paymentEventsRepo(deps.meta).markProcessed(payload.eventId, nowOf(deps));
       return { state: refund?.state ?? 'not-ours' };
     },
     { internal: true },
   );
+}
+
+/** When a stored event happened, as its body says, else when it was received (`events.ts` `occurredAtOf`). */
+function eventMomentOf(event: { body?: unknown; receivedAt: number }): number {
+  const at = (event.body as { occurredAt?: unknown } | null | undefined)?.occurredAt;
+  return typeof at === 'number' && Number.isFinite(at) && at > 0 ? at : event.receivedAt;
 }
 
 /** In the job: a refund the record has yet to follow is written now, and a failure throws, so the job tries again. */

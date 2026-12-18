@@ -514,6 +514,7 @@ export {
   type LeadsPart,
   type LeadsTableShape,
 } from './leads.js';
+export { REMEMBER_DAYS_MAX, REMEMBER_FLOOR, REMEMBER_IDLE_DAYS_MAX, rememberSchema, type Remember } from './public-access.js';
 export { CUSTOMER_KEY, PUBLIC_ENTRIES_MAX, heldColumns, holdsSources, holdsConditionSchema, type Holds, type HoldsCondition, claimKind, claimSchema, codeSchemaOf, codeWhereSchema, hiddenFromStaff, ownLinksOfPerson, personalColumn, publicKeySchema, shareCodeColumns, type Claim, type CodeSchema, type PersonOwnLink, type PublicKey } from './public-access.js';
 export { resendAddressOf, type ResendAddress, type ResendColumns, type ResendOutbox } from './public-access.js';
 export {
@@ -875,6 +876,9 @@ export {
   INVOICE_LAYOUT_LANGS,
   INVOICE_LAYOUT_TOPICS,
   SAVED_PART_BLOCKS,
+  MONEY_EVENT_KINDS,
+  MONEY_EVENT_SOURCES,
+  type MoneyEventKind,
   savedInvoiceLayoutSchema,
   savedPartsIssues,
   savedPayableSchema,

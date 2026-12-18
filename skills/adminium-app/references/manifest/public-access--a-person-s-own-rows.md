@@ -22,6 +22,13 @@ opens at `verified` from the link; a typed address alone opens nothing. `email` 
 column holding the address. The entry asks the human check (`"humanCheck": true`), because anyone
 can type an address, and every entry its sessions read says `level: "verified"`.
 
+`remember` (Adminium 0.4.0-rc.17 and later, plan 92 LA13) offers **Keep me signed in on this device**:
+`{ "days", "idleDays", "setting"?: { "days"?, "idleDays"? } }`. `days` (1–60) is the longest a device
+stays signed in from the sign-in, `idleDays` (1–14, at most `days`) how long it may go unused;
+`setting` names `int` columns of the settings row a school lowers them with (never raises). Never on a
+key a staff member signs in on. See
+[Identity and own links](https://docs.adminium.dev/guides/apps/identity-and-own-links/#keep-me-signed-in-on-this-device).
+
 The link opens a page that asks the person to continue and greets them by first name, before
 anything is proved. It shows the first word of one column and nothing else: the name the
 [outbox](https://docs.adminium.dev/reference/manifest/#outbox)'s `recipient.name` declares, when the recipient lives in the same table; with no
@@ -87,21 +94,3 @@ be optional. An identity takes no `claimedBy`.
 ```
 
 The rules that tie these together:
-
-- **Levels.** An entry with `level: "verified"` refuses a `lookup` session with
-  `PUBLIC_CLAIM_LEVEL`, and needs an identity that sends a code or a link. A code is six digits, lasts
-  10 minutes and allows 5 tries; a verified session lasts 30 minutes. See
-  [The emailed code](https://docs.adminium.dev/guides/apps/public-access/#the-emailed-code).
-- **Sensitive rows.** An identity marked `sensitive: true` shows a `lookup` session only its own
-  `select`, and must send a code. Every `claimedBy` entry of its key must then say `sensitive`
-  either way: `true` needs `level: "verified"`, and `false` needs a `reason`.
-- **The address.** Where a claim sends a code, no entry may write the identity's `email` or `match`
-  columns or create rows on its table: a session could otherwise send the next code to itself.
-  The install refuses such an endpoint.
-- **The human check.** A `claimedBy` entry with `humanCheck` needs an identity with `humanCheck`
-  too, or claiming first would skip the proof. A found person's own create on an entry with
-  `maxOpen` asks no proof. See [The human check](https://docs.adminium.dev/guides/apps/public-access/#the-human-check).
-- **`maxOpen`** counts only for a signed-in create, and refuses the next one with
-  `PUBLIC_LIMIT_REACHED`.
-
-For the whole flow, see [A person's own rows](https://docs.adminium.dev/guides/apps/public-access/#a-persons-own-rows).
