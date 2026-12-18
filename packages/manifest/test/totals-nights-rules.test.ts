@@ -106,9 +106,9 @@ describe('days between two dates', () => {
 describe('a joined name', () => {
   it('fills a text column from columns and text, and is the whole formula', () => {
     expect(formulaColumns({ join: ['first_name', ' ', 'last_name'] })).toEqual(['first_name', 'last_name']);
-    expect(broken(guestHouse, (m) => (columnOf(m, 'stays', 'guest_name')['type'] = 'int'))).toContain('a join fills a text column');
+    expect(broken(guestHouse, (m) => (columnOf(m, 'stays', 'guest_name')['type'] = 'int'))).toContain('a join or a shortened name fills a text column');
     expect(broken(guestHouse, (m) => (rules(m, 'stays', 'guest_name')['formula'] = { join: ['first_name', ' ', 'middle_name'] }))).toContain('the table has no column "middle_name"');
-    expect(broken(guestHouse, (m) => (rules(m, 'stays', 'total')['formula'] = { add: [1, { join: ['first_name', 'last_name'] }] }))).toContain('a join is the whole formula, not a part of one');
+    expect(broken(guestHouse, (m) => (rules(m, 'stays', 'total')['formula'] = { add: [1, { join: ['first_name', 'last_name'] }] }))).toContain('a join or a shortened name is the whole formula, not a part of one');
   });
 
   it('reads text and whole numbers only, spelled alike by every database', () => {

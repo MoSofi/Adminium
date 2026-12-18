@@ -7329,7 +7329,8 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         if (!holdsAll(person.row, spec.person)) return fail(reply, 409, 'PUBLIC_ENROL_REFUSED', ENROL_REFUSALS.person, { reason: 'person' });
         const targetKey = target[targetKeyColumn];
         const personKey = rowKeyOf(person.found.table, person.row);
-        const personValue = person.row[person.found.table.primaryKey[0]!];
+        // What the entry's claim reads its rows by, as every claimed create fills it: the session's own grant.
+        const personValue = person.session.grant.value;
         const mine: RecordFilter[] = [
           { column: claim.column, op: 'eq', value: personValue },
           { column: spec.target.column, op: 'eq', value: targetKey },
