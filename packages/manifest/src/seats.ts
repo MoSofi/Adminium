@@ -95,6 +95,10 @@ export function seatsIssues(entries: readonly SeatsEntryShape[], index: TableInd
       return;
     }
     if (!entry.methods.includes('POST')) out.push({ path: at(), message: 'seats are handed out by a create here: the entry takes POST' });
+    // An invite is judged where it is made (the purchase open, a seat free); a change would move a holder into a full or closed purchase.
+    for (const method of entry.methods) {
+      if (method !== 'GET' && method !== 'POST') out.push({ path: ['publicAccess', i, 'methods'], message: `a seats entry reads and invites alone: it takes GET and POST, never ${method}` });
+    }
     for (const word of ['children', 'identity', 'clientKey', 'dryRun', 'expect', 'guardian'] as const) {
       if (entry[word] !== undefined) out.push({ path: at(), message: `a seats entry has no "${word}"` });
     }
