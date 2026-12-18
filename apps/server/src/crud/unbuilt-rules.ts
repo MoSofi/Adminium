@@ -708,6 +708,8 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'publicAccess.enrol',
   'rules.linkBy',
   'formula.shortName',
+  // Plan 92's mail asks: past 32 producers (outbox/producers.ts reads any number the manifest allows).
+  'outbox.moreProducers',
 ];
 
 /**
