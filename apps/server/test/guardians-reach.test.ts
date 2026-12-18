@@ -180,7 +180,10 @@ describe.each(LEGS)('guardian reach — %s', (dialect, available) => {
     expect(late.statusCode, late.body).toBe(409);
     expect((late.json() as { error: { code: string } }).error.code).toBe('PUBLIC_GUARDIAN_INVITATION_ENDED');
     await expect(w.update('guardian_links', 3, { office_confirmed_at: '2026-12-17T10:00:00Z' }, STAFF)).rejects.toMatchObject({ statusCode: 403, details: { reason: 'GUARDIAN_INVITATION_ENDED' } });
-    expect((await links(s.sam)).data.following[0]).toMatchObject({ invitationEnded: true, invitationEndsAt: expect.stringMatching(/^2020-01-01/) });
+    // A zone-less moment is read on the server's clock: the answer is that instant, whatever the clock's zone.
+    const listed = (await links(s.sam)).data.following[0] as { invitationEnded: boolean; invitationEndsAt: string };
+    expect(listed.invitationEnded).toBe(true);
+    expect(new Date(listed.invitationEndsAt).getTime()).toBe(new Date('2020-01-01T00:00:00').getTime());
     // Invited again with a new end: the guardian proves.
     await h.rows(`update guardian_links set expires_at = '2999-01-01 00:00:00' where id = 3`);
     const proved = await move(s.sam, 3, 'prove');

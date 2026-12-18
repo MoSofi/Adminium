@@ -22,6 +22,7 @@ import { appTablesRepo, type ManifestsRepo, type MetaDb } from '@adminium/meta';
 import { ForbiddenError } from '../errors.js';
 import type { HoldsSourceDoor, SourceDoorWrite } from './holds-source-door.js';
 import type { Row } from './mask.js';
+import { readInstant } from './moments.js';
 import type { WriteContext } from './write-context.js';
 
 const filled = (value: unknown): boolean => value !== null && value !== undefined && !(typeof value === 'string' && value.trim() === '');
@@ -42,10 +43,9 @@ function refuse(message: string, table: string, column: string): never {
  */
 export function invitationExpired(spec: { state: { column: string; active: string }; expires?: string | undefined }, row: Row, now: number): boolean {
   if (spec.expires === undefined || row[spec.state.column] === spec.state.active) return false;
-  const value = row[spec.expires];
-  if (!filled(value)) return false;
-  const at = value instanceof Date ? value.getTime() : new Date(typeof value === 'string' && !/[zZ]|[+-]\d\d:?\d\d$/.test(value) ? `${value.replace(' ', 'T')}Z` : String(value)).getTime();
-  return Number.isFinite(at) && at <= now;
+  // Read as the engine reads every stored moment: a zone-less one on the server's own clock.
+  const at = readInstant(row[spec.expires]);
+  return at !== null && at.getTime() <= now;
 }
 
 /** Everything wrong with one row of a write to a link table. */

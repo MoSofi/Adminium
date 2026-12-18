@@ -98,7 +98,8 @@ describe('the moment of a message by the clock', () => {
   it('ends an invitation at its end, and never an active link', () => {
     const spec = { state: { column: 'state', active: 'active' }, expires: 'expires_at' };
     const now = Date.UTC(2026, 11, 16, 10, 0);
-    expect(invitationExpired(spec, { state: 'invited', expires_at: '2026-12-16 09:59:59' }, now)).toBe(true);
+    expect(invitationExpired(spec, { state: 'invited', expires_at: new Date(now - 1000) }, now)).toBe(true);
+    expect(invitationExpired(spec, { state: 'invited', expires_at: '2020-01-01 00:00:00' }, now)).toBe(true);
     expect(invitationExpired(spec, { state: 'invited', expires_at: new Date(now + 1000) }, now)).toBe(false);
     expect(invitationExpired(spec, { state: 'active', expires_at: '2026-01-01 00:00:00' }, now)).toBe(false);
     expect(invitationExpired(spec, { state: 'invited', expires_at: null }, now)).toBe(false);
