@@ -29,6 +29,9 @@ Every text comes in the eight languages the apps ship: `en-US`, `de-DE`, `fr-FR`
   booking on a set date). `NO_WITHDRAWAL_BASIS` names the exception. The lines end with no full stop, so they fit a
   label or a list; to show one as a sentence, add `FULL_STOP[locale]` ("。" in Chinese, "." everywhere else).
 - `EARLY_START_REQUEST`: the customer's request to start a service inside the 14 days (§ 356(5), § 357a(2) BGB).
+- `EARLY_ACCESS_DIGITAL`: the customer's consent to be given digital content (a recorded course, a download)
+  inside the 14 days, and that the right of withdrawal ends once it starts (§ 356(5) Nr. 1–2 BGB). The app picks
+  this line or the service's by what it sells, and its confirmation e-mail repeats the line with the time.
 - `contractSteps(kind, locale, facts)`: "How your contract is made", the Art. 246c EGBGB information, from the app's
   own facts (below). `ecommerceSteps(kind, locale, languages)` is the earlier, fixed wording: it says the
   confirmation e-mail carries the contract whatever the app does.

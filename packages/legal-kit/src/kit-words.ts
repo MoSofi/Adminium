@@ -15,7 +15,7 @@
  */
 import { CONTRACT_STEP_WORDS } from './contract-steps.js';
 import { LEGAL_EMAIL_WORDS } from './email-words.js';
-import { BUTTON_WORDS, CHECKOUT_WORDS, EARLY_START_REQUEST, ECOMMERCE_STEPS, FULL_STOP, NO_WITHDRAWAL, WITHDRAWAL_BUTTONS } from './lines.js';
+import { BUTTON_WORDS, CHECKOUT_WORDS, EARLY_ACCESS_DIGITAL, EARLY_START_REQUEST, ECOMMERCE_STEPS, FULL_STOP, NO_WITHDRAWAL, WITHDRAWAL_BUTTONS } from './lines.js';
 import { isLocale, LOCALES, type InEvery, type Locale } from './locales.js';
 import { LEGAL_NEED_WORDS } from './needs.js';
 import { overlayWords } from './overlay.js';
@@ -32,6 +32,7 @@ export const KIT_WORD_SETS = {
   noWithdrawal: NO_WITHDRAWAL,
   fullStop: FULL_STOP,
   earlyStart: EARLY_START_REQUEST,
+  earlyAccess: EARLY_ACCESS_DIGITAL,
   ecommerceSteps: ECOMMERCE_STEPS,
   checkout: CHECKOUT_WORDS,
   contractSteps: CONTRACT_STEP_WORDS,

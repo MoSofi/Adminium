@@ -14,6 +14,7 @@ import {
   buttonWords,
   CHECKOUT_WORDS,
   CONTRACT_KINDS,
+  EARLY_ACCESS_DIGITAL,
   EARLY_START_REQUEST,
   ecommerceSteps,
   FULL_STOP,
@@ -39,11 +40,27 @@ describe('the locked lines', () => {
       expect(Object.keys(BUTTON_WORDS[locale]).sort()).toEqual([...BUTTON_KINDS].sort());
       expect(Object.keys(NO_WITHDRAWAL[locale]).sort()).toEqual([...NO_WITHDRAWAL_REASONS].sort());
       expect(Object.keys(CHECKOUT_WORDS[locale].ways).sort()).toEqual([...PAYMENT_WAYS].sort());
-      for (const words of [BUTTON_WORDS, NO_WITHDRAWAL, WITHDRAWAL_BUTTONS, CHECKOUT_WORDS, EARLY_START_REQUEST]) {
+      for (const words of [BUTTON_WORDS, NO_WITHDRAWAL, WITHDRAWAL_BUTTONS, CHECKOUT_WORDS, EARLY_START_REQUEST, EARLY_ACCESS_DIGITAL]) {
         for (const line of strings(words[locale])) expect(line.trim(), locale).not.toBe('');
       }
     }
     expect(Object.keys(NO_WITHDRAWAL_BASIS).sort()).toEqual([...NO_WITHDRAWAL_REASONS].sort());
+  });
+
+  it('give digital content its own start-now line: consent, and the right lost once it starts (CR-LEGAL-1)', () => {
+    for (const locale of LOCALES) {
+      const line = EARLY_ACCESS_DIGITAL[locale];
+      expect(line, locale).not.toBe(EARLY_START_REQUEST[locale]);
+      expect(line, locale).not.toMatch(/[{}]/);
+      expect(line, locale).toMatch(/14|čtrnáct/);
+      // One line a tick box carries: two sentences at most, and never the service's "pay for what was done".
+      expect(line.length, locale).toBeLessThan(400);
+    }
+    expect(EARLY_ACCESS_DIGITAL['de-DE']).toContain('ausdrücklich zu');
+    expect(EARLY_ACCESS_DIGITAL['de-DE']).toContain('digitalen Inhalte');
+    expect(EARLY_ACCESS_DIGITAL['de-DE']).toContain('Widerrufsrecht verliere');
+    expect(EARLY_ACCESS_DIGITAL['en-US']).not.toMatch(/pay/i);
+    expect(EARLY_ACCESS_DIGITAL['de-DE']).not.toMatch(/Wertersatz/);
   });
 
   it('give the German button the statute’s words, and the withdrawal buttons theirs', () => {
