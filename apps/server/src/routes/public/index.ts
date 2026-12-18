@@ -1138,6 +1138,15 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
   const sessions = publicSessionsRepo(meta);
   const devices = publicDevicesRepo(meta);
   const challenges = publicChallengesRepo(meta);
+  /**
+   * Proved moments ago: an emailed link pressed, or a code typed, within the step-up window. A session a remembered
+   * device minted was opened just now, yet proves nothing about the mailbox now: a stolen device token would otherwise
+   * pass every step-up for ten minutes after a renew. So it, like a claim, asks a new code.
+   */
+  const freshlyProved = async (session: PublicSessionContext, now: number): Promise<boolean> =>
+    session.kind === 'link' && session.deviceId == null
+      ? session.openedAt !== undefined && now - session.openedAt <= STEP_UP_MS
+      : await challenges.markedSince(session.id, 'verified', now - STEP_UP_MS);
   const surfaceMembers = surfaceMembersRepo(meta);
   /** The customer surface each request on an app's key is on, as the gate found it. */
   const requestSurfaces = new WeakMap<FastifyRequest, RequestSurface>();
@@ -7028,10 +7037,6 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
       return row;
     };
 
-    /** Proved moments ago: a link pressed, or a code typed, within the step-up window. */
-    const freshlyProved = async (session: PublicSessionContext, now: number): Promise<boolean> =>
-      session.kind === 'link' ? session.openedAt !== undefined && now - session.openedAt <= STEP_UP_MS : await challenges.markedSince(session.id, 'verified', now - STEP_UP_MS);
-
     /** Whether the student named on a link is a minor, by the identity's own column (none named: no). */
     const minorOf = async (place: GuardianPlace, row: Row): Promise<boolean> => {
       const column = place.spec.minor;
@@ -7947,11 +7952,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         const { found, session, row } = person;
         if (found.resource.download !== true || deps.download === undefined) return fail(reply, 403, 'PUBLIC_CLAIM_UNAVAILABLE', 'This key does not support claims.');
         const now = Date.now();
-        const fresh =
-          session.kind === 'link'
-            ? session.openedAt !== undefined && now - session.openedAt <= STEP_UP_MS
-            : await challenges.markedSince(session.id, 'verified', now - STEP_UP_MS);
-        if (!fresh) return fail(reply, 403, 'PUBLIC_CODE_STEP_UP', 'Confirm a new code first.');
+        if (!(await freshlyProved(session, now))) return fail(reply, 403, 'PUBLIC_CODE_STEP_UP', 'Confirm a new code first.');
         const installId = ok.key.installId ?? null;
         if (row === null || installId === null) return fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such resource.');
         const address = provedAddressOf(ok.key.scope, session, row, addressSecret);
@@ -7999,13 +8000,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         const forget = found.resource.forget ?? null;
         if (forget === null) return fail(reply, 403, 'PUBLIC_CLAIM_UNAVAILABLE', 'This key does not support claims.');
         const now = Date.now();
-        // Proved moments ago: a link pressed (or a code typed) within the step-up window.
-        // A session a remembered device minted proves nothing about the mailbox now (LA13): it asks a new code.
-        const fresh =
-          session.kind === 'link' && session.deviceId == null
-            ? session.openedAt !== undefined && now - session.openedAt <= STEP_UP_MS
-            : await challenges.markedSince(session.id, 'verified', now - STEP_UP_MS);
-        if (!fresh) return fail(reply, 403, 'PUBLIC_CODE_STEP_UP', 'Confirm a new code first.');
+        if (!(await freshlyProved(session, now))) return fail(reply, 403, 'PUBLIC_CODE_STEP_UP', 'Confirm a new code first.');
         if (row === null) return fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such resource.');
         const oldAddress = row[person.claim.email];
         const values: Row = {};
