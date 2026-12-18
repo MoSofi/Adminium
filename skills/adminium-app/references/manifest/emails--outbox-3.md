@@ -11,7 +11,8 @@
 | `dropWhen` | 1–4 conditions on the row the message is about: `{ "column", <one test>, "reason" }`, the test being `eq`, `in`, `isNull`, `lte` or `gte`. While one holds, its waiting messages are skipped with the `reason`: `paid`, `void` or `no-longer-needed`. Only a message that waits (`hold`, or `due`) can be dropped. |
 | `recipient` | `{ "setting" }`: send to the address a setting holds (a studio's own `reply_to`), never to the person the row links. The setting is `{ "table", "column" }` of the settings row, or `{ "addOn", "setting" }` of a required add-on. Or `{ "column", "name"?, "language"? }`: send to the address a `text` column of the producing row holds (the friend a ticket is offered to), with that row's `name` column as the name and its `language` column as the message's language. |
 | `replyTo` | `{ "staff": column }`: a reply to the message goes to the person a [staff column](https://docs.adminium.dev/reference/manifest/#whose-a-row-is) names, at the address they sign in with. The column is one of the row the message is about (`owner_id`), or of the row one of its links names (`deal_id.owner_id`: the owner of a quote's deal). See [A reply to the rep](https://docs.adminium.dev/reference/manifest/#a-reply-to-the-rep). Needs Adminium 0.3.28. |
-| `each` | `{ "from", "through" }`: one message to each person the links reach from the row's `from` column, through 1–3 link tables (`{ "table", "from", "to", "where"? }`), the last giving keys of the recipient's table: a class's members, and their active guardians. Each person their own message, once; past 2000 people nobody is told. On a producer of a create or a change, never with `recipient`. See [People of a school](https://docs.adminium.dev/guides/apps/school-people/#one-message-to-each-member). Needs Adminium 0.4.0-rc.17. |
+| `each` | `{ "from", "through" }`: one message to each person the links reach from the row's `from` column, through 1–3 link tables (`{ "table", "from", "to", "where"? }`), the last giving keys of the recipient's table: a class's members, and their active guardians. Each person their own message, once; past 2000 people nobody is told. On a producer of a create, a change, a reminder (`before`) or by the clock (`every`), never a removal and never with `recipient`. On a reminder or by the clock it needs Adminium 0.4.0-rc.19 (`outbox.eachByClock`). See [People of a school](https://docs.adminium.dev/guides/apps/school-people/#one-message-to-each-member). Needs Adminium 0.4.0-rc.17. |
+| `staff` | `{ "from"?, "through"?, "user": { "table", "column", "where"? } }`: to staff instead of the outbox's recipient. Each person who signs in here that the app's staff rows name (`user.column`, a [staff column](https://docs.adminium.dev/reference/manifest/#whose-a-row-is) of `user.table`) gets their own message at their own sign-in address, read when it is written; a person removed, suspended or only invited gets none. Reached from the row the message is about: its `from` column links a staff row, or, with `through` (1–3 link tables as in `each`), leads there (a course's teachers through `course_staff`). With no `from`: every staff row meeting `user.where` (`[{ "column": "kind", "in": ["office"] }]`). Past 200 people nobody is told. Not with `each`, `recipient`, `hold`, `due` or `optIn`, nor on a removal. Needs Adminium 0.4.0-rc.19 (`outbox.staff`). |
 | `holdSeconds` | 1–3600: the message waits this many seconds before it may go, so a move taken back at once (an order marked ready by mistake) drops it by `dropWhen` before anyone is told. A message dropped so does not stop the next one of its kind. Needs the outbox's `due` column; not on a `before` producer, nor with `hold`, `due` or `batchMinutes`. |
 | `repeatBy` | A column of the row the message is about: one message for each value it holds, not one for the row for ever (a ticket offered again, its link made afresh, is emailed again). A message for an earlier value not yet sent is skipped as overtaken. Needs the outbox's `repeatKey` column; not on a `before` producer, nor with `batchMinutes`. |
 | `repeat` | `true`: one message for each change it hears of, not one for the row for ever ("Resend tickets" twice is two messages). Only on an `onChange` producer, and not with `repeatBy` or `batchMinutes`. |
@@ -40,21 +41,3 @@ whichever way the shop is set, each with its own subject and preheader:
   { "kind": "order-received", "link": "order_id", "onCreate": { "table": "orders" }, "payments": "off" }
 ]
 ```
-
-- A mail that only makes sense with payments on ("Your delivery quote is accepted — pay online")
-  is `on` alone: with payments off nothing is sent.
-- A preheader that follows payments ("You owe {balance}" with them on, "{balance} still to settle"
-  with them off) is two kinds, each with its template.
-- The row is one of the app's payable tables, or a child row whose `via` points at one. Never on an
-  `onDelete` producer.
-- A row someone who manages payments is [rehearsing](https://docs.adminium.dev/guides/take-payments/#try-an-app-as-a-customer)
-  counts as on: its mail goes to them, marked TEST, with the row's own link and a test pay link
-  (Adminium 0.3.63).
-
-`due.days` is one of:
-
-| `days` | Days after the date |
-|---|---|
-| a number, 0–3650 | That many. |
-| `{ "byColumn", "values" }` | One number per value of a column of the row (`ladder`: gentle 7, firm 1). Every value of the column needs its days. |
-| `{ "setting", "byColumn"?, "index"? }` | Read from a setting when the message is made, and again whenever its inputs move: a number, a list (`index`, 0–9, picks one), or, with `byColumn`, lists per value of that column (`{ "gentle": [7, 21, 45], … }`). |

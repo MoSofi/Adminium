@@ -34,7 +34,7 @@
 | `references/guides/course-gates--rows-held-through-another-via.md` | Rows held through another: `via` | 3422 |
 | `references/guides/course-gates--what-a-browser-may-never-write.md` | What a browser may never write | 844 |
 | `references/guides/course-gates--enrolling-the-source-door.md` | Enrolling: the source door | 1020 |
-| `references/guides/course-gates--enrolling-from-the-page-the-enrol-door.md` | Enrolling from the page: the enrol door | 3354 |
+| `references/guides/course-gates--enrolling-from-the-page-the-enrol-door.md` | Enrolling from the page: the enrol door | 3761 |
 | `references/guides/course-gates--completion-worked-out-on-the-server.md` | Completion, worked out on the server | 3361 |
 | `references/guides/course-gates--more-public-entries.md` | More public entries | 382 |
 | `references/guides/course-gates--which-adminium-each-word-needs.md` | Which Adminium each word needs | 996 |

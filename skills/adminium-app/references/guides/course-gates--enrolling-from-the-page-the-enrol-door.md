@@ -48,6 +48,10 @@ the course must be `unique` together on the enrolments table. The rows go throug
 service: formulas, totals, stamps, rules and emails run as for any row.
 
 A credit enrolment opens the course through its credit row, which stops counting when the
-membership lapses. An enrolments source in the gate with no end (`state` active, no `ends_at`)
-would keep opening it, so leave the credit's enrolments out of that source
-(`{ "column": "way", "in": ["paid", "free", "office"] }`).
+membership lapses. An enrolments source in the gate that opens on the credit's enrolment by
+itself would keep the course open for good, so the install refuses it: leave the credit's
+enrolments out of that source (`{ "column": "way", "in": ["paid", "free", "office"] }`). A credit
+asked for a course the learner holds another way spends nothing (`200`, `created: false`); one
+asked for a course whose enrolment the school ended is refused (`exists`); one whose earlier credit
+lapsed is spent again, and the enrolment kept. The entry's `requireSetting` and `requirePayments`
+hold for the door as for a create (`403 PUBLIC_SWITCHED_OFF`).

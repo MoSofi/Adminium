@@ -33,7 +33,7 @@
 | `references/manifest/public-access--a-row-s-own-link.md` | Public access — A row's own link | 3677 |
 | `references/manifest/public-access--delete-my-details.md` | Public access — Delete my details | 1801 |
 | `references/manifest/public-access--download-my-data.md` | Public access — Download my data | 905 |
-| `references/manifest/public-access--the-enrol-door.md` | Public access — The enrol door | 2476 |
+| `references/manifest/public-access--the-enrol-door.md` | Public access — The enrol door | 2786 |
 | `references/manifest/public-access--reads-for-a-signed-in-guest.md` | Public access — Reads for a signed-in guest | 556 |
 | `references/manifest/public-access--withheld-columns.md` | Public access — Withheld columns | 2088 |
 | `references/manifest/public-access--limits-on-a-guest-s-change.md` | Public access — Limits on a guest's change | 1325 |

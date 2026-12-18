@@ -30,6 +30,30 @@ With `via`, the source is a **child** row and the message is about the row its f
 points at: a version posted to a deliverable makes a message linked to the deliverable, and
 addressed through it. `link` then points at that parent's table.
 
+#### By the clock
+
+`every` queues a message on a schedule instead of on a write: every day at `at` (`"HH:MM"` on the
+venue's clock), or once a week on `day` (`monday` … `sunday`), one message about each row of
+`table` that meets `where` then; with `each` or `staff`, one to each of the people reached.
+
+```json
+{ "kind": "guardian-week", "link": "link_id",
+  "every": { "table": "guardian_links", "day": "monday", "at": "08:00", "where": { "column": "state", "eq": "active" } },
+  "each": { "from": "id", "through": [{ "table": "guardian_links", "from": "id", "to": "guardian_id" }] } },
+{ "kind": "questions-waiting", "link": "course_id",
+  "every": { "table": "courses", "at": "08:00", "where": { "column": "has_questions", "eq": 1 } },
+  "staff": { "from": "id", "through": [{ "table": "course_staff", "from": "course_id", "to": "staff_id" }],
+             "user": { "table": "staff", "column": "user_id" } } }
+```
+
+The moment is kept in the outbox's `due` column (the outbox names one), so each row, and each
+person, gets one message each time however often the minute scan runs. A moment that passed while
+the server was away is sent within the day after it, never later. A digest's figures are columns
+of the row the message is about (a course's total of questions waiting, a rollup; `has_questions`,
+a formula of it that is 1 or 0, for `where`), read by the template as any other. At most 5000 rows a time; past that the rest wait for the next. It takes
+none of `due`, `batchMinutes`, `holdSeconds` and `repeatBy`. Needs Adminium 0.4.0-rc.19 (the word
+`outbox.every`).
+
 #### A row that is removed
 
 `onDelete` writes a message when a row of `table` is removed: from the dashboard, by a bulk
@@ -50,10 +74,9 @@ removal (one message a row), from an app's own screen, or through a public entry
 - each removal is its own message. A sample row, a row taken back by an undo of its creation, and
   a child row removed inside its parent's own save write none.
 
-Naming a table in `onDelete` also means **its rows are never held by their messages**. Without it,
-a row that any message links (sent last year, or still waiting) cannot be removed: the database
-refuses it (`409`). With it, as a row of that table goes, every message that named it through the
-producer's `link` loses that link and stays in the log with what it kept, and one that had not
+**A row is never held by its messages** (from Adminium 0.4.0-rc.19 for every table an outbox links;
+before it only for a table an `onDelete` producer names, and others were refused with `409`). As a
+row goes, every message that named it through any link of the app's outbox loses that link and stays in the log with what it kept, and one that had not
 gone yet (queued, or held) is skipped with the reason `no-longer-needed`. A `skipReason` column
 that is an enum therefore offers `no-longer-needed`. This holds for every removal made through
 Adminium, also while the app is switched off; a row removed by SQL of your own is still refused by
