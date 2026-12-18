@@ -125,7 +125,7 @@ function definitionKindOf(stored: unknown): unknown {
 }
 
 /**
- * Whether a forms row is a quiz (D44): its `kind`, its draft's or its
+ * Whether a forms row is a quiz: its `kind`, its draft's or its
  * published copy's kind says so. Any one is enough, so a row changed to a
  * form while its published copy is still a quiz is one too.
  */

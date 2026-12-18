@@ -86,7 +86,7 @@ const ASK: FormDefinitionInput = {
 
 const QUIZ_SLUGS = ['unit-quiz', 'form-row-quiz-copy', 'closed-quiz', 'quiz-row-form-copy'] as const;
 
-describe.each(LEGS)('a quiz at the forms doors (D44) — %s', (dialect, available) => {
+describe.each(LEGS)('a quiz at the forms doors — %s', (dialect, available) => {
   let h: Harness;
   let composed: ComposedServer;
   let root: string;

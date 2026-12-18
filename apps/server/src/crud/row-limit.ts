@@ -638,7 +638,7 @@ export function rowTestTables(model: Pick<EffectiveModel, 'tables' | 'relations'
 export function isRowLimited(ctx: RowLimitContext, tableId: string, action: RowAction): boolean {
   /*
    * A forms add-on's forms and answers: that no plain read reaches a quiz (LA18) holds nobody to some of
-   * the forms. Every whole count or preview of them refuses a quiz itself (D44), so only the person's own
+   * the forms. Every whole count or preview of them refuses a quiz itself, so only the person's own
    * limits say whether they read the rest whole.
    */
   const table = ctx.model.tables.find((candidate) => candidate.id === tableId);

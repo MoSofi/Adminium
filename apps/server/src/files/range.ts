@@ -7,7 +7,7 @@
  * Several ranges at once (`bytes=0-1,5-6`) and any other unit read as no
  * range at all: the whole file is sent, which every client takes. A range
  * that starts at or past the file's end is `unsatisfiable`: the media routes
- * answer 416 with the file's size, as RFC 9110 §15.5.17 says, so a player
+ * answer 416 with the file's size, as RFC 9110 says for a range not satisfiable, so a player
  * that guessed a length learns the real one instead of a whole film.
  */
 
