@@ -260,5 +260,5 @@ A producer of a create or a change may write one message to each person the link
 ## Staff from an application
 
 An application to teach is a row of the app's own. Accepting it makes a row of the app's staff
-table, by a state action or a rule. The app's [`staffAccounts`](/reference/manifest/#staffaccounts)
+table, by a state action or a rule. The app's [`staffAccounts`](/reference/manifest/#staff-accounts)
 lets its HR role invite that person with the role `invitedByApp` names, and no other.
