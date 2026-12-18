@@ -66,8 +66,8 @@ test.describe('email templates manager', () => {
     // receipt, a reply, a solved request, its one question, a follow-up opened,
     // the copy a Cc gets, the team's week, and a membership's cancel received
     // (`BUILTIN_EMAIL_TEMPLATE_KEYS`).
-    await expect(page.getByTestId('email-card')).toHaveCount(248);
-    await expect(page.getByTestId('tab-count').first()).toHaveText('248');
+    await expect(page.getByTestId('email-card')).toHaveCount(249);
+    await expect(page.getByTestId('tab-count').first()).toHaveText('249');
     await testInfo.attach('manager-gallery', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
 
     // A topic is one flow (`groupDocuments` keys on the template key), so thirty-one.
@@ -159,7 +159,7 @@ test.describe('email templates manager', () => {
     await expect(page.getByTestId('email-save-chip')).toHaveText('All changes saved');
     await page.getByRole('link', { name: 'Back' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Email templates' })).toBeVisible();
-    await expect(page.getByTestId('email-card')).toHaveCount(248);
+    await expect(page.getByTestId('email-card')).toHaveCount(249);
   });
 
   test('the canvas draws every block kind without blocking a11y violations (axe)', async ({ page }, testInfo) => {
@@ -407,6 +407,6 @@ test.describe('email templates manager', () => {
     await expect(page.getByText('No archived templates')).toBeVisible();
     await page.getByRole('button', { name: 'Leave archived' }).click();
     await expect(page.getByTestId('email-archived-chip')).toBeHidden();
-    await expect(page.getByTestId('email-card')).toHaveCount(248);
+    await expect(page.getByTestId('email-card')).toHaveCount(249);
   });
 });
