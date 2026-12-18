@@ -1,5 +1,14 @@
 # @adminium/widgets
 
+## 0.4.0-rc.17
+
+### Patch Changes
+
+- @adminium/charts@0.4.0-rc.17
+  - @adminium/i18n@0.4.0-rc.17
+  - @adminium/tokens@0.4.0-rc.17
+  - @adminium/ui@0.4.0-rc.17
+
 ## 0.4.0-rc.16
 
 ### Patch Changes

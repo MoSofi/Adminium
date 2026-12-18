@@ -1,5 +1,9 @@
 # @adminium/legal-kit
 
+## 0.4.0-rc.17
+
+No changes in this release.
+
 ## 0.4.0-rc.16
 
 ### Patch Changes
