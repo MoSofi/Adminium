@@ -431,6 +431,10 @@ export function hasPhoneSide(manifest: Manifest): boolean {
 /** `sampleData.people` and `.teams`: an app's, each key once, each role one of the app's own, each team of the people listed. */
 function samplePeopleIssues(manifest: Manifest): ManifestIssue[] {
   const out: ManifestIssue[] = [];
+  // Sample memberships are recorded from the sample's member rows: an app's, with a member table to read them from.
+  if ((manifest.sampleData as { memberships?: true } | undefined)?.memberships === true && (manifest.kind !== 'app' || (manifest.memberships ?? []).length === 0)) {
+    out.push({ path: 'sampleData.memberships', message: 'sample memberships are recorded from an app\'s member rows: the app maps them in "memberships"' });
+  }
   const sample = manifest.sampleData as { people?: { key: string; role?: string | undefined }[] | undefined; teams?: { name: string; lead?: string | undefined; members: string[] }[] | undefined } | undefined;
   const people = sample?.people;
   const teams = sample?.teams;

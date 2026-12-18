@@ -1,0 +1,117 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * A sample's members recorded as Adminium's own (plan 92 LA28,
+ * `sampleData.memberships`), through the real installer and "Add sample
+ * data" on every engine: each sample member row becomes a test membership as
+ * it reads (customer, plan, status, paid-through day), with the sample's
+ * period rows that name it as its periods; a row that does not read is left
+ * and told; "Remove sample data" ends them. Without the word, nothing is
+ * recorded.
+ */
+import { WORD_FLOORS } from '@adminium/manifest';
+import { membershipsRepo, snapshotsRepo, type Membership } from '@adminium/meta';
+import { afterAll, describe, expect, it, vi } from 'vitest';
+
+import { app } from '../../../packages/manifest/test/memberships-fixture.js';
+import { createAppStore } from '../src/apps/store.js';
+import { createSampleDataService, findSampleApp } from '../src/apps/sample-data.js';
+import type { FileStore } from '../src/files/store.js';
+import { endRemovedTestMembers, recordSampleMembers } from '../src/memberships/sample.js';
+import { createPayableSources } from '../src/payments/payables.js';
+import { installInvoicing, LEGS, type InvoicingHarness } from './invoicing-install.helpers.js';
+
+// The words install here as they will once the release runs them.
+vi.mock('../src/version.js', () => ({ APP_VERSION: '0.4.0-rc.17' }));
+vi.mock('../src/crud/unbuilt-rules.js', async (original) => ({ ...(await original<typeof import('../src/crud/unbuilt-rules.js')>()), refuseUnbuiltManifest: () => undefined }));
+
+const memoryFiles = { write: async () => ({ storageKey: 'x', sizeBytes: 0, sha256: '', destinationId: null, storage: 'memory' }) } as unknown as FileStore;
+
+const BUNDLE = {
+  format: 'adminium.sample/1',
+  app: 'studio',
+  tables: [
+    { ref: 'customers', rows: [{ '@label': 'mia', id: 1, name: 'Mia', email: 'mia@sample.invalid' }, { '@label': 'noor', id: 2, name: 'Noor', email: 'noor@sample.invalid' }] },
+    { ref: 'membership_plans', rows: [{ '@label': 'monthly', id: 7, name: 'Monthly', price: '30.00', period: 'month', period_count: 1, active: true }] },
+    {
+      ref: 'memberships',
+      rows: [
+        { '@label': 'mia-m', id: 11, customer_id: { '@ref': 'mia' }, email: 'mia@sample.invalid', plan_id: { '@ref': 'monthly' }, status: 'active', paid_through: '2026-12-31', way: 'link' },
+        // A second member row for the same customer: she holds one there already, so it is left, and told.
+        { '@label': 'mia-again', id: 12, customer_id: { '@ref': 'mia' }, email: 'mia@sample.invalid', plan_id: { '@ref': 'monthly' }, status: 'active', paid_through: null, way: 'link' },
+      ],
+    },
+    {
+      ref: 'membership_periods',
+      rows: [{ '@label': 'mia-p1', id: 21, membership_id: { '@ref': 'mia-m' }, kind: 'period', starts_on: '2026-12-01', ends_on: '2026-12-31', amount: '30.00', due: '30.00', state: 'paid' }],
+    },
+  ],
+};
+
+for (const [dialect, reachable] of LEGS) {
+  describe.skipIf(!reachable)(`sample memberships on ${dialect}`, () => {
+    const harnesses: InvoicingHarness[] = [];
+    afterAll(async () => {
+      for (const h of harnesses) await h.close();
+    });
+
+    const install = async (memberships: boolean) => {
+      const doc = app(undefined, { compatibility: { minAdminiumVersion: WORD_FLOORS['sampleData.memberships'] }, sampleData: { file: 'seeds/studio.sample.json', ...(memberships ? { memberships: true } : {}) } });
+      const h = await installInvoicing(dialect, doc, undefined, { 'seeds/studio.sample.json': JSON.stringify(BUNDLE) });
+      harnesses.push(h);
+      const told: string[] = [];
+      const deps = {
+        meta: h.meta,
+        sources: createPayableSources({ meta: h.meta, manager: h.manager }),
+        subscriptionFor: async () => ({ ok: false as const, code: 'NOT_INSTALLED' as const, message: 'no' }),
+        enqueue: async () => undefined,
+        currencyOf: async () => 'EUR',
+        warn: (_fields: Record<string, unknown>, message: string) => told.push(message),
+      };
+      const service = createSampleDataService({
+        meta: h.meta,
+        manager: h.manager,
+        store: createAppStore({ dataDir: h.dataDir }),
+        files: memoryFiles,
+        onRowsAdded: async (connectionId, manifest, rows) => void (await recordSampleMembers(deps as never, connectionId, manifest, rows)),
+        onRowsRemoved: async (connectionId, rows) => void (await endRemovedTestMembers(deps as never, connectionId, rows)),
+      });
+      const sampleApp = (await findSampleApp(h.meta, 'studio'))!;
+      const tables = (JSON.parse(JSON.stringify((await snapshotsRepo(h.meta).latest(h.connectionId))!.schema)) as { tables: { id: string; name: string }[] }).tables;
+      const name = { connectionId: h.connectionId, appKey: 'studio', membersTable: tables.find((one) => one.name === 'memberships')!.id };
+      return {
+        h,
+        told,
+        add: () => service.add(sampleApp, { locale: 'en-US', userId: null, userLabel: 'test', now: Date.now() }),
+        remove: () => service.remove(sampleApp, { keepChanged: false, userId: null, userLabel: 'test' }),
+        held: async (customer: string): Promise<Membership[]> => membershipsRepo(h.meta).forCustomer(name, customer),
+      };
+    };
+
+    it("records the sample's members as Adminium's own, and ends them with the sample", async () => {
+      const s = await install(true);
+      await s.add();
+      const [mia] = await s.held('1');
+      expect(mia).toMatchObject({ mode: 'test', status: 'active', way: 'link', planKey: '7', memberKey: '11', priceAmount: '30.00', currency: 'EUR' });
+      // Paid through the last day the row says: to the start of the day after it, on the venue's calendar.
+      const near = (at: number, day: string) => Math.abs(at - Date.parse(`${day}T00:00:00Z`)) <= 14 * 3_600_000;
+      expect(near(mia!.paidThrough!, '2027-01-01')).toBe(true);
+      const periods = await membershipsRepo(s.h.meta).periodsOf(mia!.id);
+      expect(periods).toHaveLength(1);
+      expect(periods[0]).toMatchObject({ kind: 'period', state: 'paid', amount: '30.00', periodKey: '21' });
+      expect(near(periods[0]!.startsAt, '2026-12-01')).toBe(true);
+      expect(near(periods[0]!.endsAt, '2027-01-01')).toBe(true);
+      // Mia's second row: she holds one there already, so it is left, and told.
+      expect(await s.held('1')).toHaveLength(1);
+      expect(s.told.some((line) => line.includes('holds a membership there already'))).toBe(true);
+
+      await s.remove();
+      expect((await s.held('1'))[0]).toMatchObject({ status: 'ended' });
+    }, 240_000);
+
+    it('records nothing without the word', async () => {
+      const s = await install(false);
+      await s.add();
+      expect(await s.held('1')).toEqual([]);
+    }, 240_000);
+  });
+}

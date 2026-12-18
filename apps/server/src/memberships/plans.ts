@@ -33,6 +33,8 @@ export interface MembershipPlan {
   maxPeriods: number | null;
   /** Periods a member stays before a cancel takes effect, or null. */
   minimumPeriods: number | null;
+  /** It sells recorded content only (`plans.content`, plan 92 LA27): no share back, and the right of withdrawal ends at first access with consent. */
+  recorded?: boolean;
 }
 
 function text(value: unknown): string | null {
@@ -90,6 +92,7 @@ export function planOf(entry: Pick<MembershipEntry, 'plans'>, key: string, row: 
     joiningFee: fee,
     maxPeriods,
     minimumPeriods,
+    recorded: plans.content != null && plans.content.recorded.includes(text(row[plans.content.column]) ?? ''),
   };
 }
 

@@ -104,6 +104,22 @@ describe('the memberships word', () => {
     expect(WORD_FLOORS['memberships.periodPlan']).toBe('0.4.0-rc.14');
   });
 
+  it('may say what a plan sells, a value the column holds, with the consent it reads (LA27)', () => {
+    const selling = (recorded: string[], over: Doc = {}) => {
+      const doc = app([entry({ plans: { ...(entry()['plans'] as Doc), content: { column: 'sells', recorded } }, ...over })], { compatibility: { minAdminiumVersion: WORD_FLOORS['memberships.content'] } });
+      columnsOf(doc, 'membership_plans').push({ ref: 'sells', type: 'enum', enum: ['recorded', 'live', 'mixed'], default: 'recorded' });
+      return doc;
+    };
+    expect(issues(selling(['recorded']))).toEqual([]);
+    expect(found(selling(['taped']))).toContain('"taped" is not a value of "membership_plans.sells"');
+    const noLegal = selling(['recorded'], { member: { ...(entry()['member'] as Doc), legal: undefined } });
+    expect(found(noLegal)).toContain('map "member.legal"');
+    expect(installFloorWords(selling(['recorded'])).find((one) => one.word === 'memberships.content')).toEqual({ word: 'memberships.content', path: 'memberships.0.plans.content' });
+    const early = selling(['recorded']);
+    (early['compatibility'] as Doc)['minAdminiumVersion'] = '0.4.0-rc.14';
+    expect(found(early)).toContain('"memberships.content" is read by Adminium');
+  });
+
   it("may take a no-card trial's credits as a trial period, whose kind the column must take", () => {
     const withTrials = (kinds: string[]) => {
       const doc = app([entry({ periods: { ...(entry()['periods'] as Doc), trials: true } })], { compatibility: { minAdminiumVersion: '0.4.0-rc.14' } });

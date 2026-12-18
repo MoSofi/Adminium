@@ -164,7 +164,7 @@ Forty-eight namespaces. Counts are operations, not paths.
 | `/api/v1/presence` | 1 | Someone is using this dashboard: an empty answer the dashboard asks for once a minute while its person is active, only where the operator set ADMINIUM_PRESENCE=on, for a proxy that counts any request as use |
 | `/api/v1/privacy/*` | 40 | A person’s data by their e-mail address — finding everything kept about them, downloading it as a .zip of JSON and CSV, erasing them in place (with a preview of what goes and what stays), and how long things are kept — plus the privacy notice (business name, notice address), the sender’s postal address and visitor counting (Off, Counts only or Per visitor, and the visitor banner’s words). Needs privacy.manage (only the Super Admin holds it unless granted) and a signed-in person; the postal address needs settings.manage. |
 | `/api/v1/project/*` | 13 | A project folder on the server that runs one — which pages and schema customizations differ from the deployed files, settling a page changed on both sides, the changed copies `adminium pull --from` writes into the project, running the project’s actions, the built files of its own pages and widgets, and what Studio shows about the project |
-| `/api/v1/public/*` | 98 | The scoped public API for customer- and staff-facing pages (off by default) |
+| `/api/v1/public/*` | 99 | The scoped public API for customer- and staff-facing pages (off by default) |
 | `/api/v1/public-api/*` | 3 | Turn the public API on or off, and see whether this instance opted in |
 | `/api/v1/public-endpoints/*` | 5 | Build the endpoints a key can be granted — source, columns, filters, methods and limits |
 | `/api/v1/public-keys/*` | 6 | Issue, reveal, rotate and revoke the browser-safe keys your pages use |
@@ -1378,6 +1378,7 @@ POST /api/v1/public/session/renew
 POST /api/v1/public/session/alive
 GET /api/v1/public/session/devices
 DELETE /api/v1/public/session/devices/{id}
+GET /api/v1/public/account/data
 DELETE /api/v1/public/account
 POST /api/v1/public/records/{ref}/{id}/new-link
 GET /api/v1/public/records/{ref}/{id}/review
@@ -2099,6 +2100,7 @@ transaction as the new code: when it cannot be, nothing is made and nothing coun
 | `POST /public/session/alive` | `keepAlive` | Keeps this session, and the device it came from, alive while the page sends nothing else. `401` `PUBLIC_SESSION_REQUIRED` with no session. |
 | `GET /public/session/devices` | `devices` | The devices the person is kept signed in on: `id`, `label`, `signedInAt`, `lastUsedAt`, `expiresAt`, `current`. |
 | `DELETE /public/session/devices/:id` | `endDevice` | Signs one device out, with every session it minted. Another person's device is `404`. |
+| `GET /public/account/data` | `downloadMyData` | The person's own data, as a `.zip` (Adminium 0.4.0-rc.17): on an identity entry with `download`, else `403` `PUBLIC_CLAIM_UNAVAILABLE`. Needs a mailbox proved in the last ten minutes, as `DELETE /public/account` does. See [Download my data](/reference/manifest/#download-my-data). |
 
 `DELETE /public/session` with `{ "device": "adm_dev_…" }` signs that device out too. A device token
 comes only from a sign-in that ticked "keep me signed in" (`remember: true` on
@@ -2266,6 +2268,17 @@ by no cache; an open entry's by the browser only. An address is held to 1,200 pi
 only a column some entry plays). `GET /public/media/positions?ref={ref}&rowIds=1,2,3` (up to 100
 rows) gives them back to that person alone. Without a session the first is a `404` and the second
 an empty list. A person's places go with the key.
+
+### The install's shape, and the owner's preview
+
+`GET /public/config` names the app's modules that are on, by id (`modules`: `["creator",
+"academy"]`), as the owner switched them on this key's install, so a build picks its menus by the
+shape. It is absent for a key of no app and an app with no modules. On the owner's preview of a
+surface that is not open to customers yet (or of a look not live yet) only, it also says
+`preview: true` and where Studio keeps this install's legal texts (`console.legal`, on the
+server's public address, or a path on its own when it has none), so a page can draw the owner's
+empty states ("Preview: not live", "Open Studio › Legal texts") and never a customer's. A
+customer's read carries neither. Adminium 0.4.0-rc.17.
 
 ### The server's clock
 

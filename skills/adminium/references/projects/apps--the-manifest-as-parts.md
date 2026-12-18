@@ -27,6 +27,7 @@ is written:
 | `staff-accounts.json` | `staffAccounts`, as the object |
 | `person-import.json` | `personImport`, as the object |
 | `record-classes.json` | `recordClasses`, as the array |
+| `issues.json` | `issues`, as the array |
 
 Only `app.json`, one table and one page are required. A part you do not need is simply not there.
 A file that is none of these is an error, so a misspelt name cannot be silently left out, and

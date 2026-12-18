@@ -285,6 +285,42 @@ export interface SessionTransport {
   onSessionEnded: (listener: (code: string) => void) => void;
   /** The CSRF token the session holds now, for a request made outside this transport. */
   csrf: () => string | null;
+  /**
+   * A file sent to Adminium's files route through the same session (`POST /api/v1/files`), under the person's own
+   * grants: with `table`, they need to create there (or update the row `recordId` names); with `column`, its file
+   * rule narrows what is taken. Answers the file and the ref to write in the row's file column. Adminium 0.3.0 and
+   * later; this method from app-kit's plan 92 release (LA33).
+   */
+  upload: (file: Blob, target: StaffFileTarget, options?: CallOptions) => Promise<StaffFileSent>;
+  /**
+   * A file's bytes through the same session (`GET /api/v1/files/:id/content`, or another same-origin path that
+   * answers bytes): an attached file needs a read of its row. The name and inline-or-attachment are the server's.
+   */
+  bytes: (path: string, options?: CallOptions) => Promise<StaffFileBytes>;
+}
+
+/** Where a staff upload goes: the connection (the transport's own when left out), and the table, row and column it is for. */
+export interface StaffFileTarget {
+  filename: string;
+  connectionId?: string;
+  table?: string;
+  /** The row it is attached to on upload; left out on a form whose row is not made yet. */
+  recordId?: string;
+  /** The file column whose rule narrows the types and sizes taken, and shapes the ref. */
+  column?: string;
+}
+
+/** A file Adminium took: its id, and the ref a file column holds (absent when no column was named). */
+export interface StaffFileSent {
+  file: { id: string; filename: string; mime: string; sizeBytes: number; sha256: string } & Record<string, unknown>;
+  ref?: string;
+}
+
+/** A file read: its bytes, its name and whether the server offered it inline. */
+export interface StaffFileBytes {
+  blob: Blob;
+  filename: string | null;
+  inline: boolean;
 }
 
 /**
@@ -316,11 +352,11 @@ export function createSessionTransport(opts: SessionPortOptions): SessionTranspo
 
   const installId = typeof opts.installId === 'string' && opts.installId.length > 0 ? opts.installId : null;
 
-  async function call<T>(path: string, init?: RequestInit, options: CallOptions = {}): Promise<T> {
+  async function call<T>(path: string, init?: RequestInit, options: CallOptions = {}, raw: RawExchange = {}): Promise<T> {
     const deadline = options.deadlineMs;
     return deadline === undefined
-      ? exchange<T>(path, init, undefined)
-      : within(deadline, (signal) => exchange<T>(path, init, signal, true));
+      ? exchange<T>(path, init, undefined, false, raw)
+      : within(deadline, (signal) => exchange<T>(path, init, signal, true, raw));
   }
 
   /** One request given `ms` to answer, its body included: the fetch is aborted then, and the wait ends then even if the fetch ignores the abort. */
@@ -346,7 +382,7 @@ export function createSessionTransport(opts: SessionPortOptions): SessionTranspo
     }
   }
 
-  async function exchange<T>(path: string, init: RequestInit | undefined, signal: AbortSignal | undefined, hurried = false): Promise<T> {
+  async function exchange<T>(path: string, init: RequestInit | undefined, signal: AbortSignal | undefined, hurried = false, raw: RawExchange = {}): Promise<T> {
     if (!isSameOriginPath(path)) {
       throw new SessionPortError(`"${path}" is not a path on this origin`, 400, 'NOT_SAME_ORIGIN');
     }
@@ -357,8 +393,8 @@ export function createSessionTransport(opts: SessionPortOptions): SessionTranspo
         ...init,
         ...(signal === undefined ? {} : { signal }),
         headers: {
-          accept: 'application/json',
-          ...(init?.body !== undefined ? { 'content-type': 'application/json' } : {}),
+          accept: raw.bytes === true ? '*/*' : 'application/json',
+          ...(init?.body !== undefined ? { 'content-type': raw.contentType ?? 'application/json' } : {}),
           ...(mutating && csrfToken !== null ? { [CSRF_HEADER]: csrfToken } : {}),
           ...(installId !== null ? { [INSTALL_HEADER]: installId } : {}),
           ...(init?.headers as Record<string, string> | undefined),
@@ -369,6 +405,13 @@ export function createSessionTransport(opts: SessionPortOptions): SessionTranspo
     for (let retry = 0; !mutating && !hurried && response.status === 429 && retry < RATE_RETRIES; retry += 1) {
       await sleep(rateLimitWait(response.headers.get('retry-after')));
       response = await send();
+    }
+
+    // Bytes asked for and answered: the file itself, its name and how it is offered, as the server sent them.
+    if (raw.bytes === true && response.ok) {
+      const disposition = response.headers.get('content-disposition') ?? '';
+      const named = /filename\*=UTF-8''([^;]+)/.exec(disposition)?.[1];
+      return { blob: await response.blob(), filename: named === undefined ? null : decodeURIComponent(named), inline: disposition.startsWith('inline') } as T;
     }
 
     let body: unknown = null;
@@ -650,5 +693,27 @@ export function createSessionTransport(opts: SessionPortOptions): SessionTranspo
     csrf(): string | null {
       return csrfToken;
     },
+    async upload(file: Blob, target: StaffFileTarget, options?: CallOptions): Promise<StaffFileSent> {
+      const conn = target.connectionId ?? (await discover());
+      if (csrfToken === null) throw new SessionPortError('call config() before upload(): the CSRF token is captured there', 500, 'CSRF_TOKEN_MISSING');
+      const query = new URLSearchParams({ filename: target.filename, connectionId: conn });
+      if (target.table !== undefined) query.set('table', target.table);
+      if (target.recordId !== undefined) query.set('recordId', target.recordId);
+      if (target.column !== undefined) query.set('column', target.column);
+      const sent = await call<{ data: StaffFileSent['file']; ref?: string }>(`/api/v1/files?${query.toString()}`, { method: 'POST', body: file }, options, {
+        contentType: file.type === '' ? 'application/octet-stream' : file.type,
+      });
+      return { file: sent.data, ...(sent.ref === undefined ? {} : { ref: sent.ref }) };
+    },
+    async bytes(path: string, options?: CallOptions): Promise<StaffFileBytes> {
+      await discover();
+      return call<StaffFileBytes>(path, undefined, options, { bytes: true });
+    },
   };
+}
+
+/** How one exchange differs from a JSON one: a body of its own type, or bytes answered. */
+interface RawExchange {
+  contentType?: string;
+  bytes?: boolean;
 }

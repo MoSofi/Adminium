@@ -8,6 +8,7 @@ that a route exists and what it answers.
 
 | Method | Path | What | Answers |
 |---|---|---|---|
+| `POST` | `/api/v1/public/records/{ref}/{id}/new-link` |  | 202, 401, 403, 404, 409, 429, 503 |
 | `GET` | `/api/v1/public/records/{ref}/{id}/quiz` |  | 200, 400, 401, 403, 404, 409, 429, 503 |
 | `POST` | `/api/v1/public/records/{ref}/{id}/quiz/attempts` |  | 200, 201, 400, 401, 403, 404, 409, 429, 503 |
 | `GET` | `/api/v1/public/records/{ref}/{id}/quiz/attempts/{n}` |  | 200, 400, 401, 403, 404, 409, 429, 503 |

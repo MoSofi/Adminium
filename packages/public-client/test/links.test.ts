@@ -311,6 +311,26 @@ describe("a guest's own account and their order's own link", () => {
     expect(c.isClaimed()).toBe(false);
   });
 
+  it('downloads the person\'s own data as a .zip, with the session, and asks for a fresh sign-in first when it must (LA25)', async () => {
+    const zip = new Uint8Array([0x50, 0x4b, 3, 4]);
+    let fresh = true;
+    const { c, calls } = client((url) =>
+      url.endsWith('/claim/link/verify')
+        ? json(200, openLink)
+        : fresh
+          ? new Response(zip, { status: 200, headers: { 'content-type': 'application/zip', 'content-disposition': `attachment; filename="my-data-2026-12-17.zip"` } })
+          : err(403, 'PUBLIC_CODE_STEP_UP'),
+    );
+    await c.openLink(TOKEN);
+    const got = await c.downloadMyData();
+    expect(calls.at(-1)!.url).toBe('https://studio.example.com/api/v1/public/account/data');
+    expect(new Uint8Array(await got.blob.arrayBuffer())).toEqual(zip);
+    expect(got.inline).toBe(false);
+    fresh = false;
+    await expect(c.downloadMyData()).rejects.toMatchObject({ code: 'PUBLIC_CODE_STEP_UP', status: 403 });
+    expect(c.isClaimed()).toBe(true);
+  });
+
   it('asks for a fresh sign-in before deleting, and keeps the session meanwhile', async () => {
     const { c } = client((url) => (url.endsWith('/claim/link/verify') ? json(200, openLink) : err(403, 'PUBLIC_CODE_STEP_UP')));
     await c.openLink(TOKEN);

@@ -6,7 +6,7 @@
  * deny-by-default via {@link isGranted}.
  */
 
-import { permissionsRepo, rolesRepo, teamsRepo, type MetaDb, type Role } from '@adminium/meta';
+import { permissionsRepo, rolesRepo, teamsRepo, usersRepo, type MetaDb, type Role } from '@adminium/meta';
 
 import { loadAppParts, refNamesTable, roleIsOffered, tablesOfPartsOff } from './app-parts.js';
 import { grantsFromMatrixRows, isGranted } from './permissions.js';
@@ -66,6 +66,11 @@ export interface PermissionSet {
    * grant neither opens one nor lifts a limit on one.
    */
   named?: ReadonlySet<string> | undefined;
+  /**
+   * Set when the person holds a role that needs a second factor and has none yet (plan 92 LA23): that role grants
+   * nothing but opening its app's screens until they set one up, so they can be sent there.
+   */
+  secondFactorNeeded?: true | undefined;
 }
 
 export function emptyPermissionSet(): PermissionSet {
@@ -94,8 +99,8 @@ export async function namedTablesOf(meta: MetaDb): Promise<ReadonlySet<string>> 
   return named;
 }
 
-/** Union the grant strings of a concrete role list. */
-export async function resolveForRoles(meta: MetaDb, roles: readonly Role[]): Promise<PermissionSet> {
+/** Union the grant strings of a concrete role list. `withoutSecondFactor`: the person has not set one up. */
+export async function resolveForRoles(meta: MetaDb, roles: readonly Role[], opts: { withoutSecondFactor?: boolean } = {}): Promise<PermissionSet> {
   const superAdmin = roles.some((role) => role.slug === SUPER_ADMIN_SLUG);
   const permissions = permissionsRepo(meta);
   const grants = new Set<string>();
@@ -113,6 +118,7 @@ export async function resolveForRoles(meta: MetaDb, roles: readonly Role[]): Pro
   // The roles that count: not one of an app that is switched off, nor one whose every part is.
   const live: Role[] = [];
   let partsOff = false;
+  let secondFactorNeeded = false;
   if (!superAdmin) {
     /*
      * An app's roles are suspended with it: they grant nothing until it is
@@ -133,6 +139,9 @@ export async function resolveForRoles(meta: MetaDb, roles: readonly Role[]): Pro
         continue;
       }
       live.push(role);
+      // A role that needs a second factor, held by a person with none yet: its app's screens open, and nothing else.
+      const waiting = opts.withoutSecondFactor === true && role.secondFactor;
+      if (waiting) secondFactorNeeded = true;
       const lapsed = role.appKey === null || role.modules === null ? [] : closed.filter((table) => table.app === role.appKey && (role.manifestId === null || table.install === role.manifestId) && role.modules!.includes(table.module));
       const rows = Object.fromEntries(ROW_ACTIONS.map((action) => [action, { limited: [] as LimitedRows[], unlimited: new Set<string>() }])) as RoleRowsDraft;
       rowsByRole.push(rows);
@@ -143,6 +152,7 @@ export async function resolveForRoles(meta: MetaDb, roles: readonly Role[]): Pro
         const read = readLimitOfRow(row);
         const create = createLimitOfRow(row);
         for (const grant of grantsFromMatrixRows([row])) {
+          if (waiting && grant !== `app:${row.resourceRef}:staff`) continue;
           if (stopped && WRITES.test(grant)) continue;
           grants.add(grant);
           if (limit !== null && grant.endsWith(':update')) limited.push({ grant, limit });
@@ -172,6 +182,7 @@ export async function resolveForRoles(meta: MetaDb, roles: readonly Role[]): Pro
     screensOnly: screensOnlyApps(roles),
     screensOnlyInstalls: screensOnlyApps(roles) === null ? undefined : [...new Set(roles.flatMap((role) => (role.manifestId === null ? [] : [role.manifestId])))],
     ...(partsOff && live.length === 0 ? { partsOff: true as const } : {}),
+    ...(secondFactorNeeded ? { secondFactorNeeded: true as const } : {}),
     ...(limited.length === 0 ? {} : { updateLimits: { limited, unlimited } }),
     ...(readLimited.length === 0 ? {} : { readLimits: { limited: readLimited, unlimited: readUnlimited } }),
     ...(createLimited.length === 0 ? {} : { createLimits: { limited: createLimited, unlimited: createUnlimited } }),
@@ -200,7 +211,10 @@ export async function resolvePermissionSet(meta: MetaDb, principal: RbacPrincipa
     // A key has no person: it owns no row and leads no team.
     return role === null ? emptyPermissionSet() : { ...(await resolveForRoles(meta, [role])), reach: { userId: null, ledIds: [] } };
   }
-  const set = await resolveForRoles(meta, await roles.rolesForUser(principal.id));
+  const held = await roles.rolesForUser(principal.id);
+  // A role that needs a second factor asks whether the person has one; nobody else pays for the read.
+  const withoutSecondFactor = held.some((role) => role.secondFactor) && (await usersRepo(meta).findById(principal.id))?.totpEnabled !== true;
+  const set = await resolveForRoles(meta, held, { withoutSecondFactor });
   // The people of the teams they lead: read only for someone a limit of theirs asks it of, so nobody else pays for it.
   const led = asksForTeam(set.rowLimits) ? await teamsRepo(meta).leadReach(principal.id) : { ids: [], capped: false };
   return { ...set, reach: { userId: principal.id, ledIds: led.ids, ...(led.capped ? { capped: true as const } : {}) } };

@@ -296,6 +296,8 @@ export interface AdminiumRolesTable {
   names: JsonColumn | null;
   /** The install whose manifest made this role (wave 0076); SET NULL when it goes. */
   manifestId: ColumnType<Id | null, Id | null | undefined, Id | null>;
+  /** Grants nothing to a person without a second factor (wave 0230): `secondFactor` in the app's manifest. */
+  secondFactor: ColumnType<boolean | 0 | 1, boolean | 0 | 1 | undefined, boolean | 0 | 1>;
 }
 
 /** per-table / per-page / system permission matrix. */
@@ -2565,6 +2567,8 @@ export interface AdminiumMembershipsTable {
   legalVersion: string | null;
   legalAcceptedAt: Ts | null;
   earlyStart: BoolColumn;
+  /** The first gated read that returned rows through it (wave 0231); null until then. */
+  firstAccessAt: ColumnType<number | null, number | null | undefined, number | null>;
   needsLook: BoolColumn;
   needsLookReason: string | null;
   /** Unique while live; null once ended. */

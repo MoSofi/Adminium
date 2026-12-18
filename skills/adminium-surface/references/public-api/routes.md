@@ -27,6 +27,7 @@ that a route exists and what it answers.
 | `PATCH` | `/api/v1/public-scopes/{id}` |  | 200 |
 | `DELETE` | `/api/v1/public-scopes/{id}` |  | 200 |
 | `DELETE` | `/api/v1/public/account` |  | 200, 401, 403, 404, 409, 429, 503 |
+| `GET` | `/api/v1/public/account/data` |  | 401, 403, 404, 429, 503 |
 | `GET` | `/api/v1/public/add-ons/{key}/settings` |  | 200, 401, 403, 404, 429, 503 |
 | `GET` | `/api/v1/public/assets/{keyId}/{ref}/{rowId}/{column}/{fileId}` |  | 404, 429, 503 |
 | `GET` | `/api/v1/public/availability/{ref}` |  | 200, 400, 401, 403, 404, 429, 503 |
@@ -101,4 +102,3 @@ that a route exists and what it answers.
 | `DELETE` | `/api/v1/public/records/{ref}/{id}` |  | 200, 400, 401, 404, 429, 503 |
 | `GET` | `/api/v1/public/records/{ref}/{id}/calendar` |  | 200, 401, 403, 404, 429, 503 |
 | `POST` | `/api/v1/public/records/{ref}/{id}/dry-run` |  | 200, 400, 401, 404, 409, 429, 503 |
-| `POST` | `/api/v1/public/records/{ref}/{id}/new-link` |  | 202, 401, 403, 404, 409, 429, 503 |

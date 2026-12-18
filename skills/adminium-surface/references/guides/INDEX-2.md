@@ -4,6 +4,8 @@
 
 | File | What it covers | Bytes |
 |---|---|---|
+| `references/guides/public-pictures--cleaned-once-and-kept.md` | Cleaned once, and kept | 1547 |
+| `references/guides/public-pictures--caching.md` | Caching | 1121 |
 | `references/guides/public-pictures--sizes-and-types.md` | Sizes and types | 1200 |
 | `references/guides/public-pictures--rate-limits.md` | Rate limits | 658 |
 | `references/guides/public-pictures--upgrading.md` | Upgrading | 272 |

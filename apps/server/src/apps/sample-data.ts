@@ -156,6 +156,11 @@ export interface SampleDataDeps {
    * the request and logs its own failures; it never undoes the removal.
    */
   onRowsRemoved?: ((connectionId: string, rows: readonly { table: ResolvedTable; pk: Row }[]) => Promise<void>) | undefined;
+  /**
+   * Told the rows an add wrote, once they are in (plan 92 LA28: an app's sample member rows are recorded as Adminium's
+   * own test memberships). A failure here is logged, never undoing the add.
+   */
+  onRowsAdded?: ((connectionId: string, manifest: SampleApp['manifest'], rows: readonly { table: ResolvedTable; key: Row }[]) => Promise<void>) | undefined;
   /** The server's log, for what an add lets pass but someone should hear of (a `@rule` naming no rule here). */
   warn?: ((fields: Record<string, unknown>, message: string) => void) | undefined;
 }
@@ -1917,6 +1922,8 @@ export function createSampleDataService(deps: SampleDataDeps) {
       }
       const wrote: { ref: string; label: string | null; table: ResolvedTable; key: Row; seq: number }[] = [];
       const quizKeysFile = pass.section === undefined || app.manifest.kind !== 'app' ? undefined : app.manifest.sampleData?.addOns?.[pass.section]?.quizKeys;
+      /** Every row this add wrote, for whoever is told of them once they are in (`onRowsAdded`). */
+      const added: { table: ResolvedTable; key: Row }[] = [];
       let reused = 0;
       /** Rows taken from another app's sample rather than written. */
       let takenShared = 0;
@@ -2375,6 +2382,7 @@ export function createSampleDataService(deps: SampleDataDeps) {
             counts[table.ref] = (counts[table.ref] ?? 0) + 1;
             // A move names a row this add wrote; so does a sample quiz's key (its form).
             if (moves.length > 0 || quizKeysFile !== undefined) wrote.push({ ref: table.ref, label, table: resolved, key, seq });
+            added.push({ table: resolved, key });
             done += 1;
             if (done % 25 === 0) opts.progress?.(20 + Math.round((done / total) * 70), `Wrote ${String(done)} of ${String(total)}`);
           }
@@ -2538,6 +2546,10 @@ export function createSampleDataService(deps: SampleDataDeps) {
             );
           }
         }
+      }
+      // Told of the rows now they are in (the sample's members recorded as Adminium's own): never undoing the add.
+      if (added.length > 0 && deps.onRowsAdded !== undefined) {
+        await deps.onRowsAdded(connectionId, app.manifest, added).catch((error: unknown) => deps.warn?.({ err: error, app: app.key, connectionId }, 'sample data: what the added rows are told of could not be done'));
       }
       opts.progress?.(95, 'Written');
 

@@ -494,7 +494,10 @@ describe('the scope compiler, for rows visible with a parent', () => {
     expect(codes(base({ visibleWith: { ref: 'nobody', localColumn: 'proposal_id', foreignColumn: 'id' } }))).toContain('SCOPE_VISIBLE_WITH_UNKNOWN_REF');
     expect(codes(base({ visibleWith: { ref: 'proposals', localColumn: 'nope', foreignColumn: 'id' } }))).toContain('SCOPE_VISIBLE_WITH_UNKNOWN_COLUMN');
     const open = base({ visibleWith: { ref: 'menu', localColumn: 'proposal_id', foreignColumn: 'id' } }, [{ ref: 'menu', table: 'public.menu', actions: ['read'], expose: ['id'] }]);
-    expect(codes(open)).toContain('SCOPE_VISIBLE_WITH_UNCLAIMED');
+    // Under a list anyone reads (LA24), a child that only reads is anyone's too; one that writes is still refused.
+    expect(codes(open)).toEqual([]);
+    const openWrites = base({ visibleWith: { ref: 'menu', localColumn: 'proposal_id', foreignColumn: 'id' }, actions: ['read', 'create'], writable: ['proposal_id', 'label'] }, [{ ref: 'menu', table: 'public.menu', actions: ['read'], expose: ['id'] }]);
+    expect(codes(openWrites)).toContain('SCOPE_VISIBLE_WITH_UNCLAIMED');
     const writeOnly = base({ visibleWith: { ref: 'drop', localColumn: 'proposal_id', foreignColumn: 'id' } }, [
       { ref: 'drop', table: 'public.drop', actions: ['create'], expose: ['id'], writable: ['label'], claim: { column: 'client_id', ref: 'clients' } },
     ]);

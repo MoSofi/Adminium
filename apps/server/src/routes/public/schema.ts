@@ -191,6 +191,12 @@ export const publicConfigReply = z.object({
     assets: z.string().optional(),
     /** Where this app's customer side is counted (`app:<key>`): what `pageSeen` names. Absent off a customer surface. */
     door: z.string().optional(),
+    /** The ids of the app's modules that are on, on this key's install. Absent for a key of no app, or an app with no modules. */
+    modules: z.array(z.string()).optional(),
+    /** Present on the owner's preview of a surface (coming soon, or a look not live yet): never on a customer's read. */
+    preview: z.literal(true).optional(),
+    /** On the owner's preview only: where Studio keeps the legal texts of this install (the server's own address when it has no public one). */
+    console: z.object({ legal: z.string() }).optional(),
     /**
      * The legal texts this key's install keeps with Adminium: whose (`scope`,
      * the install), the newest version's number, and — by ref — where a
@@ -640,7 +646,8 @@ export const PUBLIC_ERROR_CODES = [
    * A membership could not be started or changed (409; 503 for
    * `service-away`): `params.reason` is `way-off`, `quantity`, `trial-used`,
    * `already-a-member`, `service-away`, `not-now`, `not-supported`,
-   * `same-plan` or `not-an-upgrade`. Never more.
+   * `same-plan`, `not-an-upgrade` or `right-ended` (a recorded plan's right of
+   * withdrawal ended at first access, from 0.4.0-rc.17). Never more.
    */
   'PUBLIC_MEMBERSHIP_REFUSED',
   /**

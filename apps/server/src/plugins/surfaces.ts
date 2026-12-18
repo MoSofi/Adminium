@@ -1171,6 +1171,9 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
                 user: { id: user.id, name: user.name, email: user.email },
                 ...(prefs === null ? {} : { locale: bcp47(prefs.locale), dir: prefs.dir, theme: prefs.theme }),
                 ...(request.server.hasDecorator('csrfTokenFor') ? { csrfToken: request.server.csrfTokenFor(session.id) } : {}),
+                // A role of theirs needs a second factor they have not set up (plan 92 LA23): it grants nothing but these
+                // screens until they do, so the screens send them to set one up (`/api/v1/auth/2fa/enroll`).
+                ...(request.server.hasDecorator('rbac') && (await request.server.rbac.resolve(request)).secondFactorNeeded === true ? { secondFactorNeeded: true as const } : {}),
               };
         /*
          * THE VENUE'S CLOCK AND MONEY, which the screens used to learn from

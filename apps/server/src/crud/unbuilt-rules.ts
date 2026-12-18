@@ -686,6 +686,20 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'publicAccess.claim.remember',
   'payments.events',
   'payments.evidence',
+  // Plan 92's smaller asks: a record class of rows that belong to no person, swept as any (retention/record-classes.ts).
+  'recordClasses.noPerson',
+  // A role that grants nothing to a person without a second factor (rbac/resolver.ts resolveForRoles).
+  'roles.secondFactor',
+  // A membership's withdrawal by what its plan sells (memberships/actions.ts withdrawalEnded; public-api/holds.ts firstAccessOf).
+  'memberships.content',
+  // A signed-in person's own data downloaded (routes/public/index.ts GET /public/account/data).
+  'publicAccess.download',
+  // A child of a list anyone reads (public-api/visible-with.ts visibilityOf, an open chain).
+  'publicAccess.visibleWith.open',
+  // A row issued when another moves (issues/watch.ts, by a job).
+  'issues',
+  // A sample's member rows recorded as test memberships (memberships/sample.ts recordSampleMembers).
+  'sampleData.memberships',
 ];
 
 /**

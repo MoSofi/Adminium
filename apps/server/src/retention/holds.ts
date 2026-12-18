@@ -85,7 +85,7 @@ async function keysOfHold(deps: HoldDeps, hold: Hold): Promise<HoldKey[]> {
   for (const entry of classes) {
     for (const ref of entry.tables) {
       const name = real[ref];
-      const column = entry.person[ref];
+      const column = entry.person?.[ref];
       if (name === undefined || column === undefined) continue;
       const table = view.linkTable(name);
       if (table === null || table.primaryKey.length === 0) continue;

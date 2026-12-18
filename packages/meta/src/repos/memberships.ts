@@ -79,6 +79,8 @@ export interface Membership extends MemberTableName {
   legalVersion: string | null;
   legalAcceptedAt: number | null;
   earlyStart: boolean;
+  /** The first gated read that returned rows through it (wave 0231); null until then. */
+  firstAccessAt: number | null;
   needsLook: boolean;
   needsLookReason: string | null;
   /** Whether it holds its customer's live slot: every membership but an ended one. */
@@ -299,6 +301,7 @@ function membershipOf(row: Record<string, unknown>): Membership {
     legalVersion: (row['legalVersion'] as string | null) ?? null,
     legalAcceptedAt: numOrNull(row['legalAcceptedAt']),
     earlyStart: readBool(row['earlyStart']),
+    firstAccessAt: numOrNull(row['firstAccessAt']),
     needsLook: readBool(row['needsLook']),
     needsLookReason: (row['needsLookReason'] as string | null) ?? null,
     live: row['liveSlot'] !== null && row['liveSlot'] !== undefined,
@@ -511,6 +514,16 @@ export function membershipsRepo(meta: MetaDb) {
     async forMember(name: MemberTableName, memberKey: string): Promise<Membership[]> {
       const rows = await ofTable(name).where('memberKey', '=', memberKey).orderBy('createdAt', 'desc').orderBy('id', 'desc').execute();
       return rows.map((row) => membershipOf(row as never));
+    },
+
+    /**
+     * The first access of each membership named, stamped once (wave 0231): never moved again, and never a move (no
+     * version, no slot). Answers how many were stamped now.
+     */
+    async markFirstAccess(ids: readonly string[], at: number = Date.now()): Promise<number> {
+      if (ids.length === 0) return 0;
+      const res = await db.updateTable('adminium_memberships').set({ firstAccessAt: at }).where('id', 'in', [...ids]).where('firstAccessAt', 'is', null).executeTakeFirst();
+      return Number(res.numUpdatedRows ?? 0);
     },
 
     /** Every membership of a customer in a member table, newest first. */

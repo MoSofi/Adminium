@@ -70,6 +70,8 @@ describe('record classes', () => {
   it.each([
     ['a table that is not there', { ...days, tables: ['nope'], person: { nope: 'person_id' } }, '"nope" is not a table'],
     ['no person column for a table', { ...days, person: {} }, 'links a row to its person'],
+    ['a bundle of rows that belong to no person', { ...days, person: undefined, then: 'bundle' }, 'cannot be bundled'],
+    ['a law for rows that belong to no person', { ...days, person: undefined, law: 'contract' }, 'names no law'],
     ['a person column that is not there', { ...days, person: { days: 'nobody' } }, '"days" has no column "nobody"'],
     ['a person entry for another table', { ...days, person: { days: 'person_id', notes: 'person_id' } }, '"notes" is not one of this class'],
     ['a path ending on no date', { ...days, keep: { n: 1, unit: 'days', from: ['person_id'] } }, 'is not a date'],
@@ -81,6 +83,17 @@ describe('record classes', () => {
     ['emptying a required column', { ...notes, empties: ['title'] }, '"title" cannot be emptied'],
   ])('refuses %s', (_name, entry, sentence) => {
     expect(said([entry])).toContain(sentence);
+  });
+
+  it('keeps rows that belong to no person, from the release that reads them (LA22)', () => {
+    const nobody = { key: 'days', label: { 'en-US': 'Days' }, tables: ['days'], keep: { n: 90, unit: 'days', from: ['on_day'] }, then: 'delete' };
+    const doc = manifest([notes, nobody]);
+    (doc['compatibility'] as Doc)['minAdminiumVersion'] = WORD_FLOORS['recordClasses.noPerson'];
+    const result = validateManifest(doc);
+    expect(result.ok ? '' : result.issues.map((issue) => issue.message).join('\n')).toBe('');
+    expect(installFloorWords(doc).filter((found) => found.word === 'recordClasses.noPerson')).toEqual([{ word: 'recordClasses.noPerson', path: 'recordClasses.1' }]);
+    // An Adminium that needs a person on every class refuses it.
+    expect(said([notes, nobody])).toContain('recordClasses.noPerson');
   });
 
   it('refuses a key declared twice, and a table in two classes', () => {

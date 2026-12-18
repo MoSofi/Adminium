@@ -5,7 +5,9 @@
  * One top-level list. A class is a group of tables kept for one period and
  * then dealt with one way:
  *  - `tables`, and `person`: for each table, the column linking a row to its
- *    person, so a hold on somebody keeps their rows;
+ *    person, so a hold on somebody keeps their rows. A class without
+ *    `person` keeps rows that belong to no person (a class's recordings):
+ *    nothing holds them, and it neither bundles nor names a law;
  *  - `keep`: `n` days, months or years from `from`. `from` is a path of links
  *    ending on a date column, read from a row. An empty value on it means the
  *    row is never due;
@@ -37,7 +39,8 @@ export const recordClassSchema = z
     label: labelsSchema,
     what: labelsSchema.optional(),
     tables: z.array(refSchema).min(1).max(RECORD_CLASS_TABLES_MAX),
-    person: z.record(refSchema, refSchema),
+    /** Absent: the class's rows belong to no person (Adminium 0.4.0-rc.17). */
+    person: z.record(refSchema, refSchema).optional(),
     keep: z
       .object({
         n: z.number().int().min(1).max(1200),
@@ -103,11 +106,17 @@ export function recordClassIssues(classes: readonly RecordClass[] | undefined, s
       const other = classOf.get(ref);
       if (other !== undefined) out.push({ path: at('tables', t), message: `"${ref}" is already in the class "${other}": a table is kept for one period` });
       classOf.set(ref, entry.key);
+      if (entry.person === undefined) return;
       const link = entry.person[ref];
       if (link === undefined) out.push({ path: at('person'), message: `say which column of "${ref}" links a row to its person` });
       else if (!table.columns.some((column) => column.ref === link)) out.push({ path: at('person', ref), message: `"${ref}" has no column "${link}"` });
     });
-    for (const ref of Object.keys(entry.person)) {
+    if (entry.person === undefined) {
+      // Nobody's rows: no person to keep them for, no person-year to bundle.
+      if (entry.then === 'bundle') out.push({ path: at('then'), message: 'a class of rows that belong to no person cannot be bundled: a bundle is a person\'s year' });
+      if (entry.law !== undefined) out.push({ path: at('law'), message: 'a class of rows that belong to no person names no law: the law keeps a person\'s records' });
+    }
+    for (const ref of Object.keys(entry.person ?? {})) {
       if (!entry.tables.includes(ref)) out.push({ path: at('person', ref), message: `"${ref}" is not one of this class's tables` });
     }
 

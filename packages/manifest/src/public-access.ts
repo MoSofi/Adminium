@@ -844,6 +844,8 @@ export const publicAccessSchema = z
     shareLink: refSchema.optional(),
     /** On an identity entry: what "delete my details" empties. */
     forget: forgetSchema.optional(),
+    /** On an identity entry: a signed-in person downloads their own data (plan 92 LA25; word `publicAccess.download`). */
+    download: z.literal(true).optional(),
     /**
      * A tick a stranger gives on this entry's create or change ("Email me
      * about new shows"): `column` is the bool of the written row that carries
@@ -2065,8 +2067,10 @@ export function publicAccessIssues(entries: readonly PublicAccess[], ctx: Public
       }
     }
     // An entry anyone may call (no claim, no parent, no session asked) shows no personal data: the install refuses it too.
+    // So does a child of a list anyone reads (LA24): a published course's outline.
+    const open = openChild(entries, i);
     const sessionOnly = entry.level !== undefined && entry.claim === undefined && entry.claimedBy === undefined && entry.visibleWith === undefined;
-    const anyone = entry.claim === undefined && entry.visibleWith === undefined && (entry.claimedBy === undefined || entry.claimedBy.optional === true) && !sessionOnly;
+    const anyone = (entry.claim === undefined && entry.visibleWith === undefined && (entry.claimedBy === undefined || entry.claimedBy.optional === true) && !sessionOnly) || open;
     // An availability entry shows no row, whatever it names; nor does a forms or a chat entry, which answers nobody with the row.
     if (anyone && entry.kind !== 'availability' && !doorKeys.includes(key)) {
       // No select shows every column but a code Adminium makes and a secret, as the install reads it.
@@ -2341,7 +2345,12 @@ export function publicAccessIssues(entries: readonly PublicAccess[], ctx: Public
         }
       }
       if (hops(entries, i) > 2) out.push({ path: at('visibleWith'), message: 'an entry is at most two steps from the entry its person claims' });
-      if (root === undefined) out.push({ path: at('visibleWith'), message: 'the entries it is visible with lead to no claimed person' });
+      if (open) {
+        // Under a list anyone reads (LA24): read by anyone, so it only reads, asks no session and serves no file.
+        if (entry.methods.some((method) => method !== 'GET')) out.push({ path: at('methods'), message: 'a child of a list anyone reads is read, never written: GET only' });
+        if (entry.level !== undefined) out.push({ path: at('level'), message: 'a child of a list anyone reads asks no session: it is read as its parent is' });
+        if (entry.files !== undefined || entry.documents !== undefined) out.push({ path: at(entry.files !== undefined ? 'files' : 'documents'), message: 'a child of a list anyone reads serves no file: files are a signed-in person\'s own' });
+      } else if (root === undefined) out.push({ path: at('visibleWith'), message: 'the entries it is visible with lead to no claimed person' });
     }
     /*
      * An entry that sends values and leaves a browser nothing to set. The
@@ -3067,6 +3076,23 @@ function rootIdentity(
   return parent === -1 ? undefined : rootIdentity(entries, parent, identities, new Set([...seen, index]));
 }
 
+/**
+ * Whether an entry is a child of a list anyone reads (plan 92 LA24; word `publicAccess.visibleWith.open`): it is
+ * `visibleWith` a parent, and the chain of parents ends on an entry that asks nothing of the reader (no claim, no
+ * session, no holding, no code). Its rows are read by anyone, only where the parent's own filters keep the parent row
+ * (a published course's modules and lessons; a draft's none).
+ */
+export function openChild(entries: readonly PublicAccess[], index: number, seen: ReadonlySet<number> = new Set()): boolean {
+  const entry = entries[index]!;
+  if (entry.visibleWith === undefined || seen.has(index)) return false;
+  const key = entry.key ?? CUSTOMER_KEY;
+  const parent = entries.findIndex((other, i) => i !== index && other.table === entry.visibleWith!.table && (other.key ?? CUSTOMER_KEY) === key && readsRows(other));
+  if (parent === -1) return false;
+  const up = entries[parent]!;
+  if (up.visibleWith !== undefined) return openChild(entries, parent, new Set([...seen, index]));
+  return up.claim === undefined && up.claimedBy === undefined && up.level === undefined && up.holds === undefined && up.unlockBy === undefined && (up.kind === undefined || up.kind === 'records');
+}
+
 /** How many `visibleWith` steps an entry is from a claimed entry (a loop counts as too many). */
 function hops(entries: readonly PublicAccess[], index: number, seen: ReadonlySet<number> = new Set()): number {
   const entry = entries[index]!;
@@ -3675,6 +3701,13 @@ function personIssues(
         else if (stamp.type !== 'timestamptz' || stamp.nullable !== true) out.push({ path: here('stamp'), message: `"${entry.table}.${entry.forget.stamp}" is not a nullable timestamptz` });
         if (entry.forget.columns.includes(entry.forget.stamp)) out.push({ path: here('stamp'), message: 'the time a person was forgotten is kept, not emptied' });
       }
+    }
+
+    if (entry.download !== undefined) {
+      // As "delete my details": only a person who proved their address downloads what is kept under it.
+      const claim = entry.claim;
+      const verifies = claim !== undefined && 'email' in claim && claim.email !== undefined && (claimKind(claim) === 'link' || ('verify' in claim && claim.verify === 'email-code'));
+      if (!verifies) out.push({ path: at('download'), message: 'a person downloads their data on the identity they sign in with by email' });
     }
 
     if (entry.newLink !== undefined) {

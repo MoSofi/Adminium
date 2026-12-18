@@ -26,7 +26,7 @@
  */
 import type { Remember } from '@adminium/manifest';
 import type { RememberDefinition } from '../public-api/remember.js';
-import { CHAT_KEY, chatKeyReserved, doorKeysOf, SITE_KEY, siteKeyReserved, unservedKeysOf, hasPhoneSide, LOCAL_PUBLISHER_ID, ownLinksOfPerson, SHOPPER_PAGE_MOST, shopperFilterColumn, shopperFilterOps, shopperLists, type Manifest, type ShopperFilter, type ShopperOp } from '@adminium/manifest';
+import { CHAT_KEY, chatKeyReserved, doorKeysOf, SITE_KEY, siteKeyReserved, unservedKeysOf, hasPhoneSide, LOCAL_PUBLISHER_ID, openChild, ownLinksOfPerson, SHOPPER_PAGE_MOST, shopperFilterColumn, shopperFilterOps, shopperLists, type Manifest, type ShopperFilter, type ShopperOp } from '@adminium/manifest';
 import {
   CUSTOMER_KEY_PURPOSE,
   connectionTenantConfig,
@@ -226,6 +226,14 @@ function childDefinitions(children: Readonly<Record<string, ChildEntry>>, idOf: 
   return out;
 }
 
+/** Whether an entry is a child of a list anyone reads (`openChild`), among the entries the manifest serves. */
+function isOpenChild(manifest: Manifest, entry: PublicAccessEntry): boolean {
+  if (entry.visibleWith === undefined) return false;
+  const entries = servedPublicEntries(manifest);
+  const at = entries.indexOf(entry);
+  return at !== -1 && openChild(entries as never, at);
+}
+
 /** The endpoint an entry becomes, against the real table in `view`. */
 function definitionOf(
   manifest: Manifest,
@@ -246,6 +254,8 @@ function definitionOf(
 ): PublicEndpointDefinition {
   const declared = manifest.requiredSchema?.tables.find((table) => table.ref === entry.table);
   const key = primaryKey[0] ?? 'id';
+  // A child of a list anyone reads (LA24): read by anyone, as its parent is.
+  const open = isOpenChild(manifest, entry);
   // The tables the entry names inside it, through the one mapper (`real-refs.ts`).
   const nested = nestedRefs(entry, idOf).value;
   if (entry.kind === 'availability') {
@@ -314,7 +324,7 @@ function definitionOf(
     // Signed in to reach it — except a create a session is optional on. A read for a session alone needs one too.
     auth: {
       role:
-        entry.claim !== undefined || entry.visibleWith !== undefined || (entry.claimedBy !== undefined && entry.claimedBy.optional !== true) || entry.holds !== undefined || sessionOnly(entry)
+        entry.claim !== undefined || (entry.visibleWith !== undefined && !open) || (entry.claimedBy !== undefined && entry.claimedBy.optional !== true) || entry.holds !== undefined || sessionOnly(entry)
           ? 'authenticated'
           : 'anon',
     },
@@ -482,6 +492,7 @@ function definitionOf(
       ? {}
       : { share_link: { column: entry.shareLink, key: person?.shareKey ?? 'customer', ...(manifest.kind === 'add-on' && person?.shareKey !== undefined && person.shareKey !== CUSTOMER_KEY_PURPOSE ? { add_on: manifest.key } : {}) } }),
     ...(sessionOnly(entry) ? { session_only: true } : {}),
+    ...(entry.download === true ? { download: true as const } : {}),
     ...(entry.forget === undefined
       ? {}
       : {
@@ -581,8 +592,10 @@ function refBaseOf(real: string): string {
  */
 export function publicEntryRefs(entries: readonly PublicAccessEntry[], names: Readonly<Record<string, string>>): string[] {
   const taken = new Set<string>();
-  return entries.map((entry) => {
+  return entries.map((entry, i) => {
     const real = refBaseOf(names[entry.table] ?? entry.table);
+    // A child of a list anyone reads (LA24) is named as any list anyone reads.
+    const open = entry.visibleWith !== undefined && openChild(entries as never, i);
     // An endpoint a file made on an Adminium names itself keeps its own address.
     const base =
       entry.path !== undefined
@@ -591,6 +604,8 @@ export function publicEntryRefs(entries: readonly PublicAccessEntry[], names: Re
         ? `${real}_availability`
         : entry.unlockBy !== undefined
           ? `${real}_unlocked`
+          : open
+          ? real
           : entry.claim !== undefined || ((entry.claimedBy !== undefined || entry.visibleWith !== undefined || sessionOnly(entry)) && entry.level !== 'verified')
           ? `${real}_claimed`
           : entry.claimedBy !== undefined || entry.visibleWith !== undefined || sessionOnly(entry)

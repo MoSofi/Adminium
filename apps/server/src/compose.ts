@@ -375,6 +375,7 @@ import { OUTBOX_SCAN_SCHEDULE_NAME, createOutboxProducers } from './outbox/produ
 import { TIMED_MOVES_JITTER_MS, TIMED_MOVES_SCHEDULE_NAME, enqueueTimedMoves, registerTimedMovesHandler } from './states/timed-moves.js';
 import { createPayableSources } from './payments/payables.js';
 import { consentTableSource, createConsentService } from './consent/index.js';
+import { createIssueWatch, registerIssueHandler } from './issues/watch.js';
 import { createPeopleConsent, type PeopleConsent } from './people/consent-writes.js';
 import { createTickConfirm } from './people/confirm-tick.js';
 import { publishPublicWrite } from './public-api/publish.js';
@@ -591,7 +592,7 @@ import { pickUpRefunds, registerPaymentsRefundHandler } from './payments/refunds
 import { paymentRefundRoutes } from './routes/payments/refunds.js';
 import { anyLiveOn, paymentAddOnKeys, readerOnlyAddOnKeys, readyInMode } from './payments/ready.js';
 import { CARD_TERMINAL_CONTRACT, CARD_TERMINAL_VERSION, DEMO_PAYMENT_ORIGIN, PAYMENT_MODES, SUBSCRIPTION_PROVIDER_CONTRACT, SUBSCRIPTION_PROVIDER_VERSION, createDemoPaymentBackend, createDemoSubscriptionBackend, createDemoTerminalBackend, type PaymentMode } from '@adminium/add-on-contracts';
-import { endRemovedTestMembers } from './memberships/sample.js';
+import { endRemovedTestMembers, recordSampleMembers } from './memberships/sample.js';
 import { claimMembershipEvent } from './memberships/events.js';
 import { periodMoneyMoved } from './memberships/money.js';
 import { membershipSweepReads, planMembershipSweeps, registerMembershipsSweepHandler } from './memberships/sweep.js';
@@ -1443,6 +1444,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
    */
   // Removed sample rows end their pay links and open checkouts (the payment parts are made further down).
   let endPaymentsOnRows: ((connectionId: string, rows: Parameters<NonNullable<SampleDataDeps['onRowsRemoved']>>[1]) => Promise<void>) | null = null;
+  // Added sample rows: an app's sample members recorded as Adminium's own test memberships (made further down).
+  let recordSampleMembersOnRows: NonNullable<SampleDataDeps['onRowsAdded']> | null = null;
   const sampleDataDeps: SampleDataDeps = {
     meta,
     manager,
@@ -1452,6 +1455,9 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       void endPaymentsOnRows(connectionId, rows).catch((error: unknown) => {
         app.log.warn({ err: error, connectionId, rows: rows.length }, 'payments: ending the pay links of removed sample rows failed');
       });
+    },
+    onRowsAdded: async (connectionId, manifest, rows) => {
+      if (recordSampleMembersOnRows !== null) await recordSampleMembersOnRows(connectionId, manifest, rows);
     },
     store: appStore,
     appFiles,
@@ -2949,6 +2955,9 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     // A test membership whose member row was a removed sample row ends with it.
     await endRemovedTestMembers(membershipDeps, connectionId, rows);
   };
+  recordSampleMembersOnRows = async (connectionId, manifest, rows) => {
+    await recordSampleMembers({ ...membershipDeps, currencyOf: (id) => paymentSources.connectionCurrency(id), warn: (fields, message) => app.log.warn(fields, message) }, connectionId, manifest, rows);
+  };
   // Telling payment managers what needs them (every 5 minutes), and the daily check that recorded payments are still there.
   const paymentWatchDeps = {
     meta,
@@ -3065,6 +3074,10 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       warn: (fields, message) => app.log.warn(fields, message),
     }),
   );
+  // A row an app's `issues` owes when a watched column moves (a certificate on completion): heard at the move, made by a job.
+  const issueDeps = { meta, sources: paymentSources, app, enqueue: (input: Parameters<typeof jobs.enqueue>[0]) => jobs.enqueue(input), warn: (fields: Record<string, unknown>, message: string) => app.log.warn(fields, message) };
+  registerIssueHandler(jobs.registry, issueDeps);
+  app.decorate('issueRows', createIssueWatch(issueDeps));
   /*
    * CONNECTED ACCOUNTS: one person's outside account per row of an app (or per
    * install). The engine runs every sign-in and refresh; an add-on's code is
@@ -5856,6 +5869,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         peopleConsent: consentMirror,
         // A verified person's own standing on the app's texts, for their Prefs.
         texts: { consent: sms.consent, country: () => sms.readingCountry(), ready: () => sms.ready() },
+        // A signed-in person's own data, found as the privacy download finds it, within the key's install (plan 92 LA25).
+        download: { consent, secret: env.ADMINIUM_SECRET },
         // A guest's file for an app's column, and the holds a write that names it makes.
         uploads: { store: publicUploads, columns: columnUploads },
         // A guest's own draft removed through its link: its files to the bin, as a staff delete sends them.
