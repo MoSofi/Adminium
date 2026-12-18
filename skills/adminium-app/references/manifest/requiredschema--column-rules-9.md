@@ -73,7 +73,7 @@ an empty name makes an empty column. Each reads one `text` column of the row and
 formula of its column, never a part of one. The shortened name is not personal data by itself: a
 role that may not read the name may read it, and a `copy` with `follow` puts it on the rows such a
 role reaches (a post's author), kept in step with the name and emptied when the name is erased.
-Needs Adminium 0.4.0-rc.18 (the word `formula.shortName`).
+Needs Adminium 0.4.0-rc.19 (the word `formula.shortName`).
 
 #### Numbers without gaps
 

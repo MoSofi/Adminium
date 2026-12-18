@@ -144,7 +144,7 @@ A learner's progress is theirs, and only on lessons they hold:
 `via` holds a row through the row its `column` names: the key's one `GET` entry of `table` with
 `holds` decides, with its own filters. A row held through another is held by that row alone.
 
-That entry may itself be held through one more (0.4.0-rc.18): a report is held through its post,
+That entry may itself be held through one more (0.4.0-rc.19): a report is held through its post,
 and the post through its course. Two steps at most; a third is refused at install. Each step reads
 the keys the step above holds (up to 5000, as every list the gate builds): a learner whose courses
 hold more posts than that cannot report the oldest ones.
@@ -154,7 +154,7 @@ hold more posts than that cannot report the oldest ones.
 One gated read of the courses a person holds writes the gate once, and the course's posts, rooms
 and work are held through it. Beside the catalogue anyone reads, that is a second entry of the same
 table, so each is named (`name`, unique on its key), and an entry naming its parent says which
-(0.4.0-rc.18):
+(0.4.0-rc.19):
 
 ```json
 { "table": "courses", "name": "catalogue", "methods": ["GET"], "select": ["id", "title"],
@@ -213,7 +213,7 @@ move. Only an app's role may give `holds:@:enrol`, and only when one of its entr
 ## Enrolling from the page: the enrol door
 
 A learner enrols themself on a free course, or spends a credit of their membership, through
-Adminium's door, never by writing the enrolment (0.4.0-rc.18). The door sits on the person's own
+Adminium's door, never by writing the enrolment (0.4.0-rc.19). The door sits on the person's own
 read of their enrolments:
 
 ```json
@@ -296,7 +296,7 @@ both in formulas and stamps, so no browser can claim either:
 ] }
 ```
 
-A learner's own save never names the enrolment: `linkBy` (0.4.0-rc.18) fills the link with the one
+A learner's own save never names the enrolment: `linkBy` (0.4.0-rc.19) fills the link with the one
 enrolment whose `person_id` and `course_id` are the row's, on a create and whenever one of them
 moves. The `on` columns are a unique key of the matched table, so it is one row or none. Progress
 saved before its enrolment was written is linked by a job once the enrolment is made, and a moved
@@ -326,10 +326,10 @@ courses, lessons, quizzes, classes and its people's own rows each through entrie
 | The filters `not-after-now` and `not-before-now` | 0.4.0-rc.16 |
 | More than 64 `publicAccess` entries | 0.4.0-rc.16 |
 | `holds:@:enrol` in a role | 0.4.0-rc.16 |
-| An entry's `name`, `visibleWith.entry`, `holds.via.entry` | 0.4.0-rc.18 |
-| A row held through two others (`via` through a `via`) | 0.4.0-rc.18 |
-| `enrol` on an entry | 0.4.0-rc.18 |
-| `rules.linkBy` | 0.4.0-rc.18 |
-| The formulas `shortName` and `initials` | 0.4.0-rc.18 |
+| An entry's `name`, `visibleWith.entry`, `holds.via.entry` | 0.4.0-rc.19 |
+| A row held through two others (`via` through a `via`) | 0.4.0-rc.19 |
+| `enrol` on an entry | 0.4.0-rc.19 |
+| `rules.linkBy` | 0.4.0-rc.19 |
+| The formulas `shortName` and `initials` | 0.4.0-rc.19 |
 
 The first `holds` (a membership, `rows` with `in` conditions) needs 0.4.0-rc.13, as before.

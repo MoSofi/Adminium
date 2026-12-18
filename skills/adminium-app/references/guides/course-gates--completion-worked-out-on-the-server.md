@@ -34,7 +34,7 @@ both in formulas and stamps, so no browser can claim either:
 ] }
 ```
 
-A learner's own save never names the enrolment: `linkBy` (0.4.0-rc.18) fills the link with the one
+A learner's own save never names the enrolment: `linkBy` (0.4.0-rc.19) fills the link with the one
 enrolment whose `person_id` and `course_id` are the row's, on a create and whenever one of them
 moves. The `on` columns are a unique key of the matched table, so it is one row or none. Progress
 saved before its enrolment was written is linked by a job once the enrolment is made, and a moved

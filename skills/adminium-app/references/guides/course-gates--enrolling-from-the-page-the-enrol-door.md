@@ -3,7 +3,7 @@
 # Courses held by enrolments, credits and classes: Enrolling from the page: the enrol door
 
 A learner enrols themself on a free course, or spends a credit of their membership, through
-Adminium's door, never by writing the enrolment (0.4.0-rc.18). The door sits on the person's own
+Adminium's door, never by writing the enrolment (0.4.0-rc.19). The door sits on the person's own
 read of their enrolments:
 
 ```json

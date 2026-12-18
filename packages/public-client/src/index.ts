@@ -1862,7 +1862,7 @@ export interface PublicClient {
    * Enrol the signed-in person on a course (the target `id`), free or by a credit of their own current membership,
    * through the entry `ref` that reads their enrolments (its `enrol` door). Adminium writes the credit and the
    * enrolment; an enrolment already there is answered (`created: false`). Refused as `PUBLIC_ENROL_REFUSED` with a
-   * `reason`: `way`, `person`, `membership`, `plan`, `credits` or `exists`. Needs Adminium 0.4.0-rc.18.
+   * `reason`: `way`, `person`, `membership`, `plan`, `credits` or `exists`. Needs Adminium 0.4.0-rc.19.
    */
   enrol: (ref: string, id: string | number, input: EnrolInput) => Promise<EnrolResult>;
   /**

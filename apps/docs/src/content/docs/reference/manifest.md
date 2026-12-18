@@ -1013,7 +1013,7 @@ an empty name makes an empty column. Each reads one `text` column of the row and
 formula of its column, never a part of one. The shortened name is not personal data by itself: a
 role that may not read the name may read it, and a `copy` with `follow` puts it on the rows such a
 role reaches (a post's author), kept in step with the name and emptied when the name is erased.
-Needs Adminium 0.4.0-rc.18 (the word `formula.shortName`).
+Needs Adminium 0.4.0-rc.19 (the word `formula.shortName`).
 
 #### Numbers without gaps
 
@@ -1302,7 +1302,7 @@ matches none. When a row of `table` is made later, or its `on` columns move, Adm
 by a job, for the rows that name none and match it and for the rows that named it: at most 500 a
 run, each written through the write service, so totals over the link settle and rules hear it. A
 writer's own value for the link is dropped (an import and an undo keep theirs), no public entry may
-list it, and no `copy` reads through it. Needs Adminium 0.4.0-rc.18 (the word `rules.linkBy`).
+list it, and no `copy` reads through it. Needs Adminium 0.4.0-rc.19 (the word `rules.linkBy`).
 
 #### Codes that renew
 
@@ -5381,8 +5381,8 @@ the update's check, which sends `"publicAccess": true` to `POST /api/v1/apps/{ke
 | `claim` | no | How a person proves who they are: by a row's details, by a link emailed to them, or by a token. Makes the entry its key's identity. See [A person's own rows](#a-persons-own-rows). |
 | `claimedBy` | no | `{ "table", "column", "optional"? }`. The entry reaches only the rows of the person its key's identity claimed. |
 | `visibleWith` | no | `{ "table", "via", "entry"? }`. The entry reaches a row only where the entry on `table` (on the same key) reaches the row it belongs to: an invoice's lines are exactly as visible as the invoice. `entry` names the parent by its `name` when two entries read `table`. See [Rows visible with their parent](#rows-visible-with-their-parent). |
-| `name` | no | The entry's own name, a lower-case letter then up to 39 lower-case letters, digits and `_`, unique on its key: what a child's `visibleWith.entry` and a held row's `holds.via.entry` name when two entries of the key read one table (the catalogue anyone reads, and the courses a person holds). A handle only: the endpoint keeps the address Adminium gives it. Needs Adminium 0.4.0-rc.18. |
-| `enrol` | no | A person enrols themself free, or by a credit of their own membership, through Adminium's door on their own read of their enrolments: `{ "target", "person"?, "values"?, "at"?, "free"?, "credit"? }`. See [The enrol door](#the-enrol-door). Needs Adminium 0.4.0-rc.18. |
+| `name` | no | The entry's own name, a lower-case letter then up to 39 lower-case letters, digits and `_`, unique on its key: what a child's `visibleWith.entry` and a held row's `holds.via.entry` name when two entries of the key read one table (the catalogue anyone reads, and the courses a person holds). A handle only: the endpoint keeps the address Adminium gives it. Needs Adminium 0.4.0-rc.19. |
+| `enrol` | no | A person enrols themself free, or by a credit of their own membership, through Adminium's door on their own read of their enrolments: `{ "target", "person"?, "values"?, "at"?, "free"?, "credit"? }`. See [The enrol door](#the-enrol-door). Needs Adminium 0.4.0-rc.19. |
 | `level` | no | `lookup` (the default) or `verified`: the session the entry needs. Only with `claimedBy` or `visibleWith`. |
 | `files` | no | 1–8 `text` columns holding a file, which a signed-in person may download: the file the row names, never one by its id. Each is in `select`. Needs a `claim`, `claimedBy` or `visibleWith`. |
 | `uploads` | no | 1–8 `writable` file columns a guest may upload into, each with a `file.upload` rule ([Guests' uploads](#guests-uploads)). Also on each level of `children`. A column in both `uploads` and `files` may be written and read back. Needs Adminium 0.3.43. |
@@ -5682,7 +5682,7 @@ lines stay as hidden as the draft.
 |---|---|
 | `table` | The parent's table. Exactly one other entry on the same key reads it with `GET`: that entry is the parent. |
 | `via` | This table's foreign key to the parent, or the parent's foreign key to this table. |
-| `entry` | The parent's `name`, when more than one entry on the key reads `table` (a catalogue anyone reads beside the courses a person holds). Needs Adminium 0.4.0-rc.18. |
+| `entry` | The parent's `name`, when more than one entry on the key reads `table` (a catalogue anyone reads beside the courses a person holds). Needs Adminium 0.4.0-rc.19. |
 
 A row is reached only where the parent entry reaches the row it belongs to, with the parent's
 filters and claim. An entry may be at most two steps from the entry its person claims (a
@@ -6071,7 +6071,7 @@ Conditions are `{ "column", "in": [...] }` or `{ "column", "empty": true/false }
 the target are `unique` together on the table. An enrolment already there is answered (`200`,
 `created: false`). A refusal is `409 PUBLIC_ENROL_REFUSED` with `params.reason` `way`, `person`,
 `membership`, `plan`, `credits` or `exists`. See [Course gates](/guides/apps/course-gates/#enrolling-from-the-page-the-enrol-door).
-Needs Adminium 0.4.0-rc.18 (the word `publicAccess.enrol`).
+Needs Adminium 0.4.0-rc.19 (the word `publicAccess.enrol`).
 
 ### Reads for a signed-in guest
 

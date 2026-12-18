@@ -18,7 +18,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { LEGS, said, wholeServer, type WholeServer } from './whole-server.helpers.js';
 
-vi.mock('../src/version.js', () => ({ APP_VERSION: '0.4.0-rc.18' }));
+vi.mock('../src/version.js', () => ({ APP_VERSION: '0.4.0-rc.19' }));
 
 const id = { ref: 'id', type: 'int', role: 'pk' };
 const fk = (ref: string, references: string, nullable = false) => ({ ref, type: 'fk', references, nullable });

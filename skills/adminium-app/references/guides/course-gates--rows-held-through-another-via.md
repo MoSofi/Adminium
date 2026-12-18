@@ -19,7 +19,7 @@ A learner's progress is theirs, and only on lessons they hold:
 `via` holds a row through the row its `column` names: the key's one `GET` entry of `table` with
 `holds` decides, with its own filters. A row held through another is held by that row alone.
 
-That entry may itself be held through one more (0.4.0-rc.18): a report is held through its post,
+That entry may itself be held through one more (0.4.0-rc.19): a report is held through its post,
 and the post through its course. Two steps at most; a third is refused at install. Each step reads
 the keys the step above holds (up to 5000, as every list the gate builds): a learner whose courses
 hold more posts than that cannot report the oldest ones.
@@ -29,7 +29,7 @@ hold more posts than that cannot report the oldest ones.
 One gated read of the courses a person holds writes the gate once, and the course's posts, rooms
 and work are held through it. Beside the catalogue anyone reads, that is a second entry of the same
 table, so each is named (`name`, unique on its key), and an entry naming its parent says which
-(0.4.0-rc.18):
+(0.4.0-rc.19):
 
 ```json
 { "table": "courses", "name": "catalogue", "methods": ["GET"], "select": ["id", "title"],

@@ -65,7 +65,7 @@ export const LEARNING_ASKS_FLOOR = '0.4.0-rc.17';
  * two others, an enrol door, a link filled by matching columns, and a person's short name. The release round sets the
  * real version here, in this one edit.
  */
-export const LEARNING_NEXT_FLOOR = '0.4.0-rc.18';
+export const LEARNING_NEXT_FLOOR = '0.4.0-rc.19';
 
 /** Whether an entry's chain of `visibleWith` parents ends on an entry that asks nothing of its reader (`openChild`, raw). */
 function openParent(entries: readonly unknown[], index: number, seen: ReadonlySet<number> = new Set()): boolean {

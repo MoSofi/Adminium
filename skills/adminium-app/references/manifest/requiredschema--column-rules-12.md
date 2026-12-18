@@ -33,7 +33,7 @@ matches none. When a row of `table` is made later, or its `on` columns move, Adm
 by a job, for the rows that name none and match it and for the rows that named it: at most 500 a
 run, each written through the write service, so totals over the link settle and rules hear it. A
 writer's own value for the link is dropped (an import and an undo keep theirs), no public entry may
-list it, and no `copy` reads through it. Needs Adminium 0.4.0-rc.18 (the word `rules.linkBy`).
+list it, and no `copy` reads through it. Needs Adminium 0.4.0-rc.19 (the word `rules.linkBy`).
 
 #### Codes that renew
 

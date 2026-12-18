@@ -23,4 +23,4 @@ Conditions are `{ "column", "in": [...] }` or `{ "column", "empty": true/false }
 the target are `unique` together on the table. An enrolment already there is answered (`200`,
 `created: false`). A refusal is `409 PUBLIC_ENROL_REFUSED` with `params.reason` `way`, `person`,
 `membership`, `plan`, `credits` or `exists`. See [Course gates](https://docs.adminium.dev/guides/apps/course-gates/#enrolling-from-the-page-the-enrol-door).
-Needs Adminium 0.4.0-rc.18 (the word `publicAccess.enrol`).
+Needs Adminium 0.4.0-rc.19 (the word `publicAccess.enrol`).
