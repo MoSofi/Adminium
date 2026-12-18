@@ -13,4 +13,6 @@ A quiz is four things, each in one place:
 
 The forms add-on's own doors never serve a quiz: its public form page, its answer route, a landing
 page's form block, its preview and its pickers answer a quiz as not there. Its answers table keeps
-one row per go handed in, scored where the table has `score` and `score_of` columns.
+one row per go handed in, and says how it went where the table has the columns: `score` and
+`score_of`, `attempt` (the go's number), `passed` (empty while a question waits, or with no pass
+mark) and `essay_waiting`. Each is filled again when a person grades the go.

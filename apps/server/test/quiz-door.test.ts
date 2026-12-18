@@ -227,6 +227,10 @@ describe.each(LEGS)('the quiz door — %s', (dialect, available) => {
     expect(kept).toHaveLength(1);
     expect(kept[0]!['form_id']).toBe('f1');
     expect(Number(kept[0]!['score_of'])).toBe(3);
+    // How the go went, on the forms add-on's row (CR-FORMS-2): which go, passed, and no essay waits.
+    expect(Number(kept[0]!['attempt'])).toBe(1);
+    expect([true, 1, '1']).toContain(kept[0]!['passed']);
+    expect([false, 0, '0']).toContain(kept[0]!['essay_waiting']);
   });
 
   it.skipIf(!available)('counts the tries at start, and closes a go left open with what was saved', async () => {
@@ -309,6 +313,11 @@ describe.each(LEGS)('the quiz door — %s', (dialect, available) => {
       cookies[key] = sessionCookie(signed.headers['set-cookie']);
     }
     const go = (await attemptRows(2, 1))[0]!;
+    // Before a person grades it, the forms add-on's row says an essay waits and no pass yet.
+    const waiting = (await h.rows(`SELECT attempt, passed, essay_waiting FROM ${answersTable} WHERE id = '${String(go['response_id'])}'`))[0]!;
+    expect(Number(waiting['attempt'])).toBe(1);
+    expect(waiting['passed']).toBeNull();
+    expect([true, 1, '1']).toContain(waiting['essay_waiting']);
     const goUrl = `/api/v1/quiz-attempts/${h.connectionId}/${encodeURIComponent(attemptsTableId)}/${String(go['id'])}`;
     const staff = (who: string, method: 'GET' | 'PUT', path: string, payload?: unknown) =>
       served.composed.app.inject({ method, url: path, headers: { cookie: cookies[who]! }, ...(payload === undefined ? {} : { payload: payload as Doc }) });
@@ -334,8 +343,10 @@ describe.each(LEGS)('the quiz door — %s', (dialect, available) => {
     expect(Number(row['score'])).toBe(6);
     expect([false, 0, '0']).toContain(row['essay_waiting']);
     // The forms add-on's answers row takes the score too.
-    const kept = (await h.rows(`SELECT score FROM ${answersTable} WHERE id = '${String(row['response_id'])}'`))[0]!;
+    const kept = (await h.rows(`SELECT score, passed, essay_waiting FROM ${answersTable} WHERE id = '${String(row['response_id'])}'`))[0]!;
     expect(Number(kept['score'])).toBe(6);
+    expect([true, 1, '1']).toContain(kept['passed']);
+    expect([false, 0, '0']).toContain(kept['essay_waiting']);
     // The student sees the score now; the answers wait for the close, by the reveal rule.
     const result = await call('GET', url(2, '/attempts/1/result'), 'ada');
     expect((result.json() as Doc).data).toMatchObject({ score: 6, scoreOf: 7, passed: true, waiting: false, revealed: false, questions: null });

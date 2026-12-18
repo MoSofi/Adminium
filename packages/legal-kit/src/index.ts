@@ -33,6 +33,7 @@ export {
   buttonWords,
   CHECKOUT_WORDS,
   CONTRACT_KINDS,
+  EARLY_ACCESS_DIGITAL,
   EARLY_START_REQUEST,
   ECOMMERCE_STEPS,
   ecommerceSteps,

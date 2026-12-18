@@ -316,7 +316,7 @@ export function createQuizDoor(deps: QuizDoorDeps) {
     const copy: KeptCopy = kept?.copy ?? { questions: [], key: {}, pass: null, language: null };
     const scored = scoreQuiz(copy, answers, kept?.graded ?? {});
     await store.saveAnswers(nameOf(at, row), JSON.stringify(answers), at.now);
-    const answerKey = await keepAnswer(at, copy, answers, scored);
+    const answerKey = await keepAnswer(at, copy, answers, scored, whole(row[word.number]));
     const handed: Row = {
       [word.state]: 'handed_in',
       [word.handedIn]: iso(at.now),
@@ -336,8 +336,22 @@ export function createQuizDoor(deps: QuizDoorDeps) {
     return now;
   };
 
+  /**
+   * How a go went, in the columns a forms add-on's answers table may have
+   * (plan 92 CR-FORMS-2): the score, what it was out of, which go it was, its
+   * pass (empty while a question waits, or with no pass mark) and whether a
+   * question waits for a person. A table without one keeps the rest.
+   */
+  const howItWent = (table: ResolvedTable, scored: ReturnType<typeof scoreQuiz>, number: number | null): Row => ({
+    ...(table.columns.has('score') ? { score: scored.score } : {}),
+    ...(table.columns.has('score_of') ? { score_of: scored.scoreOf } : {}),
+    ...(table.columns.has('attempt') && number !== null ? { attempt: number } : {}),
+    ...(table.columns.has('passed') ? { passed: scored.passed } : {}),
+    ...(table.columns.has('essay_waiting') ? { essay_waiting: scored.waiting.length > 0 } : {}),
+  });
+
   /** The answers as the forms add-on keeps them: a row of its answers table, scored where it has the columns. */
-  const keepAnswer = async (at: QuizAt, copy: KeptCopy, answers: QuizAnswers, scored: ReturnType<typeof scoreQuiz>): Promise<string | null> => {
+  const keepAnswer = async (at: QuizAt, copy: KeptCopy, answers: QuizAnswers, scored: ReturnType<typeof scoreQuiz>, number: number | null): Promise<string | null> => {
     const forms = at.setup.forms;
     const form = formKey(at);
     const table = forms === null ? null : at.view.linkTable(forms.answers);
@@ -348,8 +362,7 @@ export function createQuizDoor(deps: QuizDoorDeps) {
       language: copy.language ?? 'en-US',
       values: answers,
       confirm: 'none',
-      ...(table.columns.has('score') ? { score: scored.score } : {}),
-      ...(table.columns.has('score_of') ? { score_of: scored.scoreOf } : {}),
+      ...howItWent(table, scored, number),
     };
     let made: Row | null = null;
     await deps.writes.create({
@@ -416,7 +429,7 @@ export function createQuizDoor(deps: QuizDoorDeps) {
     if (table === null || key === null || key === undefined || table.primaryKey.length !== 1 || !table.columns.has('score')) return;
     const kept = (await at.db.selectFrom(table.id).selectAll().where(ref(at.db, table.primaryKey[0]!), '=', key as never).executeTakeFirst()) as Row | undefined;
     if (kept === undefined) return;
-    await update(at, table, kept, { score: scored.score, ...(table.columns.has('score_of') ? { score_of: scored.scoreOf } : {}) });
+    await update(at, table, kept, howItWent(table, scored, whole(row[word.number])));
   };
 
   return {

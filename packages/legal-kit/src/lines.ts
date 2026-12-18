@@ -305,6 +305,42 @@ export const EARLY_START_REQUEST: InEvery<string> = {
   'zh-TW': '我明確要求在14天撤銷期結束前開始提供服務。我知道服務全部完成後我的撤銷權即告終止；若我在此之前撤銷，需為已提供的部分付費。',
 };
 
+// ── the early start of digital content ──────────────────────────────────────
+
+/**
+ * The customer's express consent to be given digital content that is not on
+ * a physical medium (a recorded course, a download) inside the 14 days, and
+ * their acknowledgement that the consent ends their right of withdrawal once
+ * the giving starts (§ 356(5) Nr. 1–2 BGB; Art. 16(m) Directive 2011/83/EU).
+ * A tick box, unticked and required where it applies, beside the service's
+ * own line ({@link EARLY_START_REQUEST}): the app picks the line by what it
+ * sells. The right ends only once the business has also confirmed the
+ * consent on a durable medium (§ 356(5) Nr. 3, § 312f BGB): the confirmation
+ * e-mail repeats this line with the time it was given.
+ *
+ * (The service line above cites § 356(5) Nr. 2 BGB; since 2022 a service is
+ * § 356(4) and digital content § 356(5). Flagged for the lawyer's read;
+ * no words changed.)
+ *
+ * Product research, not legal advice.
+ */
+export const EARLY_ACCESS_DIGITAL: InEvery<string> = {
+  'en-US':
+    'I agree that you start giving me the digital content before my 14-day withdrawal period ends. I know that I lose my right of withdrawal once you start.',
+  'de-DE':
+    'Ich stimme ausdrücklich zu, dass Sie vor Ablauf der 14-tägigen Widerrufsfrist mit der Bereitstellung der digitalen Inhalte beginnen. Mir ist bekannt, dass ich durch diese Zustimmung mit Beginn der Bereitstellung mein Widerrufsrecht verliere.',
+  'fr-FR':
+    'J’accepte expressément que vous commenciez à me fournir le contenu numérique avant la fin de mon délai de rétractation de 14 jours. Je sais que je perds mon droit de rétractation dès que la fourniture commence.',
+  'da-DK':
+    'Jeg giver udtrykkeligt samtykke til, at I begynder at levere det digitale indhold, før min fortrydelsesfrist på 14 dage udløber. Jeg ved, at jeg mister min fortrydelsesret, når leveringen begynder.',
+  'cs-CZ':
+    'Výslovně souhlasím s tím, abyste mi začali poskytovat digitální obsah před uplynutím mé čtrnáctidenní lhůty pro odstoupení od smlouvy. Vím, že jakmile poskytování začne, ztrácím právo od smlouvy odstoupit.',
+  'ar-EG':
+    'أوافق صراحةً على أن تبدأوا بتزويدي بالمحتوى الرقمي قبل انتهاء مهلة الانسحاب البالغة 14 يومًا. وأعلم أنني أفقد حقي في الانسحاب بمجرد بدء التزويد.',
+  'zh-CN': '我明确同意在14天撤销期结束前开始向我提供数字内容。我知道一旦开始提供，我将失去撤销权。',
+  'zh-TW': '我明確同意在14天撤銷期結束前開始向我提供數位內容。我知道一旦開始提供，我將失去撤銷權。',
+};
+
 // ── the steps to the contract (Art. 246c EGBGB) ─────────────────────────────
 
 /** The words of the Art. 246c information in one language. `{button}` is the kind's button words; `{languages}` the app's list. */
