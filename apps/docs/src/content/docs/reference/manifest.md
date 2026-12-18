@@ -4253,7 +4253,7 @@ there for the same kind and source is what stops a second send.
 | `purposes` | no | Each kind's consent purpose, `newsletter` or `surveys`; see [A kind's purpose](#a-kinds-purpose). Needs Adminium 0.3.40. |
 | `surveyLinks` | no | The kinds whose template prints `{{survey_link}}`: a forms add-on's survey invitations; see [A survey's link](#a-surveys-link). Needs Adminium 0.3.40. |
 | `reviewLinks` | no | `{ "kinds", "link", "page" }`: the kinds whose template prints `{{reviewLink}}`, a link that reviews one row; see [Bookings in a calendar](/guides/apps/booking-calendars/). Needs Adminium 0.3.71. |
-| `producers` | no | Up to 32 rules that queue rows by themselves (more than 24 needs Adminium 0.3.62). See below. |
+| `producers` | no | Up to 64 rules that queue rows by themselves (more than 24 needs Adminium 0.3.62, more than 32 needs 0.4.0-rc.19). See below. |
 | `channels` | no | `{ "<kind>": "sms" }`: the kinds sent as [texts](#texts). A kind not named is email. Needs Adminium 0.3.76. |
 | `waiting` | no | The text kinds a customer is waiting for right now, which may go outside the sending hours; see [Text kinds in the outbox](#text-kinds-in-the-outbox). Needs Adminium 0.3.76. |
 
@@ -4299,6 +4299,30 @@ With `via`, the source is a **child** row and the message is about the row its f
 points at: a version posted to a deliverable makes a message linked to the deliverable, and
 addressed through it. `link` then points at that parent's table.
 
+#### By the clock
+
+`every` queues a message on a schedule instead of on a write: every day at `at` (`"HH:MM"` on the
+venue's clock), or once a week on `day` (`monday` … `sunday`), one message about each row of
+`table` that meets `where` then; with `each` or `staff`, one to each of the people reached.
+
+```json
+{ "kind": "guardian-week", "link": "link_id",
+  "every": { "table": "guardian_links", "day": "monday", "at": "08:00", "where": { "column": "state", "eq": "active" } },
+  "each": { "from": "id", "through": [{ "table": "guardian_links", "from": "id", "to": "guardian_id" }] } },
+{ "kind": "questions-waiting", "link": "course_id",
+  "every": { "table": "courses", "at": "08:00", "where": { "column": "has_questions", "eq": 1 } },
+  "staff": { "from": "id", "through": [{ "table": "course_staff", "from": "course_id", "to": "staff_id" }],
+             "user": { "table": "staff", "column": "user_id" } } }
+```
+
+The moment is kept in the outbox's `due` column (the outbox names one), so each row, and each
+person, gets one message each time however often the minute scan runs. A moment that passed while
+the server was away is sent within the day after it, never later. A digest's figures are columns
+of the row the message is about (a course's total of questions waiting, a rollup; `has_questions`,
+a formula of it that is 1 or 0, for `where`), read by the template as any other. At most 5000 rows a time; past that the rest wait for the next. It takes
+none of `due`, `batchMinutes`, `holdSeconds` and `repeatBy`. Needs Adminium 0.4.0-rc.19 (the word
+`outbox.every`).
+
 #### A row that is removed
 
 `onDelete` writes a message when a row of `table` is removed: from the dashboard, by a bulk
@@ -4319,10 +4343,9 @@ removal (one message a row), from an app's own screen, or through a public entry
 - each removal is its own message. A sample row, a row taken back by an undo of its creation, and
   a child row removed inside its parent's own save write none.
 
-Naming a table in `onDelete` also means **its rows are never held by their messages**. Without it,
-a row that any message links (sent last year, or still waiting) cannot be removed: the database
-refuses it (`409`). With it, as a row of that table goes, every message that named it through the
-producer's `link` loses that link and stays in the log with what it kept, and one that had not
+**A row is never held by its messages** (from Adminium 0.4.0-rc.19 for every table an outbox links;
+before it only for a table an `onDelete` producer names, and others were refused with `409`). As a
+row goes, every message that named it through any link of the app's outbox loses that link and stays in the log with what it kept, and one that had not
 gone yet (queued, or held) is skipped with the reason `no-longer-needed`. A `skipReason` column
 that is an enum therefore offers `no-longer-needed`. This holds for every removal made through
 Adminium, also while the app is switched off; a row removed by SQL of your own is still refused by
@@ -4353,7 +4376,8 @@ A producer may also say:
 | `dropWhen` | 1–4 conditions on the row the message is about: `{ "column", <one test>, "reason" }`, the test being `eq`, `in`, `isNull`, `lte` or `gte`. While one holds, its waiting messages are skipped with the `reason`: `paid`, `void` or `no-longer-needed`. Only a message that waits (`hold`, or `due`) can be dropped. |
 | `recipient` | `{ "setting" }`: send to the address a setting holds (a studio's own `reply_to`), never to the person the row links. The setting is `{ "table", "column" }` of the settings row, or `{ "addOn", "setting" }` of a required add-on. Or `{ "column", "name"?, "language"? }`: send to the address a `text` column of the producing row holds (the friend a ticket is offered to), with that row's `name` column as the name and its `language` column as the message's language. |
 | `replyTo` | `{ "staff": column }`: a reply to the message goes to the person a [staff column](#whose-a-row-is) names, at the address they sign in with. The column is one of the row the message is about (`owner_id`), or of the row one of its links names (`deal_id.owner_id`: the owner of a quote's deal). See [A reply to the rep](#a-reply-to-the-rep). Needs Adminium 0.3.28. |
-| `each` | `{ "from", "through" }`: one message to each person the links reach from the row's `from` column, through 1–3 link tables (`{ "table", "from", "to", "where"? }`), the last giving keys of the recipient's table: a class's members, and their active guardians. Each person their own message, once; past 2000 people nobody is told. On a producer of a create or a change, never with `recipient`. See [People of a school](/guides/apps/school-people/#one-message-to-each-member). Needs Adminium 0.4.0-rc.17. |
+| `each` | `{ "from", "through" }`: one message to each person the links reach from the row's `from` column, through 1–3 link tables (`{ "table", "from", "to", "where"? }`), the last giving keys of the recipient's table: a class's members, and their active guardians. Each person their own message, once; past 2000 people nobody is told. On a producer of a create, a change, a reminder (`before`) or by the clock (`every`), never a removal and never with `recipient`. On a reminder or by the clock it needs Adminium 0.4.0-rc.19 (`outbox.eachByClock`). See [People of a school](/guides/apps/school-people/#one-message-to-each-member). Needs Adminium 0.4.0-rc.17. |
+| `staff` | `{ "from"?, "through"?, "user": { "table", "column", "where"? } }`: to staff instead of the outbox's recipient. Each person who signs in here that the app's staff rows name (`user.column`, a [staff column](#whose-a-row-is) of `user.table`) gets their own message at their own sign-in address, read when it is written; a person removed, suspended or only invited gets none. Reached from the row the message is about: its `from` column links a staff row, or, with `through` (1–3 link tables as in `each`), leads there (a course's teachers through `course_staff`). With no `from`: every staff row meeting `user.where` (`[{ "column": "kind", "in": ["office"] }]`). Past 200 people nobody is told. Not with `each`, `recipient`, `hold`, `due` or `optIn`, nor on a removal. Needs Adminium 0.4.0-rc.19 (`outbox.staff`). |
 | `holdSeconds` | 1–3600: the message waits this many seconds before it may go, so a move taken back at once (an order marked ready by mistake) drops it by `dropWhen` before anyone is told. A message dropped so does not stop the next one of its kind. Needs the outbox's `due` column; not on a `before` producer, nor with `hold`, `due` or `batchMinutes`. |
 | `repeatBy` | A column of the row the message is about: one message for each value it holds, not one for the row for ever (a ticket offered again, its link made afresh, is emailed again). A message for an earlier value not yet sent is skipped as overtaken. Needs the outbox's `repeatKey` column; not on a `before` producer, nor with `batchMinutes`. |
 | `repeat` | `true`: one message for each change it hears of, not one for the row for ever ("Resend tickets" twice is two messages). Only on an `onChange` producer, and not with `repeatBy` or `batchMinutes`. |
@@ -6068,7 +6092,10 @@ and nothing else.
 | `credit` | `{ "where", "membership": { "table" }, "plan": { "table", "credits", "where"? }, "unlocks": { "table", "by", "target", "membership", "period", "where"? }, "cover"?: { "table", "plan", "column" }, "values"? }`. A credit of a membership of the person's own, current and live (a test one while they rehearse), of the app's member table, whose plan holds `plan.where` and (with `cover`) names the target, with fewer of this month's `unlocks` (`period` `YYYY-MM` on the venue's clock, holding `unlocks.where`) than the plan's `credits`. The credit row is written, then the enrolment if there is none; a credit already opening the target spends nothing; of two racing for the last credit, the later is taken back. |
 
 Conditions are `{ "column", "in": [...] }` or `{ "column", "empty": true/false }`. The person and
-the target are `unique` together on the table. An enrolment already there is answered (`200`,
+the target are `unique` together on the table. A gate source on the table that would open on the
+credit way's enrolment by itself (with no membership behind it) is refused at install: the credit
+row opens the course, and only while its membership is current. The entry's `requireSetting` and
+`requirePayments` hold for the door (`403 PUBLIC_SWITCHED_OFF`). An enrolment already there is answered (`200`,
 `created: false`). A refusal is `409 PUBLIC_ENROL_REFUSED` with `params.reason` `way`, `person`,
 `membership`, `plan`, `credits` or `exists`. See [Course gates](/guides/apps/course-gates/#enrolling-from-the-page-the-enrol-door).
 Needs Adminium 0.4.0-rc.19 (the word `publicAccess.enrol`).

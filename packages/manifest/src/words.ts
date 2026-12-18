@@ -17,7 +17,7 @@ import { LEGAL_EDIT_GRANT, LEGAL_FLOOR } from './legal.js';
 import { LEAVE_MIN, LEAVE_TEAM_MIN } from './leave-shape.js';
 import { DESK_MIN } from './desk-shape.js';
 import { MEMBERSHIPS_MIN } from './memberships.js';
-import { BEFORE_LEAD_MAX_EARLIER, OUTBOX_PRODUCERS_BEFORE } from './outbox.js';
+import { BEFORE_LEAD_MAX_EARLIER, OUTBOX_PRODUCERS_BEFORE, OUTBOX_PRODUCERS_EARLIER } from './outbox.js';
 import { placeholdersIn } from './placeholders.js';
 
 export interface ManifestWord {
@@ -66,6 +66,13 @@ export const LEARNING_ASKS_FLOOR = '0.4.0-rc.17';
  * real version here, in this one edit.
  */
 export const LEARNING_NEXT_FLOOR = '0.4.0-rc.19';
+
+/**
+ * The first Adminium that answers plan 92's mail asks (LA40–LA43): more producers, `each` on a reminder and a producer
+ * by the clock, staff reached through the app's staff links, guardian invitations that end. The release round sets the
+ * real version here, in this one edit.
+ */
+export const LEARNING_MAIL_FLOOR = '0.4.0-rc.19';
 
 /** Whether an entry's chain of `visibleWith` parents ends on an entry that asks nothing of its reader (`openChild`, raw). */
 function openParent(entries: readonly unknown[], index: number, seen: ReadonlySet<number> = new Set()): boolean {
@@ -137,6 +144,8 @@ function learningNextWords(document: Doc, out: ManifestWord[]): void {
       if (target !== undefined && isDoc(target['holds']) && target['holds']['via'] !== undefined) out.push({ word: 'publicAccess.holds.viaTwo', path: `${at}.holds.via` });
     }
     if (entry['enrol'] !== undefined) out.push({ word: 'publicAccess.enrol', path: `${at}.enrol` });
+    // A guardian invitation that ends (plan 92 LA43).
+    if (isDoc(entry['guardians']) && entry['guardians']['expires'] !== undefined) out.push({ word: 'publicAccess.guardians.expires', path: `${at}.guardians.expires` });
   });
   const tables = isDoc(document['requiredSchema']) ? list(document['requiredSchema']['tables']) : [];
   tables.forEach((table, t) => {
@@ -746,6 +755,15 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'rules.linkBy',
   // A formula that shortens a person's name ("Ana S.", "A. S.").
   'formula.shortName',
+  // Plan 92's mail asks (LEARNING_MAIL_FLOOR): more than 32 outbox producers.
+  'outbox.moreProducers',
+  // One message to each of many on a reminder or by the clock, and a producer by the clock (daily, or weekly).
+  'outbox.eachByClock',
+  'outbox.every',
+  // A message to staff, reached through the app's own staff rows.
+  'outbox.staff',
+  // A guardian invitation that ends.
+  'publicAccess.guardians.expires',
 ] as const;
 export type ManifestWordName = (typeof INSTALL_FLOOR_WORD_NAMES)[number];
 
@@ -1226,6 +1244,11 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'publicAccess.enrol': LEARNING_NEXT_FLOOR,
   'rules.linkBy': LEARNING_NEXT_FLOOR,
   'formula.shortName': LEARNING_NEXT_FLOOR,
+  'outbox.moreProducers': LEARNING_MAIL_FLOOR,
+  'outbox.eachByClock': LEARNING_MAIL_FLOOR,
+  'outbox.every': LEARNING_MAIL_FLOOR,
+  'outbox.staff': LEARNING_MAIL_FLOOR,
+  'publicAccess.guardians.expires': LEARNING_MAIL_FLOOR,
 };
 
 /** The kinds of file a column takes from the release that cleans SVG and reads models and fonts whole (`ASSET_FILE_KINDS`). */
@@ -1770,10 +1793,16 @@ export function installFloorWords(document: unknown): ManifestWord[] {
   if (isDoc(outbox['recipient']) && outbox['recipient']['bounced'] !== undefined) out.push({ word: 'outbox.recipient.bounced', path: 'outbox.recipient.bounced' });
   if (isDoc(outbox['recipient']) && isDoc(outbox['recipient']['fallback']) && outbox['recipient']['fallback']['phone'] !== undefined) out.push({ word: 'outbox.recipient.phone', path: 'outbox.recipient.fallback.phone' });
   if (list(outbox['producers']).length > OUTBOX_PRODUCERS_BEFORE) out.push({ word: 'outbox.manyProducers', path: 'outbox.producers' });
+  if (list(outbox['producers']).length > OUTBOX_PRODUCERS_EARLIER) out.push({ word: 'outbox.moreProducers', path: 'outbox.producers' });
   list(outbox['producers']).forEach((producer, p) => {
     if (isDoc(producer) && producer['payments'] !== undefined) out.push({ word: 'outbox.producerPayments', path: `outbox.producers.${String(p)}.payments` });
     if (isDoc(producer) && producer['dailyCap'] !== undefined) out.push({ word: 'outbox.dailyCap', path: `outbox.producers.${String(p)}.dailyCap` });
     if (isDoc(producer) && producer['each'] !== undefined) out.push({ word: 'outbox.each', path: `outbox.producers.${String(p)}.each` });
+    // One message to each of many on a reminder, and a producer by the clock (plan 92 LA41).
+    if (isDoc(producer) && producer['each'] !== undefined && (producer['before'] !== undefined || producer['every'] !== undefined)) out.push({ word: 'outbox.eachByClock', path: `outbox.producers.${String(p)}.each` });
+    if (isDoc(producer) && producer['every'] !== undefined) out.push({ word: 'outbox.every', path: `outbox.producers.${String(p)}.every` });
+    // To staff through the app's own staff rows (plan 92 LA42).
+    if (isDoc(producer) && producer['staff'] !== undefined) out.push({ word: 'outbox.staff', path: `outbox.producers.${String(p)}.staff` });
     const before = isDoc(producer) && isDoc(producer['before']) && isDoc(producer['before']['lead']) ? producer['before']['lead'] : null;
     if (before !== null && before['memberships'] !== undefined) out.push({ word: 'outbox.beforeMemberships', path: `outbox.producers.${String(p)}.before.lead.memberships` });
     if (before !== null && typeof before['max'] === 'number' && before['max'] > BEFORE_LEAD_MAX_EARLIER) out.push({ word: 'outbox.beforeLong', path: `outbox.producers.${String(p)}.before.lead.max` });

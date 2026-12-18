@@ -22,6 +22,7 @@ import { appTablesRepo, type ManifestsRepo, type MetaDb } from '@adminium/meta';
 import { ForbiddenError } from '../errors.js';
 import type { HoldsSourceDoor, SourceDoorWrite } from './holds-source-door.js';
 import type { Row } from './mask.js';
+import { readInstant } from './moments.js';
 import type { WriteContext } from './write-context.js';
 
 const filled = (value: unknown): boolean => value !== null && value !== undefined && !(typeof value === 'string' && value.trim() === '');
@@ -36,6 +37,17 @@ function refuse(message: string, table: string, column: string): never {
   throw new ForbiddenError(message, 'FORBIDDEN', { reason: 'GUARDIAN_LINK_PROOF', table, columns: [column] });
 }
 
+/**
+ * Whether a link is an invitation that has run out (`guardians.expires`): not active, and its end has passed. Proved,
+ * accepted or confirmed by nobody then; a link already active keeps reaching.
+ */
+export function invitationExpired(spec: { state: { column: string; active: string }; expires?: string | undefined }, row: Row, now: number): boolean {
+  if (spec.expires === undefined || row[spec.state.column] === spec.state.active) return false;
+  // Read as the engine reads every stored moment: a zone-less one on the server's own clock.
+  const at = readInstant(row[spec.expires]);
+  return at !== null && at.getTime() <= now;
+}
+
 /** Everything wrong with one row of a write to a link table. */
 export function checkGuardianLink(spec: Guardians, table: string, context: WriteContext, values: Row, stored: Row | null | undefined): void {
   if (history(context)) return;
@@ -46,6 +58,11 @@ export function checkGuardianLink(spec: Guardians, table: string, context: Write
   if (changes(spec.proofs.office) && !OFFICE_WRITERS.has(context.origin)) refuse('The office confirms a guardian link by hand, after its own check.', table, spec.proofs.office);
   // The row as it will be: what is written over what is stored.
   const after: Row = { ...(stored ?? {}), ...values };
+  // An invitation that ran out is proved by nobody: the office invites again (a new end, or a new link).
+  const proving = [spec.proofs.guardian, spec.proofs.student, spec.proofs.office].find((column) => changes(column));
+  if (proving !== undefined && invitationExpired(spec, after, Date.now())) {
+    throw new ForbiddenError('This invitation has ended: the school sends a new one.', 'FORBIDDEN', { reason: 'GUARDIAN_INVITATION_ENDED', table, columns: [proving] });
+  }
   const activating = Object.prototype.hasOwnProperty.call(values, spec.state.column) && after[spec.state.column] === spec.state.active && stored?.[spec.state.column] !== spec.state.active;
   const creatingActive = (stored === null || stored === undefined) && after[spec.state.column] === spec.state.active;
   if (activating || creatingActive) {

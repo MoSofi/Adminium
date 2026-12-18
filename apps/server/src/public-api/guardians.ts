@@ -35,6 +35,7 @@ export const guardiansWireSchema = z
     state: z.object({ column, active: z.string().min(1).max(64), ended: z.string().min(1).max(64) }).strict(),
     proofs: z.object({ guardian: column, student: column, office: column }).strict(),
     ended: column.optional(),
+    expires: column.optional(),
     endedBy: column.optional(),
     minor: column.optional(),
   })

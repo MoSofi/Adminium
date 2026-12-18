@@ -89,6 +89,28 @@ interface EnrolEntryShape {
   level?: string | undefined;
   claimedBy?: { table: string; column: string } | undefined;
   enrol?: Enrol | undefined;
+  holds?: { rows?: readonly { table: string; by: string; where: readonly Record<string, unknown>[] }[] | undefined } | undefined;
+}
+
+/**
+ * Whether a gate's row source opens on an enrolment holding `written` alone, with no membership behind it: each of
+ * its conditions holds on the written values (a column left out read as its default, or empty). A time that has come
+ * or not yet gone holds on the moment the door stamps, and on an empty column that `orEmpty` lets through; anything the
+ * check cannot read is taken to hold, so a doubtful gate is refused rather than let through. A `member` condition
+ * follows the membership: it never holds on the values alone.
+ */
+function opensAlone(where: readonly Record<string, unknown>[], written: Readonly<Record<string, unknown>>, defaultOf: (column: string) => unknown): boolean {
+  const said = (value: unknown): string | null => (value === null || value === undefined ? null : value === true ? '1' : value === false ? '0' : String(value));
+  return where.every((condition) => {
+    const column = String(condition['column']);
+    const value = Object.prototype.hasOwnProperty.call(written, column) ? written[column] : defaultOf(column);
+    const empty = value === null || value === undefined;
+    if ('member' in condition) return false;
+    if (Array.isArray(condition['in'])) return !empty && (condition['in'] as unknown[]).some((one) => said(one) === said(value));
+    if (typeof condition['empty'] === 'boolean') return condition['empty'] === empty;
+    if ('notAfter' in condition || 'notBefore' in condition) return empty ? condition['orEmpty'] === true : true;
+    return true;
+  });
 }
 
 const MOMENTS = ['timestamptz', 'timestamp', 'datetime', 'date'];
@@ -167,6 +189,26 @@ export function enrolIssues(entries: readonly EnrolEntryShape[], index: TableInd
         column(u.table, u.membership, ['credit', 'unlocks', 'membership'], (c) => c.type === 'fk' && c.references === credit.membership.table, `a link to "${credit.membership.table}"`);
         column(u.table, u.period, ['credit', 'unlocks', 'period'], (c) => c.type === 'text' && (c.maxLength === undefined || c.maxLength >= 7), 'text holding a month (YYYY-MM)');
         where(u.table, u.where, ['credit', 'unlocks', 'where']);
+      }
+      /*
+       * The credit's enrolment opens nothing by itself: the course is opened through the credit row while its
+       * membership is current. A gate's source on the enrolments that would open on the credit's enrolment alone
+       * keeps the course open after the membership lapses or the school takes the credit back.
+       */
+      if (claimed !== undefined) {
+        const written: Record<string, unknown> = { ...(enrol.values ?? {}), ...(credit.values ?? {}), [claimed.column]: 1, [enrol.target.column]: 1, ...(enrol.at === undefined ? {} : { [enrol.at]: 'now' }) };
+        const defaultOf = (column: string) => (index.column(entry.table, column) as { default?: unknown } | undefined)?.default ?? null;
+        entries.forEach((other, j) => {
+          (other.holds?.rows ?? []).forEach((source, r) => {
+            if (source.table !== entry.table || source.by !== claimed.column) return;
+            if (opensAlone(source.where, written, defaultOf)) {
+              out.push({
+                path: ['publicAccess', j, 'holds', 'rows', r, 'where'],
+                message: `this source opens on the enrolment the enrol door's credit way writes (${Object.entries(credit.values ?? {}).map(([column, value]) => `${column} ${JSON.stringify(value)}`).join(', ') || 'its values'}) by itself, so the course stays open after the credit's membership lapses: leave the credit's enrolments out of it (a condition the credit way's values do not meet)`,
+              });
+            }
+          });
+        });
       }
       if (credit.cover !== undefined) {
         column(credit.cover.table, credit.cover.plan, ['credit', 'cover', 'plan'], (c) => c.type === 'fk' && c.references === credit.plan.table, `a link to "${credit.plan.table}"`);

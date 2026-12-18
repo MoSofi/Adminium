@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * A MESSAGE NEVER STOPS THE ROW IT IS ABOUT FROM BEING REMOVED.
+ * A MESSAGE NEVER STOPS THE ROW IT IS ABOUT FROM BEING REMOVED, by any link of an app's outbox (plan 92 LA44).
  *
  * An outbox row names the row it is about through a foreign key, and that
  * key has no delete action: a visit with one message in the log, sent a year
@@ -20,6 +20,11 @@
  * are put back when the DELETE then removes nothing (a row out of the
  * caller's reach). A refusal (the table's states, another table's key) rolls
  * them back with everything else.
+ *
+ * EVERY LINK, NOT ONLY A REMOVAL PRODUCER'S. A message about a recording
+ * must not stop a teacher removing it, nor an undo taking its create back:
+ * every link of an app's outbox that points at the table lets go the same
+ * way (`producers.ts` `releasing`), whatever its producers listen for.
  *
  * WHY NOT A DELETE ACTION ON THE KEY. `ON DELETE SET NULL` would do the first
  * half inside the database, for every writer. It would also need each

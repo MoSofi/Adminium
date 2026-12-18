@@ -271299,6 +271299,15 @@
                               },
                               "ended": {
                                 "type": "boolean"
+                              },
+                              "invitationEndsAt": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "invitationEnded": {
+                                "type": "boolean"
                               }
                             },
                             "required": [
@@ -271357,6 +271366,15 @@
                                 "type": "boolean"
                               },
                               "ended": {
+                                "type": "boolean"
+                              },
+                              "invitationEndsAt": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "invitationEnded": {
                                 "type": "boolean"
                               }
                             },
@@ -271650,6 +271668,15 @@
                           "type": "boolean"
                         },
                         "ended": {
+                          "type": "boolean"
+                        },
+                        "invitationEndsAt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "invitationEnded": {
                           "type": "boolean"
                         }
                       },
@@ -271975,6 +272002,15 @@
                         },
                         "ended": {
                           "type": "boolean"
+                        },
+                        "invitationEndsAt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "invitationEnded": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -272298,6 +272334,15 @@
                           "type": "boolean"
                         },
                         "ended": {
+                          "type": "boolean"
+                        },
+                        "invitationEndsAt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "invitationEnded": {
                           "type": "boolean"
                         }
                       },

@@ -15,7 +15,8 @@
  *    leaves out and a row taken back by an undo of its creation write none;
  *  - an address the removed row itself held is written to, from the copy
  *    read as it went;
- *  - a table with no `onDelete` producer is held by its messages as before;
+ *  - a table with no `onDelete` producer is let go of all the same (plan 92 LA44): a message about it, sent or
+ *    waiting, never stops a person removing the row through Adminium;
  *  - who reads what is kept: the outbox's own readers, and nobody else.
  */
 import { appTablesRepo } from '@adminium/meta';
@@ -373,14 +374,22 @@ for (const [dialect, reachable] of LEGS) {
       expect(mail[0]!.text).not.toContain('Wim');
     });
 
-    it('a table nobody is written to about the removal of is still held by its messages', async () => {
+    it('a table nobody is written to about the removal of lets go of its messages too, sent and waiting', async () => {
       const key = 50;
       await s.rows(`INSERT INTO crm_deals (id, name) VALUES (50, 'Pier works')`);
-      await s.rows(`INSERT INTO crm_messages (kind, status, to_address, deal_id) VALUES ('deal-opened', 'sent', 'sales@harbour.dev', 50)`);
-      expect((await remove('ivy', 'deals', key)).statusCode).toBe(409);
-      expect(await there('deals', key)).toBe(true);
-      expect((await messages(`deal_id = ${String(key)}`)).map((one) => one.kind)).toEqual(['deal-opened']);
-      expect(await s.app.outbox.releasing!(s.connectionId, s.t('deals'))).toEqual([]);
+      await s.rows(`INSERT INTO crm_messages (kind, status, to_address, deal_id) VALUES ('deal-opened', 'sent', 'sales@harbour.dev', 50), ('deal-opened', 'queued', 'sales@harbour.dev', 50)`);
+      expect((await s.app.outbox.releasing!(s.connectionId, s.t('deals'))).map((one) => one.link)).toEqual(['deal_id']);
+      const before = (await messages(`kind = 'deal-opened' AND to_address = 'sales@harbour.dev'`)).map((one) => one.id);
+      const res = await remove('ivy', 'deals', key);
+      expect(res.statusCode, res.body).toBe(200);
+      expect(await there('deals', key)).toBe(false);
+      const after = await messages(`id IN (${before.join(', ')})`);
+      // The sent one stays in the log, naming no row; the one still waiting is skipped as no longer needed.
+      expect(after.map((one) => [one.deal_id, one.status])).toEqual([
+        [null, 'sent'],
+        [null, 'skipped'],
+      ]);
+      expect(after[1]!.skip_reason).toBe('no-longer-needed');
     });
 
     it('what is kept of a removed row is read by the outbox’s own readers, and by nobody else', async () => {

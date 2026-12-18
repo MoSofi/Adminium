@@ -148,6 +148,7 @@ import { sessionCodeAnswer } from '../../public-api/session-code.js';
 import { inviteRefusal, moveRefusal, openPurchase, overfull, type SeatPlace, type SeatRefusal } from '../../public-api/seats.js';
 import { conditionFilter, currentMemberships, ENROL_REFUSALS, holdsAll, periodOf, rowsOf } from '../../public-api/enrol.js';
 import { isUniqueViolation } from '../../crud/decided-columns.js';
+import { invitationExpired } from '../../crud/guardian-links.js';
 import { firstAccessOf, gatedColumns, holdingOf, holdingRow, type HoldsAnswer, type HoldsTarget } from '../../public-api/holds.js';
 import { addressesOf, hashToken, normaliseToken, stillOpen, tokenClaimOf, tokenSessionOpen, type TokenClaim, type TokenGrant } from '../../public-api/token-claim.js';
 import { addOnSettingsParams, addOnSettingsReply, publicAddOnSettings } from '../../public-api/add-on-settings.js';
@@ -6971,6 +6972,9 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
       officeConfirmed: z.boolean(),
       reaches: z.boolean(),
       ended: z.boolean(),
+      /** When an invitation ends, on a link table that keeps one (`guardians.expires`); whether it has. */
+      invitationEndsAt: z.string().nullable().optional(),
+      invitationEnded: z.boolean().optional(),
     });
     const guardianLinksReply = z.object({ data: z.object({ following: z.array(guardianLinkShape), followedBy: z.array(guardianLinkShape) }) });
     const guardianLinkReply = z.object({ data: guardianLinkShape });
@@ -6992,6 +6996,12 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         officeConfirmed: has(spec.proofs.office),
         reaches: !ended && proved && row[spec.state.column] === spec.state.active,
         ended,
+        ...(spec.expires === undefined
+          ? {}
+          : (() => {
+              const value = wallTimesAsInstants({ [spec.expires]: row[spec.expires] }, place.links.columns, place.found.dialect)[spec.expires];
+              return { invitationEndsAt: value === null || value === undefined ? null : value instanceof Date ? value.toISOString() : String(value), invitationEnded: invitationExpired(spec, row, Date.now()) };
+            })()),
       };
     };
 
@@ -7109,6 +7119,8 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
       const has = (column: string) => row[column] !== null && row[column] !== undefined && row[column] !== '';
       const ended = row[spec.state.column] === spec.state.ended || (spec.ended !== undefined && has(spec.ended));
       if (ended) return fail(reply, 409, 'PUBLIC_WRITE_REFUSED', 'This link has ended.');
+      // An invitation that ran out is proved and accepted by nobody (ending it stays open to either side).
+      if (verb !== 'end' && invitationExpired(spec, row, now)) return fail(reply, 409, 'PUBLIC_GUARDIAN_INVITATION_ENDED', 'This invitation has ended. Ask the school for a new one.');
       // As text: every engine's write takes a moment so, and SQLite takes no date object.
       const stamp = new Date(now).toISOString();
       const values: Row = {};
@@ -7304,6 +7316,14 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         const personColumn = found.resource.claim?.column;
         if (spec === undefined || personColumn === undefined) return fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such resource.');
         const claim = { column: personColumn };
+        // The entry's own switches hold for its door as for a create: a school that closed enrolling online enrols nobody here.
+        for (const setting of found.resource.requireSetting) {
+          if (setting.when === 'anonymous') continue;
+          if (!(await switches.isOn(ok.key.connectionId, setting.table, setting.column, setting.in))) return fail(reply, 403, 'PUBLIC_SWITCHED_OFF', 'This is not open online right now.');
+        }
+        if (found.resource.requirePayments !== undefined && (await paymentsOnFor(request, ok.key, found.table.id)) !== (found.resource.requirePayments === 'on')) {
+          return fail(reply, 403, 'PUBLIC_SWITCHED_OFF', 'This is not open online right now.');
+        }
         const way = request.body.way;
         const wayRule = way === 'free' ? spec.free : spec.credit;
         if (wayRule === undefined) return fail(reply, 409, 'PUBLIC_ENROL_REFUSED', ENROL_REFUSALS.way, { reason: 'way' });
@@ -7394,6 +7414,12 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
 
         // ── by a credit ──
         const credit = spec.credit!;
+        const [had] = await rowsOf(store, table, mine, 1);
+        const active = (row: Row) => holdsAll(row, Object.entries(spec.values ?? {}).map(([column, value]) => ({ column, in: [value] })));
+        const byCredit = (row: Row) => holdsAll(row, Object.entries(credit.values ?? {}).map(([column, value]) => ({ column, in: [value] })));
+        // An enrolment the school ended is not reopened by a credit, and one the learner holds another way spends none.
+        if (had !== undefined && !active(had)) return fail(reply, 409, 'PUBLIC_ENROL_REFUSED', ENROL_REFUSALS.exists, { reason: 'exists' });
+        if (had !== undefined && !byCredit(had)) return answer(had, false);
         const rehearsing = (await rehearsingPerson(request, meta, { sameOrigin: isSameOriginRequest, csrfOk: (one) => csrfHeaderMatches(one, csrfKey) })) !== null;
         const current = (await currentMemberships(meta, { connectionId: ok.key.connectionId, appKey: ok.key.managedBy, membersTable: credit.membership.table, customerKey: personKey, rehearsing, now })).filter(
           (one) => request.body.membership === undefined || one.memberKey === request.body.membership,

@@ -57,6 +57,12 @@ export const guardiansSchema = z
     endedBy: refSchema.optional(),
     /** A yes/no column of the identity table: a minor neither accepts nor ends a link (the office does). */
     minor: refSchema.optional(),
+    /**
+     * When an invitation ends: a moment of the link the app fills (a stamp, two weeks after it was
+     * made). Past it, a link not yet active is proved, accepted and confirmed by nobody: the office invites again.
+     * A link already active keeps reaching. From Adminium 0.4.0-rc.19.
+     */
+    expires: refSchema.optional(),
   })
   .strict();
 export type Guardians = z.infer<typeof guardiansSchema>;
@@ -160,6 +166,7 @@ export function guardianIssues(entries: readonly GuardianEntryShape[], index: Ta
       column(g.endedBy, ['endedBy'], (c) => c.type === 'enum' && ['student', 'guardian'].every((value) => (c.enum ?? []).includes(value)), 'a choice offering "student" and "guardian"');
     }
     if (g.minor !== undefined) column(g.minor, ['minor'], (c) => c.type === 'bool', 'a yes/no', entry.table);
+    if (g.expires !== undefined) column(g.expires, ['expires'], (c) => TIMESTAMPS.includes(c.type) && c.nullable === true, 'a moment that may be empty');
   });
 
   entries.forEach((entry, i) => {

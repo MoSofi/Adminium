@@ -669,6 +669,7 @@ export const PUBLIC_ERROR_CODES = [
    */
   'PUBLIC_SEATS_REFUSED',
   'PUBLIC_ENROL_REFUSED',
+  'PUBLIC_GUARDIAN_INVITATION_ENDED',
   /**
    * A staff-bound key (a kiosk's) used without its staff member signed in on
    * this screen, from this page, holding the key's role (403). One code for

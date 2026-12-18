@@ -46,9 +46,14 @@ import {
 } from './refs.js';
 
 /** The most producers an outbox declares: as many as an app may have templates. */
-export const OUTBOX_PRODUCERS_MAX = 32;
+export const OUTBOX_PRODUCERS_MAX = 64;
+/** The most an Adminium before 0.4.0-rc.19 reads (`outbox.moreProducers`). */
+export const OUTBOX_PRODUCERS_EARLIER = 32;
 /** The most an Adminium before 0.3.62 reads (`outbox.manyProducers`). */
 export const OUTBOX_PRODUCERS_BEFORE = 24;
+
+/** The days a producer by the clock (`every`) may run on, once a week. */
+export const WEEK_DAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'] as const;
 
 /** The statuses an outbox table's status column must offer. */
 export const OUTBOX_STATUSES = ['queued', 'sent', 'failed', 'skipped'] as const;
@@ -269,7 +274,26 @@ const producerBase = {
     })
     .strict()
     .optional(),
+  /**
+   * To staff instead of the outbox's recipient: each person who signs in here that the app's own staff rows name
+   * (`user.column`, a staff column of `user.table`), reached from the row the message is about — its `from` column
+   * names a staff row, or a row of the first link table that leads there (`through`: a course's teachers through
+   * `course_staff`) — or, with no `from`, every staff row meeting `user.where` (the office). Each gets their own
+   * message at their own sign-in address, read when it is written; a person removed, suspended or only invited gets
+   * none.
+   */
+  staff: z
+    .object({
+      from: refSchema.optional(),
+      through: z.array(z.object({ table: refSchema, from: refSchema, to: refSchema, where: z.array(eachConditionSchema).min(1).max(6).optional() }).strict()).min(1).max(3).optional(),
+      user: z.object({ table: refSchema, column: refSchema, where: z.array(eachConditionSchema).min(1).max(4).optional() }).strict(),
+    })
+    .strict()
+    .optional(),
 };
+
+/** The most staff one message of a `staff` producer goes to: past it, nobody is told and the log says why. */
+export const STAFF_MOST = 200;
 
 /** The most people one message of an `each` producer goes to: past it, nobody is told and the log says why. */
 export const EACH_MOST = 2000;
@@ -354,7 +378,29 @@ export const outboxProducerSchema = z.union([
         .strict(),
     })
     .strict(),
+  z
+    .object({
+      ...producerBase,
+      /**
+       * By the clock: every day at `at` on the venue's clock, or once a week on `day` (a guardian's Monday mail): one
+       * message about each row of `table` that meets `where` then, or, with `each` or `staff`, to each of the people
+       * reached. Kept in the outbox's due column as that day's moment, so one a row (and person) each time. A moment
+       * that passed while the server was away is sent within the day after it, never later.
+       */
+      every: z
+        .object({
+          table: refSchema,
+          day: z.enum(WEEK_DAYS).optional(),
+          at: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'a time such as 08:00'),
+          where: whereSchema.optional(),
+        })
+        .strict(),
+    })
+    .strict(),
 ]);
+
+/** The rows one producer by the clock reads each time: past it, the rest are not sent that time, and the log says so. */
+export const EVERY_ROWS_MOST = 5000;
 export type OutboxProducer = z.infer<typeof outboxProducerSchema>;
 
 /** The shortest `max` a memberships renewal lead may have, in hours: a yearly renewal is told 30 days ahead. */
@@ -561,7 +607,8 @@ export const outboxSchema = z
      * At most {@link OUTBOX_PRODUCERS_MAX}, as many as an app has templates:
      * a sanity bound, not a cost — each producer is one more check on a
      * write of its table and, for a reminder, one bounded query a minute.
-     * More than {@link OUTBOX_PRODUCERS_BEFORE} needs Adminium 0.3.62.
+     * More than {@link OUTBOX_PRODUCERS_BEFORE} needs Adminium 0.3.62, more than
+     * {@link OUTBOX_PRODUCERS_EARLIER} 0.4.0-rc.19.
      */
     producers: z.array(outboxProducerSchema).max(OUTBOX_PRODUCERS_MAX).optional(),
   })
@@ -1098,9 +1145,9 @@ export function outboxIssues(
     }
     // One message to each of many: a create's or a change's, to the people of the recipient's table the links reach.
     if (producer.each !== undefined) {
-      if (!('onCreate' in producer) && !('onChange' in producer)) out.push({ path: here('each'), message: 'one message to each of many is sent on a create or a change' });
+      if ('onDelete' in producer) out.push({ path: here('each'), message: 'one message to each of many is sent on a create, a change, a reminder or a week' });
       if (producer.recipient !== undefined) out.push({ path: here('each'), message: 'the people `each` reaches are the recipients: no other recipient is named' });
-      const first = 'onCreate' in producer ? producer.onCreate : 'onChange' in producer ? producer.onChange : undefined;
+      const first = 'onCreate' in producer ? producer.onCreate : 'onChange' in producer ? producer.onChange : 'before' in producer ? producer.before : 'every' in producer ? producer.every : undefined;
       if (first !== undefined && !index.has(first.table, producer.each.from)) out.push({ path: here('each', 'from'), message: `"${first.table}.${producer.each.from}" is not a column` });
       producer.each.through.forEach((hop, h) => {
         for (const ref of [hop.from, hop.to, ...(hop.where ?? []).map((condition) => condition.column)]) {
@@ -1111,7 +1158,7 @@ export function outboxIssues(
       const to = index.column(last.table, last.to);
       if (to !== undefined && to.type === 'fk' && to.references !== r.table) out.push({ path: here('each', 'through', producer.each.through.length - 1, 'to'), message: `"${last.table}.${last.to}" names rows of "${String(to.references)}", not the recipient's "${r.table}"` });
     }
-    const source = 'onCreate' in producer ? producer.onCreate : 'onChange' in producer ? producer.onChange : 'onDelete' in producer ? producer.onDelete : producer.before;
+    const source = 'onCreate' in producer ? producer.onCreate : 'onChange' in producer ? producer.onChange : 'onDelete' in producer ? producer.onDelete : 'before' in producer ? producer.before : producer.every;
     // Payments on or off, for the row the message is about: one of the app's payable tables (a child row's, through `via`).
     if (producer.payments !== undefined) {
       const payable = new Set((m.payments?.payables ?? []).map((entry) => entry.table));
@@ -1149,6 +1196,31 @@ export function outboxIssues(
       out.push({ path: here('link'), message: `"${box.table}.${producer.link}" does not point at "${linked}"` });
     }
     condition(source.table, source.where, here('where'));
+    // To staff: through the app's own staff rows, to the people who sign in here (plan 92 LA42).
+    if (producer.staff !== undefined) {
+      const staff = producer.staff;
+      for (const other of ['each', 'recipient', 'hold', 'due', 'optIn'] as const) {
+        if (producer[other] !== undefined) out.push({ path: here('staff'), message: `a message to staff takes no ${other}: it goes to each of them at their own sign-in address as it is written` });
+      }
+      if ('onDelete' in producer) out.push({ path: here('staff'), message: 'a removed row names no staff to tell' });
+      const userColumn = col(staff.user.table, staff.user.column, null, here('staff', 'user', 'column'), '') as { rules?: { staff?: boolean } } | undefined;
+      if (userColumn !== undefined && userColumn.rules?.staff !== true) out.push({ path: here('staff', 'user', 'column'), message: `"${staff.user.table}.${staff.user.column}" is not a staff column (one that holds somebody who signs in here)` });
+      for (const where of staff.user.where ?? []) col(staff.user.table, where.column, null, here('staff', 'user', 'where'), '');
+      if (staff.through !== undefined && staff.from === undefined) out.push({ path: here('staff', 'from'), message: 'link tables are followed from a column of the row the message is about: name it' });
+      if (staff.from !== undefined) {
+        const first = col(linked, staff.from, null, here('staff', 'from'), '');
+        if (staff.through === undefined) {
+          if (first !== undefined && (first.type !== 'fk' || first.references !== staff.user.table)) out.push({ path: here('staff', 'from'), message: `"${linked}.${staff.from}" is not a link to "${staff.user.table}"` });
+        } else {
+          staff.through.forEach((hop, h) => {
+            for (const ref of [hop.from, hop.to, ...(hop.where ?? []).map((one) => one.column)]) col(hop.table, ref, null, here('staff', 'through', h), '');
+          });
+          const last = staff.through.at(-1)!;
+          const to = index.column(last.table, last.to);
+          if (to !== undefined && (to.type !== 'fk' || to.references !== staff.user.table)) out.push({ path: here('staff', 'through', staff.through.length - 1, 'to'), message: `"${last.table}.${last.to}" is not a link to "${staff.user.table}"` });
+        }
+      }
+    }
     if (producer.due !== undefined) {
       const due = producer.due;
       if (box.columns.due === undefined) out.push({ path: here('due'), message: 'a due moment is kept in the outbox\'s due column, and none is named' });
@@ -1165,6 +1237,7 @@ export function outboxIssues(
         }
       }
       if ('before' in producer) out.push({ path: here('due'), message: 'a reminder before a moment is due by its lead, not by due' });
+      if ('every' in producer) out.push({ path: here('due'), message: 'a message by the clock is due at its own time, not by due' });
     }
     // A batch comes due when its window closes: that is its due, and it takes no other.
     if (producer.batchMinutes !== undefined && producer.due !== undefined) {
@@ -1186,14 +1259,14 @@ export function outboxIssues(
     // A short wait before it may go: kept in the due column, and the only wait it has.
     if (producer.holdSeconds !== undefined) {
       if (box.columns.due === undefined) out.push({ path: here('holdSeconds'), message: 'a message waits in the outbox\'s due column, and none is named' });
-      const other = producer.hold === true ? 'hold' : producer.due !== undefined ? 'due' : producer.batchMinutes !== undefined ? 'batchMinutes' : 'before' in producer ? 'before' : null;
+      const other = producer.hold === true ? 'hold' : producer.due !== undefined ? 'due' : producer.batchMinutes !== undefined ? 'batchMinutes' : 'before' in producer ? 'before' : 'every' in producer ? 'every' : null;
       if (other !== null) out.push({ path: here('holdSeconds'), message: `a message that waits a few seconds takes no ${other} as well` });
     }
     // One message per value of a column of the row it is about: kept as a digest in the outbox.
     if (producer.repeatBy !== undefined) {
       col(linked, producer.repeatBy, null, here('repeatBy'), '');
       if (box.columns.repeatKey === undefined) out.push({ path: here('repeatBy'), message: 'which value a message was sent for is kept in the outbox\'s repeatKey column, and none is named' });
-      const other = 'before' in producer ? 'before' : producer.batchMinutes !== undefined ? 'batchMinutes' : null;
+      const other = 'before' in producer ? 'before' : 'every' in producer ? 'every' : producer.batchMinutes !== undefined ? 'batchMinutes' : null;
       if (other !== null) out.push({ path: here('repeatBy'), message: `a message sent again for each value takes no ${other}: that is one per row or window already` });
     }
     if (producer.recipient !== undefined) {
@@ -1223,6 +1296,13 @@ export function outboxIssues(
     }
     // The language read from the row a message is about: every producer's row has it.
     if (typeof r.language === 'object') col(linked, r.language.column, ['text'], here(), 'a text column (the message\'s language)');
+    if (producer.batchMinutes !== undefined && 'every' in producer) {
+      out.push({ path: here('batchMinutes'), message: 'a message by the clock is one per row each time already' });
+    }
+    // A message by the clock is kept by its moment in the due column: one a row (and person) each time.
+    if ('every' in producer) {
+      if (box.columns.due === undefined) out.push({ path: here('every'), message: 'a message by the clock keeps its moment in the outbox\'s due column, and none is named' });
+    }
     if (producer.batchMinutes !== undefined && 'before' in producer) {
       out.push({ path: here('batchMinutes'), message: 'a reminder before a moment is one per row already' });
     }
@@ -1783,7 +1863,7 @@ function surveyLinkIssues(m: { kind?: string | undefined }, box: Outbox, at: (..
     const producers = (box.producers ?? []).map((producer, p) => ({ producer, p })).filter(({ producer }) => producer.kind === kind);
     if (producers.length === 0) out.push({ path: at('surveyLinks', k), message: `"${kind}" prints a survey link, so a producer queues it for an invitation: none does` });
     for (const { producer, p } of producers) {
-      const source = 'onCreate' in producer ? producer.onCreate : 'onChange' in producer ? producer.onChange : 'before' in producer ? producer.before : producer.onDelete;
+      const source = 'onCreate' in producer ? producer.onCreate : 'onChange' in producer ? producer.onChange : 'before' in producer ? producer.before : 'every' in producer ? producer.every : producer.onDelete;
       const via = 'via' in source ? source.via : undefined;
       if (source.table !== invitations || via !== undefined || 'onDelete' in producer) {
         out.push({ path: at('producers', p), message: `"${kind}" prints a survey link, so its producer reads a row of the invitations ("${invitations}") itself, as it is made, changed or comes due` });
