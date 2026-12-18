@@ -2216,6 +2216,35 @@ and a page's `@font-face` can load it; the route answers the browser's preflight
 [Assets](/reference/manifest/#assets) and
 [Models, fonts and SVG pieces on public pages](/guides/apps/public-assets/).
 
+### Films, recordings and captions
+
+`POST /public/media/{ref}/{rowId}/{column}` hands out a link to the film, the recording or the
+captions a [`media`](/reference/manifest/#media) column of a row names, read through the entry as
+`GET /public/files` reads it; on an entry a person signs in to, only with their session. It sends
+no body and answers:
+
+```json
+{ "data": { "path": "/public/media/eyJ…", "expiresAt": 1765990000000, "mime": "video/mp4", "sizeBytes": 73400320, "durationMs": 1512000 } }
+```
+
+The player plays `<API base>` + `data.path` (`GET` and `HEAD`, no key and no session header), in pieces
+(`Range: bytes=…` answers `206`; a piece past the end `416` with `Content-Range: bytes */{size}`).
+A file in an S3 store answers `302` to an address minutes long, made again for each request. The link
+is bound to the key, the session, the row, the column and the file: a link changed in any of them
+is a `404`. It lasts the film's length (read from an MP4's own index) and half an hour, three hours
+when the length is unknown, twelve at most, and is checked again at every request: `410
+PUBLIC_MEDIA_EXPIRED` when it ran out or the key was revoked, `401 PUBLIC_MEDIA_SESSION_ENDED` when
+the session ended, and `404` when the entry stopped playing the column or the file left the row.
+Ask for a new link then, and set the player's `currentTime` back. A signed-in person's film is kept
+by no cache; an open entry's by the browser only. An address is held to 1,200 pieces a minute
+(a [classroom](/guides/public-api/endpoints-and-keys/#rate-limits) 120 a seat).
+
+`PUT /public/media/positions` keeps where a signed-in person stopped, for up to 20 places at once:
+`{ "positions": [{ "ref", "rowId", "column", "seconds", "durationSeconds"? }] }` (a later save wins;
+only a column some entry plays). `GET /public/media/positions?ref={ref}&rowIds=1,2,3` (up to 100
+rows) gives them back to that person alone. Without a session the first is a `404` and the second
+an empty list. A person's places go with the key.
+
 ### The server's clock
 
 `GET /public/config` carries `now`, the server's time as an ISO instant, and answers with
