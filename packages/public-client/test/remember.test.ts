@@ -101,3 +101,73 @@ describe('keep me signed in', () => {
     expect(store.get()).toBeNull();
   });
 });
+
+describe('keep me signed in: the devices and the edges', () => {
+  const signedIn = () => json(200, { data: { session: 'adm_pubs_one', expiresAt: Date.now() + 60_000, level: 'verified', device: { token: 'adm_dev_one', expiresAt: Date.now() + 1e9 } } });
+
+  it('keeps a session alive only while it holds one', async () => {
+    const { c, calls } = client((url) => (url.endsWith('/claim/link/verify') ? signedIn() : json(200, { data: {} })), memoryStore());
+    await c.keepAlive();
+    expect(calls).toHaveLength(0);
+    await c.openLink(TOKEN, { remember: true });
+    await c.keepAlive();
+    expect(calls[1]!.url).toBe('https://studio.example.com/api/v1/public/session/alive');
+    expect(calls[1]!.init?.method).toBe('POST');
+  });
+
+  it('lists the devices kept signed in, and signs one out', async () => {
+    const kept = [{ id: 'd/1', label: 'Firefox on a Mac', signedInAt: 1, lastUsedAt: 2, current: true }];
+    const { c, calls } = client((url) => (url.endsWith('/claim/link/verify') ? signedIn() : url.endsWith('/session/devices') ? json(200, { data: kept }) : json(200, { data: {} })), memoryStore());
+    await c.openLink(TOKEN, { remember: true });
+    expect(await c.devices()).toEqual(kept);
+    await c.endDevice('d/1');
+    expect(calls[2]!.url).toBe('https://studio.example.com/api/v1/public/session/devices/d%2F1');
+    expect(calls[2]!.init?.method).toBe('DELETE');
+  });
+
+  it('gives up after three races, says nothing of an ending it was not told, and throws what it cannot read', async () => {
+    vi.useFakeTimers();
+    try {
+      const raced = client(() => json(409, { error: { code: 'PUBLIC_DEVICE_RACED', message: 'raced' } }), memoryStore('adm_dev_old'));
+      const answer = raced.c.resume();
+      await vi.runAllTimersAsync();
+      expect(await answer).toBe(false);
+      expect(raced.calls).toHaveLength(3);
+    } finally {
+      vi.useRealTimers();
+    }
+    const heard: SessionEnded[] = [];
+    const quiet = client(() => json(401, { error: { code: 'PUBLIC_DEVICE_SIGNED_OUT', message: 'again' } }), memoryStore('adm_dev_old'), (why) => heard.push(why));
+    expect(await quiet.c.resume()).toBe(false);
+    expect(heard).toEqual([]);
+    const broken = client(() => json(500, { error: { code: 'INTERNAL', message: 'down' } }), memoryStore('adm_dev_old'));
+    await expect(broken.c.resume()).rejects.toMatchObject({ status: 500, message: 'down' });
+  });
+
+  it('keeps the token in the page storage, and in memory where storage refuses', () => {
+    const held = new Map<string, string>();
+    const working = { getItem: (k: string) => held.get(k) ?? null, setItem: (k: string, v: string) => void held.set(k, v), removeItem: (k: string) => void held.delete(k) };
+    vi.stubGlobal('localStorage', working);
+    try {
+      const store = defaultDeviceStore('adm_pub_x');
+      store.set('adm_dev_kept');
+      expect(store.get()).toBe('adm_dev_kept');
+      store.set(null);
+      expect(store.get()).toBeNull();
+      vi.stubGlobal('localStorage', { getItem: () => { throw new Error('refused'); }, setItem: () => { throw new Error('full'); }, removeItem: () => undefined });
+      const refusing = defaultDeviceStore('adm_pub_x');
+      refusing.set('adm_dev_mem');
+      expect(refusing.get()).toBe('adm_dev_mem');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    Object.defineProperty(globalThis, 'localStorage', { configurable: true, get: () => { throw new Error('blocked'); } });
+    try {
+      const blocked = defaultDeviceStore('adm_pub_x');
+      blocked.set('adm_dev_only');
+      expect(blocked.get()).toBe('adm_dev_only');
+    } finally {
+      delete (globalThis as { localStorage?: unknown }).localStorage;
+    }
+  });
+});
