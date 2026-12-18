@@ -91,7 +91,7 @@ import { appOutboxesRepo, appTablesRepo, connectionTenantConfig, manifestsRepo, 
 import { dayKey } from '../sms/send/policy.js';
 
 import { noteRehearsalRow, rehearsalRowOwner } from '../payments/rehearsal-state.js';
-import { tableIdIn, tableIdOrNull } from '../installs/table-id.js';
+import { tableIdIn } from '../installs/table-id.js';
 import { sql, type Kysely } from 'kysely';
 
 import type { ConnectionManager, SourceDatabase } from '../connections/manager.js';
@@ -349,8 +349,8 @@ export interface OutboxProducers {
   /**
    * The outbox links that let go of this table's rows as they are removed:
    * of every stored outbox on the connection, its app switched on or not (the
-   * key holds the row either way). A producer's removal link, and, for a
-   * table whose rows expire, every link that points at it.
+   * key holds the row either way): every link that points at the table (a
+   * producer's removal link among them).
    */
   releasing(connectionId: string, tableId: string): Promise<readonly ReleasedLink[]>;
   /** Forget the cached list: an app was installed, updated or removed. */
@@ -992,42 +992,12 @@ export function createOutboxProducers(deps: OutboxDeps): OutboxProducers {
     );
   }
 
-  /**
-   * The tables of a connection whose rows expire (`expire` on an add-on's own
-   * table), by their ids: read from the installed add-ons' manifests, cached
-   * as the outboxes are.
-   */
-  let expiringCache: { at: number; byConnection: Map<string, Set<string>> } | null = null;
-  async function expiringTables(connectionId: string, view: SnapshotView): Promise<ReadonlySet<string>> {
-    const now = Date.now();
-    if (expiringCache === null || now - expiringCache.at >= LIST_TTL_MS) expiringCache = { at: now, byConnection: new Map() };
-    const known = expiringCache.byConnection.get(connectionId);
-    if (known !== undefined) return known;
-    const out = new Set<string>();
-    for (const entry of await manifestsRepo(deps.meta, NEVER_A_SECRET).list('add-on')) {
-      if (entry.row.connectionId !== connectionId || (entry.row.status !== 'installed' && entry.row.status !== 'disabled')) continue;
-      const tables = ((entry.document as { requiredSchema?: { tables?: { ref: string; expire?: unknown }[] } } | null)?.requiredSchema?.tables ?? []).filter((table) => table.expire !== undefined);
-      if (tables.length === 0) continue;
-      const names = await appTablesRepo(deps.meta).realNames(connectionId, entry.row.manifestKey);
-      for (const table of tables) {
-        const real = names[table.ref];
-        const id = real === undefined ? null : tableIdOrNull(view.model, real);
-        if (id !== null) out.add(id);
-      }
-    }
-    expiringCache.byConnection.set(connectionId, out);
-    return out;
-  }
-
   async function releasing(connectionId: string, tableId: string): Promise<readonly ReleasedLink[]> {
     const boxes = (await stored()).filter((box) => box.connectionId === connectionId);
     if (boxes.length === 0) return [];
     const removing = boxes.filter((box) => (box.definition.producers ?? []).some((producer) => removalTableOf(producer) === tableId));
     const view = await deps.viewFor(connectionId);
     if (view === null) return [];
-    // A table whose rows expire: every outbox's links to it let go (`release.ts`).
-    const expires = (await expiringTables(connectionId, view)).has(tableId);
-    if (removing.length === 0 && !expires) return [];
     const keyOf = (outbox: string): string | undefined => {
       try {
         const key = view.table(outbox).primaryKey;
@@ -1037,7 +1007,12 @@ export function createOutboxProducers(deps: OutboxDeps): OutboxProducers {
       }
     };
     const out = removing.flatMap((box) => releasedLinksOf(box.definition, tableId, keyOf));
-    return expires ? withLinks(out, boxes.flatMap((box) => expiringLinksOf(box.definition, tableId, keyOf, (outbox, column) => referenced(view, outbox, column)))) : out;
+    /*
+     * Every link of an app's outbox to the table lets go too, whatever its producers listen for: a message mailed
+     * about a recording must not stop a teacher removing it (or an undo taking its create back). The key has no
+     * delete action, so without this the database refuses the removal while a message names the row.
+     */
+    return withLinks(out, boxes.flatMap((box) => expiringLinksOf(box.definition, tableId, keyOf, (outbox, column) => referenced(view, outbox, column))));
   }
 
   /** The outbox of the app, and the message it would write about the row: its link to the row's table, and the recipient the kind declares when resent. */
@@ -1153,7 +1128,6 @@ export function createOutboxProducers(deps: OutboxDeps): OutboxProducers {
     releasing,
     reset: () => {
       cached = null;
-      expiringCache = null;
     },
     queueKind,
     addressKind,

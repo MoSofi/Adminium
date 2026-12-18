@@ -4318,10 +4318,9 @@ removal (one message a row), from an app's own screen, or through a public entry
 - each removal is its own message. A sample row, a row taken back by an undo of its creation, and
   a child row removed inside its parent's own save write none.
 
-Naming a table in `onDelete` also means **its rows are never held by their messages**. Without it,
-a row that any message links (sent last year, or still waiting) cannot be removed: the database
-refuses it (`409`). With it, as a row of that table goes, every message that named it through the
-producer's `link` loses that link and stays in the log with what it kept, and one that had not
+**A row is never held by its messages** (from Adminium 0.4.0-rc.19 for every table an outbox links;
+before it only for a table an `onDelete` producer names, and others were refused with `409`). As a
+row goes, every message that named it through any link of the app's outbox loses that link and stays in the log with what it kept, and one that had not
 gone yet (queued, or held) is skipped with the reason `no-longer-needed`. A `skipReason` column
 that is an enum therefore offers `no-longer-needed`. This holds for every removal made through
 Adminium, also while the app is switched off; a row removed by SQL of your own is still refused by
