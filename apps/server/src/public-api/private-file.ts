@@ -105,11 +105,12 @@ export function privateFileHeaders(
   // A stranger's file the owner's malware scanner could not answer for: bytes to save, whatever else is asked.
   // A guest's file that is no picture and no recording (a PDF, a Word file, a zip): bytes to save too, as staff get it.
   const stranger = file.kind !== undefined && file.uploadedBy !== undefined && isStrangers({ kind: file.kind, uploadedBy: file.uploadedBy }) && !STRANGER_SHOWN_TYPES.has(file.mime);
-  const send = file.scan === 'not-scanned' || stranger ? { ...given, download: true } : given;
+  const send = file.scan === 'not-scanned' ? { ...given, download: true } : given;
   return {
     'content-type': send.download === true ? 'application/octet-stream' : file.mime,
     'content-length': String(file.sizeBytes),
-    'content-disposition': dispositionOf(file, send),
+    // A stranger's file keeps its type (a TIFF is still a TIFF to save) and is only ever an attachment.
+    'content-disposition': dispositionOf(file, stranger ? { ...send, download: true } : send),
     'content-security-policy': 'sandbox',
     'x-content-type-options': 'nosniff',
     'cache-control': 'private, max-age=0, must-revalidate',
