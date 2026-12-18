@@ -55,6 +55,26 @@ INSERT, a counted one when it is claimed), so the formulas that read it are work
 the number taken, in the same statement, and kept as their column's `normalize` says
 (`BR-2291` → `BR2291`). Needs Adminium 0.3.44; before it, such a column stays empty.
 
+#### Shortened names
+
+`shortName` and `initials` make a `text` column from a person's name, worked out as any formula is:
+a learner shown to an open-teaching instructor or to classmates as "Ana S.", a certificate's check
+showing "A. S.".
+
+```json
+{ "ref": "short_name", "type": "text", "maxLength": 80, "nullable": true,
+  "rules": { "formula": { "shortName": "name" } } }
+```
+
+`shortName` keeps the first word and the first letter of the last ("Ana Maria Sousa" is "Ana S.";
+one word stays as it is); `initials` keeps each word's first letter ("A. M. S."). A letter is the
+first character as a person reads it, an accent kept with it, in upper case. Spaces count once;
+an empty name makes an empty column. Each reads one `text` column of the row and is the whole
+formula of its column, never a part of one. The shortened name is not personal data by itself: a
+role that may not read the name may read it, and a `copy` with `follow` puts it on the rows such a
+role reaches (a post's author), kept in step with the name and emptied when the name is erased.
+Needs Adminium 0.4.0-rc.18 (the word `formula.shortName`).
+
 #### Numbers without gaps
 
 A tax office expects an unbroken series of invoice numbers: none twice, none skipped. A
@@ -109,22 +129,3 @@ stay off the real series, unless the series is marked `sample`; see [Sample data
 
 A `default` rule fills a column on a create that leaves it empty, with a value read when the row is
 made:
-
-```json
-{ "ref": "currency", "type": "text", "maxLength": 3, "nullable": true,
-  "rules": { "default": { "from": "connection.currency" } } },
-{ "ref": "tax_rate", "type": "decimal", "scale": 3, "nullable": true,
-  "rules": { "default": { "from": { "addOn": "invoices", "setting": "default_tax_rate" } } } }
-```
-
-`from` is one of:
-
-| `from` | Reads |
-|---|---|
-| `"connection.currency"` | The connection's currency, a three-letter code. The column is `text` of at least 3 characters. |
-| `{ "table", "column" }` | A column of the app's one-row settings table. |
-| `{ "addOn", "setting" }` | A setting of an add-on. The app must require that add-on in [`addOns.requires`](https://docs.adminium.dev/reference/manifest/#add-ons), so the setting is always there. |
-
-The same three settings (the last two) are what `sequence.startSetting` and `format.prefixSetting`
-read. A column with a `default` rule is nullable: when there is nothing to read, it stays empty
-rather than taking a made-up value. An update never refills it.

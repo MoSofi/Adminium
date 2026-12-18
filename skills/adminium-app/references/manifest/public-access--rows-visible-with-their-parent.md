@@ -27,6 +27,7 @@ lines stay as hidden as the draft.
 |---|---|
 | `table` | The parent's table. Exactly one other entry on the same key reads it with `GET`: that entry is the parent. |
 | `via` | This table's foreign key to the parent, or the parent's foreign key to this table. |
+| `entry` | The parent's `name`, when more than one entry on the key reads `table` (a catalogue anyone reads beside the courses a person holds). Needs Adminium 0.4.0-rc.18. |
 
 A row is reached only where the parent entry reaches the row it belongs to, with the parent's
 filters and claim. An entry may be at most two steps from the entry its person claims (a

@@ -2,6 +2,25 @@
 
 # Manifest spec: requiredSchema — Column rules
 
+```json
+{ "ref": "currency", "type": "text", "maxLength": 3, "nullable": true,
+  "rules": { "default": { "from": "connection.currency" } } },
+{ "ref": "tax_rate", "type": "decimal", "scale": 3, "nullable": true,
+  "rules": { "default": { "from": { "addOn": "invoices", "setting": "default_tax_rate" } } } }
+```
+
+`from` is one of:
+
+| `from` | Reads |
+|---|---|
+| `"connection.currency"` | The connection's currency, a three-letter code. The column is `text` of at least 3 characters. |
+| `{ "table", "column" }` | A column of the app's one-row settings table. |
+| `{ "addOn", "setting" }` | A setting of an add-on. The app must require that add-on in [`addOns.requires`](https://docs.adminium.dev/reference/manifest/#add-ons), so the setting is always there. |
+
+The same three settings (the last two) are what `sequence.startSetting` and `format.prefixSetting`
+read. A column with a `default` rule is nullable: when there is nothing to read, it stays empty
+rather than taking a made-up value. An update never refills it.
+
 A `{ "table", "column" }` setting, wherever a rule reads one (a default, a limit's size, a move's
 condition, a moment's time), names a table that holds **one row**: the outbox's
 [`settings.table`](https://docs.adminium.dev/reference/manifest/#outbox), or a table that stands alone, with no foreign key of its own, none
@@ -91,15 +110,3 @@ come back as one line equal to the stored figure, so a folio never prints lines 
 its total. A rate rule that cannot be read refuses the write `409` `NIGHTLY_RATE_UNREADABLE`.
 
 #### Typed codes
-
-A `lookup` fills a foreign key from a code a person types: a discount code on an order, a presale
-code on a ticket. The browser never names the codes row itself; Adminium finds it.
-
-```json
-{ "ref": "promo_code", "type": "text", "maxLength": 32, "nullable": true },
-{ "ref": "promo_id", "type": "fk", "references": "promo_codes", "nullable": true,
-  "rules": { "lookup": { "from": "promo_code", "table": "promo_codes", "column": "code",
-                         "where": [{ "column": "active", "eq": true },
-                                   { "column": "valid_until", "notBefore": "today", "orEmpty": true }],
-                         "scope": [{ "column": "event_id", "equals": "event_id", "orEmpty": true }] } } }
-```

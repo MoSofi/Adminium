@@ -10,5 +10,10 @@
 | The filters `not-after-now` and `not-before-now` | 0.4.0-rc.16 |
 | More than 64 `publicAccess` entries | 0.4.0-rc.16 |
 | `holds:@:enrol` in a role | 0.4.0-rc.16 |
+| An entry's `name`, `visibleWith.entry`, `holds.via.entry` | 0.4.0-rc.18 |
+| A row held through two others (`via` through a `via`) | 0.4.0-rc.18 |
+| `enrol` on an entry | 0.4.0-rc.18 |
+| `rules.linkBy` | 0.4.0-rc.18 |
+| The formulas `shortName` and `initials` | 0.4.0-rc.18 |
 
 The first `holds` (a membership, `rows` with `in` conditions) needs 0.4.0-rc.13, as before.

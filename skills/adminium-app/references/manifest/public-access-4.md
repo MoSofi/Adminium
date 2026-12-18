@@ -2,6 +2,18 @@
 
 # Manifest spec: Public access
 
+- A write that sets `status` to `accepted` must fill `accepted_name`; without it the write is
+  refused `400` `PUBLIC_WRITE_REFUSED` with `{ column }`, as for `requires`.
+- A write that does not set `status` to `accepted` may not write `accepted_name` at all: a name
+  sent with a decline, or on its own, refuses the whole write. A declined quote never holds a name
+  a stranger typed. An empty value sent along is left out, and empties nothing.
+- Both columns are `writable`, the other column lists its values in `writableValues`, and each
+  value named is one of them. A column is in `requires` or in `requiresWhen`, not both.
+
+Hold the typed column to plain text as well: a column's own
+[`plainText`](https://docs.adminium.dev/reference/manifest/#column-rules) rule, or the entry's `limits.plainText`, keeps a name to a name (no
+link, no markup, no digits) and to its length. Needs Adminium 0.3.28.
+
 A `null` in `writableWhen` pins a value that may be written once: `"signed_name": [null]` takes a
 signature while the column is still empty, and never changes it after. The calendar words pin a
 date: a proposal still in date may be accepted (`"valid_until": "from-today"`), and one past it may
