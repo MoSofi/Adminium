@@ -1111,6 +1111,7 @@ export const JOB_ROW_COVERAGE: Readonly<Record<string, RowMark>> = {
   'insights.nightly': rows(['sub', 'system'], 'Reads a board\'s figures as the person who saved it under their row test, or as the instance for a board nobody saved; nothing read is shown: the card reads each chosen figure again as the person looking.'),
   'app-outbox-send': rows('system', 'Sends the mail an app\'s outbox row asks for, as the system.'),
   'issues.make': rows('system', 'An app\'s issued row, as the system: reads the row that moved and writes the one its manifest names, once; no person\'s reach is asked.'),
+  'linkBy.fill': rows('system', 'A link matched by columns, as the system: reads the matched row again and picks the link again for the rows that name none or named it; no person\'s reach is asked.'),
   'app-outbox-effect': rows('system', 'Writes what a sent or failed mail does to its row, as the system.'),
   'sms.send': rows('system', 'Sends one queued text, after asking its outbox row whether it is still wanted, and writes how it ended to that row, as the system.'),
   'sms.settle': rows('system', 'Ends texts nothing will come back for and writes that to their outbox rows, as the system.'),
