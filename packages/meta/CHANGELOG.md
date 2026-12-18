@@ -1,5 +1,14 @@
 # @adminium/meta
 
+## 0.4.0-rc.16
+
+### Patch Changes
+
+- a479ca0: An app may now show an accessibility statement among its legal texts (`legal.kinds` takes `accessibility`), as the European Accessibility Act asks of a business selling to consumers online. The owner writes it in Studio › Legal texts like the others, and is told while it is empty. The word needs Adminium 0.4.0-rc.16.
+- a479ca0: A school's class behind one address is no longer held to one visitor's limits. An owner names a browser key's classrooms (`PUT /api/v1/public-keys/{id}/classrooms`: an address and 2–200 seats, up to 20 rooms), and every count kept by that address alone is raised a seat's share each, the flood guard and the backstop included. A signed-in student, a sign-in code's tries and a claim still count on their own.
+- a479ca0: A course's films play for the person signed in to it. An app entry may now name `media`: file columns a page plays in a `<video>`, an `<audio>` or a `<track>`. The page asks `POST /public/media/{ref}/{row}/{column}` for a link bound to the key, the session, the row, the column and the file, lasting the film's length and half an hour; the player plays it in pieces with no header, from this server or, for an S3 store, from a minutes-long address made again for each request. The link stops when the session ends, the key is revoked or the file leaves the row, and a link changed in any part is refused. An open entry's films play for anyone. `PUT/GET /public/media/positions` keep where a person stopped. The owner switches on the video services a customer page may frame (YouTube, Vimeo, Bunny, Mux, Wistia, Loom, Cloudflare Stream) with `PUT /api/v1/settings/media`. A column of films and recordings may take files up to 2 GiB. The words need Adminium 0.4.0-rc.16.
+- a479ca0: A file column takes a phone's recording (`m4a`) and a film's captions (`vtt`), and an MP4 is known by every brand a web encoder writes. An owner's saved list of accepted types takes them where it took MP3 and text. A guest may upload a Word, Excel or PowerPoint file, a zip and a recording (`office`, `zip`, `mp3`, `m4a`, `wav`, `ogg`) where the column allows it; a guest's file other than a picture or a recording is handed back only as a download. The words need Adminium 0.4.0-rc.16.
+
 ## 0.4.0-rc.15
 
 ### Patch Changes

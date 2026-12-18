@@ -1,5 +1,22 @@
 # @adminium/desktop
 
+## 0.4.0-rc.16
+
+### Patch Changes
+
+- Updated dependencies [e2d8619]
+- Updated dependencies [31f1c91]
+- Updated dependencies [fbda9c6]
+- Updated dependencies [a479ca0]
+- Updated dependencies [a479ca0]
+- Updated dependencies [a479ca0]
+- Updated dependencies [a479ca0]
+- Updated dependencies [33209f6]
+  - @adminium/server@0.4.0-rc.16
+  - @adminium/adapter-mysql@0.4.0-rc.16
+  - @adminium/adapter-postgres@0.4.0-rc.16
+  - @adminium/adapter-sqlite@0.4.0-rc.16
+
 ## 0.4.0-rc.15
 
 ### Patch Changes

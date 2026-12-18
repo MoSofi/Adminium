@@ -1,5 +1,9 @@
 # @adminium/tokens
 
+## 0.4.0-rc.16
+
+No changes in this release.
+
 ## 0.4.0-rc.15
 
 No changes in this release.

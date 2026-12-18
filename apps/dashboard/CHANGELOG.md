@@ -1,5 +1,22 @@
 # @adminium/dashboard
 
+## 0.4.0-rc.16
+
+### Patch Changes
+
+- a479ca0: An app may now show an accessibility statement among its legal texts (`legal.kinds` takes `accessibility`), as the European Accessibility Act asks of a business selling to consumers online. The owner writes it in Studio › Legal texts like the others, and is told while it is empty. The word needs Adminium 0.4.0-rc.16.
+- Updated dependencies [a479ca0]
+- Updated dependencies [33209f6]
+  - @adminium/legal-kit@0.4.0-rc.16
+  - @adminium/add-on-contracts@0.4.0-rc.16
+  - @adminium/widgets@0.4.0-rc.16
+  - @adminium/charts@0.4.0-rc.16
+  - @adminium/engine@0.4.0-rc.16
+  - @adminium/i18n@0.4.0-rc.16
+  - @adminium/site@0.4.0-rc.16
+  - @adminium/tokens@0.4.0-rc.16
+  - @adminium/ui@0.4.0-rc.16
+
 ## 0.4.0-rc.15
 
 ### Patch Changes
