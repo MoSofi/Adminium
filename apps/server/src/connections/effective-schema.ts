@@ -962,13 +962,14 @@ export interface EffectiveTable extends Omit<TableModel, 'columns'> {
  * `person` the staff column of the row it points at); a table that lists
  * people against the row (its `link` holds this row's key or its `on`
  * column, between `from` and `to` when it names them, and only while its
- * `while` column holds what it names); or whoever belongs to the row a link
- * points at (`via`). `through.table` is a table's id. A column marked
+ * `while` column holds what it names), naming a staff member (`user`) or the
+ * people of the row its own link points at (`through.via`); or whoever belongs
+ * to the row a link points at (`via`). `through.table` is a table's id. A column marked
  * `identity` is who the row is about: a hand-over leaves it alone.
  */
 export type BelongsWay =
   | { column: string; person?: string; set?: 'self' | 'team' | 'anyone'; identity?: true }
-  | { through: { table: string; link: string; on?: string; user: string; person?: string; from?: string; to?: string; while?: ListingWhile } }
+  | { through: { table: string; link: string; on?: string; user?: string; person?: string; via?: string; from?: string; to?: string; while?: ListingWhile } }
   | { via: string };
 
 /** What a listing row must hold to count: one of some values in a column of it, or that column empty (or not). */

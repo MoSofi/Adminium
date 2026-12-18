@@ -277,15 +277,26 @@ class Build {
     return this.exists(linked.table, inner, [sql<SqlBool>`${this.ref(inner, linked.key)} = ${this.ref(alias, column)}`, judged(this.ref(inner, person))]);
   }
 
-  /** The listing rows that count for this row today (and while their `while` column holds what it names), as conditions on the listing's alias; null when the way cannot be read. */
-  listed(table: EffectiveTable, alias: string, way: Extract<BelongsWay, { through: unknown }>['through'], ids: readonly string[] | 'anybody'): { list: EffectiveTable; inner: string; conditions: Bool[]; on: string; own: Bool[] } | null {
+  /**
+   * The listing rows that count for this row today (and while their `while` column holds what it names), as
+   * conditions on the listing's alias; null when the way cannot be read. Whom a listing row names: the staff member
+   * its `user` column holds, or (`via`) whoever belongs to the row its own link points at — a hop that takes none of
+   * the steps a `via` way takes, once on a path (`hop`: the steps so far, the rows seen, whether one was crossed).
+   */
+  listed(
+    table: EffectiveTable,
+    alias: string,
+    way: Extract<BelongsWay, { through: unknown }>['through'],
+    ids: readonly string[] | 'anybody',
+    hop: { steps: number; seen: ReadonlySet<string>; rule: ListingRule; listed: boolean } = { steps: 0, seen: new Set(), rule: NO_LISTINGS, listed: false },
+  ): { list: EffectiveTable; inner: string; conditions: Bool[]; on: string; own: Bool[] } | null {
     const list = this.table(way.table);
     const on = way.on ?? (table.primaryKey.length === 1 ? table.primaryKey[0] : undefined);
     if (list === undefined || on === undefined) return null;
     const [link, held] = [this.kind(list, way.link), this.kind(table, on)];
     if (link === undefined || held === undefined || !comparable(link, held)) return null;
     const inner = this.alias();
-    const who = this.someone(list, inner, way.user, way.person, ids);
+    const who = way.via !== undefined ? this.listedVia(list, inner, way.via, ids, { ...hop, seen: new Set([...hop.seen, table.id]) }) : way.user === undefined ? null : this.someone(list, inner, way.user, way.person, ids);
     if (who === null) return null;
     // `own`: what a listing row must be by itself, apart from which row of this table it is listed against.
     const own: Bool[] = [who];
@@ -311,6 +322,21 @@ class Build {
   }
 
   /**
+   * "The row this listing row's own link points at is one of `ids`'" (or, with no ids asked for, "is somebody's"):
+   * judged by that row's own ways, a second listing's link never followed. Null when the link cannot be read, or the
+   * path already crossed a listing's link.
+   */
+  listedVia(list: EffectiveTable, inner: string, via: string, ids: readonly string[] | 'anybody', hop: { steps: number; seen: ReadonlySet<string>; rule: ListingRule; listed: boolean }): Bool | null {
+    const parent = hop.listed ? null : this.target(list, via);
+    if (parent === null || hop.seen.has(parent.table.id)) return null;
+    const far = this.alias();
+    if (ids === 'anybody') {
+      return this.exists(parent.table, far, [sql<SqlBool>`${this.ref(far, parent.key)} = ${this.ref(inner, via)}`, not(this.unowned(parent.table, far, hop.steps, hop.seen, true))]);
+    }
+    return this.within(this.ref(inner, via), parent.table, far, parent.key, [this.belongs(parent.table, far, ids, hop.steps, hop.seen, hop.rule, true)]);
+  }
+
+  /**
    * "One of `ids` belongs to this row", by any of the table's ways — but by
    * no listing in `rule.skipped` (a reach's `notThrough`): here, and in every
    * row it hangs off, a way through one of those tables makes nobody's row.
@@ -318,7 +344,7 @@ class Build {
    * what it names: a teacher listed on a course grades it only where the
    * listing says they grade.
    */
-  belongs(table: EffectiveTable, alias: string, ids: readonly string[], steps: number, seen: ReadonlySet<string>, rule: ListingRule = NO_LISTINGS): Bool {
+  belongs(table: EffectiveTable, alias: string, ids: readonly string[], steps: number, seen: ReadonlySet<string>, rule: ListingRule = NO_LISTINGS, listed = false): Bool {
     if (ids.length === 0) return never();
     const parts: Bool[] = [];
     for (const way of table.belongs ?? []) {
@@ -329,7 +355,7 @@ class Build {
         // A listing the reach does not count: the people it lists are not, by it, the row's.
         if (rule.skipped.has(way.through.table)) continue;
         // The rows these people are listed against, as one set: this row's value is in it or is not.
-        const listing = this.listed(table, alias, way.through, ids);
+        const listing = this.listed(table, alias, way.through, ids, { steps, seen, rule, listed });
         if (listing === null) continue;
         // Only the listing rows that hold what the reach names; a column the listing no longer has lists nobody.
         const held = (rule.held.get(way.through.table) ?? []).map((one) => ('in' in one ? this.whilst(listing.list, listing.inner, one) : this.emptiness(listing.list, listing.inner, one.column, one.isNull)));
@@ -341,14 +367,14 @@ class Build {
         if (parent === null || seen.has(parent.table.id)) continue;
         const inner = this.alias();
         // The parent rows these people belong to, as one set: a child's page is not one parent looked up a row.
-        parts.push(this.within(this.ref(alias, way.via), parent.table, inner, parent.key, [this.belongs(parent.table, inner, ids, steps + 1, new Set([...seen, table.id]), rule)]));
+        parts.push(this.within(this.ref(alias, way.via), parent.table, inner, parent.key, [this.belongs(parent.table, inner, ids, steps + 1, new Set([...seen, table.id]), rule, listed)]));
       }
     }
     return any(parts);
   }
 
   /** "Nobody belongs to this row", by every one of the table's ways. A way that cannot be read makes it false. */
-  unowned(table: EffectiveTable, alias: string, steps: number, seen: ReadonlySet<string>): Bool {
+  unowned(table: EffectiveTable, alias: string, steps: number, seen: ReadonlySet<string>, listed = false): Bool {
     const ways = table.belongs ?? [];
     if (ways.length === 0) return never();
     const parts: Bool[] = [];
@@ -358,7 +384,7 @@ class Build {
         if (who === null) return never();
         parts.push(not(who));
       } else if ('through' in way) {
-        const listing = this.listed(table, alias, way.through, 'anybody');
+        const listing = this.listed(table, alias, way.through, 'anybody', { steps, seen, rule: NO_LISTINGS, listed });
         if (listing === null) return never();
         parts.push(not(this.exists(listing.list, listing.inner, listing.conditions)));
       } else {
@@ -366,7 +392,7 @@ class Build {
         if (parent === null || seen.has(parent.table.id)) return never();
         const inner = this.alias();
         // No parent, or a parent that is nobody's.
-        const owned = this.exists(parent.table, inner, [sql<SqlBool>`${this.ref(inner, parent.key)} = ${this.ref(alias, way.via)}`, not(this.unowned(parent.table, inner, steps + 1, new Set([...seen, table.id])))]);
+        const owned = this.exists(parent.table, inner, [sql<SqlBool>`${this.ref(inner, parent.key)} = ${this.ref(alias, way.via)}`, not(this.unowned(parent.table, inner, steps + 1, new Set([...seen, table.id]), listed))]);
         parts.push(sql<SqlBool>`(${this.ref(alias, way.via)} is null or ${not(owned)})`);
       }
     }
@@ -629,19 +655,27 @@ function quizHeld(ctx: RowLimitContext, table: EffectiveTable, action: RowAction
  */
 export function rowTestTables(model: Pick<EffectiveModel, 'tables' | 'relations'>, tableId: string): string[] {
   const out = new Set<string>();
-  const walk = (id: string, steps: number, seen: ReadonlySet<string>): void => {
+  const walk = (id: string, steps: number, seen: ReadonlySet<string>, listed: boolean): void => {
     const table = model.tables.find((candidate) => candidate.id === id);
     for (const way of table?.belongs ?? []) {
-      if ('through' in way) out.add(way.through.table);
-      else if ('via' in way && steps < BELONGS_VIA_MAX_STEPS) {
+      if ('through' in way) {
+        out.add(way.through.table);
+        // …and the rows a listing's own link points at, with theirs (once on a path, as the test follows it).
+        const via = way.through.via;
+        if (via === undefined || listed) continue;
+        const relation = model.relations.find((r) => r.through === null && r.from.tableId === way.through.table && r.from.columns.length === 1 && r.from.columns[0] === via && r.to.columns.length === 1);
+        if (relation === undefined || seen.has(relation.to.tableId)) continue;
+        out.add(relation.to.tableId);
+        walk(relation.to.tableId, steps, new Set([...seen, id]), true);
+      } else if ('via' in way && steps < BELONGS_VIA_MAX_STEPS) {
         const relation = model.relations.find((r) => r.through === null && r.from.tableId === id && r.from.columns.length === 1 && r.from.columns[0] === way.via && r.to.columns.length === 1);
         if (relation === undefined || seen.has(relation.to.tableId)) continue;
         out.add(relation.to.tableId);
-        walk(relation.to.tableId, steps + 1, new Set([...seen, id]));
+        walk(relation.to.tableId, steps + 1, new Set([...seen, id]), listed);
       }
     }
   };
-  walk(tableId, 0, new Set());
+  walk(tableId, 0, new Set(), false);
   out.delete(tableId);
   return [...out];
 }

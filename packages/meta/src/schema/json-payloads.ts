@@ -1081,8 +1081,10 @@ const storedBelongsWay = z.union([
           table: z.string().min(1),
           link: ruleColumn,
           on: ruleColumn.optional(),
-          user: ruleColumn,
+          // Whom it lists: a staff column, or the people of the row its own link points at (`via`).
+          user: ruleColumn.optional(),
           person: ruleColumn.optional(),
+          via: ruleColumn.optional(),
           from: ruleColumn.optional(),
           to: ruleColumn.optional(),
           // Counts only while a column of the listing holds one of some values, or is empty (or not).

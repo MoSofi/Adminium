@@ -281,6 +281,10 @@ export type ListingWhile = z.infer<typeof listingWhileSchema>;
  *    and `while` a column of the listing it counts only while it holds one of
  *    some values, or while it is empty or not (`isNull`): a member row whose
  *    `ended_at` is set lists nobody;
+ *    In place of `user`, `via`: a link of the listing, and the people of the
+ *    row it points at are the people of this row while the listing counts —
+ *    a person is a teacher's while they hold a place in a class of the
+ *    teacher's (`class_members`, `via: "class_id"`). From Adminium 0.4.0-rc.19;
  *  - `via`: whoever belongs to the row this link points at (a quote's deal).
  *
  * A `column` way marked `identity` says the column is WHO THE ROW IS ABOUT, not
@@ -292,7 +296,17 @@ export const belongsWaySchema = z.union([
   z
     .object({
       through: z
-        .object({ table: refSchema, link: refSchema, on: refSchema.optional(), user: refSchema, person: refSchema.optional(), from: refSchema.optional(), to: refSchema.optional(), while: listingWhileSchema.optional() })
+        .object({
+          table: refSchema,
+          link: refSchema,
+          on: refSchema.optional(),
+          user: refSchema.optional(),
+          person: refSchema.optional(),
+          via: refSchema.optional(),
+          from: refSchema.optional(),
+          to: refSchema.optional(),
+          while: listingWhileSchema.optional(),
+        })
         .strict(),
     })
     .strict(),
@@ -524,22 +538,31 @@ export function roleLimitIssues<C extends ColumnShape>(roles: readonly RoleShape
 /**
  * The listings a table's rows are read through: the table of each of its
  * `through` ways, and of the rows it hangs off (`via`), as far up as a row is
- * followed ({@link BELONGS_VIA_MAX_STEPS} links).
+ * followed ({@link BELONGS_VIA_MAX_STEPS} links), and of the rows a listing's
+ * own link points at (`through.via`, once on a path).
  */
 export function listingsOf<C extends ColumnShape>(ref: string, index: TableIndex<C>, ways: (ref: string) => readonly BelongsWay[]): Set<string> {
   const out = new Set<string>();
-  const walk = (table: string, steps: number, seen: ReadonlySet<string>): void => {
+  const walk = (table: string, steps: number, seen: ReadonlySet<string>, listed: boolean): void => {
     for (const way of ways(table)) {
-      if ('through' in way) out.add(way.through.table);
-      else if ('via' in way && steps < BELONGS_VIA_MAX_STEPS) {
+      if ('through' in way) {
+        out.add(way.through.table);
+        // A listing's own link: the rows it points at are read through too, a hop that takes no step (once a path).
+        const via = way.through.via;
+        if (via === undefined || listed) continue;
+        const link = index.column(way.through.table, via);
+        const parent = link?.type === 'fk' ? link.references : undefined;
+        if (parent === undefined || seen.has(parent)) continue;
+        walk(parent, steps, new Set([...seen, table]), true);
+      } else if ('via' in way && steps < BELONGS_VIA_MAX_STEPS) {
         const link = index.column(table, way.via);
         const parent = link?.type === 'fk' ? link.references : undefined;
         if (parent === undefined || seen.has(parent)) continue;
-        walk(parent, steps + 1, new Set([...seen, table]));
+        walk(parent, steps + 1, new Set([...seen, table]), listed);
       }
     }
   };
-  walk(ref, 0, new Set([ref]));
+  walk(ref, 0, new Set([ref]), false);
   return out;
 }
 
@@ -601,6 +624,25 @@ export function belongsIssues<C extends ColumnShape>(tables: readonly BelongsTab
     const found = index.column(table, via);
     return found?.type === 'fk' ? found.references : undefined;
   };
+  /**
+   * Followed until a table people belong to directly, within the steps a read can afford: a `via` takes a step, a
+   * listing's own link (`through.via`) none, but a path crosses one such link at most.
+   */
+  const reaches = (ref: string, steps: number, seen: ReadonlySet<string>, listed: boolean): 'ok' | 'none' | 'far' | 'loop' => {
+    const ways = byRef.get(ref)?.belongs;
+    if (ways === undefined) return 'none';
+    if (seen.has(ref)) return 'loop';
+    let worst: 'ok' | 'none' | 'far' | 'loop' = 'ok';
+    for (const other of ways) {
+      const hop = 'via' in other ? { next: parentOf(ref, other.via), steps: steps + 1, listed } : 'through' in other && other.through.via !== undefined ? { next: parentOf(other.through.table, other.through.via), steps, listed: true } : null;
+      if (hop === null) continue;
+      if ('via' in other ? steps >= BELONGS_VIA_MAX_STEPS : listed) return 'far';
+      if (hop.next === undefined) continue;
+      const answer = reaches(hop.next, hop.steps, new Set([...seen, ref]), hop.listed);
+      if (answer !== 'ok') worst = answer;
+    }
+    return worst;
+  };
   // A calendar's busy times, kept by Adminium for a booking rule: their rows are nobody's to read, so they name no one.
   const keptBusy = new Set(
     tables.flatMap((table) => ((table as { booking?: { busy?: readonly { table: string; engine?: unknown }[] } }).booking?.busy ?? []).filter((source) => source.engine !== undefined).map((source) => source.table)),
@@ -637,7 +679,25 @@ export function belongsIssues<C extends ColumnShape>(tables: readonly BelongsTab
         if (link !== undefined && on !== undefined && through.on === undefined && !(link.type === 'fk' && link.references === table.ref)) {
           out.push({ path: [...at, 'through', 'link'], message: `"${through.table}.${through.link}" is not a link to "${table.ref}": name the column of "${table.ref}" it matches (on)` });
         }
-        person(through.table, through.user, through.person, [...at, 'through'], 'user');
+        // Whom the listing names: a staff member (`user`), or the people of the row its own link points at (`via`).
+        if ((through.user === undefined) === (through.via === undefined)) {
+          out.push({ path: [...at, 'through'], message: 'a listing names whom it lists: a staff column (user), or a link to a row whose people it lists (via), one of the two' });
+        } else if (through.user !== undefined) person(through.table, through.user, through.person, [...at, 'through'], 'user');
+        else {
+          if (through.person !== undefined) out.push({ path: [...at, 'through', 'person'], message: 'a listing that lists the people of a row it links to names no staff column of its own: remove "person"' });
+          const via = through.via!;
+          const target = parentOf(through.table, via);
+          if (index.column(through.table, via) === undefined) out.push({ path: [...at, 'through', 'via'], message: `"${through.table}" has no column "${via}"` });
+          else if (target === undefined || byRef.get(target) === undefined) out.push({ path: [...at, 'through', 'via'], message: `"${through.table}.${via}" is not a link to a table of this manifest` });
+          else if (byRef.get(target)?.belongs === undefined) out.push({ path: [...at, 'through', 'via'], message: `"${target}" does not say how people belong to its rows: give it "belongs"` });
+          else if (byRef.get(target)?.private === true) out.push({ path: [...at, 'through', 'via'], message: `"${target}" is private: no other table's rows are reached through it` });
+          else if (target === table.ref) out.push({ path: [...at, 'through', 'via'], message: `"${table.ref}" is reached through "${target}", which is itself` });
+          else {
+            const answer = reaches(target, 0, new Set([table.ref]), true);
+            if (answer === 'loop') out.push({ path: [...at, 'through', 'via'], message: `"${table.ref}" is reached through "${target}", which is reached through "${table.ref}"` });
+            else if (answer === 'far') out.push({ path: [...at, 'through', 'via'], message: `a row is reached through at most ${String(BELONGS_VIA_MAX_STEPS)} links, and one listing's` });
+          }
+        }
         for (const key of ['from', 'to'] as const) {
           const ref = through[key];
           if (ref === undefined) continue;
@@ -658,7 +718,7 @@ export function belongsIssues<C extends ColumnShape>(tables: readonly BelongsTab
             // A column that is never empty: the listing would count always, or never.
             out.push({ path: [...at, 'through', 'while', 'isNull'], message: `"${through.table}.${when.column}" is never empty, so the listing would count ${when.isNull ? 'never' : 'always'}: make it nullable, or name the values it counts for (in)` });
           }
-          if (when.column === through.user || when.column === through.link) out.push({ path: [...at, 'through', 'while', 'column'], message: 'the listing counts while one of its other columns holds a value: not the person, nor the link' });
+          if (when.column === through.user || when.column === through.link || when.column === through.via) out.push({ path: [...at, 'through', 'while', 'column'], message: 'the listing counts while one of its other columns holds a value: not the person, nor the link' });
         }
         return;
       }
@@ -671,23 +731,7 @@ export function belongsIssues<C extends ColumnShape>(tables: readonly BelongsTab
         out.push({ path: [...at, 'via'], message: `"${table.ref}.${way.via}" is not a link to a table of this manifest` });
         return;
       }
-      // Followed until a table people belong to directly, within the steps a read can afford.
-      const reaches = (ref: string, steps: number, seen: ReadonlySet<string>): 'ok' | 'none' | 'far' | 'loop' => {
-        const ways = byRef.get(ref)?.belongs;
-        if (ways === undefined) return 'none';
-        if (seen.has(ref)) return 'loop';
-        let worst: 'ok' | 'none' | 'far' | 'loop' = 'ok';
-        for (const other of ways) {
-          if (!('via' in other)) continue;
-          if (steps >= BELONGS_VIA_MAX_STEPS) return 'far';
-          const next = parentOf(ref, other.via);
-          if (next === undefined) continue;
-          const answer = reaches(next, steps + 1, new Set([...seen, ref]));
-          if (answer !== 'ok') worst = answer;
-        }
-        return worst;
-      };
-      const answer = reaches(parent, 1, new Set([table.ref]));
+      const answer = reaches(parent, 1, new Set([table.ref]), false);
       if (answer === 'none') out.push({ path: [...at, 'via'], message: `"${parent}" does not say how people belong to its rows: give it "belongs"` });
       else if (answer === 'loop') out.push({ path: [...at, 'via'], message: `"${table.ref}" is reached through "${parent}", which is reached through "${table.ref}"` });
       else if (answer === 'far') out.push({ path: [...at, 'via'], message: `a row is reached through at most ${String(BELONGS_VIA_MAX_STEPS)} links` });

@@ -1861,8 +1861,15 @@ export function belongsRuleIssue(raw: unknown, table: TableModel, model: Databas
       if (through['on'] === undefined ? table.primaryKey.length !== 1 : !has(table, through['on'])) {
         return through['on'] === undefined ? `${table.name} has no single-column key for ${list.name} to hold.` : `${JSON.stringify(through['on'])} is not a column of ${table.name}.`;
       }
-      const issue = person(list, through['user'], through['person']);
-      if (issue !== null) return issue;
+      // Whom it lists: a staff column of its own, or the people of the row its own link points at.
+      if (through['via'] !== undefined) {
+        if (through['user'] !== undefined || through['person'] !== undefined) return `A listing of ${list.name} names whom it lists one way: a staff column, or the row its link points at.`;
+        if (!has(list, through['via'])) return `${JSON.stringify(through['via'])} is not a column of ${list.name}.`;
+        if (linked(list, through['via'] as string) === undefined) return `${JSON.stringify(through['via'])} of ${list.name} links to no table.`;
+      } else {
+        const issue = person(list, through['user'], through['person']);
+        if (issue !== null) return issue;
+      }
       for (const key of ['from', 'to'] as const) {
         if (through[key] === undefined) continue;
         const dated = list.columns.find((c) => c.name === through[key]);
