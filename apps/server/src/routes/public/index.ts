@@ -28,7 +28,7 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 
-import type { DocumentRow, MetaDb, RecordRef } from '@adminium/meta';
+import type { DocumentRow, MetaDb, PublicSession, RecordRef } from '@adminium/meta';
 import {
   auditEntityKeyPart,
   CUSTOMER_KEY_PURPOSE,
@@ -57,7 +57,7 @@ import { csrfHeaderMatches, csrfSigningKey, isSameOriginRequest, normalizeHost }
 import { NulInRequest } from '../../security/nul-bytes.js';
 import { availabilityOf } from '../../surfaces/settings.js';
 import { ACCOUNT_SESSION_IDLE_MS, ACCOUNT_SESSION_MAX_MS, audienceRefusal, customerSurfaceOf, type CustomerSurface } from '../../surfaces/customer-surfaces.js';
-import { ALWAYS_OPEN_DOORS, AUDIENCE_REFUSALS, SIGN_IN_DOORS, everySurfaceConfig, everySurfaceDoor, requestSurfaceOf, type RequestSurface } from '../../public-api/surface-audience.js';
+import { addressOfKey, ALWAYS_OPEN_DOORS, AUDIENCE_REFUSALS, SIGN_IN_DOORS, everySurfaceConfig, everySurfaceDoor, requestSurfaceOf, type RequestSurface } from '../../public-api/surface-audience.js';
 import { identityOf } from '../../legal/identity.js';
 import { installsOf } from '../../installs/resolve.js';
 import { legalInstallOf, legalWordOf } from '../../legal/store.js';
@@ -1715,10 +1715,8 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
       // A session is bound to the key that minted it. Presenting one alongside
       // a DIFFERENT key must not carry its grants across.
       if (row !== null && live && row.keyId === key.keyId && row.endedAt === null) {
-        const grant = parseGrant(row.grants);
-        const openedAt = Number(row.createdAt);
-        if (grant !== null) session = { id: row.id, keyId: row.keyId, grant, level: row.level === 'verified' ? 'verified' : 'lookup', kind: row.kind, openedAt, surface: row.surface ?? null, expiresAt: Number(row.expiresAt), deviceId: row.deviceId ?? null };
-        if (grant !== null && (row.kind === 'link' || row.kind === 'account')) slidesFrom = openedAt;
+        session = sessionOfRow(row);
+        if (session !== null) slidesFrom = slidesFromOf(session);
       } else if (row !== null && live && row.keyId === key.keyId && typeof row.endedReason === 'string') {
         /*
          * A session its person ended from another device (or ended by
@@ -1730,22 +1728,8 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         if (await sessions.takeEnded(row.id)) reply.header(SESSION_ENDED_HEADER, row.endedReason);
       }
     }
-    /*
-     * A row shared by link is asked again on every request: stopped, expired
-     * or given a new code, and the session reaches nothing from this moment.
-     */
-    const shared = tokenClaimOf(key.scope);
-    if (session !== null && shared !== null && !(await sharedRowOpen(key, session, shared))) {
-      if (sessionToken !== null) await sessions.remove(hashPublishableKey(sessionToken));
-      session = null;
-    }
-    /*
-     * A session found by what its person typed is asked again on every
-     * request, whatever door it comes through: its row still holds what they
-     * typed (before a code) or the address the code went to (after one). The
-     * desk changing either ends it, as a changed address ends a link's.
-     */
-    if (session !== null && session.kind === 'claim' && !(await foundSessionStillTheirs(key, session))) {
+    // Asked again on every request (`sessionStillHeld`): a shared row stopped, or a found session's row changed, ends it.
+    if (session !== null && !(await sessionStillHeld(key, session))) {
       if (sessionToken !== null) await sessions.remove(hashPublishableKey(sessionToken));
       session = null;
     }
@@ -1757,8 +1741,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
      * against this session, its group read now, so leaving it bites at once.
      */
     // The shop's own key only: a row's link is its own pass, a kiosk's key its staff member's, a phone app's no web shop's.
-    const shopKey = key.managedBy !== null && key.purpose === CUSTOMER_KEY_PURPOSE && key.requiresStaff === null && servedToPages(key.kind);
-    const onSurface = !shopKey || request.server.surfaceSettings == null ? null : requestSurfaceOf(await request.server.surfaceSettings.read(), key, request.host, normalizeHost);
+    const onSurface = !isShopKey(key) || request.server.surfaceSettings == null ? null : requestSurfaceOf(await request.server.surfaceSettings.read(), key, request.host, normalizeHost);
     if (onSurface !== null) {
       requestSurfaces.set(request, onSurface);
       if (session !== null && (session.surface ?? MAIN_SURFACE) !== onSurface.id) {
@@ -1893,36 +1876,9 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
       fail(reply, 403, 'PUBLIC_PROOF_REQUIRED', 'Prove this is a person first.');
       return null;
     }
-    if (session !== null && sessionTouches.due(session.id)) {
-      const at = Date.now();
-      /*
-       * A link's session is its person's while their address is the one the
-       * link went to — asked again once a minute, since an import or a direct
-       * change announces nothing that could end it sooner.
-       */
-      if (slidesFrom !== null && !(await linkSessionStillTheirs(key, session))) {
-        if (sessionToken !== null) await sessions.remove(hashPublishableKey(sessionToken));
-        session = null;
-      } else {
-        // A link's session lasts half an hour from the last request, and never past its cap; an account's, two weeks and sixty days.
-        const [idle, most] = session.kind === 'account' ? [ACCOUNT_SESSION_IDLE_MS, ACCOUNT_SESSION_MAX_MS] : [LINK_SESSION_IDLE_MS, LINK_SESSION_MAX_MS];
-        if (session.deviceId != null && slidesFrom !== null) {
-          /*
-           * A session a remembered device minted (LA13): used, so its device
-           * is too, by the limits as they are now; never past the device's
-           * own cap. A device ended or lapsed ends the session at once.
-           */
-          const cap = await slideDevice(key, session.deviceId, at);
-          if (cap === null) {
-            if (sessionToken !== null) await sessions.remove(hashPublishableKey(sessionToken));
-            session = null;
-          } else {
-            void sessions.slide(session.id, Math.min(at + idle, slidesFrom + most, cap), at);
-          }
-        } else {
-          void (slidesFrom === null ? sessions.touch(session.id, at) : sessions.slide(session.id, Math.min(at + idle, slidesFrom + most), at));
-        }
-      }
+    if (session !== null && sessionTouches.due(session.id) && !(await keepSession(key, session, slidesFrom, Date.now()))) {
+      if (sessionToken !== null) await sessions.remove(hashPublishableKey(sessionToken));
+      session = null;
     }
 
     // The key as it stands now: without the entries of a part of its app that is switched off, for every door behind this gate.
@@ -1968,6 +1924,80 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
     if (cap <= at) return null;
     if (cap < device.capAt) await devices.lowerCap(device.id, cap);
     return (await devices.slide(device.id, limits.idleMs, at)) ? cap : null;
+  };
+
+  /** A live session row as the request path sees it; null when its grant cannot be read. */
+  const sessionOfRow = (row: PublicSession): PublicSessionContext | null => {
+    const grant = parseGrant(row.grants);
+    if (grant === null) return null;
+    return { id: row.id, keyId: row.keyId, grant, level: row.level === 'verified' ? 'verified' : 'lookup', kind: row.kind, openedAt: Number(row.createdAt), surface: row.surface ?? null, expiresAt: Number(row.expiresAt), deviceId: row.deviceId ?? null };
+  };
+
+  /** When a session that slides began (a sign-in link's, an account's): it lasts while used, up to a cap. Null: it does not slide. */
+  const slidesFromOf = (session: PublicSessionContext): number | null => (session.kind === 'link' || session.kind === 'account' ? (session.openedAt ?? null) : null);
+
+  /** The shop's own key only: a row's link is its own pass, a kiosk's key its staff member's, a phone app's no web shop's. */
+  const isShopKey = (key: ResolvedKey): boolean => key.managedBy !== null && key.purpose === CUSTOMER_KEY_PURPOSE && key.requiresStaff === null && servedToPages(key.kind);
+
+  /**
+   * Whether a session is still its person's, asked of it on every use: by the gate on every request, and by a
+   * signed media link on every piece it plays, which never brings the session's own token back to the gate.
+   *  - A row shared by link: stopped, expired or given a new code, and the session reaches nothing from this moment.
+   *  - A session found by what its person typed: its row still holds what they typed (before a code) or the address
+   *    the code went to (after one). The desk changing either ends it, as a changed address ends a link's.
+   */
+  const sessionStillHeld = async (key: ResolvedKey, session: PublicSessionContext): Promise<boolean> => {
+    const shared = tokenClaimOf(key.scope);
+    if (shared !== null && !(await sharedRowOpen(key, session, shared))) return false;
+    if (session.kind === 'claim' && !(await foundSessionStillTheirs(key, session))) return false;
+    return true;
+  };
+
+  /**
+   * A session used, at most once a minute (`sessionTouches`): false when it is no longer its person's, and the caller
+   * ends it. Otherwise it is touched, or slid on when it slides.
+   */
+  const keepSession = async (key: ResolvedKey, session: PublicSessionContext, slidesFrom: number | null, at: number): Promise<boolean> => {
+    // A link's session is its person's while their address is the one the link went to: asked again here, since an
+    // import or a direct change announces nothing that could end it sooner.
+    if (slidesFrom !== null && !(await linkSessionStillTheirs(key, session))) return false;
+    // A link's session lasts half an hour from the last request, and never past its cap; an account's, two weeks and sixty days.
+    const [idle, most] = session.kind === 'account' ? [ACCOUNT_SESSION_IDLE_MS, ACCOUNT_SESSION_MAX_MS] : [LINK_SESSION_IDLE_MS, LINK_SESSION_MAX_MS];
+    // Kept from failing the request: a slide that did not land is tried again at the next due touch.
+    const quietly = (done: Promise<unknown>): void => void done.catch(() => undefined);
+    if (session.deviceId != null && slidesFrom !== null) {
+      // A session a remembered device minted: used, so its device is too, by the limits as they are now; never past
+      // the device's own cap. A device ended or lapsed ends the session at once.
+      const cap = await slideDevice(key, session.deviceId, at);
+      if (cap === null) return false;
+      quietly(sessions.slide(session.id, Math.min(at + idle, slidesFrom + most, cap), at));
+    } else {
+      quietly(slidesFrom === null ? sessions.touch(session.id, at) : sessions.slide(session.id, Math.min(at + idle, slidesFrom + most), at));
+    }
+    return true;
+  };
+
+  /**
+   * Whether the audience of the surface a session was opened on still lets it read an entry: the gate asks it of the
+   * request's host; a media link, played from wherever, asks it of the session's own surface. Leaving a surface's
+   * group stops the films its links name, as it stops every other read.
+   */
+  const audienceHolds = async (request: FastifyRequest, key: ResolvedKey, session: PublicSessionContext, resource: CompiledResource): Promise<boolean> => {
+    if (!isShopKey(key) || key.managedBy === null || request.server.surfaceSettings == null) return true;
+    const settings = await request.server.surfaceSettings.read();
+    const address = addressOfKey(settings, { ...key, managedBy: key.managedBy });
+    const everySurface = resource.everySurface === true;
+    const surface = customerSurfaceOf(settings, address, session.surface);
+    if (surface === null) return everySurface;
+    const installId = settings.installs?.[address]?.id ?? key.installId ?? null;
+    const refusal = await audienceRefusal({
+      surface,
+      everySurface,
+      signInDoor: false,
+      session: { level: session.level, addr: typeof session.grant.addr === 'string' ? session.grant.addr : null },
+      isMember: async (addressHash) => installId !== null && (await surfaceMembers.isMember(installId, surface.id, addressHash)),
+    });
+    return refusal === null;
   };
 
   /** Whether a link's session still belongs to its person: their address still the one it went to. */
@@ -6318,16 +6348,26 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         const key = (await resolver.resolveId?.(keyId)) ?? null;
         return key === null ? null : withOpenDoors(meta, key);
       },
-      sessionAlive: async (sessionId, keyId) => {
-        const session = await sessions.findById(sessionId);
-        if (session === null || session.keyId !== keyId) return false;
-        // A film that plays is a session in use: a link's and an account's slide as a request through the gate does.
-        if (sessionTouches.due(session.id)) {
-          const at = Date.now();
-          const [idle, most] = session.kind === 'account' ? [ACCOUNT_SESSION_IDLE_MS, ACCOUNT_SESSION_MAX_MS] : [LINK_SESSION_IDLE_MS, LINK_SESSION_MAX_MS];
-          // Kept from failing the piece: a slide that did not land is tried again at the next due touch.
-          const touched: Promise<unknown> = session.kind === 'link' || session.kind === 'account' ? sessions.slide(session.id, Math.min(at + idle, Number(session.createdAt) + most), at) : sessions.touch(session.id, at);
-          void touched.catch(() => undefined);
+      sessionAlive: async (request, sessionId, key, resource) => {
+        const row = await sessions.findById(sessionId);
+        if (row === null || row.keyId !== key.keyId) return false;
+        const session = sessionOfRow(row);
+        if (session === null) return false;
+        /*
+         * The link is a bearer pass the session minted; the session's own token never comes back through the gate
+         * while it plays. So each piece asks of the session what the gate asks of every request: still its person's
+         * (a shared row stopped, a found session's row changed, a link's address changed, a device ended), and its
+         * surface's audience still holding it. One that is not ends here, as the gate would end it.
+         */
+        if (!(await sessionStillHeld(key, session))) {
+          await sessions.remove(row.tokenHash);
+          return false;
+        }
+        if (!(await audienceHolds(request, key, session, resource))) return false;
+        // A film that plays is a session in use: it slides as a request through the gate does.
+        if (sessionTouches.due(session.id) && !(await keepSession(key, session, slidesFromOf(session), Date.now()))) {
+          await sessions.remove(row.tokenHash);
+          return false;
         }
         return true;
       },

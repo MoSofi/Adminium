@@ -84,8 +84,11 @@ export interface MediaRouteDeps {
   fileOf: (request: FastifyRequest, reply: FastifyReply, ok: { key: ResolvedKey; session: PublicSessionContext | null }, ref: string, rowId: string, column: string) => Promise<MediaFileOf | null | 'replied'>;
   /** A key by its id, as `resolve` answers for its token, without the parts of its app switched off. */
   keyById: (keyId: string) => Promise<ResolvedKey | null>;
-  /** The session still open on that key, kept alive by a film that plays (a link's and an account's slide). */
-  sessionAlive: (sessionId: string, keyId: string) => Promise<boolean>;
+  /**
+   * The session still open on that key and still its person's, as the gate asks it of every request (its surface's
+   * audience too, for the entry the film is in); kept alive by a film that plays (a link's and an account's slide).
+   */
+  sessionAlive: (request: FastifyRequest, sessionId: string, key: ResolvedKey, resource: CompiledResource) => Promise<boolean>;
   /** How a mail's file is served: `preview`, `download`, or null while no row has it. */
   mailFileServed?: ((fileId: string) => Promise<'preview' | 'download' | null>) | undefined;
   /** The most seats a live key names as a classroom at this address. */
@@ -230,7 +233,7 @@ export function registerMedia(app: FastifyInstance, deps: MediaRouteDeps): void 
       if (claim.sessionId === null) {
         // An anonymous link, of an entry anyone could read when it was made: refused once a person must sign in to it.
         if (gatedEntry(resource)) return none(reply);
-      } else if (!(await deps.sessionAlive(claim.sessionId, claim.keyId))) {
+      } else if (!(await deps.sessionAlive(request, claim.sessionId, key, resource))) {
         return deps.fail(reply, 401, 'PUBLIC_MEDIA_SESSION_ENDED', 'This session has ended. Sign in again.');
       }
       const file = await files.findById(claim.fileId);
