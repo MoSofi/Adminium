@@ -57,7 +57,7 @@ describe('AppFrame on another origin', () => {
   });
 });
 
-describe('AppFrame opened with a query (LA35)', () => {
+describe('AppFrame opened with a query (LA37)', () => {
   it('starts on its own staff mount with the query it was opened with', () => {
     const { frame } = mount({ path: 'quiz-settings/12', search: '?form=K7' });
     expect(frame.getAttribute('src')).toBe('/apps/repairs/staff/quiz-settings/12?form=K7');

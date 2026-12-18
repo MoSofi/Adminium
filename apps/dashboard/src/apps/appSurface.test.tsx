@@ -206,7 +206,7 @@ describe('the /a/ route', () => {
     expect(frame.hasAttribute('sandbox')).toBe(false);
   });
 
-  it('carries the query it is opened with into the frame (LA35: Forms sends a new quiz back with ?form=<key>)', async () => {
+  it('carries the query it is opened with into the frame (LA37: Forms sends a new quiz back with ?form=<key>)', async () => {
     await renderAt('/a/clients/invoices?form=K7&tab=keys');
     const frame = (await screen.findAllByTitle('Invoices')).find((el) => el.tagName === 'IFRAME');
     if (frame === undefined) throw new Error('no frame titled Invoices');

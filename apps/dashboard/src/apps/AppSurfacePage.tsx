@@ -68,7 +68,7 @@ export function AppSurfacePage() {
   const bootstrap = context.bootstrap;
   const appKey = params.appKey;
   const path = (params._splat ?? '').replace(/^\/+|\/+$/g, '');
-  // The query the address was opened with goes to the app too (LA35: `?form=K` from Forms' "new quiz").
+  // The query the address was opened with goes to the app too (LA37: `?form=K` from Forms' "new quiz").
   const search = useRouterState({ select: (state) => state.location.searchStr });
 
   /*
