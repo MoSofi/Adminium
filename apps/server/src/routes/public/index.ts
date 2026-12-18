@@ -1713,7 +1713,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
      * against this session, its group read now, so leaving it bites at once.
      */
     // The shop's own key only: a row's link is its own pass, a kiosk's key its staff member's, a phone app's no web shop's.
-    const onSurface = !isShopKey(key) || request.server.surfaceSettings == null ? null : requestSurfaceOf(await request.server.surfaceSettings.read(), key, request.host, normalizeHost);
+    const onSurface = await requestSurfaceFor(request, key);
     if (onSurface !== null) {
       requestSurfaces.set(request, onSurface);
       if (session !== null && (session.surface ?? MAIN_SURFACE) !== onSurface.id) {
@@ -1725,16 +1725,8 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
       const route = (request.routeOptions.url ?? '').replace(/^\/api\/v\d+(?=\/public\/)/, '');
       // An entry the app keeps open everywhere, or a door every surface keeps open (the legal texts).
       const everySurface = (typeof named === 'string' && key.scope.byRef.get(named)?.everySurface === true) || ALWAYS_OPEN_DOORS.has(route);
-      /*
-       * COMING SOON (`surfaces/coming-soon.ts`): asked from anywhere but the
-       * address's own host (that host's gate answered already), nothing of it
-       * answers but its legal texts, unless this is its owner's preview.
-       */
-      if (
-        onSurface.surface?.soon != null &&
-        !ALWAYS_OPEN_DOORS.has(route) &&
-        !(request.server.hasDecorator('comingSoon') && (await request.server.comingSoon.previewHolds(request, onSurface.address, onSurface.id)))
-      ) {
+      // Coming soon: nothing of the address answers but its legal texts, unless this is its owner's preview.
+      if (!ALWAYS_OPEN_DOORS.has(route) && (await comingSoonShuts(request, onSurface))) {
         fail(reply, 404, 'SURFACE_COMING_SOON', 'This address is not open yet.', { surface: onSurface.id });
         return null;
       }
@@ -1923,6 +1915,18 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
     }
     return null;
   };
+
+  /** The customer surface a request on the shop's own key is on, by its host; null for any other key. */
+  const requestSurfaceFor = async (request: FastifyRequest, key: ResolvedKey): Promise<RequestSurface | null> =>
+    !isShopKey(key) || request.server.surfaceSettings == null ? null : requestSurfaceOf(await request.server.surfaceSettings.read(), key, request.host, normalizeHost);
+
+  /**
+   * Whether COMING SOON (`surfaces/coming-soon.ts`) shuts a request out of its surface. Asked from anywhere but the
+   * address's own host (that host's gate answered already), unless it carries the owner's preview of that address
+   * and surface. The gate asks it of every door but the legal texts; a media link of every piece it plays.
+   */
+  const comingSoonShuts = async (request: FastifyRequest, onSurface: RequestSurface): Promise<boolean> =>
+    onSurface.surface?.soon != null && !(request.server.hasDecorator('comingSoon') && (await request.server.comingSoon.previewHolds(request, onSurface.address, onSurface.id)));
 
   /** A live session row as the request path sees it; null when its grant cannot be read. */
   const sessionOfRow = (row: PublicSession): PublicSessionContext | null => {
@@ -6346,7 +6350,15 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         const key = (await resolver.resolveId?.(keyId)) ?? null;
         return key === null ? null : withOpenDoors(meta, key);
       },
-      keyRefusal: (request, key) => keyRefusal(request, key),
+      keyRefusal: async (request, key) => {
+        const refused = await keyRefusal(request, key);
+        if (refused !== null) return refused;
+        const onSurface = await requestSurfaceFor(request, key);
+        if (onSurface !== null && (await comingSoonShuts(request, onSurface))) {
+          return { status: 404, code: 'SURFACE_COMING_SOON', message: 'This address is not open yet.', params: { surface: onSurface.id } };
+        }
+        return null;
+      },
       sessionAlive: async (request, sessionId, key, resource) => {
         const row = await sessions.findById(sessionId);
         if (row === null || row.keyId !== key.keyId) return false;

@@ -85,8 +85,8 @@ export interface MediaRouteDeps {
   /** A key by its id, as `resolve` answers for its token, without the parts of its app switched off. */
   keyById: (keyId: string) => Promise<ResolvedKey | null>;
   /**
-   * What the gate asks of that key on every request (its app on, a kiosk's staff sign-in, its switch): null when the
-   * film may play, else the refusal.
+   * What the gate asks of that key on every request (its app on, a kiosk's staff sign-in, its switch) and of the
+   * request's surface (coming soon, but for the owner's preview): null when the film may play, else the refusal.
    */
   keyRefusal: (request: FastifyRequest, key: ResolvedKey) => Promise<{ status: number; code: PublicErrorCode; message: string; params?: Record<string, unknown> } | null>;
   /**
