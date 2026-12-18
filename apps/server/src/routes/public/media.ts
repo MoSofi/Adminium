@@ -85,6 +85,11 @@ export interface MediaRouteDeps {
   /** A key by its id, as `resolve` answers for its token, without the parts of its app switched off. */
   keyById: (keyId: string) => Promise<ResolvedKey | null>;
   /**
+   * What the gate asks of that key on every request (its app on, a kiosk's staff sign-in, its switch): null when the
+   * film may play, else the refusal.
+   */
+  keyRefusal: (request: FastifyRequest, key: ResolvedKey) => Promise<{ status: number; code: PublicErrorCode; message: string; params?: Record<string, unknown> } | null>;
+  /**
    * The session still open on that key and still its person's, as the gate asks it of every request (its surface's
    * audience too, for the entry the film is in); kept alive by a film that plays (a link's and an account's slide).
    */
@@ -214,7 +219,7 @@ export function registerMedia(app: FastifyInstance, deps: MediaRouteDeps): void 
     method: ['GET', 'HEAD'],
     url: '/public/media/*',
     config: { rateLimitBucket: 'public-media' },
-    schema: { params: tokenParams, response: { 401: publicErrorReply, 404: publicErrorReply, 410: publicErrorReply, 429: publicErrorReply, 503: publicErrorReply } },
+    schema: { params: tokenParams, response: { 401: publicErrorReply, 403: publicErrorReply, 404: publicErrorReply, 410: publicErrorReply, 429: publicErrorReply, 503: publicErrorReply } },
     handler: async (request, reply) => {
       // A <track> asks with CORS (its page's origin listed for the API); a <video> or an <audio> with none.
       deps.applyCors(request, reply);
@@ -227,6 +232,9 @@ export function registerMedia(app: FastifyInstance, deps: MediaRouteDeps): void 
       const claim = read.claim;
       const key = await deps.keyById(claim.keyId);
       if (key === null) return deps.fail(reply, 410, 'PUBLIC_MEDIA_EXPIRED', 'This link has ended. Ask for a new one.');
+      // A link is a pass the key's gate let through once; each piece asks again what that gate asks of the key.
+      const refused = await deps.keyRefusal(request, key);
+      if (refused !== null) return deps.fail(reply, refused.status, refused.code, refused.message, refused.params);
       // The entry as the key reads it now: still there, still playing that column.
       const resource = key.scope.byRef.get(claim.ref);
       if (resource === undefined || !(resource.media ?? []).includes(claim.column)) return none(reply);

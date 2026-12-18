@@ -1665,37 +1665,9 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
      * cache: switching the app off takes effect in seconds, not at the key's
      * TTL. An operator's own key is never touched by this.
      */
-    if (key.managedBy !== null && request.server.surfaceSettings != null) {
-      const settings = await request.server.surfaceSettings.read();
-      // The public side's key stops with the public side; another (a kiosk's)
-      // with the staff side its screen is served from.
-      // A shared link's key is the public side's too: it stops with the pages it serves.
-      const side = key.purpose === CUSTOMER_KEY_PURPOSE || key.requiresStaff === null ? 'customer' : 'staff';
-      const availability = availabilityOf(settings, key.managedBy, side);
-      if (availability !== 'ok') {
-        fail(
-          reply,
-          503,
-          availability === 'app-disabled' ? 'APP_DISABLED' : 'SURFACE_OFF',
-          'This app is switched off right now.',
-        );
-        return null;
-      }
-    }
-
-    /*
-     * A STAFF-BOUND KEY (a kiosk's) opens nothing alone: every request also
-     * comes from a staff member signed in on this server, holding the app role
-     * the key names, from the page itself — checked before any limit is
-     * spent, so a token copied out of the page cannot even drain a bucket.
-     */
-    if (key.requiresStaff !== null && !(await staffPresent(request, key))) {
-      fail(reply, 403, 'PUBLIC_STAFF_REQUIRED', 'Sign in on this screen to use it.');
-      return null;
-    }
-    // A key the app switches in its settings row (the kiosk switch), read at most every 15 s.
-    if (key.enabledBy !== null && !(await switches.isOn(key.connectionId, key.enabledBy.table, key.enabledBy.column))) {
-      fail(reply, 503, 'PUBLIC_KEY_OFF', 'This is switched off right now.');
+    const keyRefused = await keyRefusal(request, key);
+    if (keyRefused !== null) {
+      fail(reply, keyRefused.status, keyRefused.code, keyRefused.message);
       return null;
     }
 
@@ -1924,6 +1896,32 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
     if (cap <= at) return null;
     if (cap < device.capAt) await devices.lowerCap(device.id, cap);
     return (await devices.slide(device.id, limits.idleMs, at)) ? cap : null;
+  };
+
+  /**
+   * What the gate asks of a key itself, before any session or limit, on every request through it, and a media link
+   * of the key it was made on, on every piece it plays: null when it may go on, else the refusal to answer.
+   *  - An app's own key stops with the app: it answers only while that app is on and the side it serves is not
+   *    switched off. Checked against the placement cache, not the key cache, so switching off bites in seconds.
+   *  - A staff-bound key (a kiosk's) opens nothing alone: every request also comes from a staff member signed in on
+   *    this server, holding the app role the key names, from the page itself; checked before any limit is spent, so a
+   *    token copied out of the page cannot even drain a bucket.
+   *  - A key the app switches in its settings row (the kiosk switch), read at most every 15 s.
+   */
+  const keyRefusal = async (request: FastifyRequest, key: ResolvedKey): Promise<{ status: number; code: PublicErrorCode; message: string } | null> => {
+    if (key.managedBy !== null && request.server.surfaceSettings != null) {
+      const settings = await request.server.surfaceSettings.read();
+      // The public side's key stops with the public side; another (a kiosk's) with the staff side its screen is served
+      // from. A shared link's key is the public side's too: it stops with the pages it serves.
+      const side = key.purpose === CUSTOMER_KEY_PURPOSE || key.requiresStaff === null ? 'customer' : 'staff';
+      const availability = availabilityOf(settings, key.managedBy, side);
+      if (availability !== 'ok') return { status: 503, code: availability === 'app-disabled' ? 'APP_DISABLED' : 'SURFACE_OFF', message: 'This app is switched off right now.' };
+    }
+    if (key.requiresStaff !== null && !(await staffPresent(request, key))) return { status: 403, code: 'PUBLIC_STAFF_REQUIRED', message: 'Sign in on this screen to use it.' };
+    if (key.enabledBy !== null && !(await switches.isOn(key.connectionId, key.enabledBy.table, key.enabledBy.column))) {
+      return { status: 503, code: 'PUBLIC_KEY_OFF', message: 'This is switched off right now.' };
+    }
+    return null;
   };
 
   /** A live session row as the request path sees it; null when its grant cannot be read. */
@@ -6348,6 +6346,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         const key = (await resolver.resolveId?.(keyId)) ?? null;
         return key === null ? null : withOpenDoors(meta, key);
       },
+      keyRefusal: (request, key) => keyRefusal(request, key),
       sessionAlive: async (request, sessionId, key, resource) => {
         const row = await sessions.findById(sessionId);
         if (row === null || row.keyId !== key.keyId) return false;
