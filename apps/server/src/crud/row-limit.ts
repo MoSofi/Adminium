@@ -38,7 +38,7 @@ import { BELONGS_VIA_MAX_STEPS } from '@adminium/manifest';
 import { notThroughOf, type ListedWhile } from '@adminium/meta';
 import { sql, type Expression, type Kysely, type RawBuilder, type SqlBool } from 'kysely';
 
-import type { BelongsWay, EffectiveModel, EffectiveTable } from '../connections/effective-schema.js';
+import { formMakerColumn, type BelongsWay, type EffectiveModel, type EffectiveTable } from '../connections/effective-schema.js';
 import type { SourceDatabase } from '../connections/manager.js';
 import type { PermissionSet } from '../rbac/resolver.js';
 import { aRoleWritesUnheld, hostReachesOf, rowReachesOf, type RowAction, type RowReach } from '../rbac/row-limits.js';
@@ -444,6 +444,13 @@ class Build {
    * reaches holds in its link column. `reach` is judged on the host's rows by
    * the host's own ways (`all`: any of them). A host or a column that is not
    * there, or a link that compares with nothing, reaches nothing.
+   *
+   * A row of a forms add-on's forms table that NO row of the host links yet
+   * (whoever's) is reached too by the person who made it (LA34: a teacher
+   * reads, keys and links the quiz they just made in Forms' builder). Its
+   * maker is the column the add-on stamps with the writer on create, which
+   * no writer and no file may set (`formMakerColumn`, held strict). The day a
+   * host row links it, that row alone says who reaches it.
    */
   hosted(table: EffectiveTable, alias: string, reach: RowReach & { host: NonNullable<RowReach['host']> }): Bool {
     const host = this.table(reach.host.table);
@@ -453,7 +460,12 @@ class Build {
     if (mine === undefined || theirs === undefined || !comparable(mine, theirs)) return never();
     const inner = this.alias();
     const judged = reach.reach === 'all' ? always() : this.role(host, inner, { reach: reach.reach });
-    return this.within(this.ref(alias, local), host, inner, reach.host.column, [judged]);
+    const linked = this.within(this.ref(alias, local), host, inner, reach.host.column, [judged]);
+    const maker = reach.host.via === undefined ? formMakerColumn(table) : null;
+    const me = this.ctx.set.reach?.userId ?? null;
+    if (maker === null || me === null) return linked;
+    const made = sql<SqlBool>`(${this.ref(alias, maker)} is not null and ${this.ref(alias, maker)} = ${me})`;
+    return any([linked, every([made, not(this.within(this.ref(alias, local), host, this.alias(), reach.host.column, []))])]);
   }
 
   /** One role's whole test: who it reaches, and only while. */

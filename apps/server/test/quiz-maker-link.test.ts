@@ -20,7 +20,7 @@
  *  - once a row of the host links the quiz, the host alone decides: linked to
  *    another teacher's course, it is theirs and no longer its maker's;
  *  - nobody hands a teacher a quiz by writing its maker, or by turning a plain
- *    form they made into a quiz.
+ *    form they made into a quiz, or by a file that names them its maker.
  */
 import { parseDatabaseModel } from '@adminium/engine';
 import { permissionsRepo, rolesRepo, snapshotsRepo, usersRepo } from '@adminium/meta';
@@ -139,7 +139,7 @@ describe.each(LEGS)('a teacher links the quiz they just made (LA34) — %s', (di
     id['tina'] = await person('tina', { appRole: 'teacher' });
     id['tom'] = await person('tom', { appRole: 'teacher' });
     // Forms' own roles, a plain grant: every table, every row, and so no quiz (LA18).
-    id['reader'] = await person('reader', { grants: [`table:${h.connectionId}:*:read`, `table:${h.connectionId}:*:create`, `table:${h.connectionId}:*:update`] });
+    id['reader'] = await person('reader', { grants: [`table:${h.connectionId}:*:read`, `table:${h.connectionId}:*:create`, `table:${h.connectionId}:*:update`, `table:${h.connectionId}:*:import`] });
 
     const { db } = await h.manager.data(h.connectionId);
     const real = (ref: string) => table[ref]!.split('.').pop()!;
@@ -231,5 +231,25 @@ describe.each(LEGS)('a teacher links the quiz they just made (LA34) — %s', (di
     expect((await stored('forms', 'rf'))['created_by_id']).toBe(id['reader']);
     expect((await as('tina', 'GET', data('forms', '/rf'))).statusCode).toBe(404);
     expect((await link('tina', 4, 'rf')).statusCode).toBe(422);
+  });
+
+  it.skipIf(!available)('refuses a file that names a form\'s maker: the maker is the server\'s to say', async () => {
+    const csv = `Title,Slug,Kind,Definition,Settings,Maker\nBrought,brought-in,quiz,"${QUIZ.replaceAll('"', '""')}",{},${id['tina']!}\n`;
+    const up = await composed.app.inject({ method: 'POST', url: '/api/v1/imports/upload?filename=forms.csv', headers: { cookie: cookies['reader']!, 'content-type': 'text/csv' }, payload: csv });
+    expect(up.statusCode, up.body).toBe(201);
+    const columns = [['Title', 'title'], ['Slug', 'slug'], ['Kind', 'kind'], ['Definition', 'definition'], ['Settings', 'settings'], ['Maker', 'created_by_id']].map(([from, to]) => ({ from, to }));
+    const made = await as('reader', 'POST', '/api/v1/imports', { fileId: (up.json() as Doc).data.fileId, connectionId: h.connectionId, table: table['forms'], mapping: { columns }, options: { mode: 'insert' } });
+    expect(made.statusCode, made.body).toBe(201);
+    const importId = String((made.json() as Doc).data.import.id);
+    const preview = await as('reader', 'GET', `/api/v1/imports/${importId}/preview`);
+    expect(((preview.json() as Doc).data.lines as Doc[]).map((line) => [line['status'], line['column']])).toEqual([['refused', 'created_by_id']]);
+    await as('reader', 'POST', `/api/v1/imports/${importId}/run`);
+    for (let round = 0; round < 10; round += 1) {
+      await h.meta.db.updateTable('adminium_jobs').set({ runAt: 0 } as never).where('status', '=', 'pending' as never).execute();
+      if ((await composed.jobs.worker.runOnce()) === 0) break;
+    }
+    const { db } = await h.manager.data(h.connectionId);
+    const brought = (await db.selectFrom(table['forms']!.split('.').pop()!).selectAll().where('slug', '=', 'brought-in' as never).execute()) as Doc[];
+    expect(brought.filter((row) => row['created_by_id'] === id['tina'])).toEqual([]);
   });
 });
