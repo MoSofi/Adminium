@@ -139,6 +139,35 @@ for (const [dialect, available] of ENGINES) {
       expectValid(doc);
     });
 
+    it('a number the server measures travels with the moment it counts from', async () => {
+      const h = await handMadeShop(dialect);
+      open.push(h);
+      const when = dialect === 'mysql' ? 'DATETIME NULL' : 'TIMESTAMP';
+      await h.rows('ALTER TABLE orders ADD seconds INTEGER');
+      await h.rows(`ALTER TABLE orders ADD counted_at ${when}`);
+      await h.introspect();
+      const model = (await sourceOf(h)).model;
+      const id = (name: string) => model.tables.find((table) => table.name === name)!.id;
+      const svc = service(h);
+      const defs = definitions(id);
+      const timed = { ...defs['my_orders'], select: ['id', 'number', 'note', 'seconds'], writable: ['note', 'seconds'], measured: { column: 'seconds', at: 'counted_at' } };
+      await svc.saveEndpoint({ connectionId: h.connectionId, ref: 'my_client', definition: defs['my_client'] as never, origin: 'custom', actorId: h.owner.id });
+      await svc.saveEndpoint({ connectionId: h.connectionId, ref: 'my_orders', definition: timed as never, origin: 'custom', actorId: h.owner.id });
+      const browser = generatePublishableKey('browser');
+      await svc.createKey({ connectionId: h.connectionId, name: 'Shop site', access: [{ ref: 'my_client', methods: ['GET'] }, { ref: 'my_orders', methods: ['GET', 'PATCH'] }], secret: { prefix: browser.prefix, tokenHash: browser.tokenHash, tokenEncrypted: sealPublishableKey(crypto, browser.token) }, actorId: h.owner.id });
+
+      const result = await convertToApp(await sourceOf(h), choices());
+      const doc = withOtherParts(result);
+      // Without it the browser would set the count itself, so the entry travels with it or not at all.
+      expect(doc['publicAccess']).toEqual(expect.arrayContaining([expect.objectContaining({ path: '/my_orders', methods: ['GET', 'PATCH'], measured: { column: 'seconds', at: 'counted_at' } })]));
+      expect(result.check.filter((item) => item.code === 'PUBLIC_ENDPOINT_LEFT_OUT')).toEqual([]);
+      // The tables part is another's: here it is the shop's tables, with the two columns added above.
+      const tables = structuredClone((doc['requiredSchema'] as { tables: Doc[] }).tables);
+      const orders = tables.find((table) => table['ref'] === 'orders')!;
+      orders['columns'] = [...(orders['columns'] as Doc[]), { ref: 'seconds', type: 'int', nullable: true }, { ref: 'counted_at', type: 'timestamptz', nullable: true }];
+      expectValid({ ...doc, requiredSchema: { tables } });
+    });
+
     it('an entry that would not install as it is here is left out, with what it needs', async () => {
       const h = await handMadeShop(dialect);
       open.push(h);

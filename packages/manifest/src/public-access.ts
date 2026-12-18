@@ -1033,6 +1033,15 @@ export const publicAccessSchema = z
      */
     guardian: guardianEntrySchema.optional(),
     /**
+     * A number of the row the server measures, not the browser (time on a
+     * lesson): a create through this entry counts none of it, and a change
+     * keeps at most what the row held plus the whole seconds since `at`, a
+     * moment Adminium alone writes when the number is written. A browser that
+     * says it watched a day a second after it began is credited the second.
+     * From Adminium 0.4.0-rc.19.
+     */
+    measured: z.object({ column: refSchema, at: refSchema }).strict().optional(),
+    /**
      * Seats a buyer hands out by address, read through the buyer's purchase
      * (`visibleWith`): how many, while open, the invites a day, how often a
      * taken seat may move (see `seats.ts`).
@@ -2587,6 +2596,29 @@ export function publicAccessIssues(entries: readonly PublicAccess[], ctx: Public
         out.push({ path: at('maxOpen', 'upcoming'), message: `"${entry.table}.${max.upcoming}" is not a timestamptz` });
       }
     }
+    if (entry.measured !== undefined) {
+      const measured = entry.measured;
+      const number = column(measured.column);
+      if (number === undefined) out.push({ path: at('measured', 'column'), message: `"${entry.table}" has no column "${measured.column}"` });
+      else if (!['int', 'bigint'].includes(number.type)) out.push({ path: at('measured', 'column'), message: `"${entry.table}.${measured.column}" is not a whole number of seconds` });
+      else if (!writable.has(measured.column)) out.push({ path: at('measured', 'column'), message: `"${measured.column}" is not one of the entry's writable columns: nothing here writes the number it measures` });
+      const moment = column(measured.at);
+      if (moment === undefined) out.push({ path: at('measured', 'at'), message: `"${entry.table}" has no column "${measured.at}"` });
+      else if (moment.type !== 'timestamptz' || moment.nullable !== true) out.push({ path: at('measured', 'at'), message: `"${entry.table}.${measured.at}" is a moment that may be empty (a timestamptz), Adminium's to fill` });
+      // Every other door to the same rows would write around the measure: a whole row sent, many rows at once, a removal.
+      const others = entry.methods.filter((method) => !['GET', 'POST', 'PATCH'].includes(method));
+      if (others.length > 0) out.push({ path: at('measured'), message: `a measured number is written by a create or a change one row at a time: the entry takes GET, POST and PATCH only, not ${others.join(', ')}` });
+    }
+    // The moment a measure counts from is Adminium's on every entry; the number it measures is written through measured entries alone.
+    entries.forEach((other) => {
+      const measured = other.measured;
+      if (measured === undefined || other.table !== entry.table) return;
+      const sends = [...(entry.writable ?? []), ...Object.keys(entry.defaults ?? {}), ...Object.keys(entry.writableValues ?? {})];
+      if (sends.includes(measured.at)) out.push({ path: at('writable'), message: `"${entry.table}.${measured.at}" is the moment Adminium measures "${measured.column}" from: no browser writes it` });
+      if (sends.includes(measured.column) && (entry.measured === undefined || entry.measured.column !== measured.column || entry.measured.at !== measured.at)) {
+        out.push({ path: at('writable'), message: `"${entry.table}.${measured.column}" is measured by the server on another entry: write it here only with the same "measured"` });
+      }
+    });
     if (entry.holds !== undefined) {
       const holds = entry.holds;
       const missing = (table: string, column: string, path: readonly (string | number)[]) => {

@@ -31,6 +31,7 @@ import type { CodeUnlock } from '../crud/code-lookup.js';
 import { FILTER_OPS, type RecordFilter } from '../crud/filters.js';
 import { PUBLIC_GENERATORS, readGenerator } from './generate.js';
 import { guardiansWireSchema, guardianWireSchema, type GuardianReach, type GuardiansSpec } from './guardians.js';
+import { measuredWireSchema, type Measured } from './measured.js';
 import { holdsWireSchema, type HoldsSpec } from './holds.js';
 import { seatsWireSchema, type SeatsSpec } from './seats.js';
 import { enrolWireSchema, type EnrolSpec } from './enrol.js';
@@ -473,6 +474,8 @@ const resourceSchema = z
     guardians: guardiansWireSchema.optional(),
     /** On a person's own rows: a linked guardian reads them, or writes for the student (`guardians.ts`). */
     guardian: guardianWireSchema.optional(),
+    /** A number the server measures between saves, not the browser (`measured.ts`). */
+    measured: measuredWireSchema.optional(),
     /** Seats a buyer hands out by address, through their purchase (`seats.ts`). */
     seats: seatsWireSchema.optional(),
     /** A person enrols free or by a credit through Adminium's door (`enrol.ts`). */
@@ -795,6 +798,8 @@ export interface CompiledResource {
   guardians?: GuardiansSpec | undefined;
   /** A linked guardian's reach on these rows (`guardians.ts`); absent: none. */
   guardian?: GuardianReach | undefined;
+  /** A number the server measures between saves (`measured.ts`); absent: the browser's number is written as sent. */
+  measured?: Measured | undefined;
   /** Seats a buyer hands out (`seats.ts`); absent: none. */
   seats?: SeatsSpec | undefined;
   /** The enrol door (`enrol.ts`); absent: none. */
@@ -1672,6 +1677,7 @@ export function compileScope(
       ...(r.holds === undefined ? {} : { holds: structuredClone(r.holds) }),
       ...(r.guardians === undefined ? {} : { guardians: structuredClone(r.guardians) }),
       ...(r.guardian === undefined ? {} : { guardian: structuredClone(r.guardian) }),
+      ...(r.measured === undefined ? {} : { measured: { ...r.measured } }),
       ...(r.seats === undefined ? {} : { seats: structuredClone(r.seats) }),
       ...(r.enrol === undefined ? {} : { enrol: structuredClone(r.enrol) }),
       ...(r.sessionCode === undefined ? {} : { sessionCode: structuredClone(r.sessionCode) }),
