@@ -231,6 +231,44 @@ function linkedBy(view: SnapshotView, table: ResolvedTable, column: string, by: 
   return { table: target, column: by, key: relation.to.columns[0]! };
 }
 
+/**
+ * A cell naming its row by another column of the linked table is a look in
+ * that table: found or not says whether a row there holds the value. So it is
+ * for somebody who reads the table, sees the column plainly and reads every
+ * row of it; for anyone else a file would ask, a line at a time, whether an
+ * address is a customer's, or what a masked column holds.
+ */
+export async function assertLinkByReadable(input: {
+  view: SnapshotView;
+  /** The table as the requester reads it: a column their role does not read is unknown in it. */
+  readView: SnapshotView;
+  connectionId: string;
+  tableId: string;
+  mapping: readonly { to: string | null; by?: string | undefined }[];
+  reads: (tableId: string) => boolean | Promise<boolean>;
+  unmasked: (tableId: string) => boolean | Promise<boolean>;
+  /** Whether the requester reads only some rows of a table. */
+  someRows: (tableId: string) => boolean | Promise<boolean>;
+}): Promise<void> {
+  const { view, readView, connectionId, tableId } = input;
+  for (const entry of input.mapping) {
+    if (entry.to === null || entry.by === undefined) continue;
+    const relation = view.model.relations.find((one) => one.through === null && one.from.tableId === tableId && one.from.columns.length === 1 && one.from.columns[0] === entry.to);
+    // No link at all: the mapping is refused as it is read (`linkedBy`).
+    if (relation === undefined) continue;
+    const target = relation.to.tableId;
+    const permission = `table:${connectionId}:${target}:read`;
+    if (!(await input.reads(target))) throw new ForbiddenError(`${entry.to} names its row by ${entry.by}, a look in a table you do not read.`, 'TABLE_FORBIDDEN', { permission });
+    const whole = readView.linkTable(target);
+    if (whole === null) throw new ForbiddenError(`${entry.to} names its row by ${entry.by}, a look in a table you do not read.`, 'TABLE_FORBIDDEN', { permission });
+    // Unknown, secret, hidden from the role, or masked for it: refused as a read of that column is.
+    readView.readableColumn(whole, entry.by, await input.unmasked(target));
+    if (await input.someRows(target)) {
+      throw new ForbiddenError(`${entry.to} names its row by ${entry.by}, a look across every row of a table you read only some of.`, 'TABLE_FORBIDDEN', { permission, reason: 'SOME_ROWS' });
+    }
+  }
+}
+
 /** A cell naming its linked row by another column of that table, until the lines are judged. */
 export class NamedRow {
   constructor(
@@ -412,6 +450,17 @@ export async function openImportJudge(deps: ImportJudgeDeps, row: DataImport, ac
     const canReadPii = unmaskAllows(permissions, row.connectionId, table.id);
     assertImportReadable(readView, table.id, row.mapping.columns, matchColumn, updateLimitOf(permissions, row.connectionId, table.id)?.writable ?? null, canReadPii);
     assertImportCreatable(createLimitOf(permissions, row.connectionId, table.id), table.id, row.mapping.columns);
+    const rows = reach;
+    await assertLinkByReadable({
+      view,
+      readView,
+      connectionId: row.connectionId,
+      tableId: table.id,
+      mapping: row.mapping.columns,
+      reads: (tableId) => permissionSetAllows(permissions, `table:${row.connectionId}:${tableId}:read`),
+      unmasked: (tableId) => unmaskAllows(permissions, row.connectionId, tableId),
+      someRows: (tableId) => rowTestOf(rows, tableId, 'read') !== null,
+    });
   } else {
     // Nobody asked for it: it changes no row of a table that says whose its rows are, as a file nobody asked for holds none.
     reach = await rowLimitContextForUser(deps.meta, null, row.connectionId, view.model);

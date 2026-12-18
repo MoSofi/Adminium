@@ -48,7 +48,7 @@ import { privilegeRefusal, writeRefused } from '../../connections/privileges.js'
 import { SnapshotView, type ResolvedTable } from '../../crud/identifiers.js';
 import { coerceCell } from '../../data-io/coerce.js';
 import { createCsvParser, parseCsv, serializeCsvRow, sniffDelimiter } from '../../data-io/csv.js';
-import { assertMatchReadable, assertUpsertUpdates, defaultedColumns, linkLines, openImportJudge, type EarlierLines, type ImportLine, type LineVerdict } from '../../data-io/import-judge.js';
+import { assertLinkByReadable, assertMatchReadable, assertUpsertUpdates, defaultedColumns, linkLines, openImportJudge, type EarlierLines, type ImportLine, type LineVerdict } from '../../data-io/import-judge.js';
 import { canReadPii } from '../../crud/mask.js';
 import type { RecordWriteService } from '../../crud/write-service.js';
 import { loadSnapshotView } from '../../data-io/snapshot-view.js';
@@ -412,6 +412,17 @@ export function importsRoutes(deps: ImportsRoutesDeps): FastifyPluginAsyncZod {
         );
         // An import makes new rows: held to what the role's create may give one.
         assertImportCreatable(createLimitOf(permissions, connectionId, table.id), table.id, mapping.columns);
+        // A cell naming its row by another column looks in the linked table: for somebody who reads it whole.
+        await assertLinkByReadable({
+          view,
+          readView: readViewOf(view, permissions),
+          connectionId,
+          tableId: table.id,
+          mapping: mapping.columns,
+          reads: (tableId) => request.can(`table:${connectionId}:${tableId}:read`),
+          unmasked: (tableId) => canReadPii(request, connectionId, tableId),
+          someRows: async (tableId) => !(await requestReadsWhole(meta, request, connectionId, tableId)),
+        });
         // `upsert` and `skip` both match each line to a row: they differ in what a matched line does.
         if (mode !== 'insert') {
           const match = options.matchColumn ?? null;

@@ -265,6 +265,10 @@ A producer of a create or a change may write one message to each person the link
 
   - A cell that names no row refuses its line, with what it named.
   - A `by` column two rows could share refuses the import.
+  - Naming a row by another column is a look in the linked table, so it is for an importer who
+    reads that table, reads the column unmasked, and reaches every row of it. Anyone else is
+    refused the import (`403`): a line's "no such row" would tell them whether an address is a
+    customer's.
   - An enrolment brought in this way is still held to the enrol right
     (`holds:@:enrol`).
 
