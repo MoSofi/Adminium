@@ -144,7 +144,10 @@ through the buyer's purchase:
 
   Otherwise it is refused `409 PUBLIC_SEATS_REFUSED` with `params.reason` `closed`, `full`,
   `invites` or `taken`. Adminium stamps `invited`. Two invites that race past the count are taken
-  back after they are made.
+  back after they are made. An invite into a purchase that is not the buyer's is refused
+  `400 PUBLIC_WRITE_REFUSED` first, so nothing is told of another company's seats.
+- **The entry takes `GET` and `POST` alone.** The install refuses any other method: a change
+  would move a holder into a full or closed purchase.
 - **The buyer sees each holder's status only**: the address and the three moments. The install
   refuses any other column in `select`.
 - **The holder takes the seat** with `POST /api/v1/public/seats/<ref>/<id>/take`, signed in with

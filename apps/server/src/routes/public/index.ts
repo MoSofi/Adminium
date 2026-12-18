@@ -4116,6 +4116,14 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
           const purchase = seatPlace === null ? undefined : values[seatPlace.via.local];
           const email = seatPlace === null ? undefined : values[seatPlace.spec.email];
           if (seatPlace === null || purchase === undefined || purchase === null || typeof email !== 'string' || !plausibleAddress(email)) return fail(reply, 400, 'PUBLIC_WRITE_REFUSED', 'That write was refused.');
+          /*
+           * The purchase is the buyer's before anything is said of it: why a
+           * seat is refused (taken, full, closed) describes the purchase, and
+           * told to anyone it says who holds a seat in another company's. The
+           * write checks the reference again, inside its own transaction.
+           */
+          const theirs = await referencesAllowed({ db: found.db as never, dialect: found.dialect, view: found.view, scope: ok.key.scope, session: ok.session, resource: found.resource, table: found.table, values, supplied: new Set(Object.keys(request.body.values)) });
+          if (!theirs) return fail(reply, 400, 'PUBLIC_WRITE_REFUSED', 'That write was refused.');
           const refusal = await inviteRefusal({ db: found.db as never, view: found.view, dialect: found.dialect }, seatPlace, purchase, email, Date.now());
           if (refusal !== null) return fail(reply, 409, 'PUBLIC_SEATS_REFUSED', SEAT_REFUSALS[refusal], { reason: refusal });
           // Adminium's own moment: when the invite went.
