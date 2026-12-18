@@ -611,6 +611,7 @@ const SAME_SHAPE: Readonly<Record<string, keyof ColumnRules>> = {
   'column.format': 'format',
   'column.lookup': 'lookup',
   'column.band': 'band',
+  'column.linkBy': 'linkBy',
   'column.rollup': 'rollup',
   'column.perNight': 'perNight',
   'column.codeLast4': 'codeLast4',

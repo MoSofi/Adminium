@@ -4,6 +4,9 @@
 
 | Field | Required | Rule |
 |---|---|---|
+| `sessionCode` | no | `{ "table", "link", "column", "opened", "minutes" }`: a create taken only with the open code of the session its `link` names, sent in `x-adminium-code`. See [People of a school](https://docs.adminium.dev/guides/apps/school-people/#a-session-code). Needs Adminium 0.4.0-rc.17. |
+| `calendar` | no | On the entry a person signs in through: `{ "table", "through", "title", "starts", "ends", "location"?, "name"? }`, the person's own calendar feed. See [People of a school](https://docs.adminium.dev/guides/apps/school-people/#a-persons-own-calendar). Needs Adminium 0.4.0-rc.17. |
+| `rank` | no | `{ "orderBy", "where"? }`: a create also answers where the new row stands, as the number of rows ordered by `orderBy` at or before it. `where` is `{ "column", "eq" }`. Needs `POST`. |
 | `humanCheck` | no | `true`: the browser solves a small proof of work before a create or a claim is taken. Only on an entry that creates or claims. |
 | `anonymous` | no | Limits on a create nobody signed in for. See [Limits on a stranger's create](https://docs.adminium.dev/reference/manifest/#limits-on-a-strangers-create). |
 | `requireSetting` | no | Up to 4 `{ "table", "column", "when"?, "in"? }`, each a bool of the settings table, or with `in` (1–8 values) an `enum` of it. While a bool is false, or the choice holds none of `in`, every write through the entry is refused. |
@@ -53,15 +56,3 @@ choice it belongs to:
   "writableWhen": { "status": ["sent"] },
   "requiresWhen": { "accepted_name": { "status": ["accepted"] } } }
 ```
-
-- A write that sets `status` to `accepted` must fill `accepted_name`; without it the write is
-  refused `400` `PUBLIC_WRITE_REFUSED` with `{ column }`, as for `requires`.
-- A write that does not set `status` to `accepted` may not write `accepted_name` at all: a name
-  sent with a decline, or on its own, refuses the whole write. A declined quote never holds a name
-  a stranger typed. An empty value sent along is left out, and empties nothing.
-- Both columns are `writable`, the other column lists its values in `writableValues`, and each
-  value named is one of them. A column is in `requires` or in `requiresWhen`, not both.
-
-Hold the typed column to plain text as well: a column's own
-[`plainText`](https://docs.adminium.dev/reference/manifest/#column-rules) rule, or the entry's `limits.plainText`, keeps a name to a name (no
-link, no markup, no digits) and to its length. Needs Adminium 0.3.28.

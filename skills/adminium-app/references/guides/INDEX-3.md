@@ -31,12 +31,13 @@
 | `references/guides/working-days--limits.md` | Limits | 456 |
 | `references/guides/course-gates--overview.md` | Courses held by enrolments, credits and classes | 782 |
 | `references/guides/course-gates--a-gate-held-by-rows.md` | A gate held by rows | 5502 |
-| `references/guides/course-gates--rows-held-through-another-via.md` | Rows held through another: `via` | 1230 |
+| `references/guides/course-gates--rows-held-through-another-via.md` | Rows held through another: `via` | 3422 |
 | `references/guides/course-gates--what-a-browser-may-never-write.md` | What a browser may never write | 844 |
 | `references/guides/course-gates--enrolling-the-source-door.md` | Enrolling: the source door | 1020 |
-| `references/guides/course-gates--completion-worked-out-on-the-server.md` | Completion, worked out on the server | 2320 |
+| `references/guides/course-gates--enrolling-from-the-page-the-enrol-door.md` | Enrolling from the page: the enrol door | 3354 |
+| `references/guides/course-gates--completion-worked-out-on-the-server.md` | Completion, worked out on the server | 3361 |
 | `references/guides/course-gates--more-public-entries.md` | More public entries | 382 |
-| `references/guides/course-gates--which-adminium-each-word-needs.md` | Which Adminium each word needs | 719 |
+| `references/guides/course-gates--which-adminium-each-word-needs.md` | Which Adminium each word needs | 996 |
 | `references/guides/quizzes--overview.md` | Quizzes, their goes and their grading | 632 |
 | `references/guides/quizzes--where-a-quiz-lives.md` | Where a quiz lives | 1313 |
 | `references/guides/quizzes--the-app-the-attempts-table.md` | The app: the attempts table | 3857 |

@@ -26,7 +26,7 @@
  */
 import type { Remember } from '@adminium/manifest';
 import type { RememberDefinition } from '../public-api/remember.js';
-import { CHAT_KEY, chatKeyReserved, doorKeysOf, SITE_KEY, siteKeyReserved, unservedKeysOf, hasPhoneSide, LOCAL_PUBLISHER_ID, openChild, ownLinksOfPerson, SHOPPER_PAGE_MOST, shopperFilterColumn, shopperFilterOps, shopperLists, type Manifest, type ShopperFilter, type ShopperOp } from '@adminium/manifest';
+import { CHAT_KEY, chatKeyReserved, doorKeysOf, SITE_KEY, siteKeyReserved, unservedKeysOf, hasPhoneSide, LOCAL_PUBLISHER_ID, openChild, ownLinksOfPerson, parentEntryIndex, viaEntryIndex, SHOPPER_PAGE_MOST, shopperFilterColumn, shopperFilterOps, shopperLists, type Manifest, type ShopperFilter, type ShopperOp } from '@adminium/manifest';
 import {
   CUSTOMER_KEY_PURPOSE,
   connectionTenantConfig,
@@ -156,7 +156,7 @@ export interface PublicAccessPlan {
 export function nestedRefs(
   entry: PublicAccessEntry,
   idOf: (ref: string) => string | undefined,
-): { value: Pick<PublicAccessEntry, 'requireSetting' | 'confirm' | 'claimedBy' | 'visibleWith' | 'writableWhen' | 'unlockBy' | 'identity' | 'children' | 'holds' | 'guardians' | 'sessionCode'>; missing: string[] } {
+): { value: Pick<PublicAccessEntry, 'requireSetting' | 'confirm' | 'claimedBy' | 'visibleWith' | 'writableWhen' | 'unlockBy' | 'identity' | 'children' | 'holds' | 'guardians' | 'sessionCode' | 'enrol'>; missing: string[] } {
   return mapTableRefs(
     {
       ...(entry.requireSetting === undefined ? {} : { requireSetting: entry.requireSetting }),
@@ -175,6 +175,8 @@ export function nestedRefs(
       ...(entry.guardians === undefined ? {} : { guardians: entry.guardians }),
       // The sessions table a code is checked against.
       ...(entry.sessionCode === undefined ? {} : { sessionCode: entry.sessionCode }),
+      // The enrol door's member table, plans table, credits table and the plans' cover table.
+      ...(entry.enrol === undefined ? {} : { enrol: entry.enrol }),
     },
     idOf,
   );
@@ -226,6 +228,20 @@ function childDefinitions(children: Readonly<Record<string, ChildEntry>>, idOf: 
   return out;
 }
 
+/**
+ * A gate as the endpoint keeps it: a `via` that names its entry carries that entry's endpoint ref instead of the
+ * name (the name is the manifest's handle; the gate finds the entry by its ref). An unnamed one is kept as it was, so
+ * no endpoint made before changes.
+ */
+function holdsWire(holds: NonNullable<PublicAccessEntry['holds']>, viaRef: string | undefined): Record<string, unknown> {
+  const out = structuredClone(holds) as Record<string, unknown> & { via?: { column: string; table: string; entry?: string | undefined } };
+  if (out.via?.entry !== undefined) {
+    const { entry: _named, ...via } = out.via;
+    out.via = viaRef === undefined ? via : ({ ...via, ref: viaRef } as typeof via);
+  }
+  return out;
+}
+
 /** Whether an entry is a child of a list anyone reads (`openChild`), among the entries the manifest serves. */
 function isOpenChild(manifest: Manifest, entry: PublicAccessEntry): boolean {
   if (entry.visibleWith === undefined) return false;
@@ -251,6 +267,8 @@ function definitionOf(
   person?: { identityRef?: string | undefined; shareKey?: string | undefined },
   /** A shopper's filter through another entry's rows: that entry's endpoint ref. */
   viaRef?: string,
+  /** A row held through a named entry (`holds.via.entry`): that entry's endpoint ref, which the gate reads it by. */
+  holdsViaRef?: string,
 ): PublicEndpointDefinition {
   const declared = manifest.requiredSchema?.tables.find((table) => table.ref === entry.table);
   const key = primaryKey[0] ?? 'id';
@@ -395,11 +413,12 @@ function definitionOf(
     ...(entry.pay === true ? { pay: true } : {}),
     // Open only while the app takes payments online for this table (or only while it does not).
     ...(entry.requirePayments === undefined ? {} : { require_payments: entry.requirePayments }),
-    ...(nested.holds === undefined ? {} : { holds: structuredClone(nested.holds) }),
+    ...(nested.holds === undefined ? {} : { holds: holdsWire(nested.holds, holdsViaRef) }),
     // Guardians, on the identity: the link table by its real id; a guardian's reach on a person's own rows.
     ...(nested.guardians === undefined ? {} : { guardians: structuredClone(nested.guardians) }),
     ...(entry.guardian === undefined ? {} : { guardian: structuredClone(entry.guardian) }),
     ...(entry.seats === undefined ? {} : { seats: structuredClone(entry.seats) }),
+    ...(nested.enrol === undefined ? {} : { enrol: structuredClone(nested.enrol) }),
     ...(nested.sessionCode === undefined ? {} : { session_code: structuredClone(nested.sessionCode) }),
     ...(entry.sensitive === undefined ? {} : { sensitive: entry.sensitive }),
     ...(entry.onClaim === undefined ? {} : { on_claim: { clear: [...entry.onClaim.clear] } }),
@@ -658,7 +677,8 @@ export function planPublicEndpoints(
   const parentOf = (entry: PublicAccessEntry): { ref: string; localColumn: string; foreignColumn: string } | undefined => {
     const v = entry.visibleWith;
     if (v === undefined) return undefined;
-    const at = entries.findIndex((other) => other !== entry && other.table === v.table && (other.key ?? 'customer') === (entry.key ?? 'customer') && other.methods.includes('GET') && other.kind !== 'availability');
+    // The one it names, else the one entry of that table on the key that reads rows (`parentEntryIndex`).
+    const at = parentEntryIndex(entries as never, entries.indexOf(entry));
     if (at === -1) return undefined;
     const ref = refs[at] as string;
     return pointsAt(entry.table, v.via, v.table)
@@ -691,6 +711,12 @@ export function planPublicEndpoints(
     const at = entries.findIndex((other) => other !== entry && other.table === via.entry && (other.key ?? 'customer') === (entry.key ?? 'customer') && other.methods.includes('GET') && other.kind !== 'availability');
     return at === -1 ? undefined : refs[at];
   };
+  /** A row held through a named entry: that entry's endpoint ref. */
+  const holdsViaRefOf = (entry: PublicAccessEntry): string | undefined => {
+    if (entry.holds?.via?.entry === undefined) return undefined;
+    const at = viaEntryIndex(entries as never, entries.indexOf(entry));
+    return at === -1 ? undefined : refs[at];
+  };
   /** The entries that open a row by its own link (a token claim, whose code the manifest holds to 16 characters or more). */
   const longLinks = new Set(entries.flatMap((entry, index) => (entry.claim !== undefined && 'by' in entry.claim ? [refs[index] as string] : [])));
   /** The table the key's person is claimed on: what a child's denormalised copy points at. */
@@ -718,7 +744,7 @@ export function planPublicEndpoints(
     };
     if (pending) return planned;
     // What the app's own key may hold is known from the entry alone.
-    const safety = managedGrantIssues(ref, definitionOf(manifest, entry, ref, real, ['id'], undefined, identityRefOf(entry), parent, personOf(entry), viaRefOf(entry)), entry.methods, new Set(), {
+    const safety = managedGrantIssues(ref, definitionOf(manifest, entry, ref, real, ['id'], undefined, identityRefOf(entry), parent, personOf(entry), viaRefOf(entry), holdsViaRefOf(entry)), entry.methods, new Set(), {
       wider: (manifest.publisher as { id?: string } | undefined)?.id === LOCAL_PUBLISHER_ID,
     }).map(
       (issue) => issue.message,
@@ -770,7 +796,7 @@ export function planPublicEndpoints(
     const idOf = (short: string) => found(short) ?? short;
     // The live-model check every nested table gets: named, but not here, is an issue.
     const unfound = nestedRefs(entry, found).missing.map((short) => `"${entry.table}" names "${short}", which this app does not have here`);
-    const definition = definitionOf(manifest, entry, ref, table.id, table.primaryKey, idOf, identityRefOf(entry), parent, personOf(entry), viaRefOf(entry));
+    const definition = definitionOf(manifest, entry, ref, table.id, table.primaryKey, idOf, identityRefOf(entry), parent, personOf(entry), viaRefOf(entry), holdsViaRefOf(entry));
     const later = opts.columnsMadeLater?.get(entry.table);
     const issues = [
       ...endpointIssues(definition, { ref, view, grantedToAppBoundKey: true, longLinks })

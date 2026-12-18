@@ -31,6 +31,7 @@ import { z } from 'zod';
 import { customerFeedIssues, customerFeedSchema } from './customer-feed.js';
 import { guardianEntrySchema, guardianIssues, guardiansSchema } from './guardians.js';
 import { seatsIssues, seatsSchema } from './seats.js';
+import { enrolIssues, enrolSchema } from './enrol.js';
 import { sessionCodeIssues, sessionCodeSchema } from './session-code.js';
 import { publicConsentSchema, publicTextConsentsSchema } from './people.js';
 
@@ -285,6 +286,9 @@ export type HoldsCondition = z.infer<typeof holdsConditionSchema>;
 /** One link table on the way from a held row to the gated rows: its rows whose `from` holds a value carried, giving their `to`. */
 const holdsHopSchema = z.object({ table: refSchema, from: refSchema, to: refSchema, where: z.array(holdsConditionSchema).min(1).max(6).optional() }).strict();
 
+/** An entry's own name: a handle another entry names it by (a child's parent, a row held through it). */
+export const ENTRY_NAME_PATTERN = /^[a-z][a-z0-9_]{0,39}$/;
+
 /** What an entry open only to holders reads a person's holding from (see the entry's `holds`). */
 export const holdsSchema = z
   .object({
@@ -328,8 +332,11 @@ export const holdsSchema = z
       .min(1)
       .max(4)
       .optional(),
-    /** Held through the row `column` names, of `table`, as the entry of the same key that reads `table` with `holds` holds it. */
-    via: z.object({ column: refSchema, table: refSchema }).strict().optional(),
+    /**
+     * Held through the row `column` names, of `table`, as the entry of the same key that reads `table` with `holds`
+     * holds it (`entry` names it by its name). That entry may itself be held through one more: two steps at most.
+     */
+    via: z.object({ column: refSchema, table: refSchema, entry: z.string().regex(ENTRY_NAME_PATTERN).optional() }).strict().optional(),
     /** Updates, replaces and deletes are gated too: only a held row is changed, and never moved out from under its holding. */
     changes: z.literal(true).optional(),
   })
@@ -774,6 +781,12 @@ const newLinkSchema = z
 export const publicAccessSchema = z
   .object({
     table: refSchema,
+    /**
+     * The entry's own name, unique on its key: what a child's `visibleWith.entry` and a held row's `holds.via.entry`
+     * name when two entries of the key read the same table (a catalogue anyone reads, and the courses a person holds).
+     * A handle only: the endpoint keeps the address Adminium names it by.
+     */
+    name: z.string().regex(ENTRY_NAME_PATTERN, 'a name is a lower-case letter, then up to 39 lower-case letters, digits and _').optional(),
     kind: z.enum(['records', 'availability']).optional(),
     /**
      * `DELETE` only on an add-on's own link: its holder removes their own row while it is in a state the entry names.
@@ -894,7 +907,7 @@ export const publicAccessSchema = z
      * key) reads the row they belong to. `via` is this table's foreign key to
      * the parent, or the parent's foreign key to this table.
      */
-    visibleWith: z.object({ table: refSchema, via: refSchema }).strict().optional(),
+    visibleWith: z.object({ table: refSchema, via: refSchema, entry: z.string().regex(ENTRY_NAME_PATTERN).optional() }).strict().optional(),
     /** File columns a claimed person may download (the file the row names, never by its id). */
     files: z.array(refSchema).min(1).max(8).optional(),
     /**
@@ -1011,6 +1024,8 @@ export const publicAccessSchema = z
      * title, times and a place only (see `customer-feed.ts`).
      */
     calendar: customerFeedSchema.optional(),
+    /** A person enrols free or by a credit through Adminium's door, which writes the rows the gate reads (see `enrol.ts`). */
+    enrol: enrolSchema.optional(),
     /**
      * A student's own rows a linked guardian reads too (`true`), read-only, or
      * writes for the student through the methods named, their own key stamped
@@ -1248,6 +1263,10 @@ interface PublicAccessContext {
   index: TableIndex;
   /** The member tables of the app's memberships: what a `holds.membership` may name. Absent: not checked. */
   memberTables?: ReadonlySet<string> | undefined;
+  /** Each member table's plans table: what an enrol door's credit reads its plans from. Absent: not checked. */
+  memberPlans?: ReadonlyMap<string, string> | undefined;
+  /** A table's sets of columns unique together, a column marked unique as a set of one. Absent: none. */
+  uniqueSets?: ((table: string) => readonly (readonly string[])[]) | undefined;
   /** The app's own key: a forms entry's table is stored on each answer by it (`<app>:<table>`). Absent: not checked. */
   appKey?: string | undefined;
   /** Columns Adminium decides on a table: a browser may never write them. */
@@ -1925,6 +1944,7 @@ export function publicAccessIssues(entries: readonly PublicAccess[], ctx: Public
   out.push(...sessionCodeIssues(entries, index));
   out.push(...customerFeedIssues(entries, index, (table, column) => { const found = index.table(table); return found !== undefined && personalColumn(found as Parameters<typeof personalColumn>[0], column) !== null; }));
   out.push(...seatsIssues(entries, index, (entry) => entries.find((one) => (one.key ?? CUSTOMER_KEY) === (entry.key ?? CUSTOMER_KEY) && one.claim !== undefined && !('by' in one.claim))?.table));
+  out.push(...enrolIssues(entries, index, ctx.memberPlans, ctx.uniqueSets ?? (() => [])));
 
   const doorKeys = ctx.chatReserved === false ? [FORMS_KEY] : DOOR_KEYS;
   if (doorKeys.includes(CHAT_KEY) && ctx.publicKeys?.[CHAT_KEY] !== undefined) {
@@ -2008,6 +2028,15 @@ export function publicAccessIssues(entries: readonly PublicAccess[], ctx: Public
     } else {
       identities.set(key, { entry, index: i });
     }
+  });
+
+  // An entry's name is what another entry names it by: one per key, or "the parent" is unclear again.
+  const names = new Map<string, number>();
+  entries.forEach((entry, i) => {
+    if (entry.name === undefined) return;
+    const at = `${entry.key ?? CUSTOMER_KEY}:${entry.name}`;
+    if (names.has(at)) out.push({ path: ['publicAccess', i, 'name'], message: `entry ${String(names.get(at)!)} on the "${entry.key ?? CUSTOMER_KEY}" key is named "${entry.name}" already` });
+    else names.set(at, i);
   });
 
   /*
@@ -2289,10 +2318,13 @@ export function publicAccessIssues(entries: readonly PublicAccess[], ctx: Public
       const v = entry.visibleWith;
       if (entry.claimedBy !== undefined) out.push({ path: at('visibleWith'), message: 'an entry is claimed or visible with a parent, not both' });
       const parents = entries.filter((other) => other !== entry && other.table === v.table && (other.key ?? CUSTOMER_KEY) === key && readsRows(other));
-      if (parents.length === 0) {
+      if (v.entry !== undefined) {
+        // Named: the one entry of that name, which reads that table's rows on this key.
+        if (!parents.some((other) => other.name === v.entry)) out.push({ path: at('visibleWith', 'entry'), message: `no entry named "${v.entry}" reads "${v.table}" on the "${key}" key` });
+      } else if (parents.length === 0) {
         out.push({ path: at('visibleWith', 'table'), message: `no entry reads "${v.table}" on the "${key}" key` });
       } else if (parents.length > 1) {
-        out.push({ path: at('visibleWith', 'table'), message: `more than one entry reads "${v.table}" on the "${key}" key, so the parent is not clear` });
+        out.push({ path: at('visibleWith', 'table'), message: `more than one entry reads "${v.table}" on the "${key}" key, so the parent is not clear: name it (visibleWith.entry)` });
       }
       const down = column(v.via);
       const up = index.column(v.table, v.via);
@@ -2629,9 +2661,17 @@ export function publicAccessIssues(entries: readonly PublicAccess[], ctx: Public
         missing(entry.table, via.column, ['via', 'column']);
         const found = index.column(entry.table, via.column);
         if (found !== undefined && found.references !== via.table) out.push({ path: at('holds', 'via', 'column'), message: `"${entry.table}.${via.column}" does not link to "${via.table}"` });
-        const gated = entries.filter((other) => (other.key ?? CUSTOMER_KEY) === (entry.key ?? CUSTOMER_KEY) && other.table === via.table && other.methods.includes('GET') && other.holds !== undefined);
-        if (gated.length !== 1) out.push({ path: at('holds', 'via', 'table'), message: `a row is held through the one entry of the key that reads "${via.table}" with holds, and the key has ${String(gated.length)}` });
-        else if (gated[0]!.holds!.via !== undefined) out.push({ path: at('holds', 'via', 'table'), message: `"${via.table}" is itself held through another row: one step at most` });
+        const gated = entries.filter(
+          (other) => other !== entry && (other.key ?? CUSTOMER_KEY) === (entry.key ?? CUSTOMER_KEY) && other.table === via.table && other.methods.includes('GET') && other.holds !== undefined && (via.entry === undefined || other.name === via.entry),
+        );
+        if (via.entry !== undefined && gated.length === 0) out.push({ path: at('holds', 'via', 'entry'), message: `no entry named "${via.entry}" reads "${via.table}" with holds on this key` });
+        else if (gated.length !== 1) {
+          out.push({ path: at('holds', 'via', 'table'), message: `a row is held through the one entry of the key that reads "${via.table}" with holds, and the key has ${String(gated.length)}${gated.length > 1 ? ': name it (holds.via.entry)' : ''}` });
+        } else if (gated[0]!.holds!.via !== undefined) {
+          // Two steps at most (a report through its post through its course): the entry it is held through is held by rows of its own, or through one that is.
+          const up = viaEntryIndex(entries, entries.indexOf(gated[0]!));
+          if (up !== -1 && entries[up]!.holds?.via !== undefined) out.push({ path: at('holds', 'via', 'table'), message: `"${via.table}" is held through a row that is itself held through another: two steps at most` });
+        }
       }
       if (holds.changes === true) {
         if (!entry.methods.some((method) => method === 'PATCH' || method === 'PUT' || method === 'DELETE')) out.push({ path: at('holds', 'changes'), message: 'changes gates updates and deletes, and this entry makes none' });
@@ -3054,6 +3094,39 @@ function readsRows(entry: PublicAccess): boolean {
   return entry.methods.includes('GET') && entry.kind !== 'availability';
 }
 
+/** The fields the parent lookups read of an entry. */
+type ParentShape = Pick<PublicAccess, 'table' | 'key' | 'name' | 'methods' | 'kind' | 'visibleWith' | 'holds'>;
+
+/**
+ * The entry a child's `visibleWith` reads through: the one it names (`entry`), else the first entry of its table on
+ * its key that reads rows (the install check refuses a second one unnamed). -1 when there is none.
+ */
+export function parentEntryIndex(entries: readonly ParentShape[], index: number): number {
+  const entry = entries[index];
+  const v = entry?.visibleWith;
+  if (entry === undefined || v === undefined) return -1;
+  const key = entry.key ?? CUSTOMER_KEY;
+  return entries.findIndex(
+    (other, i) =>
+      i !== index && other.table === v.table && (other.key ?? CUSTOMER_KEY) === key && other.methods.includes('GET') && other.kind !== 'availability' && (v.entry === undefined || other.name === v.entry),
+  );
+}
+
+/**
+ * The gated read a row held `via` another is held through: the entry it names (`holds.via.entry`), else the one
+ * entry of that table on its key that reads with holds. -1 when there is none, or more than one unnamed.
+ */
+export function viaEntryIndex(entries: readonly ParentShape[], index: number): number {
+  const entry = entries[index];
+  const via = entry?.holds?.via;
+  if (entry === undefined || via === undefined) return -1;
+  const key = entry.key ?? CUSTOMER_KEY;
+  const found = entries.flatMap((other, i) =>
+    i !== index && other.table === via.table && (other.key ?? CUSTOMER_KEY) === key && other.methods.includes('GET') && other.holds !== undefined && (via.entry === undefined || other.name === via.entry) ? [i] : [],
+  );
+  return found.length === 1 ? found[0]! : -1;
+}
+
 /**
  * The identity entry an entry's person is claimed through: its own claim,
  * its key's identity for a claimed entry, or — for one visible with a parent —
@@ -3070,9 +3143,7 @@ function rootIdentity(
   if (entry.claim !== undefined) return entry;
   if (entry.claimedBy !== undefined) return identities.get(key)?.entry;
   if (entry.visibleWith === undefined || seen.has(index)) return undefined;
-  const parent = entries.findIndex(
-    (other, i) => i !== index && other.table === entry.visibleWith!.table && (other.key ?? CUSTOMER_KEY) === key && readsRows(other),
-  );
+  const parent = parentEntryIndex(entries, index);
   return parent === -1 ? undefined : rootIdentity(entries, parent, identities, new Set([...seen, index]));
 }
 
@@ -3085,8 +3156,7 @@ function rootIdentity(
 export function openChild(entries: readonly PublicAccess[], index: number, seen: ReadonlySet<number> = new Set()): boolean {
   const entry = entries[index]!;
   if (entry.visibleWith === undefined || seen.has(index)) return false;
-  const key = entry.key ?? CUSTOMER_KEY;
-  const parent = entries.findIndex((other, i) => i !== index && other.table === entry.visibleWith!.table && (other.key ?? CUSTOMER_KEY) === key && readsRows(other));
+  const parent = parentEntryIndex(entries, index);
   if (parent === -1) return false;
   const up = entries[parent]!;
   if (up.visibleWith !== undefined) return openChild(entries, parent, new Set([...seen, index]));
@@ -3098,10 +3168,7 @@ function hops(entries: readonly PublicAccess[], index: number, seen: ReadonlySet
   const entry = entries[index]!;
   if (entry.visibleWith === undefined) return 0;
   if (seen.has(index)) return Number.POSITIVE_INFINITY;
-  const key = entry.key ?? CUSTOMER_KEY;
-  const parent = entries.findIndex(
-    (other, i) => i !== index && other.table === entry.visibleWith!.table && (other.key ?? CUSTOMER_KEY) === key && readsRows(other),
-  );
+  const parent = parentEntryIndex(entries, index);
   return parent === -1 ? 1 : 1 + hops(entries, parent, new Set([...seen, index]));
 }
 

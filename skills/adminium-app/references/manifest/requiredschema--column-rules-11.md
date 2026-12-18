@@ -2,6 +2,18 @@
 
 # Manifest spec: requiredSchema — Column rules
 
+A `lookup` fills a foreign key from a code a person types: a discount code on an order, a presale
+code on a ticket. The browser never names the codes row itself; Adminium finds it.
+
+```json
+{ "ref": "promo_code", "type": "text", "maxLength": 32, "nullable": true },
+{ "ref": "promo_id", "type": "fk", "references": "promo_codes", "nullable": true,
+  "rules": { "lookup": { "from": "promo_code", "table": "promo_codes", "column": "code",
+                         "where": [{ "column": "active", "eq": true },
+                                   { "column": "valid_until", "notBefore": "today", "orEmpty": true }],
+                         "scope": [{ "column": "event_id", "equals": "event_id", "orEmpty": true }] } } }
+```
+
 | Field | Rule |
 |---|---|
 | `from` | The nullable `text` column of this row the code is typed into, up to 64 characters, with no rule of its own that decides it. |
@@ -81,20 +93,3 @@ formulas over what it copies are worked out again. One over a total of child row
 over one) is picked whenever the total settles: a guest's order created with its lines, a line
 added, changed or removed by staff, an import. A quote (`dryRun`) picks it the same way, so it
 gives the figures the save stores.
-
-**Nobody else writes the link.** A value any writer sends for it, staff included, is dropped and the
-band picks it; an import and an undo keep the link they bring, as history. A public entry may not
-list it as writable. A band is the column's one filler (no `copy`, `default`, `lookup` or other rule
-beside it), and its number may not read, through formulas, totals or copies, what is copied through
-its own link: the band would decide itself.
-
-#### Codes that renew
-
-A ticket's code is the door's proof. When the ticket goes to somebody else, the old code must
-stop working at once, and the new holder gets one the old holder never saw. `code.renew` says
-what makes a new code:
-
-```json
-{ "ref": "code", "type": "text", "nullable": true,
-  "rules": { "code": { "length": 8, "renew": { "on": { "column": "holder_customer_id", "changed": true } } } } }
-```

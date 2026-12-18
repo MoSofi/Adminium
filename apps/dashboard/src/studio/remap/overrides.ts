@@ -117,6 +117,8 @@ export type RemapOverride =
   | { op: 'column.lookup'; tableName: string; columnName: string; value: Record<string, unknown> }
   /** A link filled with the band a number of the row falls in. Kept whole through a save; not edited here. */
   | { op: 'column.band'; tableName: string; columnName: string; value: Record<string, unknown> }
+  /** A link filled with the one row whose columns match the row's own. Kept whole through a save; not edited here. */
+  | { op: 'column.linkBy'; tableName: string; columnName: string; value: Record<string, unknown> }
   /** A number with a prefix, written from a running number of the row. Kept whole through a save. */
   | { op: 'column.format'; tableName: string; columnName: string; value: Record<string, unknown> }
   /** A value worked out from the row's other columns. Kept whole through a save. */
@@ -221,6 +223,7 @@ export const COLUMN_OPS: ReadonlySet<string> = new Set([
   'column.bounds',
   'column.lookup',
   'column.band',
+  'column.linkBy',
   // Kept by an app's install; a Studio save carries it back with its column.
   'column.perNight',
   'column.yesNo',

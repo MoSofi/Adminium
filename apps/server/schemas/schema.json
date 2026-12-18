@@ -49,6 +49,7 @@
               "column.legalVersion",
               "column.lookup",
               "column.band",
+              "column.linkBy",
               "column.bounds",
               "column.scale",
               "column.venueLocal",

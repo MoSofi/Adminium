@@ -132,6 +132,16 @@ export interface ColumnBandRule {
   over?: 'refuse' | 'empty';
 }
 
+/**
+ * `column.linkBy`: a foreign key filled with the one row of `table` whose `on`
+ * columns hold what this row's `equals` columns hold (`crud/link-by.ts`).
+ */
+export interface ColumnLinkByRule {
+  /** The matched table's id in the snapshot. */
+  table: string;
+  on: { column: string; equals: string }[];
+}
+
 /** `column.rollup`: this column is the total of its child rows. */
 export interface ColumnRollupRule {
   /** The child table's id in the snapshot. */
@@ -788,6 +798,8 @@ export interface EffectiveColumn extends ColumnModel {
   lookup?: ColumnLookupRule;
   /** `column.band`: filled with the band a number of the row falls in. */
   band?: ColumnBandRule;
+  /** `column.linkBy`: filled with the one row whose columns match the row's own. */
+  linkBy?: ColumnLinkByRule;
   /**
    * A `column.lookup` among the codes of an add-on's table, as it is stored
    * (`table` is `{addOn, table}`): carried, and acted on only once the add-on
@@ -2153,6 +2165,11 @@ export function applyOverrides(
       case 'column.band': {
         const column = columnOf(table, row.columnName);
         if (column !== undefined) column.band = value as unknown as ColumnBandRule;
+        break;
+      }
+      case 'column.linkBy': {
+        const column = columnOf(table, row.columnName);
+        if (column !== undefined) column.linkBy = value as unknown as ColumnLinkByRule;
         break;
       }
       case 'llm.label': {

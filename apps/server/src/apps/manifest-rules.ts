@@ -113,6 +113,7 @@ export type RuleOp =
   | 'column.semanticType'
   | 'column.lookup'
   | 'column.band'
+  | 'column.linkBy'
   | 'column.announce'
   | 'column.tableRef'
   | 'column.addOnLink'
@@ -343,6 +344,8 @@ export function opsForRules(appKey: string, rules: ColumnRules): { op: RuleOp; v
   if (rules.lookup !== undefined) out.push({ op: 'column.lookup', value: { ...rules.lookup } });
   // The band table is named under `table` too; its scope pairs name columns, which keep their names.
   if (rules.band !== undefined) out.push({ op: 'column.band', value: { ...rules.band, ...(rules.band.scope === undefined ? {} : { scope: rules.band.scope.map((pair) => ({ ...pair })) }) } });
+  // The matched table is named under `table` too; the pairs name columns, which keep their names.
+  if (rules.linkBy !== undefined) out.push({ op: 'column.linkBy', value: { table: rules.linkBy.table, on: rules.linkBy.on.map((pair) => ({ ...pair })) } });
   // A link into an add-on's table keeps the add-on's key and the table's short name: found when the rule is read.
   if (rules.addOnLink !== undefined) out.push({ op: 'column.addOnLink', value: { ...rules.addOnLink } });
   if (rules.tableRef === true) out.push({ op: 'column.tableRef', value: { tableRef: true } });

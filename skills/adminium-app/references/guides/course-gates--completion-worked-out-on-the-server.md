@@ -7,7 +7,11 @@ both in formulas and stamps, so no browser can claim either:
 
 ```json
 { "ref": "progress", "columns": [
-  { "ref": "enrolment_id", "type": "fk", "references": "enrolments" },
+  { "ref": "course_id", "type": "fk", "references": "courses",
+    "rules": { "copy": { "via": "lesson_id", "from": "course_id", "mode": "always" } } },
+  { "ref": "enrolment_id", "type": "fk", "references": "enrolments", "nullable": true,
+    "rules": { "linkBy": { "table": "enrolments", "on": [{ "column": "person_id", "equals": "person_id" },
+                                                          { "column": "course_id", "equals": "course_id" }] } } },
   { "ref": "lesson_id", "type": "fk", "references": "lessons" },
   { "ref": "seconds", "type": "int", "nullable": true },
   { "ref": "minutes", "type": "int", "nullable": true, "rules": { "copy": { "via": "lesson_id", "from": "minutes" } } },
@@ -29,6 +33,14 @@ both in formulas and stamps, so no browser can claim either:
     "rules": { "stamp": { "set": "now", "on": { "column": "complete", "values": [1] } } } }
 ] }
 ```
+
+A learner's own save never names the enrolment: `linkBy` (0.4.0-rc.18) fills the link with the one
+enrolment whose `person_id` and `course_id` are the row's, on a create and whenever one of them
+moves. The `on` columns are a unique key of the matched table, so it is one row or none. Progress
+saved before its enrolment was written is linked by a job once the enrolment is made, and a moved
+enrolment lets go of the progress that no longer matches; each through the write service, so the
+total settles. A writer's own value for the link is dropped (an import and an undo keep theirs), no
+public entry may list it, and no `copy` may read through it.
 
 A stamp that watches a formula fires once the formulas are worked out, and one that watches a
 column a total moves fires when the total settles. `"announce": true` on `complete` tells the move

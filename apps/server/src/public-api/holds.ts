@@ -100,8 +100,8 @@ export interface HoldsSpec {
   } | undefined;
   rows?: readonly HoldsRowSource[] | undefined;
   requires?: readonly HoldsRequirement[] | undefined;
-  /** Held through the row `column` names, of `table`, as the key's gated read of `table` holds it. */
-  via?: { column: string; table: string } | undefined;
+  /** Held through the row `column` names, of `table`, as the key's gated read of `table` holds it (`ref`: the one it names). */
+  via?: { column: string; table: string; ref?: string | undefined } | undefined;
   /** Updates, replaces and deletes are gated too: only a held row is changed. */
   changes?: true | undefined;
 }
@@ -134,8 +134,8 @@ export interface HoldsInput {
   now: number;
   /** The venue's zone: "today" is its day. */
   timezone: string;
-  /** The gated read of a table on the same key (for `via`), or null when there is none. */
-  target?: ((table: string) => HoldsTarget | null) | undefined;
+  /** The gated read of a table on the same key (for `via`): the endpoint `ref` names, else the one of that table; null when there is none. */
+  target?: ((table: string, ref?: string) => HoldsTarget | null) | undefined;
 }
 
 /** The most values one list of what is held carries: past it, what did not fit stays shut. */
@@ -198,7 +198,7 @@ export const holdsWireSchema = z
       .min(1)
       .max(4)
       .optional(),
-    via: z.object({ column, table: ref }).strict().optional(),
+    via: z.object({ column, table: ref, ref: ref.optional() }).strict().optional(),
     changes: z.literal(true).optional(),
   })
   .strict();
@@ -219,7 +219,10 @@ const both = (filters: readonly (RecordFilter | null)[]): RecordFilter | null =>
   return kept.length === 0 ? null : kept.length === 1 ? kept[0]! : { and: kept };
 };
 
-export async function holdingOf(spec: HoldsSpec, input: HoldsInput): Promise<HoldsAnswer> {
+/** How many rows a row may be held through: a report, its post, the post's course. */
+export const VIA_STEPS_MOST = 2;
+
+export async function holdingOf(spec: HoldsSpec, input: HoldsInput, steps = 0): Promise<HoldsAnswer> {
   if (input.customerKey === null || input.appKey === null) return { kind: 'none' };
   const db = input.db as unknown as Db;
   const now = new Date(input.now);
@@ -280,11 +283,11 @@ export async function holdingOf(spec: HoldsSpec, input: HoldsInput): Promise<Hol
 
   // ── `via`: held through the row it names, as the key's gated read of that table holds it ──
   if (spec.via !== undefined) {
-    const target = input.target?.(spec.via.table) ?? null;
+    const target = input.target?.(spec.via.table, spec.via.ref) ?? null;
     const targetTable = tableOf(spec.via.table);
-    // Never a `via` through another `via`: one step, so the answer is always one gate's.
-    if (target === null || targetTable === null || target.holds.via !== undefined) return { kind: 'none' };
-    const answer = await holdingOf(target.holds, input);
+    // At most two steps, each narrowed to the rows of the step above it, so the answer is still one gate's.
+    if (target === null || targetTable === null || steps >= VIA_STEPS_MOST) return { kind: 'none' };
+    const answer = await holdingOf(target.holds, input, steps + 1);
     if (answer.kind === 'none') return answer;
     const key = targetTable.primaryKey[0];
     if (key === undefined || targetTable.primaryKey.length !== 1) return { kind: 'none' };

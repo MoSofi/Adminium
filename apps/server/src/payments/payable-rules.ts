@@ -100,6 +100,7 @@ function keyOrLink(column: EffectiveColumn): boolean {
     (column.references !== null && column.references !== undefined) ||
     column.lookup !== undefined ||
     column.band !== undefined ||
+    column.linkBy !== undefined ||
     column.addOnLink !== undefined ||
     column.addOnLookup !== undefined ||
     column.tableRef === true

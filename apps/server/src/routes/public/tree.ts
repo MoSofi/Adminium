@@ -9,6 +9,7 @@
 import { createHmac, hkdfSync } from 'node:crypto';
 
 import type { Dialect, LogicalType } from '@adminium/engine';
+import { isTextFormula } from '@adminium/manifest';
 
 import { requiredBy, tableRulesFor, type ColumnCheck } from '../../crud/column-rules.js';
 import type { ResolvedTable, SnapshotView } from '../../crud/identifiers.js';
@@ -201,7 +202,7 @@ function choiceOf(check: ColumnCheck | undefined, pinned: readonly (string | num
 
 /** A formula that puts text together, and so works out no figure. */
 function joinsText(expr: unknown): boolean {
-  return typeof expr === 'object' && expr !== null && 'join' in expr;
+  return isTextFormula(expr);
 }
 
 /**

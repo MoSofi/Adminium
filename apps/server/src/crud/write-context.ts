@@ -123,6 +123,8 @@ export interface WriteContext {
    * guardian and student proofs (`crud/guardian-links.ts`).
    */
   guardianDoor?: true | undefined;
+  /** Adminium's pick of a matched link (`link-fill/watch.ts`): the one writer whose value for such a link is kept. */
+  linkFill?: true | undefined;
   /** The desk door's act (`origin: 'desk'`). */
   desk?: DeskAct | undefined;
   /**

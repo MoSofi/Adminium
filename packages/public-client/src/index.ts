@@ -126,6 +126,8 @@ export const PUBLIC_ERROR_CODES = [
   'PUBLIC_NOT_GUARDIAN',
   /** A seat refused (409): `params.reason` is `closed`, `full`, `invites`, `taken` or `moved`. */
   'PUBLIC_SEATS_REFUSED',
+  /** An enrolment refused (409): `params.reason` is `way`, `person`, `membership`, `plan`, `credits` or `exists`. */
+  'PUBLIC_ENROL_REFUSED',
   /**
    * A kiosk's key used without its staff member signed in on this screen
    * (403). One code for every reason, so do not try to tell them apart.
@@ -1234,6 +1236,20 @@ export interface DeviceStore {
   set(token: string | null): void;
 }
 
+/** How a person enrols through an entry's enrol door: free, or by a credit (of a named membership, else the first with one left). */
+export interface EnrolInput {
+  way: 'free' | 'credit';
+  /** The member row's key of the membership to spend a credit of. */
+  membership?: string | undefined;
+}
+
+/** What the enrol door answers: the enrolment as the entry shows it, the way, and whether this ask made it. */
+export interface EnrolResult {
+  enrolment: Row;
+  way: 'free' | 'credit';
+  created: boolean;
+}
+
 /** A device its person is kept signed in on, as `devices()` lists them. */
 export interface KeptDevice {
   id: string;
@@ -1842,6 +1858,13 @@ export interface PublicClient {
   endDevice: (id: string) => Promise<void>;
   /** "Email me a new link", from an old one: to that link's own address, always the same answer. */
   resendLink: (token: string) => Promise<void>;
+  /**
+   * Enrol the signed-in person on a course (the target `id`), free or by a credit of their own current membership,
+   * through the entry `ref` that reads their enrolments (its `enrol` door). Adminium writes the credit and the
+   * enrolment; an enrolment already there is answered (`created: false`). Refused as `PUBLIC_ENROL_REFUSED` with a
+   * `reason`: `way`, `person`, `membership`, `plan`, `credits` or `exists`. Needs Adminium 0.4.0-rc.18.
+   */
+  enrol: (ref: string, id: string | number, input: EnrolInput) => Promise<EnrolResult>;
   /**
    * Open a row shared by link with the code from its fragment: `opened` holds
    * a session on it, `unknown` is a code that opens nothing, `closed` a link
@@ -2803,6 +2826,14 @@ export function createPublicClient(
 
     async endDevice(id) {
       await request(`/api/v1/public/session/devices/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    },
+
+    async enrol(ref, id, input) {
+      const out = await request<{ data: EnrolResult }>(`/api/v1/public/enrol/${encodeURIComponent(ref)}/${encodeURIComponent(String(id))}`, {
+        method: 'POST',
+        body: JSON.stringify({ way: input.way, ...(input.membership === undefined ? {} : { membership: input.membership }) }),
+      });
+      return out.data;
     },
 
     async resendLink(token) {

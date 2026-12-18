@@ -156,6 +156,12 @@ export function renamedInRule(op: string, value: unknown, from: string, to: stri
       };
       return JSON.stringify(next) === JSON.stringify(rule) ? value : next;
     }
+    case 'column.linkBy': {
+      // This side of each pair is this table's; the other side is the matched table's.
+      const on = rule['on'] as Record<string, unknown>[] | undefined;
+      if (on === undefined || !on.some((pair) => same(pair['equals']))) return value;
+      return { ...rule, on: on.map((pair) => (same(pair['equals']) ? { ...pair, equals: to } : pair)) };
+    }
     case 'column.perNight': {
       // Its dates and its rate's link are this table's; the rate and the adjustments are other tables'.
       const rate = rule['rate'] as Record<string, unknown> | undefined;

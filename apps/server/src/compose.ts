@@ -376,6 +376,7 @@ import { TIMED_MOVES_JITTER_MS, TIMED_MOVES_SCHEDULE_NAME, enqueueTimedMoves, re
 import { createPayableSources } from './payments/payables.js';
 import { consentTableSource, createConsentService } from './consent/index.js';
 import { createIssueWatch, registerIssueHandler } from './issues/watch.js';
+import { createLinkFillWatch, registerLinkFillHandler } from './link-fill/watch.js';
 import { createPeopleConsent, type PeopleConsent } from './people/consent-writes.js';
 import { createTickConfirm } from './people/confirm-tick.js';
 import { publishPublicWrite } from './public-api/publish.js';
@@ -3078,6 +3079,9 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   const issueDeps = { meta, sources: paymentSources, app, enqueue: (input: Parameters<typeof jobs.enqueue>[0]) => jobs.enqueue(input), warn: (fields: Record<string, unknown>, message: string) => app.log.warn(fields, message) };
   registerIssueHandler(jobs.registry, issueDeps);
   app.decorate('issueRows', createIssueWatch(issueDeps));
+  // A link matched by columns of its row (`column.linkBy`): filled again when the matched row is made later, by a job.
+  registerLinkFillHandler(jobs.registry, issueDeps);
+  app.decorate('linkFills', createLinkFillWatch(issueDeps));
   /*
    * CONNECTED ACCOUNTS: one person's outside account per row of an app (or per
    * install). The engine runs every sign-in and refresh; an add-on's code is

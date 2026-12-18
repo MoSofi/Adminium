@@ -146,6 +146,8 @@ import { storedPublicOrigin } from '../../email/door-reach.js';
 import { linkedStudent } from '../../public-api/guardians.js';
 import { sessionCodeAnswer } from '../../public-api/session-code.js';
 import { inviteRefusal, moveRefusal, openPurchase, overfull, type SeatPlace, type SeatRefusal } from '../../public-api/seats.js';
+import { conditionFilter, currentMemberships, ENROL_REFUSALS, holdsAll, periodOf, rowsOf } from '../../public-api/enrol.js';
+import { isUniqueViolation } from '../../crud/decided-columns.js';
 import { firstAccessOf, gatedColumns, holdingOf, holdingRow, type HoldsAnswer, type HoldsTarget } from '../../public-api/holds.js';
 import { addressesOf, hashToken, normaliseToken, stillOpen, tokenClaimOf, tokenSessionOpen, type TokenClaim, type TokenGrant } from '../../public-api/token-claim.js';
 import { addOnSettingsParams, addOnSettingsReply, publicAddOnSettings } from '../../public-api/add-on-settings.js';
@@ -2411,13 +2413,16 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
       const zone = ok.key.scope.timezone;
       const now = Date.now();
       /*
-       * `via`: the key's gated read of the table the row names (its filters as of now), the one entry of that
-       * table on the key that reads and holds. The install check keeps it to one.
+       * `via`: the key's gated read of the table the row names (its filters as of now): the entry it names by its
+       * ref, else the one entry of that table on the key that reads and holds. The install check keeps it to one.
        */
-      const target = (tableId: string): HoldsTarget | null => {
-        const found = [...ok.key.scope.byRef.values()].filter((one) => one.table === tableId && one.holds !== undefined && one.actions.has('read'));
+      const target = (tableId: string, ref?: string): HoldsTarget | null => {
+        const named = ref === undefined ? undefined : ok.key.scope.byRef.get(ref);
+        const found = ref === undefined ? [...ok.key.scope.byRef.values()].filter((one) => one.table === tableId && one.holds !== undefined && one.actions.has('read')) : named === undefined ? [] : [named];
         if (found.length !== 1) return null;
         const gated = found[0]!;
+        // A named entry reads that table with holds too, or it holds nothing.
+        if (gated.table !== tableId || gated.holds === undefined || !gated.actions.has('read')) return null;
         return { holds: gated.holds!, where: mandatoryAt(gated.where, view.table(tableId), zone, new Date(now)) };
       };
       holding = await holdingOf(resource.holds, { meta, db: db as never, view, dialect, connectionId: ok.key.connectionId, appKey: ok.key.managedBy, customerKey, rehearsing: rehearsal, now, timezone: zone, target });
@@ -7263,6 +7268,208 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         const moved = await seatWrite(request, ok, found, row, { [place.spec.person]: person.session.grant.value, [place.spec.accepted]: new Date().toISOString() }, 'taken');
         personal.add(request);
         return reply.send({ data: seatView(place, moved, found.dialect) });
+      },
+    );
+
+    /* ---------------------------------------------------------- enrol door */
+
+    /**
+     * ENROL (`publicAccess.enrol`, `public-api/enrol.ts`): a signed-in person
+     * enrols free, or by a credit of their own current membership, on the
+     * entry's own read of their enrolments. Adminium writes the credit and
+     * the enrolment with its own values; a browser names the course and the
+     * way, nothing else.
+     *
+     *   POST /public/enrol/:ref/:id   { way: "free" | "credit", membership? }
+     */
+    const enrolBody = z.object({ way: z.enum(['free', 'credit']), membership: z.string().min(1).max(64).optional() }).strict();
+    const enrolReply = z.object({ data: z.object({ enrolment: z.record(z.string(), z.unknown()), way: z.enum(['free', 'credit']), created: z.boolean() }) });
+    app.options('/public/enrol/:ref/:id', { schema: { hide: true } }, preflight);
+    app.post(
+      '/public/enrol/:ref/:id',
+      {
+        config: { rateLimitBucket: 'public', audit: audited('rbac') },
+        schema: { params: seatDoorParams, body: enrolBody, response: { 200: enrolReply, 201: enrolReply, 400: publicErrorReply, 401: publicErrorReply, 403: publicErrorReply, 404: publicErrorReply, 409: publicErrorReply, 429: publicErrorReply, 503: publicErrorReply } },
+      },
+      async (request, reply) => {
+        const ok = await gate(request, reply, 'public-write');
+        if (ok === null) return reply;
+        const person = await accountOf(request, reply, ok);
+        if (person === null) return reply;
+        // A guardian's session enrols nobody: a student enrols themself, or the school does.
+        if (person.session.guardian !== undefined || person.row === null || ok.key.managedBy === null) return fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such resource.');
+        const found = await resolveResource(request, reply, ok, request.params.ref, 'read');
+        if (found === null) return reply;
+        const spec = found.resource.enrol;
+        const personColumn = found.resource.claim?.column;
+        if (spec === undefined || personColumn === undefined) return fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such resource.');
+        const claim = { column: personColumn };
+        const way = request.body.way;
+        const wayRule = way === 'free' ? spec.free : spec.credit;
+        if (wayRule === undefined) return fail(reply, 409, 'PUBLIC_ENROL_REFUSED', ENROL_REFUSALS.way, { reason: 'way' });
+        const { view, db, dialect, table } = found;
+        const store = { db: db as never, view, dialect };
+        // What is enrolled into: the row the link column points at, through the snapshot's own relation.
+        const relation = view.model?.relations?.find((r) => r.through === null && r.from.tableId === table.id && r.from.columns.length === 1 && r.from.columns[0] === spec.target.column && r.to.columns.length === 1);
+        let targetTable: ResolvedTable;
+        let targetPk: Row;
+        try {
+          if (relation === undefined) throw new Error('no link');
+          targetTable = view.table(relation.to.tableId);
+          targetPk = parseRecordId(targetTable, request.params.id);
+        } catch {
+          return fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such resource.');
+        }
+        const targetKeyColumn = relation.to.columns[0] as string;
+        const keyFilters = Object.entries(targetPk).map(([column, value]): RecordFilter => ({ column, op: 'eq', value }));
+        // A course the door does not open at all (a draft) is not there; one it opens, but not this way, is refused.
+        const [target] = await rowsOf(store, targetTable, [...keyFilters, ...(spec.target.where ?? []).map(conditionFilter)], 1);
+        if (target === undefined) return fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such resource.');
+        if (!holdsAll(target, wayRule.where)) return fail(reply, 409, 'PUBLIC_ENROL_REFUSED', ENROL_REFUSALS.way, { reason: 'way' });
+        if (!holdsAll(person.row, spec.person)) return fail(reply, 409, 'PUBLIC_ENROL_REFUSED', ENROL_REFUSALS.person, { reason: 'person' });
+        const targetKey = target[targetKeyColumn];
+        const personKey = rowKeyOf(person.found.table, person.row);
+        // What the entry's claim reads its rows by, as every claimed create fills it: the session's own grant.
+        const personValue = person.session.grant.value;
+        const mine: RecordFilter[] = [
+          { column: claim.column, op: 'eq', value: personValue },
+          { column: spec.target.column, op: 'eq', value: targetKey },
+        ];
+        const now = Date.now();
+        const context = await publicWriteContext(request, ok);
+        const targetOf = (one: ResolvedTable) => ({ connectionId: ok.key.connectionId, view, table: one, db, dialect, timezone: ok.key.scope.timezone });
+        const shown = (row: Row) => {
+          const projected: Record<string, unknown> = {};
+          for (const column of found.resource.expose) projected[column] = row[column];
+          return wallTimesAsInstants(projected, table.columns, dialect);
+        };
+        const answer = (row: Row, created: boolean) => {
+          personal.add(request);
+          return reply.status(created ? 201 : 200).send({ data: { enrolment: shown(row), way, created } });
+        };
+        /** A row made as the door's own: announced as any public create (rules, outbox, live screens, the audit). */
+        const make = async (on: ResolvedTable, values: Row, verb: string): Promise<Row> => {
+          const made = await createPublicRow({
+            app,
+            writes,
+            challenges,
+            capKey: capSecret,
+            target: targetOf(on),
+            values,
+            context,
+            caps: null,
+            charge: null,
+            mapError: (error?: unknown) => {
+              throw error;
+            },
+            recorded: async (_row, createdRef) => {
+              await auditWrite(request, ok, `public.enrol.${verb}`, { ref: request.params.ref, table: on.id }, createdRef);
+            },
+          });
+          if (!made.ok) throw new Error('the enrol door wrote nothing');
+          return made.row;
+        };
+        /** The enrolment there now, or a new one with the way's values; an earlier one is answered as it is. */
+        const enrolment = async (wayValues: Readonly<Row> | undefined): Promise<{ row: Row; created: boolean }> => {
+          const [had] = await rowsOf(store, table, mine, 1);
+          if (had !== undefined) return { row: had, created: false };
+          const values: Row = { ...(spec.values ?? {}), ...(wayValues ?? {}), [claim.column]: personValue, [spec.target.column]: targetKey, ...(spec.at === undefined ? {} : { [spec.at]: new Date(now).toISOString() }) };
+          try {
+            return { row: await make(table, values, way), created: true };
+          } catch (error) {
+            // Two asks at once: the unique pair keeps one, and the other answers it.
+            const [raced] = await rowsOf(store, table, mine, 1);
+            if (raced !== undefined) return { row: raced, created: false };
+            throw error;
+          }
+        };
+
+        if (way === 'free') {
+          const [had] = await rowsOf(store, table, mine, 1);
+          // An enrolment the school ended is not reopened by the learner.
+          if (had !== undefined) return holdsAll(had, Object.entries(spec.values ?? {}).map(([column, value]) => ({ column, in: [value] }))) ? answer(had, false) : fail(reply, 409, 'PUBLIC_ENROL_REFUSED', ENROL_REFUSALS.exists, { reason: 'exists' });
+          const made = await enrolment(spec.free!.values);
+          return answer(made.row, made.created);
+        }
+
+        // ── by a credit ──
+        const credit = spec.credit!;
+        const rehearsing = (await rehearsingPerson(request, meta, { sameOrigin: isSameOriginRequest, csrfOk: (one) => csrfHeaderMatches(one, csrfKey) })) !== null;
+        const current = (await currentMemberships(meta, { connectionId: ok.key.connectionId, appKey: ok.key.managedBy, membersTable: credit.membership.table, customerKey: personKey, rehearsing, now })).filter(
+          (one) => request.body.membership === undefined || one.memberKey === request.body.membership,
+        );
+        if (current.length === 0) return fail(reply, 409, 'PUBLIC_ENROL_REFUSED', ENROL_REFUSALS.membership, { reason: 'membership' });
+        let unlocksTable: ResolvedTable;
+        let plansTable: ResolvedTable;
+        let coverTable: ResolvedTable | null;
+        try {
+          unlocksTable = view.table(credit.unlocks.table);
+          plansTable = view.table(credit.plan.table);
+          coverTable = credit.cover === undefined ? null : view.table(credit.cover.table);
+        } catch {
+          return fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such resource.');
+        }
+        const unlockWhere = (credit.unlocks.where ?? []).map(conditionFilter);
+        // A credit of a current membership opens the course already (any month's): nothing more is spent.
+        const opened = await rowsOf(store, unlocksTable, [{ column: credit.unlocks.by, op: 'eq', value: personValue }, { column: credit.unlocks.target, op: 'eq', value: targetKey }, ...unlockWhere], 50);
+        if (opened.some((one) => current.some((membership) => String(one[credit.unlocks.membership]) === membership.memberKey))) {
+          const made = await enrolment(credit.values);
+          return answer(made.row, made.created);
+        }
+        const period = periodOf(now, ok.key.scope.timezone);
+        const spentOf = (memberKey: string) => rowsOf(store, unlocksTable, [{ column: credit.unlocks.membership, op: 'eq', value: memberKey }, { column: credit.unlocks.period, op: 'eq', value: period }, ...unlockWhere], 1000);
+        let chosen: { memberKey: string; credits: number } | null = null;
+        let refusal: 'plan' | 'credits' = 'plan';
+        for (const membership of current) {
+          const plansKey = plansTable.primaryKey[0];
+          if (plansKey === undefined) continue;
+          const [plan] = await rowsOf(store, plansTable, [{ column: plansKey, op: 'eq', value: membership.planKey }, ...(credit.plan.where ?? []).map(conditionFilter)], 1);
+          const credits = Number(plan?.[credit.plan.credits]);
+          if (plan === undefined || !Number.isInteger(credits) || credits <= 0) continue;
+          if (coverTable !== null && credit.cover !== undefined) {
+            const covers = await rowsOf(store, coverTable, [{ column: credit.cover.plan, op: 'eq', value: membership.planKey }, { column: credit.cover.column, op: 'eq', value: targetKey }], 1);
+            if (covers.length === 0) continue;
+          }
+          refusal = 'credits';
+          if ((await spentOf(membership.memberKey)).length < credits) {
+            chosen = { memberKey: membership.memberKey, credits };
+            break;
+          }
+        }
+        if (chosen === null) return fail(reply, 409, 'PUBLIC_ENROL_REFUSED', ENROL_REFUSALS[refusal], { reason: refusal });
+        let unlock: Row;
+        try {
+          unlock = await make(unlocksTable, { [credit.unlocks.by]: personValue, [credit.unlocks.target]: targetKey, [credit.unlocks.membership]: chosen.memberKey, [credit.unlocks.period]: period }, 'credit');
+        } catch (error) {
+          // A credit for this course this month already (taken back since, or written by a request that raced this one).
+          if (isUniqueViolation(error)) return fail(reply, 409, 'PUBLIC_ENROL_REFUSED', ENROL_REFUSALS.credits, { reason: 'credits' });
+          throw error;
+        }
+        /*
+         * A second look, after the commit, where every race shows: the month's earliest `credits` rows keep their
+         * credit, and this one, past them, is taken back through the write service and refused.
+         */
+        const spent = await spentOf(chosen.memberKey);
+        const unlockKey = unlocksTable.primaryKey[0]!;
+        const place = spent.findIndex((one) => String(one[unlockKey]) === String(unlock[unlockKey]));
+        if (place === -1 || place >= chosen.credits) {
+          const pk = Object.fromEntries(unlocksTable.primaryKey.map((column) => [column, unlock[column]]));
+          await writes.delete({
+            target: targetOf(unlocksTable),
+            pk,
+            before: unlock,
+            skipIfNone: true,
+            context,
+            mapError: refuseWrite,
+            announce: async () => {
+              await auditWrite(request, ok, 'public.enrol.over', {}, { connectionId: ok.key.connectionId, table: unlocksTable.id, pk, label: pkLabel(unlocksTable, pk) });
+              invalidateWidgetData(app, ok.key.connectionId, unlocksTable.id);
+            },
+          });
+          return fail(reply, 409, 'PUBLIC_ENROL_REFUSED', ENROL_REFUSALS.credits, { reason: 'credits' });
+        }
+        const made = await enrolment(credit.values);
+        return answer(made.row, made.created);
       },
     );
 

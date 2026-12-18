@@ -995,6 +995,26 @@ INSERT, a counted one when it is claimed), so the formulas that read it are work
 the number taken, in the same statement, and kept as their column's `normalize` says
 (`BR-2291` → `BR2291`). Needs Adminium 0.3.44; before it, such a column stays empty.
 
+#### Shortened names
+
+`shortName` and `initials` make a `text` column from a person's name, worked out as any formula is:
+a learner shown to an open-teaching instructor or to classmates as "Ana S.", a certificate's check
+showing "A. S.".
+
+```json
+{ "ref": "short_name", "type": "text", "maxLength": 80, "nullable": true,
+  "rules": { "formula": { "shortName": "name" } } }
+```
+
+`shortName` keeps the first word and the first letter of the last ("Ana Maria Sousa" is "Ana S.";
+one word stays as it is); `initials` keeps each word's first letter ("A. M. S."). A letter is the
+first character as a person reads it, an accent kept with it, in upper case. Spaces count once;
+an empty name makes an empty column. Each reads one `text` column of the row and is the whole
+formula of its column, never a part of one. The shortened name is not personal data by itself: a
+role that may not read the name may read it, and a `copy` with `follow` puts it on the rows such a
+role reaches (a post's author), kept in step with the name and emptied when the name is erased.
+Needs Adminium 0.4.0-rc.18 (the word `formula.shortName`).
+
 #### Numbers without gaps
 
 A tax office expects an unbroken series of invoice numbers: none twice, none skipped. A
@@ -1256,6 +1276,33 @@ band picks it; an import and an undo keep the link they bring, as history. A pub
 list it as writable. A band is the column's one filler (no `copy`, `default`, `lookup` or other rule
 beside it), and its number may not read, through formulas, totals or copies, what is copied through
 its own link: the band would decide itself.
+
+#### Links matched by columns
+
+`linkBy` fills a foreign key with the one row of another table whose columns hold what this row's
+hold: a lesson's progress names the learner's enrolment on its course, by the person and the
+course, so the enrolment's total of lessons done counts only what was done on it. Nobody names the
+row; Adminium matches it.
+
+```json
+{ "ref": "enrolment_id", "type": "fk", "references": "enrolments", "nullable": true,
+  "rules": { "linkBy": { "table": "enrolments",
+                         "on": [{ "column": "person_id", "equals": "person_id" },
+                                { "column": "course_id", "equals": "course_id" }] } } }
+```
+
+| Field | Rule |
+|---|---|
+| `table` | The table the link points at. The column is a nullable foreign key to it. |
+| `on` | One to three pairs: `column` of `table`, `equals` a column of this row holding the same kind of value. The `column`s are exactly a unique key of `table` (its `unique` set, or one column marked `unique`), so one row matches or none. |
+
+The link is picked on a create and on an update that sends an `equals` column, after the copies (a
+course copied in from the lesson is read the same write). A row with an empty `equals` column
+matches none. When a row of `table` is made later, or its `on` columns move, Adminium picks again,
+by a job, for the rows that name none and match it and for the rows that named it: at most 500 a
+run, each written through the write service, so totals over the link settle and rules hear it. A
+writer's own value for the link is dropped (an import and an undo keep theirs), no public entry may
+list it, and no `copy` reads through it. Needs Adminium 0.4.0-rc.18 (the word `rules.linkBy`).
 
 #### Codes that renew
 
@@ -5333,7 +5380,9 @@ the update's check, which sends `"publicAccess": true` to `POST /api/v1/apps/{ke
 | `defaults` | no | Values the server writes whatever the browser sends. |
 | `claim` | no | How a person proves who they are: by a row's details, by a link emailed to them, or by a token. Makes the entry its key's identity. See [A person's own rows](#a-persons-own-rows). |
 | `claimedBy` | no | `{ "table", "column", "optional"? }`. The entry reaches only the rows of the person its key's identity claimed. |
-| `visibleWith` | no | `{ "table", "via" }`. The entry reaches a row only where the entry on `table` (on the same key) reaches the row it belongs to: an invoice's lines are exactly as visible as the invoice. See [Rows visible with their parent](#rows-visible-with-their-parent). |
+| `visibleWith` | no | `{ "table", "via", "entry"? }`. The entry reaches a row only where the entry on `table` (on the same key) reaches the row it belongs to: an invoice's lines are exactly as visible as the invoice. `entry` names the parent by its `name` when two entries read `table`. See [Rows visible with their parent](#rows-visible-with-their-parent). |
+| `name` | no | The entry's own name, a lower-case letter then up to 39 lower-case letters, digits and `_`, unique on its key: what a child's `visibleWith.entry` and a held row's `holds.via.entry` name when two entries of the key read one table (the catalogue anyone reads, and the courses a person holds). A handle only: the endpoint keeps the address Adminium gives it. Needs Adminium 0.4.0-rc.18. |
+| `enrol` | no | A person enrols themself free, or by a credit of their own membership, through Adminium's door on their own read of their enrolments: `{ "target", "person"?, "values"?, "at"?, "free"?, "credit"? }`. See [The enrol door](#the-enrol-door). Needs Adminium 0.4.0-rc.18. |
 | `level` | no | `lookup` (the default) or `verified`: the session the entry needs. Only with `claimedBy` or `visibleWith`. |
 | `files` | no | 1–8 `text` columns holding a file, which a signed-in person may download: the file the row names, never one by its id. Each is in `select`. Needs a `claim`, `claimedBy` or `visibleWith`. |
 | `uploads` | no | 1–8 `writable` file columns a guest may upload into, each with a `file.upload` rule ([Guests' uploads](#guests-uploads)). Also on each level of `children`. A column in both `uploads` and `files` may be written and read back. Needs Adminium 0.3.43. |
@@ -5633,6 +5682,7 @@ lines stay as hidden as the draft.
 |---|---|
 | `table` | The parent's table. Exactly one other entry on the same key reads it with `GET`: that entry is the parent. |
 | `via` | This table's foreign key to the parent, or the parent's foreign key to this table. |
+| `entry` | The parent's `name`, when more than one entry on the key reads `table` (a catalogue anyone reads beside the courses a person holds). Needs Adminium 0.4.0-rc.18. |
 
 A row is reached only where the parent entry reaches the row it belongs to, with the parent's
 filters and claim. An entry may be at most two steps from the entry its person claims (a
@@ -5999,6 +6049,29 @@ Studio finds under the person's proved address, within this app's install only (
 the rows that name them, what the consent log holds of them). It is never kept by a browser or a
 cache, and the audit keeps the counts, never the rows. Needs Adminium 0.4.0-rc.17 (the word
 `publicAccess.download`).
+
+### The enrol door
+
+`enrol` on a person's own read of their enrolments (`claimedBy`, level `verified`, `GET`) opens
+`POST /api/v1/public/enrol/<ref>/<target key>` with `{ "way": "free" }` or `{ "way": "credit",
+"membership"?: "<member row key>" }` (`enrol(ref, id, input)` in the public client). Adminium
+writes the rows a course's gate reads, with its own values; a browser names the course and the way
+and nothing else.
+
+| Field | Rule |
+|---|---|
+| `target` | `{ "column", "where"? }`: this table's link to what is enrolled into, and what that row must hold for any way (a draft course is not there: `404`). |
+| `person` | Conditions on the person's own row, each met, or nothing is written (`reason: "person"`). |
+| `values` | Values every enrolment the door writes holds (`{ "state": "active" }`). An enrolment already there that no longer holds them (ended by the school) is refused (`exists`). |
+| `at` | A moment or date column of the enrolment stamped now. |
+| `free` | `{ "where", "values"? }`: the target row's conditions for a free enrolment, and its values. |
+| `credit` | `{ "where", "membership": { "table" }, "plan": { "table", "credits", "where"? }, "unlocks": { "table", "by", "target", "membership", "period", "where"? }, "cover"?: { "table", "plan", "column" }, "values"? }`. A credit of a membership of the person's own, current and live (a test one while they rehearse), of the app's member table, whose plan holds `plan.where` and (with `cover`) names the target, with fewer of this month's `unlocks` (`period` `YYYY-MM` on the venue's clock, holding `unlocks.where`) than the plan's `credits`. The credit row is written, then the enrolment if there is none; a credit already opening the target spends nothing; of two racing for the last credit, the later is taken back. |
+
+Conditions are `{ "column", "in": [...] }` or `{ "column", "empty": true/false }`. The person and
+the target are `unique` together on the table. An enrolment already there is answered (`200`,
+`created: false`). A refusal is `409 PUBLIC_ENROL_REFUSED` with `params.reason` `way`, `person`,
+`membership`, `plan`, `credits` or `exists`. See [Course gates](/guides/apps/course-gates/#enrolling-from-the-page-the-enrol-door).
+Needs Adminium 0.4.0-rc.18 (the word `publicAccess.enrol`).
 
 ### Reads for a signed-in guest
 

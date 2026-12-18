@@ -33,6 +33,7 @@ import { PUBLIC_GENERATORS, readGenerator } from './generate.js';
 import { guardiansWireSchema, guardianWireSchema, type GuardianReach, type GuardiansSpec } from './guardians.js';
 import { holdsWireSchema, type HoldsSpec } from './holds.js';
 import { seatsWireSchema, type SeatsSpec } from './seats.js';
+import { enrolWireSchema, type EnrolSpec } from './enrol.js';
 import { sessionCodeWireSchema, type SessionCodeSpec } from './session-code.js';
 import {
   RELATIVE_FILTER_OPS,
@@ -474,6 +475,8 @@ const resourceSchema = z
     guardian: guardianWireSchema.optional(),
     /** Seats a buyer hands out by address, through their purchase (`seats.ts`). */
     seats: seatsWireSchema.optional(),
+    /** A person enrols free or by a credit through Adminium's door (`enrol.ts`). */
+    enrol: enrolWireSchema.optional(),
     /** A create taken only with its session's open code (`session-code.ts`). */
     sessionCode: sessionCodeWireSchema.optional(),
     /** Writes refused while a bool in the settings row is false, or (`in`) while a choice there holds none of those values. */
@@ -794,6 +797,8 @@ export interface CompiledResource {
   guardian?: GuardianReach | undefined;
   /** Seats a buyer hands out (`seats.ts`); absent: none. */
   seats?: SeatsSpec | undefined;
+  /** The enrol door (`enrol.ts`); absent: none. */
+  enrol?: EnrolSpec | undefined;
   /** A create taken only with its session's open code (`session-code.ts`); absent: none. */
   sessionCode?: SessionCodeSpec | undefined;
   /** The limits on a create nobody signed in for; null when there are none. */
@@ -1668,6 +1673,7 @@ export function compileScope(
       ...(r.guardians === undefined ? {} : { guardians: structuredClone(r.guardians) }),
       ...(r.guardian === undefined ? {} : { guardian: structuredClone(r.guardian) }),
       ...(r.seats === undefined ? {} : { seats: structuredClone(r.seats) }),
+      ...(r.enrol === undefined ? {} : { enrol: structuredClone(r.enrol) }),
       ...(r.sessionCode === undefined ? {} : { sessionCode: structuredClone(r.sessionCode) }),
       anonymous: r.anonymous === undefined ? null : { ...r.anonymous },
       limits: r.limits === undefined ? null : { ...r.limits },
