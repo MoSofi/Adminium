@@ -26,11 +26,16 @@ export const SCHOOL = 'school';
 const GRADES = { table: 'course_staff', column: 'grades', in: [true] };
 export const QUIZ_FLOOR_FIXTURE = '0.4.0-rc.16';
 
-/** The forms add-on, with quizzes: its answers keep a quiz's score where it has the columns (CR-FORMS-2). */
+/**
+ * The forms add-on, with quizzes: its answers keep a quiz's score where it has the columns (CR-FORMS-2), and a form
+ * says who made it, as Forms' own `created_by_id` does (LA34: a quiz no assignment links yet is its maker's).
+ */
 export function quizFormsAddOn(): Record<string, unknown> {
   const addOn = formsAddOn() as { requiredSchema: { tables: { ref: string; columns: unknown[] }[] } };
   const answers = addOn.requiredSchema.tables.find((table) => table.ref === 'answers')!;
   answers.columns.push({ ref: 'score', type: 'decimal', scale: 2, nullable: true }, { ref: 'score_of', type: 'decimal', scale: 2, nullable: true });
+  const forms = addOn.requiredSchema.tables.find((table) => table.ref === 'forms')!;
+  forms.columns.push({ ref: 'created_by_id', type: 'text', maxLength: 36, nullable: true, rules: { stamp: { set: 'user-id', on: 'create' } } });
   return addOn as unknown as Record<string, unknown>;
 }
 
