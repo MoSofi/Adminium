@@ -44,6 +44,13 @@ export interface DeskChatLine {
   kind: 'visitor' | 'staff' | 'automatic' | 'system';
   body: string;
   at: number;
+  /**
+   * A line the chat's side writes on the ticket itself: `signed-in` marks the
+   * moment a website proved the visitor signed in, so the visitor's lines
+   * above it read as written before sign-in. Copied, unlike every other
+   * system line.
+   */
+  mark?: 'signed-in' | undefined;
 }
 
 /** The chat a ticket is made from or added to, as the chat's side hands it in. */
@@ -148,7 +155,7 @@ export async function copyChatLines(rows: DeskDoorRows, ticketId: string, chat: 
   const address = addressOf(chat.address);
   let copied = 0;
   for (const line of lines) {
-    if (line.kind === 'system' || line.body === '') continue;
+    if ((line.kind === 'system' && line.mark === undefined) || line.body === '') continue;
     const key = chatLineKey(chat.addOn, chat.conversationId, line.id);
     if (kept.has(key) || kept.has(legacyLineKey(chat.conversationId, line.id))) continue;
     await rows.insert('chatLines', { ticket_id: ticketId, chat_message_id: key, side: chatLineSide(line.kind), body: line.body, address, at: rows.instant('chatLines', 'at', line.at) });

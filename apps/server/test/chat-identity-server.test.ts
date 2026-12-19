@@ -368,16 +368,51 @@ describe.each(LEGS)('signed-in visitors in a website chat — %s', (dialect, ava
     const again = await conversation(plain.id);
     expect(ms(again['verified_at'])).toBe(ms(row['verified_at']));
     expect(ms(again['verified_last_at'])).toBeGreaterThan(ms(row['verified_last_at']));
-    // Another account, the same account with another address, a refused token, nobody: mismatch, and nothing moves.
+    // Another account, the same account with another address, a refused token, nobody: mismatch, and the last proof is
+    // forgotten on the server (the first, the website, the account and the address stay, for the inbox to say so).
     for (const identity of [mint({ sub: 'acc_other', email: 'pia@lumen.example' }), mint({ sub: 'acc_pia', email: 'claim@lumen.example' }), mint({ sub: 'acc_pia', email: 'pia@lumen.example' }, { key: stranger.privateKey }), null]) {
       const answer = (await identify(plain.token, identity)).json() as Doc;
       expect(answer.state).toBe('mismatch');
       expect(answer.token).toBeUndefined();
+      expect(await conversation(plain.id)).toMatchObject({ email: 'pia@lumen.example', verified_account: 'acc_pia', verified_last_at: null });
+      expect(ms((await conversation(plain.id))['verified_at'])).toBe(ms(row['verified_at']));
+      // Forgotten: its window's token reads as lost, and no ticket is vouched for from it.
+      expect((await poll(plain.token)).statusCode).toBe(410);
+      // The same account proves it again.
+      expect(((await identify(plain.token, mint({ sub: 'acc_pia', email: 'pia@lumen.example' }))).json() as Doc).state).toBe('verified');
     }
-    expect(await conversation(plain.id)).toMatchObject({ email: 'pia@lumen.example', verified_account: 'acc_pia' });
     // A stranger's chat with nobody signed in stays a stranger's.
     const other = await start('Just looking');
     expect(((await identify(other.token, null)).json() as Doc).state).toBe('saved');
+  });
+
+  it.skipIf(!available)('a website’s sign-out reaches the server: no ticket is vouched for from the chat after it', async () => {
+    const chat = await start('Signed out later', { identity: mint({ sub: 'acc_out', email: 'out@lumen.example' }), site: SITE });
+    expect(((await identify(chat.token, null)).json() as Doc).state).toBe('mismatch');
+    const made = await act('avery', chat.id, 'ticket', { subject: 'Signed out', topicId: topic });
+    expect(made.statusCode, made.body).toBe(200);
+    expect(await ticket((made.json() as Doc).data.ticket.ticketId as string)).toMatchObject({ address_state: 'unverified', customer_id: null });
+  });
+
+  it.skipIf(!available)('lines typed before sign-in: the ticket is not vouched for, and its lines carry where the sign-in came', async () => {
+    const plain = await start('Typed before anyone signed in');
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(((await identify(plain.token, mint({ sub: 'acc_late', email: 'late@lumen.example' }))).json() as Doc).state).toBe('verified');
+    // A line after the sign-in (the boundary is the next whole second): written a second later.
+    await new Promise((resolve) => setTimeout(resolve, 1100));
+    expect((await door('POST', '/x/chat/api/live-chat/messages', { payload: { token: plain.token, body: 'And after signing in' } })).statusCode).toBe(200);
+    const made = await act('avery', plain.id, 'ticket', { subject: 'Late sign-in', topicId: topic });
+    expect(made.statusCode, made.body).toBe(200);
+    const ticketId = (made.json() as Doc).data.ticket.ticketId as string;
+    expect(await ticket(ticketId)).toMatchObject({ address_state: 'unverified', customer_id: null });
+    const lines = await rows(`SELECT * FROM ${table('helpdesk', 'ticket_chat_lines')} WHERE ticket_id = '${ticketId}' ORDER BY at, id`);
+    const said = lines.map((line) => [line['side'], line['body']]);
+    expect(said).toEqual([
+      ['visitor', 'Typed before anyone signed in'],
+      ['system', `Signed in at ${SITE} here: the visitor's lines above were written before sign-in.`],
+      ['visitor', 'And after signing in'],
+    ]);
+    expect(lines[1]!['chat_message_id']).toBe(`live-chat:${plain.id}:signed-in`);
   });
 
   it.skipIf(!available)('a chat already a ticket’s keeps the address its lines carry: a token for another address leaves it a stranger’s', async () => {

@@ -43,8 +43,13 @@ export const IDENTITY_MAX = 2048;
 export const IDENTITY_LIFETIME_S = 600;
 /** How far ahead of this server's clock a token's making may be (seconds). */
 export const IDENTITY_SKEW_S = 60;
-/** How long after its end a spent token's row is kept: no leeway is given on `exp`, so none. */
-export const IDENTITY_LEEWAY_S = 0;
+/**
+ * How long after its end a spent token's row is kept. No leeway is given on
+ * `exp` when a token is read; the five minutes are for the purge: a process
+ * whose clock runs fast must never drop a row another process, a little
+ * behind, would still need to refuse the token's replay.
+ */
+export const IDENTITY_LEEWAY_S = 300;
 /** How fresh the last proof must be for a ticket made from the chat to be vouched for. */
 export const VOUCH_WITHIN_MS = 15 * 60_000;
 
@@ -105,7 +110,8 @@ export function readChatIdentity(
   const iss = claims['iss'];
   const key = typeof iss === 'string' ? facts.keys.get(iss) : undefined;
   if (typeof iss !== 'string' || key === undefined) return refused('issuer');
-  // The website the frame is linked to must be the one that vouched: a token lifted from one website is not taken on another.
+  // The website the frame is linked to must be the one that vouched: a token lifted from one website is not taken on
+  // another. `site` is the caller's own word (a direct call names any website it likes): a check for honest frames, not a defence.
   if (facts.site !== iss) return refused('site');
   let good = false;
   try {

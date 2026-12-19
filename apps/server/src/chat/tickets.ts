@@ -75,6 +75,29 @@ export function provenNow(conversation: Pick<ChatConversation, 'verifiedSite' | 
   return at - conversation.verifiedLastAt < VOUCH_WITHIN_MS ? { site: conversation.verifiedSite } : null;
 }
 
+/** The line that marks where a website proved the visitor signed in: the visitor's lines above it came before. */
+export const SIGNED_IN_LINE_ID = 'signed-in';
+
+/**
+ * A conversation's lines with the sign-in mark among them, at the moment of
+ * the first proof, when any visitor line came before it; as they are
+ * otherwise. The mark is a line of its own on the ticket ("Signed in at
+ * <website> here: the visitor's lines above were written before sign-in"),
+ * so a person reading the ticket never takes those lines for the signed-in
+ * person's.
+ */
+export function withSignInMark(lines: readonly DeskChatLine[], conversation: Partial<Pick<ChatConversation, 'verifiedAt' | 'verifiedSite'>>): DeskChatLine[] {
+  const at = conversation.verifiedAt ?? null;
+  const site = conversation.verifiedSite ?? null;
+  if (at === null || site === null || !beforeSignIn(lines, at)) return [...lines];
+  const mark: DeskChatLine = { id: SIGNED_IN_LINE_ID, kind: 'system', mark: 'signed-in', body: `Signed in at ${site} here: the visitor's lines above were written before sign-in.`, at };
+  const after = lines.findIndex((line) => line.at >= at);
+  return after < 0 ? [...lines, mark] : [...lines.slice(0, after), mark, ...lines.slice(after)];
+}
+
+/** Whether any visitor line was written before the first proof. */
+const beforeSignIn = (lines: readonly Pick<DeskChatLine, 'kind' | 'at'>[], at: number): boolean => lines.some((line) => line.kind === 'visitor' && line.at < at);
+
 /** A chat's line as a desk keeps it. */
 /** The chat a line is copied from, as the desk keys it. */
 const chatOf = (chat: LiveChat, conversation: Pick<ChatConversation, 'id' | 'email'>): DeskChatOf => ({ addOn: chat.addOn, conversationId: conversation.id, address: conversation.email });
@@ -145,7 +168,7 @@ export function createChatTickets(deps: ChatTicketsDeps) {
       addOn: chat.addOn,
       conversationId: conversation.id,
       address: conversation.email,
-      lines: await linesOf(chat, conversation.id),
+      lines: withSignInMark(await linesOf(chat, conversation.id), conversation),
       linked: null,
       link: async (place, ticketId) => {
         const became = { table: refOf(tableId), key: ticketId };
@@ -170,10 +193,10 @@ export function createChatTickets(deps: ChatTicketsDeps) {
   }
 
   /** Copies what a linked ticket does not keep yet; 0 when the chat is linked to no ticket. */
-  async function catchUp(chat: LiveChat, conversation: Pick<ChatConversation, 'id' | 'email' | 'becameTable' | 'becameKey'>): Promise<number> {
+  async function catchUp(chat: LiveChat, conversation: Pick<ChatConversation, 'id' | 'email' | 'becameTable' | 'becameKey'> & Partial<Pick<ChatConversation, 'verifiedAt' | 'verifiedSite'>>): Promise<number> {
     const linked = await linkedDesk(chat, conversation);
     if (linked === null) return 0;
-    return deps.desk.keep(linked.target, linked.ticketId, chatOf(chat, conversation), await linesOf(chat, conversation.id));
+    return deps.desk.keep(linked.target, linked.ticketId, chatOf(chat, conversation), withSignInMark(await linesOf(chat, conversation.id), conversation));
   }
 
   return {
@@ -202,7 +225,9 @@ export function createChatTickets(deps: ChatTicketsDeps) {
       const installs = await deps.installs();
       const source = await sourceOf(chat, conversation, (tableId) => installs.refOf(chat.connectionId, tableId), target.tableId);
       const at = (deps.now ?? Date.now)();
-      const proven = provenNow(conversation, at);
+      // Vouched for only when every line of the visitor's came after the sign-in: lines a stranger may have typed in the
+      // same tab never ride on a confirmed ticket. Otherwise the ticket is an unconfirmed one, confirmed by mail as usual.
+      const proven = conversation.verifiedAt !== null && beforeSignIn(source.lines, conversation.verifiedAt) ? null : provenNow(conversation, at);
       const links = deps.links;
       const made = await deps.desk.make(target.desk, source, {
         subject: input.subject,

@@ -94,7 +94,8 @@ describe('a signed-in visitor’s token', () => {
     expect(id.length).toBeLessThanOrEqual(64);
     expect(identityProofId({ site: 'https://shop.lumen.example', jti: 'abc'.repeat(8) })).not.toBe(id);
     expect(identityProofKey('live-chat')).toHaveLength(36);
-    expect(identityProofExpiry({ exp: S + 600 })).toBe((S + 600) * 1000);
+    // Kept five minutes past its end: a process with a fast clock never purges a row a slower one still needs.
+    expect(identityProofExpiry({ exp: S + 600 })).toBe((S + 900) * 1000);
   });
 
   it('counts the day’s refusals by reason, most first, and forgets those older than a day', () => {
