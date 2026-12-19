@@ -8,6 +8,11 @@
  *   POST /ai/studio/runs       run a preset on a record and the person's inputs
  *   GET  /ai/studio/runs/:id   a run's state (a long job is polled on the person's request only)
  *
+ * Every run started here is kept in `adminium_studio_runs` (0233): whose it is, so a poll by anybody
+ * else finds nothing, and the first time a poll finds a long job done, its results as kept here
+ * (each picture or file by its file id), answered to every later poll, after a restart too. One
+ * poll keeps them (a claim in the database); rows go a week after they were made (the nightly sweep).
+ *
  * Studio's prompts, models and pictures run on adminium.app; this server sends what a preset asks for
  * and keeps what comes back. For an add-on's page (the data kit's `studio`), as the signed-in person:
  * a session, never an API key, holding `ai.make`. Studio off (`ADMINIUM_STUDIO_URL` unset) is a 404
@@ -19,7 +24,9 @@
  *      its description is read); the record is one they may open (the data route's own read,
  *      their grants, row limits and masks). A refusal here is answered before Studio is asked anything;
  *   2. the preset's description (from the presets list) says which columns it `reads`: of the record,
- *      of a row it links to (`via`), of the last rows that link to it (`of`). Only those, as the person
+ *      of a row it links to (`via`), of the last rows that link to it (`of`), of the one row of a
+ *      settings table (`single`; an add-on's own when it names one, `addOn`; never a secret or a
+ *      personal column). Only those, as the person
  *      reads them, are sent; nothing else of any row;
  *   3. pictures go as the cleaned bytes (`cleanPicture`: no place, no camera, no comment), inline;
  *   4. only the inputs the preset asks for are sent.
@@ -42,7 +49,7 @@ import { Readable } from 'node:stream';
 
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
-import { appTablesRepo, filesRepo, realTableOf, settingsRepo, type FileMade, type MetaDb, type StoredFile } from '@adminium/meta';
+import { appTablesRepo, filesRepo, realTableOf, settingsRepo, STUDIO_RUN_ID_WIDTH, studioRunsRepo, type FileMade, type MetaDb, type StoredFile } from '@adminium/meta';
 
 import { createStudioClient, type StudioClient, type StudioFetch } from '../../ai-studio/client.js';
 import type { StudioConfig } from '../../ai-studio/config.js';
@@ -74,8 +81,10 @@ export const STUDIO_MAX_PICTURE_BYTES = 5 * 1024 * 1024;
 const STUDIO_PICTURE_TYPES: ReadonlySet<string> = new Set(['image/jpeg', 'image/png', 'image/webp']);
 /** The most rows a preset's `of` read sends, whatever it asks. */
 const STUDIO_MAX_RELATED_ROWS = 20;
-/** Runs remembered for their person, so a poll stores a long job's results once and for them alone. */
-const STUDIO_RUNS_KEPT = 500;
+/** A poll keeping a done job's results longer than this died on the way: the next poll takes over. */
+export const STUDIO_CLAIM_STALE_MS = 5 * 60_000;
+/** What a poll is told while another keeps the job's results. */
+const STUDIO_KEEPING_POLL_AFTER_S = 2;
 
 export interface AiStudioRoutesDeps {
   meta: MetaDb;
@@ -104,6 +113,9 @@ interface PresetRead {
   via?: string;
   of?: string;
   last?: number;
+  /** The one row of a settings table, linked to nothing; of the add-on `addOn` names, when given. */
+  single?: true;
+  addOn?: string;
 }
 interface PresetDescription {
   id: string;
@@ -138,6 +150,8 @@ function presetOf(value: unknown): PresetDescription | null {
       ...(typeof read.via === 'string' ? { via: read.via } : {}),
       ...(typeof read.of === 'string' ? { of: read.of } : {}),
       ...(typeof read.last === 'number' ? { last: read.last } : {}),
+      ...(read.single === true ? { single: true as const } : {}),
+      ...(typeof read.addOn === 'string' && read.addOn !== '' ? { addOn: read.addOn } : {}),
     });
   }
   const app = typeof value.app === 'string' ? value.app : '*';
@@ -225,16 +239,8 @@ export function aiStudioRoutes(deps: AiStudioRoutesDeps) {
   const { canRead } = fileReadRule(deps);
   /** Studio's presets, by language and apps: one list a minute for the whole install. */
   const presetsCache = new Map<string, { at: number; answer: Row }>();
-  /** Runs started here: whose they are, the app whose table names it uses, and (once done) what came back, stored. */
-  const runs = new Map<string, RunKept>();
-  interface RunKept {
-    userId: string;
-    connectionId: string | undefined;
-    appKey: string | null;
-    results: unknown[] | null;
-    /** What this server said of the results it kept (a file it does not take). */
-    notes: string[];
-  }
+  /** Runs started here: whose they are, and once a poll found them done, what came back, kept (0233). */
+  const studioRuns = studioRunsRepo(meta);
 
   /** The person behind a request, holding `ai.make`, on a server with Studio on: their id and Studio. */
   async function person(request: FastifyRequest): Promise<{ userId: string; studio: StudioClient }> {
@@ -312,6 +318,40 @@ export function aiStudioRoutes(deps: AiStudioRoutesDeps) {
     }
   }
 
+  /** A table an install made on this database for `appKey` (an add-on's own `settings`), by its short name; null when it made none. */
+  async function installTable(connectionId: string, appKey: string, ref: string): Promise<string | null> {
+    const live = (await appTablesRepo(meta).forConnection(connectionId)).find(
+      (one) => one.appKey === appKey && one.ref === ref && one.role === 'app' && (one.state === 'created' || one.state === 'adopted' || one.state === 'shared'),
+    );
+    return live === undefined ? null : realTableOf(live);
+  }
+
+  /**
+   * The one row of a settings table a preset reads (`single`): its first row by its key, as the
+   * person reads it, and of it only the columns the preset names that are neither secret nor
+   * personal. Null when the table is not there, the person may not read it, or it has no row. An
+   * add-on's table (`addOn`) is looked up as that add-on's install made it, never as an app's table
+   * of the same short name.
+   */
+  async function settingsRow(app: FastifyInstance, request: FastifyRequest, connectionId: string, read: PresetRead & { as: string }, named: TableNamer): Promise<Row | null> {
+    const name = read.addOn !== undefined ? await installTable(connectionId, read.addOn, read.table) : named(read.table);
+    if (name === null) return null;
+    const target = await tableIdOf(meta, connectionId, name);
+    if (target === null) return null;
+    const table = (await loadSnapshotView(meta, connectionId)).linkTable(target);
+    if (table === null) return null;
+    // A secret column, or one that holds somebody's personal data, never leaves the server.
+    const columns = read.columns.filter((column) => {
+      const known = table.columns.get(column);
+      return known !== undefined && known.secret !== true && known.masked !== true;
+    });
+    if (columns.length === 0) return null;
+    const order = table.primaryKey.length === 1 ? `${table.primaryKey[0]!}.asc` : undefined;
+    // A table the person may not read lists nothing: it is sent as nothing, as a column they may not read is.
+    const first = (await listAsPerson(app, request, connectionId, target, { ...(order === undefined ? {} : { order }), limit: 1 }))[0];
+    return first === undefined ? null : pick(first, columns);
+  }
+
   /**
    * The record's values the preset reads, as the person reads them, and nothing else. The record
    * was opened before (`opened`); a row it links to and the rows that link to it are read as the
@@ -323,6 +363,11 @@ export function aiStudioRoutes(deps: AiStudioRoutesDeps) {
     const values = pick(opened, first.columns);
     for (const read of related) {
       if (read.as === undefined) continue;
+      if (read.single === true) {
+        const row = await settingsRow(app, request, record.connectionId, { ...read, as: read.as }, named);
+        if (row !== null) values[read.as] = row;
+        continue;
+      }
       const target = await tableIdOf(meta, record.connectionId, named(read.table));
       if (target === null) continue;
       if (read.via !== undefined) {
@@ -430,12 +475,6 @@ export function aiStudioRoutes(deps: AiStudioRoutesDeps) {
     return { results: out.map((result) => (isObject(result) && result.kind === 'rows' ? { ...result, value: rowsHere(result.value, named, kept) } : result)), fileIds, notes };
   }
 
-  function remember(id: string, entry: RunKept): void {
-    runs.delete(id);
-    runs.set(id, entry);
-    while (runs.size > STUDIO_RUNS_KEPT) runs.delete(runs.keys().next().value!);
-  }
-
   return async (app: FastifyInstance): Promise<void> => {
     // For the instance's own people, not the public (`security/route-audience.ts`).
     tagRoutes(app, 'staff');
@@ -528,7 +567,11 @@ export function aiStudioRoutes(deps: AiStudioRoutesDeps) {
           ourNotes = kept.notes;
           reply = withNotes({ ...answer, results: kept.results }, kept.notes);
         }
-        if (runId !== null) remember(runId, { userId, connectionId: keepFor, appKey: preset.appKey, results: Array.isArray(reply.results) ? reply.results : null, notes: ourNotes });
+        if (runId !== null && runId.length <= STUDIO_RUN_ID_WIDTH) {
+          const done = Array.isArray(reply.results);
+          const state = done ? 'done' : answer.state === 'failed' || answer.state === 'refused' ? answer.state : 'running';
+          await studioRuns.record({ id: runId, userId, preset: preset.id, appKey: preset.appKey, connectionId: keepFor ?? null, state, results: done ? (reply.results as unknown[]) : null, fileIds, notes: ourNotes }, now());
+        }
         await app.rbac.audit(request, {
           category: 'app',
           action: 'studio.run',
@@ -559,19 +602,37 @@ export function aiStudioRoutes(deps: AiStudioRoutesDeps) {
       },
       async (request) => {
         const { userId, studio } = await person(request);
-        const known = runs.get(request.params.id);
-        // A run of somebody else's, or one this server did not start (or forgot in a restart), is not there.
-        if (known === undefined || known.userId !== userId) throw new NotFoundError('No such run.');
-        const answer = await studio.runState(request.params.id);
-        if (known.results !== null) return withNotes({ ...answer, results: known.results }, known.notes);
-        if (!Array.isArray(answer.results)) return answer;
-        const kept = await keptResults(userId, known.connectionId, answer.results, await tableNamer(known.connectionId, known.appKey));
-        remember(request.params.id, { ...known, results: kept.results, notes: kept.notes });
+        const id = request.params.id;
+        const known = await studioRuns.find(id);
+        // A run of somebody else's, or one this server did not start (or swept, a week on), is not there.
+        if (known === null || known.userId !== userId) throw new NotFoundError('No such run.');
+        const answer = await studio.runState(id);
+        // Kept once, the first time a poll found it done: every later poll answers those.
+        if (known.state === 'done' && known.results !== null) return withNotes({ ...answer, results: known.results }, known.notes);
+        if (!Array.isArray(answer.results)) {
+          if (known.state === 'running' && (answer.state === 'failed' || answer.state === 'refused')) await studioRuns.finish(id, { state: answer.state }, now());
+          // Done, but Studio no longer keeps what it made, and no poll here saw it in time.
+          else if (known.state === 'running' && answer.state === 'done' && answer.expired === true) await studioRuns.finish(id, { state: 'expired' }, now());
+          return answer;
+        }
+        // One poll keeps the results; another at the same time is told to ask again in a moment.
+        if (!(await studioRuns.claim(id, now(), now() - STUDIO_CLAIM_STALE_MS))) {
+          const { results: _later, ...rest } = answer;
+          return { ...rest, state: 'running', poll_after: STUDIO_KEEPING_POLL_AFTER_S };
+        }
+        let kept: Awaited<ReturnType<typeof keptResults>>;
+        try {
+          kept = await keptResults(userId, known.connectionId ?? undefined, answer.results, await tableNamer(known.connectionId ?? undefined, known.appKey));
+        } catch (error) {
+          await studioRuns.release(id);
+          throw error;
+        }
+        await studioRuns.finish(id, { state: 'done', results: kept.results, fileIds: kept.fileIds, notes: kept.notes }, now());
         await app.rbac.audit(request, {
           category: 'app',
           action: 'studio.run.done',
-          ...(known.connectionId === undefined ? {} : { connectionId: known.connectionId }),
-          changes: { after: { preset: typeof answer.preset === 'string' ? answer.preset : null, run: request.params.id, credits: typeof answer.charged === 'number' ? answer.charged : null, files: kept.fileIds } },
+          ...(known.connectionId === null ? {} : { connectionId: known.connectionId }),
+          changes: { after: { preset: known.preset, run: id, credits: typeof answer.charged === 'number' ? answer.charged : null, files: kept.fileIds } },
         });
         return withNotes({ ...answer, results: kept.results }, kept.notes);
       },

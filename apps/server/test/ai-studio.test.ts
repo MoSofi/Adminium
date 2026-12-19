@@ -9,10 +9,11 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
-import { appTablesRepo, filesRepo, manifestsRepo, permissionsRepo, rolesRepo, settingsRepo } from '@adminium/meta';
+import { appTablesRepo, filesRepo, manifestsRepo, overridesRepo, permissionsRepo, rolesRepo, settingsRepo, studioRunsRepo } from '@adminium/meta';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { studioConfig } from '../src/ai-studio/config.js';
+import { NEVER_ARCHIVED_TABLES } from '../src/archive/policy.js';
 import { png } from './picture-images.js';
 import { ENGINES, world, type PersonName, type World } from './row-limit-world.js';
 
@@ -48,6 +49,20 @@ const PRESET = {
   ],
 };
 
+/** A print preset: the deal, beside the one row of two settings tables, the app's and the Customiser add-on's. */
+const PRINT = {
+  ...PRESET,
+  id: 'crm/print',
+  kind: 'job',
+  max_pictures: 8,
+  inputs: [{ id: 'photo', kind: 'picture', label: 'A photo', required: false }],
+  reads: [
+    { table: 'deals', columns: ['title'] },
+    { table: 'crews', as: 'settings', single: true, columns: ['name', 'id'] },
+    { table: 'settings', as: 'customiser', single: true, addOn: 'customiser', columns: ['name', 'user_id'] },
+  ],
+};
+
 interface Seen {
   method: string;
   url: string;
@@ -59,7 +74,7 @@ interface Seen {
 class FakeStudio {
   server!: Server;
   seen: Seen[] = [];
-  mode: 'done' | 'refuse' | 'job' | 'slow' | 'rows' | 'files' = 'done';
+  mode: 'done' | 'refuse' | 'job' | 'print' | 'slow' | 'rows' | 'files' = 'done';
   /** A job's polls answered "running" before it is done. */
   jobPolls = 0;
 
@@ -135,7 +150,7 @@ class FakeStudio {
     if (req.headers.authorization !== `Bearer ${KEY}`) return send(401, { error: { message: 'Unknown Studio key.', type: 'invalid_api_key' } });
     if (req.method === 'GET' && url.startsWith('/studio/v1/presets')) {
       const lang = new URL(url, 'http://x').searchParams.get('lang');
-      return send(200, { api: 'studio-api@1', lang, presets: [PRESET] });
+      return send(200, { api: 'studio-api@1', lang, presets: [PRESET, PRINT] });
     }
     if (req.method === 'GET' && url === '/studio/v1/credits') {
       return send(200, { api: 'studio-api@1', tier: 'paid', credits_left: 120, payg: { on: false, left: 0 }, resets_at: null, free_run: false, billing_url: 'https://adminium.app/account/billing/' });
@@ -151,6 +166,10 @@ class FakeStudio {
       }
       // A long job: 202, its id, waiting its turn (`studio-api@1`).
       if (this.mode === 'job') return send(202, { ...this.run('run_job', 'running'), kind: 'job', job: 'run_job', queued: true, poll_after: 5 });
+      if (this.mode === 'print') {
+        const id = `run_print_${String(this.seen.length)}`;
+        return send(202, { ...this.run(id, 'running'), preset: PRINT.id, kind: 'job', job: id, queued: true, poll_after: 5 });
+      }
       if (this.mode === 'rows') return send(200, this.run('run_rows', 'done', this.rows()));
       if (this.mode === 'files') return send(200, { ...this.run(`run_files_${String(this.seen.length)}`, 'done', this.files()), notes: ['print: the art was upscaled 4x'] });
       return send(200, this.run(`run_${String(this.seen.length)}`, 'done', this.results()));
@@ -160,9 +179,18 @@ class FakeStudio {
       const job = { kind: 'job', job: 'run_job' };
       return send(200, this.jobPolls < 2 ? { ...this.run('run_job', 'running'), ...job, queued: false, poll_after: 5 } : { ...this.run('run_job', 'done', this.results()), ...job, queued: false });
     }
+    // A job started before this server restarted, done since.
+    if (req.method === 'GET' && url === '/studio/v1/runs/run_before_restart') return send(200, { ...this.run('run_before_restart', 'done', this.files()), kind: 'job', job: 'run_before_restart', queued: false });
+    if (req.method === 'GET' && url === '/studio/v1/runs/run_failed') return send(200, { ...this.run('run_failed', 'failed'), kind: 'job', job: 'run_failed', error: 'The print step failed.' });
     return send(404, { error: { message: 'Not a Studio route.', type: 'not_found' } });
   }
 }
+
+describe('the Studio runs this server keeps', () => {
+  it('are never carried in an archive: another copy of this server has no such runs', () => {
+    expect(NEVER_ARCHIVED_TABLES).toContain('adminium_studio_runs');
+  });
+});
 
 describe('where Studio is, and with which key', () => {
   it('is off without an address, or without a key that may go there', () => {
@@ -214,9 +242,12 @@ for (const [dialect, available] of ENGINES) {
       // An add-on installed here, whose table is kept under its prefix: `media` is `media_media` on this database.
       const media = await manifestsRepo(w.meta, { encrypt: (value) => value, decrypt: (value) => value }).install({ manifestKey: 'media', version: '0.1.0', kind: 'add-on', source: 'file', document: {}, status: 'installed' });
       await appTablesRepo(w.meta).record({ appKey: 'media', manifestId: media.row.id, connectionId: w.connectionId, ref: 'media', tableName: 'media_media', owned: true, state: 'created', prefix: 'media_' });
+      // The Customiser add-on, whose `settings` is the agents table on this database.
+      const customiser = await manifestsRepo(w.meta, { encrypt: (value) => value, decrypt: (value) => value }).install({ manifestKey: 'customiser', version: '0.1.0', kind: 'add-on', source: 'file', document: {}, status: 'installed' });
+      await appTablesRepo(w.meta).record({ appKey: 'customiser', manifestId: customiser.row.id, connectionId: w.connectionId, ref: 'settings', tableName: w.id('agents'), owned: true, state: 'created', prefix: '' });
       const all = { actions: ['read', 'create', 'update'] as never };
-      // Dana makes content: she reads and writes deals, reads companies and follow-ups.
-      await w.role('maker', { deals: all, companies: { actions: ['read'] as never }, followups: { actions: ['read'] as never } });
+      // Dana makes content: she reads and writes deals, reads companies, follow-ups, crews and agents.
+      await w.role('maker', { deals: all, companies: { actions: ['read'] as never }, followups: { actions: ['read'] as never }, crews: { actions: ['read'] as never }, agents: { actions: ['read'] as never } });
       await w.system('maker', ['ai.make']);
       await w.give('dana', 'maker');
       // Omar reads the same and may not make anything.
@@ -244,7 +275,7 @@ for (const [dialect, available] of ENGINES) {
     it('passes the presets through, in the person’s language and for the apps installed, once a minute', async () => {
       const first = await call('dana', 'GET', 'ai/studio/presets');
       expect(first.statusCode, first.body).toBe(200);
-      expect(json(first)).toEqual({ api: 'studio-api@1', lang: 'en-US', presets: [PRESET] });
+      expect(json(first)).toEqual({ api: 'studio-api@1', lang: 'en-US', presets: [PRESET, PRINT] });
       const second = await call('dana', 'GET', 'ai/studio/presets');
       expect(json(second)).toEqual(json(first));
       const hits = studio.hits('presets');
@@ -252,7 +283,7 @@ for (const [dialect, available] of ENGINES) {
       const asked = new URL(hits[0]!.url, 'http://x').searchParams;
       // Apps and add-ons apart, as Studio reads them.
       expect(asked.get('apps')!.split(',')).toEqual(['crm@1.2.0']);
-      expect(asked.get('addons')!.split(',')).toEqual(['media@0.1.0']);
+      expect(asked.get('addons')!.split(',')).toEqual(['customiser@0.1.0', 'media@0.1.0']);
       expect(asked.get('lang')).toBe('en-US');
       expect(hits[0]!.authorization).toBe(`Bearer ${KEY}`);
     });
@@ -273,7 +304,7 @@ for (const [dialect, available] of ENGINES) {
       expect(sent.preset).toBe(PRESET.id);
       expect(sent.language).toBe('en-US');
       expect(sent.apps).toEqual(['crm@1.2.0']);
-      expect(sent.addons).toEqual(['media@0.1.0']);
+      expect(sent.addons).toEqual(['customiser@0.1.0', 'media@0.1.0']);
       // The inputs the preset asks for, and the photo without its camera notes.
       expect(sent.inputs).toEqual({ tone: 'warm', photo: { mime: 'image/png', data: shot.clean.toString('base64') } });
       // The record: its columns in `reads`, the company it links to, its last two follow-ups, and nothing else.
@@ -369,6 +400,36 @@ for (const [dialect, available] of ENGINES) {
       }
     });
 
+    it('reads the one row of a settings table, an add-on’s own when it names one, never a personal column', async () => {
+      studio.mode = 'print';
+      // The agents' person is somebody's personal data.
+      const pii = await overridesRepo(w.meta).create({ connectionId: w.connectionId, op: 'column.pii', tableName: w.id('agents'), columnName: 'user_id', value: { masked: true, kind: 'name' }, origin: 'user' } as never);
+      try {
+        const res = await run('dana', { preset: PRINT.id, inputs: {}, record: record(1) });
+        expect(res.statusCode, res.body).toBe(202);
+        expect(studio.hits('runs')[0]!.body!.record).toEqual({ table: 'deals', values: { title: 'Deal 1', settings: { name: 'Crew one', id: 1 }, customiser: { name: 'Dana' } } });
+        // Somebody who reads neither settings table sends neither.
+        studio.seen = [];
+        expect((await run('lena', { preset: PRINT.id, inputs: {}, record: record(1) })).statusCode).toBe(202);
+        expect(studio.hits('runs')[0]!.body!.record).toEqual({ table: 'deals', values: { title: 'Deal 1' } });
+      } finally {
+        await w.meta.db.deleteFrom('adminium_schema_overrides').where('id', '=', pii.id).execute();
+      }
+    });
+
+    it('takes up to the preset’s own number of photos, eight for a slide video, and no more', async () => {
+      studio.mode = 'print';
+      const photos = await Promise.all(Array.from({ length: 5 }, (_, i) => upload('dana', png({ fill: 10 + i }).bytes)));
+      const five = Object.fromEntries(photos.map((fileId, i) => [`p${String(i)}`, { fileId }]));
+      // Four is the most for a preset that says nothing.
+      const refused = await run('dana', { preset: PRESET.id, inputs: five, record: record(1) });
+      expect(refused.statusCode, refused.body).toBe(422);
+      expect(studio.hits('runs')).toHaveLength(0);
+      const nine = Object.fromEntries(Array.from({ length: 9 }, (_, i) => [`p${String(i)}`, { fileId: photos[i % 5]! }]));
+      expect((await run('dana', { preset: PRINT.id, inputs: nine, record: record(1) })).statusCode).toBe(422);
+      expect((await run('dana', { preset: PRINT.id, inputs: five, record: record(1) })).statusCode).toBe(202);
+    });
+
     it('sends a column the person does not read to nobody', async () => {
       const res = await run('lena', { preset: PRESET.id, inputs: {}, record: record(1) });
       expect(res.statusCode, res.body).toBe(200);
@@ -417,6 +478,30 @@ for (const [dialect, available] of ENGINES) {
       const kept = await w.meta.db.selectFrom('adminium_files').select('id').where('made', 'is not', null).where('uploadedBy', '=', w.people.dana).execute();
       expect(kept.filter((row) => row.id === picture.fileId)).toHaveLength(1);
       expect((await w.meta.db.selectFrom('adminium_audit_log').select('id').where('action', '=', 'studio.run.done').execute()).length).toBe(1);
+      // Kept in the table, whose it is and what came back.
+      expect(await studioRunsRepo(w.meta).find('run_job')).toMatchObject({ userId: w.people.dana, preset: PRESET.id, state: 'done', fileIds: [picture.fileId] });
+    });
+
+    it('polls a job this server started before a restart from its table, for its person alone', async () => {
+      // A run kept only in the table: no process memory knows it.
+      await studioRunsRepo(w.meta).record({ id: 'run_before_restart', userId: w.people.dana, preset: PRESET.id, appKey: 'crm', connectionId: w.connectionId, state: 'running' }, Date.now() - 3_600_000);
+      expect((await call('lena', 'GET', 'ai/studio/runs/run_before_restart')).statusCode).toBe(404);
+      const done = await call('dana', 'GET', 'ai/studio/runs/run_before_restart');
+      expect(done.statusCode, done.body).toBe(200);
+      const results = json<{ results: Record<string, unknown>[] }>(done).results;
+      expect(results.find((one) => one.field === 'print')).toMatchObject({ kind: 'file', mime: 'application/pdf' });
+      // Media's table as this database names it, found again from the row's database.
+      expect((results.find((one) => one.kind === 'rows')!.value as { table: string }[])[0]!.table).toBe('media_media');
+      const again = json<{ results: Record<string, unknown>[] }>(await call('dana', 'GET', 'ai/studio/runs/run_before_restart')).results;
+      expect(again).toEqual(results);
+      expect((await studioRunsRepo(w.meta).find('run_before_restart'))!.fileIds).toHaveLength(3);
+    });
+
+    it('marks a job Studio failed, and keeps nothing for it', async () => {
+      await studioRunsRepo(w.meta).record({ id: 'run_failed', userId: w.people.dana, preset: PRESET.id, appKey: 'crm', connectionId: w.connectionId, state: 'running' }, Date.now());
+      const res = await call('dana', 'GET', 'ai/studio/runs/run_failed');
+      expect(json(res)).toMatchObject({ state: 'failed', error: 'The print step failed.' });
+      expect(await studioRunsRepo(w.meta).find('run_failed')).toMatchObject({ state: 'failed', results: null, fileIds: [] });
     });
 
     it('refuses a person without “Make content with AI”, before Studio is asked anything', async () => {
