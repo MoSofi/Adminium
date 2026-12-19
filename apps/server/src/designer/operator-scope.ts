@@ -265,6 +265,8 @@ export function publicReach(root: string, appKey: string): Set<string> {
     }
     const keys = document['publicKeys'];
     if (keys !== null && typeof keys === 'object') for (const [name, value] of Object.entries(keys)) out.add(`key:${name}:${stable(value)}`);
+    // An add-on's rows read through a person's own app row: public reach as an entry is, whole.
+    for (const read of list(document['publicReads'])) out.add(`access:read:${stable(read)}`);
     if (document['outbox'] !== undefined) out.add('mail:outbox').add(`mail:outbox:${stable(document['outbox'])}`);
     for (const template of list(document['emailTemplates'])) out.add(`mail:template:${String(template['kind'] ?? template['key'] ?? '')}:${stable(template)}`);
     // A text reaches the public as a mail does: a change of its words is new reach.
