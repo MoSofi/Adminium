@@ -1976,10 +1976,10 @@ export const overridePatchSchema = z.discriminatedUnion('op', [
         accept: z.array(z.string().regex(/^(?=[a-z0-9]*[a-z])[a-z0-9]{2,10}$/)).min(1).max(32),
         maxBytes: z.number().int().min(1024).max(104_857_600),
         maxCount: z.number().int().min(1).max(20).optional(),
-        /* What a guest may upload into the column through a public entry: kinds by the upload words (`jpg`, `tiff`…). */
+        /* What a guest may upload into the column through a public entry: kinds by the upload words (`jpg`, `tiff`…), no fewer than the manifest has. */
         upload: z
           .object({
-            kinds: z.array(z.string().regex(/^[a-z][a-z0-9]{1,9}$/)).min(1).max(8),
+            kinds: z.array(z.string().regex(/^[a-z][a-z0-9]{1,9}$/)).min(1).max(16),
             maxBytes: z.number().int().min(1024).max(104_857_600),
             maxCount: z.number().int().min(1).max(20).optional(),
           })
