@@ -356,7 +356,7 @@ describe('the operator-decided list', () => {
     // 33, the build box's five (the operator project, the user's database, its host, the deny list, the build key), and
     // the Designer's preview address, the operator's check of uploads (the switch and its daily cap), the
     // operator's own admin page that frames a held package's preview, the template a new instance starts from, and
-    // Adminium Studio's address and key.
-    expect(fromSchema.length).toBe(45);
+    // Adminium Studio's address and key, and the host's own add-ons.
+    expect(fromSchema.length).toBe(46);
   });
 });

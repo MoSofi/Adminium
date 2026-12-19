@@ -3870,7 +3870,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         }),
       );
       /*
-       * Adminium Studio, forwarded (W9 T2a): an add-on page's presets, credits and runs, as the person,
+       * Adminium Studio, forwarded: an add-on page's presets, credits and runs, as the person,
        * behind `ai.make`. Registered whether or not Studio is on: off, each route answers 404 `STUDIO_OFF`.
        */
       await api.register(

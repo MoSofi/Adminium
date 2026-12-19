@@ -2,7 +2,7 @@
 /**
  * Whether Adminium Studio is on for this server, where, and with which key.
  *
- * Studio runs its presets on adminium.app (W9 ruling Q1): the install only
+ * Studio runs its presets on adminium.app, never on the install: the install only
  * forwards what a preset asks for and keeps what comes back. The operator
  * says where (`ADMINIUM_STUDIO_URL`); unset, Studio is off and its routes
  * answer 404 `STUDIO_OFF`.

@@ -2,7 +2,7 @@
 /**
  * THE OPERATOR'S OWN ADD-ONS (`ADMINIUM_OPERATOR_ADD_ONS`): a folder the host mounts beside the
  * image's bundled set, whose add-ons every server it runs has installed, at the folder's newest
- * version (W9 T7: adminium.app puts its Studio add-on on every hosted install this way).
+ * version (this is how adminium.app puts its Studio add-on on every install it hosts).
  *
  * At every boot, after the bundled seed:
  *   1. the folder's `<key>-<version>.tgz` (each beside its `.integrity`) are seeded into the store

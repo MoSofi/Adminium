@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * Adminium Studio, forwarded (W9 T2a): an add-on page's presets, credits and runs go to Studio on
+ * Adminium Studio, forwarded: an add-on page's presets, credits and runs go to Studio on
  * adminium.app as the signed-in person, behind `ai.make`. Against a fake Studio served in this
  * process, on a real database of each engine: what a preset reads is the record's columns as the
  * person reads them, and nothing else; a picture goes cleaned; the pictures Studio makes come back

@@ -429,6 +429,8 @@ export const OPERATOR_DECIDED_ENV = [
   // Adminium Studio (`llm/studio/config.ts`): where its presets are run, and the key it is asked with.
   'ADMINIUM_STUDIO_URL',
   'ADMINIUM_STUDIO_KEY',
+  // The host's own add-ons (`add-ons/operator.ts`): installed on every boot and kept from an admin's uninstall.
+  'ADMINIUM_OPERATOR_ADD_ONS',
 ] as const;
 
 /** The ones that hold only for a trial: set without trial mode, they would do nothing, so the boot says so. */
