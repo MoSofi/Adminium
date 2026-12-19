@@ -398,8 +398,8 @@ describe.each(LEGS)('signed-in visitors in a website chat — %s', (dialect, ava
     const plain = await start('Typed before anyone signed in');
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(((await identify(plain.token, mint({ sub: 'acc_late', email: 'late@lumen.example' }))).json() as Doc).state).toBe('verified');
-    // A line after the sign-in (the boundary is the next whole second): written a second later.
-    await new Promise((resolve) => setTimeout(resolve, 1100));
+    // A line after the sign-in (the boundary is past the second it is kept as): written two seconds later.
+    await new Promise((resolve) => setTimeout(resolve, 2100));
     expect((await door('POST', '/x/chat/api/live-chat/messages', { payload: { token: plain.token, body: 'And after signing in' } })).statusCode).toBe(200);
     const made = await act('avery', plain.id, 'ticket', { subject: 'Late sign-in', topicId: topic });
     expect(made.statusCode, made.body).toBe(200);
