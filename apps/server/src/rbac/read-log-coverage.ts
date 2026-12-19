@@ -190,6 +190,7 @@ export const READ_LOG_COVERAGE: Readonly<Record<string, ReadLogMark>> = {
   'GET /api/v1/users/:id/rows': readsNone('Counts the rows that name a person: no row is shown.'),
   'POST /api/v1/users/:id/rows/hand-over': readsNone('Moves a staff column\'s value by key: no value of a logged row is answered.'),
   'POST /api/v1/desk/:connectionId/:table/customers/:id/export-facts': readsNone('Counts what a customer\'s download will hold, and the code and dates of their newest privacy request: no value of a note or a message.'),
+  'POST /api/v1/desk/:connectionId/:table/requests': readsNone('The trusted door: a key opens a request and is answered whether it was made, whether it waits for its confirm press, and its code: no value of any row is shown.'),
   'POST /api/v1/desk/:connectionId/:table/customers/:id/export-notes': logs('Each note shown, and the ticket it is on, is written to the log first where the desk\'s notes or tickets table declares one.'),
   'POST /api/v1/chat/:addOn/conversations/:id/ticket': readsNone('The desk makes a ticket from what the chat holds and answers its key, code and a count of lines: no value of another row.'),
 };
