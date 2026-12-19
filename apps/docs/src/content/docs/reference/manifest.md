@@ -4306,7 +4306,7 @@ approval (`hold: true`) cannot be sent from a link at all. Then exactly one of:
 | Producer | Shape | Queues a row |
 |---|---|---|
 | `onCreate` | `{ "table", "via"?, "where"? }` | When a row of the table is created. |
-| `onChange` | `{ "table", "via"?, "column", "to", "where"? }` | When the column changes to `to`, a value or a list of 1–16 values. |
+| `onChange` | `{ "table", "via"?, "column", "to", "where"? }` | When the column changes to `to`, a value or a list of 1–16 values. A column a total moves after the save is heard only as a formula over it marked `"announce": true` (any other is refused, for both forms): a learner's progress moves the enrolment's count, and nobody saves the enrolment. |
 | `onChange` | `{ "table", "via"?, "columns", "changed": true, "where"? }` | When any of 1–8 columns changes, compared with the row as it was stored (a stay's dates, whatever they became). Numbers compare as numbers and dates by day. |
 | `onDelete` | `{ "table", "where"? }` | When a row of the table is removed, by anyone: one message for each removal, written once the row is gone. See [A row that is removed](#a-row-that-is-removed). Needs Adminium 0.3.28. |
 | `before` | `{ "table", "at", "lead", "where"? }` | A lead time before `at`, a `timestamptz` of the row: a reminder. `lead.at` (`"HH:MM"`) sends it at that wall time on the venue's day the lead reaches: 24 hours before a 20:00 show, at 09:00, is 09:00 the day before. |
@@ -5153,7 +5153,7 @@ off or delete.
 | Field | Required | Rule |
 |---|---|---|
 | `key` | yes | kebab-case, once per app. |
-| `when` | yes | `{ "table", "column", "to" }`: the watched table, its column, and 1–8 values. Heard from every door that saves, a [total worked out after the save](#formulas) (`announce`) included, and a row made already holding one. An undo and a person's forgetting are never heard. |
+| `when` | yes | `{ "table", "column", "to" }`: the watched table, its column, and 1–8 values. Heard from every door that saves, a [total worked out after the save](#formulas) (`announce`) included, and a row made already holding one. A column a total moves (a rollup, its balance, or a formula over one) is heard only as a formula over the total marked `"announce": true`: any other is refused, since nothing would ever be told of its move. An undo and a person's forgetting are never heard. |
 | `where` | no | 1–4 `{ "column", "in" }`: more that must hold, a column of the watched row or `<link column>.<column>` of the row a link names, each a value among 1–8. Judged again when the row is made. |
 | `make` | yes | The table a row is made in, another than the watched one. |
 | `link` | yes | The made table's link (`fk`) to the watched table: it names the row each one is issued for. A watched row that one already names makes none. Adminium writes it. |

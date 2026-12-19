@@ -28,6 +28,7 @@ import { z } from 'zod';
 import { MAIL_CLASSES, MAIL_PURPOSES } from './mail-classes.js';
 import { placeholderNames, placeholdersIn, requiredNamesOfEmail, showWhenNames } from './placeholders.js';
 import { bcp47TagSchema, refSchema, type ReferenceIssue } from './refs.js';
+import { settledUntold, settledUntoldMessage } from './settled.js';
 
 /** The most rules one manifest ships, and the most steps one rule holds. */
 export const MANIFEST_AUTOMATIONS_MAX = 32;
@@ -619,13 +620,9 @@ export function automationIssues(m: {
       if (trigger.changedColumn !== undefined) {
         if (trigger.event !== 'updated') out.push({ path: at('trigger', 'changedColumn'), message: 'a changed column is said of a record that is updated' });
         const changed = column(record, trigger.changedColumn, at('trigger', 'changedColumn'));
-        const balance = record?.columns.some((candidate) => (candidate.rules?.['rollup'] as { balance?: { column?: string } } | undefined)?.balance?.column === trigger.changedColumn) === true;
         // A total is settled after the save: only a formula over it that is marked `announce` is told.
-        if (changed !== undefined && (changed.rules?.['rollup'] !== undefined || balance)) {
-          out.push({
-            path: at('trigger', 'changedColumn'),
-            message: `"${trigger.table}.${trigger.changedColumn}" is a total Adminium settles after the save, and a rule is not told of that: name a formula column over it that carries "announce": true`,
-          });
+        if (changed !== undefined && record !== undefined && settledUntold(record.columns as never, trigger.changedColumn)) {
+          out.push({ path: at('trigger', 'changedColumn'), message: settledUntoldMessage(trigger.table, trigger.changedColumn) });
         }
       }
       (trigger.when ?? []).forEach((condition, c) => conditionIssues(record, condition, at('trigger', 'when', c), false));

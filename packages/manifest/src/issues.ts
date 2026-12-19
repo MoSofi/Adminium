@@ -42,6 +42,7 @@
 import { z } from 'zod';
 
 import { refSchema, type ReferenceIssue } from './refs.js';
+import { settledUntold, settledUntoldMessage } from './settled.js';
 
 /** The most entries one app declares, and values one entry gives. */
 export const ISSUES_MAX = 8;
@@ -77,6 +78,7 @@ interface ColumnShape {
   references?: string | undefined;
   nullable?: boolean | undefined;
   role?: string | undefined;
+  rules?: Readonly<Record<string, unknown>> | undefined;
 }
 interface TableShape {
   ref: string;
@@ -112,6 +114,8 @@ export function issueIssues(issues: readonly Issue[] | undefined, schemaTables: 
     const made = tables.get(entry.make);
     if (watched === undefined) out.push({ path: at('when', 'table'), message: `"${entry.when.table}" is not a table of this app` });
     else if (!watched.columns.some((column) => column.ref === entry.when.column)) out.push({ path: at('when', 'column'), message: `"${entry.when.table}" has no column "${entry.when.column}"` });
+    // A total settled after a save is heard only of a formula over it that is announced: a row is never issued otherwise.
+    else if (settledUntold(watched.columns, entry.when.column)) out.push({ path: at('when', 'column'), message: settledUntoldMessage(entry.when.table, entry.when.column) });
     if (made === undefined) {
       out.push({ path: at('make'), message: `"${entry.make}" is not a table of this app` });
       return;

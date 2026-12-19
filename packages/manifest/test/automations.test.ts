@@ -166,9 +166,9 @@ describe('a comparison that can hold', () => {
 describe('a rule that can fire', () => {
   it('a changed column that is a total or a balance is refused: the rule names an announced formula over it', () => {
     expect(one(trigger({ changedColumn: 'taken', when: [] }))).toContain(
-      '"accounts.taken" is a total Adminium settles after the save, and a rule is not told of that: name a formula column over it that carries "announce": true',
+      '"accounts.taken" moves when a total Adminium settles after a save, and nothing is told of that move: watch a formula column over the total that carries "announce": true',
     );
-    expect(one(trigger({ changedColumn: 'balance', when: [] }))).toContain('"accounts.balance" is a total Adminium settles after the save');
+    expect(one(trigger({ changedColumn: 'balance', when: [] }))).toContain('"accounts.balance" moves when a total Adminium settles after a save');
     expect(one(trigger({ changedColumn: 'low' }))).toBe('');
     expect(one(trigger({ event: 'created' }))).toContain('a changed column is said of a record that is updated');
   });

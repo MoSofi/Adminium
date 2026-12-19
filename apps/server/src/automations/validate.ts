@@ -22,7 +22,7 @@
  */
 
 import { stepRowProblems } from './step-rows.js';
-import { placeholderNames, placeholdersIn } from '@adminium/manifest';
+import { formulaColumns, placeholderNames, placeholdersIn } from '@adminium/manifest';
 import type {
   AutomationAction,
   AutomationCondition,
@@ -227,6 +227,22 @@ function relatedColumn(table: ResolvedTable, ref: RelatedRef, ctx: ResolveContex
     throw new ValidationFailedError(`${where}: ${target.table.id} has no column ${ref.column}.`, { column: `${ref.link}.${ref.column}` });
   }
   return { target: target.table, column };
+}
+
+/**
+ * Whether a column moves only when a total settles after a save, and nothing
+ * is told of that move: a rollup, the balance it keeps, or a formula over one
+ * that is not announced (`column.announce`). The manifest's own check of the
+ * same (`@adminium/manifest` `settledUntold`), on the columns as they stand here.
+ */
+function settledUntold(table: ResolvedTable, name: string, seen: ReadonlySet<string> = new Set()): boolean {
+  if (seen.has(name)) return false;
+  const columns = table.table.columns as readonly { name: string; rollup?: { balance?: { column: string } }; formula?: unknown; announce?: true }[];
+  const column = columns.find((one) => one.name === name);
+  if (column === undefined) return false;
+  if (column.rollup !== undefined || columns.some((other) => other.rollup?.balance?.column === name)) return true;
+  if (column.formula === undefined || column.announce === true) return false;
+  return formulaColumns(column.formula as never).some((read) => settledUntold(table, read, new Set([...seen, name])));
 }
 
 /**
@@ -710,6 +726,13 @@ export function resolveRule(
         throw new ValidationFailedError(
           `The trigger: ${table.id} has no column ${trigger.changedColumn}.`,
           { column: trigger.changedColumn },
+        );
+      }
+      // A total settled after a save is told only of a formula over it that is announced: such a rule would never run.
+      if (settledUntold(table, trigger.changedColumn)) {
+        throw new ValidationFailedError(
+          `The trigger: ${table.id}.${trigger.changedColumn} moves when a total Adminium settles after a save, and a rule is not told of that move. Choose a formula column over the total that is announced.`,
+          { column: trigger.changedColumn, reason: 'settled' },
         );
       }
     }

@@ -28,6 +28,7 @@ import { z } from 'zod';
 
 import type { AddOnNeeds } from './add-ons.js';
 import { formulaColumns, type FormulaExpr } from './formula.js';
+import { settledUntold, settledUntoldMessage } from './settled.js';
 import { namesAPlaceholder, OTHERWISE_BLOCKS, placeholderPattern, rowPictureName } from './placeholders.js';
 import { MAIL_CLASSES, MAIL_PURPOSES } from './mail-classes.js';
 import { personalColumn, unlistedColumn } from './public-access.js';
@@ -1333,6 +1334,14 @@ export function outboxIssues(
     }
     if ('onChange' in producer) {
       const change = producer.onChange;
+      // A total settled after a save is told only of a formula over it that is announced: no message is ever queued otherwise.
+      const untold = (column: string): boolean => {
+        const table = index.table(change.table) as { columns?: readonly { ref: string; rules?: Readonly<Record<string, unknown>> | undefined }[] } | undefined;
+        return table?.columns !== undefined && settledUntold(table.columns, column);
+      };
+      for (const [column, path] of 'columns' in change ? change.columns.map((one, c) => [one, here('onChange', 'columns', c)] as const) : [[change.column, here('onChange', 'column')] as const]) {
+        if (untold(column)) out.push({ path: [...path], message: settledUntoldMessage(change.table, column) });
+      }
       if ('columns' in change) {
         change.columns.forEach((column, c) => {
           col(change.table, column, null, here('onChange', 'columns', c), '');
