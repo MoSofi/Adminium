@@ -807,6 +807,7 @@ export const ROW_COVERAGE: Readonly<Record<string, RowMark>> = {
   'POST /api/v1/payments/memberships/trials-early': rows('system', "The payment managers' bulk move of trials; the member rows are written as the system."),
   'POST /api/v1/payments/panel': rows('visible', 'One record as its reader reaches it; a row their row limits hide answers as one that is not there.'),
   'POST /api/v1/payments/record-payment': rows('visible', 'Recorded only on a record the person may change and reaches under their own row limits; written into its payments as a payment write.'),
+  'POST /api/v1/payments/record-refund': rows('visible', 'Recorded only against a payment on a record the person may change and reaches under their own row limits; written as a dated money event and into its payments.'),
   'POST /api/v1/payments/links/:id/email': rows('visible', 'A pay link is emailed only for a row the sender reaches; one they do not reach answers as one that is not there.'),
   'POST /api/v1/payments/webhook/:provider/:mode': noRows('A payment service calling back; the event is kept in meta and settled by a job.'),
   'GET /api/v1/payments/activity': noRows('Payment attempts and refunds, kept in meta; the record is named by its label only.'),
