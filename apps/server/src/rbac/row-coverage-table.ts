@@ -66,6 +66,8 @@ export const ROW_COVERAGE: Readonly<Record<string, RowMark>> = {
   'GET /api/v1/desk/:connectionId/:table/customers': rows('list', 'For whoever reads the customers table: the reader\'s row test on it decides who is listed, and their row test on the ticket table decides which open tickets are counted; personal columns are masked as their role reads them.'),
   'POST /api/v1/desk/:connectionId/:table/customers/:id/export-notes': rows('system', "The notes on one customer's tickets, read as the privacy search does, under the privacy action on this desk's app: their download holds them whatever rows the asker's role reaches."),
   'POST /api/v1/desk/:connectionId/:table/customers/:id/export-facts': rows('system', "Counts of one customer's tickets, read as the privacy search does, under the privacy action on this desk's app: what their download will hold."),
+  'POST /api/v1/desk/:connectionId/:table/requests': rows('system', "The trusted door: a key with the desk's intake right alone opens a request as the desk's own intake does, finding or making the requester's customer, and answers nothing of any row but the new request's code."),
+  'GET /api/v1/desk/:connectionId/:table/requests': rows('safe', "Whether the trusted door would take each kind of request now: the customer side's key and the desk's mail, never a row."),
   'GET /api/v1/desk/:connectionId/:table/me': rows('safe', 'Who the signed-in person is on the desk: their own agent row by their user id, their teams and which desk rights their role holds; no ticket is read.'),
   'POST /api/v1/desk/:connectionId/:table/tickets/:ticket/reply': rows(['visible', 'link'], DESK_VERB),
   'POST /api/v1/desk/:connectionId/:table/tickets/:ticket/notes': rows(['visible', 'link'], DESK_VERB),
