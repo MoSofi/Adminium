@@ -476,6 +476,7 @@ export const ADD_ON_DATA_EXPORTS = [
   'useLiveTable',
   // Calls
   'openAssistant',
+  'studio',
 ] as const;
 export type AddOnDataExport = (typeof ADD_ON_DATA_EXPORTS)[number];
 

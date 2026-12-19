@@ -337,6 +337,106 @@ export interface UseLiveTableResult {
   connected: boolean;
 }
 
+/**
+ * Adminium Studio (`host.data.studio`, from Adminium 0.4.1; absent before): presets that make texts and
+ * pictures for a record, run on adminium.app with the account's AI credits. Every call is the signed-in
+ * person's, who needs "Make content with AI" (`ai.make`); what a preset reads of a record is the
+ * columns its `reads` name and nothing else, as the person reads them. The answers are Studio's own
+ * (`studio-api@1`), passed on: the fields typed here are the ones a page needs.
+ */
+export interface StudioPresetInput {
+  id: string;
+  kind: 'text' | 'picture';
+  label: string;
+  required: boolean;
+  /** A text's most characters. */
+  max?: number;
+  multiline?: boolean;
+  /** A picture's largest size, and the types taken (`image/jpeg`…). */
+  maxBytes?: number;
+  types?: readonly string[];
+}
+
+export interface StudioPreset {
+  /** `<app>/<preset>`, e.g. `ecommerce-shop/product-texts`. */
+  id: string;
+  /** The app it is for, as installed here (`ecommerce-shop@0.3.1`). */
+  app: string;
+  kind: 'run' | 'job';
+  label: string;
+  description: string;
+  /** What a done run charges, shown before it runs. */
+  credits: number;
+  inputs: readonly StudioPresetInput[];
+  /** The record columns it reads: the first entry is the record's own table. */
+  reads: readonly { table: string; columns: readonly string[]; as?: string; via?: string; of?: string; last?: number }[];
+  /** What it makes, and where each result can be saved. */
+  outputs: readonly { field: string; kind: 'text' | 'list' | 'picture'; label: string; to: { table: string; column: string } | { email: 'subject' | 'body' } }[];
+}
+
+export interface StudioPresets {
+  lang: string;
+  presets: readonly StudioPreset[];
+}
+
+export interface StudioCredits {
+  tier: 'trial' | 'paid';
+  credits_left: number;
+  payg: { on: boolean; left: number };
+  resets_at: string | null;
+  free_run: boolean;
+  /** Where credits are added (adminium.app's billing page). */
+  billing_url: string;
+}
+
+/** A result of a run: words and lists as made; a picture kept as the person's own new file, not yet in any record. */
+export type StudioResult =
+  | { field: string; kind: 'text'; value: string }
+  | { field: string; kind: 'list'; value: unknown[] }
+  | { field: string; kind: 'picture'; fileId: string; mime: string; contentPath: string; made: { service: string; model: string } };
+
+export interface StudioRun {
+  id: string;
+  preset: string;
+  state: 'running' | 'done' | 'failed' | 'refused';
+  /** The preset's list, and what was charged (0 for the free run or a run that failed). */
+  credits: number;
+  charged: number;
+  free: boolean;
+  error: string | null;
+  /** Present once the run is done. */
+  results?: readonly StudioResult[];
+}
+
+export interface StudioRunInput {
+  preset: string;
+  /** By the preset's input ids: words, or `{ fileId }` of a picture the person may read (at most 4, 5 MiB each). */
+  inputs?: Record<string, string | number | boolean | null | { fileId: string }>;
+  /** The record the preset reads. `table` is its table's name, `id` its key. */
+  record?: { connectionId: string; table: string; id: string | number };
+  /** The database the pictures are kept for when no record is named. */
+  connectionId?: string;
+}
+
+/**
+ * A refusal as a page shows it, thrown by each call: `STUDIO_OFF`, `FORBIDDEN`, `STUDIO_NO_CREDITS`
+ * (with `billing_url` in `details`: an "Add credits" button), `STUDIO_BUSY`, `STUDIO_TIMEOUT`…, and
+ * Studio's own sentence in `message`.
+ */
+export interface StudioError extends DataError {
+  status: number;
+}
+
+export interface AddOnStudio {
+  /** Studio is on for this server and the person may use it: offer it only then. */
+  readonly available: boolean;
+  presets: () => Promise<StudioPresets>;
+  credits: () => Promise<StudioCredits>;
+  /** Runs a preset. A long job answers its state without results: `poll` it until it is done. */
+  run: (input: StudioRunInput) => Promise<StudioRun>;
+  poll: (runId: string) => Promise<StudioRun>;
+}
+
 /** The data kit's hooks, by name. */
 export interface AddOnDataHooks {
   useRecords: (table: string, options?: UseRecordsOptions) => UseRecordsResult;
@@ -375,6 +475,12 @@ export interface AddOnDataHooks {
    * it from a button's press.
    */
   openAssistant: (options?: { prompt?: string }) => boolean;
+  /**
+   * Adminium Studio (from Adminium 0.4.1; absent before): its presets, the account's credits, a
+   * run and a long job's poll. Plain calls, not hooks. A page asks `studio?.available` before it
+   * offers anything.
+   */
+  studio: AddOnStudio;
 }
 
 /**
