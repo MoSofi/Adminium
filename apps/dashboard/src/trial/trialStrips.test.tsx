@@ -3,7 +3,7 @@
  * Trial mode on screen: the two strips with days left (and on the last day),
  * the one strip once the trial has ended (from the end date, never a count of
  * 0) with the page's writes locked and "Read-only" after the title, Upgrade
- * only with the operator's address and in the same tab, the full warning
+ * only with the operator's address and in the same tab, the full no-backups
  * sentence on a phone, the strips' own mounts on the sign-in and setup
  * pages (the setup wizard's in `trialSetupMount.test.tsx`), and Upgrade's
  * place in the user menu.
@@ -58,7 +58,7 @@ afterEach(() => {
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
 const UPGRADE = 'https://operator.example/upgrade?instance=https%3A%2F%2Fhollis.try.example.com';
-const SENTENCE = 'This is a test environment. Please don’t put real customer data in.';
+const SENTENCE = 'Trials have no backups. Export anything you want to keep.';
 
 function trialEnding(inMs: number, upgradeUrl: string | null = UPGRADE): TrialInfo {
   return { on: true, endsAt: new Date(Date.now() + inMs).toISOString(), daysLeft: inMs > 0 ? Math.ceil(inMs / DAY) : null, upgradeUrl };
@@ -84,11 +84,11 @@ function LockProbe(): ReactNode {
 }
 
 describe('the trial strips', () => {
-  it('with days left: the warning, then "9 days left · Export everything · Upgrade", neither closable', async () => {
+  it('with days left: the no-backups note, then "9 days left · Export everything · Upgrade", neither closable', async () => {
     render(withInfo(trialEnding(9 * DAY - HOUR), <TrialMount shell />));
-    const warning = await screen.findByTestId('trial-test-environment');
-    expect(warning.getAttribute('role')).toBe('note');
-    expect(warning.textContent).toBe(SENTENCE);
+    const note = await screen.findByTestId('trial-no-backups');
+    expect(note.getAttribute('role')).toBe('note');
+    expect(note.textContent).toBe(SENTENCE);
     const days = screen.getByTestId('trial-days');
     expect(days.getAttribute('role')).toBe('note');
     expect(days.textContent).toContain('9 days left');
@@ -117,12 +117,12 @@ describe('the trial strips', () => {
     window.innerWidth = 390;
     window.dispatchEvent(new Event('resize'));
     render(withInfo(trialEnding(9 * DAY), <TrialMount shell />));
-    const warning = await screen.findByTestId('trial-test-environment');
-    expect(warning.textContent).toBe(SENTENCE);
-    expect(warning.className).toContain('flex-wrap');
-    const sentence = warning.querySelector('span');
+    const note = await screen.findByTestId('trial-no-backups');
+    expect(note.textContent).toBe(SENTENCE);
+    expect(note.className).toContain('flex-wrap');
+    const sentence = note.querySelector('span');
     expect(sentence?.className ?? '').not.toMatch(/truncate|nowrap|ellipsis/);
-    expect(warning.getAttribute('aria-label')).toBeNull();
+    expect(note.getAttribute('aria-label')).toBeNull();
   });
 
   it('ended, from the end date: one strip, role="status", "Read-only" after the title, writes locked', async () => {
@@ -144,7 +144,7 @@ describe('the trial strips', () => {
     expect(ended.textContent).toContain('This trial has ended.');
     expect(ended.textContent).toContain('Export everything');
     expect(screen.getByRole('link', { name: 'Upgrade' }).getAttribute('href')).toBe(UPGRADE);
-    expect(screen.queryByTestId('trial-test-environment')).toBeNull();
+    expect(screen.queryByTestId('trial-no-backups')).toBeNull();
     expect(screen.queryByTestId('trial-days')).toBeNull();
     expect((await screen.findByTestId('trial-read-only')).textContent).toBe('Read-only');
     expect(screen.getByTestId('lock').textContent).toBe('Read-only: this trial has ended');
@@ -191,10 +191,10 @@ describe('the strips’ own mounts outside the shell', () => {
   it('on the sign-in page (and every screen of its layout, the setup token screen among them): above the card', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => jsonResponse(200, { data: { appName: 'Adminium', logoUrl: null, showVersion: false } })));
     render(withInfo(trialEnding(9 * DAY), <AuthScreenLayout documentTitle="Sign in"><form aria-label="Sign in" /></AuthScreenLayout>));
-    const warning = await screen.findByTestId('trial-test-environment');
+    const note = await screen.findByTestId('trial-no-backups');
     const form = screen.getByRole('form', { name: 'Sign in' });
     // Before the card in the page's order.
-    expect(warning.compareDocumentPosition(form) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(note.compareDocumentPosition(form) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByTestId('trial-days').textContent).toContain('9 days left');
     // Signed out, no page's writes are locked.
     expect(screen.queryByTestId('trial-read-only')).toBeNull();
@@ -217,7 +217,7 @@ describe('the strips’ own mounts outside the shell', () => {
     const field = screen.getByRole('textbox', { name: 'Email' });
     await userEvent.setup().type(field, 'dana@');
     act(() => client.setQueryData(['system', 'info'], { trial: trialEnding(9 * DAY) }));
-    expect(await screen.findByTestId('trial-test-environment')).toBeTruthy();
+    expect(await screen.findByTestId('trial-no-backups')).toBeTruthy();
     expect(screen.getByRole('textbox', { name: 'Email' })).toBe(field);
     expect((field as HTMLInputElement).value).toBe('dana@');
   });
@@ -338,12 +338,12 @@ describe('a trial on the visitor’s own database', () => {
     );
   }
 
-  it('signed in: "Using your database at {host}" in place of the test-environment line, with Change', async () => {
+  it('signed in: "Using your database at {host}" in place of the no-backups line, with Change', async () => {
     render(withOwn({ ownDatabase: own }, { editUrl: 'https://adminium.app/account/' }));
     const line = await screen.findByTestId('trial-own-database');
     expect(line.textContent).toContain('Using your database at db.acme.io');
     expect(line.getAttribute('role')).toBe('note');
-    expect(screen.queryByTestId('trial-test-environment')).toBeNull();
+    expect(screen.queryByTestId('trial-no-backups')).toBeNull();
     expect(screen.getByRole('link', { name: 'Change' }).getAttribute('href')).toBe('https://adminium.app/account/');
     expect(screen.getByTestId('trial-days')).toBeTruthy();
   });
@@ -361,9 +361,9 @@ describe('a trial on the visitor’s own database', () => {
     expect((await screen.findByTestId('trial-own-database')).textContent).toContain('Can’t reach your database: it does not answer');
   });
 
-  it('without one: the test-environment line, as before', async () => {
+  it('without one: the no-backups line, as before', async () => {
     render(withOwn({ ownDatabase: null }));
-    expect((await screen.findByTestId('trial-test-environment')).textContent).toBe(SENTENCE);
+    expect((await screen.findByTestId('trial-no-backups')).textContent).toBe(SENTENCE);
     expect(screen.queryByTestId('trial-own-database')).toBeNull();
   });
 });

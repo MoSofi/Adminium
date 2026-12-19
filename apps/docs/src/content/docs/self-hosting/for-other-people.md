@@ -394,8 +394,8 @@ at an address you gave it, never one a visitor chose.
 | A fourth source connection | Off | — | |
 
 Every page also carries two strips that cannot be closed, on the sign-in and
-setup screens too: "This is a test environment. Please don't put real customer
-data in." and the days left, with **Export everything** and, when you set
+setup screens too: "Trials have no backups. Export anything you want to keep."
+and the days left, with **Export everything** and, when you set
 `ADMINIUM_TRIAL_UPGRADE_URL`, **Upgrade**. The details of each part:
 [size caps](/self-hosting/env-vars/#size-caps-in-trial-mode),
 [public pages](/self-hosting/env-vars/#public-pages-in-trial-mode),

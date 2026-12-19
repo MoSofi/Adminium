@@ -2352,7 +2352,7 @@ export default {
     "reasonNotAllowed": "Provozovatel to v této instalaci nepovoluje."
   },
   "trial": {
-    "testEnvironment": "Toto je testovací prostředí. Nezadávejte sem prosím skutečná data zákazníků.",
+    "noBackups": "Zkušební verze se nezálohují. Exportujte vše, co si chcete ponechat.",
     "daysLeft": "{count, plural, one {Zbývá # den} few {Zbývají # dny} many {Zbývá # dne} other {Zbývá # dní}}",
     "exportEverything": "Exportovat vše",
     "upgrade": "Upgradovat",

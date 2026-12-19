@@ -4,9 +4,9 @@
  * sign-in and setup cards), the one strip once the trial has ended, the
  * read-only state, and the Upgrade entry points.
  *
- *  - Running: "This is a test environment. Please don’t put real customer
- *    data in." (`role="note"`, the full sentence on every width, wrapping on
- *    a phone), then "N days left · Export everything [· Upgrade]". Neither
+ *  - Running: "Trials have no backups. Export anything you want to keep."
+ *    (`role="note"`, the full sentence on every width, wrapping on a phone),
+ *    then "N days left · Export everything [· Upgrade]". Neither
  *    can be closed.
  *  - Ended (from `endsAt`, never a count of 0): one strip, `role="status"`,
  *    "This trial has ended. · Export everything [· Upgrade]". In the shell the
@@ -14,7 +14,7 @@
  *    save control the page templates draw is locked with the reason
  *    (`setWriteLock`, @adminium/widgets); the server refuses the write itself.
  *  - On the visitor's own database (an operator project's `yours`): "Using
- *    your database at {host}" in place of the test-environment line, or
+ *    your database at {host}" in place of the no-backups line, or
  *    "Can’t reach your database at {host}: why" while it is down, with Change
  *    (adminium.app's account page, where it was connected). Before sign-in
  *    the host is not known (`/system/info` never names it): the line says
@@ -27,7 +27,7 @@
  */
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { CircleArrowUp, Database, FlaskConical, Hourglass, Lock } from 'lucide-react';
+import { ArchiveX, CircleArrowUp, Database, Hourglass, Lock } from 'lucide-react';
 import { useEffect, useState, type ReactElement, type ReactNode } from 'react';
 import { Button, Card, DropdownMenuItem, DropdownMenuSeparator } from '@adminium/ui';
 import { setWriteLock } from '@adminium/widgets';
@@ -215,19 +215,15 @@ export function TrialStrips({ shell = false }: { shell?: boolean }): ReactNode {
   }
 
   const days = daysLeftAt(trial, now) ?? 1;
-  // A trial on the visitor's own database says so in place of "test environment": with its host once signed in.
+  // A trial on the visitor's own database says so in place of "no backups": with its host once signed in.
   const own = ownDatabaseLine(boot.data?.ownDatabase, info.data?.ownDatabase);
   return (
     <>
       {own === null ? (
-        <div
-          role="note"
-          className={`${STRIP} gap-x-[9px] border-[color-mix(in_srgb,var(--warn)_22%,transparent)] bg-warn-soft py-1.5 text-fg sm:py-2`}
-          data-testid="trial-test-environment"
-        >
-          <FlaskConical aria-hidden="true" className="size-[15px] shrink-0 text-warn" />
+        <div role="note" className={`${STRIP} border-border bg-surface-2 py-1.5 text-fg-muted`} data-testid="trial-no-backups">
+          <ArchiveX aria-hidden="true" className="size-[15px] shrink-0" />
           {/* The whole sentence on every width: on a phone it wraps rather than shortening. */}
-          <span className="min-w-0 flex-1">{t('trial.testEnvironment', 'This is a test environment. Please don’t put real customer data in.')}</span>
+          <span className="min-w-0 flex-1">{t('trial.noBackups', 'Trials have no backups. Export anything you want to keep.')}</span>
         </div>
       ) : (
         <OwnDatabaseStrip own={own} />

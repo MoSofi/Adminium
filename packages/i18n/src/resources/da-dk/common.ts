@@ -2352,7 +2352,7 @@ export default {
     "reasonNotAllowed": "Operatøren tillader ikke dette på denne installation."
   },
   "trial": {
-    "testEnvironment": "Dette er et testmiljø. Indtast venligst ikke rigtige kundedata.",
+    "noBackups": "Prøveperioder har ingen sikkerhedskopier. Eksportér alt, du vil beholde.",
     "daysLeft": "{count, plural, one {# dag tilbage} other {# dage tilbage}}",
     "exportEverything": "Eksportér alt",
     "upgrade": "Opgrader",

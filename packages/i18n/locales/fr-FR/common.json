@@ -2342,7 +2342,7 @@
     "reasonNotAllowed": "L’opérateur n’autorise pas cela sur cette installation."
   },
   "trial": {
-    "testEnvironment": "Ceci est un environnement de test. Merci de ne pas y saisir de vraies données clients.",
+    "noBackups": "Les essais ne sont pas sauvegardés. Exportez tout ce que vous voulez garder.",
     "daysLeft": "{count, plural, one {# jour restant} other {# jours restants}}",
     "exportEverything": "Tout exporter",
     "upgrade": "Mettre à niveau",

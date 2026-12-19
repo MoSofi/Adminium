@@ -64,7 +64,7 @@ const UPGRADE_URL = 'https://upgrade.example.test/keep';
 const OWNER = { email: 'owner@trial.example.test', password: 'a-long-trial-owner-password' };
 /** Its own address on every run: the sink is the run's, and a server reused locally keeps what earlier runs sent. */
 const TEAMMATE = `mate-${randomBytes(4).toString('hex')}@trial.example.test`;
-const TEST_ENVIRONMENT = 'This is a test environment. Please don’t put real customer data in.';
+const NO_BACKUPS = 'Trials have no backups. Export anything you want to keep.';
 const READ_ONLY = 'Read-only: this trial has ended';
 const NOINDEX = 'noindex, nofollow';
 /** A public page every instance serves: the mail door's answer to a link it does not know. */
@@ -284,9 +284,9 @@ const days = (n: number): string => new Date(Date.now() + n * 24 * 60 * 60 * 100
 
 /** Both strips of a running trial, whole and unclosable. */
 async function expectRunningStrips(page: Page): Promise<void> {
-  const note = page.getByTestId('trial-test-environment');
+  const note = page.getByTestId('trial-no-backups');
   await expect(note).toBeVisible();
-  await expect(note).toHaveText(TEST_ENVIRONMENT);
+  await expect(note).toHaveText(NO_BACKUPS);
   await expect(note).toHaveAttribute('role', 'note');
   const daysStrip = page.getByTestId('trial-days');
   await expect(daysStrip).toBeVisible();
@@ -410,8 +410,8 @@ test.describe('trial mode', () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.reload();
     await expectRunningStrips(page);
-    const note = page.getByTestId('trial-test-environment');
-    const sentence = note.getByText(TEST_ENVIRONMENT);
+    const note = page.getByTestId('trial-no-backups');
+    const sentence = note.getByText(NO_BACKUPS);
     const lineHeight = await sentence.evaluate((el) => parseFloat(getComputedStyle(el).lineHeight));
     expect((await sentence.boundingBox())?.height ?? 0).toBeGreaterThan(lineHeight * 1.5);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
@@ -521,7 +521,7 @@ test.describe('trial mode', () => {
     expect(hidden.robots).toBe(NOINDEX);
     // Staff pages stay, and Studio says why with the operator's reason.
     await page.goto('/studio/settings');
-    await expect(page.getByTestId('trial-test-environment')).toBeVisible();
+    await expect(page.getByTestId('trial-no-backups')).toBeVisible();
     await expect(page.getByText('Your public pages are hidden by the operator.')).toBeVisible();
     await expect(page.getByText('Reason: Reported as phishing; under review.')).toBeVisible();
 
@@ -542,7 +542,7 @@ test.describe('trial mode', () => {
     await expect(ended).toContainText('This trial has ended.');
     await expect(ended.getByTestId('trial-export')).toBeVisible();
     await expect(ended.getByTestId('trial-upgrade')).toBeVisible();
-    await expect(page.getByTestId('trial-test-environment')).toHaveCount(0);
+    await expect(page.getByTestId('trial-no-backups')).toHaveCount(0);
     await expect(page.getByTestId('trial-days')).toHaveCount(0);
 
     if (hasSource) {

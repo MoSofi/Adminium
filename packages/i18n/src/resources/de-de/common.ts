@@ -2352,7 +2352,7 @@ export default {
     "reasonNotAllowed": "Der Betreiber erlaubt das in dieser Installation nicht."
   },
   "trial": {
-    "testEnvironment": "Dies ist eine Testumgebung. Bitte geben Sie keine echten Kundendaten ein.",
+    "noBackups": "Testzeiträume werden nicht gesichert. Exportieren Sie alles, was Sie behalten möchten.",
     "daysLeft": "{count, plural, one {Noch # Tag} other {Noch # Tage}}",
     "exportEverything": "Alles exportieren",
     "upgrade": "Upgrade",

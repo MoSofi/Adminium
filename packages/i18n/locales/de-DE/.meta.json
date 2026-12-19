@@ -12175,6 +12175,10 @@
     "status": "mt",
     "srcHash": "7089c1cc58f6"
   },
+  "common.trial.noBackups": {
+    "status": "mt",
+    "srcHash": "cd356f8932ce"
+  },
   "common.trial.ownDatabase": {
     "status": "mt",
     "srcHash": "386ec5bc0059"
@@ -12242,10 +12246,6 @@
   "common.trial.readOnlyChip": {
     "status": "mt",
     "srcHash": "9b19a5a212de"
-  },
-  "common.trial.testEnvironment": {
-    "status": "mt",
-    "srcHash": "67039b6a90b6"
   },
   "common.trial.upgrade": {
     "status": "src",
