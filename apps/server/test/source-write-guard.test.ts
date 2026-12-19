@@ -57,6 +57,8 @@ const ALLOWED: Record<string, string> = {
     "the nightly sweep's step for a record class the app marks `bundle`: one person's closed year past its period (a request's events, sick record and notes, and the request) deleted whole, as the system, under the person's lock and never for a held person; no person's save is involved, and nothing still kept depends on what goes",
   'crud/rows-naming.ts':
     "a leaver's rows handed to somebody else, as the person is suspended or removed: only the columns that decide whose a row is, a database's rows in one transaction, with one audit entry a table and the count (`rbac/hand-over.ts`) — no hook, rule or live frame a row, for a person who is no longer here",
+  'crud/guardian-address.ts':
+    "a guardian link's proofs emptied, and a link proved no longer taken out of the active state, inside the write that changed a person's sign-in address (the write service's `written` step, in its transaction): proofs no writer may set for anyone (`crud/guardian-links.ts`), cleared so the new mailbox proves itself again; the address change's own audit entry and live frame carry it",
   'outbox/release.ts':
     "a removed row's mail (`outbox.onDelete: release`): inside the delete's own write, the outbox rows that link to it lose the link, as a foreign key's ON DELETE SET NULL would, and its messages that had not gone are skipped as removed — put back as they were when the delete removes nothing; the delete's audit and live frame carry it",
   'apps/derived-fill.ts':
