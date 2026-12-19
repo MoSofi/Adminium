@@ -610,7 +610,13 @@ class PublicPriceChanged extends Error {
  * `needs-minimum`, `not-for-these-items` and `needs-sign-in` are what a guest is told of a typed discount
  * code beside `unknown` and `used-up`: each says what to do next and gives nothing away about the code.
  */
-const TREE_NAMED: ReadonlySet<string> = new Set(['too-long', 'format', 'required', 'invalid-character', 'too-short', 'too-small', 'too-large', 'unknown', 'used-up', 'needs-minimum', 'not-for-these-items', 'needs-sign-in', 'not-found']);
+/**
+ * A file column's refusals, as an upload's own are told (`public-uploads/columns.ts`): a file that is not here
+ * (another person's, another column's, gone — said alike, so it tells nothing of whose), of a kind the column does
+ * not take, too large, too many.
+ */
+const FILE_NAMED = ['file-not-here', 'file-type', 'file-too-large', 'too-many-files'] as const;
+const TREE_NAMED: ReadonlySet<string> = new Set(['too-long', 'format', 'required', 'invalid-character', 'too-short', 'too-small', 'too-large', 'unknown', 'used-up', 'needs-minimum', 'not-for-these-items', 'needs-sign-in', 'not-found', ...FILE_NAMED]);
 
 /**
  * The state a row must be in for an update to touch it (`writable_when`), as
@@ -912,8 +918,8 @@ const BOOKING_REASONS: Readonly<Record<string, string>> = {
  * turn on what the stored row holds in another one (`requiredWhen`), which a
  * caller who may change a row need not be able to read.
  */
-const CREATE_NAMED: ReadonlySet<string> = new Set(['too-long', 'format', 'required', 'invalid-character', 'unknown', 'used-up', 'needs-minimum', 'not-for-these-items', 'needs-sign-in', 'not-found']);
-const UPDATE_NAMED: ReadonlySet<string> = new Set(['too-long', 'format', 'invalid-character', 'unknown', 'used-up', 'needs-minimum', 'not-for-these-items', 'needs-sign-in', 'not-found']);
+const CREATE_NAMED: ReadonlySet<string> = new Set(['too-long', 'format', 'required', 'invalid-character', 'unknown', 'used-up', 'needs-minimum', 'not-for-these-items', 'needs-sign-in', 'not-found', ...FILE_NAMED]);
+const UPDATE_NAMED: ReadonlySet<string> = new Set(['too-long', 'format', 'invalid-character', 'unknown', 'used-up', 'needs-minimum', 'not-for-these-items', 'needs-sign-in', 'not-found', ...FILE_NAMED]);
 
 /** What a caller may be told of a refused value: the entry's writable columns, and the reasons above. */
 interface Told {

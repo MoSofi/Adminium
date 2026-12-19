@@ -178,8 +178,9 @@ describe.each(LEGS)('a learner’s files on a hand-in — %s', (dialect, availab
   it.skipIf(!available)('lets another learner neither name the files nor read them', async () => {
     const leos = await uploaded(s['leo']!, pdf(KB));
     const named = await g.request('POST', '/records/submissions_verified', { payload: { values: { assignment_id: 1, state: 'draft', files: [files[0]!] } }, session: s['leo']! });
-    // Refused as any file not theirs is: nothing said of whose it is.
+    // Refused as any file not here is, the column and the reason said: nothing of whose it is.
     expect(named.statusCode).toBe(400);
+    expect((named.json() as { error: { params?: Doc } }).error.params).toMatchObject({ column: 'files', reason: 'file-not-here' });
     expect((await h.rows('select id from submissions where person_id = 2')).length).toBe(0);
     const own = await g.request('POST', '/records/submissions_verified', { payload: { values: { assignment_id: 1, state: 'draft', files: [leos] } }, session: s['leo']! });
     expect(own.statusCode, own.body).toBe(201);
