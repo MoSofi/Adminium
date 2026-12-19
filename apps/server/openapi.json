@@ -39825,7 +39825,8 @@
                                                             "type": "string",
                                                             "enum": [
                                                               "own",
-                                                              "team"
+                                                              "team",
+                                                              "readable"
                                                             ]
                                                           },
                                                           "sum": {
@@ -39933,7 +39934,6 @@
                                                         "required": [
                                                           "key",
                                                           "table",
-                                                          "owner",
                                                           "where",
                                                           "orderBy",
                                                           "limit"
@@ -41821,7 +41821,8 @@
                                                                                   "type": "string",
                                                                                   "enum": [
                                                                                     "own",
-                                                                                    "team"
+                                                                                    "team",
+                                                                                    "readable"
                                                                                   ]
                                                                                 },
                                                                                 "sum": {
@@ -41929,7 +41930,6 @@
                                                                               "required": [
                                                                                 "key",
                                                                                 "table",
-                                                                                "owner",
                                                                                 "where",
                                                                                 "orderBy",
                                                                                 "limit"
@@ -43632,7 +43632,8 @@
                                                                                   "type": "string",
                                                                                   "enum": [
                                                                                     "own",
-                                                                                    "team"
+                                                                                    "team",
+                                                                                    "readable"
                                                                                   ]
                                                                                 },
                                                                                 "sum": {
@@ -43740,7 +43741,6 @@
                                                                               "required": [
                                                                                 "key",
                                                                                 "table",
-                                                                                "owner",
                                                                                 "where",
                                                                                 "orderBy",
                                                                                 "limit"
@@ -46444,7 +46444,8 @@
                                                     "type": "string",
                                                     "enum": [
                                                       "own",
-                                                      "team"
+                                                      "team",
+                                                      "readable"
                                                     ]
                                                   },
                                                   "sum": {
@@ -46550,8 +46551,7 @@
                                                 },
                                                 "required": [
                                                   "key",
-                                                  "table",
-                                                  "owner"
+                                                  "table"
                                                 ]
                                               }
                                             },
@@ -48342,7 +48342,8 @@
                                                                           "type": "string",
                                                                           "enum": [
                                                                             "own",
-                                                                            "team"
+                                                                            "team",
+                                                                            "readable"
                                                                           ]
                                                                         },
                                                                         "sum": {
@@ -48448,8 +48449,7 @@
                                                                       },
                                                                       "required": [
                                                                         "key",
-                                                                        "table",
-                                                                        "owner"
+                                                                        "table"
                                                                       ]
                                                                     }
                                                                   },
@@ -50063,7 +50063,8 @@
                                                                           "type": "string",
                                                                           "enum": [
                                                                             "own",
-                                                                            "team"
+                                                                            "team",
+                                                                            "readable"
                                                                           ]
                                                                         },
                                                                         "sum": {
@@ -50169,8 +50170,7 @@
                                                                       },
                                                                       "required": [
                                                                         "key",
-                                                                        "table",
-                                                                        "owner"
+                                                                        "table"
                                                                       ]
                                                                     }
                                                                   },
@@ -52759,7 +52759,8 @@
                                                       "type": "string",
                                                       "enum": [
                                                         "own",
-                                                        "team"
+                                                        "team",
+                                                        "readable"
                                                       ]
                                                     },
                                                     "sum": {
@@ -52867,7 +52868,6 @@
                                                   "required": [
                                                     "key",
                                                     "table",
-                                                    "owner",
                                                     "where",
                                                     "orderBy",
                                                     "limit"
@@ -54755,7 +54755,8 @@
                                                                             "type": "string",
                                                                             "enum": [
                                                                               "own",
-                                                                              "team"
+                                                                              "team",
+                                                                              "readable"
                                                                             ]
                                                                           },
                                                                           "sum": {
@@ -54863,7 +54864,6 @@
                                                                         "required": [
                                                                           "key",
                                                                           "table",
-                                                                          "owner",
                                                                           "where",
                                                                           "orderBy",
                                                                           "limit"
@@ -56566,7 +56566,8 @@
                                                                             "type": "string",
                                                                             "enum": [
                                                                               "own",
-                                                                              "team"
+                                                                              "team",
+                                                                              "readable"
                                                                             ]
                                                                           },
                                                                           "sum": {
@@ -56674,7 +56675,6 @@
                                                                         "required": [
                                                                           "key",
                                                                           "table",
-                                                                          "owner",
                                                                           "where",
                                                                           "orderBy",
                                                                           "limit"
@@ -60240,7 +60240,8 @@
                                                       "type": "string",
                                                       "enum": [
                                                         "own",
-                                                        "team"
+                                                        "team",
+                                                        "readable"
                                                       ]
                                                     },
                                                     "sum": {
@@ -60348,7 +60349,6 @@
                                                   "required": [
                                                     "key",
                                                     "table",
-                                                    "owner",
                                                     "where",
                                                     "orderBy",
                                                     "limit"
@@ -62236,7 +62236,8 @@
                                                                             "type": "string",
                                                                             "enum": [
                                                                               "own",
-                                                                              "team"
+                                                                              "team",
+                                                                              "readable"
                                                                             ]
                                                                           },
                                                                           "sum": {
@@ -62344,7 +62345,6 @@
                                                                         "required": [
                                                                           "key",
                                                                           "table",
-                                                                          "owner",
                                                                           "where",
                                                                           "orderBy",
                                                                           "limit"
@@ -64047,7 +64047,8 @@
                                                                             "type": "string",
                                                                             "enum": [
                                                                               "own",
-                                                                              "team"
+                                                                              "team",
+                                                                              "readable"
                                                                             ]
                                                                           },
                                                                           "sum": {
@@ -64155,7 +64156,6 @@
                                                                         "required": [
                                                                           "key",
                                                                           "table",
-                                                                          "owner",
                                                                           "where",
                                                                           "orderBy",
                                                                           "limit"
@@ -66846,7 +66846,8 @@
                                                     "type": "string",
                                                     "enum": [
                                                       "own",
-                                                      "team"
+                                                      "team",
+                                                      "readable"
                                                     ]
                                                   },
                                                   "sum": {
@@ -66952,8 +66953,7 @@
                                                 },
                                                 "required": [
                                                   "key",
-                                                  "table",
-                                                  "owner"
+                                                  "table"
                                                 ]
                                               }
                                             },
@@ -68744,7 +68744,8 @@
                                                                           "type": "string",
                                                                           "enum": [
                                                                             "own",
-                                                                            "team"
+                                                                            "team",
+                                                                            "readable"
                                                                           ]
                                                                         },
                                                                         "sum": {
@@ -68850,8 +68851,7 @@
                                                                       },
                                                                       "required": [
                                                                         "key",
-                                                                        "table",
-                                                                        "owner"
+                                                                        "table"
                                                                       ]
                                                                     }
                                                                   },
@@ -70465,7 +70465,8 @@
                                                                           "type": "string",
                                                                           "enum": [
                                                                             "own",
-                                                                            "team"
+                                                                            "team",
+                                                                            "readable"
                                                                           ]
                                                                         },
                                                                         "sum": {
@@ -70571,8 +70572,7 @@
                                                                       },
                                                                       "required": [
                                                                         "key",
-                                                                        "table",
-                                                                        "owner"
+                                                                        "table"
                                                                       ]
                                                                     }
                                                                   },
@@ -73166,7 +73166,8 @@
                                                       "type": "string",
                                                       "enum": [
                                                         "own",
-                                                        "team"
+                                                        "team",
+                                                        "readable"
                                                       ]
                                                     },
                                                     "sum": {
@@ -73274,7 +73275,6 @@
                                                   "required": [
                                                     "key",
                                                     "table",
-                                                    "owner",
                                                     "where",
                                                     "orderBy",
                                                     "limit"
@@ -75162,7 +75162,8 @@
                                                                             "type": "string",
                                                                             "enum": [
                                                                               "own",
-                                                                              "team"
+                                                                              "team",
+                                                                              "readable"
                                                                             ]
                                                                           },
                                                                           "sum": {
@@ -75270,7 +75271,6 @@
                                                                         "required": [
                                                                           "key",
                                                                           "table",
-                                                                          "owner",
                                                                           "where",
                                                                           "orderBy",
                                                                           "limit"
@@ -76973,7 +76973,8 @@
                                                                             "type": "string",
                                                                             "enum": [
                                                                               "own",
-                                                                              "team"
+                                                                              "team",
+                                                                              "readable"
                                                                             ]
                                                                           },
                                                                           "sum": {
@@ -77081,7 +77082,6 @@
                                                                         "required": [
                                                                           "key",
                                                                           "table",
-                                                                          "owner",
                                                                           "where",
                                                                           "orderBy",
                                                                           "limit"
@@ -79908,7 +79908,8 @@
                                                       "type": "string",
                                                       "enum": [
                                                         "own",
-                                                        "team"
+                                                        "team",
+                                                        "readable"
                                                       ]
                                                     },
                                                     "sum": {
@@ -80016,7 +80017,6 @@
                                                   "required": [
                                                     "key",
                                                     "table",
-                                                    "owner",
                                                     "where",
                                                     "orderBy",
                                                     "limit"
@@ -81904,7 +81904,8 @@
                                                                             "type": "string",
                                                                             "enum": [
                                                                               "own",
-                                                                              "team"
+                                                                              "team",
+                                                                              "readable"
                                                                             ]
                                                                           },
                                                                           "sum": {
@@ -82012,7 +82013,6 @@
                                                                         "required": [
                                                                           "key",
                                                                           "table",
-                                                                          "owner",
                                                                           "where",
                                                                           "orderBy",
                                                                           "limit"
@@ -83715,7 +83715,8 @@
                                                                             "type": "string",
                                                                             "enum": [
                                                                               "own",
-                                                                              "team"
+                                                                              "team",
+                                                                              "readable"
                                                                             ]
                                                                           },
                                                                           "sum": {
@@ -83823,7 +83824,6 @@
                                                                         "required": [
                                                                           "key",
                                                                           "table",
-                                                                          "owner",
                                                                           "where",
                                                                           "orderBy",
                                                                           "limit"
@@ -86511,7 +86511,8 @@
                                                     "type": "string",
                                                     "enum": [
                                                       "own",
-                                                      "team"
+                                                      "team",
+                                                      "readable"
                                                     ]
                                                   },
                                                   "sum": {
@@ -86617,8 +86618,7 @@
                                                 },
                                                 "required": [
                                                   "key",
-                                                  "table",
-                                                  "owner"
+                                                  "table"
                                                 ]
                                               }
                                             },
@@ -88409,7 +88409,8 @@
                                                                           "type": "string",
                                                                           "enum": [
                                                                             "own",
-                                                                            "team"
+                                                                            "team",
+                                                                            "readable"
                                                                           ]
                                                                         },
                                                                         "sum": {
@@ -88515,8 +88516,7 @@
                                                                       },
                                                                       "required": [
                                                                         "key",
-                                                                        "table",
-                                                                        "owner"
+                                                                        "table"
                                                                       ]
                                                                     }
                                                                   },
@@ -90130,7 +90130,8 @@
                                                                           "type": "string",
                                                                           "enum": [
                                                                             "own",
-                                                                            "team"
+                                                                            "team",
+                                                                            "readable"
                                                                           ]
                                                                         },
                                                                         "sum": {
@@ -90236,8 +90237,7 @@
                                                                       },
                                                                       "required": [
                                                                         "key",
-                                                                        "table",
-                                                                        "owner"
+                                                                        "table"
                                                                       ]
                                                                     }
                                                                   },
@@ -260327,6 +260327,16 @@
     "/api/v1/public/files/{ref}/{rowId}/{column}": {
       "get": {
         "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "in": "query",
+            "name": "file",
+            "required": false
+          },
           {
             "schema": {
               "type": "string",
