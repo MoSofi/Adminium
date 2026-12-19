@@ -117,6 +117,8 @@ for (const [dialect, available] of LEGS) {
       await keyOf('bucket', ['intake']);
       await keyOf('daily', ['intake']);
       await keyOf('assign', ['assign']);
+      await keyOf('wide', ['intake', 'assign']);
+      await keyOf('none', []);
       await keyOf('super', 'super-admin');
     }, 180_000);
     afterAll(async () => {
@@ -252,7 +254,13 @@ for (const [dialect, available] of LEGS) {
       const superKey = await send('super', signedIn());
       expect(said(superKey)).toBe('403 FORBIDDEN');
       expect(reason(superKey)).toBe('DESK_INTAKE_SUPER_ADMIN');
-      expect(said(await send('assign', signedIn()))).toBe('404 DESK_INTAKE_NOT_HERE');
+      // The intake right and nothing else: a key that holds more is refused, one that holds nothing finds no desk.
+      for (const key of ['assign', 'wide']) {
+        const wide = await send(key, signedIn());
+        expect(said(wide)).toBe('403 FORBIDDEN');
+        expect(reason(wide)).toBe('DESK_INTAKE_KEY_TOO_WIDE');
+      }
+      expect(said(await send('none', signedIn()))).toBe('404 DESK_INTAKE_NOT_HERE');
       expect(said(await send('intake', signedIn(), url(s.t('teams'))))).toBe('404 DESK_INTAKE_NOT_HERE');
       expect(said(await send('intake', signedIn(), `/api/v1/desk/conn_nowhere/${encodeURIComponent(s.t('tickets'))}/requests`))).toBe('404 DESK_INTAKE_NOT_HERE');
       // The key reads nothing of the desk.

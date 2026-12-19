@@ -21,7 +21,8 @@
  *
  * Only a key passes: a person signed in is refused (they have the desk's own
  * screens), and so is a key of Super Admin, which holds every right by its
- * bypass and was made for something else. A key without the right on this
+ * bypass and was made for something else, and a key whose role holds anything
+ * besides the `intake` right (`DESK_INTAKE_KEY_TOO_WIDE`). A key without the right on this
  * desk's install, a table that is no desk and a desk of another install are
  * all the one answer, `DESK_INTAKE_NOT_HERE`, which an engine without this door
  * never gives (its own 404 says `NOT_FOUND`).
@@ -102,6 +103,9 @@ const REFUSED: Readonly<Record<Extract<DeskTrustedOutcome, { ok: false }>['reaso
 /** Seconds a caller waits before it tries again, when another write of the same desk held it past its wait. */
 const RETRY_AFTER_SECONDS = 2;
 
+/** A desk's intake right, of any install: the only grant a key of this door holds. */
+const INTAKE_GRANT = /^desk:[^:*]+:intake$/;
+
 const notHere = () => new AppError(404, 'DESK_INTAKE_NOT_HERE', 'There is no desk here that this key may open requests at.');
 
 /** Only a staff key passes: a person has the desk's own screens. */
@@ -118,6 +122,9 @@ export function deskIntakeRoutes(deps: DeskIntakeRouteDeps): FastifyPluginAsyncZ
       const set = await app.rbac.resolve(request);
       // Super Admin holds every right by its bypass: a key of it was made for something else, and opens nothing here.
       if (set.superAdmin) throw new ForbiddenError('Requests are opened here with a key made from the intake role, never a Super Admin key.', 'FORBIDDEN', { reason: 'DESK_INTAKE_SUPER_ADMIN' });
+      // The intake right and nothing else: a key that may also read or change anything was made for something else too,
+      // and one leak would carry both.
+      if ([...set.grants].some((grant) => !INTAKE_GRANT.test(grant))) throw new ForbiddenError('Requests are opened here with a key whose role holds the intake right and nothing else.', 'FORBIDDEN', { reason: 'DESK_INTAKE_KEY_TOO_WIDE' });
       const view = await deps.viewFor(at.connectionId);
       if (view === null) throw notHere();
       let table: ResolvedTable;
