@@ -26,7 +26,8 @@ there are, also when the section lists fewer.
 The template draws each section with a rows block that names it, `{ "block": "email.rows",
 "data": { "section": "open", "row": { "title": "{{row.name}}" }, "empty": "…" } }`, and may read
 `{{name}}`, `{{appName}}`, `{{ruleName}}`, `{{readAt}}` and `{{count.<section>}}`. Up to 6 sections
-of up to 50 rows. The validator refuses a section whose `owner` is not a staff column, a section no
+of up to 50 rows. The validator refuses a section whose `owner` is not a staff column (or that names none, but for
+`"reach": "readable"`, below), a section no
 rows block draws, and a rows block that names no section.
 
 #### A section of a team, with sums, a line a person and target cover
@@ -45,6 +46,7 @@ Four more words on a section, each read from Adminium 0.3.28 (and `within`, belo
 | Key | What it does |
 |---|---|
 | `"reach": "team"` | The rows whose `owner` is the person **or somebody they lead when the summary is sent** (the other members of every team they lead). Default `"own"`. There is no `"all"`: somebody whose role reads every row still gets their own, or their team's. Somebody who leads nobody gets their own. |
+| `"reach": "readable"` | Every row of `table` the person's roles reach, whoever's it is: the section names no `owner` (an office's count of the whole school's new enrolments; a teacher holding the same role counts their own courses'). It is the reader's reach exactly, never wider than a list they open; a table their roles do not read lists and counts nothing. No `by` and no `target`. From Adminium 0.4.0-rc.20 (the word `digest.readable`). |
 | `"sum": [columns]` | Up to 4 number columns, each added up by the database over **every** row of the section, not over the rows it lists: `{{sum.<section>.<column>}}`, written as money where the column is money and as a number otherwise. A section with no row sums to 0. |
 | `"by": "owner"` | The section lists one line a person instead of one a row, by name: `{{row.owner}}` (their name in Adminium), `{{row.count}}`, `{{row.sum.<column>}}`, and with a `target`, `{{row.target}}` and `{{row.cover}}`. Such a section has no `orderBy`; `limit` is the most lines. |
 | `"target"` | What the sum `of` is measured against: `column` of the rows of `table` whose `owner` staff column names the same people. `year`, a whole-number column, keeps only the rows of the calendar year the business is in. Fills `{{target.<section>}}` and `{{cover.<section>}}` (the sum as a share of the target, a whole percentage), and each line's own. |
@@ -96,12 +98,3 @@ section that reads a column of a row.
 A summary may wait hours for the end of its reader's quiet hours. Every summary therefore says the
 moment its figures were read, in the reader's language and on the business's clock: where the
 template writes `{{readAt}}`, or as a last line ("Figures read on …") when it does not.
-
-A signed-in person asks for their own summary with `POST /api/v1/me/summaries/{ruleId}/send`
-(`GET /api/v1/me/summaries` lists the rules that make them one). It takes no body: the rule's own
-sections, read as that person at that moment, sent to their own address, also when nothing is in
-any section and also while the rule is switched off. Three an hour for each person and rule. A
-rule that is not there and a rule that writes to roles the person does not hold answer the same
-`404`.
-
-#### What a summary does not do

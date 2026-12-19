@@ -75,6 +75,20 @@ role that may not read the name may read it, and a `copy` with `follow` puts it 
 role reaches (a post's author), kept in step with the name and emptied when the name is erased.
 Needs Adminium 0.4.0-rc.19 (the word `formula.shortName`).
 
+An `if` between two texts chooses one, from Adminium 0.4.0-rc.20 (the word `formula.textIf`): each
+branch is a `text` column of the row, a `join`, a `shortName`, an `initials`, or another such `if`,
+and at least one is not a bare column (`{ "if": [c, "a", "b"] }` stays the number formula it is).
+A certificate's check shows a learner's initials, or their full name where they chose so:
+
+```json
+{ "ref": "shown_name", "type": "text", "maxLength": 120, "nullable": true,
+  "rules": { "formula": { "if": [{ "eq": ["full_name_shown", true] }, "name", { "initials": "name" }] } } }
+```
+
+The condition is any formula condition of the row; it counts with nothing the branches make. A
+branch that is a bare column gives it back as it is held, and an empty one makes an empty column.
+A `copy` of `shown_name` onto the certificate follows the person's choice and their name.
+
 #### Numbers without gaps
 
 A tax office expects an unbroken series of invoice numbers: none twice, none skipped. A
@@ -115,17 +129,3 @@ number once taken stays taken; void the row instead.
 | `prefix` | Up to 12 letters, digits and `- _ / .` (`INV-`). |
 | `prefixSetting` | The prefix, read from a [setting](https://docs.adminium.dev/reference/manifest/#values-from-elsewhere) when the row is made. Not with `prefix`. A change applies to the next number. |
 | `pad` | The digits are padded with zeros to this many (0–12). |
-
-The `format` column is `text` and nullable, and its `maxLength` must hold the prefix and the
-padding. Give the text a `unique` constraint, as the example does: a second guard against a
-number twice, which MySQL's numbering also leans on.
-
-An import brings its own history: it keeps the numbers its rows carry, and a row that carries only
-the text, written as the table's prefix followed by digits, gets the number from those digits.
-The series then carries on after the largest. Sample rows spell a gapless number `null`, so they
-stay off the real series, unless the series is marked `sample`; see [Sample data](https://docs.adminium.dev/reference/manifest/#sample-data).
-
-#### Values from elsewhere
-
-A `default` rule fills a column on a create that leaves it empty, with a value read when the row is
-made:

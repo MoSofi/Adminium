@@ -2,6 +2,24 @@
 
 # Manifest spec: requiredSchema — Column rules
 
+```json
+{ "ref": "weight", "type": "decimal", "scale": 3, "nullable": true,
+  "rules": { "rollup": { "from": "order_lines", "via": "order_id", "sum": "weight" } } },
+{ "ref": "delivery_band_id", "type": "fk", "references": "delivery_bands", "nullable": true,
+  "rules": { "band": { "table": "delivery_bands", "min": "min_kg", "max": "max_kg",
+                       "value": "weight", "over": "empty" } } },
+{ "ref": "delivery_price", "type": "decimal", "scale": 2, "nullable": true,
+  "rules": { "copy": { "via": "delivery_band_id", "from": "price", "mode": "always" } } }
+```
+
+**When it is picked.** A band whose number the write sets is picked with the copies, before every
+copy that reads through it, so the copied price and the formulas after it see the band in the same
+write. One over a formula of the row is picked once the row's formulas are worked out, and the
+formulas over what it copies are worked out again. One over a total of child rows (or a formula
+over one) is picked whenever the total settles: a guest's order created with its lines, a line
+added, changed or removed by staff, an import. A quote (`dryRun`) picks it the same way, so it
+gives the figures the save stores.
+
 **Nobody else writes the link.** A value any writer sends for it, staff included, is dropped and the
 band picks it; an import and an undo keep the link they bring, as history. A public entry may not
 list it as writable. A band is the column's one filler (no `copy`, `default`, `lookup` or other rule

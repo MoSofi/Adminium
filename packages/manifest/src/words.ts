@@ -81,6 +81,12 @@ export const LEARNING_MAIL_FLOOR = '0.4.0-rc.19';
  */
 export const LEARNING_REVIEW_FLOOR = '0.4.0-rc.19';
 
+/**
+ * The first Adminium that answers plan 92's last app asks (LA49–LA52): a summary of every row its reader reaches, and a
+ * text formula that chooses between texts. The release round sets the real version here, in this one edit.
+ */
+export const LEARNING_FINISH_FLOOR = '0.4.0-rc.20';
+
 /** Whether an entry's chain of `visibleWith` parents ends on an entry that asks nothing of its reader (`openChild`, raw). */
 function openParent(entries: readonly unknown[], index: number, seen: ReadonlySet<number> = new Set()): boolean {
   const entry = entries[index];
@@ -122,6 +128,15 @@ function shortensName(formula: unknown): boolean {
   if (Array.isArray(formula)) return formula.some(shortensName);
   if (!isDoc(formula)) return false;
   return Object.entries(formula).some(([word, value]) => word === 'shortName' || word === 'initials' || shortensName(value));
+}
+
+/** Raw: whether a formula holds an `if` between texts (a branch a join, a shortened name, or such an `if`). */
+function choosesText(formula: unknown): boolean {
+  if (Array.isArray(formula)) return formula.some(choosesText);
+  if (!isDoc(formula)) return false;
+  const args = formula['if'];
+  if (Array.isArray(args) && args.length === 3 && [args[1], args[2]].some((branch) => isDoc(branch) && (branch['join'] !== undefined || branch['shortName'] !== undefined || branch['initials'] !== undefined || choosesText(branch)))) return true;
+  return Object.values(formula).some(choosesText);
 }
 
 /** The words of plan 92's next asks: what an Adminium before {@link LEARNING_NEXT_FLOOR} does not read. */
@@ -168,6 +183,15 @@ function learningNextWords(document: Doc, out: ManifestWord[]): void {
       const at = `requiredSchema.tables.${String(t)}.columns.${String(c)}.rules`;
       if (column['rules']['linkBy'] !== undefined) out.push({ word: 'rules.linkBy', path: `${at}.linkBy` });
       if (shortensName(column['rules']['formula'])) out.push({ word: 'formula.shortName', path: `${at}.formula` });
+      // A text formula that chooses between texts (plan 92's last asks, LEARNING_FINISH_FLOOR).
+      if (choosesText(column['rules']['formula'])) out.push({ word: 'formula.textIf', path: `${at}.formula` });
+    });
+    // A list of files a signed-in person reads back one by one (plan 92's last asks, LEARNING_FINISH_FLOOR).
+    entries.forEach((entry, e) => {
+      if (!isDoc(entry) || entry['table'] !== table['ref']) return;
+      list(entry['files']).forEach((ref, f) => {
+        if (list(table['columns']).some((column) => isDoc(column) && column['ref'] === ref && column['type'] === 'json')) out.push({ word: 'publicAccess.files.list', path: `publicAccess.${String(e)}.files.${String(f)}` });
+      });
     });
     // A listing that lists the people of a row it links to (plan 92's review asks, LEARNING_REVIEW_FLOOR).
     list(table['belongs']).forEach((way, w) => {
@@ -789,6 +813,12 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'belongs.throughVia',
   // A number the server measures between saves, not the browser (time on a lesson).
   'publicAccess.measured',
+  // Plan 92's last asks (LEARNING_FINISH_FLOOR): a summary's section of every row its reader reaches.
+  'digest.readable',
+  // A text formula that chooses between texts (a name in full, or its initials).
+  'formula.textIf',
+  // A list of files a signed-in person reads back one by one (a learner's on a hand-in).
+  'publicAccess.files.list',
 ] as const;
 export type ManifestWordName = (typeof INSTALL_FLOOR_WORD_NAMES)[number];
 
@@ -1278,6 +1308,9 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'publicAccess.guardians.invited': LEARNING_REVIEW_FLOOR,
   'belongs.throughVia': LEARNING_REVIEW_FLOOR,
   'publicAccess.measured': LEARNING_REVIEW_FLOOR,
+  'digest.readable': LEARNING_FINISH_FLOOR,
+  'formula.textIf': LEARNING_FINISH_FLOOR,
+  'publicAccess.files.list': LEARNING_FINISH_FLOOR,
 };
 
 /** The kinds of file a column takes from the release that cleans SVG and reads models and fonts whole (`ASSET_FILE_KINDS`). */
@@ -1902,6 +1935,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
             for (const key of ['reach', 'sum', 'by', 'target', 'within'] as const) {
               if (isDoc(section) && section[key] !== undefined) out.push({ word: `digest.${key}`, path: `${at}.${String(n)}.action.sections.${String(s)}.${key}` });
             }
+            if (isDoc(section) && section['reach'] === 'readable') out.push({ word: 'digest.readable', path: `${at}.${String(n)}.action.sections.${String(s)}.reach` });
           });
         }
         if (action['kind'] === 'record.create' && action['name'] !== undefined) out.push({ word: 'automations.stepName', path: `${at}.${String(n)}.action.name` });

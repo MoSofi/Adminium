@@ -1015,6 +1015,20 @@ role that may not read the name may read it, and a `copy` with `follow` puts it 
 role reaches (a post's author), kept in step with the name and emptied when the name is erased.
 Needs Adminium 0.4.0-rc.19 (the word `formula.shortName`).
 
+An `if` between two texts chooses one, from Adminium 0.4.0-rc.20 (the word `formula.textIf`): each
+branch is a `text` column of the row, a `join`, a `shortName`, an `initials`, or another such `if`,
+and at least one is not a bare column (`{ "if": [c, "a", "b"] }` stays the number formula it is).
+A certificate's check shows a learner's initials, or their full name where they chose so:
+
+```json
+{ "ref": "shown_name", "type": "text", "maxLength": 120, "nullable": true,
+  "rules": { "formula": { "if": [{ "eq": ["full_name_shown", true] }, "name", { "initials": "name" }] } } }
+```
+
+The condition is any formula condition of the row; it counts with nothing the branches make. A
+branch that is a bare column gives it back as it is held, and an empty one makes an empty column.
+A `copy` of `shown_name` onto the certificate follows the person's choice and their name.
+
 #### Numbers without gaps
 
 A tax office expects an unbroken series of invoice numbers: none twice, none skipped. A
@@ -5410,7 +5424,7 @@ the update's check, which sends `"publicAccess": true` to `POST /api/v1/apps/{ke
 | `name` | no | The entry's own name, a lower-case letter then up to 39 lower-case letters, digits and `_`, unique on its key: what a child's `visibleWith.entry` and a held row's `holds.via.entry` name when two entries of the key read one table (the catalogue anyone reads, and the courses a person holds). A handle only: the endpoint keeps the address Adminium gives it. Needs Adminium 0.4.0-rc.19. |
 | `enrol` | no | A person enrols themself free, or by a credit of their own membership, through Adminium's door on their own read of their enrolments: `{ "target", "person"?, "values"?, "at"?, "free"?, "credit"? }`. See [The enrol door](#the-enrol-door). Needs Adminium 0.4.0-rc.19. |
 | `level` | no | `lookup` (the default) or `verified`: the session the entry needs. Only with `claimedBy` or `visibleWith`. |
-| `files` | no | 1–8 `text` columns holding a file, which a signed-in person may download: the file the row names, never one by its id. Each is in `select`. Needs a `claim`, `claimedBy` or `visibleWith`. |
+| `files` | no | 1–8 `text` columns holding a file, which a signed-in person may download: the file the row names, never one by its id. From Adminium 0.4.0-rc.20 (`publicAccess.files.list`) also a `json` column holding a list of files (a learner's on a hand-in): `GET /public/files/<entry>/<row>/<column>?file=<id>` serves the one asked for, among those the row holds, and nothing else. Each is in `select`. Needs a `claim`, `claimedBy` or `visibleWith`. |
 | `uploads` | no | 1–8 `writable` file columns a guest may upload into, each with a `file.upload` rule ([Guests' uploads](#guests-uploads)). Also on each level of `children`. A column in both `uploads` and `files` may be written and read back. Needs Adminium 0.3.43. |
 | `documents` | no | 1–8 document kinds (see [Documents](#documents)) a signed-in person may list and open for the rows the entry reaches. Needs a `claim`, `claimedBy` or `visibleWith`. |
 | `sensitive` | no | Whether the rows need a verified session to see. See [A person's own rows](#a-persons-own-rows). |
@@ -6238,7 +6252,9 @@ column lists it in `uploads`. Needs Adminium 0.3.43.
    guest with no session sends one proof of work for each file; a guest signed in to the entry needs
    none. The reply's `data.id` is the upload's id. See [the REST API](/reference/rest-api/#a-guests-file-for-a-column).
 2. The page writes the id into the column: in the create (and its child rows) or in a change of a
-   row the guest is signed in to. In a `json` column it is one item of the list.
+   row the guest is signed in to. In a `json` column it is one item of the list; a change sends the
+   whole list, the files the row already holds kept beside the new one (a learner adding a file to
+   a draft hand-in). A list reads back as an array on every database.
 3. Once the write is saved, the file is the row's own, as a staff upload is: staff open it on the
    record, a guest reads it through [`files`](#public-access) where the entry offers it, it goes to
    the bin when the row lets go of it, and an erasure of the person removes it.
@@ -6741,7 +6757,8 @@ there are, also when the section lists fewer.
 The template draws each section with a rows block that names it, `{ "block": "email.rows",
 "data": { "section": "open", "row": { "title": "{{row.name}}" }, "empty": "…" } }`, and may read
 `{{name}}`, `{{appName}}`, `{{ruleName}}`, `{{readAt}}` and `{{count.<section>}}`. Up to 6 sections
-of up to 50 rows. The validator refuses a section whose `owner` is not a staff column, a section no
+of up to 50 rows. The validator refuses a section whose `owner` is not a staff column (or that names none, but for
+`"reach": "readable"`, below), a section no
 rows block draws, and a rows block that names no section.
 
 #### A section of a team, with sums, a line a person and target cover
@@ -6760,6 +6777,7 @@ Four more words on a section, each read from Adminium 0.3.28 (and `within`, belo
 | Key | What it does |
 |---|---|
 | `"reach": "team"` | The rows whose `owner` is the person **or somebody they lead when the summary is sent** (the other members of every team they lead). Default `"own"`. There is no `"all"`: somebody whose role reads every row still gets their own, or their team's. Somebody who leads nobody gets their own. |
+| `"reach": "readable"` | Every row of `table` the person's roles reach, whoever's it is: the section names no `owner` (an office's count of the whole school's new enrolments; a teacher holding the same role counts their own courses'). It is the reader's reach exactly, never wider than a list they open; a table their roles do not read lists and counts nothing. No `by` and no `target`. From Adminium 0.4.0-rc.20 (the word `digest.readable`). |
 | `"sum": [columns]` | Up to 4 number columns, each added up by the database over **every** row of the section, not over the rows it lists: `{{sum.<section>.<column>}}`, written as money where the column is money and as a number otherwise. A section with no row sums to 0. |
 | `"by": "owner"` | The section lists one line a person instead of one a row, by name: `{{row.owner}}` (their name in Adminium), `{{row.count}}`, `{{row.sum.<column>}}`, and with a `target`, `{{row.target}}` and `{{row.cover}}`. Such a section has no `orderBy`; `limit` is the most lines. |
 | `"target"` | What the sum `of` is measured against: `column` of the rows of `table` whose `owner` staff column names the same people. `year`, a whole-number column, keeps only the rows of the calendar year the business is in. Fills `{{target.<section>}}` and `{{cover.<section>}}` (the sum as a share of the target, a whole percentage), and each line's own. |
