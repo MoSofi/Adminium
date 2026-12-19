@@ -4859,7 +4859,8 @@ export function createAppInstallService(deps: AppRoutesDeps) {
       const view = await access.viewFor(connectionId);
       await takeBackPublicAccess({ service: access.service, meta: deps.meta, manifest: app, connectionId, names, view, addOns, onCommitted: taken });
 
-      const asked = plannedPublicEndpointsFor(app, names, view, {}, addOns).filter((entry) => entry.owner === addOnKey && !entry.pending);
+      // The add-on's own entries on the app's key, and the app's reads of the add-on's tables (`publicReads`).
+      const asked = plannedPublicEndpointsFor(app, names, view, {}, addOns).filter((entry) => (entry.owner === addOnKey || entry.addOn === addOnKey) && !entry.pending);
       if (asked.length === 0) return out;
       const leave = (reason: string, entries: readonly { ref: string }[] = asked) => {
         for (const entry of entries) if (!out.publicAccess.skipped.some((s) => s.ref === entry.ref)) out.publicAccess.skipped.push({ ref: entry.ref, reason });
@@ -4870,9 +4871,24 @@ export function createAppInstallService(deps: AppRoutesDeps) {
           leave('this app has no public key here: allow its public access first');
           return out;
         }
-        // Only an endpoint stored as this add-on's own: never one of that name that is the app's, another add-on's or the owner's.
-        const stored = new Map((await publicEndpointsRepo(deps.meta).listByConnection(connectionId)).map((endpoint) => [endpoint.ref, endpoint.managedBy]));
-        const sound = asked.filter((entry) => entry.issues.length === 0 && entry.definition !== null && stored.get(entry.ref) === addOnKey);
+        // Only an endpoint stored as its owner's: never one of that name that is the app's, another add-on's or the owner's.
+        let stored = new Map((await publicEndpointsRepo(deps.meta).listByConnection(connectionId)).map((endpoint) => [endpoint.ref, endpoint.managedBy]));
+        /*
+         * An app's read of this add-on's table: made now that the add-on is here (an app installed before it saved none),
+         * as the app's own endpoint, and written again so a moved link or column list is the one served.
+         */
+        const install = await manifests.findInScope(appKey, connectionId);
+        for (const entry of asked) {
+          if (entry.addOn !== addOnKey || entry.issues.length > 0 || entry.definition === null || install === null) continue;
+          if (stored.has(entry.ref) && stored.get(entry.ref) !== appKey) continue;
+          try {
+            await access.service.saveEndpoint({ connectionId, ref: entry.ref, definition: entry.definition, origin: 'custom', actorId: actor.id, managedBy: appKey, installId: install.row.id });
+          } catch (error) {
+            input.host?.log.warn({ err: error, addOn: addOnKey, app: appKey, ref: entry.ref }, 'an app\'s read of an add-on\'s table could not be made');
+          }
+        }
+        stored = new Map((await publicEndpointsRepo(deps.meta).listByConnection(connectionId)).map((endpoint) => [endpoint.ref, endpoint.managedBy]));
+        const sound = asked.filter((entry) => entry.issues.length === 0 && entry.definition !== null && stored.get(entry.ref) === entry.owner);
         for (const entry of asked) {
           if (sound.includes(entry)) continue;
           leave(entry.issues.join('; ') || (stored.has(entry.ref) ? `an endpoint "${entry.ref}" is here already and is not this add-on's` : 'its endpoint is not stored here'), [entry]);

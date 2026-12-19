@@ -40,6 +40,7 @@
 | `references/manifest/public-access--codes-that-unlock-rows.md` | Public access — Codes that unlock rows | 1923 |
 | `references/manifest/public-access--pictures.md` | Public access — Pictures | 1198 |
 | `references/manifest/public-access--guests-uploads.md` | Public access — Guests' uploads | 4599 |
+| `references/manifest/public-access--an-add-on-s-rows-read-through-a-person-s-own-row.md` | Public access — An add-on's rows, read through a person's own row | 2528 |
 | `references/manifest/public-access--assets.md` | Public access — Assets | 1606 |
 | `references/manifest/public-access--media.md` | Public access — Media | 2354 |
 | `references/manifest/public-access--availability.md` | Public access — Availability | 1991 |
@@ -79,6 +80,5 @@
 | `references/manifest/a-self-made-app--reports-invoicelayouts-and-scheduledreports.md` | A self-made app — `reports`, `invoiceLayouts` and `scheduledReports` | 1310 |
 | `references/manifest/a-self-made-app--payments.md` | A self-made app — `payments` | 6703 |
 | `references/manifest/a-self-made-app--payments-2.md` | A self-made app — `payments` (part 2) | 2311 |
-| `references/manifest/add-on-manifests.md` | Add-on manifests | 5803 |
 
 More: `references/manifest/INDEX-3.md`

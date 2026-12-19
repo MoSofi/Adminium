@@ -87,6 +87,12 @@ export const LEARNING_REVIEW_FLOOR = '0.4.0-rc.19';
  */
 export const LEARNING_FINISH_FLOOR = '0.4.0-rc.20';
 
+/**
+ * The first Adminium that reads an add-on's rows for the person whose own app row links them (plan 92 LA54): the
+ * add-on's `publicRead` on a table, and the app's `publicReads`. The release round sets the real version here.
+ */
+export const ADD_ON_PUBLIC_READ_FLOOR = '0.4.1';
+
 /** Whether an entry's chain of `visibleWith` parents ends on an entry that asks nothing of its reader (`openChild`, raw). */
 function openParent(entries: readonly unknown[], index: number, seen: ReadonlySet<number> = new Set()): boolean {
   const entry = entries[index];
@@ -197,7 +203,11 @@ function learningNextWords(document: Doc, out: ManifestWord[]): void {
     list(table['belongs']).forEach((way, w) => {
       if (isDoc(way) && isDoc(way['through']) && way['through']['via'] !== undefined) out.push({ word: 'belongs.throughVia', path: `requiredSchema.tables.${String(t)}.belongs.${String(w)}.through.via` });
     });
+    // An add-on's table a person whose app row links it may read (LA54, ADD_ON_PUBLIC_READ_FLOOR).
+    if (table['publicRead'] !== undefined) out.push({ word: 'table.publicRead', path: `requiredSchema.tables.${String(t)}.publicRead` });
   });
+  // An app's reads of such tables (LA54).
+  if (document['publicReads'] !== undefined) out.push({ word: 'publicReads', path: 'publicReads' });
 }
 
 /** The most public entries an Adminium took before {@link LEARNING_GATES_FLOOR}. */
@@ -819,6 +829,10 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'formula.textIf',
   // A list of files a signed-in person reads back one by one (a learner's on a hand-in).
   'publicAccess.files.list',
+  // Plan 92 LA54 (ADD_ON_PUBLIC_READ_FLOOR): an app's reads of an add-on's rows through a person's own app row.
+  'publicReads',
+  // An add-on's table that lets such a reader see some of its columns, by one link.
+  'table.publicRead',
 ] as const;
 export type ManifestWordName = (typeof INSTALL_FLOOR_WORD_NAMES)[number];
 
@@ -1311,6 +1325,8 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'digest.readable': LEARNING_FINISH_FLOOR,
   'formula.textIf': LEARNING_FINISH_FLOOR,
   'publicAccess.files.list': LEARNING_FINISH_FLOOR,
+  publicReads: ADD_ON_PUBLIC_READ_FLOOR,
+  'table.publicRead': ADD_ON_PUBLIC_READ_FLOOR,
 };
 
 /** The kinds of file a column takes from the release that cleans SVG and reads models and fonts whole (`ASSET_FILE_KINDS`). */

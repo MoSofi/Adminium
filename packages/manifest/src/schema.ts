@@ -23,7 +23,8 @@ import {
 import type { AddOnStep } from '@adminium/add-on-contracts';
 import { z } from 'zod';
 
-import { addOnNeedsIssues, addOnsSchema, requiresAddOn, type AddOnNeeds } from './add-ons.js';
+import { addOnNeedsIssues, addOnsSchema, namedAddOns, requiresAddOn, type AddOnNeeds } from './add-ons.js';
+import { publicReadIssues, publicReadSchema, publicReadsIssues, publicReadsSchema } from './public-reads.js';
 import { NAV_LINK_SCREENS, RECORD_ADDRESS_MESSAGE, SIDE_PATH_MESSAGE, isRecordAddress, isSidePath, railIssues } from './rail.js';
 import { addOnModuleIssues, moduleIdSchema, moduleIssues, modulesSchema, optionalShapeAddOns, roleNamesSchema, shapeIsOptional, withoutModules } from './modules.js';
 import { bookingIssues, bookingSchema } from './booking.js';
@@ -1455,6 +1456,8 @@ export const requiredTableSchema = z
     expiryNotice: expiryNoticeSchema.optional(),
     /** An add-on's table: the most an app's role may be given of it (see `app-grants.ts`). */
     appGrants: appGrantsSchema.optional(),
+    /** An add-on's table: what a person whose app row links it may read of it, and by which link (see `public-reads.ts`). */
+    publicRead: publicReadSchema.optional(),
     /** What a removal of a row takes (a reason) and keeps (the removed row's history, read through a parent): see `removal.ts`. */
     removal: removalSchema.optional(),
     /** Left out of Adminium: no list, form or link shows it. Installed as the table's exclude mark. */
@@ -3631,10 +3634,13 @@ export function appReferenceIssues(
     });
   }
   // What an app's role may be given of an add-on's table: the add-on's to say, of its own tables.
-  if (m.kind === 'add-on') out.push(...appGrantsIssues(m.requiredSchema.tables as unknown as readonly AppGrantTableShape[], m.ledgers ?? []));
-  else {
+  if (m.kind === 'add-on') {
+    out.push(...appGrantsIssues(m.requiredSchema.tables as unknown as readonly AppGrantTableShape[], m.ledgers ?? []));
+    out.push(...publicReadIssues(m.requiredSchema.tables as never));
+  } else {
     m.requiredSchema.tables.forEach((table, t) => {
       if ((table as { appGrants?: unknown }).appGrants !== undefined) out.push({ path: ['requiredSchema', 'tables', t, 'appGrants'], message: 'an app\'s table is granted by its own roles: "appGrants" is how an add-on says what an app may be given of its tables' });
+      if ((table as { publicRead?: unknown }).publicRead !== undefined) out.push({ path: ['requiredSchema', 'tables', t, 'publicRead'], message: 'an app reads its own tables through its public entries: "publicRead" is how an add-on lets an app\'s people read one of its tables' });
     });
   }
   // A role's grants on an add-on's tables: an app's to give, on the add-ons it names.
@@ -4469,6 +4475,8 @@ export const appManifestSchema = z
     recordClasses: recordClassesSchema.optional(),
     /** A row issued when another moves: a certificate on completion (see `issues.ts`). */
     issues: issuesSchema.optional(),
+    /** Reads of an add-on's tables by the person whose own row of the app links them (see `public-reads.ts`). */
+    publicReads: publicReadsSchema.optional(),
     /** Where a self-made app was saved (see `saved-apps.ts`). */
     provenance: provenanceSchema.optional(),
     /** The site template a remix was copied from: its credit, kept in its files (see `remix.ts`). */
@@ -4498,6 +4506,9 @@ export const appManifestSchema = z
     for (const issue of mailClassFloorIssues(m)) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
     for (const issue of recordClassIssues(m.recordClasses, m.requiredSchema.tables)) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
     for (const issue of issueIssues(m.issues, m.requiredSchema.tables)) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
+    for (const issue of publicReadsIssues(m.publicReads, { tables: m.requiredSchema.tables as never, entries: (m.publicAccess ?? []) as never, addOns: new Set(namedAddOns(m.addOns).map((need) => need.key)) })) {
+      ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
+    }
     for (const issue of peopleIssues(m, tableIndex(m.requiredSchema.tables))) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
     for (const issue of publicConsentIssues(m, tableIndex(m.requiredSchema.tables))) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
     for (const issue of shippingIssues(m, tableIndex(m.requiredSchema.tables))) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });

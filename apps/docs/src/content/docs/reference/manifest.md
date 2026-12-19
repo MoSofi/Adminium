@@ -6282,6 +6282,40 @@ download, never drawn on a page, and a column guests upload into is never an ent
 On iPhones a picture is HEIC, which is not taken: give the file input an `accept` naming
 `image/jpeg` and `image/png` (not `image/*`), and iOS converts it as it is chosen.
 
+### An add-on's rows, read through a person's own row
+
+An app's people may read rows of an add-on's table that their own row of the app links: an affiliate
+signed in to the app reads their own Earnings lines. The add-on lets the table be read (its
+`publicRead`), and the app says through which of its rows (`publicReads`, beside `publicAccess`).
+Needs Adminium 0.4.1 on both sides (the words `table.publicRead` and `publicReads`).
+
+```json
+"publicReads": [
+  { "addOn": "earnings", "table": "lines", "select": ["on", "label", "amount", "currency"],
+    "through": { "table": "affiliates", "link": "payee_id", "via": "payee_id" } }
+]
+```
+
+| Key | Rule |
+|---|---|
+| `addOn` | An add-on the app names (`addOns.requires` or `suggests`). |
+| `table` | Its table, by its own short name. The add-on's `publicRead` must let it be read. |
+| `select` | 1–32 columns shown, each among the add-on's `publicRead.columns`. |
+| `through.table` | The app's table whose row the session reads: one entry on the app's key reads it, and it is a signed-in person's own (`claim`, `claimedBy` or `visibleWith`), never a list anyone reads. |
+| `through.link` | That table's link into the add-on (`rules.addOnLink`): the add-on's row it names. No public entry may write it. |
+| `through.via` | The add-on table's link that names the same row: the add-on's `publicRead.via`. |
+| `through.entry` | The entry's `name`, when more than one reads `through.table` on the key. |
+
+A row is read only where the session reads the app's row (its claim and every condition of that
+entry, read again at each request) and that row's `link` names the row the add-on's `via` names. It
+only reads: a write is refused. A payee id typed into a filter narrows within what is reached, never
+past it; a link the business moves moves what is read with it. The read rides the app's key while
+the add-on is attached to the app, switched on and installed here, and lets the table be read: it
+leaves the key when the add-on is switched off or removed, or an update stops letting it be read,
+and is made again when the add-on comes back (with public access allowed). One that cannot be made
+(a column the add-on does not let be read, links that name rows of different tables) is left out
+and said, never stopping the app or the add-on.
+
 ### Assets
 
 `assets` lists 1–8 file columns whose files any visitor's browser may load through the rows an
@@ -7442,6 +7476,7 @@ Adminium runs add-on code, and why only first-party add-ons are accepted, is exp
 | `requiredSchema.tables[].indexes` | Up to six sets of one to five columns, each made as an index. A set equal to a unique set is refused. |
 | `seeds` | `[{ "table", "rows" }]` or `[{ "table", "file" }]`: rows written once, at install, into a table that is empty. A value is a plain value, `{ "@t": { "en-US": "…", "de-DE": "…" } }` (written in the installing person's language) or `{ "@ref": "<label>" }` (the key of an earlier row that carries `"@label"`). Never for a ledger or a receipt table. The add-on's sample data may point at a labelled row written in `rows` (not one in a `file`) with the same `{ "@ref" }`: the row is found again by its one-of-a-kind column (`"unique": true`), else by its table's `keyField`. If the owner deleted it, the sample row that names it is left out. |
 | `requiredSchema.tables[].appGrants` | The most an app's role may hold of the table. See [What an app's role may hold of an add-on's table](#what-an-apps-role-may-hold-of-an-add-ons-table). |
+| `requiredSchema.tables[].publicRead` | `{ "via", "columns" }`: an app's people may read the rows their own app row links, by `via` alone (the table's foreign key to another of the add-on's tables: a line's payee), and at most `columns` (1–32, never a secret). See [An add-on's rows, read through a person's own row](#an-add-ons-rows-read-through-a-persons-own-row). Needs Adminium 0.4.1. |
 | `addOn.settingsTable` | A table that holds exactly one row. It is made at install from the columns' defaults, so every required column has one. |
 | `roles` | As an app's. A role grants the add-on's own tables (`table:@items:read`), its own pages (`page:@stock-kit-items:view`) and its settings (`addOn:<key>:settings`). Never `screensOnly`. |
 | `sampleData` | As an app's, for its own tables. |

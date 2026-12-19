@@ -26,7 +26,7 @@
  */
 import type { Remember } from '@adminium/manifest';
 import type { RememberDefinition } from '../public-api/remember.js';
-import { CHAT_KEY, chatKeyReserved, doorKeysOf, SITE_KEY, siteKeyReserved, unservedKeysOf, hasPhoneSide, LOCAL_PUBLISHER_ID, openChild, ownLinksOfPerson, parentEntryIndex, viaEntryIndex, SHOPPER_PAGE_MOST, shopperFilterColumn, shopperFilterOps, shopperLists, type Manifest, type ShopperFilter, type ShopperOp } from '@adminium/manifest';
+import { CHAT_KEY, chatKeyReserved, doorKeysOf, SITE_KEY, siteKeyReserved, unservedKeysOf, hasPhoneSide, LOCAL_PUBLISHER_ID, openChild, ownLinksOfPerson, parentEntryIndex, publicReadFits, publicReadParentIndex, viaEntryIndex, SHOPPER_PAGE_MOST, shopperFilterColumn, shopperFilterOps, shopperLists, type Manifest, type PublicRead, type PublicReadEntry, type ShopperFilter, type ShopperOp } from '@adminium/manifest';
 import {
   CUSTOMER_KEY_PURPOSE,
   connectionTenantConfig,
@@ -114,6 +114,11 @@ export interface PlannedPublicEndpoint {
   /** What stops the endpoint as defined (it cannot be made while any remain). */
   issues: string[];
   definition: PublicEndpointDefinition | null;
+  /**
+   * An app's read of an add-on's table (`publicReads`): that add-on. Made only while it is here for the app and lets
+   * the table be read; one that cannot be made is left out and said, never stopping the app or the add-on.
+   */
+  addOn?: string;
 }
 
 /** Why a confirmation mail cannot go: see {@link PublicAccessPlan}'s `reason`. */
@@ -839,7 +844,84 @@ export function plannedPublicEndpointsFor(
       out.push(entry);
     }
   }
+  // The app's reads of an add-on's tables (LA54), after its own entries, whose refs they read through.
+  if (app.kind === 'app') for (const read of app.publicReads ?? []) out.push(plannedRead(app, read, names, view, out, addOns, taken));
   return out;
+}
+
+/**
+ * One of the app's reads of an add-on's table (`publicReads`), planned as a
+ * child of the app's entry that reads the session's own row: the add-on's
+ * rows whose `via` names the row that row's `link` names, read again at each
+ * request through the parent's whole scope (`public-api/visible-with.ts`,
+ * with the two links as the pair of columns). Pending while the add-on is not
+ * here for the app; with an issue while it does not let the table be read so,
+ * or the two links name no same row. Either way it goes on no key.
+ */
+function plannedRead(
+  app: Manifest,
+  read: PublicReadEntry,
+  names: Readonly<Record<string, string>>,
+  view: SnapshotView | null,
+  planned: readonly PlannedPublicEndpoint[],
+  addOns: readonly AddOnEntries[],
+  taken: Set<string>,
+): PlannedPublicEndpoint {
+  const live = addOns.find((addOn) => addOn.manifest.key === read.addOn);
+  const real = live?.names[read.table] ?? `${read.addOn}_${read.table}`;
+  const base = `${refBaseOf(real)}_read`;
+  let ref = base;
+  for (let n = 2; taken.has(ref); n += 1) ref = `${base}_${String(n)}`;
+  taken.add(ref);
+  const out: PlannedPublicEndpoint = {
+    ref,
+    owner: app.key,
+    table: read.table,
+    methods: ['GET'],
+    select: [...read.select],
+    writable: [],
+    claim: null,
+    kind: 'records',
+    confirms: false,
+    key: CUSTOMER_KEY_PURPOSE,
+    pending: live === undefined,
+    issues: [],
+    definition: null,
+    addOn: read.addOn,
+  };
+  if (live === undefined) return out;
+  const addOnTable = live.manifest.requiredSchema?.tables.find((table) => table.ref === read.table) as
+    | { columns: readonly { ref: string; type?: string; references?: string }[]; publicRead?: PublicRead }
+    | undefined;
+  const issues: string[] = [];
+  if (addOnTable === undefined) issues.push(`"${read.addOn}" has no table "${read.table}"`);
+  else {
+    const fit = publicReadFits(read, addOnTable.publicRead);
+    if (fit !== null) issues.push(fit);
+    // The app's link and the add-on's must name rows of one table of the add-on: the payee the affiliate row names.
+    const appLink = app.requiredSchema?.tables.find((table) => table.ref === read.through.table)?.columns.find((column) => column.ref === read.through.link)?.rules?.addOnLink;
+    const addOnLink = addOnTable.columns.find((column) => column.ref === read.through.via);
+    if (appLink?.addOn !== read.addOn || addOnLink?.type !== 'fk' || addOnLink.references !== appLink.table) {
+      issues.push(`"${read.through.table}.${read.through.link}" and "${read.table}.${read.through.via}" do not link rows of the same table of "${read.addOn}"`);
+    }
+  }
+  const parentAt = publicReadParentIndex(servedPublicEntries(app) as never, read.through);
+  const parent = parentAt === -1 ? undefined : planned[parentAt];
+  if (parent === undefined) issues.push(`no one entry reads "${read.through.table}" on the app's key`);
+  if (issues.length > 0 || view === null || parent === undefined) return { ...out, issues };
+  const table = tableOfReal(view.model, real);
+  if (table === undefined) return { ...out, issues: [`"${real}" is not a table of this connection`] };
+  const parentEntry = servedPublicEntries(app)[parentAt]!;
+  // As a child of the parent entry: read only, at the parent's level, of the columns it names.
+  const entry = {
+    table: read.table,
+    methods: ['GET'],
+    select: [...read.select],
+    visibleWith: { table: read.through.table, via: read.through.via },
+    ...(parentEntry.level === undefined ? {} : { level: parentEntry.level }),
+  } as unknown as PublicAccessEntry;
+  const definition = definitionOf(app, entry, ref, table.id, table.primaryKey, (short) => short, undefined, { ref: parent.ref, localColumn: read.through.via, foreignColumn: read.through.link });
+  return { ...out, definition };
 }
 
 /**
@@ -1122,7 +1204,8 @@ export async function installPublicAccess(input: {
 }> {
   const every = plannedPublicEndpointsFor(input.manifest, input.names, input.view, {}, input.addOns ?? []).filter((entry) => !entry.pending);
   const unsound = (entry: PlannedPublicEndpoint) => entry.issues.length > 0 || entry.definition === null;
-  const refused = every.filter((entry) => entry.owner === input.manifest.key && unsound(entry));
+  // A read of an add-on's table that cannot be made waits on the add-on: left out and said, as a guest's entry is.
+  const refused = every.filter((entry) => entry.owner === input.manifest.key && entry.addOn === undefined && unsound(entry));
   if (refused.length > 0) {
     throw new Error(`The public access this ${input.manifest.kind === 'app' ? 'app' : 'add-on'} asks for cannot be made: ${refused.flatMap((entry) => entry.issues).join('; ')}`);
   }
@@ -1138,7 +1221,7 @@ export async function installPublicAccess(input: {
    * over, and one that cannot be saved is left out rather than stopping
    * whoever is being installed.
    */
-  const guest = (entry: PlannedPublicEndpoint) => input.manifest.kind !== 'app' || entry.owner !== input.manifest.key;
+  const guest = (entry: PlannedPublicEndpoint) => input.manifest.kind !== 'app' || entry.owner !== input.manifest.key || entry.addOn !== undefined;
   // By name whatever its case, as the check compares them.
   const storedOwner = new Map((await publicEndpointsRepo(input.meta).listByConnection(input.connectionId)).map((endpoint) => [endpoint.ref.toLowerCase(), endpoint.managedBy]));
   const planned: PlannedPublicEndpoint[] = [];
@@ -1424,7 +1507,8 @@ export async function takeBackPublicAccess(input: {
   // The install on this database: a staff key names its own roles, never another install's.
   const install = await installsOf(input.meta).findInScope(manifest.key, connectionId);
   // The refs come from the manifest and the table names alone: no entry's own check can stop this.
-  const planned = plannedPublicEndpointsFor(manifest, input.names, null, {}, input.addOns ?? []).filter((entry) => !entry.pending);
+  // A read of an add-on's table its add-on no longer lets be read so (or that is not here) is on no key either.
+  const planned = plannedPublicEndpointsFor(manifest, input.names, null, {}, input.addOns ?? []).filter((entry) => !entry.pending && !(entry.addOn !== undefined && entry.issues.length > 0));
   const staffed = (purpose: string) => manifest.kind === 'app' && manifest.publicKeys?.[purpose]?.requiresStaff !== undefined;
   for (const key of live) {
     const purpose = key.purpose;

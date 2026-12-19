@@ -730,6 +730,10 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'digest.readable',
   'formula.textIf',
   'publicAccess.files.list',
+  // Plan 92 LA54: an app's reads of an add-on's rows through a person's own app row (apps/manifest-public.ts plannedRead,
+  // public-api/visible-with.ts), and the add-on's table that lets them.
+  'publicReads',
+  'table.publicRead',
 ];
 
 /**
