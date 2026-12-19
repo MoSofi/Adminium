@@ -38,6 +38,7 @@ import { mailboxOf } from '../../public-api/anonymous-caps.js';
 import { DAY_MS, hashAddress, normaliseAddress } from '../../public-api/claim-code.js';
 import { hashLinkToken, newLinkToken } from '../../public-api/sign-in-link.js';
 import { ticketLock } from '../locks.js';
+import { DESK_TRUSTED_PER_ADDRESS_DAY, DESK_TRUSTED_PER_KEY_DAY, DeskTrustedLimitError } from '../trusted.js';
 import { deskMailRows, type DeskTarget } from './rows.js';
 
 /** How long a confirm link works, once. */
@@ -69,6 +70,11 @@ export function confirmMailDedupe(target: Pick<DeskTarget, 'connectionId' | 'tic
 function mailboxSubject(addressSecret: Buffer, address: string): string {
   return `desk-confirm:${hashAddress(addressSecret, mailboxOf(normaliseAddress(address)))}`;
 }
+/** The mark a trusted request is counted by: never a link, so nothing presses it. */
+export const DESK_TRUSTED_PURPOSE = 'desk-intake';
+/** One-way: whose trusted requests, a mailbox's or a key's, a day's count is of. */
+const trustedMailbox = (addressSecret: Buffer, address: string): string => `desk-intake:${hashAddress(addressSecret, mailboxOf(normaliseAddress(address)))}`;
+export const trustedKeySubject = (apiKeyId: string): string => `desk-intake-key:${createHash('sha256').update(apiKeyId).digest('hex')}`;
 /** A personal link's code: 100 bits, in the letters a code is read in. */
 const LINK_CODE_LENGTH = 20;
 
@@ -141,6 +147,15 @@ export interface DeskLinks {
    * stay good (a merge, its undo). Runs in the caller's transaction when it has one.
    */
   rotateTicketLinks(target: DeskTarget & { key: string }, input: { ticketId: string; at: number; stop?: boolean | undefined; keepEpoch?: boolean | undefined }): Promise<void>;
+  /**
+   * A request through the trusted door, counted before it is written: one more
+   * from its key, and, for a signed-in person's, one more for their mailbox
+   * (`mailboxOf`), from the whole install. Past a day's number
+   * ({@link DeskTrustedLimitError}) it is refused; a refused one still counts,
+   * as a confirm mail's ask does. `keyId` is the customer side's key the marks
+   * are kept under.
+   */
+  countTrusted(input: { keyId: string; apiKeyId: string; address: string | null; at: number }): Promise<void>;
 }
 
 /** What the public routes are given of a desk's links. */
@@ -230,6 +245,18 @@ export function createDeskLinks(deps: DeskLinkDeps): DeskLinks {
         at,
       );
       return token;
+    },
+
+    async countTrusted({ keyId, apiKeyId, address, at }) {
+      // Marked first, then read, as a confirm mail's count is: two at once cannot both slip under it.
+      const mark = (subject: string) => challenges.create({ keyId, ref: 'desk-intake', destinationHash: '-', codeHash: '-', expiresAt: at, sessionId: null, purpose: DESK_TRUSTED_PURPOSE, subject }, at);
+      const key = trustedKeySubject(apiKeyId);
+      await mark(key);
+      if ((await challenges.sentSince(key, at - DAY_MS, DESK_TRUSTED_PURPOSE)) > DESK_TRUSTED_PER_KEY_DAY) throw new DeskTrustedLimitError('key');
+      if (address === null) return;
+      const mailbox = trustedMailbox(deps.addressSecret, address);
+      await mark(mailbox);
+      if ((await challenges.sentSince(mailbox, at - DAY_MS, DESK_TRUSTED_PURPOSE)) > DESK_TRUSTED_PER_ADDRESS_DAY) throw new DeskTrustedLimitError('address');
     },
 
     async peekConfirm({ keyId, token, at }) {

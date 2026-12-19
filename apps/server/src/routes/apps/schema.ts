@@ -636,7 +636,7 @@ export const appInstallPlanDto = z.object({
     .optional(),
   /**
    * The roles that would do more at the desk than answer a ticket
-   * (`desk:@:assign|merge|release|macros|reports|settings`), one entry per
+   * (`desk:@:assign|merge|release|macros|reports|settings|intake`), one entry per
    * role and right. Absent when none.
    */
   deskGrants: z
@@ -644,7 +644,7 @@ export const appInstallPlanDto = z.object({
       z.object({
         role: z.string(),
         roleName: z.string(),
-        action: z.enum(['assign', 'merge', 'release', 'macros', 'reports', 'settings']),
+        action: z.enum(['assign', 'merge', 'release', 'macros', 'reports', 'settings', 'intake']),
         /** An update's check: the running version's role was not given it. The update gives it only with `"roleGrants": true`. */
         added: z.literal(true).optional(),
       }),

@@ -17,6 +17,9 @@
  *    name in every form free text writes it, so the preview counts the notes
  *    as for a person to check; a note's files keep their bytes and lose the
  *    name from their file names;
+ *  - the facts another service sent with a request it opened through the
+ *    trusted door (its account, plan and deployments: `desk/trusted.ts`) are
+ *    a note of theirs, and read as the marker, as their own words do;
  *  - the visitor's chat lines read as the marker;
  *  - a rating keeps its score and loses its comment.
  *
@@ -45,6 +48,7 @@ import { blankValue, columnFacts, type ErasedRole } from '../privacy/erase-value
 import { DESK_OPEN_STATES } from './customer-list.js';
 import { textOf, type DeskTableName } from './door-rows.js';
 import { createDeskPersonFinder, type DeskPerson, type DeskPersonDeps, type DeskPersonInput, type DeskPersonRow, type DeskPlace } from './person.js';
+import { eventData } from './trusted.js';
 
 /** One row the erase found, as it was before it was emptied. */
 export type DeskEraseFound = DeskPersonRow;
@@ -264,11 +268,18 @@ export function createDeskErasure(deps: DeskErasureDeps): DeskErasure {
     const notes = new Map<string, Row>([...noted.own, ...noted.others, ...noted.elsewhere, ...quoted].map((row) => [String(row['id']), row]));
     counts.notes = noted.own.length + noted.others.length;
     const sentNotes = new Set([...noted.own, ...noted.elsewhere].filter((row) => textOf(row['address']) !== null || textOf(row['address_key']) !== null).map((row) => String(row['id'])));
+    // The facts a trusted caller sent with a request of theirs: named by the request's first history line, theirs whole.
+    const facts = new Set<string>();
+    for (const event of await rowsIn(place, 'events', 'ticket_id', ticketIds)) {
+      const data = event['kind'] === 'created' ? eventData(event['data']) : {};
+      if (data['via'] === 'intake' && typeof data['facts'] === 'string') facts.add(data['facts']);
+    }
     if (write !== null) {
       for (const row of notes.values()) {
         const id = String(row['id']);
         const sender = sentNotes.has(id) ? senderGone('notes') : {};
-        if (changed(row['body']) || Object.keys(sender).length > 0) await rows.update('notes', id, { body: strip(row['body']) ?? '', ...sender });
+        if (facts.has(id) && sentNotes.has(id)) await rows.update('notes', id, { body: write.marker, ...sender });
+        else if (changed(row['body']) || Object.keys(sender).length > 0) await rows.update('notes', id, { body: strip(row['body']) ?? '', ...sender });
       }
     }
     const noteFiles = await rowsIn(place, 'noteFiles', 'note_id', [...notes.keys()]);

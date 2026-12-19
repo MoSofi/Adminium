@@ -33,6 +33,14 @@
  * ({@link DeskIntakeVerb.closeUnconfirmed}, the desk's own sweep: a timed
  * move is refused on a desk table).
  *
+ * A request another service sends through the trusted door (`customer.ts`
+ * `trusted`, a key's) is the web form's, with three differences: the desk's
+ * own form being off does not refuse it; a person the caller signed in is
+ * worked at once, their customer found or made and confirmed, and told by
+ * the desk's "received" mail; and its history line names the key, what
+ * proved the address and the request's digest, beside a note of the
+ * requester's own facts.
+ *
  * Each request holds its names before its transaction (MySQL takes a named
  * lock outside one): the ticket it joins, the sender (two mails from one
  * person never open two tickets), and the team whose next person is picked.
@@ -65,6 +73,7 @@ import { markMailboxOf } from './mail/keys.js';
 import type { DeskTarget } from './mail/rows.js';
 import { nextPersonOf, routeOf, teamLock } from './routing.js';
 import { customerStateOf, moveTicketState, solvedAtOf, startRounds } from './state.js';
+import type { DeskTrustedProof } from './trusted.js';
 import type { DeskHeldWebFiles, DeskWebFiles } from './web-files.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -164,6 +173,25 @@ export interface DeskFormRequest {
   retryKey: string;
   /** The files sent with it: the ids `POST /public/desk/files` answered. */
   files?: readonly string[] | undefined;
+  /** Sent through the trusted door by a key (`routes/desk/intake.ts`), not typed into the desk's web form. */
+  trusted?: DeskTrustedRequest | undefined;
+}
+
+/**
+ * A request another service sent through the trusted door. The desk's own web
+ * form being off does not close this door: revoking the key does.
+ */
+export interface DeskTrustedRequest {
+  /** The caller signed the person in to this address: their customer is found or made, confirmed, and the request is worked at once. */
+  proven: boolean;
+  /** The key that sent it and its label, as the history line names them. */
+  apiKeyId: string;
+  label: string;
+  proof: DeskTrustedProof;
+  /** The request as it was sent (`trusted.ts`): what a repeat of the same event must match. */
+  digest: string;
+  /** The facts, as the engine wrote them, for a note of the requester's own; null for none. */
+  facts: string | null;
 }
 
 /** A customer's reply typed on their request's page: signed in, or by its personal link. */
@@ -385,6 +413,8 @@ export function createDeskIntake(deps: DeskIntakeDeps): DeskIntakeVerb {
     files: readonly MailFile[];
     /** Nobody's work until its address is confirmed: no person is picked and no clock runs (a chat's). */
     waits?: boolean | undefined;
+    /** Sent through the trusted door: its history line names the key, and its facts are a note of the requester's own. */
+    trusted?: { request: DeskTrustedRequest; address: string; addressKey: string } | undefined;
   }
 
   /** A new ticket, its first message and what the rules gave it. Answers the ticket as stored. */
@@ -427,7 +457,17 @@ export function createDeskIntake(deps: DeskIntakeDeps): DeskIntakeVerb {
     const id = String(ticket['id']);
     const message = opening.message === null ? null : await rows.insert('messages', { ...opening.message, ticket_id: id, customer_id: opening.customerId });
     const files = message === null ? [] : await fileRows(rows, id, String(message['id']), opening.files, at);
-    await history(rows, id, 'created', { source: opening.source, ...(opening.followUpOf === null ? {} : { follow_up_of: opening.followUpOf }), rules: route.matched, ...(route.skipped.length === 0 ? {} : { skipped: route.skipped }) }, at);
+    const trusted = opening.trusted;
+    // The facts a trusted caller sent are the requester's own, as their words are: an erase of them takes the note whole.
+    const factsNote =
+      trusted === undefined || trusted.request.facts === null
+        ? null
+        : await rows.insert('notes', { ticket_id: id, author_id: null, body: trusted.request.facts, address: capped(rows, 'notes', 'address', trusted.address), address_key: trusted.addressKey, created_at: rows.instant('notes', 'created_at', at) });
+    const through =
+      trusted === undefined
+        ? {}
+        : { via: 'intake', key: trusted.request.apiKeyId, label: trusted.request.label, proof: trusted.request.proof, digest: trusted.request.digest, ...(factsNote === null ? {} : { facts: String(factsNote['id']) }) };
+    await history(rows, id, 'created', { source: opening.source, ...(opening.followUpOf === null ? {} : { follow_up_of: opening.followUpOf }), rules: route.matched, ...(route.skipped.length === 0 ? {} : { skipped: route.skipped }), ...through }, at);
     if (assigned !== null) await history(rows, id, 'assigned', { to: assigned, by: 'rule' }, at);
     for (const tag of route.tags) await rows.insert('ticketTags', { ticket_id: id, tag_id: tag });
     if (route.tags.length > 0) await history(rows, id, 'tagged', { added: route.tags, by: 'rule' }, at);
@@ -824,13 +864,15 @@ export function createDeskIntake(deps: DeskIntakeDeps): DeskIntakeVerb {
   async function form(target: DeskTarget & { key: string }, request: DeskFormRequest): Promise<{ ticketId: string; code: string | null; created: boolean }> {
     const outside = deskDoorRows(placeOf(target));
     const settings = await settingsOf(outside);
-    if (settings !== null && settings['web_form_on'] !== undefined && settings['web_form_on'] !== null && !flagOf(settings['web_form_on'])) {
+    const trusted = request.trusted;
+    // The desk's own form switched off closes the form alone: a trusted door is closed by revoking its key.
+    if (trusted === undefined && settings !== null && settings['web_form_on'] !== undefined && settings['web_form_on'] !== null && !flagOf(settings['web_form_on'])) {
       throw new ValidationFailedError('This desk takes no requests from its web form now.', { reason: 'DESK_FORM_OFF' });
     }
     const address = normaliseAddress(request.email);
     const addressKey = await deps.addressKey(address);
     const at = now();
-    const signedIn = request.customerId !== null && request.customerId !== undefined;
+    const signedIn = (request.customerId !== null && request.customerId !== undefined) || trusted?.proven === true;
     const inbox = (await outside.where('inboxes', {}, 1))[0] ?? null;
     const route = await routeOf(placeOf(target), {
       inbox: textOf(inbox?.['id']),
@@ -858,13 +900,20 @@ export function createDeskIntake(deps: DeskIntakeDeps): DeskIntakeVerb {
         const again = await pressedBefore(rows, request.retryKey);
         if (again !== null) return { ...again, created: false };
         const unconfirmedDays = wholeOf(settings?.['unconfirmed_days'], UNCONFIRMED_DAYS);
+        // A person the trusted caller signed in: their customer, found by the address's digest or made, confirmed now.
+        const customerId =
+          request.customerId !== null && request.customerId !== undefined
+            ? String(request.customerId)
+            : trusted?.proven === true
+              ? await customerFor(rows, { address, addressKey, name: request.name, confirmed: true, at })
+              : null;
         const opened = await open(place, rows, {
           subject: request.subject,
           body: request.body,
           fullText: null,
           name: request.name,
           email: address,
-          customerId: signedIn ? String(request.customerId) : null,
+          customerId,
           // A guest's typed address proves nothing until its confirm press; a signed-in customer's is theirs.
           addressState: signedIn ? 'confirmed' : 'pending',
           source: 'web',
@@ -879,6 +928,7 @@ export function createDeskIntake(deps: DeskIntakeDeps): DeskIntakeVerb {
           cc: deskCore.noCc(),
           unconfirmedUntil: signedIn ? null : at + unconfirmedDays * DAY_MS,
           files: held.files,
+          ...(trusted === undefined ? {} : { trusted: { request: trusted, address, addressKey } }),
         });
         written = opened.files;
         changes.push({ target, action: 'create', before: null, after: opened.ticket, verb: 'intake' });
@@ -890,6 +940,8 @@ export function createDeskIntake(deps: DeskIntakeDeps): DeskIntakeVerb {
     }
     await settleWebFiles(target, held, done.created, written);
     await announce(changes);
+    // A person another service signed in has no portal session to see it in: the desk's "received" mail tells them, once.
+    if (done.created && trusted?.proven === true) await sendAcknowledgement(target, done.ticketId, at, 'received');
     return done;
   }
 

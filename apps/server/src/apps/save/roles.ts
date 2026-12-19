@@ -262,7 +262,7 @@ export const convertRoles: ConvertPart = async (ctx) => {
         continue;
       }
       // And what they may do at the desk beyond answering.
-      const desk = /^desk-(assign|merge|release|macros|reports|settings)\//.exec(row.resourceRef);
+      const desk = /^desk-(assign|merge|release|macros|reports|settings|intake)\//.exec(row.resourceRef);
       if (desk !== null) {
         give(`desk:@:${desk[1]!}`);
         continue;

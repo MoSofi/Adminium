@@ -19,13 +19,13 @@
  * checked and the ask written under the ticket's name, and an ask whose mail
  * could not go is taken back. Each ask is a line of the ticket's history.
  */
-import { publicKeysRepo, type MetaDb } from '@adminium/meta';
+import type { MetaDb } from '@adminium/meta';
 
 import { withNamedLocks } from '../crud/capacity/locks.js';
 import { instantOf } from '../crud/states.js';
 import { NotFoundError } from '../errors.js';
-import { appKeyOfTable } from '../leave/runtime.js';
 import type { DeskConfirmMail } from './customer.js';
+import { deskCustomerKeyOf } from './customer-key.js';
 import { deskDoorRows, flagOf, textOf, type DeskDoorRows } from './door-rows.js';
 import { ticketLock } from './locks.js';
 import type { DeskLinks } from './mail/links.js';
@@ -69,7 +69,7 @@ export function createDeskConfirmAsk(deps: DeskConfirmAskDeps) {
     async ask(target: DeskPlace, actor: { userId: string }, ticketId: string, at: number): Promise<DeskConfirmAsked> {
       // Asked first outside the lock, so a refusal costs nothing.
       await refusal(deskDoorRows(target), ticketId, at);
-      const keyId = await customerKeyOf(target);
+      const keyId = await deskCustomerKeyOf(deps.meta, target);
       if (keyId === null || !(await deps.mail.ready(target))) throw new DeskRefusedError(409, 'DESK_MAIL_UNAVAILABLE', 'The confirm mail cannot be sent: the desk needs a working sender and a customer side with an address.');
 
       // The gap is checked and the ask written under the ticket's name: two presses at once make one ask, and one mail.
@@ -93,13 +93,6 @@ export function createDeskConfirmAsk(deps: DeskConfirmAskDeps) {
       return { ticket: ticketId, againAt: at + DESK_CONFIRM_ASK_GAP_MS };
     },
   };
-
-  /** The key the app's customer side is served under on the desk's database: the one its confirm page presses with. */
-  async function customerKeyOf(target: DeskPlace): Promise<string | null> {
-    const app = await appKeyOfTable(deps.meta, target.connectionId, target.tickets.id);
-    if (app === null) return null;
-    return (await publicKeysRepo(deps.meta).newestLiveByAppAndConnection(app, 'customer', target.connectionId))?.id ?? null;
-  }
 }
 
 /** A history line's `data.by`, whether the engine handed it back parsed or as text. */

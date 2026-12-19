@@ -27,12 +27,13 @@
  *                              number on a row this role reaches
  *                              (`texts:<grantKey>:read|reply`: another install
  *                              of the app is another business)
- *   `desk:@:assign|merge|release|macros|reports|settings`  what a role may
+ *   `desk:@:assign|merge|release|macros|reports|settings|intake`  what a role may
  *                              do at THIS install's desk beyond answering:
  *                              hand tickets to others, merge them, let held
  *                              mail through, edit the macros, read the
- *                              reports, change the desk's settings
- *                              (`desk:<grantKey>:<action>`). Only an app with a
+ *                              reports, change the desk's settings, and
+ *                              (a key's role) open requests through its
+ *                              trusted door (`desk:<grantKey>:<action>`). Only an app with a
  *                              desk table gives them. Shown on the install
  *                              check; an update that adds one asks first.
  *   `payments:@:refund`        give back the money paid online for THIS app's
@@ -120,8 +121,8 @@ const MEMBERSHIPS_MANAGE = /^memberships:@:manage$/;
 const HOLDS_ENROL = /^holds:@:enrol$/;
 /** What a role may do with the app's own text conversations: read them, or read and answer them. */
 const TEXTS = /^texts:@:(read|reply)$/;
-/** What a role may do at the app's desk beyond answering a ticket: hand tickets out, merge, release held mail, saved replies, reports, settings. */
-const DESK = /^desk:@:(assign|merge|release|macros|reports|settings)$/;
+/** What a role may do at the app's desk beyond answering a ticket: hand tickets out, merge, release held mail, saved replies, reports, settings; and a key's alone, open requests through the trusted door. */
+const DESK = /^desk:@:(assign|merge|release|macros|reports|settings|intake)$/;
 
 /**
  * An app role's slug: `<key>-<role>` for the install holding the bare
@@ -361,7 +362,7 @@ export function roleIssues(manifest: Manifest): { role: string; code: 'IDENTIFIE
         const theirs = /([a-z][a-z0-9_]*):(?:read|create|update)$/.exec(grant);
         refuse(
           named === undefined
-            ? `"${grant}" is not a grant an app can give (table:@…, page:@…, app:@:staff, privacy:@:people, payments:@:refund, people:@:manage, leave:@:report, legal:@:edit, memberships:@:manage, holds:@:enrol, desk:@:assign|merge|release|macros|reports|settings, accounts:@:connect|send-link|disconnect, texts:@:read|reply or shipping:@:book, :cancel or :customs)`
+            ? `"${grant}" is not a grant an app can give (table:@…, page:@…, app:@:staff, privacy:@:people, payments:@:refund, people:@:manage, leave:@:report, legal:@:edit, memberships:@:manage, holds:@:enrol, desk:@:assign|merge|release|macros|reports|settings|intake, accounts:@:connect|send-link|disconnect, texts:@:read|reply or shipping:@:book, :cancel or :customs)`
             : `"${grant}" is not a grant an app can give. A table of the add-on "${named.key}" is granted beside "permissions", on the role itself: "tables": [{ "addOn": "${named.key}", "table": "${theirs?.[1] ?? '<its table>'}", "actions": ["read"] }]`,
         );
       }

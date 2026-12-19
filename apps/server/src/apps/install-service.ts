@@ -215,6 +215,7 @@ const DESK_RIGHT_SAID: Record<DeskAction, string> = {
   macros: "edit the desk's macros",
   reports: "read the desk's reports",
   settings: "change the desk's settings",
+  intake: 'open requests at the desk from another service, with a key',
 };
 
 /** A manifest row's `source` for an app a project folder carries; every package is `file`. */

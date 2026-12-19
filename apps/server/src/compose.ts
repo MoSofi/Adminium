@@ -548,6 +548,7 @@ import { leaveRoutes } from './routes/leave/index.js';
 import { createDeskClockWatch, registerDeskClocksJob } from './desk/clocks.js';
 import { deskRoutes } from './routes/desk/index.js';
 import { deskVerbRoutes } from './routes/desk/verbs.js';
+import { deskIntakeRoutes } from './routes/desk/intake.js';
 import { leaveReportRoutes } from './routes/leave/report.js';
 import { peopleAccountsRoutes } from './routes/people-accounts/index.js';
 import { peopleImportRoutes } from './routes/people-accounts/import.js';
@@ -3574,6 +3575,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       await api.register(leaveRoutes({ meta, manager, writes: recordWrites, secret: env.ADMINIUM_SECRET, viewFor: (connectionId) => factsViewFor(meta, connectionId), feed: leaveFeed }));
       await api.register(deskRoutes({ meta, manager, viewFor: (connectionId) => factsViewFor(meta, connectionId), deskExport }));
       await api.register(deskVerbRoutes({ meta, manager, viewFor: (connectionId) => factsViewFor(meta, connectionId), staff: deskStaff, macros: deskMacros, held: deskHeld, merge: deskMerge, spam: deskSpam, cc: deskCc, confirmAsk: deskConfirmAsk }));
+      // Another service's requests at a desk, by a key with the desk's intake right alone.
+      await api.register(deskIntakeRoutes({ meta, viewFor: (connectionId) => factsViewFor(meta, connectionId), target: (readerKey) => deskMail.target(readerKey), door: deskCustomers }));
       if (desktopSession !== null) {
         await api.register(desktopSessionRoutes({ meta, ...desktopSession }));
       }
