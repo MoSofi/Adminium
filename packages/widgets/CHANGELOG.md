@@ -1,5 +1,34 @@
 # @adminium/widgets
 
+## 0.4.0
+
+### Patch Changes
+
+- d1995f3: **A support desk's queue, clocks and figures.** The desk keeps each round of a ticket's first-reply, next-reply and resolution clocks, and stamps on the ticket when its live rounds reach at risk, missed and due. A clock is at risk in the last quarter of its target, and a data-protection request in the last seven days of its month. A stopped round keeps its result for good. When someone edits the desk's hours, closed days or targets, running clocks follow the edit from that moment, and the time already counted stays as it was. The queue (`GET /api/v1/desk/:connectionId/:table/queue`) bands and orders the open tickets a person reaches by the server's own time, with each view's count. It leaves out merged tickets, and keeps tickets still waiting for a guest to confirm their address under "Waiting to confirm" only. Reports (`GET /api/v1/desk/:connectionId/:table/reports`) need the desk's reports right. They count only the tickets the reader reaches, and split by team only where a team has three active people. When a desk has fewer than three people, Reports say that its figures describe individuals. They list each person's open tickets, in name order, only while the desk's per-person switch is on. A new card binding, `desk-figures`, gives the Support Overview the same figures from the same function: its tiles, eight weeks of created and solved tickets, topics, and what needs the desk. It shows the whole desk or nothing. An app can name more person columns for its desk (`desk.workload`), and the desk names a ticket's own: its assignee, and who wrote each reply, note or history line. Boards, figure alerts, board emails and Milo refuse to group, filter or count by a person column while the per-person switch is off, and the card says so in the reader's language. A desk also names its ratings table (`tables.ratings`). The check now holds a clock's and a rating's fixed words. A ticket's delete is refused before anyone is asked to confirm it.
+- a96b0ce: Reviews go out as the app's settings say. The review word's `publish` names how new reviews go out (check each first, publish at once and hold flagged ones, or publish at once) and whether the site shows reviews: while it is off no review and no total is read through the app's keys, nothing can be published, and a review taken then stays private for good. A person's own "you may show my review" and name choice are read too. A filter in eight languages reads every review as it is taken and keeps its reasons as codes (abuse, an address the refusal missed, a phone number, copied words, shouting, abuse in the name), holding a review only in "hold flagged ones"; the business's own e-mail address, domain and phone pass it and the refusal. A review published as it is taken moves the totals in the same transaction, and the reply says whether it was published or waits. Staff read why a review waits, and an Admin or the Super Admin may delete one for good with a reason (`reviews.delete`): out of the totals, a word-free audit entry, and its row never reviewed again. A shown name skips titles, and a name written without spaces shows its first character and "＊＊".
+  
+  An rc version now orders below its release, so a floor of `0.4.0-rc.5` refuses `0.4.0-rc.4`. A purposed service mail whose stop link cannot be made is not sent. A stamp may say whether an order's customer was proved (`proved`). A dashboard form field's help may be given in each language, and a field may be shown only while another field holds some values.
+- Updated dependencies [551fc9a]
+- Updated dependencies [99f54cd]
+- Updated dependencies [09d540e]
+- Updated dependencies [73462c3]
+- Updated dependencies [d1995f3]
+- Updated dependencies [cdca476]
+- Updated dependencies [b206952]
+- Updated dependencies [cdfc685]
+- Updated dependencies [465156f]
+- Updated dependencies [069c2ba]
+- Updated dependencies [266562a]
+- Updated dependencies [aa95bac]
+- Updated dependencies [3cce754]
+- Updated dependencies [1e54dc0]
+- Updated dependencies [6c060a1]
+- Updated dependencies [ba389df]
+  - @adminium/i18n@0.4.0
+  - @adminium/charts@0.4.0
+  - @adminium/tokens@0.4.0
+  - @adminium/ui@0.4.0
+
 ## 0.4.0-rc.20
 
 ### Patch Changes

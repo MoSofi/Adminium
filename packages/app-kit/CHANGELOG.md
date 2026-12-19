@@ -1,5 +1,21 @@
 # @adminium/app-kit
 
+## 0.4.0
+
+### Patch Changes
+
+- 50bbbc1: `@adminiumjs/app-kit/testing` gives a contract harness its ports through `fetchablePorts(base, count)`, which refuses a
+  range that holds a port Node's `fetch` will not reach (the Fetch standard's bad ports, such as 5060 and 5061), naming
+  it, so a contract fails at once instead of waiting out its deadline. `FETCH_BAD_PORTS` and `isFetchBadPort` are
+  exported too.
+- cc48fe1: The shared tests that load the engine or run the validator many times ask vitest for 30 seconds (`SLOW_TEST_MS`), so a
+  loaded machine no longer fails a sound app on vitest's five-second default. `TestApi` takes vitest's timeout argument.
+- 7126e27: A new package, `@adminium/app-kit`: the plumbing every Adminium app copies today, shared. The staff session and
+  connection, URL sync, the dashboard embed, a Vite plugin for the build flags and the emitted surface files, the demo
+  card contract, the words helpers, test helpers and the release commands (`adminium-app`).
+- 0883007: An app's role may need a second factor (`roles[].secondFactor: true`): until the person holding it has set one up, the role grants nothing but its app's staff screens, the session and sign-in replies say `twoFactorSetupRequired`, and the staff screens' config says `secondFactorNeeded`; once set up, it cannot be turned off while such a role is held. The flag follows the manifest on every update (meta wave 0230). Word `roles.secondFactor`.
+- 0883007: The staff session transport sends and reads files: `upload(file, { filename, table?, recordId?, column? })` posts the file as the body to Adminium's files route with the session, the CSRF token and the install, and answers the file and the ref a file column holds; `bytes(path)` reads a file's content with the name and the inline-or-attachment the server gave. Both run under the person's own grants (plan 92 LA33).
+
 ## 0.4.0-rc.20
 
 No changes in this release.

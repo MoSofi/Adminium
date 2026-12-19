@@ -1,6 +1,0 @@
----
-"@adminium/server": patch
-"@adminium/manifest": patch
----
-
-The holds gate reads what a school needs. A row source's conditions take an empty or a filled column, a time that has come or not yet gone (`notAfter`/`notBefore` now or today, `orEmpty`), and a column naming a current membership of the same person (`member`: a credit spent while its membership lasts). `match.through` follows up to three link tables, each with conditions of its own (a programme between its dates, a class's releases). `after` drips a row open a number of days after the held row's moment. `requires` shuts a row while it needs something the person has not done (the earlier lesson complete). `via` holds a person's own row through the gated row it names (a lesson's progress), and `changes` gates updates, replaces and deletes, never letting a change move what decides the holding. A gated entry may offer files. No public entry may write a column a gate reads, or make, change or remove a link row it reads (an install check). Entry filters take `not-after-now` and `not-before-now` (released rows). A manifest may declare 128 public entries. Every gate list is built through the filter compiler, so a boolean condition binds on SQLite and a plan covering more than 200 rows no longer answers 400.
