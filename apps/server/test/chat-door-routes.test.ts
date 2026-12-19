@@ -47,6 +47,7 @@ const ROUTES: { method: 'GET' | 'POST'; url: string }[] = [
   { method: 'POST', url: '/x/chat/api/live-chat/details' },
   { method: 'POST', url: '/x/chat/api/live-chat/question' },
   { method: 'POST', url: '/x/chat/api/live-chat/close' },
+  { method: 'POST', url: '/x/chat/api/live-chat/identify' },
 ];
 
 describe('the chat door routes', () => {
@@ -74,6 +75,7 @@ describe('the chat door routes', () => {
     details: ok('details'),
     question: ok('question'),
     close: ok('close'),
+    identify: ok('identify'),
     settled: async () => undefined,
     difficulty: async () => PROOF_DIFFICULTY,
   } as unknown as ChatDoor;
@@ -153,7 +155,7 @@ describe('the chat door routes', () => {
       const answer = await call(route.method, route.url);
       expect(answer.statusCode, `${route.method} ${route.url}: ${answer.body}`).toBe(200);
     }
-    expect(asked.filter((name) => !name.startsWith('find:'))).toEqual(['config', 'start', 'post', 'poll', 'details', 'question', 'close']);
+    expect(asked.filter((name) => !name.startsWith('find:'))).toEqual(['config', 'start', 'post', 'poll', 'details', 'question', 'close', 'identify']);
   });
 
   const UNREACHABLE: { state: string; origin: string | null; opts?: { networkFeatures?: boolean; desktop?: boolean }; headers?: Record<string, string> }[] = [
