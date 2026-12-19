@@ -318,6 +318,48 @@ for (const [dialect, available] of LEGS) {
       expect(await rows('ticket_messages', `retry_key = 'form-twice-at-once'`)).toHaveLength(1);
     });
 
+    it('a chat a website proved signed in opens a confirmed ticket under the sender lock: at once with a signed-in request for the same new address, one customer and one address', async () => {
+      const address = `race.${dialect}@chat.example`;
+      const chat = (n: number) =>
+        intake.chat(
+          desk,
+          { subject: `From the chat ${String(n)}`, body: 'Asked in the chat', name: 'Rae', email: address, topicId: null, language: null, byUserId: null, chat: { addOn: 'live-chat', conversationId: `race-${String(n)}` }, proven: { site: 'https://app.lumen.example' }, receipt: async () => true },
+          async () => undefined,
+        );
+      const form = intake.form(desk, {
+        subject: 'From the trusted door',
+        body: 'Asked on the account page',
+        name: 'Rae',
+        email: address,
+        retryKey: `race-form-${dialect}`,
+        trusted: { proven: true, apiKeyId: 'key_race', label: 'adminium.app', proof: 'signed-in', digest: 'd'.repeat(43), facts: null },
+      });
+      const [a, b, c] = await Promise.all([chat(1), chat(2), form]);
+      const addresses = await rows('customer_emails', `address = '${address}'`);
+      expect(addresses).toHaveLength(1);
+      expect(addresses[0]).toMatchObject({ state: 'confirmed' });
+      for (const id of [a.ticketId, b.ticketId, c.ticketId]) {
+        expect(await one('tickets', id)).toMatchObject({ address_state: 'confirmed', customer_id: addresses[0]!['customer_id'] });
+        expect((await rows('ticket_clocks', `ticket_id = '${id}'`)).length).toBeGreaterThan(0);
+      }
+      // A question left by a proven visitor is told it was received; the trusted door tells its own.
+      expect(acknowledged).toEqual(expect.arrayContaining([a.ticketId, b.ticketId, c.ticketId]));
+    });
+
+    it('a proven chat ticket made by a person, or with its receipt refused, sends no receipt; an unproven one stays nobody’s, unconfirmed and clockless', async () => {
+      const ask = (over: Record<string, unknown>) =>
+        intake.chat(desk, { subject: 'A chat', body: 'Asked in the chat', name: 'Uma', email: 'uma@chat.example', topicId: null, language: null, byUserId: null, chat: { addOn: 'live-chat', conversationId: `one-${String(clock)}-${JSON.stringify(over).length}` }, ...over }, async () => undefined);
+      const byPerson = await ask({ proven: { site: 'https://app.lumen.example' }, receipt: async () => true, byUserId: s.ids['ana'] });
+      const capped = await ask({ proven: { site: 'https://app.lumen.example' }, receipt: async () => false });
+      expect(acknowledged).not.toContain(byPerson.ticketId);
+      expect(acknowledged).not.toContain(capped.ticketId);
+      expect(await one('tickets', capped.ticketId)).toMatchObject({ address_state: 'confirmed' });
+      const plain = await ask({});
+      expect(await one('tickets', plain.ticketId)).toMatchObject({ address_state: 'unverified', customer_id: null });
+      expect(await rows('ticket_clocks', `ticket_id = '${plain.ticketId}'`)).toEqual([]);
+      expect(acknowledged).not.toContain(plain.ticketId);
+    });
+
     it("a press of the guest's confirm link makes their request somebody's work", async () => {
       const done = await intake.form(desk, { subject: 'Pressed', body: 'Please look.', name: 'Rui', email: 'rui@guest.example', retryKey: 'form-press' });
       const token = await mail.links.startConfirm(desk, { keyId, ticketId: done.ticketId, at: clock });

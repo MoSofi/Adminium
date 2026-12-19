@@ -220,6 +220,8 @@ const websiteView = z.object({
   origin: z.string(),
   addedBy: z.object({ id: z.string(), name: z.string() }).nullable(),
   addedAt: z.number(),
+  /** Its signed-in visitors' key, by its fingerprint only (never the key itself); null: none. */
+  identityKey: z.object({ fingerprint: z.string(), addedBy: z.object({ id: z.string(), name: z.string() }).nullable(), addedAt: z.number() }).nullable(),
 });
 
 export const websitesReply = z.object({
@@ -264,6 +266,9 @@ export const embedsReply = z.object({
 export const websitesAddBody = z.object({ lines: z.array(z.string().max(2_000)).min(1).max(WEBSITES_MAX) });
 
 export const websiteRemoveBody = z.object({ origin: z.string().min(1).max(300) });
+
+/** A website's signed-in visitors' key: a PEM block or the SPKI in base64; null removes it. */
+export const websiteKeyBody = z.object({ origin: z.string().min(1).max(300), key: z.string().min(1).max(2_000).nullable() });
 
 export const reachReply = z.object({
   data: z.object({

@@ -83,7 +83,9 @@ const OWN_TEMPLATE: Readonly<Record<DeskOwnMail, string>> = {
 /** Whether a ticket was opened through the trusted door: its history's first line says so (`desk/intake.ts`). */
 async function throughTrustedDoor(rows: ReturnType<typeof deskDoorRows>, ticketId: string): Promise<boolean> {
   const [created] = await rows.where('events', { ticket_id: ticketId, kind: 'created' }, 1);
-  return eventData(created?.['data'])['via'] === 'intake';
+  const data = eventData(created?.['data']);
+  // The trusted door's, or a chat a website proved signed in (`intake.chat`): either is mailed to an address nobody pressed a link for.
+  return data['via'] === 'intake' || (data['via'] === 'chat' && data['proof'] === 'signed-in');
 }
 
 /**
@@ -320,8 +322,9 @@ export function createDeskMailSend(deps: DeskMailSendDeps): DeskMailSend {
         reply: String(message['body'] ?? ''),
         above,
         code: textOf(ticket['code']) ?? ticketId,
-        // A request another service sent through the trusted door is acknowledged in the desk's own words alone: what
-        // its caller typed never rides in the mail (a leaked key would make the desk's sender carry anybody's text).
+        // A request another service sent through the trusted door, or a proven chat's question, is acknowledged in the desk's
+        // own words alone: what its caller typed never rides in the mail (a leaked key, or a stolen session, would make the
+        // desk's sender carry anybody's text).
         subject: own === 'received' && (await throughTrustedDoor(rows, ticketId)) ? '' : (textOf(ticket['subject']) ?? ''),
         postal: sender.postal ?? (await postalAddressOf(deps.meta)) ?? business,
         ...(await ownValues(placeOf(target), rows, own, ticket, message, settings ?? null, locale, i18n.t)),

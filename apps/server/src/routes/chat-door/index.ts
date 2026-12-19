@@ -14,6 +14,8 @@
  *   POST /x/chat/api/:addOn/details           the visitor's name, e-mail and language
  *   POST /x/chat/api/:addOn/question          a question left outside hours: the solved check in `x-adminium-proof`
  *   POST /x/chat/api/:addOn/close             the visitor ends the chat
+ *   POST /x/chat/api/:addOn/identify          a signed-in visitor's identity for a conversation going
+ *                                             (`identity`, from the website's page; `site`, the website)
  *
  * A POST carries the conversation's token as `token` in its body (or in
  * `x-adminium-chat`). What each does is `chat/door.ts`'s.
@@ -211,6 +213,13 @@ export function chatDoorRoutes(deps: ChatDoorDeps): FastifyPluginAsyncZod {
       const chat = await chatFor(request, request.params.addOn);
       if (chat === null) return unavailable(reply);
       return send(reply, await door.question(request, chat, request.body ?? null));
+    });
+
+    app.post('/x/chat/api/:addOn/identify', { bodyLimit: BODY_LIMIT, config: posted, schema: { hide: true, params: addOnParams, querystring: anyQuery, body: postedBody } }, async (request, reply) => {
+      if (asksPreview(request)) return unavailable(reply);
+      const chat = await chatFor(request, request.params.addOn);
+      if (chat === null) return unavailable(reply);
+      return send(reply, await door.identify(chat, request.body ?? null, request.headers['x-adminium-chat']));
     });
 
     app.post('/x/chat/api/:addOn/close', { bodyLimit: BODY_LIMIT, config: posted, schema: { hide: true, params: addOnParams, querystring: anyQuery, body: postedBody } }, async (request, reply) => {

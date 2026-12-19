@@ -15,6 +15,7 @@
  *  - listing a website opens nothing to it: no `/api/v1/` route answers it
  *    with `Access-Control-Allow-Origin`, signed in or not.
  */
+import { generateKeyPairSync } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -27,6 +28,7 @@ import { composeServer, type ComposedServer } from '../src/compose.js';
 import { dsnCryptoFromSecret } from '../src/connections/crypto.js';
 import { ConnectionManager } from '../src/connections/manager.js';
 import { registerAdapters } from '../src/connections/register-adapters.js';
+import { keyFingerprint } from '../src/forms/websites.js';
 import { createApplyService } from '../src/llm/apply-service.js';
 import { createRunService } from '../src/llm/run-service.js';
 import type { MetaStoreHandle } from '../src/meta/store.js';
@@ -41,6 +43,7 @@ interface Site {
   origin: string;
   addedBy: { id: string; name: string } | null;
   addedAt: number;
+  identityKey: { fingerprint: string; addedBy: { id: string; name: string } | null; addedAt: number } | null;
 }
 
 describe.each(META_ENGINES)('"Your websites" and the reach card — $name', (engine) => {
@@ -125,8 +128,8 @@ describe.each(META_ENGINES)('"Your websites" and the reach card — $name', (eng
     const added = await call('pia', 'POST', '/api/v1/privacy/websites', { lines: ['https://WWW.meridian.example/', `${SHOP}:443`] });
     expect(added.statusCode, added.body).toBe(200);
     expect(sites(added)).toEqual([
-      { origin: 'https://www.meridian.example', addedBy: { id: ids['pia'], name: 'Pia Lund' }, addedAt: expect.any(Number) },
-      { origin: SHOP, addedBy: { id: ids['pia'], name: 'Pia Lund' }, addedAt: expect.any(Number) },
+      { origin: 'https://www.meridian.example', addedBy: { id: ids['pia'], name: 'Pia Lund' }, addedAt: expect.any(Number), identityKey: null },
+      { origin: SHOP, addedBy: { id: ids['pia'], name: 'Pia Lund' }, addedAt: expect.any(Number), identityKey: null },
     ]);
     const twice = await call('owner', 'POST', '/api/v1/privacy/websites', { lines: [SHOP] });
     expect((twice.json() as { error: { details: { lines: { code: string }[] } } }).error.details.lines.map((line) => line.code)).toEqual(['listed']);
@@ -149,6 +152,7 @@ describe.each(META_ENGINES)('"Your websites" and the reach card — $name', (eng
       ['GET', '/api/v1/privacy/websites', undefined],
       ['POST', '/api/v1/privacy/websites', { lines: ['https://mara.example'] }],
       ['POST', '/api/v1/privacy/websites/remove', { origin: SHOP }],
+      ['POST', '/api/v1/privacy/websites/identity-key', { origin: SHOP, key: null }],
       ['GET', '/api/v1/privacy/reach', undefined],
     ] as const) {
       const res = await call('mara', method, url, payload);
@@ -156,6 +160,30 @@ describe.each(META_ENGINES)('"Your websites" and the reach card — $name', (eng
     }
     expect((await call(null, 'GET', '/api/v1/privacy/websites')).statusCode).toBe(401);
     expect(sites(await call('pia', 'GET', '/api/v1/privacy/websites')).map((site) => site.origin)).toEqual([SHOP]);
+  });
+
+  it.skipIf(!engine.available)('keeps a website’s signed-in visitors’ key in the meta store, shows it by its fingerprint, audits that alone, and drops it with the website', async () => {
+    const pair = generateKeyPairSync('ed25519');
+    const spki = pair.publicKey.export({ format: 'der', type: 'spki' }).toString('base64url');
+    expect((await call('pia', 'POST', '/api/v1/privacy/websites', { lines: ['https://keys.meridian.example'] })).statusCode).toBe(200);
+    const set = await call('pia', 'POST', '/api/v1/privacy/websites/identity-key', { origin: 'https://keys.meridian.example', key: pair.publicKey.export({ format: 'pem', type: 'spki' }).toString() });
+    expect(set.statusCode, set.body).toBe(200);
+    const fingerprint = keyFingerprint(spki);
+    const shown = sites(await call('pia', 'GET', '/api/v1/privacy/websites')).find((site) => site.origin === 'https://keys.meridian.example')!;
+    expect(shown.identityKey).toEqual({ fingerprint, addedBy: { id: ids['pia'], name: 'Pia Lund' }, addedAt: expect.any(Number) });
+    // Kept as the key itself, in the meta store; read back the same on every engine.
+    expect((await settingsRepo(handle.meta).get('publicPages.websites')).find((site) => site.origin === 'https://keys.meridian.example')!.identityKey).toMatchObject({ spki, addedBy: ids['pia'] });
+    const [audit] = await handle.meta.db.selectFrom('adminium_audit_log').select(['changes']).where('action', '=', 'privacy.website.identity-key').execute();
+    const said = typeof audit!.changes === 'string' ? audit!.changes : JSON.stringify(audit!.changes);
+    expect(JSON.parse(said)).toEqual({ before: { origin: 'https://keys.meridian.example', fingerprint: null }, after: { origin: 'https://keys.meridian.example', fingerprint } });
+    expect(said).not.toContain(spki);
+    expect((await call('pia', 'POST', '/api/v1/privacy/websites/identity-key', { origin: 'https://keys.meridian.example', key: 'MCowBQYDK2VwAyEA' })).statusCode).toBe(422);
+    expect((await call('pia', 'POST', '/api/v1/privacy/websites/identity-key', { origin: 'https://nobody.meridian.example', key: null })).statusCode).toBe(404);
+    // The website removed and listed again: no key comes back with it.
+    expect((await call('pia', 'POST', '/api/v1/privacy/websites/remove', { origin: 'https://keys.meridian.example' })).statusCode).toBe(200);
+    expect((await call('pia', 'POST', '/api/v1/privacy/websites', { lines: ['https://keys.meridian.example'] })).statusCode).toBe(200);
+    expect(sites(await call('pia', 'GET', '/api/v1/privacy/websites')).find((site) => site.origin === 'https://keys.meridian.example')!.identityKey).toBeNull();
+    await call('pia', 'POST', '/api/v1/privacy/websites/remove', { origin: 'https://keys.meridian.example' });
   });
 
   it.skipIf(!engine.available)('the reach card reads the forms door’s own answer', async () => {

@@ -64,6 +64,8 @@ import { readAnswers } from '../../chat/answering.js';
 import type { ChatCaps } from '../../chat/caps.js';
 import type { ChatCatalog, LiveChat } from '../../chat/catalog.js';
 import { chatZoneOf, cleanBody } from '../../chat/door.js';
+import { IDENTITY_REFUSALS, type IdentityTally } from '../../chat/identity.js';
+import { keyFingerprint, readWebsites, type ListedWebsiteKeys } from '../../forms/websites.js';
 import { draftChatReply } from '../../chat/draft.js';
 import { planEnquiry } from '../../chat/enquiry.js';
 import { holidaySetsOf, holidaysTable } from '../../chat/holidays.js';
@@ -77,7 +79,7 @@ import { chatLanguageOf, chatLanguages } from '../../chat/settings.js';
 import { offeredLanguages } from '../../i18n/public-words.js';
 import type { ChatPresence } from '../../chat/presence.js';
 import type { ChatActor, ChatStaff, ChatStaffRefusal } from '../../chat/staff.js';
-import { boundKey, SYSTEM_LINES, type ChatConversation, type ChatStore } from '../../chat/store.js';
+import { boundKey, keepsIdentities, SYSTEM_LINES, type ChatConversation, type ChatStore } from '../../chat/store.js';
 import { createAsPerson } from '../../crud/as-person.js';
 import { fetchVisible, rowLimitFor } from '../../crud/row-limit.js';
 import { rowLimitContextOf } from '../../crud/row-limit-context.js';
@@ -110,7 +112,24 @@ export interface ChatStaffRoutesDeps {
   handed?: ((chat: LiveChat, conversationId: string, to: string, byName: string) => Promise<void>) | undefined;
   /** Each agent's "Available" switch and who is there; absent, the available routes are not served. */
   presence?: Pick<ChatPresence, 'people' | 'mine' | 'set'> | undefined;
+  /** The websites that may vouch for a signed-in visitor, and the day's refusals; absent, the status read says nothing of them. */
+  identity?: { keys: ListedWebsiteKeys; tally: IdentityTally } | undefined;
   now?: () => number;
+}
+
+/** What the settings page shows of signed-in visitors: the websites that vouch now (listed, framing, a key), never a key itself. */
+async function identityStatus(meta: MetaDb, chat: LiveChat, publicOrigin: string | null, identity: { keys: ListedWebsiteKeys; tally: IdentityTally }, at: number) {
+  const [keys, listed] = await Promise.all([identity.keys(), readWebsites(meta)]);
+  return {
+    columns: keepsIdentities(chat),
+    audience: publicOrigin === null ? null : `${publicOrigin}/x/chat/${chat.addOn}`,
+    websites: listed.flatMap((site) =>
+      site.identityKey === undefined || site.identityKey === null || !keys.has(site.origin)
+        ? []
+        : [{ origin: site.origin, fingerprint: keyFingerprint(site.identityKey.spki), addedAt: new Date(site.identityKey.addedAt).toISOString() }],
+    ),
+    refusals: identity.tally.day(chat.addOn, at),
+  };
 }
 
 const params = z.object({ addOn: z.string().min(1).max(80) });
@@ -131,6 +150,8 @@ export const chatConversationView = z.object({
   lastStaffAt: z.string().nullable(),
   closedAt: z.string().nullable(),
   became: z.object({ table: z.string(), key: z.string() }).nullable(),
+  /** A signed-in visitor: the website that vouched, and when it first and last proved them; null: a stranger. */
+  verified: z.object({ site: z.string(), at: z.string(), lastAt: z.string().nullable() }).nullable(),
 });
 
 export const chatMessageView = z.object({
@@ -197,6 +218,15 @@ export const chatStatusReply = z.object({
     businessName: z.string(),
     /** The zone the chat's hours are in: its own, else its database's, else UTC. */
     timeZone: z.string(),
+    /** Signed-in visitors: whether the chat can keep them, the address a website's token names, the websites with a key, and the day's refused identities by reason. */
+    identity: z
+      .object({
+        columns: z.boolean(),
+        audience: z.string().nullable(),
+        websites: z.array(z.object({ origin: z.string(), fingerprint: z.string(), addedAt: z.string() })),
+        refusals: z.array(z.object({ reason: z.enum(IDENTITY_REFUSALS), count: z.number().int() })),
+      })
+      .optional(),
   }),
 });
 
@@ -1112,6 +1142,7 @@ export function chatStaffRoutes(deps: ChatStaffRoutesDeps): FastifyPluginAsyncZo
               defaultLanguage: language,
               businessName: await businessName(meta, { origin: status.publicOrigin }),
               timeZone,
+              ...(deps.identity === undefined ? {} : { identity: await identityStatus(meta, chat, status.publicOrigin, deps.identity, now()) }),
             },
           };
         },

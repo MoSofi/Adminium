@@ -70,7 +70,20 @@ export interface ChatConversation {
   becameTable: string | null;
   becameKey: string | null;
   automaticCount: number;
+  /** The website a signed-in visitor was proved on, and their account there; null: a stranger's (or no such columns). */
+  verifiedSite: string | null;
+  verifiedAccount: string | null;
+  /** The first and the last proof (epoch ms). */
+  verifiedAt: number | null;
+  verifiedLastAt: number | null;
 }
+
+/** The columns a signed-in visitor is kept in: a chat takes identities only while its conversations have all four. */
+export const VERIFIED_COLUMNS = ['verified_site', 'verified_account', 'verified_at', 'verified_last_at'] as const;
+
+/** Whether a chat's conversations can keep a signed-in visitor. */
+export const keepsIdentities = (chat: { conversations: { table: { columns: ReadonlyMap<string, unknown> } } }): boolean =>
+  VERIFIED_COLUMNS.every((column) => chat.conversations.table.columns.has(column));
 
 /** A message as the engine reads it. */
 export interface ChatMessage {
@@ -110,6 +123,11 @@ export interface ChatConversationPatch {
   closedAt?: number | null;
   becameTable?: string | null;
   becameKey?: string | null;
+  /** Written only where the chat keeps identities ({@link keepsIdentities}). */
+  verifiedSite?: string | null;
+  verifiedAccount?: string | null;
+  verifiedAt?: number | null;
+  verifiedLastAt?: number | null;
 }
 
 /** A new conversation. */
@@ -120,6 +138,8 @@ export interface NewChatConversation {
   outsideHours: boolean;
   name?: string | null;
   email?: string | null;
+  /** A signed-in visitor, proved at the start (written only where the chat keeps identities). */
+  verified?: { site: string; account: string } | null;
   /** The first message, if any (a visitor's question). */
   first: NewChatMessage | null;
 }
@@ -149,6 +169,9 @@ export interface ChatLatest {
   takenBy: string | null;
   /** When this process last wrote the visitor's heartbeat (`last_visitor_at`). */
   heartbeatAt: number;
+  /** A signed-in visitor's account, and when it was last proved: a poll is refused once the proof lapsed. */
+  verifiedAccount: string | null;
+  verifiedLastAt: number | null;
 }
 
 /** The plain words a system line is stored with: the window and the inbox draw their own from its event. */
@@ -213,6 +236,10 @@ export function conversationOf(row: Row, pk: string): ChatConversation {
     becameTable: text(row['became_table']),
     becameKey: text(row['became_key']),
     automaticCount: whole(row['automatic_count'], 0),
+    verifiedSite: text(row['verified_site']),
+    verifiedAccount: text(row['verified_account']),
+    verifiedAt: ms(row['verified_at']),
+    verifiedLastAt: ms(row['verified_last_at']),
   };
 }
 
@@ -252,6 +279,10 @@ function patchColumns(patch: ChatConversationPatch): Row {
   put('closed_at', isoOrNull(patch.closedAt));
   put('became_table', patch.becameTable);
   put('became_key', patch.becameKey);
+  put('verified_site', patch.verifiedSite);
+  put('verified_account', patch.verifiedAccount);
+  put('verified_at', isoOrNull(patch.verifiedAt));
+  put('verified_last_at', isoOrNull(patch.verifiedLastAt));
   return out;
 }
 
@@ -328,6 +359,8 @@ export function createChatStore(deps: ChatStoreDeps) {
       state: conversation.state,
       takenBy: conversation.takenBy,
       heartbeatAt: kept?.heartbeatAt ?? 0,
+      verifiedAccount: conversation.verifiedAccount,
+      verifiedLastAt: conversation.verifiedLastAt,
     });
   }
 
@@ -405,6 +438,8 @@ export function createChatStore(deps: ChatStoreDeps) {
       state: conversation.state,
       takenBy: conversation.takenBy,
       heartbeatAt: kept?.heartbeatAt ?? 0,
+      verifiedAccount: conversation.verifiedAccount,
+      verifiedLastAt: conversation.verifiedLastAt,
     };
     remember(chat, id, latest);
     return latest;
@@ -504,6 +539,10 @@ export function createChatStore(deps: ChatStoreDeps) {
           became_table: null,
           became_key: null,
           automatic_count: 0,
+          // A signed-in visitor proved at the start: proved at the moment the conversation and its first line are written, so no line of it is "before sign-in".
+          ...(input.verified !== undefined && input.verified !== null && keepsIdentities(chat)
+            ? { verified_site: input.verified.site, verified_account: input.verified.account, verified_at: iso(at), verified_last_at: iso(at) }
+            : {}),
         });
         const id = keyText(made[chat.conversations.pk]);
         const first = input.first === null ? null : await insert(chat, chat.messages, db, messageValues(id, input.first, at));

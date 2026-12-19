@@ -233,6 +233,18 @@ export interface DeskChatRequest {
   byUserId: string | null;
   /** The chat it came from, as the ticket's history names it. */
   chat: { addOn: string; conversationId: string };
+  /**
+   * The website that proved the visitor signed in to `email`, a moment ago
+   * (`chat/identity.ts`): their customer is found or made, confirmed, and the
+   * ticket is worked at once. Absent: what they typed, unconfirmed.
+   */
+  proven?: { site: string } | undefined;
+  /**
+   * A question left outside hours by a proven visitor is acknowledged by the
+   * desk's "received" mail, once, and only while this counts it under the
+   * address's day (`desk/trusted.ts`): false, or absent, sends none.
+   */
+  receipt?: (() => Promise<boolean>) | undefined;
 }
 
 export interface DeskIntakeVerb extends DeskIntake {
@@ -421,6 +433,8 @@ export function createDeskIntake(deps: DeskIntakeDeps): DeskIntakeVerb {
     waits?: boolean | undefined;
     /** Sent through the trusted door: its history line names the key, and its facts are a note of the requester's own. */
     trusted?: { request: DeskTrustedRequest; address: string; addressKey: string } | undefined;
+    /** Made from a chat a website proved signed in: its created line says so (the "received" mail then carries none of the caller's words). */
+    provenChat?: { site: string } | undefined;
   }
 
   /** A new ticket, its first message and what the rules gave it. Answers the ticket as stored. */
@@ -473,7 +487,8 @@ export function createDeskIntake(deps: DeskIntakeDeps): DeskIntakeVerb {
       trusted === undefined
         ? {}
         : { via: 'intake', key: trusted.request.apiKeyId, label: trusted.request.label, proof: trusted.request.proof, digest: trusted.request.digest, ...(factsNote === null ? {} : { facts: String(factsNote['id']) }) };
-    await history(rows, id, 'created', { source: opening.source, ...(opening.followUpOf === null ? {} : { follow_up_of: opening.followUpOf }), rules: route.matched, ...(route.skipped.length === 0 ? {} : { skipped: route.skipped }), ...through }, at);
+    const provenThrough = opening.provenChat === undefined ? {} : { via: 'chat', proof: 'signed-in', site: opening.provenChat.site };
+    await history(rows, id, 'created', { source: opening.source, ...(opening.followUpOf === null ? {} : { follow_up_of: opening.followUpOf }), rules: route.matched, ...(route.skipped.length === 0 ? {} : { skipped: route.skipped }), ...through, ...provenThrough }, at);
     if (assigned !== null) await history(rows, id, 'assigned', { to: assigned, by: 'rule' }, at);
     for (const tag of route.tags) await rows.insert('ticketTags', { ticket_id: id, tag_id: tag });
     if (route.tags.length > 0) await history(rows, id, 'tagged', { added: route.tags, by: 'rule' }, at);
@@ -1189,20 +1204,26 @@ export function createDeskIntake(deps: DeskIntakeDeps): DeskIntakeVerb {
     // No rule named a team: the topic's own, which is why the person chose it.
     const topic = request.topicId === null ? null : await outside.byId('topics', request.topicId);
     const team = route.team ?? textOf(topic?.['team_id']);
-    const locks: NamedLock[] = [{ name: `desk|${target.connectionId}|chat|${request.chat.addOn}|${request.chat.conversationId}`.slice(0, 190), busy: 'WRITE_CONFLICT' }];
+    // A proven visitor's address is their customer's, found or made under the sender's lock as every other door does, taken with the chat's (in name order).
+    const proven = request.proven !== undefined && address !== null ? { site: request.proven.site, addressKey: await deps.addressKey(address) } : null;
+    const locks: NamedLock[] = [
+      { name: `desk|${target.connectionId}|chat|${request.chat.addOn}|${request.chat.conversationId}`.slice(0, 190), busy: 'WRITE_CONFLICT' },
+      ...(proven === null ? [] : [senderLock(target.connectionId, proven.addressKey)]),
+    ];
     const changes: DeskTicketChange[] = [];
     const done = await withNamedLocks(target, locks, async (db) => {
       const place = placeOf(target, db);
       const rows = deskDoorRows(place);
+      const customerId = proven === null || address === null ? null : await customerFor(rows, { address, addressKey: proven.addressKey, name: request.name, confirmed: true, at });
       const opened = await open(place, rows, {
         subject: request.subject,
         body: request.body ?? '',
         fullText: null,
         name: request.name,
         email: address,
-        // A typed address: nobody's customer until it is confirmed, and out of every portal.
-        customerId: null,
-        addressState: 'unverified',
+        // A typed address: nobody's customer until it is confirmed, and out of every portal. A proven one: theirs, confirmed.
+        customerId,
+        addressState: proven === null ? 'unverified' : 'confirmed',
         source: 'chat',
         inbox,
         topicId: request.topicId,
@@ -1215,16 +1236,26 @@ export function createDeskIntake(deps: DeskIntakeDeps): DeskIntakeVerb {
         cc: deskCore.noCc(),
         unconfirmedUntil: null,
         files: [],
-        waits: true,
+        // A proven visitor's request is worked at once: a person is picked and its clocks run.
+        waits: proven === null,
+        ...(proven === null ? {} : { provenChat: { site: proven.site } }),
       });
       const id = String(opened.ticket['id']);
-      await history(rows, id, 'chat', { addOn: request.chat.addOn, conversation: request.chat.conversationId, made: true }, at, request.byUserId);
+      await history(rows, id, 'chat', { addOn: request.chat.addOn, conversation: request.chat.conversationId, made: true, ...(proven === null ? {} : { proof: 'signed-in', site: proven.site }) }, at, request.byUserId);
       await beside(place, opened.ticket);
       const ticket = (await rows.byId('tickets', id)) ?? opened.ticket;
       changes.push({ target, action: 'create', before: null, after: ticket, verb: 'chat' });
       return { ticketId: id, code: textOf(ticket['code']), ticket };
     });
     await announce(changes);
+    // A proven visitor who left a question has no page open to see it on: the desk's "received" mail tells them, once, under the address's day.
+    if (proven !== null && request.byUserId === null && request.receipt !== undefined) {
+      const counted = await request.receipt().catch((error: unknown) => {
+        deps.log?.warn({ err: error, ticket: done.ticketId }, 'a proven chat question could not be counted for its receipt; none is sent');
+        return false;
+      });
+      if (counted) await sendAcknowledgement(target, done.ticketId, at, 'received');
+    }
     return done;
   }
 

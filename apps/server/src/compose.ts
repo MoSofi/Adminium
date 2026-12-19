@@ -176,7 +176,7 @@ import { createColumnUploads } from './public-uploads/columns.js';
 import { rowNamingFile } from './files/row-naming.js';
 import { tellUploadsRefused } from './public-uploads/notices.js';
 import { formsFilesRoutes } from './routes/forms-files/index.js';
-import { listedWebsitesOf } from './forms/websites.js';
+import { listedWebsiteKeysOf, listedWebsitesOf } from './forms/websites.js';
 import { framingWebsites } from './trial/operator-hosts.js';
 import { formsDoorRoutes } from './routes/forms-door/index.js';
 import { xConsentRoutes } from './routes/x-consent/index.js';
@@ -207,6 +207,7 @@ import { chatAiRoutes } from './routes/chat-ai/index.js';
 import { createChatCaps, type ChatCaps } from './chat/caps.js';
 import { createChatCatalog, type ChatCatalog, type LiveChat } from './chat/catalog.js';
 import { createChatDoor, type ChatDoor } from './chat/door.js';
+import { createIdentityTally } from './chat/identity.js';
 import { createChatPresence, type ChatPresence } from './chat/presence.js';
 import { chatSettingsLink, tellChatPaused } from './chat/notices.js';
 import { createChatStore, type ChatStore } from './chat/store.js';
@@ -5695,7 +5696,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       };
     },
   };
-  chatTickets = createChatTickets({ meta, store: chatStore, desk: deskChat, target: (readerKey) => deskMail.target(readerKey), scopes: chatScopes, installs: () => addOnInstalls.fresh(), log: app.log });
+  chatTickets = createChatTickets({ meta, store: chatStore, desk: deskChat, target: (readerKey) => deskMail.target(readerKey), scopes: chatScopes, installs: () => addOnInstalls.fresh(), links: deskMail.links, log: app.log });
   /*
    * The automatic answerer (`chat/answerer.ts`): off in a trial and on the
    * operator's AI kept to dashboards; every choice it makes goes into the
@@ -5729,6 +5730,13 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   });
   // Who is there to answer a chat: each agent's "Available" switch, and whether a page of theirs is open (`chat/presence.ts`).
   const chatPresence = createChatPresence({ meta, hub: () => (app.hasDecorator('realtime') ? app.realtime : null) });
+  // Signed-in visitors: a website vouches only while it may frame the chat here, and holds a key (`chat/identity.ts`).
+  const websiteKeys = listedWebsiteKeysOf(meta);
+  const chatIdentityKeys = async () => {
+    const [keys, framing] = await Promise.all([websiteKeys(), formsWebsites()]);
+    return new Map([...keys].filter(([origin]) => framing.includes(origin)));
+  };
+  const chatIdentityTally = createIdentityTally();
   const chatDoor = createChatDoor({
     meta,
     secret: env.ADMINIUM_SECRET,
@@ -5753,6 +5761,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     tickets: chatTickets,
     // "Came from" keeps a page's path only on one of the business's own listed websites.
     websites: formsWebsites,
+    identityKeys: chatIdentityKeys,
+    identityTally: chatIdentityTally,
   });
   await app.register(addOnFrameRoutes({ meta, store: addOnStore, vouched: doorVouched, websites: formsWebsites }));
   await app.register(
@@ -5807,6 +5817,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           tickets: chatTickets,
           handed: (chat, conversationId, to, byName) => chatWaiting.handed(chat, conversationId, to, byName),
           presence: chatPresence,
+          identity: { keys: chatIdentityKeys, tally: chatIdentityTally },
         }),
       );
       /*

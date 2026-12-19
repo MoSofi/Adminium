@@ -168434,12 +168434,60 @@
                               },
                               "addedAt": {
                                 "type": "number"
+                              },
+                              "identityKey": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "fingerprint": {
+                                        "type": "string"
+                                      },
+                                      "addedBy": {
+                                        "anyOf": [
+                                          {
+                                            "type": "object",
+                                            "properties": {
+                                              "id": {
+                                                "type": "string"
+                                              },
+                                              "name": {
+                                                "type": "string"
+                                              }
+                                            },
+                                            "required": [
+                                              "id",
+                                              "name"
+                                            ],
+                                            "additionalProperties": false
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      },
+                                      "addedAt": {
+                                        "type": "number"
+                                      }
+                                    },
+                                    "required": [
+                                      "fingerprint",
+                                      "addedBy",
+                                      "addedAt"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
                               }
                             },
                             "required": [
                               "origin",
                               "addedBy",
-                              "addedAt"
+                              "addedAt",
+                              "identityKey"
                             ],
                             "additionalProperties": false
                           }
@@ -168534,12 +168582,60 @@
                               },
                               "addedAt": {
                                 "type": "number"
+                              },
+                              "identityKey": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "fingerprint": {
+                                        "type": "string"
+                                      },
+                                      "addedBy": {
+                                        "anyOf": [
+                                          {
+                                            "type": "object",
+                                            "properties": {
+                                              "id": {
+                                                "type": "string"
+                                              },
+                                              "name": {
+                                                "type": "string"
+                                              }
+                                            },
+                                            "required": [
+                                              "id",
+                                              "name"
+                                            ],
+                                            "additionalProperties": false
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      },
+                                      "addedAt": {
+                                        "type": "number"
+                                      }
+                                    },
+                                    "required": [
+                                      "fingerprint",
+                                      "addedBy",
+                                      "addedAt"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
                               }
                             },
                             "required": [
                               "origin",
                               "addedBy",
-                              "addedAt"
+                              "addedAt",
+                              "identityKey"
                             ],
                             "additionalProperties": false
                           }
@@ -168839,12 +168935,219 @@
                               },
                               "addedAt": {
                                 "type": "number"
+                              },
+                              "identityKey": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "fingerprint": {
+                                        "type": "string"
+                                      },
+                                      "addedBy": {
+                                        "anyOf": [
+                                          {
+                                            "type": "object",
+                                            "properties": {
+                                              "id": {
+                                                "type": "string"
+                                              },
+                                              "name": {
+                                                "type": "string"
+                                              }
+                                            },
+                                            "required": [
+                                              "id",
+                                              "name"
+                                            ],
+                                            "additionalProperties": false
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      },
+                                      "addedAt": {
+                                        "type": "number"
+                                      }
+                                    },
+                                    "required": [
+                                      "fingerprint",
+                                      "addedBy",
+                                      "addedAt"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
                               }
                             },
                             "required": [
                               "origin",
                               "addedBy",
-                              "addedAt"
+                              "addedAt",
+                              "identityKey"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "max": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "websites",
+                        "max"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/privacy/websites/identity-key": {
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "origin": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 300
+                  },
+                  "key": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 2000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "origin",
+                  "key"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "websites": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "origin": {
+                                "type": "string"
+                              },
+                              "addedBy": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "id": {
+                                        "type": "string"
+                                      },
+                                      "name": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "id",
+                                      "name"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "addedAt": {
+                                "type": "number"
+                              },
+                              "identityKey": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "fingerprint": {
+                                        "type": "string"
+                                      },
+                                      "addedBy": {
+                                        "anyOf": [
+                                          {
+                                            "type": "object",
+                                            "properties": {
+                                              "id": {
+                                                "type": "string"
+                                              },
+                                              "name": {
+                                                "type": "string"
+                                              }
+                                            },
+                                            "required": [
+                                              "id",
+                                              "name"
+                                            ],
+                                            "additionalProperties": false
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      },
+                                      "addedAt": {
+                                        "type": "number"
+                                      }
+                                    },
+                                    "required": [
+                                      "fingerprint",
+                                      "addedBy",
+                                      "addedAt"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "origin",
+                              "addedBy",
+                              "addedAt",
+                              "identityKey"
                             ],
                             "additionalProperties": false
                           }
@@ -247991,6 +248294,36 @@
                                   "type": "null"
                                 }
                               ]
+                            },
+                            "verified": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "site": {
+                                      "type": "string"
+                                    },
+                                    "at": {
+                                      "type": "string"
+                                    },
+                                    "lastAt": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "site",
+                                    "at",
+                                    "lastAt"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
                             }
                           },
                           "required": [
@@ -248002,7 +248335,8 @@
                             "lastVisitorAt",
                             "lastStaffAt",
                             "closedAt",
-                            "became"
+                            "became",
+                            "verified"
                           ],
                           "additionalProperties": false
                         }
@@ -248191,6 +248525,36 @@
                               "type": "null"
                             }
                           ]
+                        },
+                        "verified": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "site": {
+                                  "type": "string"
+                                },
+                                "at": {
+                                  "type": "string"
+                                },
+                                "lastAt": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "site",
+                                "at",
+                                "lastAt"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
                         }
                       },
                       "required": [
@@ -248202,7 +248566,8 @@
                         "lastVisitorAt",
                         "lastStaffAt",
                         "closedAt",
-                        "became"
+                        "became",
+                        "verified"
                       ],
                       "additionalProperties": false
                     }
@@ -248443,6 +248808,36 @@
                                   "type": "null"
                                 }
                               ]
+                            },
+                            "verified": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "site": {
+                                      "type": "string"
+                                    },
+                                    "at": {
+                                      "type": "string"
+                                    },
+                                    "lastAt": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "site",
+                                    "at",
+                                    "lastAt"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
                             }
                           },
                           "required": [
@@ -248454,7 +248849,8 @@
                             "lastVisitorAt",
                             "lastStaffAt",
                             "closedAt",
-                            "became"
+                            "became",
+                            "verified"
                           ],
                           "additionalProperties": false
                         },
@@ -248673,6 +249069,36 @@
                               "type": "null"
                             }
                           ]
+                        },
+                        "verified": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "site": {
+                                  "type": "string"
+                                },
+                                "at": {
+                                  "type": "string"
+                                },
+                                "lastAt": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "site",
+                                "at",
+                                "lastAt"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
                         }
                       },
                       "required": [
@@ -248684,7 +249110,8 @@
                         "lastVisitorAt",
                         "lastStaffAt",
                         "closedAt",
-                        "became"
+                        "became",
+                        "verified"
                       ],
                       "additionalProperties": false
                     }
@@ -248860,6 +249287,36 @@
                               "type": "null"
                             }
                           ]
+                        },
+                        "verified": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "site": {
+                                  "type": "string"
+                                },
+                                "at": {
+                                  "type": "string"
+                                },
+                                "lastAt": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "site",
+                                "at",
+                                "lastAt"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
                         }
                       },
                       "required": [
@@ -248871,7 +249328,8 @@
                         "lastVisitorAt",
                         "lastStaffAt",
                         "closedAt",
-                        "became"
+                        "became",
+                        "verified"
                       ],
                       "additionalProperties": false
                     }
@@ -249080,6 +249538,36 @@
                                   "type": "null"
                                 }
                               ]
+                            },
+                            "verified": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "site": {
+                                      "type": "string"
+                                    },
+                                    "at": {
+                                      "type": "string"
+                                    },
+                                    "lastAt": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "site",
+                                    "at",
+                                    "lastAt"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
                             }
                           },
                           "required": [
@@ -249091,7 +249579,8 @@
                             "lastVisitorAt",
                             "lastStaffAt",
                             "closedAt",
-                            "became"
+                            "became",
+                            "verified"
                           ],
                           "additionalProperties": false
                         }
@@ -249477,6 +249966,36 @@
                                   "type": "null"
                                 }
                               ]
+                            },
+                            "verified": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "site": {
+                                      "type": "string"
+                                    },
+                                    "at": {
+                                      "type": "string"
+                                    },
+                                    "lastAt": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "site",
+                                    "at",
+                                    "lastAt"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
                             }
                           },
                           "required": [
@@ -249488,7 +250007,8 @@
                             "lastVisitorAt",
                             "lastStaffAt",
                             "closedAt",
-                            "became"
+                            "became",
+                            "verified"
                           ],
                           "additionalProperties": false
                         }
@@ -249713,6 +250233,36 @@
                                   "type": "null"
                                 }
                               ]
+                            },
+                            "verified": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "site": {
+                                      "type": "string"
+                                    },
+                                    "at": {
+                                      "type": "string"
+                                    },
+                                    "lastAt": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "site",
+                                    "at",
+                                    "lastAt"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
                             }
                           },
                           "required": [
@@ -249724,7 +250274,8 @@
                             "lastVisitorAt",
                             "lastStaffAt",
                             "closedAt",
-                            "became"
+                            "became",
+                            "verified"
                           ],
                           "additionalProperties": false
                         }
@@ -250254,6 +250805,36 @@
                               "type": "null"
                             }
                           ]
+                        },
+                        "verified": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "site": {
+                                  "type": "string"
+                                },
+                                "at": {
+                                  "type": "string"
+                                },
+                                "lastAt": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "site",
+                                "at",
+                                "lastAt"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
                         }
                       },
                       "required": [
@@ -250265,7 +250846,8 @@
                         "lastVisitorAt",
                         "lastStaffAt",
                         "closedAt",
-                        "became"
+                        "became",
+                        "verified"
                       ],
                       "additionalProperties": false
                     }
@@ -251119,6 +251701,86 @@
                         },
                         "timeZone": {
                           "type": "string"
+                        },
+                        "identity": {
+                          "type": "object",
+                          "properties": {
+                            "columns": {
+                              "type": "boolean"
+                            },
+                            "audience": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "websites": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "origin": {
+                                    "type": "string"
+                                  },
+                                  "fingerprint": {
+                                    "type": "string"
+                                  },
+                                  "addedAt": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "origin",
+                                  "fingerprint",
+                                  "addedAt"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "refusals": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "reason": {
+                                    "type": "string",
+                                    "enum": [
+                                      "shape",
+                                      "header",
+                                      "issuer",
+                                      "site",
+                                      "signature",
+                                      "audience",
+                                      "expired",
+                                      "early",
+                                      "lifetime",
+                                      "claims",
+                                      "replay",
+                                      "columns",
+                                      "origin"
+                                    ]
+                                  },
+                                  "count": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  }
+                                },
+                                "required": [
+                                  "reason",
+                                  "count"
+                                ],
+                                "additionalProperties": false
+                              }
+                            }
+                          },
+                          "required": [
+                            "columns",
+                            "audience",
+                            "websites",
+                            "refusals"
+                          ],
+                          "additionalProperties": false
                         }
                       },
                       "required": [

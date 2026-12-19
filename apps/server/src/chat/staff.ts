@@ -86,6 +86,8 @@ export interface ChatConversationView {
   lastStaffAt: string | null;
   closedAt: string | null;
   became: { table: string; key: string } | null;
+  /** A signed-in visitor: the website that vouched, and when it first and last proved them (ISO); null: a stranger. */
+  verified: { site: string; at: string; lastAt: string | null } | null;
 }
 
 /** A message a staff action wrote. */
@@ -174,6 +176,10 @@ export function createChatStaff(deps: ChatStaffDeps) {
       lastStaffAt: iso(conversation.lastStaffAt),
       closedAt: iso(conversation.closedAt),
       became: conversation.becameTable === null || conversation.becameKey === null ? null : { table: conversation.becameTable, key: conversation.becameKey },
+      verified:
+        conversation.verifiedSite === null || conversation.verifiedAt === null
+          ? null
+          : { site: conversation.verifiedSite, at: new Date(conversation.verifiedAt).toISOString(), lastAt: conversation.verifiedLastAt === null ? null : new Date(conversation.verifiedLastAt).toISOString() },
     };
   }
 

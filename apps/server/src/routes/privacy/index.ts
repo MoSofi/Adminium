@@ -31,6 +31,7 @@
  *   GET  /privacy/websites               the websites that may show a form in a frame ("Your websites")
  *   POST /privacy/websites               add several, every line checked, all or none
  *   POST /privacy/websites/remove        take one off the list
+ *   POST /privacy/websites/identity-key  set, replace or remove a website's signed-in visitors' key
  *   GET  /privacy/embeds                 the apps with screens for a website, for the snippet maker
  *
  * ─── Who may ───────────────────────────────────────────────────────────────
@@ -86,7 +87,7 @@ import { AppError, ConflictError, ForbiddenError, NotFoundError, UnauthorizedErr
 import type { FileStore } from '../../files/store.js';
 import { formsReach, proxyUncheckedOf, type FormsReachFacts } from '../../forms/reach.js';
 import { embeddableApps } from '../../privacy/embeds.js';
-import { addWebsites, readWebsites, removeWebsite, type ListedWebsite } from '../../forms/websites.js';
+import { addWebsites, keyFingerprint, readPastedKey, readWebsites, removeWebsite, setWebsiteKey, type ListedWebsite } from '../../forms/websites.js';
 import { refuseUnlistedWebsites } from '../../trial/operator-hosts.js';
 import { businessName, privacyNoticeOf, senderPostalAddress } from '../../privacy/business.js';
 import { erasePerson, erasePhonePerson, previewErasure, previewPhoneErasure, type EraseDeps } from '../../privacy/erase.js';
@@ -140,6 +141,7 @@ import {
   reachReply,
   websiteRemoveBody,
   embedsReply,
+  websiteKeyBody,
   websitesAddBody,
   websitesReply,
   whatStaysReply,
@@ -262,13 +264,24 @@ export function privacyRoutes(deps: PrivacyRoutesDeps): FastifyPluginAsyncZod {
     const users = usersRepo(meta);
     const names = new Map<string, string | null>();
     for (const site of websites) {
-      if (site.addedBy !== null && !names.has(site.addedBy)) names.set(site.addedBy, (await users.findById(site.addedBy))?.name ?? null);
+      for (const by of [site.addedBy, site.identityKey?.addedBy ?? null]) {
+        if (by !== null && !names.has(by)) names.set(by, (await users.findById(by))?.name ?? null);
+      }
     }
+    const who = (id: string | null) => {
+      const name = id === null ? null : (names.get(id) ?? null);
+      return id === null || name === null ? null : { id, name };
+    };
     return {
       data: {
         websites: websites.map((site) => {
-          const name = site.addedBy === null ? null : (names.get(site.addedBy) ?? null);
-          return { origin: site.origin, addedBy: site.addedBy === null || name === null ? null : { id: site.addedBy, name }, addedAt: site.addedAt };
+          const key = site.identityKey ?? null;
+          return {
+            origin: site.origin,
+            addedBy: who(site.addedBy),
+            addedAt: site.addedAt,
+            identityKey: key === null ? null : { fingerprint: keyFingerprint(key.spki), addedBy: who(key.addedBy), addedAt: key.addedAt },
+          };
         }),
         max: WEBSITES_MAX,
       },
@@ -374,6 +387,30 @@ export function privacyRoutes(deps: PrivacyRoutesDeps): FastifyPluginAsyncZod {
         const result = await removeWebsite(meta, request.body.origin, { userId, at: app.rbac.now() });
         if (!result.removed) throw new NotFoundError('That website is not on the list.');
         await app.rbac.audit(request, { category: 'settings', action: 'privacy.websites.remove', changes: { before: { origin: result.origin } } });
+        return websitesView(result.websites);
+      },
+    );
+
+    // A website's signed-in visitors' key: set, replaced or removed. Audited by its fingerprint, never the key.
+    app.post(
+      '/privacy/websites/identity-key',
+      { preHandler: privacy, config: { audit: audited('rbac') }, schema: { body: websiteKeyBody, response: { 200: websitesReply } } },
+      async (request) => {
+        const userId = personOf(request);
+        const spki = request.body.key === null ? null : readPastedKey(request.body.key);
+        if (request.body.key !== null && spki === null) {
+          throw new ValidationFailedError('That is not an Ed25519 public key.', { key: 'not-ed25519' });
+        }
+        const result = await setWebsiteKey(meta, request.body.origin, spki, { userId, at: app.rbac.now() });
+        if (!result.listed) throw new NotFoundError('That website is not on the list.');
+        await app.rbac.audit(request, {
+          category: 'settings',
+          action: 'privacy.website.identity-key',
+          changes: {
+            before: { origin: result.origin, fingerprint: result.before === null ? null : keyFingerprint(result.before.spki) },
+            after: { origin: result.origin, fingerprint: spki === null ? null : keyFingerprint(spki) },
+          },
+        });
         return websitesView(result.websites);
       },
     );

@@ -909,6 +909,7 @@ export const ROW_COVERAGE: Readonly<Record<string, RowMark>> = {
   'GET /api/v1/privacy/websites': noRows('The websites that may show a form in a frame: a setting, no source row.'),
   'POST /api/v1/privacy/websites': noRows('Adds to the websites that may show a form in a frame: a setting, no source row.'),
   'POST /api/v1/privacy/websites/remove': noRows('Takes a website off that list: a setting, no source row.'),
+  'POST /api/v1/privacy/websites/identity-key': noRows('Sets or removes a listed website\'s signed-in visitors\' key: a setting, no source row.'),
   // --- /project
   'GET /api/v1/project/actions': noRows('A project folder\'s files, its apps and what it would remove: no source row is read.'),
   'POST /api/v1/project/actions/:id': rows(['visible', 'system'], 'The rows chosen are read as the caller; what the owner\'s code then reads is the system\'s, and a private table is not handed to it.'),
