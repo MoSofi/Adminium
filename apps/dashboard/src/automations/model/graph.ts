@@ -77,11 +77,14 @@ export type MailPurpose = 'newsletter' | 'surveys';
 
 export type NotificationAudience = { roles: string[] } | { users: string[] } | { column: string } | { listed: string };
 
-/** One section of a summary: the rows of a table whose `owner` is the person written to. */
+/** One section of a summary: the rows of a table whose `owner` is the person written to, or every row they reach. */
 export interface DigestSection {
   key: string;
   table: string;
-  owner: string;
+  /** None on a section of every row the person reaches (`reach: 'readable'`, an app's rule writes it). */
+  owner?: string;
+  /** Whose rows: the person's own, their team's too, or every row they reach; an app's rule writes it, and the editor keeps it. */
+  reach?: 'own' | 'team' | 'readable';
   where: Condition[];
   orderBy: { column: string; dir: 'asc' | 'desc' } | null;
   limit: number;

@@ -2526,8 +2526,8 @@ const automationEmailRecipientSchema = z.discriminatedUnion('kind', [
 export const automationDigestSectionSchema = z.object({
   key: z.string().regex(/^[a-z][a-z0-9-]{0,39}$/),
   table: z.string().max(200),
-  /** A staff column of that table. */
-  owner: z.string().max(128),
+  /** A staff column of that table; none for a section of every row its reader reaches (`reach: 'readable'`). */
+  owner: z.string().max(128).optional(),
   where: z.array(automationConditionSchema).max(8).default([]),
   orderBy: z.object({ column: z.string().max(128), dir: z.enum(['asc', 'desc']).default('asc') }).nullable().default(null),
   limit: z.number().int().min(1).max(50).default(20),
@@ -2535,9 +2535,11 @@ export const automationDigestSectionSchema = z.object({
    * Whose rows: the person's own (the default), or `team`: theirs and those
    * of the people they lead when the summary is sent. There is no "all": a
    * summary never reads further than the person and the people they lead,
-   * and never further than their own roles reach either.
+   * and never further than their own roles reach either. `readable`: every
+   * row the person's roles reach, whoever's it is, with no owner column (an
+   * office's count of the whole school); still only as far as they reach.
    */
-  reach: z.enum(['own', 'team']).optional(),
+  reach: z.enum(['own', 'team', 'readable']).optional(),
   /** Columns added up over EVERY row of the section, not over the rows it lists: `{{sum.<section>.<column>}}`. */
   sum: z.array(z.string().max(128)).max(4).optional(),
   /** One line a person instead of one a row: their name, how many rows, each sum. */

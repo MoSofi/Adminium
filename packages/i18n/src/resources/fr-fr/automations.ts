@@ -548,6 +548,7 @@ export default {
     "sectionKey": "Nom de la section (le bloc de lignes du modèle le cite)",
     "chooseTable": "Choisir une table…",
     "owner": "Lignes où cette personne est",
+    "readable": "Toutes les lignes que la personne atteint, à qui qu’elles soient. Conservé tel quel.",
     "conditions": "{count, plural, one {Et # autre condition, conservée telle quelle.} other {Et # autres conditions, conservées telles quelles.}}",
     "withinYear": "Seulement les lignes de cette année selon {column}, au calendrier de l’entreprise. Conservé tel quel.",
     "withinDays": "{count, plural, one {Seulement les lignes d’aujourd’hui selon {column}, au calendrier de l’entreprise. Conservé tel quel.} other {Seulement les lignes des # derniers jours selon {column}, au calendrier de l’entreprise. Conservé tel quel.}}",

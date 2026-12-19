@@ -13,6 +13,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { installTestI18n } from '../../../i18n/testing.js';
 import type { SourceColumn, SourceConnection, SourceTable, Sources } from '../../api.js';
 import type { Action } from '../../model/graph.js';
+import { isActionComplete } from '../../model/validate.js';
 import { ActionSettings } from './ActionSettings.js';
 
 function column(name: string, over: Partial<SourceColumn> = {}): SourceColumn {
@@ -379,6 +380,32 @@ describe('ActionSettings — a summary section held to this year, or to the last
     await user.selectOptions(screen.getByTestId('digest-table-0'), 'main.orders');
     const sections = (onChange.mock.calls.at(-1)?.[0] as { sections: Record<string, unknown>[] }).sections;
     expect(sections[0]).toEqual({ key: 'won', table: 'main.orders', owner: '', where: [], orderBy: null, limit: 20 });
+  });
+});
+
+describe('ActionSettings — a summary section of every row its reader reaches', () => {
+  const ENROLMENTS = table('main.enrolments', 'Enrolments', { columns: [column('state')] });
+  const sources: Sources = { ...SOURCES, connections: [connection('cnx_1', 'School', [ENROLMENTS, table('main.payments', 'Payments', { columns: [column('amount')] })])] };
+  const readable: Extract<Action, { kind: 'digest' }> = {
+    kind: 'digest',
+    templateKey: 'office-day',
+    to: { roles: ['office'] },
+    sections: [{ key: 'new', table: 'main.enrolments', reach: 'readable', where: [], orderBy: null, limit: 20 }],
+    sendEmpty: true,
+  };
+
+  it('says it reads every row the person reaches, asks for no owner, and is whole without one', async () => {
+    const onChange = vi.fn();
+    render(<ActionSettings action={readable} sources={sources} table={null} connectionId="cnx_1" onChange={onChange} />);
+    expect(screen.getByTestId('digest-readable-0').textContent).toBe('Every row the person reaches, whoever’s it is. Kept as it is.');
+    expect(screen.queryByTestId('digest-owner-0')).toBeNull();
+    // A table with no staff column is still one it may count.
+    expect((screen.getByTestId('digest-table-0') as HTMLSelectElement).value).toBe('main.enrolments');
+    expect(isActionComplete(readable)).toBe(true);
+    expect(isActionComplete({ ...readable, sections: [{ key: 'new', table: 'main.enrolments', where: [], orderBy: null, limit: 20 }] })).toBe(false);
+    await userEvent.setup().selectOptions(screen.getByTestId('digest-table-0'), 'main.payments');
+    const sections = (onChange.mock.calls.at(-1)?.[0] as { sections: Record<string, unknown>[] }).sections;
+    expect(sections[0]).toEqual({ key: 'new', table: 'main.payments', reach: 'readable', where: [], orderBy: null, limit: 20 });
   });
 });
 

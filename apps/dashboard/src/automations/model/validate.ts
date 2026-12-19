@@ -43,7 +43,7 @@ export function isActionComplete(action: Action): boolean {
       return 'users' in action.to ? action.to.users.length > 0 : 'column' in action.to ? action.to.column !== '' : 'listed' in action.to ? action.to.listed !== '' : action.to.roles.length > 0;
     case 'digest':
       if (action.templateKey === null || action.templateKey === '' || action.to === null || action.to.roles.length === 0 || action.sections.length === 0) return false;
-      return action.sections.every((section) => section.key !== '' && section.table !== '' && section.owner !== '' && section.where.every(isConditionComplete));
+      return action.sections.every((section) => section.key !== '' && section.table !== '' && (section.reach === 'readable' || (section.owner ?? '') !== '') && section.where.every(isConditionComplete));
     case 'record.create':
       return action.table !== null && action.table !== '' && Object.keys(action.values).length > 0;
     case 'record.update':

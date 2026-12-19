@@ -20,6 +20,10 @@
  * section. A section that says `reach: team` reads the rows of the person
  * and of the people they LEAD WHEN IT IS SENT, and nothing wider: there is
  * no "all", and what their own roles do not reach is left out of it as well.
+ * A section that says `reach: readable` names no owner: it reads every row
+ * the person's roles reach, whoever's it is (an office counts the whole
+ * school's enrolments; a teacher holding the same role, their courses'). It
+ * is the reader's reach exactly, so it is never wider than a list of theirs.
  *
  * EVERY FIGURE IS THE READER'S OWN REACH OR NOTHING. A sum, a line a person
  * and a target are each read by the database over the same rows the section
@@ -279,13 +283,15 @@ interface Reader {
  * A table as this person reads it, with the staff column that says whose its
  * rows are: null when the table is not there (or is private), their roles do
  * not read it, or the column no longer holds a staff member or is one their
- * roles do not show (a hidden one would say who by its rows).
+ * roles do not show (a hidden one would say who by its rows). With no owner
+ * (a section of every row the reader reaches), the table alone.
  */
-function readAs(reader: Reader, tableId: string, owner: string): { base: ResolvedTable; table: ResolvedTable } | null {
+function readAs(reader: Reader, tableId: string, owner: string | undefined): { base: ResolvedTable; table: ResolvedTable } | null {
   const base = reader.whole.linkTable(tableId);
   if (base === null) return null;
   if (!permissionSetAllows(reader.set, `table:${reader.connectionId}:${base.id}:read`)) return null;
   const table = readTableOf(reader.view, base);
+  if (owner === undefined) return { base, table };
   const column = base.table.columns.find((candidate: { name: string }) => candidate.name === owner) as { staff?: boolean } | undefined;
   if (column?.staff !== true || table.columns.get(owner)?.unreadable === true) return null;
   return { base, table };
@@ -366,16 +372,20 @@ async function sectionRows(input: Reader & {
   const { section, view, reach, db, dialect, userId, madeAt, forms } = input;
   const none = { rows: [], total: 0, figures: {} };
   // A table that is not there (or is private), or one the person's roles do not read: the section lists nothing.
-  const read = readAs(input, section.table, section.owner);
+  // Every row the reader reaches names no owner; any other section is nobody's without one.
+  const readable = section.reach === 'readable';
+  if (!readable && (section.owner ?? '') === '') return none;
+  const read = readAs(input, section.table, readable ? undefined : section.owner);
   if (read === null) return none;
   const { base, table } = read;
   // WHOSE ROWS: the person's own; for a team section, also those of the people they lead now. Never more than
-  // that, whatever their roles read: the row test below can only take rows away from it.
+  // that, whatever their roles read: the row test below can only take rows away from it. A readable section is
+  // the row test alone: every row the person's roles reach.
   const ids = section.reach === 'team' ? [userId, ...input.led.filter((id) => id !== userId)] : [userId];
-  const theirs = namesOneOf(section.owner, ids);
+  const theirs = readable ? null : namesOneOf(section.owner!, ids);
   const where = toRecordFilterAll(section.where, { table: base, dialect, now: madeAt });
   const within = section.within === undefined ? null : withinFilter(section.within, base, input.zone, madeAt);
-  const mandatory: RecordFilter = { and: [...(where === null ? [] : [where]), ...(within === null ? [] : [within]), theirs] };
+  const mandatory: RecordFilter = { and: [...(where === null ? [] : [where]), ...(within === null ? [] : [within]), ...(theirs === null ? [] : [theirs])] };
   const rowTest = rowTestOf(reach, base.id, 'read');
   const money = (name: string): boolean => (base.table.columns.find((candidate: { name: string }) => candidate.name === name) as { semantics?: { primary?: string } } | undefined)?.semantics?.primary === 'money';
   /** A sum as the mail writes it: money in the rows' own currency, else a number. */
@@ -432,7 +442,7 @@ async function sectionRows(input: Reader & {
       if (whole !== null && whole.currency !== undefined) figures[`sum.${section.key}.${name}`] = written(name, whole.sums[name] ?? 0, whole.currency);
     }
   }
-  if (section.by !== 'owner' && section.target === undefined) return { rows, total, figures };
+  if ((section.by !== 'owner' && section.target === undefined) || section.owner === undefined) return { rows, total, figures };
 
   // A LINE A PERSON, and what each is measured against.
   const each = await fold(input, table, mandatory, columns, section.owner);

@@ -284,7 +284,9 @@ export const manifestActionSchema = z.discriminatedUnion('kind', [
    * `"reach": "team"` adds the rows of the people the person leads when it is
    * sent; `sum` adds columns up over every such row; `"by": "owner"` lists a
    * line a person; `target` measures a sum against those people's targets.
-   * Nothing in it is read further than the person's own roles reach.
+   * `"reach": "readable"` names no `owner`: every row the person's roles
+   * reach (an office's count of the whole school, a teacher's of their own
+   * courses). Nothing in it is read further than the person's own roles reach.
    */
   z
     .object({
@@ -297,12 +299,16 @@ export const manifestActionSchema = z.discriminatedUnion('kind', [
             .object({
               key: z.string().regex(/^[a-z][a-z0-9-]{0,39}$/, 'a section key is kebab-case'),
               table: refSchema,
-              owner: refSchema,
+              /** The staff column that says whose a row is; none with `"reach": "readable"`. */
+              owner: refSchema.optional(),
               where: z.array(manifestConditionSchema).max(8).optional(),
               orderBy: z.object({ column: refSchema, dir: z.enum(['asc', 'desc']).optional() }).strict().optional(),
               limit: z.number().int().min(1).max(50).optional(),
-              /** `team`: the person's rows and those of the people they lead when it is sent. Never "all". */
-              reach: z.enum(['own', 'team']).optional(),
+              /**
+               * `team`: the person's rows and those of the people they lead when it is sent. `readable`: every row the
+               * person's roles reach, whoever's it is (no `owner`). Never "all": a section is read as its reader.
+               */
+              reach: z.enum(['own', 'team', 'readable']).optional(),
               /** Number columns added up over every row of the section: `{{sum.<section>.<column>}}`. */
               sum: z.array(refSchema).min(1).max(4).optional(),
               /** One line a person (their name, how many, each sum) instead of one a row. */
@@ -837,7 +843,15 @@ export function automationIssues(m: {
             if (keys.has(section.key)) out.push({ path: here('sections', s, 'key'), message: `"${section.key}" is the key of an earlier section` });
             keys.add(section.key);
             const of = tableAt(section.table, here('sections', s, 'table'));
-            const owner = column(of, section.owner, here('sections', s, 'owner'));
+            // Every row the reader reaches is nobody's in particular: no owner, no line a person, no target of theirs.
+            if (section.reach === 'readable') {
+              if (section.owner !== undefined) out.push({ path: here('sections', s, 'owner'), message: 'a section of every row its reader reaches ("reach": "readable") lists the rows of nobody in particular: it names no owner' });
+              if (section.by !== undefined) out.push({ path: here('sections', s, 'by'), message: 'a section of every row its reader reaches has no one line a person: it names no owner' });
+              if (section.target !== undefined) out.push({ path: here('sections', s, 'target'), message: 'a section of every row its reader reaches measures nobody against a target' });
+            } else if (section.owner === undefined) {
+              out.push({ path: here('sections', s, 'owner'), message: 'a section lists the rows of the person written to by a staff column (owner), or every row they reach ("reach": "readable")' });
+            }
+            const owner = section.owner === undefined ? undefined : column(of, section.owner, here('sections', s, 'owner'));
             if (owner !== undefined && owner.rules?.['staff'] !== true) {
               out.push({ path: here('sections', s, 'owner'), message: `"${section.table}.${section.owner}" is not a staff column ("rules": { "staff": true }): a section lists the rows whose person is the one written to` });
             }

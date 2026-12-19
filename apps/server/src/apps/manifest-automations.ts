@@ -448,11 +448,11 @@ export function boundNode(node: unknown, b: Binding): unknown {
     const sections = action['sections'] as {
       key: string;
       table: string;
-      owner: string;
+      owner?: string;
       where?: ManifestCondition[];
       orderBy?: { column: string; dir?: 'asc' | 'desc' };
       limit?: number;
-      reach?: 'own' | 'team';
+      reach?: 'own' | 'team' | 'readable';
       sum?: string[];
       by?: 'owner';
       target?: { table: string; owner: string; column: string; year?: string; of: string };
@@ -467,7 +467,7 @@ export function boundNode(node: unknown, b: Binding): unknown {
         sections: sections.map((section) => ({
           key: section.key,
           table: b.realId(section.table),
-          owner: section.owner,
+          ...(section.owner === undefined ? {} : { owner: section.owner }),
           where: (section.where ?? []).map((condition) => boundCondition(condition, b)),
           orderBy: section.orderBy === undefined ? null : { column: section.orderBy.column, dir: section.orderBy.dir ?? 'asc' },
           limit: section.limit ?? 20,
