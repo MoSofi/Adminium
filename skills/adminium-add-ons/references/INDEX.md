@@ -9,6 +9,6 @@ file. Every file is 8 KB or less.
 |---|---|---|
 | guides | 135 | `references/guides/INDEX.md` |
 | shapes | 6 | `references/shapes/INDEX.md` |
-| install | 8 | `references/install/INDEX.md` |
+| install | 9 | `references/install/INDEX.md` |
 | catalogue | 1 | `references/catalogue/INDEX.md` |
 | cli | 32 | `references/cli/INDEX.md` |

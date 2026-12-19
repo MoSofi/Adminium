@@ -107,6 +107,8 @@
       "on": "on",
       "title": "Installed",
       "uninstall": "Uninstall",
+      "fromHost": "Provided by your host",
+      "fromHostBody": "Your host installs it each time the server starts, so it can’t be uninstalled here. You can switch its page off.",
       "setUpInPayments": "Set up in Payments",
       "paymentsWho": "Someone with the “Set up payments” permission sets this up in Payments.",
       "sourcesWhere": "Set up its sources on its own Sources screen.",

@@ -117,6 +117,8 @@ export default {
       "on": "on",
       "title": "Installed",
       "uninstall": "Uninstall",
+      "fromHost": "由您的託管服務商提供",
+      "fromHostBody": "您的託管服務商會在伺服器每次啟動時安裝它，因此無法在此解除安裝。您可以關閉它的頁面。",
       "setUpInPayments": "在「付款」中設定",
       "paymentsWho": "由擁有「設定付款」權限的人在「付款」中設定。",
       "sourcesWhere": "請在它自己的「來源」頁面上設定它的來源。",

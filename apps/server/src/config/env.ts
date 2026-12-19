@@ -1700,6 +1700,20 @@ export const envSchema = z.object({
         return template;
       }),
   ),
+  /*
+   * The host's own add-ons (`add-ons/operator.ts`): a folder of `<key>-<version>.tgz` + `.integrity`,
+   * seeded with the operator's trust and installed at boot, kept at its newest version, never
+   * uninstalled by an admin. An absolute path; unset, nothing changes. Never in place of the
+   * image's bundled set (`ADMINIUM_BUNDLED_ADD_ONS`), which is seeded from its own folder either way.
+   */
+  ADMINIUM_OPERATOR_ADD_ONS: z.preprocess(
+    emptyToUndefined,
+    z
+      .string()
+      .max(1000)
+      .refine((value) => isAbsolute(value), 'must be an absolute folder path, e.g. /run/adminium/operator-add-ons')
+      .optional(),
+  ),
   /* The same prompt from a read-only mounted file: an absolute path, read once at boot. Held as the file's text. */
   ADMINIUM_DESIGNER_START_PROMPT_FILE: z.preprocess(
     emptyToUndefined,
@@ -2097,6 +2111,7 @@ const ENV_HINTS: Record<string, string> = {
   ADMINIUM_STUDIO_KEY: 'the key Adminium Studio is asked with (default: ADMINIUM_AI_COMPATIBLE_API_KEY, when the AI gateway has Studio\'s origin)',
   ADMINIUM_DESIGNER_START_PROMPT_B64: `the Designer's first prompt after setup, base64, at most ${String(START_PROMPT_MAX_CHARS)} characters decoded`,
   ADMINIUM_DESIGNER_START_TEMPLATE: 'the catalog template a new instance offers to remix at the end of setup: template-<name>, or template-<name>@x.y.z (not offered with ADMINIUM_EXPERIMENTAL_SITES=off)',
+  ADMINIUM_OPERATOR_ADD_ONS: 'absolute path to a folder of your own add-ons, <key>-<version>.tgz each beside its .integrity, e.g. /run/adminium/operator-add-ons: installed on every boot at the newest version there',
   ADMINIUM_DESIGNER_START_PROMPT_FILE: `absolute path to a read-only file holding the Designer's first prompt, at most ${String(START_PROMPT_MAX_CHARS)} characters`,
   ADMINIUM_ADD_ON_DEV_TRUST: 'developer machines only, with NODE_ENV=development or test; never with ADMINIUM_TRIAL_MODE or ADMINIUM_HOSTED_MODE',
   NODE_OPTIONS: 'never set with ADMINIUM_TRIAL_MODE or ADMINIUM_HOSTED_MODE',

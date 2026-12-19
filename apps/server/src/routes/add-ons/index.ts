@@ -298,6 +298,12 @@ export interface AddOnRoutesDeps {
    */
   /** One install of an add-on is going: what the server keeps for that install goes with it. */
   onAddOnRemoved?: ((install: InstalledManifest) => Promise<void>) | undefined;
+  /**
+   * The keys of the add-ons this server's host provides (`ADMINIUM_OPERATOR_ADD_ONS`,
+   * `add-ons/operator.ts`), read now: an admin may switch their pages off, never uninstall them.
+   * Absent, there are none.
+   */
+  operatorAddOns?: (() => Promise<ReadonlySet<string>>) | undefined;
   /** What adds and removes an add-on's own sample data; absent, an add-on offers none here. */
   sampleData?: SampleDataDeps | undefined;
   /** Tests only; production checks declared minimums against the running version. */
@@ -777,6 +783,9 @@ export function addOnRoutes(deps: AddOnRoutesDeps): FastifyPluginAsyncZod {
     }));
   }
 
+  /** The host's own add-ons, by key: none when the host names no folder. */
+  const operatorKeys = async (): Promise<ReadonlySet<string>> => (await deps.operatorAddOns?.()) ?? new Set<string>();
+
   async function toDto(installed: InstalledManifest, usedBy?: readonly AppNeed[]): Promise<AddOnDto> {
     const manifest = parseManifest(installed.document, installed.row.manifestKey);
     const block: AddOnBlock = manifest.addOn;
@@ -805,6 +814,8 @@ export function addOnRoutes(deps: AddOnRoutesDeps): FastifyPluginAsyncZod {
       notLoaded: (deps.runtime?.()?.problems ?? []).filter((problem) => problem.addOnKey === manifest.key).map((problem) => ({ reason: problem.reason, contract: problem.contract ?? null })),
       // An upload from before O18 under another publisher's name, with bytes nobody vouches for: kept, and said.
       // (A catalogue download records its hash since 0.3.18 and the build's own are pinned, so an unvouched one came from a file.)
+      // The host's own: installed at each boot, never uninstalled here.
+      ...((await operatorKeys()).has(manifest.key) ? { providedByHost: true as const } : {}),
       ...(manifest.publisher.id !== LOCAL_PUBLISHER_ID &&
       !(await packageVouched(deps.store, await trustSources(deps.meta), manifest.key, installed.row.version))
         ? { uploadedNotLocal: true as const }
@@ -2926,6 +2937,11 @@ export function addOnRoutes(deps: AddOnRoutesDeps): FastifyPluginAsyncZod {
       async (request) => {
         const { key } = request.params;
         const installed = await addOnInstallOf(request, key);
+
+        // THE HOST'S OWN: put back at the next boot whatever is done here, so not removed at all. Its page can be switched off.
+        if ((await operatorKeys()).has(key)) {
+          throw new AppError(409, 'ADD_ON_FROM_HOST', `"${key}" is provided by your host, who installs it on every start: it can’t be uninstalled here. You can switch its page off instead.`, { addOn: key });
+        }
 
         /*
          * NOT FROM UNDER AN APP THAT REQUIRES IT. Every app row counts —

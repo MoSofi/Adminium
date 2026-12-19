@@ -23,6 +23,8 @@ export const HOST_DECIDED_ENV: readonly string[] = [
   'ADMINIUM_BOOT_TOKEN',
   'ADMINIUM_STATIC_ROOT',
   'ADMINIUM_BUNDLED_ADD_ONS',
+  // The host's own add-ons, installed on every boot and kept from an admin's uninstall: never a folder's to name.
+  'ADMINIUM_OPERATOR_ADD_ONS',
   'ADMINIUM_BUNDLED_APPS',
   'ADMINIUM_BUNDLED_TEMPLATES',
   'ADMINIUM_DEMO_SEED_SCRIPT',

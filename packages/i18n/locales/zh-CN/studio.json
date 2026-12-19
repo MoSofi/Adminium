@@ -107,6 +107,8 @@
       "on": "on",
       "title": "Installed",
       "uninstall": "Uninstall",
+      "fromHost": "由您的托管服务商提供",
+      "fromHostBody": "您的托管服务商会在服务器每次启动时安装它，因此无法在此卸载。您可以关闭它的页面。",
       "setUpInPayments": "在“付款”中设置",
       "paymentsWho": "由拥有“设置付款”权限的人在“付款”中设置。",
       "sourcesWhere": "请在它自己的“来源”页面上设置它的来源。",

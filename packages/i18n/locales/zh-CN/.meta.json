@@ -32567,6 +32567,14 @@
     "status": "src",
     "srcHash": "94f5a84fa81b"
   },
+  "studio.addOns.installed.fromHost": {
+    "status": "mt",
+    "srcHash": "20d88c8bf969"
+  },
+  "studio.addOns.installed.fromHostBody": {
+    "status": "mt",
+    "srcHash": "74db198f19f7"
+  },
   "studio.addOns.installed.held": {
     "status": "mt",
     "srcHash": "cfe4cd07b384"

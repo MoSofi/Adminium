@@ -117,6 +117,8 @@ export default {
       "on": "on",
       "title": "Installed",
       "uninstall": "Uninstall",
+      "fromHost": "Leveret af din hostingudbyder",
+      "fromHostBody": "Din hostingudbyder installerer det, hver gang serveren starter, så det kan ikke afinstalleres her. Du kan slå dets side fra.",
       "setUpInPayments": "Opsæt under Betalinger",
       "paymentsWho": "En med tilladelsen »Opsæt betalinger« sætter det op under Betalinger.",
       "sourcesWhere": "Opsæt dens kilder på dens egen skærm Kilder.",

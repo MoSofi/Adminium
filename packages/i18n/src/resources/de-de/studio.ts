@@ -117,6 +117,8 @@ export default {
       "on": "an",
       "title": "Installiert",
       "uninstall": "Deinstallieren",
+      "fromHost": "Von Ihrem Hoster bereitgestellt",
+      "fromHostBody": "Ihr Hoster installiert es bei jedem Start des Servers, daher lässt es sich hier nicht deinstallieren. Sie können seine Seite ausschalten.",
       "setUpInPayments": "In Zahlungen einrichten",
       "paymentsWho": "Eingerichtet wird das in Zahlungen, von jemandem mit der Berechtigung „Zahlungen einrichten“.",
       "sourcesWhere": "Richten Sie seine Quellen auf seinem eigenen Bildschirm „Quellen“ ein.",

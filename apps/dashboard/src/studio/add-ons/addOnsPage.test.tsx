@@ -541,6 +541,14 @@ describe('AddOnsPage', () => {
       expect(screen.getByText(/a key that starts “local-”/)).toBeTruthy();
     });
 
+    it('says an add-on the host provides is the host’s, and offers no Uninstall for it', async () => {
+      await renderPage({ installed: [makeAddOn({ providedByHost: true })] });
+      const badge = await screen.findByText('Provided by your host');
+      expect(badge.closest('[data-part="add-on-from-host"]')).not.toBeNull();
+      expect(screen.getByText(/so it can’t be uninstalled here\. You can switch its page off\./)).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Uninstall' })).toBeNull();
+    });
+
     it('says part of an installed add-on’s code did not load for any other reason', async () => {
       await renderPage({ installed: [makeAddOn({ notLoaded: [{ reason: 'IMPORT_FAILED', contract: 'document-render@1' }] })] });
       expect(await screen.findByText('Part of its code did not load. The server’s log says why.')).toBeTruthy();

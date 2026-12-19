@@ -245,6 +245,7 @@ import { createDocumentPipeline } from './documents/compose.js';
 import { onMappingRulesChanged, syncTriggersForAddOn } from './documents/trigger-sync.js';
 import { documentRoutes } from './routes/documents/index.js';
 import { adoptInvoicesAddOn } from './add-ons/adopt-invoices.js';
+import { keepOperatorAddOns, operatorAddOnKeys, operatorAddOnsDir } from './add-ons/operator.js';
 import {
   createAddOnStore,
   installedNotInStore,
@@ -2078,6 +2079,12 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       })
     ).map((line) => ({ key: line.key, name: line.name, line: line.line, state: line.state }));
   /*
+   * The host's own add-ons (`ADMINIUM_OPERATOR_ADD_ONS`, `add-ons/operator.ts`): seeded and installed
+   * after the bundled set, never in its place; null when the host names no folder. The add-on routes
+   * read its filenames to refuse an uninstall of one.
+   */
+  const operatorAddOnsFolder = operatorAddOnsDir(env.ADMINIUM_OPERATOR_ADD_ONS);
+  /*
    * Kept, not voided: the boot-time runtime build waits for it (see
    * `rebuildAddOnRuntime` below), and so does the missing-package report.
    */
@@ -2126,6 +2133,25 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         }
       } catch (err: unknown) {
         app.log.warn({ err }, 'could not adopt the invoices add-on; install it from Studio');
+      }
+
+      /*
+       * THE OPERATOR'S OWN ADD-ONS: installed, or brought to the newest version their folder
+       * carries, on every boot. Each one's failure is its own log line; the boot goes on.
+       */
+      if (operatorAddOnsFolder !== null) {
+        try {
+          const kept = await keepOperatorAddOns({
+            meta,
+            store: addOnStore,
+            credentialCrypto: addOnCredentialCryptoFromSecret(env.ADMINIUM_SECRET),
+            dir: operatorAddOnsFolder,
+            log: (level, message, data) => app.log[level](data ?? {}, message),
+          });
+          if (kept.failed.length > 0) app.log.error({ failed: kept.failed }, 'operator add-ons failed to seed');
+        } catch (err: unknown) {
+          app.log.error({ err }, 'could not keep the operator’s add-ons');
+        }
       }
     })
     .catch((err: unknown) => {
@@ -5192,6 +5218,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           schemaTarget: addOnInstaller.schemaTarget,
           movePages: addOnInstaller.movePages,
           catalog: addOnCatalog,
+          // The host's own add-ons: an admin may switch their pages off, never uninstall them.
+          operatorAddOns: () => operatorAddOnKeys(operatorAddOnsFolder),
         }),
       );
       /*

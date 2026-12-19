@@ -117,6 +117,8 @@ export default {
       "on": "on",
       "title": "Installed",
       "uninstall": "Uninstall",
+      "fromHost": "Poskytuje váš hosting",
+      "fromHostBody": "Váš hosting ho instaluje při každém spuštění serveru, proto ho tady nejde odinstalovat. Jeho stránku můžete vypnout.",
       "setUpInPayments": "Nastavit v Platbách",
       "paymentsWho": "Nastaví ho v Platbách někdo s oprávněním „Nastavit platby“.",
       "sourcesWhere": "Zdroje nastavte na jeho obrazovce Zdroje.",

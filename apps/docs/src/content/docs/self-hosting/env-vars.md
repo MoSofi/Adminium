@@ -31,6 +31,7 @@ half-configured and fail later.
 | `AWS_ACCESS_KEY_ID` | No | *(unset)* | Access key for the AWS storage variables. |
 | `AWS_SECRET_ACCESS_KEY` | No | *(unset)* | Secret key for the AWS storage variables. |
 | `ADMINIUM_BUNDLED_ADD_ONS` | No | `./add-ons-bundle` | Directory of pre-verified add-on tarballs seeded into the store at boot — see [Installing add-ons](/self-hosting/installing-add-ons/). |
+| `ADMINIUM_OPERATOR_ADD_ONS` | No | *(unset)* | An absolute path to a folder of **your own** add-ons, laid out like the bundled set (`<key>-<version>.tgz` beside its `.integrity`). Each boot seeds them, installs each one that is not installed and updates each one to the newest version the folder carries (never down). An admin can switch such an add-on's page off but can't uninstall it: the Add-ons page says *Provided by your host*. Add-ons that keep tables of their own are seeded but not installed. The image's bundled set is still seeded from its own folder. Unset: nothing changes. See [Installing add-ons](/self-hosting/installing-add-ons/#adminium_operator_add_ons). |
 | `ADMINIUM_BUNDLED_APPS` | No | `./apps-bundle` | Directory of pre-verified app tarballs seeded at boot, so *Studio → Hosted apps* has apps to install without reaching the network. See below. |
 | `ADMINIUM_LOG_LEVEL` | No | `info` | `fatal` · `error` · `warn` · `info` · `debug` · `trace` |
 | `ADMINIUM_STATIC_ROOT` | No | *(auto-detected)* | Serve the dashboard build from this directory instead of the auto-detected copy. |

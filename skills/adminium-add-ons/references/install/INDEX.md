@@ -12,3 +12,4 @@
 | `references/install/on-a-host-with-no-persistent-disk.md` | On a host with no persistent disk | 2103 |
 | `references/install/uninstalling.md` | Uninstalling | 465 |
 | `references/install/adminium-bundled-add-ons.md` | `ADMINIUM_BUNDLED_ADD_ONS` | 1442 |
+| `references/install/adminium-operator-add-ons.md` | `ADMINIUM_OPERATOR_ADD_ONS` | 1703 |

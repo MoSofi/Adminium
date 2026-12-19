@@ -212339,6 +212339,12 @@
                             true
                           ]
                         },
+                        "providedByHost": {
+                          "type": "boolean",
+                          "enum": [
+                            true
+                          ]
+                        },
                         "review": {
                           "type": "object",
                           "properties": {
@@ -213290,6 +213296,12 @@
                             true
                           ]
                         },
+                        "providedByHost": {
+                          "type": "boolean",
+                          "enum": [
+                            true
+                          ]
+                        },
                         "review": {
                           "type": "object",
                           "properties": {
@@ -213825,6 +213837,12 @@
                               true
                             ]
                           },
+                          "providedByHost": {
+                            "type": "boolean",
+                            "enum": [
+                              true
+                            ]
+                          },
                           "review": {
                             "type": "object",
                             "properties": {
@@ -214345,6 +214363,12 @@
                           }
                         },
                         "uploadedNotLocal": {
+                          "type": "boolean",
+                          "enum": [
+                            true
+                          ]
+                        },
+                        "providedByHost": {
                           "type": "boolean",
                           "enum": [
                             true
@@ -215902,6 +215926,12 @@
                             true
                           ]
                         },
+                        "providedByHost": {
+                          "type": "boolean",
+                          "enum": [
+                            true
+                          ]
+                        },
                         "review": {
                           "type": "object",
                           "properties": {
@@ -216646,6 +216676,12 @@
                             true
                           ]
                         },
+                        "providedByHost": {
+                          "type": "boolean",
+                          "enum": [
+                            true
+                          ]
+                        },
                         "review": {
                           "type": "object",
                           "properties": {
@@ -217278,6 +217314,12 @@
                             true
                           ]
                         },
+                        "providedByHost": {
+                          "type": "boolean",
+                          "enum": [
+                            true
+                          ]
+                        },
                         "review": {
                           "type": "object",
                           "properties": {
@@ -217790,6 +217832,12 @@
                           }
                         },
                         "uploadedNotLocal": {
+                          "type": "boolean",
+                          "enum": [
+                            true
+                          ]
+                        },
+                        "providedByHost": {
                           "type": "boolean",
                           "enum": [
                             true

@@ -80,6 +80,8 @@ export interface AddOnDto {
   notLoaded?: { reason: string; contract: string | null }[];
   /** Uploaded as a file under another publisher's name before uploads had to be `local`; absent otherwise. */
   uploadedNotLocal?: true;
+  /** The server's host provides it (`ADMINIUM_OPERATOR_ADD_ONS`): kept installed at every start, never uninstalled here. Absent otherwise. */
+  providedByHost?: true;
   /** Held for the server operator's check: not served to visitors until it passes. Absent otherwise. */
   review?: { id: string; state: 'pending' | 'passed' | 'refused' | 'unreviewed'; reason: string | null };
   /** A shop's own skin package: the app it skins and the contract it is written for. Absent otherwise. */
