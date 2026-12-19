@@ -23,7 +23,8 @@ import {
 import type { AddOnStep } from '@adminium/add-on-contracts';
 import { z } from 'zod';
 
-import { addOnNeedsIssues, addOnsSchema, requiresAddOn, type AddOnNeeds } from './add-ons.js';
+import { addOnNeedsIssues, addOnsSchema, namedAddOns, requiresAddOn, type AddOnNeeds } from './add-ons.js';
+import { publicReadIssues, publicReadSchema, publicReadsIssues, publicReadsSchema } from './public-reads.js';
 import { NAV_LINK_SCREENS, RECORD_ADDRESS_MESSAGE, SIDE_PATH_MESSAGE, isRecordAddress, isSidePath, railIssues } from './rail.js';
 import { addOnModuleIssues, moduleIdSchema, moduleIssues, modulesSchema, optionalShapeAddOns, roleNamesSchema, shapeIsOptional, withoutModules } from './modules.js';
 import { bookingIssues, bookingSchema } from './booking.js';
@@ -919,6 +920,13 @@ export const columnRulesSchema = z
         /** Only child rows whose column equals the value are added up (`voided = false`). */
         where: z.object({ column: refSchema, eq: scalarSchema }).strict().optional(),
         /**
+         * Only child rows whose date (or moment) `column` falls between two of this row's own columns, both ends
+         * counted: a member's courses of one month, between the month's first and last day. Settled again when a
+         * child's date moves into or out of the range, and when this row's `from` or `to` moves. An empty bound or
+         * child date counts nothing.
+         */
+        within: z.object({ column: refSchema, from: refSchema, to: refSchema }).strict().optional(),
+        /**
          * A second column of this row kept in step: `of − Σminus − total`
          * (`balance = fee − waived − paid`). Adminium writes it; nobody else may.
          */
@@ -1455,6 +1463,8 @@ export const requiredTableSchema = z
     expiryNotice: expiryNoticeSchema.optional(),
     /** An add-on's table: the most an app's role may be given of it (see `app-grants.ts`). */
     appGrants: appGrantsSchema.optional(),
+    /** An add-on's table: what a person whose app row links it may read of it, and by which link (see `public-reads.ts`). */
+    publicRead: publicReadSchema.optional(),
     /** What a removal of a row takes (a reason) and keeps (the removed row's history, read through a parent): see `removal.ts`. */
     removal: removalSchema.optional(),
     /** Left out of Adminium: no list, form or link shows it. Installed as the table's exclude mark. */
@@ -2337,7 +2347,7 @@ function rollupChainIssues(tables: readonly ShapeTable[]): ReferenceIssue[] {
     table.columns.forEach((column, c) => {
       const r = column.rules?.rollup;
       if (r === undefined) return;
-      const read = [r.sum, r.times, r.unlessSet, r.where?.column, r.latest?.of, r.latest?.by].filter((ref): ref is string => ref !== undefined);
+      const read = [r.sum, r.times, r.unlessSet, r.where?.column, r.within?.column, r.latest?.of, r.latest?.by].filter((ref): ref is string => ref !== undefined);
       const childTotals = totals.get(r.from) ?? new Map<string, Set<string>>();
       const reads = new Set<string>();
       for (const ref of read) for (const total of childTotals.get(ref) ?? []) reads.add(`${r.from}.${total}`);
@@ -2463,7 +2473,7 @@ function followIssues(
       const rollup = c.rules?.rollup;
       if (rollup?.from !== table.ref) return false;
       // The link a total groups its rows by counts too: a copy that moves a row to another parent moves it between that table's totals.
-      return [rollup.via, rollup.sum, rollup.times, rollup.unlessSet, rollup.where?.column, rollup.latest?.of, rollup.latest?.by].some((ref) => ref !== undefined && written.has(ref));
+      return [rollup.via, rollup.sum, rollup.times, rollup.unlessSet, rollup.where?.column, rollup.within?.column, rollup.latest?.of, rollup.latest?.by].some((ref) => ref !== undefined && written.has(ref));
     });
     if (reads) {
       out.push({ path: here('copy', 'follow'), message: `"${table.ref}" totals into "${other.ref}" too, so its copies cannot follow "${parent.ref}": a total "${other.ref}" keeps reads what the follow writes` });
@@ -3002,6 +3012,20 @@ export function appReferenceIssues(
             else if (!valueFits(filter, r.where.eq)) out.push({ path: here('rollup', 'where'), message: `${JSON.stringify(r.where.eq)} is not a value of "${r.from}.${r.where.column}"` });
             // An empty value equals nothing: a row left empty would drop out of the total unseen.
             else if (filter.nullable === true) out.push({ path: here('rollup', 'where'), message: `"${r.from}.${r.where.column}" may be empty, so a row could drop out of the total; make it not nullable` });
+          }
+          if (r.within !== undefined) {
+            // A day between two days, or a moment between two moments: one kind on both sides, compared as stored.
+            const dated = index.column(r.from, r.within.column) as { type?: string } | undefined;
+            if (dated === undefined) out.push({ path: here('rollup', 'within', 'column'), message: `"${r.from}" has no column "${r.within.column}"` });
+            else if (dated.type !== 'date' && dated.type !== 'timestamptz') out.push({ path: here('rollup', 'within', 'column'), message: `"${r.from}.${r.within.column}" is not a date or a moment (date, timestamptz)` });
+            for (const side of ['from', 'to'] as const) {
+              const bound = index.column(table.ref, r.within[side]) as { type?: string } | undefined;
+              if (bound === undefined) out.push({ path: here('rollup', 'within', side), message: `"${table.ref}" has no column "${r.within[side]}"` });
+              else if (dated !== undefined && bound.type !== dated.type) out.push({ path: here('rollup', 'within', side), message: `"${table.ref}.${r.within[side]}" is a ${String(bound.type)}, and "${r.from}.${r.within.column}" a ${String(dated.type)}: a range compares one kind` });
+            }
+            if (r.within.from === r.within.to) out.push({ path: here('rollup', 'within', 'to'), message: 'a range runs between two columns' });
+            // A balance and a cap are judged from child rows without this row's range: a total in a range keeps neither.
+            if (r.balance !== undefined || r.cap !== undefined) out.push({ path: here('rollup', 'within'), message: 'a total between two dates keeps no balance and no cap: those are judged without the range' });
           }
         }
         if (r.balance !== undefined) {
@@ -3631,10 +3655,13 @@ export function appReferenceIssues(
     });
   }
   // What an app's role may be given of an add-on's table: the add-on's to say, of its own tables.
-  if (m.kind === 'add-on') out.push(...appGrantsIssues(m.requiredSchema.tables as unknown as readonly AppGrantTableShape[], m.ledgers ?? []));
-  else {
+  if (m.kind === 'add-on') {
+    out.push(...appGrantsIssues(m.requiredSchema.tables as unknown as readonly AppGrantTableShape[], m.ledgers ?? []));
+    out.push(...publicReadIssues(m.requiredSchema.tables as never));
+  } else {
     m.requiredSchema.tables.forEach((table, t) => {
       if ((table as { appGrants?: unknown }).appGrants !== undefined) out.push({ path: ['requiredSchema', 'tables', t, 'appGrants'], message: 'an app\'s table is granted by its own roles: "appGrants" is how an add-on says what an app may be given of its tables' });
+      if ((table as { publicRead?: unknown }).publicRead !== undefined) out.push({ path: ['requiredSchema', 'tables', t, 'publicRead'], message: 'an app reads its own tables through its public entries: "publicRead" is how an add-on lets an app\'s people read one of its tables' });
     });
   }
   // A role's grants on an add-on's tables: an app's to give, on the add-ons it names.
@@ -4469,6 +4496,8 @@ export const appManifestSchema = z
     recordClasses: recordClassesSchema.optional(),
     /** A row issued when another moves: a certificate on completion (see `issues.ts`). */
     issues: issuesSchema.optional(),
+    /** Reads of an add-on's tables by the person whose own row of the app links them (see `public-reads.ts`). */
+    publicReads: publicReadsSchema.optional(),
     /** Where a self-made app was saved (see `saved-apps.ts`). */
     provenance: provenanceSchema.optional(),
     /** The site template a remix was copied from: its credit, kept in its files (see `remix.ts`). */
@@ -4498,6 +4527,9 @@ export const appManifestSchema = z
     for (const issue of mailClassFloorIssues(m)) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
     for (const issue of recordClassIssues(m.recordClasses, m.requiredSchema.tables)) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
     for (const issue of issueIssues(m.issues, m.requiredSchema.tables)) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
+    for (const issue of publicReadsIssues(m.publicReads, { tables: m.requiredSchema.tables as never, entries: (m.publicAccess ?? []) as never, addOns: new Set(namedAddOns(m.addOns).map((need) => need.key)) })) {
+      ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
+    }
     for (const issue of peopleIssues(m, tableIndex(m.requiredSchema.tables))) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
     for (const issue of publicConsentIssues(m, tableIndex(m.requiredSchema.tables))) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
     for (const issue of shippingIssues(m, tableIndex(m.requiredSchema.tables))) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });

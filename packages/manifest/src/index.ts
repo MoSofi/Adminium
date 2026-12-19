@@ -128,6 +128,7 @@ export {
 export { EVERY_COLUMN, appGrantsIssues, appGrantsSchema, declaresAppGrants, holdWider, roleTableHold, type AppGrants, type RoleAddOnAction, type RoleTableHold, type RoleTableNarrowed, type RoleTableResult, type RoleTableSkip } from './app-grants.js';
 export { ROLE_ADD_ON_ACTIONS, roleAddOnTableSchema, roleAddOnTablesSchema, roleLimitSchema, roleLimitsSchema, type RoleAddOnTable, type RoleLimit } from './roles.js';
 export { ISSUE_VALUES_MAX, ISSUES_MAX, issueIssues, issuePathColumn, issueSchema, issuesSchema, type Issue, type IssueValue } from './issues.js';
+export { publicReadEntrySchema, publicReadFits, publicReadParentIndex, publicReadSchema, publicReadsSchema, type PublicRead, type PublicReadEntry } from './public-reads.js';
 export { personPathIssue, personPathSchema } from './roles.js';
 export { changeGuardSchema, changeGuardsSchema, type ChangeGuard } from './change-guards.js';
 export { BELONGS_VIA_MAX_STEPS, NOT_THROUGH_MAX, ROW_LIMIT_ACTIONS, ROW_REACHES, ROW_REACHES_MAX, STAFF_SET_RULES, belongsSchema, belongsWaySchema, hostReachSchema, type HostReach, listedWhileList, listedWhileSchema, type ListedWhile, listingWhileSchema, listingsOf, notThroughList, reachList, rowReachSchema, rowReachesSchema, rowsLimitSchema, type BelongsWay, type ListingWhile, type RowReach, type RowReaches, type RowsLimit } from './roles.js';

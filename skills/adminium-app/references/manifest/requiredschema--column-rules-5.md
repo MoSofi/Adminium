@@ -2,6 +2,19 @@
 
 # Manifest spec: requiredSchema — Column rules
 
+```json
+{ "ref": "price_id", "type": "fk", "references": "price_list", "nullable": true,
+  "rules": { "linkable": { "where": [{ "column": "active", "eq": true }] } } },
+{ "ref": "list_rate", "type": "decimal", "scale": "currency", "nullable": true,
+  "rules": { "copy": { "via": "price_id", "from": "list_rate", "mode": "always" } } }
+```
+
+`where` is 1–8 conditions on the row the link names, in the shape a move's
+[`linked`](https://docs.adminium.dev/reference/manifest/#conditions-a-move-waits-for) takes: `{ "column", <one test> }`, the test `eq` or `in`
+(values that fit the column), `isNull`, or `gt`, `gte`, `lt` or `lte` on a number column. Every
+condition must hold. The rule's column is a foreign key, and each condition names a column of the
+table it points at that is not a `secret`.
+
 - **When it is judged.** On a new row that names a row, and on a change that moves the link to
   another row. A change that leaves the link as the row holds it, or sends it back as it stands (as
   the record form sends every field), is no move: a line naming a price retired since keeps it while

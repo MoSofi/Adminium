@@ -87,6 +87,13 @@ export const LEARNING_REVIEW_FLOOR = '0.4.0-rc.19';
  */
 export const LEARNING_FINISH_FLOOR = '0.4.0-rc.20';
 
+/**
+ * The first Adminium that answers plan 92's 0.4.1 asks (LA54–LA56): an add-on's rows read through a person's own app
+ * row (`publicRead`, `publicReads`), one issued row per distinct key and a month's first day (`issues.per`,
+ * `issues.monthOf`), and a total between two of its row's dates (`rollup.within`). The release round sets it here.
+ */
+export const LEARNING_041_FLOOR = '0.4.1';
+
 /** Whether an entry's chain of `visibleWith` parents ends on an entry that asks nothing of its reader (`openChild`, raw). */
 function openParent(entries: readonly unknown[], index: number, seen: ReadonlySet<number> = new Set()): boolean {
   const entry = entries[index];
@@ -106,6 +113,12 @@ function openParent(entries: readonly unknown[], index: number, seen: ReadonlySe
 /** The words of plan 92's smaller asks: what an Adminium before {@link LEARNING_ASKS_FLOOR} does not read. */
 function learningAsksWords(document: Doc, out: ManifestWord[]): void {
   if (document['issues'] !== undefined) out.push({ word: 'issues', path: 'issues' });
+  // One row per distinct key, and a month's first day (plan 92 LA56, 0.4.1).
+  list(document['issues']).forEach((entry, i) => {
+    if (!isDoc(entry)) return;
+    if (entry['per'] !== undefined) out.push({ word: 'issues.per', path: `issues.${String(i)}.per` });
+    if (isDoc(entry['values']) && Object.values(entry['values']).some((value) => isDoc(value) && value['monthOf'] !== undefined)) out.push({ word: 'issues.monthOf', path: `issues.${String(i)}.values` });
+  });
   if (isDoc(document['sampleData']) && document['sampleData']['memberships'] !== undefined) out.push({ word: 'sampleData.memberships', path: 'sampleData.memberships' });
   list(document['recordClasses']).forEach((entry, c) => {
     if (isDoc(entry) && entry['person'] === undefined) out.push({ word: 'recordClasses.noPerson', path: `recordClasses.${String(c)}` });
@@ -197,7 +210,11 @@ function learningNextWords(document: Doc, out: ManifestWord[]): void {
     list(table['belongs']).forEach((way, w) => {
       if (isDoc(way) && isDoc(way['through']) && way['through']['via'] !== undefined) out.push({ word: 'belongs.throughVia', path: `requiredSchema.tables.${String(t)}.belongs.${String(w)}.through.via` });
     });
+    // An add-on's table a person whose app row links it may read (LA54, LEARNING_041_FLOOR).
+    if (table['publicRead'] !== undefined) out.push({ word: 'table.publicRead', path: `requiredSchema.tables.${String(t)}.publicRead` });
   });
+  // An app's reads of such tables (LA54).
+  if (document['publicReads'] !== undefined) out.push({ word: 'publicReads', path: 'publicReads' });
 }
 
 /** The most public entries an Adminium took before {@link LEARNING_GATES_FLOOR}. */
@@ -819,6 +836,14 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'formula.textIf',
   // A list of files a signed-in person reads back one by one (a learner's on a hand-in).
   'publicAccess.files.list',
+  // Plan 92 LA54 (LEARNING_041_FLOOR): an app's reads of an add-on's rows through a person's own app row.
+  'publicReads',
+  // An add-on's table that lets such a reader see some of its columns, by one link.
+  'table.publicRead',
+  // Plan 92 LA56 (LEARNING_041_FLOOR): one issued row per distinct key, a month's first day, a total in a range.
+  'issues.per',
+  'issues.monthOf',
+  'rollup.within',
 ] as const;
 export type ManifestWordName = (typeof INSTALL_FLOOR_WORD_NAMES)[number];
 
@@ -1311,6 +1336,11 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'digest.readable': LEARNING_FINISH_FLOOR,
   'formula.textIf': LEARNING_FINISH_FLOOR,
   'publicAccess.files.list': LEARNING_FINISH_FLOOR,
+  publicReads: LEARNING_041_FLOOR,
+  'table.publicRead': LEARNING_041_FLOOR,
+  'issues.per': LEARNING_041_FLOOR,
+  'issues.monthOf': LEARNING_041_FLOOR,
+  'rollup.within': LEARNING_041_FLOOR,
 };
 
 /** The kinds of file a column takes from the release that cleans SVG and reads models and fonts whole (`ASSET_FILE_KINDS`). */
@@ -1669,6 +1699,8 @@ export function installFloorWords(document: unknown): ManifestWord[] {
       if (isDoc(rules['rollup']) && rules['rollup']['capUnless'] !== undefined) out.push({ word: 'rollup.capUnless', path: `${here}.rollup.capUnless` });
       if (isDoc(rules['sequence']) && rules['sequence']['sample'] !== undefined) out.push({ word: 'sequence.sample', path: `${here}.sequence.sample` });
       if (isDoc(rules['rollup']) && rules['rollup']['latest'] !== undefined) out.push({ word: 'rollup.latest', path: `${here}.rollup.latest` });
+      // A total between two of its row's dates (plan 92 LA56, LEARNING_041_FLOOR).
+      if (isDoc(rules['rollup']) && rules['rollup']['within'] !== undefined) out.push({ word: 'rollup.within', path: `${here}.rollup.within` });
       if (isDoc(rules['lookup']) && isDoc(rules['lookup']['table'])) out.push({ word: 'column.addOnLink', path: `${here}.lookup.table` });
       // A bound on a column that is no date, or a span of days: only dates were kept within dates before.
       const type = isDoc(column) ? column['type'] : undefined;

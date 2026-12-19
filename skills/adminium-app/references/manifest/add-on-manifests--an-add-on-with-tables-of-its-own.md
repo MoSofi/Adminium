@@ -10,6 +10,7 @@
 | `requiredSchema.tables[].indexes` | Up to six sets of one to five columns, each made as an index. A set equal to a unique set is refused. |
 | `seeds` | `[{ "table", "rows" }]` or `[{ "table", "file" }]`: rows written once, at install, into a table that is empty. A value is a plain value, `{ "@t": { "en-US": "…", "de-DE": "…" } }` (written in the installing person's language) or `{ "@ref": "<label>" }` (the key of an earlier row that carries `"@label"`). Never for a ledger or a receipt table. The add-on's sample data may point at a labelled row written in `rows` (not one in a `file`) with the same `{ "@ref" }`: the row is found again by its one-of-a-kind column (`"unique": true`), else by its table's `keyField`. If the owner deleted it, the sample row that names it is left out. |
 | `requiredSchema.tables[].appGrants` | The most an app's role may hold of the table. See [What an app's role may hold of an add-on's table](https://docs.adminium.dev/reference/manifest/#what-an-apps-role-may-hold-of-an-add-ons-table). |
+| `requiredSchema.tables[].publicRead` | `{ "via", "columns" }`: an app's people may read the rows their own app row links, by `via` alone (the table's foreign key to another of the add-on's tables: a line's payee), and at most `columns` (1–32, never a secret). See [An add-on's rows, read through a person's own row](https://docs.adminium.dev/reference/manifest/#an-add-ons-rows-read-through-a-persons-own-row). Needs Adminium 0.4.1. |
 | `addOn.settingsTable` | A table that holds exactly one row. It is made at install from the columns' defaults, so every required column has one. |
 | `roles` | As an app's. A role grants the add-on's own tables (`table:@items:read`), its own pages (`page:@stock-kit-items:view`) and its settings (`addOn:<key>:settings`). Never `screensOnly`. |
 | `sampleData` | As an app's, for its own tables. |
@@ -101,8 +102,3 @@ one code and one mailed link:
     "claim": { "by": "token", "column": "link_token", "own": true, "address": "email" } }
 ]
 ```
-
-The create through each app's key answers the new row's own link once (`shareLink`): its code,
-the add-on's key name, and a session already open on the row through that key, so the page that
-saved the design changes it with no claim. The mailed link opens the same row from any device
-(`POST /api/v1/public/claim/token`).

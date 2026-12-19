@@ -435,7 +435,7 @@ change or delete is theirs from then on.
 | `retryKey` | `true` | The column a staff create keeps its retry key in, as a 43-letter hash, on a table no public entry creates rows of: a desk's payment sent again after a lost reply answers the payment the first one made (see the REST API's `clientKey`). A `text` column, `unique`, nullable, at least 43 long; one a table. |
 | `legalVersion` | `true` or `{ "acceptedAt"?, "assumed"? }` | The legal texts a row (an order, a booking) was placed under, from Adminium 0.3.86: a nullable `text` column (at least 30 long), one a table, decided by no other rule. The customer's page writes the version number of the texts it showed (`version` of `GET /public/legal`); Adminium keeps that version's id, and only the install's newest version or the one it replaced less than two hours ago (anything else is `409 LEGAL_VERSION_MOVED`, with the newest number). A customer's create that sends none takes the newest, marked in `assumed`; a staff, rule or import create that names none takes the newest, unstamped. Staff, rules and imports never change it (`409 LEGAL_VERSION_FIXED`); from 0.3.89 a customer's own change may name a newer version, taken as on a create and stamped again, and an older one is `409 LEGAL_VERSION_FIXED`. `acceptedAt` (a nullable `timestamptz`) is stamped with the moment of a customer's write, `assumed` (a nullable `bool`) when no version was sent; both are Adminium's, and no public entry may write them. Every entry that adds the table's rows names `writable`, with this column in it. Send the version only where the install's own config says it takes one (`legal.legalVersion` in `surface-config.json` and `/public/config`): one customer build serves every install of the app. A mail reads the texts as `{{order.legal.terms}}` (see [emailTemplates](#emailtemplates)). |
 | `history` | `"audit"` | The column's earlier values are kept for the audit log only, which the install's owner reads (a removed message's text). A row's history (`GET …/{record}/history`), a [removed row's](#removed-rows) history and row, a rule's `{{was.<column>}}` and the row a removal's live frame carries leave the column out, for every reader, the owner included; the audit page keeps it. The value a row holds now is read as any other column is. A rule or a template of the manifest that reads `{{was.<column>}}` of such a column is refused. Not on the key. Needs Adminium 0.3.35. |
-| `rollup` | `{ "from", "via", "sum" or "count", "times"?, "unlessSet"?, "where"?, "balance"?, "cap"? }` | A total over child rows, kept up to date as they change. `from` is the child table, `via` its foreign key back to this table, `sum` the column to add up, or `"count": true` to count the rows instead; see [Totals that count and climb](#totals-that-count-and-climb). `times` multiplies each row (a quantity); a child row with a value in `unlessSet` is left out (a voided line). See [Totals and balances](#totals-and-balances) for `where`, `balance` and `cap`. |
+| `rollup` | `{ "from", "via", "sum" or "count", "times"?, "unlessSet"?, "where"?, "within"?, "balance"?, "cap"? }` | A total over child rows, kept up to date as they change. `from` is the child table, `via` its foreign key back to this table, `sum` the column to add up, or `"count": true` to count the rows instead; see [Totals that count and climb](#totals-that-count-and-climb). `times` multiplies each row (a quantity); a child row with a value in `unlessSet` is left out (a voided line). `within: { "column", "from", "to" }` (Adminium 0.4.1, the word `rollup.within`) keeps only the child rows whose date (or moment) `column` falls between two of this row's own columns, both ends counted — a member's courses of one month, between its first and last day; one kind on both sides; counted again when a child's date moves into or out of the range and when `from` or `to` moves; an empty bound or date counts nothing; never with `balance` or `cap`. See [Totals and balances](#totals-and-balances) for `where`, `balance` and `cap`. |
 | `stamp` | `{ "set", "on", "clearOnBack"?, "strict"?, "notEarlier"? }` | A value Adminium writes when something happens: the moment, who did it, or a deadline. See [Stamps](#stamps). |
 | `venueLocal` | `true` | A wall time given with no zone is read in the venue's time zone. |
 | `personal` | `true` or `false` | Whether the column is personal data, overriding the guess Adminium makes from the column's name. |
@@ -5156,8 +5156,9 @@ off or delete.
 | `when` | yes | `{ "table", "column", "to" }`: the watched table, its column, and 1–8 values. Heard from every door that saves, a [total worked out after the save](#formulas) (`announce`) included, and a row made already holding one. A column a total moves (a rollup, its balance, or a formula over one) is heard only as a formula over the total marked `"announce": true`: any other is refused, since nothing would ever be told of its move. An undo and a person's forgetting are never heard. |
 | `where` | no | 1–4 `{ "column", "in" }`: more that must hold, a column of the watched row or `<link column>.<column>` of the row a link names, each a value among 1–8. Judged again when the row is made. |
 | `make` | yes | The table a row is made in, another than the watched one. |
-| `link` | yes | The made table's link (`fk`) to the watched table: it names the row each one is issued for. A watched row that one already names makes none. Adminium writes it. |
-| `values` | yes | Up to 16 columns of the made row: `{ "from": "<column>" }` or `{ "from": "<link column>.<column>" }`; `{ "today": true }`, the day on the business's calendar, in a date column; with `"months"`, so many whole months on (31 January and a month is 28 February), read from a whole-number column, and empty when that is empty (the column must allow no value). |
+| `link` | yes, but with `per` | The made table's link (`fk`) to the watched table: it names the row each one is issued for. A watched row that one already names makes none. Adminium writes it. With `per`, it names the watched row that made the row first. |
+| `per` | no | 1–4 columns of the made row, each given by `values`: one row per distinct value of them, in place of one per watched row. A member's course in a month (`["person_id", "course_id", "month"]`) is made by the first lesson completed and found again by the next. The made table keeps exactly these columns unique (a `unique` set), so two first rows at once make one. A key with an empty part makes none. Needs Adminium 0.4.1 (the word `issues.per`). |
+| `values` | yes | Up to 16 columns of the made row: `{ "from": "<column>" }` or `{ "from": "<link column>.<column>" }`; `{ "today": true }`, the day on the business's calendar, in a date column; with `"months"`, so many whole months on (31 January and a month is 28 February), read from a whole-number column, and empty when that is empty (the column must allow no value); `{ "monthOf": "<column>" }`, the first day of the month a date or moment of the watched row falls in on the business's calendar, in a date column (Adminium 0.4.1, the word `issues.monthOf`). |
 
 The made table's own rules do the rest, as on any save: its [code](#column-rules) (`rules.code`), its
 [stamps](#stamps). The new row is announced as any is: the audit row, the app's emails on it (an
@@ -6282,6 +6283,40 @@ download, never drawn on a page, and a column guests upload into is never an ent
 On iPhones a picture is HEIC, which is not taken: give the file input an `accept` naming
 `image/jpeg` and `image/png` (not `image/*`), and iOS converts it as it is chosen.
 
+### An add-on's rows, read through a person's own row
+
+An app's people may read rows of an add-on's table that their own row of the app links: an affiliate
+signed in to the app reads their own Earnings lines. The add-on lets the table be read (its
+`publicRead`), and the app says through which of its rows (`publicReads`, beside `publicAccess`).
+Needs Adminium 0.4.1 on both sides (the words `table.publicRead` and `publicReads`).
+
+```json
+"publicReads": [
+  { "addOn": "earnings", "table": "lines", "select": ["on", "label", "amount", "currency"],
+    "through": { "table": "affiliates", "link": "payee_id", "via": "payee_id" } }
+]
+```
+
+| Key | Rule |
+|---|---|
+| `addOn` | An add-on the app names (`addOns.requires` or `suggests`). |
+| `table` | Its table, by its own short name. The add-on's `publicRead` must let it be read. |
+| `select` | 1–32 columns shown, each among the add-on's `publicRead.columns`. |
+| `through.table` | The app's table whose row the session reads: one entry on the app's key reads it, and it is a signed-in person's own (`claim`, `claimedBy` or `visibleWith`), never a list anyone reads. |
+| `through.link` | That table's link into the add-on (`rules.addOnLink`): the add-on's row it names. No public entry may write it. |
+| `through.via` | The add-on table's link that names the same row: the add-on's `publicRead.via`. |
+| `through.entry` | The entry's `name`, when more than one reads `through.table` on the key. |
+
+A row is read only where the session reads the app's row (its claim and every condition of that
+entry, read again at each request) and that row's `link` names the row the add-on's `via` names. It
+only reads: a write is refused. A payee id typed into a filter narrows within what is reached, never
+past it; a link the business moves moves what is read with it. The read rides the app's key while
+the add-on is attached to the app, switched on and installed here, and lets the table be read: it
+leaves the key when the add-on is switched off or removed, or an update stops letting it be read,
+and is made again when the add-on comes back (with public access allowed). One that cannot be made
+(a column the add-on does not let be read, links that name rows of different tables) is left out
+and said, never stopping the app or the add-on.
+
 ### Assets
 
 `assets` lists 1–8 file columns whose files any visitor's browser may load through the rows an
@@ -7362,6 +7397,13 @@ What Adminium guards in the payments table, whoever writes (staff, an API key, t
 - **A row recorded by hand** (no reference, or the `hand_…` one Payments gives a hand payment) stays its
   person's: made, corrected and removed as before — its approval code and last four included, which a
   card paid on the counter's own terminal is written with. The same goes for `provider` and `paidAt`.
+- **A refund given outside** (by bank or in cash) of a row recorded by hand is written down through
+  Payments (`POST /api/v1/payments/record-refund`, a person with the right to refund payments), from
+  Adminium 0.4.1: one dated `refund` event of the events table about that payment (`source: staff`,
+  keyed `outside-refund:<payment>:<n>`), told to the app's outbox, rules and postings as an online
+  refund's event is, and the row's `refunded` moves with it. Never more than is left of the payment,
+  two at once included; a partial one is fine. A payment taken online is refunded through its
+  service instead. Adminium moves no money: it records what the business did.
 
 | Field | Rule |
 |---|---|
@@ -7442,6 +7484,7 @@ Adminium runs add-on code, and why only first-party add-ons are accepted, is exp
 | `requiredSchema.tables[].indexes` | Up to six sets of one to five columns, each made as an index. A set equal to a unique set is refused. |
 | `seeds` | `[{ "table", "rows" }]` or `[{ "table", "file" }]`: rows written once, at install, into a table that is empty. A value is a plain value, `{ "@t": { "en-US": "…", "de-DE": "…" } }` (written in the installing person's language) or `{ "@ref": "<label>" }` (the key of an earlier row that carries `"@label"`). Never for a ledger or a receipt table. The add-on's sample data may point at a labelled row written in `rows` (not one in a `file`) with the same `{ "@ref" }`: the row is found again by its one-of-a-kind column (`"unique": true`), else by its table's `keyField`. If the owner deleted it, the sample row that names it is left out. |
 | `requiredSchema.tables[].appGrants` | The most an app's role may hold of the table. See [What an app's role may hold of an add-on's table](#what-an-apps-role-may-hold-of-an-add-ons-table). |
+| `requiredSchema.tables[].publicRead` | `{ "via", "columns" }`: an app's people may read the rows their own app row links, by `via` alone (the table's foreign key to another of the add-on's tables: a line's payee), and at most `columns` (1–32, never a secret). See [An add-on's rows, read through a person's own row](#an-add-ons-rows-read-through-a-persons-own-row). Needs Adminium 0.4.1. |
 | `addOn.settingsTable` | A table that holds exactly one row. It is made at install from the columns' defaults, so every required column has one. |
 | `roles` | As an app's. A role grants the add-on's own tables (`table:@items:read`), its own pages (`page:@stock-kit-items:view`) and its settings (`addOn:<key>:settings`). Never `screensOnly`. |
 | `sampleData` | As an app's, for its own tables. |

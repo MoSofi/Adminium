@@ -2,6 +2,11 @@
 
 # Manifest spec: Add-on manifests — An add-on with tables of its own
 
+The create through each app's key answers the new row's own link once (`shareLink`): its code,
+the add-on's key name, and a session already open on the row through that key, so the page that
+saved the design changes it with no claim. The mailed link opens the same row from any device
+(`POST /api/v1/public/claim/token`).
+
 A change through the link writes only the columns its entry names, and only while the row holds
 one of the values `writableWhen` lists for a column: every such entry names one (an ordered design
 is the order's, never the shopper's to change). The column an entry holds to its app

@@ -750,6 +750,7 @@ async function rollupStatement(
     sql`${sql.ref(rollup.via)} = ${parentKey}`,
     ...(rollup.unlessSet === undefined ? [] : [sql`${sql.ref(rollup.unlessSet)} is null`]),
     ...(rollup.where === undefined ? [] : [sql`${sql.ref(rollup.where.column)} = ${bindValue(dialect, rollup.where.eq)}`]),
+    ...(rollup.within === undefined ? [] : withinConditions(rollup, rollup.within, parentKey)),
   ];
   const where = sql.join(conditions, sql` and `);
   if (rollup.latest !== undefined) {
@@ -792,6 +793,18 @@ async function rollupStatement(
     .set({ [rollup.column]: value } as never)
     .where((eb) => eb(db.dynamic.ref(rollup.parentKey), '=', parentKey))
     .execute();
+}
+
+/**
+ * A child row's date within the parent's own range (`rollup.within`): the
+ * parent's two bounds read in the statement itself, through a derived table
+ * (MySQL reads no table it is updating in a subquery of its own), so a bound
+ * is compared as the database keeps it on every engine. An empty bound, or an
+ * empty date, compares to nothing: the row is not counted.
+ */
+function withinConditions(rollup: RollupInto, within: NonNullable<RollupInto['within']>, parentKey: unknown) {
+  const bound = (column: string) => sql`(select ${sql.ref('adm_bounds.adm_b')} from (select ${sql.ref(column)} as adm_b from ${sql.table(rollup.parent)} where ${sql.ref(rollup.parentKey)} = ${parentKey}) adm_bounds)`;
+  return [sql`${sql.ref(within.column)} >= ${bound(within.from)}`, sql`${sql.ref(within.column)} <= ${bound(within.to)}`];
 }
 
 /**
@@ -885,15 +898,22 @@ async function rollupOverlaid(db: Db, rollup: RollupInto, parentKey: unknown, pl
       ...(rollup.times === undefined ? [] : [rollup.times]),
       ...(rollup.unlessSet === undefined ? [] : [rollup.unlessSet]),
       ...(rollup.where === undefined ? [] : [rollup.where.column]),
+      ...(rollup.within === undefined ? [] : [rollup.within.column]),
     ]),
   ];
   const idOf = (row: Row) => JSON.stringify(overlay.key.map((column) => String(row[column] ?? '')));
+  // The parent's own range, as stored, for a total between two of its dates.
+  const bounds =
+    rollup.within === undefined
+      ? null
+      : (((await sql<Row>`select ${sql.ref(rollup.within.from)} as adm_from, ${sql.ref(rollup.within.to)} as adm_to from ${sql.table(rollup.parent)} where ${sql.ref(rollup.parentKey)} = ${parentKey}`.execute(db)).rows[0] as Row | undefined) ?? { adm_from: null, adm_to: null });
   const standing = new Map(overlay.rows.map((row) => [idOf(row), row]));
   const stored = (await sql<Row>`select ${sql.join(columns.map((column) => sql.ref(column)))} from ${sql.table(rollup.child)} where ${sql.ref(rollup.via)} = ${parentKey}`.execute(db)).rows;
   const rows = stored
     .map((row) => standing.get(idOf(row)) ?? row)
     .filter((row) => rollup.unlessSet === undefined || row[rollup.unlessSet] === null || row[rollup.unlessSet] === undefined)
-    .filter((row) => rollup.where === undefined || sameValue(row[rollup.where.column], rollup.where.eq));
+    .filter((row) => rollup.where === undefined || sameValue(row[rollup.where.column], rollup.where.eq))
+    .filter((row) => bounds === null || inRange(row[rollup.within!.column], bounds));
   if (rollup.latest !== undefined) {
     const newest = latestOf(rows, rollup.latest);
     await db
@@ -908,6 +928,24 @@ async function rollupOverlaid(db: Db, rollup: RollupInto, parentKey: unknown, pl
     .set({ [rollup.column]: rollupValue(rows, { sum: rollup.sum, times: rollup.times, count: rollup.count }, places) } as never)
     .where((eb) => eb(db.dynamic.ref(rollup.parentKey), '=', parentKey))
     .execute();
+}
+
+/** Whether a change writes a bound of one of the row's own totals between two dates (`rollup.within`). */
+function rangedTotalsMoved(rules: TableRules | null, values: Row): boolean {
+  return (rules?.ownRollups ?? []).some((rollup) => rollup.within !== undefined && (Object.prototype.hasOwnProperty.call(values, rollup.within.from) || Object.prototype.hasOwnProperty.call(values, rollup.within.to)));
+}
+
+/** Whether a stored date (or moment) falls between a parent's two bounds, both counted; an empty one is never within. */
+function inRange(value: unknown, bounds: Row): boolean {
+  const at = (one: unknown): number | null => {
+    if (one === null || one === undefined || one === '') return null;
+    if (one instanceof Date) return one.getTime();
+    const text = String(one);
+    const parsed = Date.parse(/^\d{4}-\d{2}-\d{2}$/.test(text) ? `${text}T00:00:00Z` : text.replace(' ', 'T'));
+    return Number.isNaN(parsed) ? null : parsed;
+  };
+  const [value_, from, to] = [at(value), at(bounds['adm_from']), at(bounds['adm_to'])];
+  return value_ !== null && from !== null && to !== null && value_ >= from && value_ <= to;
 }
 
 /**
@@ -3956,6 +3994,9 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
     const moved = action === 'create' ? (rules?.balances ?? []) : movedBalances(rules, values);
     // A new row's totals, and the formulas that read them, and what climbs from them; its balances just below.
     if (action === 'create') await settleChain(target.db, target.dialect, own.map((rollup) => ({ rollup, keys: [key] })), currency);
+    // A total between two of its own dates (`rollup.within`), settled again when either bound moves: the month moved, its count with it.
+    const ranged = action === 'update' ? own.filter((rollup) => rollup.within !== undefined && (Object.prototype.hasOwnProperty.call(values, rollup.within.from) || Object.prototype.hasOwnProperty.call(values, rollup.within.to))) : [];
+    if (ranged.length > 0) await settleChain(target.db, target.dialect, ranged.map((rollup) => ({ rollup, keys: [key] })), currency);
     if (moved.length === 0) return;
     await settleBalances(target.db, target.dialect, target.table.id, own[0]!.parentKey, moved, key, {
       currencyColumn: rules?.currencyColumn,
@@ -4046,7 +4087,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
     const written = new Set(Object.keys(row));
     for (const formula of touchedFormulas(rules?.formulas ?? [], written)) written.add(formula.column);
     return rollups.some((rollup) =>
-      [rollup.sum, rollup.times, rollup.via, rollup.unlessSet, rollup.where?.column, rollup.latest?.of, rollup.latest?.by].some((column) => column !== undefined && written.has(column)),
+      [rollup.sum, rollup.times, rollup.via, rollup.unlessSet, rollup.where?.column, rollup.within?.column, rollup.latest?.of, rollup.latest?.by].some((column) => column !== undefined && written.has(column)),
     );
   }
 
@@ -5697,7 +5738,9 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       const moved = movedBalances(rules, checkedValues);
       // A change that can move a column the rows of another table follow (a stay's nights, under its extras).
       const following = followsFrom(rules, checkedValues);
-      const rolls = (rules?.rollupsInto?.length ?? 0) > 0 || moved.length > 0 || worked.length > 0 || repricing || following;
+      // A bound of one of its own totals between two dates (`rollup.within`): that total is counted again.
+      const ranged = rangedTotalsMoved(rules, checkedValues);
+      const rolls = (rules?.rollupsInto?.length ?? 0) > 0 || moved.length > 0 || worked.length > 0 || repricing || following || ranged;
       const now = new Date();
       // A quote of the change (`dry`) runs it and rolls it back; a price check runs inside the change's transaction.
       const dry = input.mode === 'dry';
@@ -5897,7 +5940,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
             if (following && !followedFirst && prior !== null && after !== null) await followAndSettle(within, rules, prior, after, currency, dry ? (input.children === undefined ? 'dry' : 'dry-written') : 'save');
             // A quote shows its own row: the totals it feeds elsewhere are not its to settle.
             if (!dry) await settleRows(rules, within, [{ record: after, before: prior }], currency, held, { context, clock });
-            if (ownMoved.length > 0) await settleOwn(rules, within, 'update', after, written, currency, ownBefore);
+            if (ownMoved.length > 0 || ranged) await settleOwn(rules, within, 'update', after, written, currency, ownBefore);
           }, input.mapError);
           // SEAL again over the totals the settle just wrote beside the row.
           const sealing = sealsOf(written);

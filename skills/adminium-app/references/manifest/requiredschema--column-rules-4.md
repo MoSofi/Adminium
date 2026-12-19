@@ -2,6 +2,18 @@
 
 # Manifest spec: requiredSchema — Column rules
 
+The [outbox's](https://docs.adminium.dev/reference/manifest/#outbox) own columns that Adminium writes (`status`, `sentAt`, `error`,
+`skipReason`, `approvedBy`, `effectAt` and `effectError`) take none of these rules, nor `options`,
+`validation`, `required`, `requiredWhen`, `notAfter` or `notBefore`: a stamp of who approved a
+message would race Adminium for the column, and a rule that refuses a value would refuse what
+Adminium writes, so every message the desk makes would be refused, or stuck. Its `to` and
+`language`, which Adminium writes when it looks the address up, take none that decide a value, nor
+`options`, `required` or `requiredWhen` (a desk leaves `to` empty to have it looked up); a
+`validation` of the address a person types is fine. Nor may another column's rule read one of them
+where the read could refuse Adminium's write: a note `requiredWhen` the status is `sent`, a `formula`
+worked out from `effectAt`, a `notBefore` bound on `sentAt`. The install names the column, and a
+Studio save refuses the same rules on an installed outbox's columns.
+
 Every name a rule uses is checked against the manifest: `copy.via` must be a foreign key of the
 table, `rollup.via` must point back at this table, and so on. `normalize` is for `text` columns
 only.
@@ -86,16 +98,3 @@ A stamp beside `requiredWhen` needs Adminium 0.3.35.
 `linkable` says that a foreign key names only a row meeting some conditions: a quote line names a
 price-list line that is still offered, so a rep cannot price a quote from a retired line the list
 no longer gives.
-
-```json
-{ "ref": "price_id", "type": "fk", "references": "price_list", "nullable": true,
-  "rules": { "linkable": { "where": [{ "column": "active", "eq": true }] } } },
-{ "ref": "list_rate", "type": "decimal", "scale": "currency", "nullable": true,
-  "rules": { "copy": { "via": "price_id", "from": "list_rate", "mode": "always" } } }
-```
-
-`where` is 1–8 conditions on the row the link names, in the shape a move's
-[`linked`](https://docs.adminium.dev/reference/manifest/#conditions-a-move-waits-for) takes: `{ "column", <one test> }`, the test `eq` or `in`
-(values that fit the column), `isNull`, or `gt`, `gte`, `lt` or `lte` on a number column. Every
-condition must hold. The rule's column is a foreign key, and each condition names a column of the
-table it points at that is not a `secret`.

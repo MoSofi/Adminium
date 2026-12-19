@@ -33,6 +33,9 @@ import { afterRecordWrite, type RecordWriteEvent } from '../crud/after-record-wr
 import type { Row } from '../crud/mask.js';
 import { pkLabel } from '../crud/records.js';
 import { venueClock } from '../crud/venue-time.js';
+import { isUniqueViolation } from '../crud/decided-columns.js';
+import { readInstant } from '../crud/moments.js';
+import { normalizeWriteValue } from '../crud/write-values.js';
 import { createWriteService, type RecordWriteService } from '../crud/write-service.js';
 import { writeStores } from '../crud/write-stores.js';
 import type { JobRegistry } from '../jobs/registry.js';
@@ -100,6 +103,21 @@ export function addMonths(day: string, months: number): string {
   const month = index - year * 12;
   const last = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
   return `${String(year).padStart(4, '0')}-${String(month + 1).padStart(2, '0')}-${String(Math.min(d, last)).padStart(2, '0')}`;
+}
+
+/**
+ * The first day of the month a stored date (or moment) falls in, on the
+ * venue's calendar: `YYYY-MM-01`. A day is its own month; a moment is read
+ * on the venue's clock (a completion at 00:30 on 1 April in Lisbon is April's,
+ * whatever UTC says). Null for an empty or unreadable value.
+ */
+export function monthOf(value: unknown, zone: string): string | null {
+  if (value === null || value === undefined || value === '') return null;
+  const text = value instanceof Date ? null : String(value);
+  if (text !== null && /^\d{4}-\d{2}-\d{2}$/.test(text)) return `${text.slice(0, 7)}-01`;
+  const at = value instanceof Date ? value : readInstant(text!);
+  if (at === null || Number.isNaN(at.getTime())) return null;
+  return `${venueClock(at, zone).day.slice(0, 7)}-01`;
 }
 
 /** Every install that issues rows, read at most every 30 seconds. */
@@ -183,19 +201,19 @@ export async function makeIssued(deps: IssueDeps, input: { installId: string; ke
   if (!among(row[issue.when.column], issue.when.to)) return 'not-now';
   for (const condition of issue.where ?? []) if (!among(await valueAt(condition.column), condition.in)) return 'not-now';
 
-  // Once per watched row: a row that names it already, whoever made it.
   const key = row[watched.table.primaryKey[0]!];
   const db = made.target.db;
-  const had = (await db.selectFrom(made.table.id as never).select(sql.lit(1).as('one')).where(sql.ref(issue.link), '=', key as never).limit(1).execute()) as unknown[];
-  if (had.length > 0) return 'had';
-
   const now = (deps.now ?? Date.now)();
   const zone = (await connectionTenantConfig(deps.meta, input.connectionId))?.timezone ?? 'UTC';
   const today = venueClock(new Date(now), zone).day;
-  const values: Row = { [issue.link]: key };
+  const values: Row = issue.link === undefined ? {} : { [issue.link]: key };
   for (const [column, value] of Object.entries(issue.values)) {
     if ('from' in value) {
       values[column] = (await valueAt(value.from)) ?? null;
+      continue;
+    }
+    if ('monthOf' in value) {
+      values[column] = monthOf(await valueAt(value.monthOf), zone);
       continue;
     }
     if (value.months === undefined) {
@@ -204,6 +222,18 @@ export async function makeIssued(deps: IssueDeps, input: { installId: string; ke
     }
     const months = Number(await valueAt(value.months));
     values[column] = (await valueAt(value.months)) === null || !Number.isInteger(months) || months < 0 ? null : addMonths(today, months);
+  }
+
+  if (issue.per === undefined) {
+    // Once per watched row: a row that names it already, whoever made it.
+    const had = (await db.selectFrom(made.table.id as never).select(sql.lit(1).as('one')).where(sql.ref(issue.link!), '=', key as never).limit(1).execute()) as unknown[];
+    if (had.length > 0) return 'had';
+  } else {
+    // Once per key (`per`): a row holding those values already, whichever watched row made it. A key with an empty part is none.
+    if (issue.per.some((column) => values[column] === null || values[column] === undefined)) return 'not-now';
+    let query = db.selectFrom(made.table.id as never).select(sql.lit(1).as('one'));
+    for (const column of issue.per) query = query.where(sql.ref(column), '=', normalizeWriteValue(made.table.columns.get(column)!, values[column]) as never);
+    if (((await query.limit(1).execute()) as unknown[]).length > 0) return 'had';
   }
 
   const writes = deps.writes ?? createWriteService(writeStores(deps.meta));
@@ -232,6 +262,8 @@ export async function makeIssued(deps: IssueDeps, input: { installId: string; ke
       },
     });
   } catch (error) {
+    // Two first rows of one key at once: the other one made it, and its unique set kept this one out.
+    if (issue.per !== undefined && isUniqueViolation(error)) return 'had';
     // A database away is tried again; a row its own table refuses (a required column left empty) is said, once.
     if (error instanceof Error && /ECONN|timeout|terminat|closed/i.test(error.message)) throw error;
     deps.warn?.({ err: error, install: input.installId, key: input.key }, 'issues: the row could not be made');

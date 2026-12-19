@@ -1567,6 +1567,8 @@ export const overridePatchSchema = z.discriminatedUnion('op', [
       unlessSet: z.string().min(1).max(128).optional(),
       /** Only child rows whose column equals the value are added up (`voided = false`). */
       where: z.object({ column: z.string().min(1).max(128), eq: z.union([z.string().max(256), z.number(), z.boolean()]) }).optional(),
+      /** Only child rows whose date `column` falls between this row's `from` and `to`, both ends counted. */
+      within: z.object({ column: z.string().min(1).max(128), from: z.string().min(1).max(128), to: z.string().min(1).max(128) }).strict().optional(),
       /**
        * A second column of this row kept in step, `of − Σminus − total`
        * (`balance = fee − waived − paid`). Adminium writes it; nobody else may.

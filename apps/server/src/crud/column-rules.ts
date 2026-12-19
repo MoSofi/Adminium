@@ -445,6 +445,8 @@ export interface RollupInto {
   unlessSet?: string;
   /** Only child rows whose column equals the value are added up. */
   where?: { column: string; eq: string | number | boolean };
+  /** Only child rows whose date `column` falls between the parent's `from` and `to` (columns of the parent), both ends counted. */
+  within?: { column: string; from: string; to: string };
   /** Decimal places the total keeps. */
   scale: Scale;
   /** Every balance the parent keeps, worked out again once this total moves. */
@@ -1351,7 +1353,7 @@ function modelRollups(model: { tables: readonly EffectiveTable[]; relations?: re
       (above) =>
         above !== rollup &&
         above.child === rollup.parent &&
-        [above.sum, above.times, above.unlessSet, above.where?.column, above.latest?.of, above.latest?.by].some((column) => column !== undefined && column !== '' && moved.has(column)),
+        [above.sum, above.times, above.unlessSet, above.where?.column, above.within?.column, above.latest?.of, above.latest?.by].some((column) => column !== undefined && column !== '' && moved.has(column)),
     );
   }
   ROLLUPS.set(model, out);
@@ -1425,6 +1427,7 @@ function rollupOf(
     ...(rollup.times === undefined ? {} : { times: rollup.times }),
     ...(rollup.unlessSet === undefined ? {} : { unlessSet: rollup.unlessSet }),
     ...(rollup.where === undefined ? {} : { where: rollup.where }),
+    ...(rollup.within === undefined ? {} : { within: { column: rollup.within.column, from: rollup.within.from, to: rollup.within.to } }),
     scale: scaleOf(column),
     balances,
     capped: false,

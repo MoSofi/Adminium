@@ -182,3 +182,156 @@ export async function writeMoneyEvents(deps: MoneyEventDeps, attempt: PaymentAtt
   }
   return written;
 }
+
+/**
+ * A REFUND OF A PAYMENT TAKEN OUTSIDE (plan 92 LA55): money the business gave
+ * back by bank or in cash for a payment recorded by hand. Adminium moves no
+ * money: it writes down what the business did, as one dated `refund` event of
+ * the app's events table about the payment row (`source: staff`), told to the
+ * app's outbox, rules and postings as an online refund's event is (an
+ * add-on's ledger gives back its share), and the payment row's `refunded`
+ * moves with it.
+ *
+ * Only a payment recorded by hand (no reference, or Payments' `hand_…` one):
+ * an online payment is refunded through its service, by its own path. Never
+ * more than is left: the refunds already written of the payment are counted,
+ * and the new one's key is the next of them (`outside-refund:<payment>:<n>`),
+ * so two refunds asked at once take the same key and one of them is refused
+ * by the events table's unique `ref`, then counted afresh.
+ */
+export const OUTSIDE_REFUND_PREFIX = 'outside-refund:';
+
+export class OutsideRefundRefused extends Error {
+  constructor(
+    readonly reason: 'NOT_PAYABLE' | 'NO_EVENTS' | 'NO_PAYMENT' | 'ONLINE' | 'AMOUNT' | 'MORE_THAN_LEFT',
+    message: string,
+    readonly left?: string,
+  ) {
+    super(message);
+  }
+}
+
+export async function recordOutsideRefund(
+  deps: MoneyEventDeps & { sources: NonNullable<RecordDeps['sources']> },
+  input: { ref: Parameters<typeof resolvePayable>[1]; paymentKey: string; amount: string; at: number; actor: { kind: 'user' | 'system'; id: string | null; label: string } },
+): Promise<{ ref: string; refunded: string; left: string }> {
+  const payable = await resolvePayable(deps.sources, input.ref);
+  const connectionId = input.ref.connectionId;
+  if (payable === null || connectionId === null || payable.recordInto.kind !== 'table') throw new OutsideRefundRefused('NOT_PAYABLE', "This record's payments are not kept in a table of its app, so a refund cannot be written down here.");
+  const into = payable.recordInto;
+  const events = into.events;
+  if (events === null || events === undefined) throw new OutsideRefundRefused('NO_EVENTS', 'This app keeps no money events, so a refund given outside cannot be written down here.');
+  const paymentsTable = await deps.sources.table(connectionId, into.tableName);
+  const found = await deps.sources.table(connectionId, events.table);
+  if (paymentsTable === null || found === null || paymentsTable.table.primaryKey.length !== 1) throw new OutsideRefundRefused('NOT_PAYABLE', "This record's payments cannot be read.");
+  const pkColumn = paymentsTable.table.primaryKey[0]!;
+  const key = input.paymentKey.startsWith('row:') ? input.paymentKey.slice('row:'.length) : input.paymentKey;
+  const db = paymentsTable.target.db;
+  const row = (await db
+    .selectFrom(paymentsTable.table.id)
+    .selectAll()
+    .where(db.dynamic.ref(pkColumn), '=', key as never)
+    .where(db.dynamic.ref(into.link), '=', into.linkValue as never)
+    .executeTakeFirst()) as Row | undefined;
+  if (row === undefined) throw new OutsideRefundRefused('NO_PAYMENT', 'No such payment of this record.');
+  const reference = into.reference === null ? null : row[into.reference];
+  // A payment taken online names its attempt here; one recorded by hand names nothing, or Payments' own `hand_…`.
+  if (reference !== null && reference !== undefined && reference !== '' && !String(reference).startsWith('hand_')) {
+    throw new OutsideRefundRefused('ONLINE', 'This payment was taken online: refund it through its payment service.');
+  }
+  const currency = (into.currency === null || into.currency === undefined ? null : (row[into.currency] as string | null)) ?? payable.currency;
+  const scale = currencyScale(currency);
+  const majorOf = (raw: unknown): string | null => {
+    if (raw === null || raw === undefined || raw === '') return null;
+    const text = String(raw);
+    if (into.amountUnit !== 'minor') return text;
+    const minor = Number(text);
+    return Number.isFinite(minor) ? (minor / 10 ** scale).toFixed(scale) : null;
+  };
+  const minorOf = (major: string | null): number | null => {
+    const minor = major === null ? null : decimalToMinor(major.trim(), scale);
+    return minor === null ? null : Number(minor);
+  };
+  const paid = majorOf(row[into.amount]);
+  const amount = minorOf(input.amount);
+  if (paid === null || amount === null || amount <= 0) throw new OutsideRefundRefused('AMOUNT', 'Enter an amount above zero.');
+  const paidMinor = minorOf(paid) ?? 0;
+  const pk = row[pkColumn];
+  const writes = deps.writes ?? createWriteService(writeStores(deps.meta));
+  const eventsDb = found.target.db;
+  const prefix = `${OUTSIDE_REFUND_PREFIX}${String(pk)}:`;
+  for (let tries = 0; tries < 3; tries += 1) {
+    // The refunds already written of this payment, by their own keys: what is left, and the next key.
+    const before = (await eventsDb
+      .selectFrom(found.table.id)
+      .select([eventsDb.dynamic.ref(events.ref), eventsDb.dynamic.ref(events.amount)] as never)
+      .where(eventsDb.dynamic.ref(events.payment), '=', pk as never)
+      .execute()) as Row[];
+    const mine = before.filter((one) => String(one[events.ref]).startsWith(prefix));
+    const done = mine.reduce((sum, one) => sum + (minorOf(majorOf(one[events.amount]) ?? '0') ?? 0), 0);
+    const left = paidMinor - done;
+    if (amount > left) {
+      const leftText = (Math.max(left, 0) / 10 ** scale).toFixed(scale);
+      throw new OutsideRefundRefused('MORE_THAN_LEFT', `More than the ${leftText} ${currency} left to refund of this payment.`, leftText);
+    }
+    const ref = `${prefix}${String(mine.length + 1)}`;
+    const values: Row = {
+      [events.payment]: pk,
+      [events.ref]: ref,
+      [events.kind]: 'refund',
+      [events.amount]: into.amountUnit === 'minor' ? amount : (amount / 10 ** scale).toFixed(scale),
+      [events.at]: new Date(input.at).toISOString(),
+      ...(events.currency === undefined ? {} : { [events.currency]: currency }),
+      ...(events.source === undefined ? {} : { [events.source]: 'staff' }),
+    };
+    const prepared: Row = {};
+    for (const [column, value] of Object.entries(values)) {
+      const resolved = found.table.columns.get(column);
+      if (resolved !== undefined) prepared[column] = normalizeWriteValue(resolved, value);
+    }
+    try {
+      await writes.create({
+        target: found.target,
+        values: prepared,
+        context: { origin: 'payment', hops: 0, actor: input.actor, request: null },
+        announce: async (created, _values, postings) => {
+          if (deps.app === undefined) return;
+          const createdPk = Object.fromEntries(found.table.primaryKey.map((column) => [column, created[column]]));
+          await afterRecordWrite(deps.app, {
+            request: null,
+            actor: input.actor,
+            meta: deps.meta,
+            connectionId,
+            table: found.table,
+            action: 'create',
+            entity: { connectionId, table: found.table.id, pk: createdPk, label: pkLabel(found.table, createdPk) },
+            before: null,
+            after: created,
+            origin: 'payment',
+          });
+          // What the refund handed an add-on's ledger (an earnings line given back), told as every door tells it.
+          await tellPostings(deps.app, { connectionId, view: found.target.view, postings, origin: 'payment', request: null, actor: input.actor });
+        },
+      });
+    } catch (error) {
+      // Another refund of this payment took that key a moment ago: counted again, and tried once more.
+      const taken = await eventsDb.selectFrom(found.table.id).select(eventsDb.dynamic.ref(events.ref)).where(eventsDb.dynamic.ref(events.ref), '=', ref as never).executeTakeFirst();
+      if (taken !== undefined) continue;
+      throw error;
+    }
+    const refunded = done + amount;
+    // The payment row says what was given back of it, as an online refund's does.
+    if (into.refunded !== null && into.refunded !== undefined && paymentsTable.table.columns.has(into.refunded)) {
+      const column = paymentsTable.table.columns.get(into.refunded)!;
+      await writes.update({
+        target: paymentsTable.target,
+        pk: { [pkColumn]: pk },
+        values: { [into.refunded]: normalizeWriteValue(column, into.amountUnit === 'minor' ? refunded : (refunded / 10 ** scale).toFixed(scale)) },
+        context: { origin: 'payment', hops: 0, actor: input.actor, request: null },
+        announce: async () => undefined,
+      });
+    }
+    return { ref, refunded: (refunded / 10 ** scale).toFixed(scale), left: ((paidMinor - refunded) / 10 ** scale).toFixed(scale) };
+  }
+  throw new OutsideRefundRefused('MORE_THAN_LEFT', 'Other refunds of this payment were written at the same moment: look at what is left, and try again.');
+}

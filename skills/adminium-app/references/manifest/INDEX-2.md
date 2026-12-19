@@ -13,7 +13,7 @@
 | `references/manifest/people-3.md` | People (part 3) | 2802 |
 | `references/manifest/staff-accounts.md` | Staff accounts | 5204 |
 | `references/manifest/what-an-app-keeps-and-for-how-long.md` | What an app keeps, and for how long | 3149 |
-| `references/manifest/a-row-issued-when-another-moves.md` | A row issued when another moves | 3129 |
+| `references/manifest/a-row-issued-when-another-moves.md` | A row issued when another moves | 3862 |
 | `references/manifest/legal-texts.md` | Legal texts | 7718 |
 | `references/manifest/shipping.md` | Shipping | 5707 |
 | `references/manifest/public-access.md` | Public access | 2048 |
@@ -40,6 +40,7 @@
 | `references/manifest/public-access--codes-that-unlock-rows.md` | Public access — Codes that unlock rows | 1923 |
 | `references/manifest/public-access--pictures.md` | Public access — Pictures | 1198 |
 | `references/manifest/public-access--guests-uploads.md` | Public access — Guests' uploads | 4599 |
+| `references/manifest/public-access--an-add-on-s-rows-read-through-a-person-s-own-row.md` | Public access — An add-on's rows, read through a person's own row | 2528 |
 | `references/manifest/public-access--assets.md` | Public access — Assets | 1606 |
 | `references/manifest/public-access--media.md` | Public access — Media | 2354 |
 | `references/manifest/public-access--availability.md` | Public access — Availability | 1991 |
@@ -77,8 +78,7 @@
 | `references/manifest/a-self-made-app--apps-requires.md` | A self-made app — `apps.requires` | 1407 |
 | `references/manifest/a-self-made-app--instance.md` | A self-made app — `instance` | 2455 |
 | `references/manifest/a-self-made-app--reports-invoicelayouts-and-scheduledreports.md` | A self-made app — `reports`, `invoiceLayouts` and `scheduledReports` | 1310 |
-| `references/manifest/a-self-made-app--payments.md` | A self-made app — `payments` | 6703 |
+| `references/manifest/a-self-made-app--payments.md` | A self-made app — `payments` | 7376 |
 | `references/manifest/a-self-made-app--payments-2.md` | A self-made app — `payments` (part 2) | 2311 |
-| `references/manifest/add-on-manifests.md` | Add-on manifests | 5803 |
 
 More: `references/manifest/INDEX-3.md`

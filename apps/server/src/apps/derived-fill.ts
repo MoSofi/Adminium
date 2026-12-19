@@ -134,7 +134,7 @@ function derivations(manifest: unknown): Map<string, Derivation> {
       const rollup = rules.rollup;
       if (rollup !== undefined) {
         const child = rollup.from;
-        const childReads = [rollup.via, rollup.sum, rollup.times, rollup.unlessSet, rollup.where?.column, rollup.latest?.of, rollup.latest?.by]
+        const childReads = [rollup.via, rollup.sum, rollup.times, rollup.unlessSet, rollup.where?.column, rollup.within?.column, rollup.latest?.of, rollup.latest?.by]
           .filter((name): name is string => name !== undefined)
           .map((name) => at(child, name));
         const { balance, ...total } = rollup;
