@@ -67,6 +67,33 @@ export type Release = z.infer<typeof releaseSchema>;
 /** Newest first — the page renders in array order. */
 const RAW: unknown = [
   {
+    version: '0.4.0',
+    date: '2026-12-19',
+    title: 'Adminium 0.4.0: schools, courses and the people around a learner',
+    summary:
+      'The 0.4.0 line is out of release candidates. Since 0.4.0-rc.15 it adds what a school or a course seller needs: quizzes, films with captions, guardians, seats and class codes, an enrol door, measured lesson time, files on a hand-in and mail by the clock, with a round of security fixes on sign-in, second factors and media links.',
+    notice: {
+      title: 'Before you upgrade',
+      items: [
+        'Setting up a second factor now asks for your password, and its set-up and turn-off allow five tries a minute from one address.',
+        'A manifest that watches a total Adminium settles after a save (an issue, a mail on change, a rule) is refused unless it watches a formula over that total marked `"announce": true`. Such a watcher never fired before.',
+      ],
+    },
+    changes: [
+      { tag: 'New', text: 'Quizzes through the Forms add-on: attempts, time limits and extra time, a pool drawn at start, scoring, a reveal rule, essays to a grading queue, and the server clock refusing a late hand-in.' },
+      { tag: 'New', text: 'Films, recordings and captions on a gated row, played through signed media links that ask the same questions as the public gate.' },
+      { tag: 'New', text: 'Guardians: a link proved by the guardian’s mailbox and the student’s accept or the office’s check, invitations that end, writes only a guardian may make, and a proof that is cleared when either address changes.' },
+      { tag: 'New', text: 'Seats a buyer hands to others, a class code a learner types to mark themselves present, and an enrol door that writes the enrolment free or by a membership credit.' },
+      { tag: 'New', text: 'Time on a lesson the server measures between saves, a count of progress a teacher may read when every row is reached through its enrolment, and a learner’s files on a hand-in.' },
+      { tag: 'New', text: 'Mail: up to 64 producers, mail before a class to every member, daily and weekly mail, mail to staff through the app’s own staff rows, and a digest section counting every row its reader may read.' },
+      { tag: 'New', text: 'A person can be a teacher’s through a place in the teacher’s class or course, a short name an instructor may read, and a text formula that chooses between texts.' },
+      { tag: 'Improved', text: 'Keep-signed-in devices, money events and sale evidence, a course’s own rows held through the course, and an app framed in the dashboard keeping the query it was opened with.' },
+      { tag: 'Security', text: 'A session made by a kept device asks for a new code before a data download, a guardian link move or an account delete; a role waiting on its second factor holds no grant, kiosk key or state move.' },
+      { tag: 'Security', text: 'Media links check their session as the gate does, ask a kiosk session for its staff sign-in, refuse while an address is coming soon (the owner’s preview still plays), and are scrubbed from the request log.' },
+      { tag: 'Fixed', text: 'Guardian links, the quiz door, seats, session codes, imports by a linked column and credit notes each close a way around their checks; a message about a row no longer stops staff deleting it.' },
+    ],
+  },
+  {
     version: '0.4.0-rc.15',
     date: '2026-12-17',
     title: 'A posting that moves with what it read',
