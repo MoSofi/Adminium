@@ -1,5 +1,13 @@
 # @adminium/charts
 
+## 0.4.0-rc.20
+
+### Patch Changes
+
+- Updated dependencies [b206952]
+  - @adminium/i18n@0.4.0-rc.20
+  - @adminium/tokens@0.4.0-rc.20
+
 ## 0.4.0-rc.19
 
 ### Patch Changes

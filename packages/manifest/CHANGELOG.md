@@ -1,5 +1,16 @@
 # @adminium/manifest
 
+## 0.4.0-rc.20
+
+### Patch Changes
+
+- b206952: A summary's section of every row its reader reaches: `sections[].reach: "readable"` names no owner and counts the rows of the table the person's roles reach (an office's counts across tables). Never wider than a list they open; no line a person, no target. Word `digest.readable`, from 0.4.0-rc.20. The rules editor keeps such a section as it is.
+- 2670017: A text formula may choose between texts: `{ "if": [<condition>, <text>, <text>] }`, each branch a text column of the row, a `join`, `shortName`, `initials` or another such `if` (a name in full where the person chose so, else its initials). Word `formula.textIf`, from 0.4.0-rc.20.
+- ada9764: A list of files a signed-in person reads back: an entry's `files` may name a `json` column holding a list of files (a learner's on a hand-in), and `GET /public/files/<entry>/<row>/<column>?file=<id>` serves the one asked for among those the row holds. Word `publicAccess.files.list`, from 0.4.0-rc.20. A change of a list column keeps the files the row already holds (it was refused `file-not-here` when nothing else read the stored row), and a written list answers as an array on SQLite too.
+- decd2ff: A watcher of a column a total moves after a save (an issue's `when`, an outbox producer's `onChange`, a rule's `changedColumn`) is refused unless the column is a formula over the total that carries `"announce": true`: a rollup, its balance, or an unannounced formula over one is never told of its move, so such a watcher never fired. The settled move of an announced formula is heard by all of them, and by open screens. A rule made by hand on such a column is refused at the save the same way.
+- 1b808d2: A stored total refused because a role reaches only some of the rows it counts now says the way out it already had: reach those rows through the row they are counted on (`{ "via": "<link>" }` among the child's ways), beside working it out when read or keeping the column from that role.
+- @adminium/add-on-contracts@0.4.0-rc.20
+
 ## 0.4.0-rc.19
 
 ### Patch Changes

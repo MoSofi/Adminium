@@ -1,5 +1,21 @@
 # @adminium/dashboard
 
+## 0.4.0-rc.20
+
+### Patch Changes
+
+- b206952: A summary's section of every row its reader reaches: `sections[].reach: "readable"` names no owner and counts the rows of the table the person's roles reach (an office's counts across tables). Never wider than a list they open; no line a person, no target. Word `digest.readable`, from 0.4.0-rc.20. The rules editor keeps such a section as it is.
+- Updated dependencies [b206952]
+  - @adminium/i18n@0.4.0-rc.20
+  - @adminium/legal-kit@0.4.0-rc.20
+  - @adminium/widgets@0.4.0-rc.20
+  - @adminium/charts@0.4.0-rc.20
+  - @adminium/engine@0.4.0-rc.20
+  - @adminium/add-on-contracts@0.4.0-rc.20
+  - @adminium/site@0.4.0-rc.20
+  - @adminium/tokens@0.4.0-rc.20
+  - @adminium/ui@0.4.0-rc.20
+
 ## 0.4.0-rc.19
 
 ### Patch Changes
