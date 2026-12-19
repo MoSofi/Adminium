@@ -346,9 +346,11 @@ export interface UseLiveTableResult {
  */
 export interface StudioPresetInput {
   id: string;
-  kind: 'text' | 'picture';
+  /** `choice`: one of `options` (a shape, a length), sent as its value; left empty, the first is meant. */
+  kind: 'text' | 'picture' | 'choice';
   label: string;
   required: boolean;
+  options?: readonly { value: string; label: string }[];
   /** A text's most characters. */
   max?: number;
   multiline?: boolean;
@@ -368,16 +370,28 @@ export interface StudioPreset {
   kind: 'run' | 'job';
   label: string;
   description: string;
-  /** What a done run charges, shown before it runs. */
+  /** What a done run charges, shown before it runs (for a run counted by the second, the least it costs). */
   credits: number;
+  /** The page asks the person before it runs, naming the credits (an AI video clip). */
+  confirm?: boolean;
+  /** A run counted by the second (an AI clip): the credits a second, and the input that says how many seconds. */
+  credits_per_second?: number;
+  seconds_input?: string;
+  /** For paid plans only; `available` is false on a trial (the page says why instead of the button). */
+  paid_only?: boolean;
+  available?: boolean;
+  /** The most pictures one run takes (4; a slide video 8). */
+  max_pictures?: number;
   inputs: readonly StudioPresetInput[];
   /**
-   * The record columns it reads: the first entry is the record's own table. Tables are named by
-   * their app's short names (`lessons`, Media's `media`), as in its manifest.
+   * The record columns it reads: the first entry is the record's own table; then a row it links to
+   * (`via`), the last rows that link to it (`of`), or the one row of a settings table (`single`, of
+   * the add-on `addOn` names where an app has a table of that name too). Tables are named by their
+   * app's short names (`lessons`, Media's `media`), as in its manifest.
    */
-  reads: readonly { table: string; columns: readonly string[]; as?: string; via?: string; of?: string; last?: number }[];
+  reads: readonly { table: string; columns: readonly string[]; as?: string; via?: string; of?: string; last?: number; single?: true; addOn?: string }[];
   /** What it makes, and where each result can be saved. */
-  outputs: readonly { field: string; kind: 'text' | 'number' | 'list' | 'picture' | 'rows'; label: string; to: StudioOutputTarget }[];
+  outputs: readonly { field: string; kind: 'text' | 'number' | 'list' | 'picture' | 'file' | 'rows'; label: string; to: StudioOutputTarget }[];
 }
 
 /**
@@ -403,7 +417,7 @@ export interface StudioNewRow {
   values: Record<string, unknown>;
   /** Columns set to the id of a row saved before it: an earlier row's `ref`, or `$record` for the run's record. */
   links?: Record<string, string>;
-  /** Columns that take a picture of the run: the file id it was kept as (the person's own, not yet in any record). */
+  /** Columns that take a picture or a file of the run: the file id it was kept as (the person's own, not yet in any record). */
   files?: Record<string, string>;
 }
 
@@ -423,32 +437,50 @@ export interface StudioCredits {
 }
 
 /**
- * A result of a run: words, numbers and lists as made (an empty text is left out); a picture kept as
- * the person's own new file, not yet in any record; new rows to save, in order.
+ * A result of a run: words, numbers and lists as made (an empty text is left out); a picture, or a
+ * file that is no picture (a print PDF, an MP4 video), kept as the person's own new file, not yet in
+ * any record; new rows to save, in order.
  */
 export type StudioResult =
   | { field: string; kind: 'text'; value: string }
   | { field: string; kind: 'number'; value: number }
   | { field: string; kind: 'list'; value: unknown[] }
   | { field: string; kind: 'rows'; value: readonly StudioNewRow[] }
-  | { field: string; kind: 'picture'; fileId: string; mime: string; contentPath: string; made: { service: string; model: string } };
+  | { field: string; kind: 'picture'; fileId: string; mime: string; contentPath: string; made: { service: string; model: string } }
+  | { field: string; kind: 'file'; fileId: string; mime: string; name: string; sizeBytes: number; contentPath: string; made: { service: string; model: string } };
 
+/**
+ * A run, or a long job's state. A job (a print file, a video) is answered at once without results
+ * (`job`, `poll_after`): `poll` it, no sooner than `poll_after` seconds, until it is no longer
+ * `running`. A job still waiting for its turn reads `running` with `queued: true`.
+ */
 export interface StudioRun {
   id: string;
   preset: string;
+  kind?: 'run' | 'job';
   state: 'running' | 'done' | 'failed' | 'refused';
   /** The preset's list, and what was charged (0 for the free run or a run that failed). */
   credits: number;
   charged: number;
   free: boolean;
   error: string | null;
+  /** A long job's id (the run's own), while it is one. */
+  job?: string;
+  /** A job waiting for its turn, not yet started. */
+  queued?: boolean;
+  /** Seconds to wait before the next poll, while the job runs. */
+  poll_after?: number;
+  /** A done job whose results Studio no longer keeps, and this server never saw. */
+  expired?: boolean;
+  /** What was changed on the way (a text trimmed to its limit), and a file this server did not keep. */
+  notes?: readonly string[];
   /** Present once the run is done. */
   results?: readonly StudioResult[];
 }
 
 export interface StudioRunInput {
   preset: string;
-  /** By the preset's input ids: words, or `{ fileId }` of a picture the person may read (at most 4, 5 MiB each). */
+  /** By the preset's input ids: words, or `{ fileId }` of a picture the person may read (at most the preset's `max_pictures`, 5 MiB each). */
   inputs?: Record<string, string | number | boolean | null | { fileId: string }>;
   /** The record the preset reads. `table` is its table's name, `id` its key. */
   record?: { connectionId: string; table: string; id: string | number };
@@ -470,7 +502,7 @@ export interface AddOnStudio {
   readonly available: boolean;
   presets: () => Promise<StudioPresets>;
   credits: () => Promise<StudioCredits>;
-  /** Runs a preset. A long job answers its state without results: `poll` it until it is done. */
+  /** Runs a preset. A long job answers its state without results: `poll` it until it is done (`poll_after`). */
   run: (input: StudioRunInput) => Promise<StudioRun>;
   poll: (runId: string) => Promise<StudioRun>;
 }

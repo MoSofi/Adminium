@@ -30,7 +30,8 @@ export const studioRunBody = z.object({
 });
 export type StudioRunBody = z.infer<typeof studioRunBody>;
 
-export const studioRunParams = z.object({ id: z.string().min(1).max(200) });
+/** A run's id as Studio made it (a UUID): kept here under it, so at most what the meta table holds. */
+export const studioRunParams = z.object({ id: z.string().min(1).max(191) });
 
 /** A picture Studio made, kept as the person's own unattached upload: its file id in place of its bytes. */
 export const studioPictureResult = z.object({
@@ -42,9 +43,12 @@ export const studioPictureResult = z.object({
   made: z.object({ service: z.string(), model: z.string() }),
 });
 
+/** A file Studio made that is no picture (a print PDF, an MP4 video), kept as a picture is. */
+export const studioFileResult = studioPictureResult.extend({ kind: z.literal('file'), name: z.string(), sizeBytes: z.number().int() });
+
 /**
- * Studio's answer, passed on. A run's `results` carry file ids for pictures (above); texts, numbers
+ * Studio's answer, passed on. A run's `results` carry file ids for pictures and files (above); texts, numbers
  * and lists as they came; new rows (`rows`) with their tables as this database names them and the
- * pictures they take by file id.
+ * pictures and files they take by file id; `notes` beside Studio's, a file not kept.
  */
 export const studioAnswer = z.object({}).passthrough();

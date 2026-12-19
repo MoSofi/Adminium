@@ -9,7 +9,7 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
-import { appTablesRepo, filesRepo, manifestsRepo, permissionsRepo, rolesRepo } from '@adminium/meta';
+import { appTablesRepo, filesRepo, manifestsRepo, permissionsRepo, rolesRepo, settingsRepo } from '@adminium/meta';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { studioConfig } from '../src/ai-studio/config.js';
@@ -22,6 +22,9 @@ type Who = PersonName | 'owner';
 const KEY = 'studio-test-key-1';
 const MADE_AT = '2026-12-19T10:00:00.000Z';
 const PICTURE = png({ width: 3, height: 2, fill: 40 }).bytes;
+/** A print file and a video, as Studio's print and video steps hand them back (bytes that sniff as each). */
+const PDF = Buffer.from('%PDF-1.7\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n', 'latin1');
+const MP4 = Buffer.concat([Buffer.from([0, 0, 0, 0x18]), Buffer.from('ftypisom', 'latin1'), Buffer.from([0, 0, 2, 0]), Buffer.from('isomiso2', 'latin1'), Buffer.alloc(64)]);
 
 const PRESET = {
   id: 'crm/follow-up',
@@ -56,7 +59,7 @@ interface Seen {
 class FakeStudio {
   server!: Server;
   seen: Seen[] = [];
-  mode: 'done' | 'refuse' | 'job' | 'slow' | 'rows' = 'done';
+  mode: 'done' | 'refuse' | 'job' | 'slow' | 'rows' | 'files' = 'done';
   /** A job's polls answered "running" before it is done. */
   jobPolls = 0;
 
@@ -108,6 +111,17 @@ class FakeStudio {
     ];
   }
 
+  /** A print run: its preview, its PDF and a video, a row that takes the PDF, and a note of Studio's. */
+  private files(): unknown[] {
+    const made = { service: 'adminium-studio', preset: PRESET.id, model: 'print-300dpi', at: MADE_AT };
+    return [
+      { field: 'preview', kind: 'picture', mime: 'image/png', bytes: PICTURE.toString('base64'), made },
+      { field: 'print', kind: 'file', mime: 'application/pdf', name: 'Poster A3 (print).pdf', bytes: PDF.toString('base64'), made },
+      { field: 'video', kind: 'file', mime: 'video/mp4', name: 'Poster video.mp4', bytes: MP4.toString('base64'), made },
+      { field: 'media', kind: 'rows', value: [{ ref: 'one', table: 'media', values: { title: 'Poster' }, files: { file: 'print#0', clip: 'video#0' } }] },
+    ];
+  }
+
   private async answer(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const chunks: Buffer[] = [];
     for await (const chunk of req) chunks.push(chunk as Buffer);
@@ -135,13 +149,16 @@ class FakeStudio {
         if (!res.destroyed) send(200, this.run('run_slow', 'done', []));
         return;
       }
-      if (this.mode === 'job') return send(200, this.run('run_job', 'running'));
+      // A long job: 202, its id, waiting its turn (`studio-api@1`).
+      if (this.mode === 'job') return send(202, { ...this.run('run_job', 'running'), kind: 'job', job: 'run_job', queued: true, poll_after: 5 });
       if (this.mode === 'rows') return send(200, this.run('run_rows', 'done', this.rows()));
+      if (this.mode === 'files') return send(200, { ...this.run(`run_files_${String(this.seen.length)}`, 'done', this.files()), notes: ['print: the art was upscaled 4x'] });
       return send(200, this.run(`run_${String(this.seen.length)}`, 'done', this.results()));
     }
     if (req.method === 'GET' && url === '/studio/v1/runs/run_job') {
       this.jobPolls += 1;
-      return send(200, this.jobPolls < 2 ? this.run('run_job', 'running') : this.run('run_job', 'done', this.results()));
+      const job = { kind: 'job', job: 'run_job' };
+      return send(200, this.jobPolls < 2 ? { ...this.run('run_job', 'running'), ...job, queued: false, poll_after: 5 } : { ...this.run('run_job', 'done', this.results()), ...job, queued: false });
     }
     return send(404, { error: { message: 'Not a Studio route.', type: 'not_found' } });
   }
@@ -312,6 +329,46 @@ for (const [dialect, available] of ENGINES) {
       expect((await w.rows('SELECT COUNT(*) AS n FROM deals'))[0]).toEqual(before);
     });
 
+    it('keeps a print PDF and a video as the person’s own files, made with AI, and names them in the new rows', async () => {
+      studio.mode = 'files';
+      const res = await run('dana', { preset: PRESET.id, inputs: {}, record: record(1) });
+      expect(res.statusCode, res.body).toBe(200);
+      const body = json<{ results: Record<string, unknown>[]; notes: string[] }>(res);
+      expect(res.body).not.toContain('"bytes"');
+      // Studio's note passes through.
+      expect(body.notes).toEqual(['print: the art was upscaled 4x']);
+      const [preview, print, video, rows] = body.results;
+      expect(preview).toMatchObject({ field: 'preview', kind: 'picture', mime: 'image/png' });
+      expect(print).toMatchObject({ field: 'print', kind: 'file', mime: 'application/pdf', name: 'Poster A3 print.pdf', sizeBytes: PDF.length, made: { service: 'adminium-studio', model: 'print-300dpi' } });
+      expect(video).toMatchObject({ field: 'video', kind: 'file', mime: 'video/mp4', name: 'Poster video.mp4' });
+      for (const one of [print, video]) {
+        const file = (await filesRepo(w.meta).findById(String(one!.fileId)))!;
+        expect(file.uploadedBy).toBe(w.people.dana);
+        expect(file.attachedAt).toBeNull();
+        expect(file.made).toEqual({ by: 'ai', service: 'adminium-studio', model: 'print-300dpi', at: MADE_AT, preset: PRESET.id });
+        const content = await call('dana', 'GET', `files/${file.id}/content`);
+        expect(content.statusCode).toBe(200);
+      }
+      expect(rows!.value).toEqual([{ ref: 'one', table: 'media_media', values: { title: 'Poster' }, files: { file: print!.fileId, clip: video!.fileId } }]);
+    });
+
+    it('keeps no file of a kind this server does not take, and says so in the notes', async () => {
+      studio.mode = 'files';
+      const before = await settingsRepo(w.meta).get('files.allowedTypes');
+      await settingsRepo(w.meta).set('files.allowedTypes', ['png', 'jpeg', 'webp', 'pdf']);
+      try {
+        const res = await run('dana', { preset: PRESET.id, inputs: {}, record: record(1) });
+        expect(res.statusCode, res.body).toBe(200);
+        const body = json<{ results: Record<string, unknown>[]; notes: string[] }>(res);
+        expect(body.results.map((one) => one.field)).toEqual(['preview', 'print', 'media']);
+        expect(body.notes).toEqual(['print: the art was upscaled 4x', expect.stringMatching(/^video: not kept, this server takes no MP4 files/)]);
+        // The row is saved without the video it named.
+        expect((body.results[2]!.value as { files: Record<string, string> }[])[0]!.files).toEqual({ file: body.results[1]!.fileId });
+      } finally {
+        await settingsRepo(w.meta).set('files.allowedTypes', before);
+      }
+    });
+
     it('sends a column the person does not read to nobody', async () => {
       const res = await run('lena', { preset: PRESET.id, inputs: {}, record: record(1) });
       expect(res.statusCode, res.body).toBe(200);
@@ -344,8 +401,8 @@ for (const [dialect, available] of ENGINES) {
       studio.mode = 'job';
       studio.jobPolls = 0;
       const started = await run('dana', { preset: PRESET.id, inputs: {}, record: record(3) });
-      expect(started.statusCode, started.body).toBe(200);
-      expect(json(started)).toMatchObject({ id: 'run_job', state: 'running' });
+      expect(started.statusCode, started.body).toBe(202);
+      expect(json(started)).toMatchObject({ id: 'run_job', job: 'run_job', state: 'running', queued: true, poll_after: 5 });
       expect(json(started)).not.toHaveProperty('results');
 
       // Somebody else's run is not there for them.

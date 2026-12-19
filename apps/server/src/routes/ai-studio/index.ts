@@ -15,7 +15,8 @@
  *
  * WHAT LEAVES THE SERVER ON A RUN, and the order everything is asked in:
  *   1. every file named is one the person may read (the files routes' own rule), a JPEG, PNG or WebP of
- *      at most 5 MiB, at most 4 of them; the record is one they may open (the data route's own read,
+ *      at most 5 MiB, at most 8 of them (the preset's own `max_pictures`, 4 unless it says more, once
+ *      its description is read); the record is one they may open (the data route's own read,
  *      their grants, row limits and masks). A refusal here is answered before Studio is asked anything;
  *   2. the preset's description (from the presets list) says which columns it `reads`: of the record,
  *      of a row it links to (`via`), of the last rows that link to it (`of`). Only those, as the person
@@ -23,7 +24,9 @@
  *   3. pictures go as the cleaned bytes (`cleanPicture`: no place, no camera, no comment), inline;
  *   4. only the inputs the preset asks for are sent.
  * Studio's pictures come back as bytes; each is kept as the person's own unattached upload (made with
- * AI, cleaned, for the record's database) and answered by its file id. Texts, numbers and lists pass
+ * AI, cleaned, for the record's database) and answered by its file id. So is a file that is no
+ * picture (a print PDF, an MP4 video), where this server takes its kind (`files.allowedTypes`); one
+ * it does not take is not kept, and the run's `notes` say so beside Studio's own. Texts, numbers and lists pass
  * through. New rows (`rows`) pass through for the add-on's page to save as the person, in order, when
  * they save: this server writes none of them. A row's table is named as this database has it (an
  * add-on that prefixes its tables keeps Media's `media` as `media_media`), and a picture of the run it
@@ -50,6 +53,7 @@ import { AppError, ForbiddenError, NotFoundError, UnauthorizedError, ValidationF
 import type { FileRecord } from '../../files/read-limited.js';
 import { tableIdOf } from '../../files/read-limited.js';
 import { fileReadRule } from '../../files/read-rule.js';
+import type { SniffTypeKey } from '../../files/sniff.js';
 import type { FileStore } from '../../files/store.js';
 import { bcp47 } from '../../i18n/bcp47.js';
 import { recipientLocale } from '../../i18n/server-i18n.js';
@@ -60,8 +64,12 @@ import { studioAnswer, studioRunBody, studioRunParams, type StudioRunBody } from
 
 /** How long one list of presets is kept, per language and set of apps. */
 export const STUDIO_PRESETS_TTL_MS = 60_000;
-/** Pictures a run may send, and the largest (Studio's own limits, `studio/catalog.ts`). */
+/**
+ * Pictures a run may send, and the largest (Studio's own limits): a preset's `max_pictures`, 4
+ * unless it says more (a slide video's 8), never past {@link STUDIO_MOST_PICTURES}.
+ */
 export const STUDIO_MAX_PICTURES = 4;
+export const STUDIO_MOST_PICTURES = 8;
 export const STUDIO_MAX_PICTURE_BYTES = 5 * 1024 * 1024;
 const STUDIO_PICTURE_TYPES: ReadonlySet<string> = new Set(['image/jpeg', 'image/png', 'image/webp']);
 /** The most rows a preset's `of` read sends, whatever it asks. */
@@ -103,6 +111,8 @@ interface PresetDescription {
   appKey: string | null;
   inputs: { id: string; kind: string }[];
   reads: PresetRead[];
+  /** The most pictures one run of it sends. */
+  maxPictures: number;
 }
 
 /** A preset's short table name as this database has it. */
@@ -132,7 +142,8 @@ function presetOf(value: unknown): PresetDescription | null {
   }
   const app = typeof value.app === 'string' ? value.app : '*';
   const appKey = app === '*' ? null : (app.split('@')[0] ?? null);
-  return { id: value.id, appKey: appKey === '' ? null : appKey, inputs, reads };
+  const most = typeof value.max_pictures === 'number' && Number.isInteger(value.max_pictures) ? Math.max(1, Math.min(STUDIO_MOST_PICTURES, value.max_pictures)) : STUDIO_MAX_PICTURES;
+  return { id: value.id, appKey: appKey === '' ? null : appKey, inputs, reads, maxPictures: most };
 }
 
 /** A picture of the run as a new row names it: its output field and its place among that field's pictures. */
@@ -157,6 +168,23 @@ function rowsHere(value: unknown, named: TableNamer, kept: ReadonlyMap<string, s
   });
 }
 
+/** A long job Studio started: answered with its id and when to ask again, its results to come. */
+const isJob = (answer: Row): boolean => typeof answer.job === 'string' && !Array.isArray(answer.results);
+
+/**
+ * A run's notes: Studio's (what it changed on the way, a field it trimmed), then this server's (a
+ * file it did not keep). Left out when there are none.
+ */
+function withNotes(answer: Row, ours: readonly string[]): Row {
+  const theirs = Array.isArray(answer.notes) ? answer.notes.filter((note): note is string => typeof note === 'string') : [];
+  const all = [...theirs, ...ours];
+  if (all.length === 0) {
+    const { notes: _none, ...rest } = answer;
+    return rest;
+  }
+  return { ...answer, notes: all };
+}
+
 /** Only these columns of a row, as the person read them. */
 function pick(row: Row | null, columns: readonly string[]): Row {
   const out: Row = {};
@@ -165,7 +193,21 @@ function pick(row: Row | null, columns: readonly string[]): Row {
   return out;
 }
 
-const PICTURE_EXTENSIONS: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' };
+/** The pictures Studio's results are kept as: their kind in the files' type list, and their extension. */
+const PICTURE_KINDS: Record<string, { type: SniffTypeKey; ext: string }> = { 'image/png': { type: 'png', ext: 'png' }, 'image/jpeg': { type: 'jpeg', ext: 'jpg' }, 'image/webp': { type: 'webp', ext: 'webp' } };
+/**
+ * The files that are no picture: a print PDF, a video. Each is kept only where this server takes its
+ * kind (`files.allowedTypes`), so it can be saved into a column that takes it (Media's file column
+ * takes PDF, MP4 and WebM).
+ */
+const FILE_KINDS: Record<string, { type: SniffTypeKey; ext: string }> = { 'application/pdf': { type: 'pdf', ext: 'pdf' }, 'video/mp4': { type: 'mp4', ext: 'mp4' }, 'video/webm': { type: 'webm', ext: 'webm' } };
+
+/** A file's name as Studio gave it, without its extension and anything a name should not hold; null for none. */
+function fileStem(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const stem = value.replace(/\.[A-Za-z0-9]{1,5}$/, '').replace(/[^A-Za-z0-9 _-]/g, '').trim().slice(0, 80);
+  return stem === '' ? null : stem;
+}
 
 export function aiStudioRoutes(deps: AiStudioRoutesDeps) {
   const { meta, storage, config } = deps;
@@ -190,6 +232,8 @@ export function aiStudioRoutes(deps: AiStudioRoutesDeps) {
     connectionId: string | undefined;
     appKey: string | null;
     results: unknown[] | null;
+    /** What this server said of the results it kept (a file it does not take). */
+    notes: string[];
   }
 
   /** The person behind a request, holding `ai.make`, on a server with Studio on: their id and Studio. */
@@ -299,25 +343,30 @@ export function aiStudioRoutes(deps: AiStudioRoutesDeps) {
   }
 
   /**
-   * A run's answer as the person is given it: each picture kept as their own unattached upload,
-   * answered by its file id; new rows with their tables as this database names them and the
-   * pictures they take by those file ids; everything else (texts, numbers, lists) as Studio said it.
+   * A run's answer as the person is given it: each picture and file kept as their own unattached
+   * upload, answered by its file id; new rows with their tables as this database names them and the
+   * pictures and files they take by those file ids; everything else (texts, numbers, lists) as
+   * Studio said it. A file this server does not take (its type off `files.allowedTypes`, or past the
+   * upload limit) is not kept: the run's `notes` say so, and a row that named it is saved without it.
    */
-  async function keptResults(userId: string, connectionId: string | undefined, results: unknown[], named: TableNamer): Promise<{ results: unknown[]; fileIds: string[] }> {
+  async function keptResults(userId: string, connectionId: string | undefined, results: unknown[], named: TableNamer): Promise<{ results: unknown[]; fileIds: string[]; notes: string[] }> {
     const settings = settingsRepo(meta);
     const configured = await settings.get('files.maxBytes');
     const maxBytes = deps.uploadMaxBytes == null ? configured : Math.min(configured, deps.uploadMaxBytes);
+    const taken = new Set(await settings.get('files.allowedTypes'));
     const out: unknown[] = [];
     const fileIds: string[] = [];
-    /** `<field>#<n>` (the n-th picture of that field, from 0) → the file it was kept as. */
+    const notes: string[] = [];
+    /** `<field>#<n>` (the n-th picture or file of that field, from 0) → the file it was kept as. */
     const kept = new Map<string, string>();
     const seen = new Map<string, number>();
     let n = 0;
     for (const result of results) {
-      if (!isObject(result) || result.kind !== 'picture') {
+      if (!isObject(result) || (result.kind !== 'picture' && result.kind !== 'file')) {
         out.push(result);
         continue;
       }
+      const picture = result.kind === 'picture';
       const ref = pictureRef(String(result.field), seen.get(String(result.field)) ?? 0);
       seen.set(String(result.field), (seen.get(String(result.field)) ?? 0) + 1);
       if (typeof result.bytes !== 'string') continue;
@@ -334,28 +383,51 @@ export function aiStudioRoutes(deps: AiStudioRoutesDeps) {
       };
       const field = typeof result.field === 'string' ? result.field.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40) : '';
       const mime = typeof result.mime === 'string' ? result.mime : '';
+      const kind = picture ? PICTURE_KINDS[mime] : FILE_KINDS[mime];
+      if (kind === undefined || (!picture && !taken.has(kind.type))) {
+        notes.push(`${field || 'file'}: not kept, ${kind === undefined ? `a ${mime || 'file of no type'} is not one Studio's results are kept as` : `this server takes no ${kind.type.toUpperCase()} files (files.allowedTypes)`}.`);
+        continue;
+      }
       const stem = (preset ?? 'studio').split('/').pop()!.replace(/[^A-Za-z0-9_-]/g, '') || 'studio';
-      const stored = await storage.putUpload({
-        kind: 'upload',
-        filename: `${stem}${field === '' ? '' : `-${field}`}-${String(n)}.${PICTURE_EXTENSIONS[mime] ?? 'png'}`,
-        claimedMime: mime,
-        source: Readable.from([Buffer.from(result.bytes, 'base64')]),
-        maxBytes,
-        allowedTypes: ['png', 'jpeg', 'webp'],
-        uploadedBy: userId,
-        // Kept without what a picture maker wrote beside it, as a picture for an app's own column is.
-        clean: true,
-        made,
-        // Unclaimed: the save that puts it into a column claims it, or the sweep takes it (`files.unattachedHours`).
-        claimed: false,
-        ...(connectionId === undefined ? {} : { entityConnectionId: connectionId }),
-      });
+      const own = picture ? null : fileStem(result.name);
+      const filename = own === null ? `${stem}${field === '' ? '' : `-${field}`}-${String(n)}.${kind.ext}` : `${own}.${kind.ext}`;
+      let stored: Awaited<ReturnType<FileStore['putUpload']>>;
+      try {
+        stored = await storage.putUpload({
+          kind: 'upload',
+          filename,
+          claimedMime: mime,
+          source: Readable.from([Buffer.from(result.bytes, 'base64')]),
+          maxBytes,
+          allowedTypes: picture ? ['png', 'jpeg', 'webp'] : [kind.type],
+          uploadedBy: userId,
+          // Kept without what a picture maker wrote beside it, as a picture for an app's own column is.
+          clean: picture,
+          made,
+          // Unclaimed: the save that puts it into a column claims it, or the sweep takes it (`files.unattachedHours`).
+          claimed: false,
+          ...(connectionId === undefined ? {} : { entityConnectionId: connectionId }),
+        });
+      } catch (error) {
+        // A file past the upload limit, or bytes that are not what Studio said: the rest of the run is kept.
+        if (!(error instanceof AppError)) throw error;
+        notes.push(`${field || 'file'}: not kept, ${error.message}`);
+        continue;
+      }
       fileIds.push(stored.file.id);
       kept.set(ref, stored.file.id);
-      out.push({ field: result.field, kind: 'picture', fileId: stored.file.id, mime: stored.file.mime, contentPath: `/api/v1/files/${stored.file.id}/content`, made: { service: made.service, model: made.model } });
+      out.push({
+        field: result.field,
+        kind: result.kind,
+        fileId: stored.file.id,
+        mime: stored.file.mime,
+        ...(picture ? {} : { name: stored.file.filename, sizeBytes: stored.file.sizeBytes }),
+        contentPath: `/api/v1/files/${stored.file.id}/content`,
+        made: { service: made.service, model: made.model },
+      });
     }
-    // New rows after every picture is kept: a row names a picture of the run, wherever it came in the list.
-    return { results: out.map((result) => (isObject(result) && result.kind === 'rows' ? { ...result, value: rowsHere(result.value, named, kept) } : result)), fileIds };
+    // New rows after every file is kept: a row names a picture or file of the run, wherever it came in the list.
+    return { results: out.map((result) => (isObject(result) && result.kind === 'rows' ? { ...result, value: rowsHere(result.value, named, kept) } : result)), fileIds, notes };
   }
 
   function remember(id: string, entry: RunKept): void {
@@ -383,15 +455,15 @@ export function aiStudioRoutes(deps: AiStudioRoutesDeps) {
       '/ai/studio/runs',
       {
         config: { rateLimitBucket: 'studio', audit: audited('rbac') },
-        schema: { body: studioRunBody, response: { 200: studioAnswer } },
+        schema: { body: studioRunBody, response: { 200: studioAnswer, 202: studioAnswer } },
       },
-      async (request) => {
+      async (request, response) => {
         const { userId, studio } = await person(request);
         const body = request.body;
 
         // 1. Every file named, and the record: the person's to send, before Studio is asked anything.
         const named = Object.entries(body.inputs).flatMap(([id, value]) => (isObject(value) && typeof value.fileId === 'string' ? [[id, value.fileId] as const] : []));
-        if (named.length > STUDIO_MAX_PICTURES) throw new ValidationFailedError(`At most ${String(STUDIO_MAX_PICTURES)} pictures.`, { inputs: 'too-many-pictures' });
+        if (named.length > STUDIO_MOST_PICTURES) throw new ValidationFailedError(`At most ${String(STUDIO_MOST_PICTURES)} pictures.`, { inputs: 'too-many-pictures' });
         const pictures = new Map<string, StoredFile>();
         for (const [id, fileId] of named) pictures.set(id, await inputFile(request, userId, fileId));
 
@@ -418,6 +490,7 @@ export function aiStudioRoutes(deps: AiStudioRoutesDeps) {
         const list = await presetsFor(studio, language);
         const preset = (Array.isArray(list.presets) ? list.presets : []).map(presetOf).find((one) => one?.id === body.preset) ?? null;
         if (preset === null) throw new AppError(404, 'STUDIO_UNKNOWN_PRESET', 'That preset isn’t offered for the apps on this server.', { preset: body.preset });
+        if (named.length > preset.maxPictures) throw new ValidationFailedError(`This preset takes at most ${String(preset.maxPictures)} pictures.`, { inputs: 'too-many-pictures' });
 
         // 3. Only what the preset asks for: its inputs, the picture bytes cleaned, the columns it reads.
         const inputs: Row = {};
@@ -447,13 +520,15 @@ export function aiStudioRoutes(deps: AiStudioRoutesDeps) {
         const answer = await studio.run({ preset: preset.id, apps, addons, language, inputs, ...(wireRecord === undefined ? {} : { record: wireRecord }) });
         const runId = typeof answer.id === 'string' ? answer.id : typeof answer.job === 'string' ? answer.job : null;
         let fileIds: string[] = [];
+        let ourNotes: string[] = [];
         let reply: Row = answer;
         if (Array.isArray(answer.results)) {
           const kept = await keptResults(userId, keepFor, answer.results, tablesHere);
           fileIds = kept.fileIds;
-          reply = { ...answer, results: kept.results };
+          ourNotes = kept.notes;
+          reply = withNotes({ ...answer, results: kept.results }, kept.notes);
         }
-        if (runId !== null) remember(runId, { userId, connectionId: keepFor, appKey: preset.appKey, results: Array.isArray(reply.results) ? reply.results : null });
+        if (runId !== null) remember(runId, { userId, connectionId: keepFor, appKey: preset.appKey, results: Array.isArray(reply.results) ? reply.results : null, notes: ourNotes });
         await app.rbac.audit(request, {
           category: 'app',
           action: 'studio.run',
@@ -469,6 +544,8 @@ export function aiStudioRoutes(deps: AiStudioRoutesDeps) {
             },
           },
         });
+        // A long job is answered as Studio answered it: 202, its id, and when to ask again.
+        if (isJob(answer)) void response.code(202);
         return reply;
       },
     );
@@ -486,17 +563,17 @@ export function aiStudioRoutes(deps: AiStudioRoutesDeps) {
         // A run of somebody else's, or one this server did not start (or forgot in a restart), is not there.
         if (known === undefined || known.userId !== userId) throw new NotFoundError('No such run.');
         const answer = await studio.runState(request.params.id);
-        if (known.results !== null) return { ...answer, results: known.results };
+        if (known.results !== null) return withNotes({ ...answer, results: known.results }, known.notes);
         if (!Array.isArray(answer.results)) return answer;
         const kept = await keptResults(userId, known.connectionId, answer.results, await tableNamer(known.connectionId, known.appKey));
-        remember(request.params.id, { ...known, results: kept.results });
+        remember(request.params.id, { ...known, results: kept.results, notes: kept.notes });
         await app.rbac.audit(request, {
           category: 'app',
           action: 'studio.run.done',
           ...(known.connectionId === undefined ? {} : { connectionId: known.connectionId }),
           changes: { after: { preset: typeof answer.preset === 'string' ? answer.preset : null, run: request.params.id, credits: typeof answer.charged === 'number' ? answer.charged : null, files: kept.fileIds } },
         });
-        return { ...answer, results: kept.results };
+        return withNotes({ ...answer, results: kept.results }, kept.notes);
       },
     );
   };
