@@ -5997,6 +5997,22 @@ export default {
         "copyLabel": "Snippet kopieren",
         "strict": "Wenn Ihre Website eine Content-Security-Policy setzt, erlauben Sie {origin} in script-src und frame-src.",
         "show": "Echten Bildschirm zeigen"
+      },
+      "key": {
+        "none": "Angemeldete Besucher: kein Schlüssel",
+        "set": "Angemeldete Besucher: Schlüssel gesetzt",
+        "add": "Schlüssel hinzufügen",
+        "replace": "Ersetzen",
+        "remove": "Schlüssel entfernen",
+        "removeLabel": "Den Schlüssel von {url} entfernen",
+        "label": "Der öffentliche Schlüssel der Website",
+        "help": "Wer den privaten Schlüssel dieser Website hat, kann dem Chat sagen, wer ein Besucher ist. Fügen Sie nur den öffentlichen Schlüssel ein, den die Website Ihnen gibt.",
+        "save": "Schlüssel speichern",
+        "cancel": "Abbrechen",
+        "saved": "Schlüssel gespeichert",
+        "removed": "Schlüssel entfernt",
+        "failed": "Der Schlüssel wurde nicht gespeichert. Versuchen Sie es erneut.",
+        "bad": "Das ist kein öffentlicher Ed25519-Schlüssel. Fügen Sie den ganzen Block ein, der mit -----BEGIN PUBLIC KEY----- beginnt."
       }
     },
     "reach": {

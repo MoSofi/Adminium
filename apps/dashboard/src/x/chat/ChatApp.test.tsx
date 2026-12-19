@@ -172,6 +172,11 @@ class FakeDoor implements ChatDoorClient {
     return { state: 'sent' as const, message, conversation: { state: this.state }, token: 'tok' };
   }
 
+  async identify() {
+    this.calls.push('identify');
+    return { state: 'saved' as const, conversation: { state: this.state, language: 'en-US' }, token: 'tok' };
+  }
+
   async poll(_token: string, after: string) {
     this.calls.push(`poll:${after}`);
     if (this.pollNext !== null) return this.pollNext();
@@ -446,6 +451,23 @@ describe('the conversation', () => {
     await screen.findByText('do you take away our old desks?');
     return panel;
   }
+
+  it('a visitor their website signed in is thanked at the address it proved, never asked for one; only their name may change', async () => {
+    door.state = 'waiting';
+    door.startNext = () => {
+      const message = door.add('visitor', 'my invoice is wrong');
+      return { token: 'tok', conversation: { state: 'waiting', language: 'en-US' }, messages: [message], cursor: message.id, ...door.hours, signedIn: { email: 'marta@lumen.example' } } as never;
+    };
+    await show();
+    const panel = await openPanel();
+    await say('my invoice is wrong');
+    expect(await within(panel).findByText('Signed in as marta@lumen.example. We’ll reply there if you close this page.')).toBeInTheDocument();
+    expect(within(panel).queryByLabelText('Your e-mail (optional)')).toBeNull();
+    await userEvent.type(within(panel).getByLabelText('Your name (optional)'), 'Marta');
+    await userEvent.click(within(panel).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(door.detailsSent).toEqual([{ name: 'Marta' }]));
+    expect(await line(panel, 'Thanks, Marta. If you leave, we’ll reply to marta@lumen.example.')).toBeInTheDocument();
+  });
 
   it('marks an automatic answer, with Talk to a person under the latest while answers run; Talk hands it to a person', async () => {
     const panel = await startChat();

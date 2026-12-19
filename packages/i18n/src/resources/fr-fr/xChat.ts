@@ -35,7 +35,8 @@ export default {
     "needQuestion": "Écrivez d’abord votre question.",
     "question": "Votre question",
     "save": "Enregistrer",
-    "send": "Envoyer"
+    "send": "Envoyer",
+    "signedIn": "Connecté en tant que {email}. Si vous fermez cette page, nous répondrons à cette adresse."
   },
   "close": "Fermer la discussion",
   "closed": "Cette discussion a été fermée · {time}",

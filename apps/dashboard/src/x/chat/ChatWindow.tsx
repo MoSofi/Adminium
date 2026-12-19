@@ -98,6 +98,12 @@ export function ChatWindow(props: ChatWindowProps): ReactNode {
   const conversation = session.token !== null && session.state !== null;
   const hoursOpen = session.hours.open;
 
+  // The away form, open: who is signed in on the website, so the reply goes to them and no e-mail is asked for.
+  const awayOpen = open && !conversation && !hoursOpen && session.pending.length === 0 && config.mail && session.asked === null;
+  useEffect(() => {
+    if (awayOpen) void chat.peek();
+  }, [awayOpen]);
+
   // A clock for "still waiting", ticking only while a person is wanted.
   useEffect(() => {
     if (session.state !== 'waiting') return undefined;
@@ -487,6 +493,7 @@ export function ChatWindow(props: ChatWindowProps): ReactNode {
           name={session.name}
           email={session.email}
           saved={session.saved}
+          signedIn={session.signedIn}
           newTab={newTab}
           waitWords={waitWords}
           onSave={chat.saveDetails}
@@ -499,7 +506,7 @@ export function ChatWindow(props: ChatWindowProps): ReactNode {
   }
   const awayShown = !conversation && !hoursOpen && session.pending.length === 0;
   if (awayShown) {
-    log.push(<AwayCard key="away" mode={config.mail ? 'form' : 'info'} words={away} sentTo={session.asked} newTab={newTab} waitWords={waitWords} onSend={chat.question} onInHours={props.onInHours} />);
+    log.push(<AwayCard key="away" mode={config.mail ? 'form' : 'info'} words={away} sentTo={session.asked} signedIn={session.signedIn} newTab={newTab} waitWords={waitWords} onSend={chat.question} onInHours={props.onInHours} />);
   }
 
   // ── The box ───────────────────────────────────────────────────────────

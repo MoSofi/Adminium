@@ -4,6 +4,11 @@
  * websites that may show a form or the chat in a frame.
  *
  *  - The list, each with who listed it and when, and "Remove" (at once).
+ *  - Each website's signed-in visitors' key: a website whose own visitors
+ *    sign in may sign who they are for the chat with its own key; its public
+ *    half is pasted here ("Signed-in visitors"), shown afterwards by its
+ *    fingerprint alone, and replaced or removed. Removing the website takes
+ *    its key with it.
  *  - The add box: one website per line, each line checked as it is typed
  *    with the very check the server holds the save to
  *    (`@adminium/add-on-contracts/forms/websites`), its mark and message in a
@@ -18,7 +23,7 @@
  * data (the note at the card's foot says so).
  */
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { CircleCheck, CircleX, Copy, Check, Globe, ShieldCheck } from 'lucide-react';
+import { CircleCheck, CircleX, Copy, Check, Globe, KeyRound, ShieldCheck } from 'lucide-react';
 import { useId, useState, type ReactNode } from 'react';
 import { checkWebsiteLines, type WebsiteLine } from '@adminium/add-on-contracts/forms/websites';
 import { Alert, Button, Card, Skeleton, Textarea } from '@adminium/ui';
@@ -29,7 +34,7 @@ import { useAppToasts } from '../../pages/toasts.js';
 import { PublicReach } from './PublicReach.js';
 import { SnippetMaker } from './SnippetMaker.js';
 import { websiteLineWords } from './websiteWords.js';
-import { addWebsites, PRIVACY_WEBSITES_QUERY_KEY, reachQuery, removeWebsite, websitesQuery, type ListedWebsite, type WebsitesList } from './privacyApi.js';
+import { addWebsites, PRIVACY_WEBSITES_QUERY_KEY, reachQuery, removeWebsite, setWebsiteKey, websitesQuery, type ListedWebsite, type WebsitesList } from './privacyApi.js';
 
 function locale(): string {
   return getI18nInstance()?.language ?? 'en-US';
@@ -146,6 +151,7 @@ function WebsitesCard({ list, self }: { list: WebsitesList; self: string | null 
                     ? t('studio:privacy.websites.addedOn', 'Added {date}', { date: date.format(new Date(site.addedAt)) })
                     : t('studio:privacy.websites.addedBy', 'Added by {name} · {date}', { name: site.addedBy.name, date: date.format(new Date(site.addedAt)) })}
                 </div>
+                <WebsiteKey site={site} onChanged={put} />
               </div>
               <Button
                 variant="secondary"
@@ -223,6 +229,129 @@ function WebsitesCard({ list, self }: { list: WebsitesList; self: string | null 
         {t('studio:privacy.websites.note', 'A listed website can show your forms, chat and booking screens in a frame. It never gets access to your data.')}
       </p>
     </Card>
+  );
+}
+
+/**
+ * A website's signed-in visitors' key: its fingerprint and "Replace" /
+ * "Remove" once set, "Add a key" before. The key is pasted as the website
+ * shows it (a PEM block); only an Ed25519 public key is taken.
+ */
+function WebsiteKey({ site, onChanged }: { site: ListedWebsite; onChanged: (next: WebsitesList) => void }): ReactNode {
+  const ids = useId();
+  const toasts = useAppToasts();
+  const [editing, setEditing] = useState(false);
+  const [text, setText] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const key = site.identityKey ?? null;
+
+  async function save(value: string | null): Promise<void> {
+    setBusy(true);
+    try {
+      onChanged(await setWebsiteKey(site.origin, value));
+      setEditing(false);
+      setText('');
+      setError('');
+      toasts.push({ variant: 'success', title: value === null ? t('studio:privacy.websites.key.removed', 'Key removed') : t('studio:privacy.websites.key.saved', 'Key saved') });
+    } catch (failure) {
+      if (failure instanceof ApiError && failure.status === 422) setError(t('studio:privacy.websites.key.bad', 'That isn’t an Ed25519 public key. Paste the whole block that starts with -----BEGIN PUBLIC KEY-----.'));
+      else toasts.push({ variant: 'error', title: t('studio:privacy.websites.key.failed', 'The key was not saved. Try again.') });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const fieldId = `${ids}-key`;
+  const errorId = `${ids}-key-error`;
+  return (
+    <div className="mt-1.5 flex flex-col gap-1.5 text-[12px]" data-testid="privacy-website-key">
+      <div className="flex flex-wrap items-center gap-2 text-fg-muted">
+        <KeyRound aria-hidden className="size-[13px] shrink-0" />
+        {key === null ? (
+          <span>{t('studio:privacy.websites.key.none', 'Signed-in visitors: no key')}</span>
+        ) : (
+          <span>
+            {t('studio:privacy.websites.key.set', 'Signed-in visitors: key set')}{' '}
+            <span dir="ltr" className="break-all font-mono text-[11.5px]" data-testid="privacy-website-key-fingerprint">
+              {key.fingerprint}
+            </span>
+          </span>
+        )}
+        {editing ? null : (
+          <Button variant="ghost" size="sm" className="max-sm:min-h-11" onClick={() => setEditing(true)} disabled={busy}>
+            {key === null ? t('studio:privacy.websites.key.add', 'Add a key') : t('studio:privacy.websites.key.replace', 'Replace')}
+          </Button>
+        )}
+        {key === null || editing ? null : (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="text-danger max-sm:min-h-11"
+            aria-label={t('studio:privacy.websites.key.removeLabel', 'Remove the key of {url}', { url: site.origin })}
+            loading={busy}
+            onClick={() => void save(null)}
+          >
+            {t('studio:privacy.websites.key.remove', 'Remove key')}
+          </Button>
+        )}
+      </div>
+      {editing ? (
+        <form
+          className="flex flex-col gap-1.5"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (text.trim() !== '') void save(text);
+          }}
+        >
+          <label htmlFor={fieldId} className="font-bold">
+            {t('studio:privacy.websites.key.label', 'The website’s public key')}
+          </label>
+          <Textarea
+            id={fieldId}
+            dir="ltr"
+            rows={4}
+            mono
+            spellCheck={false}
+            autoCapitalize="off"
+            autoCorrect="off"
+            value={text}
+            error={error !== ''}
+            aria-describedby={error === '' ? undefined : errorId}
+            onChange={(event) => {
+              setText(event.target.value);
+              setError('');
+            }}
+            className="bg-surface-2 text-start text-[12px]"
+          />
+          <p className="text-[11.5px] text-fg-subtle">
+            {t('studio:privacy.websites.key.help', 'Anyone with this website’s private key can tell the chat who a visitor is. Paste only the public key the website gives you.')}
+          </p>
+          {error === '' ? null : (
+            <p id={errorId} role="alert" className="text-danger">
+              {error}
+            </p>
+          )}
+          <div className="flex gap-2">
+            <Button type="submit" size="sm" disabled={text.trim() === ''} loading={busy}>
+              {t('studio:privacy.websites.key.save', 'Save key')}
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                setEditing(false);
+                setText('');
+                setError('');
+              }}
+            >
+              {t('studio:privacy.websites.key.cancel', 'Cancel')}
+            </Button>
+          </div>
+        </form>
+      ) : null}
+    </div>
   );
 }
 

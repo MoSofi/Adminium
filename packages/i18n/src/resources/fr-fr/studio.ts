@@ -5997,6 +5997,22 @@ export default {
         "copyLabel": "Copier le code",
         "strict": "Si votre site définit une politique de sécurité du contenu, autorisez {origin} dans script-src et frame-src.",
         "show": "Afficher le véritable écran"
+      },
+      "key": {
+        "none": "Visiteurs connectés : aucune clé",
+        "set": "Visiteurs connectés : clé enregistrée",
+        "add": "Ajouter une clé",
+        "replace": "Remplacer",
+        "remove": "Retirer la clé",
+        "removeLabel": "Retirer la clé de {url}",
+        "label": "La clé publique du site",
+        "help": "Quiconque détient la clé privée de ce site peut dire au chat qui est un visiteur. Collez uniquement la clé publique que le site vous donne.",
+        "save": "Enregistrer la clé",
+        "cancel": "Annuler",
+        "saved": "Clé enregistrée",
+        "removed": "Clé retirée",
+        "failed": "La clé n’a pas été enregistrée. Réessayez.",
+        "bad": "Ce n’est pas une clé publique Ed25519. Collez tout le bloc qui commence par -----BEGIN PUBLIC KEY-----."
       }
     },
     "reach": {

@@ -21,6 +21,18 @@
  *    `adminium:open` / `adminium:close` when the website opens or closes the
  *    chat itself (`adminium.chat.open()`).
  *
+ * SIGNED-IN VISITORS. The window asks the loader who is signed in on the
+ * website (`adminium:who`, nothing in it, a number to match the answer) only
+ * when it needs to: before a chat starts, before a question left outside
+ * hours, on every restore of a kept conversation, and every ten minutes while
+ * one is open. The loader answers `adminium:identity` with the website's
+ * short-lived token, or none, and whether the website hands identities over
+ * at all (`provider`). It is taken only from the linked website, never before
+ * the hello, and never kept: the window sends it once to its own host. With
+ * no answer in a few seconds (an older loader, a website that hands nothing
+ * over), nobody is signed in. `adminium:forget` (the website's sign-out)
+ * drops the kept conversation.
+ *
  * Nothing is sent before the hello: until then the loader keeps the frame at
  * no size at all, so a chat that is not available never shows.
  */
@@ -31,6 +43,24 @@ export const OPEN = 'adminium:open';
 export const CLOSE = 'adminium:close';
 export const UNREAD = 'adminium:unread';
 export const VIEWPORT = 'adminium:viewport';
+export const WHO = 'adminium:who';
+export const IDENTITY = 'adminium:identity';
+export const FORGET = 'adminium:forget';
+
+/** How long the window waits for the loader's answer to `who`. */
+export const WHO_WAIT_MS = 4_000;
+/** How long the window waits for the hello before it asks nothing of the website. */
+export const HELLO_WAIT_MS = 5_000;
+
+/** What the website said of who is signed in: a token to send once, or none; and whether it hands identities over at all. */
+export interface WhoAnswer {
+  token: string | null;
+  provider: boolean;
+  /** The loader did not ask now (one call at a time, six a minute): the window keeps what it has. */
+  busy?: boolean;
+}
+
+const NOBODY: WhoAnswer = { token: null, provider: false };
 
 /** The host page, as the loader describes it. */
 export interface HostView {
@@ -51,6 +81,8 @@ export interface ChatLink {
   opened(sheet: boolean): void;
   closed(): void;
   unread(count: number): void;
+  /** Who is signed in on the website, as its loader says (see the header); nobody before the hello or without an answer. */
+  who(): Promise<WhoAnswer>;
   stop(): void;
 }
 
@@ -60,6 +92,8 @@ export interface ChatLinkEvents {
   /** The website asked the chat to open or close. */
   open(): void;
   close(): void;
+  /** The website's person signed out: the kept conversation goes. */
+  forget?(): void;
 }
 
 const isNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value > 0 && value < 100_000;
@@ -80,10 +114,18 @@ function pageOf(raw: unknown): string | null {
   }
 }
 
-export function linkChatToLoader(win: Window, allowed: readonly string[], on: ChatLinkEvents): ChatLink {
+/** A token as the loader hands it: a short string of the JWS's characters, or none. */
+const tokenOf = (raw: unknown): string | null => (typeof raw === 'string' && raw.length > 0 && raw.length <= 2048 && /^[A-Za-z0-9_.-]+$/.test(raw) ? raw : null);
+
+export function linkChatToLoader(win: Window, allowed: readonly string[], on: ChatLinkEvents, opts: { setTimeout?: typeof setTimeout } = {}): ChatLink {
   let origin: string | null = null;
   let page: string | null = null;
   let last = '';
+  const later = opts.setTimeout ?? setTimeout;
+  /** Who waits for the hello, and who waits for an answer to `who`, by its number. */
+  const hello: (() => void)[] = [];
+  const asked = new Map<number, (answer: WhoAnswer) => void>();
+  let asks = 0;
   const listen = (event: MessageEvent): void => {
     if (event.source !== win.parent || win.parent === win) return;
     const data = event.data as Record<string, unknown> | null;
@@ -94,6 +136,7 @@ export function linkChatToLoader(win: Window, allowed: readonly string[], on: Ch
       page = pageOf(data['page']);
       const view = viewOf(data);
       if (view !== null) on.view(view);
+      for (const wake of hello.splice(0)) wake();
       return;
     }
     // Once linked, only the linked website is listened to.
@@ -103,7 +146,25 @@ export function linkChatToLoader(win: Window, allowed: readonly string[], on: Ch
       if (view !== null) on.view(view);
     } else if (data['type'] === OPEN) on.open();
     else if (data['type'] === CLOSE) on.close();
+    else if (data['type'] === FORGET) on.forget?.();
+    else if (data['type'] === IDENTITY && typeof data['n'] === 'number') {
+      const answer = asked.get(data['n']);
+      if (answer === undefined) return;
+      asked.delete(data['n']);
+      answer({ token: tokenOf(data['token']), provider: data['provider'] === true, ...(data['busy'] === true ? { busy: true } : {}) });
+    }
   };
+  /** The hello, or nothing after a while. */
+  const linked = (): Promise<boolean> =>
+    origin !== null
+      ? Promise.resolve(true)
+      : new Promise((resolve) => {
+          const timer = later(() => resolve(origin !== null), HELLO_WAIT_MS);
+          hello.push(() => {
+            clearTimeout(timer);
+            resolve(true);
+          });
+        });
   win.addEventListener('message', listen);
   // Nothing in it: any page may learn that a frame is ready.
   if (win.parent !== win) win.parent.postMessage({ type: READY }, '*');
@@ -122,6 +183,22 @@ export function linkChatToLoader(win: Window, allowed: readonly string[], on: Ch
     opened: (sheet) => send({ type: OPEN, sheet }),
     closed: () => send({ type: CLOSE }),
     unread: (count) => send({ type: UNREAD, n: count }),
+    async who() {
+      if (win.parent === win || !(await linked()) || origin === null) return NOBODY;
+      asks += 1;
+      const n = asks;
+      return new Promise<WhoAnswer>((resolve) => {
+        const timer = later(() => {
+          asked.delete(n);
+          resolve(NOBODY);
+        }, WHO_WAIT_MS);
+        asked.set(n, (answer) => {
+          clearTimeout(timer);
+          resolve(answer);
+        });
+        send({ type: WHO, n });
+      });
+    },
     stop: () => win.removeEventListener('message', listen),
   };
 }

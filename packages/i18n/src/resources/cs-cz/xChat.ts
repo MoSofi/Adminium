@@ -35,7 +35,8 @@ export default {
     "needQuestion": "Nejdřív napište svůj dotaz.",
     "question": "Váš dotaz",
     "save": "Uložit",
-    "send": "Odeslat"
+    "send": "Odeslat",
+    "signedIn": "Přihlášen jako {email}. Pokud stránku zavřete, odpovíme na tuto adresu."
   },
   "close": "Zavřít chat",
   "closed": "Tento chat byl uzavřen · {time}",

@@ -12,6 +12,7 @@
  *   GET  messages?after=…                    what came after a key; the token in `x-adminium-chat`
  *   POST details                             the visitor's name, e-mail or language
  *   POST question                            a question left outside hours, with a solved check
+ *   POST identify                            a signed-in visitor's identity for the conversation going
  *
  * THE REPLIES, as the window reads them: a refused token is 410 `lost`, a
  * write on a closed chat 409 (`write-closed` here: a closed chat's poll is
@@ -95,11 +96,31 @@ export interface ChatChallenge {
   difficulty: number;
 }
 
+/** A signed-in visitor, as the door took them: the address their website proved, which the window may not change. */
+export interface ChatSignedIn {
+  email: string;
+}
+
 export interface ChatStarted extends ChatHours {
   token: string;
   conversation: { state: ChatState; language: string };
   messages: ChatMessage[];
   cursor: string;
+  signedIn?: ChatSignedIn;
+}
+
+/** What `identify` came to: proved (`verified`), another person or nobody (`mismatch`: start afresh), or a stranger's still (`saved`). */
+export interface ChatIdentified {
+  state: 'verified' | 'mismatch' | 'saved';
+  conversation: { state: ChatState; language: string };
+  signedIn?: ChatSignedIn;
+  token?: string;
+}
+
+/** A signed-in visitor's identity as a start, a question or an identify carries it: the website's token, and that website. */
+export interface ChatIdentityGiven {
+  identity: string;
+  site: string;
 }
 
 export interface ChatPolled extends ChatHours {
@@ -190,11 +211,12 @@ export function isRefusal(value: unknown): value is ChatRefusal {
 export interface ChatDoorClient {
   config(opts: { lang: string | null; frame: boolean; preview: boolean }): Promise<ChatConfig | null>;
   challenge(): Promise<ChatChallenge>;
-  start(proof: string, sent: { body: string; language: string; cameFrom: string | null }): Promise<ChatStarted | ChatRefusal>;
+  start(proof: string, sent: { body: string; language: string; cameFrom: string | null } & Partial<ChatIdentityGiven>): Promise<ChatStarted | ChatRefusal>;
   post(token: string, sent: { body: string } | { talk: true }): Promise<{ state: 'sent'; message?: ChatMessage; conversation: { state: ChatState }; token: string } | ChatRefusal>;
   poll(token: string, after: string): Promise<ChatPolled | ChatRefusal>;
   details(token: string, sent: { name?: string; email?: string; language?: string }): Promise<{ state: 'saved'; conversation: { state: ChatState; language: string }; token: string } | ChatRefusal>;
-  question(proof: string, sent: { question: string; name: string; email: string; language: string; cameFrom: string | null }): Promise<{ state: 'sent'; token: string } | ChatRefusal>;
+  question(proof: string, sent: { question: string; name: string; email: string; language: string; cameFrom: string | null } & Partial<ChatIdentityGiven>): Promise<{ state: 'sent'; token: string; signedIn?: ChatSignedIn } | ChatRefusal>;
+  identify(token: string, sent: { identity: string | null; site: string | null }): Promise<ChatIdentified | ChatRefusal>;
 }
 
 /** The door of one chat, as the window calls it. */
@@ -225,5 +247,6 @@ export function chatDoor(addOn: string): ChatDoorClient {
     poll: async (token, after) => json<ChatPolled>(await call(`${at}/messages?after=${encodeURIComponent(after)}`, { method: 'GET', headers: { 'x-adminium-chat': token } })),
     details: async (token, sent) => json(await post('details', { token, ...sent })),
     question: async (proof, sent) => json(await post('question', sent, { 'x-adminium-proof': proof })),
+    identify: async (token, sent) => json<ChatIdentified>(await post('identify', { token, ...sent })),
   };
 }

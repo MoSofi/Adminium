@@ -35,7 +35,8 @@ export default {
     "needQuestion": "请先写下您的问题。",
     "question": "您的问题",
     "save": "保存",
-    "send": "发送"
+    "send": "发送",
+    "signedIn": "已以 {email} 登录。如果你关闭此页面，我们会回复到这个地址。"
   },
   "close": "关闭对话",
   "closed": "此对话已关闭 · {time}",

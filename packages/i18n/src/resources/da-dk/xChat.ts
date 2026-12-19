@@ -35,7 +35,8 @@ export default {
     "needQuestion": "Skriv dit spørgsmål først.",
     "question": "Dit spørgsmål",
     "save": "Gem",
-    "send": "Send"
+    "send": "Send",
+    "signedIn": "Logget ind som {email}. Vi svarer dertil, hvis du lukker siden."
   },
   "close": "Luk chat",
   "closed": "Denne chat blev lukket · {time}",

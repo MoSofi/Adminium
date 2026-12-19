@@ -25,13 +25,25 @@
  * kept token that the door no longer knows (lapsed after a day, erased)
  * starts afresh with "We couldn't find your earlier chat".
  *
+ * SIGNED IN. On a website that hands identities over (`link.ts` `who`), the
+ * first message and a question left outside hours carry the website's token,
+ * and the door marks the conversation as that person's, with the address it
+ * proved (which the window then shows, and never asks for). Being signed in
+ * is proved again on every restore of a kept conversation and every ten
+ * minutes while one goes on: another person, or nobody, signed in now
+ * (`mismatch`) drops the kept conversation and the window starts afresh, as
+ * the website's sign-out (`forget`) does. A token is never kept: it is sent
+ * once, and one fetched to show "Signed in as" is used within minutes or not
+ * at all.
+ *
  * A PREVIEW ("Try the chat" in the add-on's settings) writes nothing and
  * calls nothing: a message shows in the log and goes nowhere.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { ChatOffline, isRefusal, type ChatCap, type ChatDoorClient, type ChatHours, type ChatMessage, type ChatRefusal, type ChatState, type NextOpen } from './api.js';
+import { ChatOffline, isRefusal, type ChatCap, type ChatDoorClient, type ChatHours, type ChatIdentityGiven, type ChatMessage, type ChatRefusal, type ChatState, type NextOpen } from './api.js';
 import { readKept, writeKept } from './keep.js';
+import type { WhoAnswer } from './link.js';
 
 export type PendingStatus = 'checking' | 'fail' | 'sending' | 'notSent' | 'queued';
 
@@ -77,6 +89,8 @@ export interface Session {
   open: boolean;
   unread: number;
   language: string;
+  /** The address a website proved for this conversation (or, before one starts, the person signed in there now); null: a stranger. */
+  signedIn: string | null;
 }
 
 /** What asking a question outside hours came to. */
@@ -95,7 +109,28 @@ export interface SessionDeps {
   page: () => string | null;
   /** A message the door would not take now, given back to the box. */
   giveBack: (text: string) => void;
+  /** Who is signed in on the website (`link.ts`); absent (a page of its own, a preview): nobody, ever. */
+  who?: (() => Promise<WhoAnswer>) | undefined;
+  /** The website the window is linked to, which a token must come from. */
+  site?: (() => string | null) | undefined;
   now?: () => number;
+}
+
+/** How often a conversation going is proved signed in again. */
+export const REIDENTIFY_EVERY_MS = 10 * 60_000;
+/** A token fetched to show who is signed in is sent within this, or fetched again. */
+const HELD_TOKEN_MS = 5 * 60_000;
+
+/** The address a token names, read for showing alone (the door checks the token; the window never trusts it). */
+export function tokenEmail(token: string): string | null {
+  try {
+    const payload = token.split('.')[1] ?? '';
+    const json = JSON.parse(atob(payload.replace(/-/g, '+').replace(/_/g, '/'))) as unknown;
+    const email = typeof json === 'object' && json !== null ? (json as Record<string, unknown>)['email'] : null;
+    return typeof email === 'string' && email.length <= 254 ? email : null;
+  } catch {
+    return null;
+  }
 }
 
 const compareIds = (a: string, b: string): number => {
@@ -162,6 +197,8 @@ export function useChatSession(deps: SessionDeps) {
     open: preview || kept.current?.open === true,
     unread: 0,
     language: deps.language,
+    // Until the restore proves it again: a kept conversation that was signed in shows so, and is dropped if it is not.
+    signedIn: kept.current?.signedIn === true && (kept.current.email ?? '') !== '' ? kept.current.email! : null,
   });
   const ref = useRef<Session | null>(null);
   if (ref.current === null) ref.current = first();
@@ -175,6 +212,10 @@ export function useChatSession(deps: SessionDeps) {
   // Bumped after every poll, so the next one is set even when nothing changed.
   const [beat, setBeat] = useState(0);
   const pollRef = useRef<() => Promise<void>>(async () => undefined);
+  /** A token fetched to show who is signed in, kept in memory a few minutes for the question it was fetched for. */
+  const held = useRef<{ token: string; at: number } | null>(null);
+  /** Whether the website said it hands identities over. */
+  const provider = useRef(false);
 
   const update = useCallback((change: (prev: Session) => Session) => {
     const next = change(ref.current!);
@@ -186,12 +227,77 @@ export function useChatSession(deps: SessionDeps) {
   useEffect(() => {
     if (preview) return;
     const { token, cursor, name, email, saved, open, language } = session;
-    writeKept(addOn, { ...(token === null ? {} : { token }), cursor, name, email, saved, open, language });
-  }, [session.token, session.cursor, session.name, session.email, session.saved, session.open, session.language]);
+    writeKept(addOn, { ...(token === null ? {} : { token }), cursor, name, email, saved, open, language, signedIn: token !== null && session.signedIn !== null });
+  }, [session.token, session.cursor, session.name, session.email, session.saved, session.open, session.language, session.signedIn]);
+
+  /** Who is signed in on the website now: its answer, and the identity to send with it; nobody without a website to ask. */
+  const ask = useCallback(async (): Promise<{ answer: WhoAnswer; given: Partial<ChatIdentityGiven> }> => {
+    const keptToken = held.current;
+    held.current = null;
+    if (keptToken !== null && now() - keptToken.at < HELD_TOKEN_MS && (deps.site?.() ?? null) !== null) {
+      return { answer: { token: keptToken.token, provider: true }, given: { identity: keptToken.token, site: deps.site!()! } };
+    }
+    if (deps.who === undefined || preview) return { answer: { token: null, provider: false }, given: {} };
+    const answer = await deps.who().catch((): WhoAnswer => ({ token: null, provider: false }));
+    if (!answer.busy) provider.current = answer.provider;
+    // The website linked by now (a token comes only after the hello): the one the token must come from.
+    const site = deps.site?.() ?? null;
+    return { answer, given: answer.token !== null && site !== null ? { identity: answer.token, site } : {} };
+  }, [preview]);
+
+  /** The kept conversation dropped, quietly: another person, or nobody, is signed in now. */
+  const drop = useCallback(() => {
+    held.current = null;
+    update((prev) => ({ ...prev, token: null, cursor: '0', state: null, messages: [], pending: [], resumedAt: null, lost: false, hoursEnded: null, rate: null, saved: false, unread: 0, name: '', email: '', asked: null, signedIn: null }));
+  }, [update]);
+
+  /**
+   * The conversation proved signed in again (a restore, the ten minutes):
+   * 'kept' goes on, 'dropped' started afresh, 'lost' the door no longer
+   * knows it. A website that hands nothing over, for a conversation never
+   * signed in, is not asked twice.
+   */
+  const reidentify = useCallback(async (): Promise<'kept' | 'dropped' | 'lost'> => {
+    const token = ref.current!.token;
+    if (token === null || preview || deps.who === undefined) return 'kept';
+    const { answer, given } = await ask();
+    if (answer.busy === true) return 'kept';
+    if (!answer.provider && answer.token === null && ref.current!.signedIn === null) return 'kept';
+    try {
+      const reply = await door.identify(token, { identity: given.identity ?? null, site: given.site ?? deps.site?.() ?? null });
+      if (isRefusal(reply)) {
+        if (reply.state === 'lost') {
+          lose();
+          return 'lost';
+        }
+        return 'kept';
+      }
+      if (reply.state === 'mismatch') {
+        drop();
+        return 'dropped';
+      }
+      const email = reply.signedIn?.email ?? null;
+      update((prev) => ({ ...prev, token: reply.token ?? prev.token, ...(email === null ? {} : { signedIn: email, email }) }));
+      return 'kept';
+    } catch {
+      // Not reached: the next proof, or the next poll, tries again.
+      return 'kept';
+    }
+  }, [door, preview, ask, drop, update]);
+
+  /** Before a question outside hours: who is signed in, to show it, and the token held for the question. */
+  const peek = useCallback(async (): Promise<void> => {
+    if (preview || deps.who === undefined || ref.current!.token !== null) return;
+    const { answer } = await ask();
+    if (answer.token === null) return;
+    held.current = { token: answer.token, at: now() };
+    const email = tokenEmail(answer.token);
+    if (email !== null) update((prev) => (prev.token === null ? { ...prev, signedIn: email } : prev));
+  }, [preview, ask, update]);
 
   /** A kept conversation the door does not know any more: start afresh, saying so. */
   const lose = useCallback(() => {
-    update((prev) => ({ ...prev, token: null, cursor: '0', state: null, messages: [], pending: [], resumedAt: null, lost: true, hoursEnded: null, rate: null, saved: false }));
+    update((prev) => ({ ...prev, token: null, cursor: '0', state: null, messages: [], pending: [], resumedAt: null, lost: true, hoursEnded: null, rate: null, saved: false, signedIn: null }));
   }, [update]);
 
   /** A poll's or a reply's news, taken in. */
@@ -247,14 +353,17 @@ export function useChatSession(deps: SessionDeps) {
         // The check's solver is fetched with the first message: no page needs it before.
         const { solve } = await import('../../pay/proof.js');
         let reply: Awaited<ReturnType<ChatDoorClient['start']>> = { state: 'proof' };
+        // Signed in on the website: the conversation is theirs from its first line.
+        const { given } = await ask();
         // One silent second try: a check can expire while a slow phone solves it.
         for (let round = 0; round < 2 && isRefusal(reply) && reply.state === 'proof'; round += 1) {
           const challenge = await door.challenge();
-          reply = await door.start(`${challenge.id}.${solve(challenge.salt, challenge.difficulty)}`, { body, language: ref.current!.language, cameFrom: deps.page() });
+          reply = await door.start(`${challenge.id}.${solve(challenge.salt, challenge.difficulty)}`, { body, language: ref.current!.language, cameFrom: deps.page(), ...given });
         }
         if (!isRefusal(reply)) {
           failures.current = 0;
-          update((prev) => ({ ...prev, pending: prev.pending.filter((one) => one.key !== key), lost: false, offline: false, rate: null }));
+          const email = reply.signedIn?.email ?? null;
+          update((prev) => ({ ...prev, pending: prev.pending.filter((one) => one.key !== key), lost: false, offline: false, rate: null, signedIn: email, ...(email === null ? {} : { email }) }));
           takeIn({ messages: reply.messages, state: reply.conversation.state, cursor: reply.cursor, token: reply.token, hours: hoursOf(reply) });
           return;
         }
@@ -268,7 +377,7 @@ export function useChatSession(deps: SessionDeps) {
         } else setPending(key, 'notSent');
       }
     },
-    [door, setPending, takeIn, tooMany, offline, update],
+    [door, setPending, takeIn, tooMany, offline, update, ask],
   );
 
   /** A later message, with the token. */
@@ -372,7 +481,9 @@ export function useChatSession(deps: SessionDeps) {
       polling.current = true;
       void (async () => {
         try {
-          const reply = await door.poll(token, '0');
+          // Signed in is proved again first: another person, or nobody, signed in now starts afresh, unread.
+          if ((await reidentify()) !== 'kept') return;
+          const reply = await door.poll(ref.current!.token ?? token, '0');
           if (isRefusal(reply)) {
             lose();
             return;
@@ -391,6 +502,16 @@ export function useChatSession(deps: SessionDeps) {
       alive.current = false;
     };
   }, []);
+
+  // A conversation going is proved signed in again every ten minutes, while the website hands identities over or it was signed in.
+  const going = session.token !== null && session.state !== 'closed' && !preview && deps.who !== undefined;
+  useEffect(() => {
+    if (!going) return undefined;
+    const every = setInterval(() => {
+      if (provider.current || ref.current!.signedIn !== null) void reidentify();
+    }, REIDENTIFY_EVERY_MS);
+    return () => clearInterval(every);
+  }, [going, reidentify]);
 
   // A cap's wait, ended: the box opens again by itself.
   useEffect(() => {
@@ -447,9 +568,11 @@ export function useChatSession(deps: SessionDeps) {
       const token = ref.current!.token;
       if (token === null || preview) return 'failed';
       try {
-        const reply = await door.details(token, { name, email });
+        // A signed-in visitor's address is their website's: only the name is theirs to change.
+        const signedIn = ref.current!.signedIn;
+        const reply = await door.details(token, signedIn === null ? { name, email } : { name });
         if (!isRefusal(reply)) {
-          update((prev) => ({ ...prev, name, email, saved: true, token: reply.token }));
+          update((prev) => ({ ...prev, name, email: signedIn ?? email, saved: true, token: reply.token }));
           return 'saved';
         }
         if (reply.state === 'refused') return { field: reply.errors['email'] !== undefined ? 'email' : 'name' };
@@ -476,12 +599,15 @@ export function useChatSession(deps: SessionDeps) {
       try {
         const { solve } = await import('../../pay/proof.js');
         let reply: Awaited<ReturnType<ChatDoorClient['question']>> = { state: 'proof' };
+        // Signed in on the website: the reply goes to the address it proved, and none need be typed.
+        const { given } = await ask();
         for (let round = 0; round < 2 && isRefusal(reply) && reply.state === 'proof'; round += 1) {
           const challenge = await door.challenge();
-          reply = await door.question(`${challenge.id}.${solve(challenge.salt, challenge.difficulty)}`, { ...sent, language: ref.current!.language, cameFrom: deps.page() });
+          reply = await door.question(`${challenge.id}.${solve(challenge.salt, challenge.difficulty)}`, { ...sent, language: ref.current!.language, cameFrom: deps.page(), ...given });
         }
         if (!isRefusal(reply)) {
-          update((prev) => ({ ...prev, email: sent.email, name: sent.name, asked: sent.email }));
+          const to = reply.signedIn?.email ?? sent.email;
+          update((prev) => ({ ...prev, email: to, name: sent.name, asked: to, signedIn: reply.signedIn?.email ?? null }));
           return 'sent';
         }
         if (reply.state === 'refused') {
@@ -495,11 +621,11 @@ export function useChatSession(deps: SessionDeps) {
         return error instanceof ChatOffline ? 'offline' : 'proof';
       }
     },
-    [door, preview, update],
+    [door, preview, update, ask],
   );
 
   const newChat = useCallback(() => {
-    update((prev) => ({ ...prev, token: null, cursor: '0', state: null, messages: [], pending: [], resumedAt: null, lost: false, hoursEnded: null, rate: null, saved: false, unread: 0 }));
+    update((prev) => ({ ...prev, token: null, cursor: '0', state: null, messages: [], pending: [], resumedAt: null, lost: false, hoursEnded: null, rate: null, saved: false, unread: 0, signedIn: null }));
   }, [update]);
 
   const setOpen = useCallback((open: boolean) => update((prev) => ({ ...prev, open, unread: open ? 0 : prev.unread })), [update]);
@@ -516,5 +642,5 @@ export function useChatSession(deps: SessionDeps) {
 
   const setHours = useCallback((hours: ChatHours) => update((prev) => ({ ...prev, hours })), [update]);
 
-  return { session, send, retry, talk, saveDetails, changeDetails, question, newChat, setOpen, setLanguage, setHours, pollNow };
+  return { session, send, retry, talk, saveDetails, changeDetails, question, newChat, setOpen, setLanguage, setHours, pollNow, forget: drop, peek };
 }

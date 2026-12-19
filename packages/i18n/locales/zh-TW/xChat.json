@@ -25,7 +25,8 @@
     "needQuestion": "請先寫下您的問題。",
     "question": "您的問題",
     "save": "儲存",
-    "send": "傳送"
+    "send": "傳送",
+    "signedIn": "已以 {email} 登入。如果你關閉此頁面，我們會回覆到這個地址。"
   },
   "close": "關閉對話",
   "closed": "此對話已關閉 · {time}",

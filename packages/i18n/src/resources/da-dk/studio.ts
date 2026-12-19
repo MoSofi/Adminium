@@ -5997,6 +5997,22 @@ export default {
         "copyLabel": "Kopiér kodestykket",
         "strict": "Hvis dit website har en content security policy, så tillad {origin} i dens script-src og frame-src.",
         "show": "Vis den rigtige skærm"
+      },
+      "key": {
+        "none": "Indloggede besøgende: ingen nøgle",
+        "set": "Indloggede besøgende: nøgle sat",
+        "add": "Tilføj en nøgle",
+        "replace": "Erstat",
+        "remove": "Fjern nøgle",
+        "removeLabel": "Fjern nøglen for {url}",
+        "label": "Websitets offentlige nøgle",
+        "help": "Alle med dette websites private nøgle kan fortælle chatten, hvem en besøgende er. Indsæt kun den offentlige nøgle, websitet giver dig.",
+        "save": "Gem nøgle",
+        "cancel": "Annuller",
+        "saved": "Nøgle gemt",
+        "removed": "Nøgle fjernet",
+        "failed": "Nøglen blev ikke gemt. Prøv igen.",
+        "bad": "Det er ikke en offentlig Ed25519-nøgle. Indsæt hele blokken, der starter med -----BEGIN PUBLIC KEY-----."
       }
     },
     "reach": {

@@ -121,6 +121,17 @@ function ChatLive(props: { route: ChatRoute; door: ChatDoorClient; config: ChatC
     preview: route.preview === true,
     page: () => link.current?.page() ?? null,
     giveBack: (text) => setDraft((held) => (held.trim() === '' ? text : held)),
+    // Who is signed in on the website: asked of its loader alone, in a website's frame.
+    // (Read after a turn: the link is made by an effect of this same render, after the session's own.)
+    ...(frame
+      ? {
+          who: async () => {
+            await Promise.resolve();
+            return (await link.current?.who()) ?? { token: null, provider: false };
+          },
+          site: () => link.current?.parentOrigin() ?? null,
+        }
+      : {}),
   });
   const { session } = chat;
   const sheet = session.open && view.width < SHEET_BELOW;
@@ -132,6 +143,8 @@ function ChatLive(props: { route: ChatRoute; door: ChatDoorClient; config: ChatC
       view: setView,
       open: () => chat.setOpen(true),
       close: () => chat.setOpen(false),
+      // The website's person signed out: the conversation kept for them goes.
+      forget: () => chat.forget(),
     });
     return () => link.current?.stop();
   }, []);

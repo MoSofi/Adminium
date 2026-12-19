@@ -197,6 +197,12 @@ function stub(): Call[] {
         websites = [...websites, ...lines.map((line) => ({ origin: new URL(line).origin, addedBy: TESSA, addedAt: JULY_2 }))];
         return ok({ data: { websites, max: 50 } });
       }
+      if (url === '/api/v1/privacy/websites/identity-key') {
+        const sent = body as { origin: string; key: string | null };
+        if (sent.key !== null && !sent.key.includes('BEGIN PUBLIC KEY')) return ok({ error: { code: 'VALIDATION_FAILED', message: 'That is not an Ed25519 public key.', details: { key: 'not-ed25519' } } }, 422);
+        websites = websites.map((site) => (site.origin !== sent.origin ? site : { ...site, identityKey: sent.key === null ? null : { fingerprint: 'SHA256:abc123', addedBy: TESSA, addedAt: JULY_2 } }));
+        return ok({ data: { websites, max: 50 } });
+      }
       if (url === '/api/v1/privacy/websites/remove') {
         websites = websites.filter((site) => site.origin !== (body as { origin: string }).origin);
         return ok({ data: { websites, max: 50 } });
@@ -735,10 +741,30 @@ describe('your websites', () => {
     await renderAt('/studio/privacy?tab=websites');
     const list = await screen.findByTestId('privacy-websites-list');
     expect(within(list).getAllByRole('listitem').map((item) => item.textContent)).toEqual([
-      'https://www.meridian.exampleAdded by Tessa Marlow · Jul 2Remove',
-      'https://shop.meridian.exampleAdded Jul 2Remove',
+      'https://www.meridian.exampleAdded by Tessa Marlow · Jul 2Signed-in visitors: no keyAdd a keyRemove',
+      'https://shop.meridian.exampleAdded Jul 2Signed-in visitors: no keyAdd a keyRemove',
     ]);
     expect(within(list).getByRole('button', { name: 'Remove https://www.meridian.example' })).toBeDefined();
+  });
+
+  it('sets a website’s signed-in visitors’ key from its PEM, shows it by its fingerprint alone, says when it is no key, and removes it', async () => {
+    asSuperAdmin();
+    websites = [{ origin: 'https://www.meridian.example', addedBy: TESSA, addedAt: JULY_2 }];
+    const { calls } = await renderAt('/studio/privacy?tab=websites');
+    const list = await screen.findByTestId('privacy-websites-list');
+    await userEvent.click(within(list).getByRole('button', { name: 'Add a key' }));
+    const field = within(list).getByLabelText('The website’s public key');
+    await userEvent.type(field, 'not a key');
+    await userEvent.click(within(list).getByRole('button', { name: 'Save key' }));
+    expect((await within(list).findByRole('alert')).textContent).toContain('That isn’t an Ed25519 public key.');
+    await userEvent.clear(field);
+    await userEvent.type(field, '-----BEGIN PUBLIC KEY-----MCowBQYDK2VwAyEA-----END PUBLIC KEY-----');
+    await userEvent.click(within(list).getByRole('button', { name: 'Save key' }));
+    expect((await within(list).findByTestId('privacy-website-key-fingerprint')).textContent).toBe('SHA256:abc123');
+    expect(list.textContent).not.toContain('MCowBQYDK2VwAyEA');
+    await userEvent.click(within(list).getByRole('button', { name: 'Remove the key of https://www.meridian.example' }));
+    expect(await within(list).findByText('Signed-in visitors: no key')).toBeDefined();
+    expect(calls.filter((call) => call.url === '/api/v1/privacy/websites/identity-key').map((call) => (call.body as { key: string | null }).key === null)).toEqual([false, false, true]);
   });
 
   it('checks every line as typed: the comp’s sample shows its four refusals and "Add" stays off', async () => {

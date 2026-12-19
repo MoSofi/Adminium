@@ -81,4 +81,55 @@ describe('the chat frame’s link to the loader', () => {
     hear({ type: 'adminium:hello', w: 390, h: 780, side: 'right', page: 'javascript:alert(1)' }, SITE);
     expect(link.page()).toBeNull();
   });
+
+  it('asks who is signed in only once linked, to the linked website, and takes the answer only from it, by its number', async () => {
+    vi.useFakeTimers();
+    try {
+      const { win, parent, hear } = frameWindow();
+      const link = linkChatToLoader(win, [SITE], { view: vi.fn(), open: vi.fn(), close: vi.fn() });
+      // Before the hello: nothing is asked, and after a while nobody is signed in.
+      const early = link.who();
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(await early).toEqual({ token: null, provider: false });
+      expect(parent.sent.filter((one) => (one.message as { type: string }).type === 'adminium:who')).toEqual([]);
+      hear({ type: 'adminium:hello', w: 1280, h: 800, side: 'right' }, SITE);
+      const asked = link.who();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(parent.sent.at(-1)).toEqual({ message: { type: 'adminium:who', n: 1 }, origin: SITE });
+      // Another origin, another window, another number: not the answer.
+      hear({ type: 'adminium:identity', n: 1, token: 'evil.token.here', provider: true }, 'https://evil.example');
+      hear({ type: 'adminium:identity', n: 1, token: 'evil.token.here', provider: true }, SITE, {});
+      hear({ type: 'adminium:identity', n: 2, token: 'wrong.number.here', provider: true }, SITE);
+      hear({ type: 'adminium:identity', n: 1, token: 'aaa.bbb.ccc', provider: true }, SITE);
+      expect(await asked).toEqual({ token: 'aaa.bbb.ccc', provider: true });
+      // Busy: the loader asked nothing now.
+      const busy = link.who();
+      await vi.advanceTimersByTimeAsync(0);
+      hear({ type: 'adminium:identity', n: 2, token: null, provider: true, busy: true }, SITE);
+      expect(await busy).toEqual({ token: null, provider: true, busy: true });
+      // A token that is not one, and no answer at all: nobody.
+      const odd = link.who();
+      await vi.advanceTimersByTimeAsync(0);
+      hear({ type: 'adminium:identity', n: 3, token: 'has spaces <script>', provider: true }, SITE);
+      expect(await odd).toEqual({ token: null, provider: true });
+      const silent = link.who();
+      await vi.advanceTimersByTimeAsync(4_000);
+      expect(await silent).toEqual({ token: null, provider: false });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('hears the website’s sign-out only from the linked website', () => {
+    const { win, hear } = frameWindow();
+    const forget = vi.fn();
+    linkChatToLoader(win, [SITE], { view: vi.fn(), open: vi.fn(), close: vi.fn(), forget });
+    hear({ type: 'adminium:forget' }, SITE);
+    expect(forget).not.toHaveBeenCalled();
+    hear({ type: 'adminium:hello', w: 1280, h: 800, side: 'right' }, SITE);
+    hear({ type: 'adminium:forget' }, 'https://evil.example');
+    expect(forget).not.toHaveBeenCalled();
+    hear({ type: 'adminium:forget' }, SITE);
+    expect(forget).toHaveBeenCalledTimes(1);
+  });
 });

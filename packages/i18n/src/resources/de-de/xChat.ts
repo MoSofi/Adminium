@@ -35,7 +35,8 @@ export default {
     "needQuestion": "Schreiben Sie zuerst Ihre Frage.",
     "question": "Ihre Frage",
     "save": "Speichern",
-    "send": "Senden"
+    "send": "Senden",
+    "signedIn": "Angemeldet als {email}. Wenn Sie diese Seite schließen, antworten wir dorthin."
   },
   "close": "Chat schließen",
   "closed": "Dieser Chat wurde geschlossen · {time}",
