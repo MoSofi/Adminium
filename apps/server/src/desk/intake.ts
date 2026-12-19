@@ -68,6 +68,11 @@ import { customerStateOf, moveTicketState, solvedAtOf, startRounds } from './sta
 import type { DeskHeldWebFiles, DeskWebFiles } from './web-files.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+/**
+ * The longest retry key a caller may send: what a desk's message keeps (Support Desk's `retry_key` holds 64). A
+ * longer one would fail its write on Postgres and MySQL, and be kept whole on SQLite.
+ */
+export const DESK_RETRY_KEY_MOST = 64;
 /** A message that names no file holds none. */
 const NO_WEB_FILES: DeskHeldWebFiles = { files: [], adopt: async () => undefined, release: async () => undefined };
 /** The sweep that closes the guests' requests nobody confirmed in time. */

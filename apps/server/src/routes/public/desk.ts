@@ -63,6 +63,7 @@ import type { SnapshotView } from '../../crud/identifiers.js';
 import type { Row } from '../../crud/mask.js';
 import type { DeskAsker, DeskCustomerDoor, DeskFormOutcome } from '../../desk/customer.js';
 import type { DeskHelp } from '../../desk/help.js';
+import { DESK_RETRY_KEY_MOST } from '../../desk/intake.js';
 import { DESK_FILE_COLUMN, DESK_WEB_FILE_MAX_BYTES, DESK_WEB_FILES_MOST, deskFileBinding, deskWebFileTypes } from '../../desk/web-files.js';
 import { MAIL_PREVIEW_TYPES } from '../../email/inbound/attachments/store.js';
 import { mimesForKeys } from '../../files/sniff.js';
@@ -107,8 +108,8 @@ export interface DeskPublicDeps {
   now?: (() => number) | undefined;
 }
 
-/** A browser-made key a form or a reply is sent again with: long enough that nobody else holds it. */
-const retryKey = z.string().regex(/^[A-Za-z0-9_-]{16,128}$/);
+/** A browser-made key a form or a reply is sent again with: long enough that nobody else holds it, and no longer than a message keeps it. */
+const retryKey = z.string().regex(new RegExp(`^[A-Za-z0-9_-]{16,${String(DESK_RETRY_KEY_MOST)}}$`));
 const requestCode = z.string().min(1).max(64).regex(/^[A-Za-z0-9_-]+$/);
 const language = z.enum(LOCALES.map((locale) => locale.tag) as [string, ...string[]]);
 

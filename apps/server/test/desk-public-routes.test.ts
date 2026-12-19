@@ -11,6 +11,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { deskManifest, helpDeskTables, type Doc } from '../../../packages/manifest/test/ticket-desk-fixture.js';
 import { generatePublicSessionToken } from '../src/public-api/keys.js';
+import { deskFormBody, deskReplyBody, deskRetryBody } from '../src/routes/public/desk.js';
 import { solveProof } from '../src/public-api/proof.js';
 import { installInvoicing, type InvoicingHarness } from './invoicing-install.helpers.js';
 import { servePublic, type Served } from './public-lane.helpers.js';
@@ -44,6 +45,17 @@ function portalManifest(): Doc {
     },
   });
 }
+
+describe("a desk's customer bodies", () => {
+  it('take a retry key no longer than a message keeps it: 64 characters', () => {
+    const form = { subject: 'Lid', body: 'Loose.', email: 'pia@guest.example' };
+    expect(deskFormBody.safeParse({ ...form, retryKey: 'k'.repeat(64) }).success).toBe(true);
+    expect(deskFormBody.safeParse({ ...form, retryKey: 'k'.repeat(65) }).success).toBe(false);
+    expect(deskReplyBody.safeParse({ body: 'More', retryKey: 'k'.repeat(65) }).success).toBe(false);
+    expect(deskRetryBody.safeParse({ retryKey: 'k'.repeat(65) }).success).toBe(false);
+    expect(deskRetryBody.safeParse({ retryKey: 'k'.repeat(16) }).success).toBe(true);
+  });
+});
 
 describe("a desk's customer routes", () => {
   let h: InvoicingHarness & { reply: Record<string, unknown> };
