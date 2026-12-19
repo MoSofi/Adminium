@@ -16,7 +16,7 @@
 | `references/manifest/requiredschema--tables.md` | requiredSchema — Tables | 5792 |
 | `references/manifest/requiredschema--columns.md` | requiredSchema — Columns | 7389 |
 | `references/manifest/requiredschema--columns-2.md` | requiredSchema — Columns (part 2) | 3978 |
-| `references/manifest/requiredschema--column-rules.md` | requiredSchema — Column rules | 7394 |
+| `references/manifest/requiredschema--column-rules.md` | requiredSchema — Column rules | 7635 |
 | `references/manifest/requiredschema--column-rules-2.md` | requiredSchema — Column rules (part 2) | 7581 |
 | `references/manifest/requiredschema--column-rules-3.md` | requiredSchema — Column rules (part 3) | 7659 |
 | `references/manifest/requiredschema--column-rules-4.md` | requiredSchema — Column rules (part 4) | 7245 |
