@@ -159,6 +159,8 @@ export interface ColumnRollupRule {
   unlessSet?: string;
   /** Only child rows whose column equals the value are added up (`voided = false`). */
   where?: { column: string; eq: string | number | boolean };
+  /** Only child rows whose date `column` falls between this row's `from` and `to`, both ends counted. */
+  within?: { column: string; from: string; to: string };
   /** A second column of this row kept in step: `of − Σminus − total` (`balance = fee − waived − paid`). */
   balance?: { column: string; of: string; minus?: string[] };
   /** A write that would take a balance this total feeds below zero is refused. */

@@ -734,6 +734,11 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   // public-api/visible-with.ts), and the add-on's table that lets them.
   'publicReads',
   'table.publicRead',
+  // Plan 92 LA56: one issued row per distinct key and a month's first day (issues/watch.ts), a total between two of
+  // its row's dates (crud/write-service.ts withinConditions).
+  'issues.per',
+  'issues.monthOf',
+  'rollup.within',
 ];
 
 /**

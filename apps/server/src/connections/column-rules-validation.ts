@@ -981,6 +981,19 @@ export function columnRuleIssue(
       if (where !== undefined && filter === undefined) return `${child.name} has no column ${JSON.stringify(where['column'])} to filter by.`;
       // An empty value equals nothing: a row left empty would drop out of the total unseen.
       if (filter?.nullable === true) return `${child.name}.${filter.name} may be empty, so a row could drop out of the total unseen.`;
+      const within = value['within'] as Value | undefined;
+      if (within !== undefined) {
+        const dated = child.columns.find((c) => c.name === String(within['column']));
+        if (dated === undefined) return `${child.name} has no column ${JSON.stringify(within['column'])} to count a range by.`;
+        const kind = (logical: string) => (logical === 'date' ? 'date' : logical === 'timestamp' || logical === 'timestamptz' ? 'moment' : model.dialect === 'sqlite' && TEXTUAL_TYPES.has(logical) ? 'text' : null);
+        if (kind(dated.logicalType) === null) return `${child.name}.${dated.name} is not a date or a moment.`;
+        for (const side of ['from', 'to'] as const) {
+          const bound = parent?.columns.find((c) => c.name === String(within[side]));
+          if (bound === undefined) return `${parent?.name ?? 'This table'} has no column ${JSON.stringify(within[side])} for the range.`;
+          if (kind(bound.logicalType) !== kind(dated.logicalType)) return `${parent?.name}.${bound.name} and ${child.name}.${dated.name} are not the same kind of date.`;
+        }
+        if (value['balance'] !== undefined || value['cap'] !== undefined) return 'A total between two dates keeps no balance and no cap.';
+      }
       const balance = value['balance'] as Value | undefined;
       if (balance !== undefined) {
         const names = [balance['column'], balance['of'], ...((balance['minus'] as unknown[] | undefined) ?? [])].map(String);

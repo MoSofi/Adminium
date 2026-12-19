@@ -31,6 +31,14 @@
  *    each a value among some, at the move and again when the row is made.
  *  - `make` and `link`: the table made, and its column naming the watched
  *    row (a link to it). A watched row that already has one makes none.
+ *  - `per` (0.4.1): one made row per distinct value of these columns of it,
+ *    as `values` gives them, in place of one per watched row: a member's
+ *    course in a month, made by the first lesson completed, found again by
+ *    the next. The made table keeps them unique (a `unique` set of exactly
+ *    these columns), so two first completions at once make one row. `link`
+ *    is then optional: the watched row that made it first.
+ *  - a value `monthOf`: the first day of the month a date (or moment) of the
+ *    watched row falls in, on the venue's calendar.
  *  - `values`: what the made row is given: a column of the watched row or of
  *    the row a link of it names (`from`), or today on the venue's calendar
  *    (`today`), so many months on (`months`, read from a whole-number
@@ -55,6 +63,8 @@ const scalar = z.union([z.string().max(256), z.number(), z.boolean()]);
 const issueValueSchema = z.union([
   z.object({ from: pathSchema }).strict(),
   z.object({ today: z.literal(true), months: pathSchema.optional() }).strict(),
+  /** The first day of the month a date (or moment) of the watched row falls in, on the venue's calendar. */
+  z.object({ monthOf: pathSchema }).strict(),
 ]);
 export type IssueValue = z.infer<typeof issueValueSchema>;
 
@@ -64,7 +74,10 @@ export const issueSchema = z
     when: z.object({ table: refSchema, column: refSchema, to: z.array(scalar).min(1).max(8) }).strict(),
     where: z.array(z.object({ column: pathSchema, in: z.array(scalar).min(1).max(8) }).strict()).min(1).max(4).optional(),
     make: refSchema,
-    link: refSchema,
+    /** The made table's link to the watched row; optional with `per` (the watched row that made it first). */
+    link: refSchema.optional(),
+    /** One made row per distinct value of these of its columns (each given by `values`), not one per watched row. */
+    per: z.array(refSchema).min(1).max(4).optional(),
     values: z.record(refSchema, issueValueSchema).refine((values) => Object.keys(values).length <= ISSUE_VALUES_MAX, { message: `at most ${String(ISSUE_VALUES_MAX)} values` }),
   })
   .strict();
@@ -78,11 +91,13 @@ interface ColumnShape {
   references?: string | undefined;
   nullable?: boolean | undefined;
   role?: string | undefined;
+  unique?: boolean | undefined;
   rules?: Readonly<Record<string, unknown>> | undefined;
 }
 interface TableShape {
   ref: string;
   columns: readonly ColumnShape[];
+  unique?: readonly (readonly string[])[] | undefined;
 }
 
 /** The column a path names, or why it names none: a column of `table`, or one link further. */
@@ -121,10 +136,26 @@ export function issueIssues(issues: readonly Issue[] | undefined, schemaTables: 
       return;
     }
     if (entry.make === entry.when.table) out.push({ path: at('make'), message: 'a row is issued for a row of another table' });
-    const link = made.columns.find((column) => column.ref === entry.link);
-    if (link === undefined) out.push({ path: at('link'), message: `"${entry.make}" has no column "${entry.link}"` });
-    else if (link.type !== 'fk' || link.references !== entry.when.table) out.push({ path: at('link'), message: `"${entry.make}.${entry.link}" must link to "${entry.when.table}": it names the row each one is issued for` });
-    if (Object.prototype.hasOwnProperty.call(entry.values, entry.link)) out.push({ path: at('values', entry.link), message: `"${entry.link}" names the watched row, which Adminium writes` });
+    if (entry.link === undefined) {
+      if (entry.per === undefined) out.push({ path: at('link'), message: 'a row issued once per watched row names it (link); or say which columns make it one of its own (per)' });
+    } else {
+      const link = made.columns.find((column) => column.ref === entry.link);
+      if (link === undefined) out.push({ path: at('link'), message: `"${entry.make}" has no column "${entry.link}"` });
+      else if (link.type !== 'fk' || link.references !== entry.when.table) out.push({ path: at('link'), message: `"${entry.make}.${entry.link}" must link to "${entry.when.table}": it names the row each one is issued for` });
+      if (Object.prototype.hasOwnProperty.call(entry.values, entry.link)) out.push({ path: at('values', entry.link), message: `"${entry.link}" names the watched row, which Adminium writes` });
+    }
+    if (entry.per !== undefined) {
+      // Found again by the values it is given: each column one of them, and the set kept unique, so a race makes one row.
+      if (new Set(entry.per).size !== entry.per.length) out.push({ path: at('per'), message: 'a column is named once' });
+      entry.per.forEach((ref, p) => {
+        if (!Object.prototype.hasOwnProperty.call(entry.values, ref)) out.push({ path: at('per', p), message: `"${ref}" is not one of the values the row is given, so it could not be found again by it` });
+      });
+      const wanted = [...entry.per].sort().join('|');
+      const sets = [...(made.unique ?? []).map((set) => [...set]), ...made.columns.filter((column) => column.unique === true).map((column) => [column.ref])];
+      if (!sets.some((set) => [...set].sort().join('|') === wanted)) {
+        out.push({ path: at('per'), message: `"${entry.make}" keeps no unique set of exactly ${entry.per.map((ref) => `"${ref}"`).join(', ')}: add it (unique), so two rows made at once are one` });
+      }
+    }
     if (watched === undefined) return;
     (entry.where ?? []).forEach((condition, w) => {
       const found = issuePathColumn(tables, entry.when.table, condition.column);
@@ -140,6 +171,13 @@ export function issueIssues(issues: readonly Issue[] | undefined, schemaTables: 
       if ('from' in value) {
         const found = issuePathColumn(tables, entry.when.table, value.from);
         if (typeof found === 'string') out.push({ path: at('values', ref, 'from'), message: found });
+        continue;
+      }
+      if ('monthOf' in value) {
+        const found = issuePathColumn(tables, entry.when.table, value.monthOf);
+        if (typeof found === 'string') out.push({ path: at('values', ref, 'monthOf'), message: found });
+        else if (!DATES.has(found.type ?? '')) out.push({ path: at('values', ref, 'monthOf'), message: `"${value.monthOf}" is not a date or a moment, so it falls in no month` });
+        if (target.type !== 'date') out.push({ path: at('values', ref), message: `"${entry.make}.${ref}" is not a date: "monthOf" writes the month's first day` });
         continue;
       }
       if (!DATES.has(target.type ?? '')) out.push({ path: at('values', ref), message: `"${entry.make}.${ref}" is not a date: "today" writes a day` });

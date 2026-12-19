@@ -920,6 +920,13 @@ export const columnRulesSchema = z
         /** Only child rows whose column equals the value are added up (`voided = false`). */
         where: z.object({ column: refSchema, eq: scalarSchema }).strict().optional(),
         /**
+         * Only child rows whose date (or moment) `column` falls between two of this row's own columns, both ends
+         * counted: a member's courses of one month, between the month's first and last day. Settled again when a
+         * child's date moves into or out of the range, and when this row's `from` or `to` moves. An empty bound or
+         * child date counts nothing.
+         */
+        within: z.object({ column: refSchema, from: refSchema, to: refSchema }).strict().optional(),
+        /**
          * A second column of this row kept in step: `of − Σminus − total`
          * (`balance = fee − waived − paid`). Adminium writes it; nobody else may.
          */
@@ -2340,7 +2347,7 @@ function rollupChainIssues(tables: readonly ShapeTable[]): ReferenceIssue[] {
     table.columns.forEach((column, c) => {
       const r = column.rules?.rollup;
       if (r === undefined) return;
-      const read = [r.sum, r.times, r.unlessSet, r.where?.column, r.latest?.of, r.latest?.by].filter((ref): ref is string => ref !== undefined);
+      const read = [r.sum, r.times, r.unlessSet, r.where?.column, r.within?.column, r.latest?.of, r.latest?.by].filter((ref): ref is string => ref !== undefined);
       const childTotals = totals.get(r.from) ?? new Map<string, Set<string>>();
       const reads = new Set<string>();
       for (const ref of read) for (const total of childTotals.get(ref) ?? []) reads.add(`${r.from}.${total}`);
@@ -2466,7 +2473,7 @@ function followIssues(
       const rollup = c.rules?.rollup;
       if (rollup?.from !== table.ref) return false;
       // The link a total groups its rows by counts too: a copy that moves a row to another parent moves it between that table's totals.
-      return [rollup.via, rollup.sum, rollup.times, rollup.unlessSet, rollup.where?.column, rollup.latest?.of, rollup.latest?.by].some((ref) => ref !== undefined && written.has(ref));
+      return [rollup.via, rollup.sum, rollup.times, rollup.unlessSet, rollup.where?.column, rollup.within?.column, rollup.latest?.of, rollup.latest?.by].some((ref) => ref !== undefined && written.has(ref));
     });
     if (reads) {
       out.push({ path: here('copy', 'follow'), message: `"${table.ref}" totals into "${other.ref}" too, so its copies cannot follow "${parent.ref}": a total "${other.ref}" keeps reads what the follow writes` });
@@ -3005,6 +3012,20 @@ export function appReferenceIssues(
             else if (!valueFits(filter, r.where.eq)) out.push({ path: here('rollup', 'where'), message: `${JSON.stringify(r.where.eq)} is not a value of "${r.from}.${r.where.column}"` });
             // An empty value equals nothing: a row left empty would drop out of the total unseen.
             else if (filter.nullable === true) out.push({ path: here('rollup', 'where'), message: `"${r.from}.${r.where.column}" may be empty, so a row could drop out of the total; make it not nullable` });
+          }
+          if (r.within !== undefined) {
+            // A day between two days, or a moment between two moments: one kind on both sides, compared as stored.
+            const dated = index.column(r.from, r.within.column) as { type?: string } | undefined;
+            if (dated === undefined) out.push({ path: here('rollup', 'within', 'column'), message: `"${r.from}" has no column "${r.within.column}"` });
+            else if (dated.type !== 'date' && dated.type !== 'timestamptz') out.push({ path: here('rollup', 'within', 'column'), message: `"${r.from}.${r.within.column}" is not a date or a moment (date, timestamptz)` });
+            for (const side of ['from', 'to'] as const) {
+              const bound = index.column(table.ref, r.within[side]) as { type?: string } | undefined;
+              if (bound === undefined) out.push({ path: here('rollup', 'within', side), message: `"${table.ref}" has no column "${r.within[side]}"` });
+              else if (dated !== undefined && bound.type !== dated.type) out.push({ path: here('rollup', 'within', side), message: `"${table.ref}.${r.within[side]}" is a ${String(bound.type)}, and "${r.from}.${r.within.column}" a ${String(dated.type)}: a range compares one kind` });
+            }
+            if (r.within.from === r.within.to) out.push({ path: here('rollup', 'within', 'to'), message: 'a range runs between two columns' });
+            // A balance and a cap are judged from child rows without this row's range: a total in a range keeps neither.
+            if (r.balance !== undefined || r.cap !== undefined) out.push({ path: here('rollup', 'within'), message: 'a total between two dates keeps no balance and no cap: those are judged without the range' });
           }
         }
         if (r.balance !== undefined) {
