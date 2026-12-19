@@ -31,7 +31,7 @@
 import { readFile } from 'node:fs/promises';
 import { Readable } from 'node:stream';
 
-import type { FileKind, FilesRepo, RecordRef, StoredFile } from '@adminium/meta';
+import type { FileKind, FileMade, FilesRepo, RecordRef, StoredFile } from '@adminium/meta';
 import { newId } from '@adminium/meta';
 
 import { AppError } from '../errors.js';
@@ -138,6 +138,14 @@ export interface PutUploadInput {
   cleanSvg?: boolean | undefined;
   /** A lower cap for some kinds, once the bytes say which they are: product assets every visitor loads. */
   maxBytesFor?: Partial<Record<SniffTypeKey, number>> | undefined;
+  /**
+   * That AI made the file (a picture Adminium Studio made), kept on its row.
+   * The bytes are kept exactly as any other upload's, never marked: a file
+   * column checks a kept picture by the hash of it cleaned again
+   * (`column-judge.ts`), and a mark in the stored bytes would fail that. The
+   * mark is written as the picture is served (`made-mark.ts`).
+   */
+  made?: FileMade | undefined;
   at?: number;
 }
 
@@ -449,6 +457,7 @@ export function createFileStore(opts: FileStoreOptions): FileStore {
             destinationId: bytes.destinationId,
             storage: bytes.storage,
             uploadedBy: input.uploadedBy ?? null,
+            ...(input.made === undefined ? {} : { made: input.made }),
             ...(input.entity === undefined || input.entity === null ? {} : { entity: input.entity, attachedAt: at }),
             // No record yet: the row still records its connection, and stamps
             // `attachedAt` only when nothing is coming to claim it later.

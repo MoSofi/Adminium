@@ -34,7 +34,7 @@
 
 import { workspaceScope } from '../../workspaces/list-filter.js';
 import type { FileRecord } from '../../files/read-limited.js';
-import type { Readable } from 'node:stream';
+import { Readable } from 'node:stream';
 
 import type { FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
@@ -62,7 +62,8 @@ import { DEFAULT_REF_SHAPE, formatRef, parseRef, type RefShape } from '../../fil
 import { SpoolTooLargeError } from '../../files/spool.js';
 import { UnsupportedFileTypeError, type FileStore } from '../../files/store.js';
 import type { SniffTypeKey } from '../../files/sniff.js';
-import { parseRange } from '../../files/range.js';
+import { parseRange, readRange } from '../../files/range.js';
+import { carriesMadeMark, madeMarkTag, readMarked } from '../../files/made-mark.js';
 import { mimesForKeys, SNIFF_TYPE_KEYS } from '../../files/sniff.js';
 import { STRANGER_SHOWN_TYPES } from '../../public-api/private-file.js';
 import { PICTURE_MAX_BYTES } from '../../public-api/picture.js';
@@ -287,6 +288,8 @@ export function filesRoutes(deps: FilesRoutesDeps): FastifyPluginAsyncZod {
           ? null
           : { connectionId: file.entityConnectionId, table: file.entityTable, recordId: file.entityId },
       contentPath: `/api/v1/files/${file.id}/content`,
+      // That AI made it, and with what: the dashboard's "Made with AI" chip. When and with which preset stay on the row.
+      made: file.made === null ? null : { service: file.made.service, model: file.made.model },
     };
   }
 
@@ -774,6 +777,8 @@ export function filesRoutes(deps: FilesRoutesDeps): FastifyPluginAsyncZod {
             uploadedBy: userId,
             clean: limits.clean,
             cleanSvg: limits.cleanSvg,
+            // A copy of a picture AI made is one AI made too.
+            ...(source.made === null ? {} : { made: source.made }),
             ...(limits.maxBytesFor === undefined ? {} : { maxBytesFor: limits.maxBytesFor }),
             ...(limits.destinationId === undefined
               ? {}
@@ -1023,8 +1028,10 @@ export function filesRoutes(deps: FilesRoutesDeps): FastifyPluginAsyncZod {
       if (logged !== null) await logOpens(deps.meta, request, [{ ...logged, door: 'file' }]);
 
       // sha256 is the content's identity — a free, exact ETag, the same
-      // reasoning `GET /branding/logo` already uses.
-      const etag = `"${file.sha256}"`;
+      // reasoning `GET /branding/logo` already uses. A picture AI made is
+      // served with the "made with AI" mark written in, and tagged so.
+      const markable = carriesMadeMark(file);
+      const etag = markable ? madeMarkTag(file.sha256) : `"${file.sha256}"`;
       if (logged === null && request.headers['if-none-match'] === etag) return reply.status(304).send();
 
       // SVG is NEVER inline, whatever is asked: it is a document that can
@@ -1044,11 +1051,22 @@ export function filesRoutes(deps: FilesRoutesDeps): FastifyPluginAsyncZod {
         INLINE_SAFE.has(file.mime) &&
         (mail === null || mail === 'preview') &&
         (!stranger || STRANGER_SHOWN.has(file.mime));
-      const range = parseRange(request.headers.range, file.sizeBytes);
-
       let opened;
       try {
-        opened = await storage.open(file, range === null ? undefined : range);
+        // A picture AI made is read whole and marked (`files/made-mark.ts`); a range is then cut from the marked bytes.
+        const marked = markable ? await readMarked(storage, file, request.log) : null;
+        if (marked !== null) {
+          const ask = readRange(request.headers.range, marked.length);
+          const part = ask.kind === 'part' ? marked.subarray(ask.start, ask.end + 1) : marked;
+          opened = {
+            stream: Readable.from([part]),
+            sizeBytes: part.length,
+            ...(ask.kind === 'part' ? { contentRange: `bytes ${String(ask.start)}-${String(ask.end)}/${String(marked.length)}` } : {}),
+          };
+        } else {
+          const range = parseRange(request.headers.range, file.sizeBytes);
+          opened = await storage.open(file, range === null ? undefined : range);
+        }
       } catch (error) {
         if (error instanceof FileNotFoundError) {
           throw new NotFoundError('The stored bytes for this file are no longer available.');

@@ -128739,6 +128739,29 @@
                             "preview",
                             "download"
                           ]
+                        },
+                        "made": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "service": {
+                                  "type": "string"
+                                },
+                                "model": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "service",
+                                "model"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
                         }
                       },
                       "required": [
@@ -128755,7 +128778,8 @@
                         "deletedAt",
                         "connectionId",
                         "entity",
-                        "contentPath"
+                        "contentPath",
+                        "made"
                       ],
                       "additionalProperties": false
                     },
@@ -129083,6 +129107,29 @@
                               "preview",
                               "download"
                             ]
+                          },
+                          "made": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "service": {
+                                    "type": "string"
+                                  },
+                                  "model": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "service",
+                                  "model"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
                         },
                         "required": [
@@ -129099,7 +129146,8 @@
                           "deletedAt",
                           "connectionId",
                           "entity",
-                          "contentPath"
+                          "contentPath",
+                          "made"
                         ],
                         "additionalProperties": false
                       }
@@ -129282,6 +129330,29 @@
                             "preview",
                             "download"
                           ]
+                        },
+                        "made": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "service": {
+                                  "type": "string"
+                                },
+                                "model": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "service",
+                                "model"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
                         }
                       },
                       "required": [
@@ -129298,7 +129369,8 @@
                         "deletedAt",
                         "connectionId",
                         "entity",
-                        "contentPath"
+                        "contentPath",
+                        "made"
                       ],
                       "additionalProperties": false
                     },
@@ -129510,6 +129582,29 @@
                             "preview",
                             "download"
                           ]
+                        },
+                        "made": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "service": {
+                                  "type": "string"
+                                },
+                                "model": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "service",
+                                "model"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
                         }
                       },
                       "required": [
@@ -129526,7 +129621,8 @@
                         "deletedAt",
                         "connectionId",
                         "entity",
-                        "contentPath"
+                        "contentPath",
+                        "made"
                       ],
                       "additionalProperties": false
                     }
@@ -129688,6 +129784,29 @@
                             "preview",
                             "download"
                           ]
+                        },
+                        "made": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "service": {
+                                  "type": "string"
+                                },
+                                "model": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "service",
+                                "model"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
                         }
                       },
                       "required": [
@@ -129704,7 +129823,8 @@
                         "deletedAt",
                         "connectionId",
                         "entity",
-                        "contentPath"
+                        "contentPath",
+                        "made"
                       ],
                       "additionalProperties": false
                     }
@@ -129846,6 +129966,29 @@
                             "preview",
                             "download"
                           ]
+                        },
+                        "made": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "service": {
+                                  "type": "string"
+                                },
+                                "model": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "service",
+                                "model"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
                         }
                       },
                       "required": [
@@ -129862,7 +130005,8 @@
                         "deletedAt",
                         "connectionId",
                         "entity",
-                        "contentPath"
+                        "contentPath",
+                        "made"
                       ],
                       "additionalProperties": false
                     }
@@ -130026,6 +130170,29 @@
                                   "preview",
                                   "download"
                                 ]
+                              },
+                              "made": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "service": {
+                                        "type": "string"
+                                      },
+                                      "model": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "service",
+                                      "model"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
                               }
                             },
                             "required": [
@@ -130042,7 +130209,8 @@
                               "deletedAt",
                               "connectionId",
                               "entity",
-                              "contentPath"
+                              "contentPath",
+                              "made"
                             ],
                             "additionalProperties": false
                           },
@@ -130251,6 +130419,29 @@
                             "preview",
                             "download"
                           ]
+                        },
+                        "made": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "service": {
+                                  "type": "string"
+                                },
+                                "model": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "service",
+                                "model"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
                         }
                       },
                       "required": [
@@ -130267,7 +130458,8 @@
                         "deletedAt",
                         "connectionId",
                         "entity",
-                        "contentPath"
+                        "contentPath",
+                        "made"
                       ],
                       "additionalProperties": false
                     }
@@ -130411,6 +130603,29 @@
                             "preview",
                             "download"
                           ]
+                        },
+                        "made": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "service": {
+                                  "type": "string"
+                                },
+                                "model": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "service",
+                                "model"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
                         }
                       },
                       "required": [
@@ -130427,7 +130642,8 @@
                         "deletedAt",
                         "connectionId",
                         "entity",
-                        "contentPath"
+                        "contentPath",
+                        "made"
                       ],
                       "additionalProperties": false
                     }
@@ -130571,6 +130787,29 @@
                             "preview",
                             "download"
                           ]
+                        },
+                        "made": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "service": {
+                                  "type": "string"
+                                },
+                                "model": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "service",
+                                "model"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
                         }
                       },
                       "required": [
@@ -130587,7 +130826,8 @@
                         "deletedAt",
                         "connectionId",
                         "entity",
-                        "contentPath"
+                        "contentPath",
+                        "made"
                       ],
                       "additionalProperties": false
                     }

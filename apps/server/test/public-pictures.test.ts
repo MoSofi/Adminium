@@ -18,6 +18,7 @@
 import { filesRepo, publicApiStateRepo, publicKeysRepo, publicScopesRepo, rolesRepo, settingsRepo, usersRepo } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { createHash } from 'node:crypto';
 import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
 
@@ -164,6 +165,28 @@ describe.each(LEGS)('a picture anyone may see — %s', (dialect, available) => {
     expect(head.statusCode).toBe(200);
     expect(head.headers['content-type']).toBe('image/png');
     expect(head.rawPayload.length).toBe(0);
+  });
+
+  it.skipIf(!available)('serves a photo AI made with the "made with AI" mark written in after the cleaning, tagged by the bytes served, and kept so', async () => {
+    const photo = png({ text: 'GPS 51.5074 N', exif: true, fill: 44 });
+    const file = await upload(photo.bytes, 'pear.png');
+    await h.meta.db.updateTable('adminium_files').set({ made: JSON.stringify({ by: 'ai', service: 'google', model: 'imagen-4', at: '2026-12-19T10:00:00.000Z' }) }).where('id', '=', file.id).execute();
+    const row = await dish('Pear tart', file.ref);
+    const res = await picture(row, file.id);
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.body).not.toContain('GPS');
+    expect(res.body).toContain('trainedAlgorithmicMedia');
+    expect(res.body).toContain('Made with AI (google, imagen-4)');
+    const etag = `"p2-${createHash('sha256').update(res.rawPayload).digest('hex')}"`;
+    expect(res.headers['etag']).toBe(etag);
+    expect(res.headers['content-length']).toBe(String(res.rawPayload.length));
+    // Cleaned again, it is the picture as a person's photo is served.
+    expect(cleanPicture(res.rawPayload, 'image/png').bytes.equals(photo.clean)).toBe(true);
+    // Streamed from its kept copy the next time: the same marked bytes, the same tag.
+    const again = await picture(row, file.id);
+    expect(again.rawPayload.equals(res.rawPayload)).toBe(true);
+    expect(again.headers['etag']).toBe(etag);
+    expect((await picture(row, file.id, { 'if-none-match': etag })).statusCode).toBe(304);
   });
 
   it.skipIf(!available)('takes the place and comments out of a photo, and serves a JPEG with HTML after it as a picture still', async () => {

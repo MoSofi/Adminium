@@ -295,6 +295,43 @@ for (const [dialect, available] of ENGINES) {
       expect((await files().findById(id))!.entityId).toBe('1');
     });
 
+    it('a picture AI made: served with the "made with AI" mark, said so in its view, and its copy keeps both and is taken by an app’s own column', async () => {
+      const picture = png({ fill: 120 }).bytes;
+      const library = await uploaded('mara', picture, { table: null, filename: 'pear.png' });
+      const plain = await w.app.inject({ method: 'GET', url: `/api/v1/files/${library}/content`, headers: { cookie: await as('mara') } });
+      // A person's picture: byte for byte as kept, tagged by its hash.
+      const kept = (await files().findById(library))!;
+      expect(plain.rawPayload.equals(picture)).toBe(true);
+      expect(plain.headers['etag']).toBe(`"${kept.sha256}"`);
+      expect(json<{ data: { made: unknown } }>(await call('mara', 'GET', `files/${library}`)).data.made).toBeNull();
+
+      const made = { by: 'ai', service: 'openai', model: 'gpt-image-1', at: '2026-12-19T10:00:00.000Z' };
+      await w.meta.db.updateTable('adminium_files').set({ made: JSON.stringify(made) }).where('id', '=', library).execute();
+      const marked = await w.app.inject({ method: 'GET', url: `/api/v1/files/${library}/content`, headers: { cookie: await as('mara') } });
+      expect(marked.statusCode, marked.body).toBe(200);
+      const bytes = marked.rawPayload;
+      expect(bytes.toString('latin1')).toContain('trainedAlgorithmicMedia');
+      expect(bytes.toString('latin1')).toContain('Made with AI (openai, gpt-image-1)');
+      expect(Number(marked.headers['content-length'])).toBe(bytes.length);
+      expect(marked.headers['etag']).toBe(`"${kept.sha256}-ai1"`);
+      // Still the same picture: cleaned, it is the kept bytes again.
+      const { cleanPicture } = await import('../src/public-api/picture.js');
+      expect(cleanPicture(bytes, 'image/png').bytes.equals(cleanPicture(picture, 'image/png').bytes)).toBe(true);
+      // A range is cut from the marked bytes, and the tag answers 304.
+      const part = await w.app.inject({ method: 'GET', url: `/api/v1/files/${library}/content`, headers: { cookie: await as('mara'), range: 'bytes=8-40' } });
+      expect(part.statusCode).toBe(206);
+      expect(part.headers['content-range']).toBe(`bytes 8-40/${String(bytes.length)}`);
+      expect(part.rawPayload.equals(bytes.subarray(8, 41))).toBe(true);
+      expect((await call('mara', 'GET', `files/${library}/content`, undefined, { 'if-none-match': `"${kept.sha256}-ai1"` })).statusCode).toBe(304);
+      expect(json<{ data: { made: unknown } }>(await call('mara', 'GET', `files/${library}`)).data.made).toEqual({ service: 'openai', model: 'gpt-image-1' });
+
+      // A copy for an app's own picture column is one AI made too, and the column's judge takes it: the kept bytes carry no mark.
+      const { id } = await copied('mara', library, 'badges', 'picture');
+      expect((await files().findById(id))!.made).toEqual(made);
+      const saved = await call('mara', 'POST', `data/${w.connectionId}/${encodeURIComponent(badges)}`, { values: { id: 7, picture: id } });
+      expect(saved.statusCode, saved.body).toBe(201);
+    });
+
     it('answers a `key` or a `url` column with a value in that column’s shape', async () => {
       const library = await uploaded('mara', png({ fill: 70 }).bytes, { table: null });
       const key = await copied('mara', library, 'dishes', 'photo_key');
