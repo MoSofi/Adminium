@@ -7,11 +7,15 @@
  *   - a trial with no card ends at its end (a join still open at the service
  *     keeps it, until that sign-up ends);
  *   - `cancelling` ends once it is paid through;
+ *   - a pay-link member who asked on the cancel page to end on a later day
+ *     (`ends_on`) is cancelled once the period that reaches it is paid;
  *   - a pay-link member's next period is written due ahead of the end
  *     (`link.ts`), and a member still unpaid at `paid_through` turns `past_due` under
  *     the rule in force, and ends once its grace (or, under lock, the 30 days a
  *     late payment may still come in) has passed;
  *   - a pay-link sign-up nobody paid ends after two days;
+ *   - under the UK rules, a cancelled membership's end-of-contract notice and
+ *     the reminder before a trial's first charge go out (`uk.ts`);
  *   - every membership held at a payment service whose moment passed (a trial
  *     or a cancelling end, a grace end, a booked pause's start, a sign-up gone
  *     stale) is settled now:
@@ -34,6 +38,7 @@ import { PRICE_SWAP_LEAD_MS, swapPrice } from './staff.js';
 import { mirrorMember, mirrorPeriodState } from './mirror.js';
 import { entryOf, ServiceAway, settleMembership, type SettleDeps } from './settle.js';
 import { DAY_MS, PROVIDER_RULE_CAP_MS, ruleOnPastDue } from './states.js';
+import { ukCovers, ukNoticesOf, type UkNoticeDeps } from './uk.js';
 
 export const MEMBERSHIPS_DAILY_JOB = 'memberships.daily';
 export const MEMBERSHIPS_DAILY_SCHEDULE = 'memberships-daily';
@@ -43,7 +48,7 @@ export const STALE_PENDING_MS = 2 * DAY_MS;
 /** Memberships read per page. */
 const PAGE = 200;
 
-export type MembershipsDailyDeps = SettleDeps;
+export type MembershipsDailyDeps = SettleDeps & Pick<UkNoticeDeps, 'contact' | 'logger'>;
 
 export interface MembershipsDailyTally {
   ended: number;
@@ -57,10 +62,12 @@ export interface MembershipsDailyTally {
   settled: number;
   /** Held at a service that could not be asked: left as they were. */
   away: number;
+  /** Notices the UK rules ask for, sent (`uk.ts`). */
+  notices: number;
   failed: number;
 }
 
-type Due = 'end' | 'past-due' | 'settle' | 'renew' | 'pause' | 'price' | null;
+type Due = 'end' | 'past-due' | 'settle' | 'renew' | 'pause' | 'price' | 'ends-on' | null;
 
 /** What time asks of one membership now. */
 export function dueOf(membership: Membership, now: number, renewDaysBefore: number | null = null): Due {
@@ -89,6 +96,8 @@ export function dueOf(membership: Membership, now: number, renewDaysBefore: numb
   if (status === 'active') {
     // A pause booked from paid-through begins there.
     if (membership.pauseFrom !== null && membership.pauseFrom <= now) return 'pause';
+    // A later end asked for on the cancel page, reached by what is paid: cancelled at that end, nothing more written.
+    if (membership.endsOn !== null && membership.paidThrough !== null && membership.paidThrough >= membership.endsOn) return 'ends-on';
     if (paidOut) return 'past-due';
     // Its next period, written due ahead of the end (once: the renewal finds it written).
     return !membership.cancelAtPeriodEnd && membership.paidThrough !== null && membership.paidThrough - (renewDaysBefore ?? RENEW_DAYS_DEFAULT) * DAY_MS <= now ? 'renew' : null;
@@ -139,6 +148,15 @@ export async function runMembershipsDaily(deps: MembershipsDailyDeps, connection
       } catch {
         tally.failed += 1;
       }
+      // The notices the UK rules ask for, read after time moved it: a cancel's end, a trial's first charge.
+      if (ukCovers(membership)) {
+        try {
+          const now = (await repo.get(membership.id)) ?? membership;
+          tally.notices += await ukNoticesOf(deps, kept.entry, kept.settings, now, at);
+        } catch {
+          tally.failed += 1;
+        }
+      }
     }
     if (page.length < PAGE) break;
   }
@@ -166,6 +184,9 @@ export async function stepOne(deps: MembershipsDailyDeps, settings: MembershipSe
     if ((await swapPrice(deps, entry, membership, at)) === 'swapped') tally.priced += 1;
   } else if (due === 'renew') {
     if ((await renewLink(deps, entry, membership, settings.renewDaysBefore, at)) === 'written') tally.renewed += 1;
+  } else if (due === 'ends-on') {
+    const moved = await repo.move(membership.id, membership.version, { cancelAtPeriodEnd: true, status: 'cancelling', renewsOn: null }, at);
+    if (moved !== null && moved.memberKey !== null) await mirrorMember(deps, entry, moved);
   } else if (due === 'end') {
     if (await endHeld(deps, entry, membership, at)) tally.ended += 1;
   } else if (due === 'past-due') {
@@ -179,7 +200,7 @@ export async function stepOne(deps: MembershipsDailyDeps, settings: MembershipSe
 }
 
 /** An empty tally. */
-export const noTally = (): MembershipsDailyTally => ({ ended: 0, renewed: 0, paused: 0, priced: 0, pastDue: 0, settled: 0, away: 0, failed: 0 });
+export const noTally = (): MembershipsDailyTally => ({ ended: 0, renewed: 0, paused: 0, priced: 0, pastDue: 0, settled: 0, away: 0, notices: 0, failed: 0 });
 
 const payloadSchema = z.object({ connectionId: z.string().min(1).max(64) }).strict();
 

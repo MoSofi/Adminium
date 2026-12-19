@@ -59,11 +59,19 @@ export function fieldProblem(field: WithdrawField, value: string | null | undefi
   const rule: FieldRule = WITHDRAW_FIELDS[field];
   if (text.length > rule.max) return 'too-long';
   if (field === 'email') return EMAIL.test(text) ? null : 'email';
-  const lower = text.toLowerCase();
-  if (!PLAIN.test(text) || lower.includes('://') || lower.includes('www.')) return 'plain';
+  if (!isPlain(text)) return 'plain';
   if ((text.match(DIGIT)?.length ?? 0) > (rule.digits ?? Infinity)) return 'digits';
   return null;
 }
+
+/** Whether a text is plain: the letters and punctuation a sentence is written with, and no web address. */
+export function isPlain(text: string): boolean {
+  const lower = text.toLowerCase();
+  return PLAIN.test(text) && !lower.includes('://') && !lower.includes('www.');
+}
+
+/** Whether a text is an e-mail address, by the form's own rule. */
+export const isEmailAddress = (text: string): boolean => EMAIL.test(text);
 
 /**
  * Every field's problem, for the form's first step. The browser's check only:

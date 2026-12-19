@@ -382,7 +382,7 @@ The public client's `memberships` (Adminium 0.4.0-rc.14) makes the calls under t
 | `preview(id, plan)` | proved | What an upgrade at once would charge now: `{ amount, currency, until, then }`. Show it before the member confirms. |
 | `join(id, { locale? })` | proved | A no-card trial into a paid membership: the service's page, with the first charge at the trial's end (now, when the trial ends in under two days). |
 | `withdraw(id)` | proved | Withdrawal within 14 days of joining: ended now, and refunded (below). |
-| `cancelForm({ name, email, plan?, members?, locale? })` | none | The cancel form anyone may use. Answers `{ sentTo }` with the address masked, the same for every address. A proof is owed. |
+| `cancelForm({ kind?, reason?, name, email, plan?, endsOn?, members?, locale? })` | none | The cancel page anyone may use (below). Answers `{ sentTo, receivedAt, kind, endsOn, plan }`, the address masked, the same for every address. A proof is owed. |
 
 **Proved** means a session that proved the person's mailbox: signed in by an
 [emailed link](/guides/apps/public-access/#signing-in-with-an-emailed-link) or by an
@@ -468,16 +468,51 @@ start at once keeps the right to the end of the 14 days, whatever they opened. A
 live teaching, or both, keeps the rule above. Your app words the sign-up's consent so the member
 knows they give the right up at first access.
 
-### The cancel form
+### The cancel page
 
 Consumer law asks that anything signed up for online can be cancelled online without signing in.
-`cancelForm` takes a name and an address. It answers at once with the address masked, whatever the
-address is. Adminium then looks the person up as a sign-in would: one live membership whose
-person's name agrees is cancelled at the end of its period (or minimum term), and the address gets
-a receipt at once with the moment it was received and the day it ends. Anything else (no such
-person, a name that does not agree, two memberships and no `plan`) is not guessed at: the address
-is told someone will look, and the payment managers are told whom to look up. An address gets at
-most three receipts a day.
+In Germany (§ 312k BGB) a "Verträge hier kündigen" button on every page leads straight to a page
+that asks for these fields and nothing else, then a "jetzt kündigen" button:
+
+| Field | What |
+|---|---|
+| `kind` | `ordinary` (the default) or `extraordinary`, for a serious reason. |
+| `reason` | The serious reason; required for an extraordinary one. Plain text, at most 500 characters. |
+| `name`, `email` | Who cancels, and where the receipt goes. |
+| `plan` | Which plan, where a person may hold two. |
+| `endsOn` | The day it should end (`YYYY-MM-DD`); left out, the earliest possible. |
+
+No pause, offer or feedback field belongs on that page (BGH I ZR 200/25); an offer may sit before the
+button. Use `@adminiumjs/legal-kit`'s `CANCEL_PAGE_WORDS` for the words and `checkCancellation` to
+check the fields before sending. After sending, show what `cancelForm` answers (the moment it
+arrived and what was sent) with a way to print or save it.
+
+Adminium answers at once with the address masked, whatever the address is. It then looks the person
+up as a sign-in would: one live membership whose person's name agrees is cancelled at the end of its
+period (or minimum term), or at the first period's end on or after `endsOn` when that is later (a
+pay-link membership renews until then). The address gets a receipt at once with the moment it was
+received, what was sent and the day it ends. An extraordinary cancellation is cancelled the same
+way at its earliest end, and the payment managers are told the reason to decide on: they may end it
+sooner with "Cancel now". Anything else (no such person, a name that does not agree, two
+memberships and no `plan`) is not guessed at: the address is told someone will look, and the
+payment managers are told whom to look up. An address gets at most three receipts a day.
+
+### The UK subscription rules
+
+For memberships made from 1 January 2027, the UK subscription rules (Digital Markets, Competition
+and Consumers Act 2024) apply when the business's shop country (the pay page) is the United
+Kingdom, or when the Memberships settings set them on. Adminium then sends, itself and whatever the
+app's own mails say:
+
+- the end-of-contract notice when a membership is cancelled or withdrawn from: the day it ends and
+  any refund;
+- a reminder before a trial with a card turns into its first charge: the amount, the minimum the
+  member pays by doing nothing, and how and by when to cancel.
+
+`available()` answers `ukRules: true` then, and each plan's `minimumTotal` and `reminderDays`: show
+the key information right above the join button (that it continues until ended, any minimum term,
+the trial's end and first charge, how often and how much, the minimum total, how to end it, and when
+the reminders go).
 
 ### Refusals
 
@@ -509,7 +544,8 @@ Your app's own outbox sends the member's mails, keyed on what Adminium writes:
 - a trial's end (`before` on `trialEndsAt`), a booked pause (`pausesAt`), a new price
   (`priceMovesAt`), a change booked (`nextPlan`).
 
-The receipt for each period is the payable's (`receipt`). The cancel form's receipt is Adminium's own.
+The receipt for each period is the payable's (`receipt`). The cancel page's receipt and the UK
+notices are Adminium's own.
 Bookings' outbox has fourteen member mails; read them in its `outbox.ts` for a full set.
 
 ## Staff screens and their rights

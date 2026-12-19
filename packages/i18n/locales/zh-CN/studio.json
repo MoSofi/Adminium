@@ -5699,7 +5699,14 @@
         "titleLive": "{service} 的默认客户门户允许的操作多于 Adminium",
         "titleTest": "{service} 的默认客户门户允许的操作多于 Adminium（测试模式）",
         "fix": "请在 {service} 的客户门户设置中关闭这些选项。Adminium 会将会员引导到自己的门户，其中不允许任何这些操作。"
-      }
+      },
+      "ukRules": "英国订阅规则",
+      "ukRulesHelp": "适用于 2027 年 1 月 1 日起加入的会员：会员会在付费期开始前收到提醒，并在会员资格结束时收到通知，且无法关闭。",
+      "ukAuto": "当您的店铺位于英国时",
+      "ukAutoHint": "从您付款页面的店铺国家读取。",
+      "ukOn": "始终",
+      "ukOnHint": "您从其他地方向英国会员销售。",
+      "ukOff": "从不"
     }
   },
   "appDocuments": {

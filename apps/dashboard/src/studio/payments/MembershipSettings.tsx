@@ -65,6 +65,7 @@ interface Draft {
   linkGraceDays: string;
   renewDaysBefore: string;
   ways: MembershipWay[];
+  ukRules: 'auto' | 'on' | 'off';
 }
 
 const draftOf = (settings: MembershipSettingsView): Draft => ({
@@ -77,6 +78,7 @@ const draftOf = (settings: MembershipSettingsView): Draft => ({
   linkGraceDays: settings.linkGraceDays === null ? '' : String(settings.linkGraceDays),
   renewDaysBefore: settings.renewDaysBefore === null ? '' : String(settings.renewDaysBefore),
   ways: settings.ways,
+  ukRules: settings.ukRules ?? 'auto',
 });
 
 export interface DraftCheck {
@@ -102,6 +104,8 @@ export function checkDraft(settings: MembershipSettingsView, draft: Draft): Draf
   const renew = draft.renewDaysBefore.trim() === '' ? null : daysOf(draft.renewDaysBefore, RENEW_MAX);
   if (draft.renewDaysBefore.trim() !== '' && renew === null) missing ??= 'renew';
   else if (renew !== settings.renewDaysBefore) change.renewDaysBefore = renew;
+  const uk = draft.ukRules === 'auto' ? null : draft.ukRules;
+  if (uk !== settings.ukRules) change.ukRules = uk;
   if (draft.ways.length === 0) missing ??= 'ways';
   else if (draft.ways.length !== settings.ways.length || draft.ways.some((way) => !settings.ways.includes(way))) change.ways = draft.ways;
   return { change, missing };
@@ -258,6 +262,22 @@ export function SettingsForm({ settings, trialCredits }: { settings: MembershipS
             </span>
           ) : null}
         </div>
+      </fieldset>
+      <fieldset className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
+        <legend className="mb-0.5 text-[13.5px] font-bold">{t('studio:payments.memberships.ukRules', 'UK subscription rules')}</legend>
+        <span className="text-[12.5px] text-fg-muted">
+          {t('studio:payments.memberships.ukRulesHelp', 'For memberships joined from 1 January 2027: members get a reminder before a paid period starts and a notice when their membership ends, which cannot be switched off.')}
+        </span>
+        <RadioGroup
+          aria-label={t('studio:payments.memberships.ukRules', 'UK subscription rules')}
+          value={draft.ukRules}
+          onValueChange={(next) => (next === 'auto' || next === 'on' || next === 'off' ? set('ukRules', next) : undefined)}
+          className="flex flex-col gap-2"
+        >
+          <Radio value="auto" label={t('studio:payments.memberships.ukAuto', 'When your shop is in the United Kingdom')} description={t('studio:payments.memberships.ukAutoHint', 'Read from the shop country of your pay page.')} data-testid="memberships-uk-auto" />
+          <Radio value="on" label={t('studio:payments.memberships.ukOn', 'Always')} description={t('studio:payments.memberships.ukOnHint', 'You sell to members in the United Kingdom from elsewhere.')} data-testid="memberships-uk-on" />
+          <Radio value="off" label={t('studio:payments.memberships.ukOff', 'Never')} data-testid="memberships-uk-off" />
+        </RadioGroup>
       </fieldset>
       <fieldset className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
         <legend className="mb-0.5 text-[13.5px] font-bold">

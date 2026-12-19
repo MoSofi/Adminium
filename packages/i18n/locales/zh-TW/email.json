@@ -980,7 +980,18 @@
     "look": "我們暫時無法將其對應到任何會員資格。工作人員會查看並與您聯繫。",
     "undo": "這不是您送出的，或是您改變主意了？請在此之前登入以保留您的會員資格。",
     "notice": "請保留此郵件以供查閱。",
-    "footer": "{appName}"
+    "footer": "{appName}",
+    "endsLatest": "您的會員資格最遲於 {endsOn} 結束，在此之前維持不變。",
+    "declared": "您送出的內容：",
+    "kindOrdinary": "類型：一般終止",
+    "kindExtraordinary": "類型：因重大理由的特別終止",
+    "reason": "理由：{reason}",
+    "plan": "會員資格：{plan}",
+    "wishEarliest": "希望的結束時間：最早可能的日期",
+    "wishOn": "希望的結束時間：{day}",
+    "nameLine": "姓名：{name}",
+    "proofReply": "我們將就重大理由作出決定並寫信給您。如有證明文件，請回覆本郵件並附上；醫師證明無需寫明病名。",
+    "proof": "我們將就重大理由作出決定並寫信給您。如有證明文件，請寄給我們；醫師證明無需寫明病名。"
   },
   "forms": {
     "answerTitle": "新回覆：{form}",
@@ -1445,5 +1456,40 @@
       "next": "下一次回覆",
       "resolution": "解決"
     }
+  },
+  "membershipEnding": {
+    "name": "會員資格已取消",
+    "subject": "您的會員資格將於 {endsOn} 結束 — {appName}",
+    "preheader": "已取消：將於 {endsOn} 結束。",
+    "heading": "您的會員資格將於 {endsOn} 結束",
+    "ends": "您的會員資格已取消，將於 {endsOn} 結束，此後不再收費。",
+    "refund": "我們將以您的付款方式退還 {refund}。",
+    "notice": "請保留此郵件以供查閱。",
+    "footer": "{appName}"
+  },
+  "membershipTrialReminder": {
+    "name": "試用即將結束提醒",
+    "subject": "提醒：您的付費會員資格將於 {chargeOn} 開始 — {appName}",
+    "preheader": "除非取消，{chargeOn} 將收取 {amount}。",
+    "heading": "除非您在 {cancelBy} 前取消，否則將於 {chargeOn} 支付 {amount}",
+    "continues": "您的免費試用即將結束。除非您終止，否則會員資格將轉為付費會員。",
+    "charge": "{chargeOn} 將向您收取 {amount}。",
+    "previous": "到目前為止您未支付任何費用：這比之前多 {amount}。",
+    "after": "此後您將{every}支付 {each}，直到您終止為止。",
+    "minimum": "如果您不採取任何行動，您將至少支付 {minimum}。",
+    "next": "之後的付款日期為 {nextOn}。",
+    "how": "如需終止，請在 {cancelBy} 前於 {page} 取消。",
+    "howReply": "如需終止，請在 {cancelBy} 前於您的帳戶中取消。",
+    "everyDay": "每天",
+    "everyDays": "每 {n} 天",
+    "everyWeek": "每週",
+    "everyWeeks": "每 {n} 週",
+    "everyMonth": "每月",
+    "everyMonths": "每 {n} 個月",
+    "everyYear": "每年",
+    "everyYears": "每 {n} 年",
+    "footer": "{appName}",
+    "contactReply": "您也可以回覆本郵件來終止。",
+    "contactPhone": "您也可以致電 {phone} 來終止。"
   }
 }

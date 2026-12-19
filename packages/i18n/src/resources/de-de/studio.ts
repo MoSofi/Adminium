@@ -5709,7 +5709,14 @@ export default {
         "titleLive": "Das Standard-Kundenportal von {service} erlaubt mehr als Adminium",
         "titleTest": "Das Standard-Kundenportal von {service} erlaubt mehr als Adminium (Testmodus)",
         "fix": "Schalten Sie das in den Kundenportal-Einstellungen von {service} aus. Adminium schickt Mitglieder in ein eigenes Portal, das nichts davon erlaubt."
-      }
+      },
+      "ukRules": "Britische Abo-Regeln",
+      "ukRulesHelp": "Für Mitgliedschaften ab dem 1. Januar 2027: Mitglieder erhalten eine Erinnerung, bevor ein bezahlter Zeitraum beginnt, und eine Mitteilung, wenn ihre Mitgliedschaft endet. Beides lässt sich nicht abschalten.",
+      "ukAuto": "Wenn Ihr Geschäft im Vereinigten Königreich ist",
+      "ukAutoHint": "Aus dem Land des Geschäfts auf Ihrer Bezahlseite gelesen.",
+      "ukOn": "Immer",
+      "ukOnHint": "Sie verkaufen von anderswo an Mitglieder im Vereinigten Königreich.",
+      "ukOff": "Nie"
     }
   },
   "appDocuments": {

@@ -990,7 +990,18 @@ export default {
     "look": "Nepodařilo se ji hned přiřadit k žádnému členství. Někdo se na ni podívá a napíše vám.",
     "undo": "Neposlali jste ji vy, nebo jste si to rozmysleli? Přihlaste se do té doby a členství si ponechte.",
     "notice": "Tento e-mail si uschovejte.",
-    "footer": "{appName}"
+    "footer": "{appName}",
+    "endsLatest": "Vaše členství končí nejpozději {endsOn}. Do té doby zůstává beze změny.",
+    "declared": "Co jste poslali:",
+    "kindOrdinary": "Druh: řádná výpověď",
+    "kindExtraordinary": "Druh: mimořádná výpověď ze závažného důvodu",
+    "reason": "Důvod: {reason}",
+    "plan": "Členství: {plan}",
+    "wishEarliest": "Požadovaný konec: k nejbližšímu možnému datu",
+    "wishOn": "Požadovaný konec: {day}",
+    "nameLine": "Jméno: {name}",
+    "proofReply": "O závažném důvodu rozhodneme a napíšeme vám. Máte-li doklad, který ho dokládá, odpovězte s ním na tento e-mail; lékařské potvrzení nemusí uvádět nemoc.",
+    "proof": "O závažném důvodu rozhodneme a napíšeme vám. Máte-li doklad, který ho dokládá, pošlete nám ho; lékařské potvrzení nemusí uvádět nemoc."
   },
   "forms": {
     "answerTitle": "Nová odpověď: {form}",
@@ -1455,5 +1466,40 @@ export default {
       "next": "další odpověď",
       "resolution": "vyřešení"
     }
+  },
+  "membershipEnding": {
+    "name": "Členství vypovězeno",
+    "subject": "Vaše členství končí {endsOn} — {appName}",
+    "preheader": "Vypovězeno: končí {endsOn}.",
+    "heading": "Vaše členství končí {endsOn}",
+    "ends": "Vaše členství je vypovězeno. Končí {endsOn} a poté už se nic neúčtuje.",
+    "refund": "Vracíme vám {refund}, stejnou cestou, jakou jste platili.",
+    "notice": "Tento e-mail si uschovejte.",
+    "footer": "{appName}"
+  },
+  "membershipTrialReminder": {
+    "name": "Připomínka: konec zkušební doby",
+    "subject": "Připomínka: vaše placené členství začíná {chargeOn} — {appName}",
+    "preheader": "{amount} dne {chargeOn}, pokud nevypovíte.",
+    "heading": "Dne {chargeOn} zaplatíte {amount}, pokud nevypovíte do {cancelBy}",
+    "continues": "Vaše zkušební doba zdarma končí. Členství pokračuje jako placené, pokud ho neukončíte.",
+    "charge": "Dne {chargeOn} vám bude účtováno {amount}.",
+    "previous": "Dosud jste neplatili nic: to je o {amount} více než dříve.",
+    "after": "Poté platíte {each} {every}, dokud členství neukončíte.",
+    "minimum": "Pokud nic neuděláte, zaplatíte nejméně {minimum}.",
+    "next": "Další platba je {nextOn}.",
+    "how": "Chcete-li ho ukončit, vypovězte do {cancelBy} na {page}.",
+    "howReply": "Chcete-li ho ukončit, vypovězte do {cancelBy} ve svém účtu u nás.",
+    "everyDay": "každý den",
+    "everyDays": "každých {n} dní",
+    "everyWeek": "každý týden",
+    "everyWeeks": "každých {n} týdnů",
+    "everyMonth": "každý měsíc",
+    "everyMonths": "každých {n} měsíců",
+    "everyYear": "každý rok",
+    "everyYears": "každých {n} let",
+    "footer": "{appName}",
+    "contactReply": "Můžete také odpovědět na tento e-mail a členství ukončit.",
+    "contactPhone": "Můžete nám také zavolat na {phone} a členství ukončit."
   }
 } as const;

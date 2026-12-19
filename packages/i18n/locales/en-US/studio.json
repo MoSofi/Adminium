@@ -5699,7 +5699,14 @@
         "titleLive": "{service}’s default customer portal allows more than Adminium does",
         "titleTest": "{service}’s default customer portal allows more than Adminium does (test mode)",
         "fix": "Turn these off in {service}’s customer portal settings. Adminium sends members to a portal of its own that allows none of them."
-      }
+      },
+      "ukRules": "UK subscription rules",
+      "ukRulesHelp": "For memberships joined from 1 January 2027: members get a reminder before a paid period starts and a notice when their membership ends, which cannot be switched off.",
+      "ukAuto": "When your shop is in the United Kingdom",
+      "ukAutoHint": "Read from the shop country of your pay page.",
+      "ukOn": "Always",
+      "ukOnHint": "You sell to members in the United Kingdom from elsewhere.",
+      "ukOff": "Never"
     }
   },
   "appDocuments": {

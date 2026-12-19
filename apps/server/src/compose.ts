@@ -381,7 +381,7 @@ import { createPeopleConsent, type PeopleConsent } from './people/consent-writes
 import { createTickConfirm } from './people/confirm-tick.js';
 import { publishPublicWrite } from './public-api/publish.js';
 import { PAYMENTS_RECORD_PICKUP_CRON, PAYMENTS_RECORD_PICKUP_NAME, pickUpRecordings, registerPaymentsRecordHandler } from './payments/record.js';
-import { OUTBOX_SEND_JOB_KIND, OUTBOX_SWEEP_SCHEDULE_NAME, createOutboxSender, registerOutboxSendHandler } from './outbox/sender.js';
+import { OUTBOX_SEND_JOB_KIND, OUTBOX_SWEEP_SCHEDULE_NAME, appContact, createOutboxSender, registerOutboxSendHandler } from './outbox/sender.js';
 import { createMarketingMail, type MarketingSeams } from './email/marketing.js';
 import { tableAudienceSeams } from './email/audience-table.js';
 import { announceEffects } from './states/effects.js';
@@ -2982,7 +2982,16 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   // What a webhook queues (settle), and the sweep that stands in for a webhook that never came.
   registerPaymentsSettleHandler(jobs.registry, { meta, checkout: paymentCheckout });
   // A membership's settle: what its service says, written into meta and the app's mirror.
-  const membershipDeps = { meta, sources: paymentSources, writes: recordWrites, app, subscriptionFor: subscriptionLookup, enqueue: (input: EnqueueJobInput) => jobs.enqueue(input) };
+  const membershipDeps = {
+    meta,
+    sources: paymentSources,
+    writes: recordWrites,
+    app,
+    subscriptionFor: subscriptionLookup,
+    enqueue: (input: EnqueueJobInput) => jobs.enqueue(input),
+    // How an app speaks for itself in the UK notices (`memberships/uk.ts`): its name, where a reply goes, its phone.
+    contact: (connectionId: string, appKey: string) => appContact(meta, manager, appKey, connectionId),
+  };
   // An erasure's and a download's half of a person's memberships, by their address.
   const membershipPrivacy = { ...membershipDeps, manager };
   const membershipErasure: MembershipErasure = {

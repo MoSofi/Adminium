@@ -980,7 +980,18 @@
     "look": "We could not match it to a membership at once. Someone will look at it and write to you.",
     "undo": "Did you not send this, or have you changed your mind? Sign in before then and keep your membership.",
     "notice": "Keep this email for your records.",
-    "footer": "{appName}"
+    "footer": "{appName}",
+    "endsLatest": "Your membership ends on {endsOn} at the latest. Until then it stays as it is.",
+    "declared": "What you sent:",
+    "kindOrdinary": "Type: ordinary cancellation",
+    "kindExtraordinary": "Type: extraordinary cancellation for a serious reason",
+    "reason": "Reason: {reason}",
+    "plan": "Membership: {plan}",
+    "wishEarliest": "End asked for: the earliest possible date",
+    "wishOn": "End asked for: {day}",
+    "nameLine": "Name: {name}",
+    "proofReply": "We decide on the serious reason and write to you. If you have a document that shows it, reply to this email with it; a doctor’s note need not name the illness.",
+    "proof": "We decide on the serious reason and write to you. If you have a document that shows it, send it to us; a doctor’s note need not name the illness."
   },
   "forms": {
     "answerTitle": "New answer: {form}",
@@ -1445,5 +1456,40 @@
       "next": "next reply",
       "resolution": "resolution"
     }
+  },
+  "membershipEnding": {
+    "name": "Membership cancelled",
+    "subject": "Your membership ends on {endsOn} — {appName}",
+    "preheader": "Cancelled: it ends on {endsOn}.",
+    "heading": "Your membership ends on {endsOn}",
+    "ends": "Your membership has been cancelled. It ends on {endsOn}, and nothing more is charged after that.",
+    "refund": "We refund {refund} to you, to the way you paid.",
+    "notice": "Keep this email for your records.",
+    "footer": "{appName}"
+  },
+  "membershipTrialReminder": {
+    "name": "Trial ending reminder",
+    "subject": "Reminder: your paid membership starts on {chargeOn} — {appName}",
+    "preheader": "{amount} on {chargeOn} unless you cancel.",
+    "heading": "You pay {amount} on {chargeOn} unless you cancel by {cancelBy}",
+    "continues": "Your free trial is ending. Your membership continues as a paid membership unless you end it.",
+    "charge": "On {chargeOn} you will be charged {amount}.",
+    "previous": "You have paid nothing so far: this is {amount} more than before.",
+    "after": "After that you pay {each} {every} until you end it.",
+    "minimum": "If you do nothing, you will pay at least {minimum}.",
+    "next": "The payment after that is on {nextOn}.",
+    "how": "To end it, cancel by {cancelBy} on {page}.",
+    "howReply": "To end it, cancel by {cancelBy} in your account with us.",
+    "everyDay": "every day",
+    "everyDays": "every {n} days",
+    "everyWeek": "every week",
+    "everyWeeks": "every {n} weeks",
+    "everyMonth": "every month",
+    "everyMonths": "every {n} months",
+    "everyYear": "every year",
+    "everyYears": "every {n} years",
+    "footer": "{appName}",
+    "contactReply": "You can also reply to this email to end it.",
+    "contactPhone": "You can also call us on {phone} to end it."
   }
 }

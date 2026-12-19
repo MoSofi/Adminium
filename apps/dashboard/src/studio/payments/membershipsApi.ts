@@ -27,6 +27,8 @@ export interface MembershipSettingsView {
   linkGraceDays: number | null;
   renewDaysBefore: number | null;
   ways: MembershipWay[];
+  /** The UK subscription rules set by hand, or null: as the shop's country says (plan 96). */
+  ukRules: 'on' | 'off' | null;
 }
 
 export interface MembershipCounts {
@@ -99,6 +101,7 @@ export type MembershipSettingsChange = Partial<{
   linkGraceDays: number | null;
   renewDaysBefore: number | null;
   ways: MembershipWay[];
+  ukRules: 'on' | 'off' | null;
 }>;
 
 export const MEMBERSHIPS_QUERY_KEY = ['payments', 'memberships'] as const;

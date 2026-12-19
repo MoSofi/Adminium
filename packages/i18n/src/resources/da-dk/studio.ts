@@ -5709,7 +5709,14 @@ export default {
         "titleLive": "{service}s standardkundeportal tillader mere end Adminium",
         "titleTest": "{service}s standardkundeportal tillader mere end Adminium (testtilstand)",
         "fix": "Slå dem fra i {service}s indstillinger for kundeportalen. Adminium sender medlemmer til sin egen portal, som ikke tillader nogen af dem."
-      }
+      },
+      "ukRules": "Britiske abonnementsregler",
+      "ukRulesHelp": "For medlemskaber tegnet fra 1. januar 2027: medlemmer får en påmindelse, før en betalt periode starter, og en meddelelse, når deres medlemskab slutter. Det kan ikke slås fra.",
+      "ukAuto": "Når din butik er i Storbritannien",
+      "ukAutoHint": "Læses fra butikkens land på din betalingsside.",
+      "ukOn": "Altid",
+      "ukOnHint": "Du sælger fra et andet land til medlemmer i Storbritannien.",
+      "ukOff": "Aldrig"
     }
   },
   "appDocuments": {

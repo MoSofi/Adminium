@@ -204,7 +204,8 @@ export default {
       "endedTalking": "A membership ended here, and its subscription at {provider} still sends news. Check that {provider} stopped charging it.",
       "silent": "Memberships renewed at {provider} and no news came. Renewals are found by asking, more slowly.",
       "putRight": "Member rows of {app} that no longer said what their memberships do, now put right: {n}.",
-      "cancelForm": "A cancellation through the cancel form of {app} matched no membership by itself. Look up {name} ({address}) and write to them."
+      "cancelForm": "A cancellation through the cancel form of {app} matched no membership by itself. Look up {name} ({address}) and write to them.",
+      "cancelFormSerious": "{name} ({address}) cancelled their membership of {app} for a serious reason: “{reason}”. It ends on {ends} unless you accept the reason and end it sooner. Write to them with your decision."
     }
   },
   "refund": {

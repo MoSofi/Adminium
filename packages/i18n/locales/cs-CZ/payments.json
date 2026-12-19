@@ -194,7 +194,8 @@
       "endedTalking": "Členství zde skončilo, ale jeho předplatné u {provider} stále posílá zprávy. Ověřte, že {provider} přestal účtovat platby.",
       "silent": "U {provider} se obnovila členství, ale nepřišla žádná zpráva. Obnovení se nyní zjišťují dotazováním, pomaleji.",
       "putRight": "Počet řádků členů aplikace {app}, které už neodpovídaly jejich členstvím a byly opraveny: {n}.",
-      "cancelForm": "Výpověď z formuláře aplikace {app} sama neodpovídala žádnému členství. Vyhledejte {name} ({address}) a napište mu/jí."
+      "cancelForm": "Výpověď z formuláře aplikace {app} sama neodpovídala žádnému členství. Vyhledejte {name} ({address}) a napište mu/jí.",
+      "cancelFormSerious": "{name} ({address}) vypověděl(a) členství v {app} ze závažného důvodu: „{reason}“. Skončí {ends}, pokud důvod nepřijmete a neukončíte ho dříve. Napište této osobě své rozhodnutí."
     }
   },
   "refund": {
