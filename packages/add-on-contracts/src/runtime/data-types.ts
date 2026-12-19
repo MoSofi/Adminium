@@ -360,7 +360,10 @@ export interface StudioPresetInput {
 export interface StudioPreset {
   /** `<app>/<preset>`, e.g. `ecommerce-shop/product-texts`. */
   id: string;
-  /** The app it is for, as installed here (`ecommerce-shop@0.3.1`). */
+  /**
+   * The app it is for, as installed here (`ecommerce-shop@0.3.1`); for a preset offered whatever
+   * apps there are, the add-on that keeps its results (`media@0.1.0`), or `*`.
+   */
   app: string;
   kind: 'run' | 'job';
   label: string;
@@ -368,10 +371,40 @@ export interface StudioPreset {
   /** What a done run charges, shown before it runs. */
   credits: number;
   inputs: readonly StudioPresetInput[];
-  /** The record columns it reads: the first entry is the record's own table. */
+  /**
+   * The record columns it reads: the first entry is the record's own table. Tables are named by
+   * their app's short names (`lessons`, Media's `media`), as in its manifest.
+   */
   reads: readonly { table: string; columns: readonly string[]; as?: string; via?: string; of?: string; last?: number }[];
   /** What it makes, and where each result can be saved. */
-  outputs: readonly { field: string; kind: 'text' | 'list' | 'picture'; label: string; to: { table: string; column: string } | { email: 'subject' | 'body' } }[];
+  outputs: readonly { field: string; kind: 'text' | 'number' | 'list' | 'picture' | 'rows'; label: string; to: StudioOutputTarget }[];
+}
+
+/**
+ * Where a result can be saved: a column of the record (or of a row it reaches); the record's send
+ * flow, as a draft; new rows (a `rows` result: each table it may add to, with the columns it may
+ * set); or only as part of the new rows of the `rows` output named (`inRows`).
+ */
+export type StudioOutputTarget =
+  | { table: string; column: string }
+  | { email: 'subject' | 'body' }
+  | { rows: readonly { table: string; columns: readonly string[] }[] }
+  | { inRows: string };
+
+/**
+ * A row a run hands back to be created. Nothing is written by the run: the page saves the rows in
+ * list order, as the person, when they save, each through the normal save.
+ */
+export interface StudioNewRow {
+  /** The row's name inside the run, so a later row can point at it. */
+  ref: string;
+  /** The table, as this database names it (an add-on that prefixes its tables: `media_media`). */
+  table: string;
+  values: Record<string, unknown>;
+  /** Columns set to the id of a row saved before it: an earlier row's `ref`, or `$record` for the run's record. */
+  links?: Record<string, string>;
+  /** Columns that take a picture of the run: the file id it was kept as (the person's own, not yet in any record). */
+  files?: Record<string, string>;
 }
 
 export interface StudioPresets {
@@ -389,10 +422,15 @@ export interface StudioCredits {
   billing_url: string;
 }
 
-/** A result of a run: words and lists as made; a picture kept as the person's own new file, not yet in any record. */
+/**
+ * A result of a run: words, numbers and lists as made (an empty text is left out); a picture kept as
+ * the person's own new file, not yet in any record; new rows to save, in order.
+ */
 export type StudioResult =
   | { field: string; kind: 'text'; value: string }
+  | { field: string; kind: 'number'; value: number }
   | { field: string; kind: 'list'; value: unknown[] }
+  | { field: string; kind: 'rows'; value: readonly StudioNewRow[] }
   | { field: string; kind: 'picture'; fileId: string; mime: string; contentPath: string; made: { service: string; model: string } };
 
 export interface StudioRun {

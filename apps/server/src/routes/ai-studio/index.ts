@@ -22,14 +22,23 @@
  *   3. pictures go as the cleaned bytes (`cleanPicture`: no place, no camera, no comment), inline;
  *   4. only the inputs the preset asks for are sent.
  * Studio's pictures come back as bytes; each is kept as the person's own unattached upload (made with
- * AI, cleaned, for the record's database) and answered by its file id. Texts pass through. Each run is
- * audited as `studio.run`: the preset, the credits charged, the run and the file ids, never the words.
+ * AI, cleaned, for the record's database) and answered by its file id. Texts, numbers and lists pass
+ * through. New rows (`rows`) pass through for the add-on's page to save as the person, in order, when
+ * they save: this server writes none of them. A row's table is named as this database has it (an
+ * add-on that prefixes its tables keeps Media's `media` as `media_media`), and a picture of the run it
+ * takes (`files`: `picture#0`) by the file id the picture was kept under. Each run is audited as
+ * `studio.run`: the preset, the credits charged, the run and the file ids, never the words.
+ *
+ * WHAT STUDIO IS TOLD OF THIS SERVER: its apps and its add-ons, apart (`apps`, `addons`), each as
+ * `key@version`, so it offers the presets they fit (a preset that keeps its results in Media needs
+ * the Media add-on). The table names a preset uses are its app's own short names: they are found
+ * here on the database of the run, never sent from here.
  */
 import { Readable } from 'node:stream';
 
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
-import { filesRepo, settingsRepo, type FileMade, type MetaDb, type StoredFile } from '@adminium/meta';
+import { appTablesRepo, filesRepo, realTableOf, settingsRepo, type FileMade, type MetaDb, type StoredFile } from '@adminium/meta';
 
 import { createStudioClient, type StudioClient, type StudioFetch } from '../../ai-studio/client.js';
 import type { StudioConfig } from '../../ai-studio/config.js';
@@ -89,9 +98,15 @@ interface PresetRead {
 }
 interface PresetDescription {
   id: string;
+  /** The app (or add-on) whose short table names it uses: `crm` of `crm@1.2.0`; null for a preset for any app (`*`). */
+  appKey: string | null;
   inputs: { id: string; kind: string }[];
   reads: PresetRead[];
 }
+
+/** A preset's short table name as this database has it. */
+type TableNamer = (ref: string) => string;
+const asNamed: TableNamer = (ref) => ref;
 
 type Row = Record<string, unknown>;
 const isObject = (value: unknown): value is Row => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -114,7 +129,31 @@ function presetOf(value: unknown): PresetDescription | null {
       ...(typeof read.last === 'number' ? { last: read.last } : {}),
     });
   }
-  return { id: value.id, inputs, reads };
+  const app = typeof value.app === 'string' ? value.app : '*';
+  const appKey = app === '*' ? null : (app.split('@')[0] ?? null);
+  return { id: value.id, appKey: appKey === '' ? null : appKey, inputs, reads };
+}
+
+/** A picture of the run as a new row names it: its output field and its place among that field's pictures. */
+const pictureRef = (field: string, index: number): string => `${field}#${String(index)}`;
+
+/**
+ * New rows a run hands back (`rows`), as the add-on's page saves them: each row's table as this
+ * database names it, and each picture of the run it takes by the file id the picture was kept
+ * under. A picture that was not kept is left out of the row (the row is saved without it). Links
+ * (`$record`, an earlier row's ref) pass as Studio said them: the page knows both.
+ */
+function rowsHere(value: unknown, named: TableNamer, kept: ReadonlyMap<string, string>): unknown {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((row) => {
+    if (!isObject(row) || typeof row.table !== 'string') return [];
+    const files: Row = {};
+    for (const [column, ref] of Object.entries(isObject(row.files) ? row.files : {})) {
+      const id = typeof ref === 'string' ? kept.get(ref) : undefined;
+      if (id !== undefined) files[column] = id;
+    }
+    return [{ ...row, table: named(row.table), ...(isObject(row.files) ? { files } : {}) }];
+  });
 }
 
 /** Only these columns of a row, as the person read them. */
@@ -143,8 +182,14 @@ export function aiStudioRoutes(deps: AiStudioRoutesDeps) {
   const { canRead } = fileReadRule(deps);
   /** Studio's presets, by language and apps: one list a minute for the whole install. */
   const presetsCache = new Map<string, { at: number; answer: Row }>();
-  /** Runs started here: whose they are, and (once done) what came back, stored. */
-  const runs = new Map<string, { userId: string; connectionId: string | undefined; results: unknown[] | null }>();
+  /** Runs started here: whose they are, the app whose table names it uses, and (once done) what came back, stored. */
+  const runs = new Map<string, RunKept>();
+  interface RunKept {
+    userId: string;
+    connectionId: string | undefined;
+    appKey: string | null;
+    results: unknown[] | null;
+  }
 
   /** The person behind a request, holding `ai.make`, on a server with Studio on: their id and Studio. */
   async function person(request: FastifyRequest): Promise<{ userId: string; studio: StudioClient }> {
@@ -156,18 +201,38 @@ export function aiStudioRoutes(deps: AiStudioRoutesDeps) {
     return { userId, studio: client };
   }
 
-  /** The apps (and add-ons) installed here, as `key@version`: what Studio fits its presets to. */
-  async function installedApps(): Promise<string[]> {
-    const rows = await meta.db.selectFrom('adminium_manifests').select(['manifestKey', 'version']).where('status', 'in', ['installed', 'updating']).execute();
-    return [...new Set(rows.map((row) => `${row.manifestKey}@${row.version}`))].sort();
+  /** The apps and the add-ons installed here, apart, each as `key@version`: what Studio fits its presets to. */
+  async function installed(): Promise<{ apps: string[]; addons: string[] }> {
+    const rows = await meta.db.selectFrom('adminium_manifests').select(['manifestKey', 'version', 'kind']).where('status', 'in', ['installed', 'updating']).execute();
+    const of = (kind: string): string[] => [...new Set(rows.filter((row) => row.kind === kind).map((row) => `${row.manifestKey}@${row.version}`))].sort();
+    return { apps: of('app'), addons: of('add-on') };
+  }
+
+  /**
+   * How a preset's short table names read on one database: the table the install of its app made
+   * there (`lessons` → `learning_platform_lessons` for an app that prefixes its tables), else an
+   * add-on's (`media` → `media_media`), else another app's; a name no install records is the
+   * table's own. The preset's own app is looked in first, so another app's table of the same short
+   * name is never taken for its own.
+   */
+  async function tableNamer(connectionId: string | undefined, appKey: string | null): Promise<TableNamer> {
+    if (connectionId === undefined) return asNamed;
+    const addOnKeys = new Set((await meta.db.selectFrom('adminium_manifests').select('manifestKey').where('kind', '=', 'add-on').execute()).map((row) => row.manifestKey));
+    const rank = (key: string): number => (key === appKey ? 0 : addOnKeys.has(key) ? 1 : 2);
+    const live = (await appTablesRepo(meta).forConnection(connectionId))
+      .filter((record) => record.role === 'app' && (record.state === 'created' || record.state === 'adopted' || record.state === 'shared'))
+      .sort((a, b) => rank(a.appKey) - rank(b.appKey));
+    const names = new Map<string, string>();
+    for (const record of live) if (!names.has(record.ref)) names.set(record.ref, realTableOf(record));
+    return (ref) => names.get(ref) ?? ref;
   }
 
   async function presetsFor(studio: StudioClient, lang: string): Promise<Row> {
-    const apps = await installedApps();
-    const key = `${lang}|${apps.join(',')}`;
+    const { apps, addons } = await installed();
+    const key = `${lang}|${apps.join(',')}|${addons.join(',')}`;
     const kept = presetsCache.get(key);
     if (kept !== undefined && now() - kept.at < STUDIO_PRESETS_TTL_MS) return kept.answer;
-    const answer = await studio.presets({ apps, lang });
+    const answer = await studio.presets({ apps, addons, lang });
     if (presetsCache.size > 50) presetsCache.clear();
     presetsCache.set(key, { at: now(), answer });
     return answer;
@@ -207,13 +272,13 @@ export function aiStudioRoutes(deps: AiStudioRoutesDeps) {
    * was opened before (`opened`); a row it links to and the rows that link to it are read as the
    * person too, so a row or a column they may not read is not sent.
    */
-  async function recordValues(app: FastifyInstance, request: FastifyRequest, record: NonNullable<StudioRunBody['record']>, own: { id: string; name: string; primaryKey: string[] }, opened: Row, reads: readonly PresetRead[]): Promise<Row> {
+  async function recordValues(app: FastifyInstance, request: FastifyRequest, record: NonNullable<StudioRunBody['record']>, own: { id: string; name: string; primaryKey: string[] }, opened: Row, reads: readonly PresetRead[], named: TableNamer): Promise<Row> {
     const [first, ...related] = reads;
     if (first === undefined) return {};
     const values = pick(opened, first.columns);
     for (const read of related) {
       if (read.as === undefined) continue;
-      const target = await tableIdOf(meta, record.connectionId, read.table);
+      const target = await tableIdOf(meta, record.connectionId, named(read.table));
       if (target === null) continue;
       if (read.via !== undefined) {
         const link = opened[read.via];
@@ -234,20 +299,26 @@ export function aiStudioRoutes(deps: AiStudioRoutesDeps) {
 
   /**
    * A run's answer as the person is given it: each picture kept as their own unattached upload,
-   * answered by its file id; everything else as Studio said it.
+   * answered by its file id; new rows with their tables as this database names them and the
+   * pictures they take by those file ids; everything else (texts, numbers, lists) as Studio said it.
    */
-  async function keptResults(userId: string, connectionId: string | undefined, results: unknown[]): Promise<{ results: unknown[]; fileIds: string[] }> {
+  async function keptResults(userId: string, connectionId: string | undefined, results: unknown[], named: TableNamer): Promise<{ results: unknown[]; fileIds: string[] }> {
     const settings = settingsRepo(meta);
     const configured = await settings.get('files.maxBytes');
     const maxBytes = deps.uploadMaxBytes == null ? configured : Math.min(configured, deps.uploadMaxBytes);
     const out: unknown[] = [];
     const fileIds: string[] = [];
+    /** `<field>#<n>` (the n-th picture of that field, from 0) → the file it was kept as. */
+    const kept = new Map<string, string>();
+    const seen = new Map<string, number>();
     let n = 0;
     for (const result of results) {
       if (!isObject(result) || result.kind !== 'picture') {
         out.push(result);
         continue;
       }
+      const ref = pictureRef(String(result.field), seen.get(String(result.field)) ?? 0);
+      seen.set(String(result.field), (seen.get(String(result.field)) ?? 0) + 1);
       if (typeof result.bytes !== 'string') continue;
       n += 1;
       const given = isObject(result.made) ? result.made : {};
@@ -279,12 +350,14 @@ export function aiStudioRoutes(deps: AiStudioRoutesDeps) {
         ...(connectionId === undefined ? {} : { entityConnectionId: connectionId }),
       });
       fileIds.push(stored.file.id);
+      kept.set(ref, stored.file.id);
       out.push({ field: result.field, kind: 'picture', fileId: stored.file.id, mime: stored.file.mime, contentPath: `/api/v1/files/${stored.file.id}/content`, made: { service: made.service, model: made.model } });
     }
-    return { results: out, fileIds };
+    // New rows after every picture is kept: a row names a picture of the run, wherever it came in the list.
+    return { results: out.map((result) => (isObject(result) && result.kind === 'rows' ? { ...result, value: rowsHere(result.value, named, kept) } : result)), fileIds };
   }
 
-  function remember(id: string, entry: { userId: string; connectionId: string | undefined; results: unknown[] | null }): void {
+  function remember(id: string, entry: RunKept): void {
     runs.delete(id);
     runs.set(id, entry);
     while (runs.size > STUDIO_RUNS_KEPT) runs.delete(runs.keys().next().value!);
@@ -359,24 +432,27 @@ export function aiStudioRoutes(deps: AiStudioRoutesDeps) {
             inputs[input.id] = String(value);
           }
         }
+        // The preset's short table names, as the database of the run has them (Studio is sent the short ones).
+        const tablesHere = await tableNamer(keepFor, preset.appKey);
         let wireRecord: { table: string; values: Row } | undefined;
         if (record !== undefined && own !== null && opened !== null && preset.reads.length > 0) {
           const first = preset.reads[0]!;
-          if (first.table !== own.name) throw new ValidationFailedError(`This preset reads a row of ${first.table}.`, { record: 'wrong-table' });
-          wireRecord = { table: first.table, values: await recordValues(app, request, record, own, opened, preset.reads) };
+          if ((await tableIdOf(meta, record.connectionId, tablesHere(first.table))) !== own.id) throw new ValidationFailedError(`This preset reads a row of ${first.table}.`, { record: 'wrong-table' });
+          wireRecord = { table: first.table, values: await recordValues(app, request, record, own, opened, preset.reads, tablesHere) };
         }
 
         // 4. The run.
-        const answer = await studio.run({ preset: preset.id, apps: await installedApps(), language, inputs, ...(wireRecord === undefined ? {} : { record: wireRecord }) });
+        const { apps, addons } = await installed();
+        const answer = await studio.run({ preset: preset.id, apps, addons, language, inputs, ...(wireRecord === undefined ? {} : { record: wireRecord }) });
         const runId = typeof answer.id === 'string' ? answer.id : typeof answer.job === 'string' ? answer.job : null;
         let fileIds: string[] = [];
         let reply: Row = answer;
         if (Array.isArray(answer.results)) {
-          const kept = await keptResults(userId, keepFor, answer.results);
+          const kept = await keptResults(userId, keepFor, answer.results, tablesHere);
           fileIds = kept.fileIds;
           reply = { ...answer, results: kept.results };
         }
-        if (runId !== null) remember(runId, { userId, connectionId: keepFor, results: Array.isArray(reply.results) ? reply.results : null });
+        if (runId !== null) remember(runId, { userId, connectionId: keepFor, appKey: preset.appKey, results: Array.isArray(reply.results) ? reply.results : null });
         await app.rbac.audit(request, {
           category: 'app',
           action: 'studio.run',
@@ -411,7 +487,7 @@ export function aiStudioRoutes(deps: AiStudioRoutesDeps) {
         const answer = await studio.runState(request.params.id);
         if (known.results !== null) return { ...answer, results: known.results };
         if (!Array.isArray(answer.results)) return answer;
-        const kept = await keptResults(userId, known.connectionId, answer.results);
+        const kept = await keptResults(userId, known.connectionId, answer.results, await tableNamer(known.connectionId, known.appKey));
         remember(request.params.id, { ...known, results: kept.results });
         await app.rbac.audit(request, {
           category: 'app',

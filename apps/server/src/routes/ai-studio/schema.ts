@@ -42,5 +42,9 @@ export const studioPictureResult = z.object({
   made: z.object({ service: z.string(), model: z.string() }),
 });
 
-/** Studio's answer, passed on. A run's `results` carry file ids for pictures (above); texts and lists as they came. */
+/**
+ * Studio's answer, passed on. A run's `results` carry file ids for pictures (above); texts, numbers
+ * and lists as they came; new rows (`rows`) with their tables as this database names them and the
+ * pictures they take by file id.
+ */
 export const studioAnswer = z.object({}).passthrough();

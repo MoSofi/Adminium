@@ -9,7 +9,7 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
-import { filesRepo, manifestsRepo, permissionsRepo, rolesRepo } from '@adminium/meta';
+import { appTablesRepo, filesRepo, manifestsRepo, permissionsRepo, rolesRepo } from '@adminium/meta';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { studioConfig } from '../src/ai-studio/config.js';
@@ -56,7 +56,7 @@ interface Seen {
 class FakeStudio {
   server!: Server;
   seen: Seen[] = [];
-  mode: 'done' | 'refuse' | 'job' | 'slow' = 'done';
+  mode: 'done' | 'refuse' | 'job' | 'slow' | 'rows' = 'done';
   /** A job's polls answered "running" before it is done. */
   jobPolls = 0;
 
@@ -89,6 +89,25 @@ class FakeStudio {
     ];
   }
 
+  /** A run that makes a number, two pictures and new rows, the second row taking the second picture (`studio-api@1`). */
+  private rows(): unknown[] {
+    const picture = { field: 'picture', kind: 'picture', mime: 'image/png', bytes: PICTURE.toString('base64'), made: { service: 'adminium-studio', preset: PRESET.id, model: 'gpt-image-2', at: MADE_AT } };
+    return [
+      picture,
+      picture,
+      { field: 'minutes', kind: 'number', value: 25 },
+      {
+        field: 'media',
+        kind: 'rows',
+        value: [
+          { ref: 'one', table: 'media', values: { title: 'First', made_with_ai: true }, links: { for_record: '$record' }, files: { file: 'picture#0' } },
+          { ref: 'two', table: 'media', values: { title: 'Second' }, links: { parent: 'one' }, files: { file: 'picture#1', thumb: 'picture#7' } },
+          { ref: 'deal', table: 'deals', values: { title: 'A deal of its own' } },
+        ],
+      },
+    ];
+  }
+
   private async answer(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const chunks: Buffer[] = [];
     for await (const chunk of req) chunks.push(chunk as Buffer);
@@ -117,6 +136,7 @@ class FakeStudio {
         return;
       }
       if (this.mode === 'job') return send(200, this.run('run_job', 'running'));
+      if (this.mode === 'rows') return send(200, this.run('run_rows', 'done', this.rows()));
       return send(200, this.run(`run_${String(this.seen.length)}`, 'done', this.results()));
     }
     if (req.method === 'GET' && url === '/studio/v1/runs/run_job') {
@@ -174,6 +194,9 @@ for (const [dialect, available] of ENGINES) {
       deals = w.id('deals');
       // An app installed here: what Studio fits its presets to.
       await manifestsRepo(w.meta, { encrypt: (value) => value, decrypt: (value) => value }).install({ manifestKey: 'crm', version: '1.2.0', kind: 'app', source: 'file', document: {}, status: 'installed' });
+      // An add-on installed here, whose table is kept under its prefix: `media` is `media_media` on this database.
+      const media = await manifestsRepo(w.meta, { encrypt: (value) => value, decrypt: (value) => value }).install({ manifestKey: 'media', version: '0.1.0', kind: 'add-on', source: 'file', document: {}, status: 'installed' });
+      await appTablesRepo(w.meta).record({ appKey: 'media', manifestId: media.row.id, connectionId: w.connectionId, ref: 'media', tableName: 'media_media', owned: true, state: 'created', prefix: 'media_' });
       const all = { actions: ['read', 'create', 'update'] as never };
       // Dana makes content: she reads and writes deals, reads companies and follow-ups.
       await w.role('maker', { deals: all, companies: { actions: ['read'] as never }, followups: { actions: ['read'] as never } });
@@ -210,7 +233,9 @@ for (const [dialect, available] of ENGINES) {
       const hits = studio.hits('presets');
       expect(hits).toHaveLength(1);
       const asked = new URL(hits[0]!.url, 'http://x').searchParams;
-      expect(asked.get('apps')!.split(',')).toContain('crm@1.2.0');
+      // Apps and add-ons apart, as Studio reads them.
+      expect(asked.get('apps')!.split(',')).toEqual(['crm@1.2.0']);
+      expect(asked.get('addons')!.split(',')).toEqual(['media@0.1.0']);
       expect(asked.get('lang')).toBe('en-US');
       expect(hits[0]!.authorization).toBe(`Bearer ${KEY}`);
     });
@@ -230,7 +255,8 @@ for (const [dialect, available] of ENGINES) {
       const sent = studio.hits('runs')[0]!.body!;
       expect(sent.preset).toBe(PRESET.id);
       expect(sent.language).toBe('en-US');
-      expect(sent.apps).toContain('crm@1.2.0');
+      expect(sent.apps).toEqual(['crm@1.2.0']);
+      expect(sent.addons).toEqual(['media@0.1.0']);
       // The inputs the preset asks for, and the photo without its camera notes.
       expect(sent.inputs).toEqual({ tone: 'warm', photo: { mime: 'image/png', data: shot.clean.toString('base64') } });
       // The record: its columns in `reads`, the company it links to, its last two follow-ups, and nothing else.
@@ -263,6 +289,27 @@ for (const [dialect, available] of ENGINES) {
       expect(logged).toContain(file.id);
       expect(logged).toContain(PRESET.id);
       expect(logged).not.toContain('warm');
+    });
+
+    it('passes a number and new rows through: each row’s table as this database names it, its pictures by file id, nothing written', async () => {
+      studio.mode = 'rows';
+      const before = (await w.rows('SELECT COUNT(*) AS n FROM deals'))[0]!;
+      const res = await run('dana', { preset: PRESET.id, inputs: {}, record: record(1) });
+      expect(res.statusCode, res.body).toBe(200);
+      const results = json<{ results: Record<string, unknown>[] }>(res).results;
+      const pictures = results.filter((one) => one.kind === 'picture').map((one) => String(one.fileId));
+      expect(pictures).toHaveLength(2);
+      expect(results.find((one) => one.kind === 'number')).toEqual({ field: 'minutes', kind: 'number', value: 25 });
+      expect(results.find((one) => one.kind === 'rows')!.value).toEqual([
+        { ref: 'one', table: 'media_media', values: { title: 'First', made_with_ai: true }, links: { for_record: '$record' }, files: { file: pictures[0] } },
+        // A picture the run did not make is left out of the row.
+        { ref: 'two', table: 'media_media', values: { title: 'Second' }, links: { parent: 'one' }, files: { file: pictures[1] } },
+        // A table no install records is the database's own name.
+        { ref: 'deal', table: 'deals', values: { title: 'A deal of its own' } },
+      ]);
+      expect(res.body).not.toContain('"bytes"');
+      // The page saves the rows as the person; this server wrote none.
+      expect((await w.rows('SELECT COUNT(*) AS n FROM deals'))[0]).toEqual(before);
     });
 
     it('sends a column the person does not read to nobody', async () => {

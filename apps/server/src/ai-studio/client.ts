@@ -4,7 +4,7 @@
  * it: four calls, each with the install's key, each answered as a JSON object
  * or as an `AppError` the routes pass on.
  *
- *   GET  {url}/presets?apps=key@version,…&lang=de-DE
+ *   GET  {url}/presets?apps=key@version,…&addons=key@version,…&lang=de-DE
  *   GET  {url}/credits
  *   POST {url}/runs
  *   GET  {url}/runs/:id
@@ -102,7 +102,8 @@ function refusalOf(status: number, body: unknown, retryAfter: string | null): Ap
 }
 
 export interface StudioClient {
-  presets(input: { apps: readonly string[]; lang: string }): Promise<Record<string, unknown>>;
+  /** The apps and the add-ons installed here, each `key@version`, as Studio fits its presets to them. */
+  presets(input: { apps: readonly string[]; addons: readonly string[]; lang: string }): Promise<Record<string, unknown>>;
   credits(): Promise<Record<string, unknown>>;
   run(body: Record<string, unknown>): Promise<Record<string, unknown>>;
   runState(id: string): Promise<Record<string, unknown>>;
@@ -148,7 +149,7 @@ export function createStudioClient(opts: StudioClientOptions): StudioClient {
   }
 
   return {
-    presets: ({ apps, lang }) => call('GET', `/presets?${new URLSearchParams({ apps: apps.join(','), lang }).toString()}`, undefined, readTimeout),
+    presets: ({ apps, addons, lang }) => call('GET', `/presets?${new URLSearchParams({ apps: apps.join(','), addons: addons.join(','), lang }).toString()}`, undefined, readTimeout),
     credits: () => call('GET', '/credits', undefined, readTimeout),
     run: (body) => call('POST', '/runs', body, runTimeout),
     runState: (id) => call('GET', `/runs/${encodeURIComponent(id)}`, undefined, readTimeout),
