@@ -60,7 +60,7 @@ function describeFor(profile: DocumentProfile): string {
   return (
     `${MANAGED_PREFIX} — "${profile.name}". ` +
     'Editing it here does not change the mapping, and the next save of the mapping ' +
-    'will put this rule back as it was. Change it in Studio → Document mappings.'
+    'will put this rule back as it was. Change it in Admin → Document mappings.'
   );
 }
 

@@ -2068,7 +2068,7 @@ const ENV_HINTS: Record<string, string> = {
     'CSV of absolute folders a local storage destination must lie in, e.g. /srv/files (unset: any folder except Adminium\'s own)',
   ADMINIUM_NETWORK_POLICY: `one of ${NETWORK_POLICIES.join(', ')} (default open; strict also refuses private ranges for source databases, webhooks, storage endpoints, the user's own SMTP server, AI addresses a user saves and add-ons' network calls, this machine too for the last three)`,
   ADMINIUM_LOCAL_DATABASES:
-    'setting (default: a Super Admin may allow databases on this server in Studio) or off (only ADMINIUM_DATABASE_HOSTS counts)',
+    'setting (default: a Super Admin may allow databases on this server in Admin) or off (only ADMINIUM_DATABASE_HOSTS counts)',
   ADMINIUM_TRIAL_MODE: `one of ${BOOLEANISH.join(', ')} (default off; on runs a trial for a stranger: needs ADMINIUM_TRIAL_ENDS_AT, ADMINIUM_SETUP_TOKEN, ADMINIUM_PUBLIC_ORIGIN and ADMINIUM_DATABASE_HOSTS)`,
   ADMINIUM_TRIAL_ENDS_AT: 'when the trial ends, with its zone, e.g. 2026-12-01T00:00:00Z (trial mode only)',
   ADMINIUM_PUBLIC_ORIGIN: 'the operator\'s address for this instance, e.g. https://shop.example.com',

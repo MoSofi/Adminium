@@ -37,7 +37,7 @@ export const importZipCommand: Command = {
     'Unless the bundle was exported with --include-secrets it has no credentials,\n' +
     'and connections need their connection string re-entered afterwards.\n' +
     '\n' +
-    'An "Export everything" file (from Studio, or `adminium archive create --export`)\n' +
+    'An "Export everything" file (from Admin, or `adminium archive create --export`)\n' +
     'is restored whole into a FRESH instance: pages, people, uploads, the project\n' +
     'folder. It carries no passwords, so the import gives one of its Super Admins a\n' +
     'new password: --owner picks who (needed without a terminal when it holds more\n' +

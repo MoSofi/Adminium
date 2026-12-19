@@ -68,7 +68,7 @@ export async function changeTableRule<T extends object>(
       .execute();
     const active = rows.filter((row) => row.status === 'active');
     // More than one of the owner's rows for one rule is a store nobody wrote through here: not guessed at.
-    if (active.length > 1) throw new ConflictError('This table holds two stored rows of this rule. Remove one in Studio, then try again.', 'CONFLICT', { reason: 'duplicate-rule', table: input.table, op: input.op });
+    if (active.length > 1) throw new ConflictError('This table holds two stored rows of this rule. Remove one in Admin, then try again.', 'CONFLICT', { reason: 'duplicate-rule', table: input.table, op: input.op });
     const repo = overridesRepo({ ...meta, db: trx });
     const stored = active[0] === undefined ? null : ((await repo.findById(active[0].id))?.value as T | undefined) ?? null;
     const next = await change(stored);

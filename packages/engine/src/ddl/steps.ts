@@ -358,7 +358,7 @@ export function classifyStep(
       return lite
         ? {
             hazard: 'refused',
-            rationale: 'SQLite has no comment syntax; the Studio label is the labelling path.',
+            rationale: 'SQLite has no comment syntax; the label set in Admin is the labelling path.',
             refusal: 'UNSUPPORTED_ON_DIALECT',
           }
         : { hazard: 'safe', rationale: 'Comments are catalog metadata.' };

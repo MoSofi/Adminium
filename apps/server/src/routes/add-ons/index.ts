@@ -394,7 +394,7 @@ function uploadedManifest(bytes: Buffer, serverVersion: string): AddOnManifest {
   }
   if (!isAddOnManifest(result.manifest)) {
     throw new ValidationFailedError(
-      `"${result.manifest.key}" is an app, not an add-on. Install it from Studio → Hosted apps.`,
+      `"${result.manifest.key}" is an app, not an add-on. Install it from Admin → Hosted apps.`,
       { reason: 'WRONG_KIND' },
     );
   }
@@ -2380,7 +2380,7 @@ export function addOnRoutes(deps: AddOnRoutesDeps): FastifyPluginAsyncZod {
         // who may manage payments. This form saves one set in one call with
         // `manifests.manage`, so it is refused here and done in Payments.
         if ((manifest.addOn.provides ?? []).some((entry) => entry.contract === PAYMENT_PROVIDER_CONTRACT)) {
-          throw new ValidationFailedError(`"${key}" is a payment service. Set it up in Studio → Payments.`, {
+          throw new ValidationFailedError(`"${key}" is a payment service. Set it up in Admin → Payments.`, {
             reason: 'payments',
           });
         }
@@ -2573,7 +2573,7 @@ export function addOnRoutes(deps: AddOnRoutesDeps): FastifyPluginAsyncZod {
         const read = validateManifest(installed.document);
         const provides = read.ok && isAddOnManifest(read.manifest) ? (read.manifest.addOn.provides ?? []) : [];
         if (provides.some((entry) => entry.contract === PAYMENT_PROVIDER_CONTRACT)) {
-          throw new ValidationFailedError(`"${key}" is a payment service. Remove its keys in Studio → Payments.`, { reason: 'payments' });
+          throw new ValidationFailedError(`"${key}" is a payment service. Remove its keys in Admin → Payments.`, { reason: 'payments' });
         }
         if (read.ok && isAddOnManifest(read.manifest) && speaksForSources(read.manifest)) {
           throw new ValidationFailedError(`"${key}" keeps a key for each of its sources. Remove them on its own Sources screen.`, { reason: 'sources' });

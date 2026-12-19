@@ -57,7 +57,7 @@ export const homeCommand: Command = {
       io.out(`This is an Adminium project (${where}).`);
       io.out('');
       const rows: [string, string][] = [
-        ['dev', 'run it; page files and Studio stay in step'],
+        ['dev', 'run it; page files and Admin stay in step'],
         ['build', 'compile it for a server'],
         ['start', 'run the build'],
         ['check', 'check it and its page files without starting'],

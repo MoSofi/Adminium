@@ -1068,7 +1068,7 @@ export function createAppInstallService(deps: AppRoutesDeps) {
     }
     if (isAddOnManifest(validated.manifest)) {
       throw new ValidationFailedError(
-        `"${validated.manifest.key}" is an add-on, not an app. Install it from Studio → Add-ons.`,
+        `"${validated.manifest.key}" is an add-on, not an app. Install it from Admin → Add-ons.`,
         { reason: 'WRONG_KIND' },
       );
     }
@@ -2790,7 +2790,7 @@ export function createAppInstallService(deps: AppRoutesDeps) {
       422,
       'ADD_ON_REQUIRED',
       `${manifest.name} needs ${moving.map((step) => `${step.name} ${step.version}`).join(' and ')}, which ${moving.length === 1 ? 'is' : 'are'} not installed here. ` +
-        'A server installs no add-on for an app in its project folder: install it in Studio → Add-ons first.',
+        'A server installs no add-on for an app in its project folder: install it in Admin → Add-ons first.',
       { addOns: moving.map((step) => ({ key: step.key, action: step.action, version: step.version })) },
     );
   }
@@ -2809,7 +2809,7 @@ export function createAppInstallService(deps: AppRoutesDeps) {
     throw new ValidationFailedError(
       `"${key}" needs changes to ${foreign.map((table) => `"${table.table}"`).join(', ')}, which it did not make: ` +
         `${foreign.flatMap((table) => table.edits.map((edit) => `${table.table}.${edit.column} (${edit.kind})`)).join(', ')}. ` +
-        'A server changes no table of somebody else’s for an app in its project folder: run `adminium dev` against this database, or make the change in Studio.',
+        'A server changes no table of somebody else’s for an app in its project folder: run `adminium dev` against this database, or make the change in Admin.',
       { reason: 'FOREIGN_TABLE_EDIT', tables: foreign.map((table) => ({ ref: table.ref, table: table.table, edits: table.edits })) },
     );
   }

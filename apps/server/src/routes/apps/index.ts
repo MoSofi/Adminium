@@ -1495,7 +1495,7 @@ export function appRoutes(deps: AppRoutesDeps): FastifyPluginAsyncZod {
               ? `Under \`adminium dev\` "${key}" has the public access its folder declares: change apps/${key}/manifest/access.json.`
               : request.body.allow
                 ? `On this server adminium.config.ts decides: set apps.${key}.publicAccess to true there, and restart.`
-                : `On this server adminium.config.ts decides what "${key}" is given, and never takes it back: revoke the app's key under Studio → API keys.`,
+                : `On this server adminium.config.ts decides what "${key}" is given, and never takes it back: revoke the app's key under Admin → API keys.`,
             { reason: 'ACCESS_NOT_DECIDED_HERE', decides },
           );
         }

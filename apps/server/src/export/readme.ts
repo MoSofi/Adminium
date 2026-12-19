@@ -27,7 +27,7 @@ function secretsSection(manifest: BundleManifest): string {
       'LLM provider keys were left out entirely, so the file is safe to store and',
       `hand around like any other config. ${dropped}`,
       '',
-      'After importing, re-enter each connection\'s credentials in Studio before',
+      'After importing, re-enter each connection\'s credentials in Admin before',
       'the connection will work.',
     ].join('\n');
   }

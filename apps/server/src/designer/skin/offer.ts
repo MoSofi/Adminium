@@ -124,7 +124,7 @@ export function offerSkinTool(deps: SkinOfferDeps): DesignerTool {
         content:
           pick.action === 'start'
             ? `The person is starting a skin session from ${chosen.name}: it opens for them now. Call no other tool. End this turn with one plain sentence saying so.`
-            : `The person chose ${chosen.name} by ${chosen.author}. Studio › Add-ons › Skins is open for them, where they install it and use it on their shop. Call no other tool. End this turn with one or two plain sentences: what they chose and where it is used.`,
+            : `The person chose ${chosen.name} by ${chosen.author}. Admin › Add-ons › Skins is open for them, where they install it and use it on their shop. Call no other tool. End this turn with one or two plain sentences: what they chose and where it is used.`,
         label: `You chose ${chosen.name}`,
         subject: chosen.name,
         facts: { outcome: 'added' },

@@ -85,7 +85,7 @@ export function validateDomainEntries(
     if (ctx.requestHost !== '' && key === ctx.requestHost) {
       issues.push({
         path: host,
-        message: `"${host}" is the host you are using to reach Studio — mapping it would take this dashboard away from you.`,
+        message: `"${host}" is the host you are using to reach Admin — mapping it would take this dashboard away from you.`,
         code: 'request_host',
       });
       continue;
@@ -248,7 +248,7 @@ export function validatePageHostEntries(
       continue;
     }
     if (ctx.requestHost !== '' && key === ctx.requestHost) {
-      issues.push({ path: host, message: `"${host}" is the host you are using to reach Studio — mapping it would take this dashboard away from you.`, code: 'request_host' });
+      issues.push({ path: host, message: `"${host}" is the host you are using to reach Admin — mapping it would take this dashboard away from you.`, code: 'request_host' });
       continue;
     }
     const publicHost = publicOriginIssue(host, key, ctx.publicOriginHost);

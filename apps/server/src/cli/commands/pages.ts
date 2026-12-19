@@ -25,7 +25,7 @@ export const pagesCommand: Command = {
   describe:
     'When a landing pages add-on’s new version moved its pages to the site\n' +
     'format, each page’s version 1 copy was kept. restore-v1 writes them back to\n' +
-    'the install’s pages (its id, as Studio › Add-ons shows it), keeping their\n' +
+    'the install’s pages (its id, as Admin › Add-ons shows it), keeping their\n' +
     'dates: the way back for an install put on an older version of its add-on.',
   flags: {
     'data-dir': { type: 'string', placeholder: '<dir>', describe: 'Data directory' },

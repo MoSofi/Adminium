@@ -2984,7 +2984,7 @@ export function createPublicClient(
           'PUBLIC_REF_NOT_FOUND',
           404,
           `the live scope does not expose: ${missing.join(', ')}. ` +
-            'Widen it in Studio → Public API, or stop reading these.',
+            'Widen it in Admin → Public API, or stop reading these.',
         );
       }
     },

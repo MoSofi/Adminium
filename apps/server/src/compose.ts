@@ -2132,7 +2132,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           );
         }
       } catch (err: unknown) {
-        app.log.warn({ err }, 'could not adopt the invoices add-on; install it from Studio');
+        app.log.warn({ err }, 'could not adopt the invoices add-on; install it from Admin');
       }
 
       /*

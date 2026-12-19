@@ -215,7 +215,7 @@ export function createProjectApps(opts: ProjectAppsOptions): ProjectApps {
 
   const byPerson = opts.accessBy === 'person' && opts.mode !== 'dev';
   /** Why an apply here leaves out what a folder's manifest adds, where a person is the one who allows it. */
-  const PERSON_REFUSAL = 'nobody has allowed it yet: someone who may manage API keys allows it on the app’s settings page (Studio → Apps)';
+  const PERSON_REFUSAL = 'nobody has allowed it yet: someone who may manage API keys allows it on the app’s settings page (Admin → Apps)';
 
   /** Whether this app may be given the public access it declares. */
   function publicAccessFor(key: string): { allowed: boolean; refusal: string } {
@@ -431,7 +431,7 @@ export function createProjectApps(opts: ProjectAppsOptions): ProjectApps {
     for (const kept of reply.stillRequired ?? []) {
       opts.warn(
         `App "${app.key}": "${kept.table}.${kept.column}" may be empty in apps/${app.key}, and its table keeps it NOT NULL: an apply makes a column optional only on a table the app made itself. ` +
-          "Change it in Studio, in the table's Design view.",
+          "Change it in Admin, in the table's Design view.",
       );
     }
 
@@ -485,7 +485,7 @@ export function createProjectApps(opts: ProjectAppsOptions): ProjectApps {
     if (removed.pending !== null) {
       opts.warn(
         `App "${app.key}": apps/${app.key} no longer declares ${removed.pending.changes.map(removalInWords).join('; ')}. ` +
-          'Nothing was dropped. Answer it in Studio → Apps: "Remove them" drops the data, "Keep the data" leaves it in the database and out of the app.',
+          'Nothing was dropped. Answer it in Admin → Apps: "Remove them" drops the data, "Keep the data" leaves it in the database and out of the app.',
       );
     }
     return { key: app.key, state: 'applied', hash: app.hash, ...pageWarningsOf(reply), ...accessOf(reply, waiting) };
@@ -514,7 +514,7 @@ export function createProjectApps(opts: ProjectAppsOptions): ProjectApps {
         throw new AppError(
           409,
           'CONFLICT',
-          `apps/${app.key} is also installed from a package. One key cannot be both: uninstall that app in Studio → Apps, and the folder's is installed in its place.`,
+          `apps/${app.key} is also installed from a package. One key cannot be both: uninstall that app in Admin → Apps, and the folder's is installed in its place.`,
           { stage: 'conflict' },
         );
       }

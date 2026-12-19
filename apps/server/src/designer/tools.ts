@@ -792,7 +792,7 @@ export function createDesignerTools(deps: ToolsDeps, appKey: string, sessionId?:
       outcome: { content, label: `Did not get ${key}`, isError: true, ...(miss ? { miss: true } : {}), facts: { outcome } },
     });
     const getter = deps.addOnGetter;
-    const upload = 'The person can upload it in Studio → Add-ons. Say so, and build the rest of the app meanwhile.';
+    const upload = 'The person can upload it in Admin → Add-ons. Say so, and build the rest of the app meanwhile.';
     if (!/^[a-z][a-z0-9-]{0,79}$/.test(key)) return none(`"${key.slice(0, 80)}" is not an add-on's key. list_add_ons gives the keys.`, 'refused', true);
     if (getter === undefined) return none(`The add-on "${key}" is not on this server, and this Designer cannot get one. ${upload}`, 'refused');
     const found = await getter.look(key);
@@ -801,7 +801,7 @@ export function createDesignerTools(deps: ToolsDeps, appKey: string, sessionId?:
     if (found.state === 'too-new') return none(`${found.name} needs Adminium ${found.needs} or later, and this server is ${deps.version}. Tell the person; build without it.`, 'refused');
     if (found.state === 'off' && found.vetoed) return none(`The add-on "${key}" is not on this server, and this server is set to ask nothing of adminium.dev. ${upload}`, 'refused');
     if (!(await getter.allowed(ctx.handle.by))) {
-      return none(`The add-on "${key}" is not on this server, and the person you are working with may not add one. Someone who manages this server’s add-ons can install it in Studio → Add-ons. Say so, and build the rest meanwhile.`, 'refused');
+      return none(`The add-on "${key}" is not on this server, and the person you are working with may not add one. Someone who manages this server’s add-ons can install it in Admin → Add-ons. Say so, and build the rest meanwhile.`, 'refused');
     }
     const turnKey = `${ctx.session.id}:${String(ctx.turn)}:`;
     const before = addOnAnswers.get(turnKey + key) ?? (found.state === 'off' ? addOnAnswers.get(`${turnKey}*list`) : undefined);

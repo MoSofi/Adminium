@@ -139,10 +139,10 @@ export function offerAppTool(deps: OfferAppDeps): DesignerTool {
       return {
         content: [
           `The person chose ${app.name}. This server's Apps page is open for them now, and they install it there: nothing is built here.`,
-          'Call no other tool: no name_app, no file. End this turn with two or three plain sentences: what the app gives them that they asked for, that it is installed from the Apps page that just opened (Studio → Apps), and what to do first once it is in.',
+          'Call no other tool: no name_app, no file. End this turn with two or three plain sentences: what the app gives them that they asked for, that it is installed from the Apps page that just opened (Admin → Apps), and what to do first once it is in.',
           copy
             ? 'To change it afterwards they can copy it into this project from the Designer’s home ("Start with an app") and ask for changes there.'
-            : 'Once it is installed, its tables, pages and roles are changed in Studio. This server does not copy a published app into a project, so do not say you can change its screens.',
+            : 'Once it is installed, its tables, pages and roles are changed in Admin. This server does not copy a published app into a project, so do not say you can change its screens.',
         ].join('\n'),
         label: `You chose ${app.name}`,
         subject: app.name,

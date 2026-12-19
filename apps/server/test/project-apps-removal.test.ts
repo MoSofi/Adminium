@@ -435,8 +435,8 @@ for (const [dialect, available] of ENGINES) {
       expect(await count('repairs_notes')).toBe(1);
       expect(await h.harness.rows('SELECT colour FROM repairs_items')).toEqual([]);
       expect((await recordOf('notes'))?.state).toBe('released');
-      expect(h.lines.log.join('\n')).toContain('App "repairs": kept "repairs_notes": removing data is done from `adminium dev` or Studio.');
-      expect(h.lines.log.join('\n')).toContain('App "repairs": kept "repairs_items.colour": removing data is done from `adminium dev` or Studio.');
+      expect(h.lines.log.join('\n')).toContain('App "repairs": kept "repairs_notes": removing data is done from `adminium dev` or Admin.');
+      expect(h.lines.log.join('\n')).toContain('App "repairs": kept "repairs_items.colour": removing data is done from `adminium dev` or Admin.');
       expect((await answer(true)).statusCode).toBe(404);
     });
   });

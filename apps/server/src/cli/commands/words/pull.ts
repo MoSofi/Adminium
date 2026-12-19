@@ -87,7 +87,7 @@ export const wordsPullCommand: Command = {
     const key = deps.env.ADMINIUM_API_KEY?.trim() || readDotEnv(folder)?.ADMINIUM_API_KEY?.trim() || '';
     if (key === '') {
       throw new CliError('words pull needs an API key for that server.', {
-        hint: 'Create one in Studio → Settings → API keys, with a role that may edit translations, and set ADMINIUM_API_KEY=adm_sk_…',
+        hint: 'Create one in Admin → Settings → API keys, with a role that may edit translations, and set ADMINIUM_API_KEY=adm_sk_…',
       });
     }
 

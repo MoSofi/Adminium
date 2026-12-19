@@ -179,7 +179,7 @@ export function checkApp(root: string, key: string, opts: { version: string; add
 
   // Said before the validator, which would refuse the folder's own publisher first and never reach the plain sentence.
   if ((folder.document as { kind?: unknown }).kind === 'add-on') {
-    findings.push(error(at('kind').file, 'kind', 'is an add-on. An app folder holds an app. An add-on is a package: Studio → Add-ons installs it.'));
+    findings.push(error(at('kind').file, 'kind', 'is an add-on. An app folder holds an app. An add-on is a package: Admin → Add-ons installs it.'));
     return result(null);
   }
   const validated = validateManifest(folder.document, { allowLocalPublisher: true });

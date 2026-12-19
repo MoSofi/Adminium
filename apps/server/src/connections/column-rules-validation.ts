@@ -268,7 +268,7 @@ export function columnRuleIssue(
         return (
           `Your database already fixes what ${name} accepts` +
           (values.length > 0 ? ` (${values.join(', ')})` : '') +
-          ' — change those values in Studio → Schema → Design.'
+          ' — change those values in Admin → Schema → Design.'
         );
       }
       if ('list' in value) {

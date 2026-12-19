@@ -217,7 +217,7 @@ function readme(opts: Pick<ScaffoldAppOptions, 'key' | 'name' | 'sides' | 'phone
     `| \`${run('check')}\` | Validates the manifest as an install would, and lists what the customer side may reach |`,
     ...(sides.length > 0 ? [`| \`${run('build')}\` | Builds the screens into \`.adminium/build/apps/${key}/\` |`] : []),
     `| \`${run('try')}\` | Packs the app and installs it on a throwaway Adminium, to prove it installs and serves |`,
-    `| \`${run('pack')}\` | Makes the \`.tgz\` and its fingerprint, to install from Studio → Hosted apps → Install an app |`,
+    `| \`${run('pack')}\` | Makes the \`.tgz\` and its fingerprint, to install from Admin → Hosted apps → Install an app |`,
     '',
     'Docs: https://docs.adminium.dev/projects/apps/',
     '',

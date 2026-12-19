@@ -19,7 +19,7 @@ describe('what an install still needs, in words', () => {
         { key: 'identity', text: 'no business identity' },
         { key: 'import', text: 'earlier texts not copied yet' },
       ],
-      where: 'Write them in Adminium: Studio › Legal texts.',
+      where: 'Write them in Adminium: Admin › Legal texts.',
     });
     expect(legalNeedLines({ missing: ['legal_notice'] }, 'de-DE')?.lines).toEqual([{ key: 'legal_notice', text: 'kein Impressum' }]);
   });

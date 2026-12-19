@@ -52,7 +52,7 @@ export const LEGAL_NEED_WORDS: InEvery<LegalNeedWords> = {
     accessibility: "no accessibility statement",
     identity: "no business identity",
     import: "earlier texts not copied yet",
-    where: "Write them in Adminium: Studio › Legal texts.",
+    where: "Write them in Adminium: Admin › Legal texts.",
   },
   'de-DE': {
     title: "Rechtstexte, die diese App noch braucht",
@@ -63,7 +63,7 @@ export const LEGAL_NEED_WORDS: InEvery<LegalNeedWords> = {
     accessibility: "keine Erklärung zur Barrierefreiheit",
     identity: "keine Angaben zum Unternehmen",
     import: "bisherige Texte noch nicht übernommen",
-    where: "Schreiben Sie sie im Adminium unter Studio › Rechtstexte.",
+    where: "Schreiben Sie sie im Adminium unter Verwaltung › Rechtstexte.",
   },
   'fr-FR': {
     title: "Textes juridiques dont cette application a encore besoin",
@@ -74,7 +74,7 @@ export const LEGAL_NEED_WORDS: InEvery<LegalNeedWords> = {
     accessibility: "pas de déclaration d’accessibilité",
     identity: "pas d’informations sur l’entreprise",
     import: "textes précédents pas encore repris",
-    where: "Rédigez-les dans Adminium : Studio › Textes juridiques.",
+    where: "Rédigez-les dans Adminium : Administration › Textes juridiques.",
   },
   'da-DK': {
     title: "Juridiske tekster, som denne app stadig mangler",
@@ -85,7 +85,7 @@ export const LEGAL_NEED_WORDS: InEvery<LegalNeedWords> = {
     accessibility: "ingen tilgængelighedserklæring",
     identity: "ingen virksomhedsoplysninger",
     import: "tidligere tekster ikke overført endnu",
-    where: "Skriv dem i Adminium: Studio › Juridiske tekster.",
+    where: "Skriv dem i Adminium: Administration › Juridiske tekster.",
   },
   'cs-CZ': {
     title: "Právní texty, které tato aplikace ještě potřebuje",
@@ -96,7 +96,7 @@ export const LEGAL_NEED_WORDS: InEvery<LegalNeedWords> = {
     accessibility: "žádné prohlášení o přístupnosti",
     identity: "žádné údaje o firmě",
     import: "dřívější texty zatím nepřevzaty",
-    where: "Napište je v Adminiu: Studio › Právní texty.",
+    where: "Napište je v Adminiu: Administrace › Právní texty.",
   },
   'ar-EG': {
     title: "النصوص القانونية التي لا يزال هذا التطبيق بحاجة إليها",
@@ -107,7 +107,7 @@ export const LEGAL_NEED_WORDS: InEvery<LegalNeedWords> = {
     accessibility: "بلا بيان إمكانية الوصول",
     identity: "بلا بيانات نشاط تجاري",
     import: "لم تُنسخ النصوص السابقة بعد",
-    where: "اكتبها في Adminium: Studio › النصوص القانونية.",
+    where: "اكتبها في Adminium: لوحة الإدارة › النصوص القانونية.",
   },
   'zh-CN': {
     title: "该应用仍需要的法律文本",
@@ -118,7 +118,7 @@ export const LEGAL_NEED_WORDS: InEvery<LegalNeedWords> = {
     accessibility: "没有无障碍声明",
     identity: "没有商家信息",
     import: "之前的文本尚未复制",
-    where: "请在 Adminium 中填写：Studio › 法律文本。",
+    where: "请在 Adminium 中填写：管理后台 › 法律文本。",
   },
   'zh-TW': {
     title: "此應用程式仍需要的法律文字",
@@ -129,7 +129,7 @@ export const LEGAL_NEED_WORDS: InEvery<LegalNeedWords> = {
     accessibility: "沒有無障礙聲明",
     identity: "沒有商家資訊",
     import: "先前的文字尚未複製",
-    where: "請在 Adminium 中填寫：Studio › 法律文本。",
+    where: "請在 Adminium 中填寫：管理後台 › 法律文本。",
   },
 };
 
@@ -138,7 +138,7 @@ export interface LegalNeedLines {
   title: string;
   /** One line per need, in the order Adminium gave them, then the business, then the copy. */
   lines: { key: NeedKey; text: string }[];
-  /** Where they are written: "Write them in Adminium: Studio › Legal texts." */
+  /** Where they are written: "Write them in Adminium: Admin › Legal texts." */
   where: string;
 }
 

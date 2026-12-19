@@ -273,7 +273,7 @@ export function adjustRuleRoutes(deps: AdjustRuleDeps): FastifyPluginAsyncZod {
         if (make !== undefined) {
           // Columns and a table are made: the grant, the signed-in person and the connection a schema edit asks for — before anything is read.
           if (!(await request.can(SCHEMA_DDL))) throw new ForbiddenError('Adding columns needs leave to change the schema.', 'FORBIDDEN', { permission: SCHEMA_DDL });
-          if (request.apiKeyPrincipal !== null) throw new ForbiddenError('Schema changes cannot be made with an API key. Sign in to the Studio to edit your schema.', 'FORBIDDEN');
+          if (request.apiKeyPrincipal !== null) throw new ForbiddenError('Schema changes cannot be made with an API key. Sign in to Admin to edit your schema.', 'FORBIDDEN');
           const unauthorable = unauthorableReason(await manager.mustFind(connectionId));
           if (unauthorable !== null) throw new ForbiddenError(unauthorable.message, 'READ_ONLY_MODE', { reason: unauthorable.reason });
           // The names a plan is made from, held to being names before anything is built from them.

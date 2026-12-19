@@ -593,7 +593,7 @@ describe('skins offered before a new look is made', () => {
     const tool = offerSkinTool({ root, ...deps, allowed: async () => true, offered: () => offered });
     const ctx = (answer: unknown) => ({ session, turn: 1, signal: new AbortController().signal, handle: { by: { id: 'u1', label: 'Mo' } } as never, ask: async (card: unknown) => { asked.push(card); return answer as never; } });
     const chose = await tool.run({}, ctx({ type: 'skins', pick: { key: 'skin-ecommerce-shop-tide', action: 'use' } }));
-    expect(chose.content).toMatch(/^The person chose ecommerce-shop-tide by Mira\. Studio › Add-ons › Skins is open/);
+    expect(chose.content).toMatch(/^The person chose ecommerce-shop-tide by Mira\. Admin › Add-ons › Skins is open/);
     expect(asked[0]).toMatchObject({ type: 'skins', app: CONTRACT.app });
     expect((await tool.run({}, ctx({ type: 'skins', pick: null }))).content).toMatch(/new look of their own/);
     offered = true;

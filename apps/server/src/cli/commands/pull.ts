@@ -100,7 +100,7 @@ async function pullFrom(io: CliIo, deps: CliDeps, from: string): Promise<ExitCod
   if (key === '') {
     throw new CliError('pull --from needs an API key for that server.', {
       hint:
-        'Create one in Studio → Settings → API keys, with a role that may read the project (Admin can),\n' +
+        'Create one in Admin → Settings → API keys, with a role that may read the project (Admin can),\n' +
         'and put it in .env as ADMINIUM_API_KEY=adm_sk_…',
     });
   }

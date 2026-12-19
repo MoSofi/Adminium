@@ -153,7 +153,7 @@ export function applyAcceptedRelations(
       return true;
     }
     warnings.push(
-      `accepted relation ${relation.from.tableId}.${relation.from.columns.join(',')} → ${relation.to.tableId} was skipped — the schema no longer has that table or column. Re-map it in Studio → Schema.`,
+      `accepted relation ${relation.from.tableId}.${relation.from.columns.join(',')} → ${relation.to.tableId} was skipped — the schema no longer has that table or column. Re-map it in Admin → Schema.`,
     );
     return false;
   });
@@ -348,7 +348,7 @@ export async function runGeneration(opts: RunGenerationOptions): Promise<Generat
     // (Studio → Pages) holds its URL. Naming the slug is what lets an admin
     // rename either side and re-run.
     warnings.push(
-      `page ${blocked.id} could not be written — another page already uses the slug "${blocked.slug}". Rename it in Studio → Pages, then regenerate.`,
+      `page ${blocked.id} could not be written — another page already uses the slug "${blocked.slug}". Rename it in Admin → Pages, then regenerate.`,
     );
   }
 

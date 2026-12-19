@@ -232,7 +232,7 @@ export const applyLlmResponseCommand: Command = {
       // ── 3. Apply (or not) ─────────────────────────────────────────────────
       if (accepted.length === 0) {
         io.out(`Nothing accepted at confidence ≥ ${String(yesAbove)} — nothing applied.`);
-        io.out('Lower the bar with --yes-above, or review the run in Studio.');
+        io.out('Lower the bar with --yes-above, or review the run in Admin.');
         return EXIT_NOTHING_ACCEPTED;
       }
 

@@ -635,7 +635,7 @@ export function doorContractColumns(manifest: Manifest, ref: string): readonly s
 /** Why a rule that would show a secret (or a masked column) of a table the app did not make is not written. */
 function notOursToShow(tableName: string, columns: readonly string[]): string {
   const named = columns.map((column) => `"${tableName}.${column}"`).join(', ');
-  return `It would show ${named}, which is kept from readers, on a table that was here before the app: only an operator can show it, in Studio, as Super Admin.`;
+  return `It would show ${named}, which is kept from readers, on a table that was here before the app: only an operator can show it, in Admin, as Super Admin.`;
 }
 
 /**

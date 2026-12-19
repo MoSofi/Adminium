@@ -204,7 +204,7 @@ describe('adminium app check', () => {
     write({ 'apps/repairs/manifest.json': { ...whole, kind: 'add-on', addOn: { attaches: [{ app: '*' }], connect: { kind: 'none' } }, requiredSchema: { prefixed: true, tables: [JOBS] } } });
     const { code, err } = await run('check');
     expect(code).toBe(2);
-    expect(err).toContain('kind — is an add-on. An app folder holds an app. An add-on is a package: Studio → Add-ons installs it.');
+    expect(err).toContain('kind — is an add-on. An app folder holds an app. An add-on is a package: Admin → Add-ons installs it.');
     // The one finding: never the validator's word about the folder's own publisher.
     expect(err).not.toContain('publisher');
   });
