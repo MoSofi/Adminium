@@ -1,0 +1,370 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * Adminium Studio, forwarded (W9 T2a): an add-on page's presets, credits and runs go to Studio on
+ * adminium.app as the signed-in person, behind `ai.make`. Against a fake Studio served in this
+ * process, on a real database of each engine: what a preset reads is the record's columns as the
+ * person reads them, and nothing else; a picture goes cleaned; the pictures Studio makes come back
+ * as the person's own unattached files, marked as made with AI.
+ */
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import type { AddressInfo } from 'node:net';
+
+import { filesRepo, manifestsRepo, permissionsRepo, rolesRepo } from '@adminium/meta';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+
+import { studioConfig } from '../src/ai-studio/config.js';
+import { png } from './picture-images.js';
+import { ENGINES, world, type PersonName, type World } from './row-limit-world.js';
+
+type Reply = { statusCode: number; body: string };
+type Who = PersonName | 'owner';
+
+const KEY = 'studio-test-key-1';
+const MADE_AT = '2026-12-19T10:00:00.000Z';
+const PICTURE = png({ width: 3, height: 2, fill: 40 }).bytes;
+
+const PRESET = {
+  id: 'crm/follow-up',
+  app: 'crm@1.2.0',
+  kind: 'run',
+  label: 'A follow-up',
+  description: 'A follow-up email for this deal.',
+  credits: 4,
+  inputs: [
+    { id: 'tone', kind: 'text', label: 'Tone', required: false, max: 200, multiline: false },
+    { id: 'photo', kind: 'picture', label: 'A photo', required: false, maxBytes: 5 * 1024 * 1024, types: ['image/jpeg', 'image/png', 'image/webp'] },
+  ],
+  reads: [
+    { table: 'deals', columns: ['title', 'amount'] },
+    { table: 'companies', as: 'company', via: 'company_id', columns: ['name'] },
+    { table: 'followups', as: 'followups', of: 'deal_id', last: 2, columns: ['note'] },
+  ],
+  outputs: [
+    { field: 'subject', kind: 'text', label: 'Subject', to: { email: 'subject' } },
+    { field: 'picture', kind: 'picture', label: 'Picture', to: { table: 'deals', column: 'title' } },
+  ],
+};
+
+interface Seen {
+  method: string;
+  url: string;
+  authorization: string | undefined;
+  body: Record<string, unknown> | null;
+}
+
+/** The fake Studio: what it was asked, and how it answers the next run. */
+class FakeStudio {
+  server!: Server;
+  seen: Seen[] = [];
+  mode: 'done' | 'refuse' | 'job' | 'slow' = 'done';
+  /** A job's polls answered "running" before it is done. */
+  jobPolls = 0;
+
+  get url(): string {
+    return `http://127.0.0.1:${String((this.server.address() as AddressInfo).port)}/studio/v1`;
+  }
+
+  hits(path: string): Seen[] {
+    return this.seen.filter((one) => one.url.startsWith(`/studio/v1/${path}`));
+  }
+
+  async start(): Promise<void> {
+    this.server = createServer((req, res) => void this.answer(req, res));
+    await new Promise<void>((resolve) => this.server.listen(0, '127.0.0.1', resolve));
+  }
+
+  async stop(): Promise<void> {
+    this.server.closeAllConnections();
+    await new Promise<void>((resolve) => this.server.close(() => resolve()));
+  }
+
+  private run(id: string, state: string, results?: unknown[]): Record<string, unknown> {
+    return { api: 'studio-api@1', id, preset: PRESET.id, state, credits: 4, charged: state === 'done' ? 4 : 0, free: false, error: null, created_at: MADE_AT, finished_at: state === 'done' ? MADE_AT : null, ...(results === undefined ? {} : { results }) };
+  }
+
+  private results(): unknown[] {
+    return [
+      { field: 'subject', kind: 'text', value: 'Following up on Deal 1' },
+      { field: 'picture', kind: 'picture', mime: 'image/png', bytes: PICTURE.toString('base64'), made: { service: 'adminium-studio', preset: PRESET.id, model: 'gpt-image-2', at: MADE_AT } },
+    ];
+  }
+
+  private async answer(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    const chunks: Buffer[] = [];
+    for await (const chunk of req) chunks.push(chunk as Buffer);
+    const text = Buffer.concat(chunks).toString('utf8');
+    const url = req.url ?? '';
+    this.seen.push({ method: req.method ?? '', url, authorization: req.headers.authorization, body: text === '' ? null : (JSON.parse(text) as Record<string, unknown>) });
+    const send = (status: number, body: unknown): void => {
+      res.writeHead(status, { 'content-type': 'application/json' });
+      res.end(JSON.stringify(body));
+    };
+    if (req.headers.authorization !== `Bearer ${KEY}`) return send(401, { error: { message: 'Unknown Studio key.', type: 'invalid_api_key' } });
+    if (req.method === 'GET' && url.startsWith('/studio/v1/presets')) {
+      const lang = new URL(url, 'http://x').searchParams.get('lang');
+      return send(200, { api: 'studio-api@1', lang, presets: [PRESET] });
+    }
+    if (req.method === 'GET' && url === '/studio/v1/credits') {
+      return send(200, { api: 'studio-api@1', tier: 'paid', credits_left: 120, payg: { on: false, left: 0 }, resets_at: null, free_run: false, billing_url: 'https://adminium.app/account/billing/' });
+    }
+    if (req.method === 'POST' && url === '/studio/v1/runs') {
+      if (this.mode === 'refuse') {
+        return send(429, { error: { message: 'This needs 4 credits, and this plan’s AI credits for this month have 1 credit left.', type: 'insufficient_quota', reason: 'paid-credits', credits_needed: 4, credits_left: 1, billing_url: 'https://adminium.app/account/billing/' } });
+      }
+      if (this.mode === 'slow') {
+        await new Promise((resolve) => setTimeout(resolve, 3_000));
+        if (!res.destroyed) send(200, this.run('run_slow', 'done', []));
+        return;
+      }
+      if (this.mode === 'job') return send(200, this.run('run_job', 'running'));
+      return send(200, this.run(`run_${String(this.seen.length)}`, 'done', this.results()));
+    }
+    if (req.method === 'GET' && url === '/studio/v1/runs/run_job') {
+      this.jobPolls += 1;
+      return send(200, this.jobPolls < 2 ? this.run('run_job', 'running') : this.run('run_job', 'done', this.results()));
+    }
+    return send(404, { error: { message: 'Not a Studio route.', type: 'not_found' } });
+  }
+}
+
+describe('where Studio is, and with which key', () => {
+  it('is off without an address, or without a key that may go there', () => {
+    expect(studioConfig({})).toBeNull();
+    expect(studioConfig({ ADMINIUM_STUDIO_URL: 'https://adminium.app/studio/v1' })).toBeNull();
+    expect(studioConfig({ ADMINIUM_STUDIO_URL: 'https://adminium.app/studio/v1/', ADMINIUM_STUDIO_KEY: 'k1' })).toEqual({ url: 'https://adminium.app/studio/v1', key: 'k1' });
+  });
+
+  it('takes the AI gateway’s token only while the gateway has Studio’s origin', () => {
+    const studio = 'https://adminium.app/studio/v1';
+    expect(studioConfig({ ADMINIUM_STUDIO_URL: studio, ADMINIUM_AI_COMPATIBLE_BASE_URL: 'https://adminium.app/ai/v1', ADMINIUM_AI_COMPATIBLE_API_KEY: 'gw' })?.key).toBe('gw');
+    // A server pointed at its own model keeps that model's key to itself.
+    expect(studioConfig({ ADMINIUM_STUDIO_URL: studio, ADMINIUM_AI_COMPATIBLE_BASE_URL: 'https://llm.example.com/v1', ADMINIUM_AI_COMPATIBLE_API_KEY: 'theirs' })).toBeNull();
+    expect(studioConfig({ ADMINIUM_STUDIO_URL: studio, ADMINIUM_AI_COMPATIBLE_API_KEY: 'gw' })).toBeNull();
+    // A Studio key of its own wins.
+    expect(studioConfig({ ADMINIUM_STUDIO_URL: studio, ADMINIUM_STUDIO_KEY: 'own', ADMINIUM_AI_COMPATIBLE_BASE_URL: 'https://adminium.app/ai/v1', ADMINIUM_AI_COMPATIBLE_API_KEY: 'gw' })?.key).toBe('own');
+  });
+});
+
+for (const [dialect, available] of ENGINES) {
+  describe.skipIf(!available)(`Adminium Studio, forwarded [${dialect}]`, () => {
+    const studio = new FakeStudio();
+    let w: World;
+    let deals: string;
+    const cookies = new Map<Who, string>();
+    const as = async (who: Who): Promise<string> => {
+      if (!cookies.has(who)) cookies.set(who, who === 'owner' ? w.owner.cookie : (await w.signIn(who)).cookie);
+      return cookies.get(who)!;
+    };
+    const call = async (who: Who, method: 'GET' | 'POST', url: string, payload?: unknown, headers: Record<string, string> = {}): Promise<Reply> =>
+      (await w.app.inject({ method, url: `/api/v1/${url}`, headers: { cookie: await as(who), ...headers }, ...(payload === undefined ? {} : { payload: payload as never }) })) as unknown as Reply;
+    const json = <T = Record<string, unknown>>(res: Reply): T => JSON.parse(res.body) as T;
+    /** A picture `who` uploads for the deals table, not yet in any row. */
+    const upload = async (who: Who, bytes: Buffer): Promise<string> => {
+      const query = new URLSearchParams({ connectionId: w.connectionId, table: deals, filename: 'shot.png' });
+      const res = await call(who, 'POST', `files?${query.toString()}`, bytes, { 'content-type': 'image/png' });
+      expect(res.statusCode, res.body).toBe(201);
+      return json<{ data: { id: string } }>(res).data.id;
+    };
+    const run = (who: Who, body: Record<string, unknown>): Promise<Reply> => call(who, 'POST', 'ai/studio/runs', body);
+    const record = (id = 1) => ({ connectionId: w.connectionId, table: 'deals', id });
+
+    beforeAll(async () => {
+      await studio.start();
+      w = await world(dialect, { env: { ADMINIUM_STUDIO_URL: studio.url, ADMINIUM_STUDIO_KEY: KEY }, compose: { studioSeam: { runTimeoutMs: 400 } } });
+      deals = w.id('deals');
+      // An app installed here: what Studio fits its presets to.
+      await manifestsRepo(w.meta, { encrypt: (value) => value, decrypt: (value) => value }).install({ manifestKey: 'crm', version: '1.2.0', kind: 'app', source: 'file', document: {}, status: 'installed' });
+      const all = { actions: ['read', 'create', 'update'] as never };
+      // Dana makes content: she reads and writes deals, reads companies and follow-ups.
+      await w.role('maker', { deals: all, companies: { actions: ['read'] as never }, followups: { actions: ['read'] as never } });
+      await w.system('maker', ['ai.make']);
+      await w.give('dana', 'maker');
+      // Omar reads the same and may not make anything.
+      await w.role('reader', { deals: all, companies: { actions: ['read'] as never }, followups: { actions: ['read'] as never } });
+      await w.give('omar', 'reader');
+      // Lena makes content, and reads a deal's title alone.
+      const lena = (await rolesRepo(w.meta).create({ slug: 'narrow', name: 'narrow' })).id;
+      const none = { create: false, update: false, delete: false, export: false, import: false };
+      await permissionsRepo(w.meta).grant(lena, 'table', `${w.connectionId}/${deals}`, { read: true, ...none, readLimit: { readable: ['title'] } } as never);
+      for (const table of ['companies', 'followups'] as const) await permissionsRepo(w.meta).grant(lena, 'table', `${w.connectionId}/${w.id(table)}`, { read: true, ...none } as never);
+      await w.system('narrow', ['ai.make']);
+      await w.give('lena', 'narrow');
+    }, 120_000);
+
+    afterAll(async () => {
+      await w?.close();
+      await studio.stop();
+    });
+
+    beforeEach(() => {
+      studio.seen = [];
+      studio.mode = 'done';
+    });
+
+    it('passes the presets through, in the person’s language and for the apps installed, once a minute', async () => {
+      const first = await call('dana', 'GET', 'ai/studio/presets');
+      expect(first.statusCode, first.body).toBe(200);
+      expect(json(first)).toEqual({ api: 'studio-api@1', lang: 'en-US', presets: [PRESET] });
+      const second = await call('dana', 'GET', 'ai/studio/presets');
+      expect(json(second)).toEqual(json(first));
+      const hits = studio.hits('presets');
+      expect(hits).toHaveLength(1);
+      const asked = new URL(hits[0]!.url, 'http://x').searchParams;
+      expect(asked.get('apps')!.split(',')).toContain('crm@1.2.0');
+      expect(asked.get('lang')).toBe('en-US');
+      expect(hits[0]!.authorization).toBe(`Bearer ${KEY}`);
+    });
+
+    it('passes the credits through', async () => {
+      const res = await call('dana', 'GET', 'ai/studio/credits');
+      expect(res.statusCode, res.body).toBe(200);
+      expect(json(res)).toMatchObject({ tier: 'paid', credits_left: 120, billing_url: 'https://adminium.app/account/billing/' });
+    });
+
+    it('runs a preset on a record and a photo: only the columns it reads leave, the photo cleaned, the picture kept as the person’s own', async () => {
+      const shot = png({ width: 4, height: 4, text: 'Taken at 52.37N 4.89E', exif: true });
+      const photo = await upload('dana', shot.bytes);
+      const res = await run('dana', { preset: PRESET.id, inputs: { tone: 'warm', photo: { fileId: photo }, notes: 'not asked for' }, record: record(1) });
+      expect(res.statusCode, res.body).toBe(200);
+
+      const sent = studio.hits('runs')[0]!.body!;
+      expect(sent.preset).toBe(PRESET.id);
+      expect(sent.language).toBe('en-US');
+      expect(sent.apps).toContain('crm@1.2.0');
+      // The inputs the preset asks for, and the photo without its camera notes.
+      expect(sent.inputs).toEqual({ tone: 'warm', photo: { mime: 'image/png', data: shot.clean.toString('base64') } });
+      // The record: its columns in `reads`, the company it links to, its last two follow-ups, and nothing else.
+      expect(sent.record).toEqual({
+        table: 'deals',
+        values: { title: 'Deal 1', amount: 12000, company: { name: 'Harbour Hotels' }, followups: [{ note: 'Send the samples' }, { note: 'Ring Harbour' }] },
+      });
+      expect(JSON.stringify(sent)).not.toMatch(/owner_id|company_id|"state"|Taken at/);
+
+      const body = json<{ id: string; charged: number; results: Record<string, unknown>[] }>(res);
+      expect(body.charged).toBe(4);
+      expect(body.results[0]).toEqual({ field: 'subject', kind: 'text', value: 'Following up on Deal 1' });
+      const picture = body.results[1]!;
+      expect(picture).toMatchObject({ field: 'picture', kind: 'picture', mime: 'image/png', made: { service: 'adminium-studio', model: 'gpt-image-2' } });
+      expect(picture).not.toHaveProperty('bytes');
+      const file = (await filesRepo(w.meta).findById(String(picture.fileId)))!;
+      expect(file.uploadedBy).toBe(w.people.dana);
+      expect(file.attachedAt).toBeNull();
+      expect(file.entityConnectionId).toBe(w.connectionId);
+      expect(file.kind).toBe('upload');
+      expect(file.made).toEqual({ by: 'ai', service: 'adminium-studio', model: 'gpt-image-2', at: MADE_AT, preset: PRESET.id });
+      // The person reads it like any upload of theirs.
+      const content = await call('dana', 'GET', `files/${file.id}/content`);
+      expect(content.statusCode).toBe(200);
+
+      const audit = await w.meta.db.selectFrom('adminium_audit_log').selectAll().where('action', '=', 'studio.run').execute();
+      expect(audit).toHaveLength(1);
+      expect(audit[0]!.actorId).toBe(w.people.dana);
+      const logged = JSON.stringify(audit[0]);
+      expect(logged).toContain(file.id);
+      expect(logged).toContain(PRESET.id);
+      expect(logged).not.toContain('warm');
+    });
+
+    it('sends a column the person does not read to nobody', async () => {
+      const res = await run('lena', { preset: PRESET.id, inputs: {}, record: record(1) });
+      expect(res.statusCode, res.body).toBe(200);
+      const values = (studio.hits('runs')[0]!.body!.record as { values: Record<string, unknown> }).values;
+      expect(values.title).toBe('Deal 1');
+      expect(values).not.toHaveProperty('amount');
+      // Her read leaves out the link to the company: the company is not reached through it.
+      expect(values).not.toHaveProperty('company');
+    });
+
+    it('passes a text-only result through, and keeps the pictures for the database named', async () => {
+      const res = await run('dana', { preset: PRESET.id, inputs: { tone: 'short' }, connectionId: w.connectionId });
+      expect(res.statusCode, res.body).toBe(200);
+      expect(studio.hits('runs')[0]!.body).not.toHaveProperty('record');
+      const picture = json<{ results: Record<string, unknown>[] }>(res).results[1]!;
+      expect((await filesRepo(w.meta).findById(String(picture.fileId)))!.entityConnectionId).toBe(w.connectionId);
+    });
+
+    it('passes a refusal through with Studio’s words and status', async () => {
+      studio.mode = 'refuse';
+      const res = await run('dana', { preset: PRESET.id, inputs: {}, record: record(1) });
+      expect(res.statusCode, res.body).toBe(429);
+      const error = json<{ error: { code: string; message: string; details: Record<string, unknown> } }>(res).error;
+      expect(error.code).toBe('STUDIO_NO_CREDITS');
+      expect(error.message).toMatch(/^This needs 4 credits/);
+      expect(error.details).toMatchObject({ type: 'insufficient_quota', reason: 'paid-credits', credits_needed: 4, billing_url: 'https://adminium.app/account/billing/' });
+    });
+
+    it('answers a long job’s id, and keeps its pictures once, when a poll finds it done', async () => {
+      studio.mode = 'job';
+      studio.jobPolls = 0;
+      const started = await run('dana', { preset: PRESET.id, inputs: {}, record: record(3) });
+      expect(started.statusCode, started.body).toBe(200);
+      expect(json(started)).toMatchObject({ id: 'run_job', state: 'running' });
+      expect(json(started)).not.toHaveProperty('results');
+
+      // Somebody else's run is not there for them.
+      expect((await call('lena', 'GET', 'ai/studio/runs/run_job')).statusCode).toBe(404);
+      const running = await call('dana', 'GET', 'ai/studio/runs/run_job');
+      expect(json(running)).toMatchObject({ state: 'running' });
+      const done = await call('dana', 'GET', 'ai/studio/runs/run_job');
+      const picture = json<{ results: Record<string, unknown>[] }>(done).results[1]!;
+      expect(picture.fileId).toEqual(expect.any(String));
+      const again = await call('dana', 'GET', 'ai/studio/runs/run_job');
+      expect(json<{ results: Record<string, unknown>[] }>(again).results[1]!.fileId).toBe(picture.fileId);
+      const kept = await w.meta.db.selectFrom('adminium_files').select('id').where('made', 'is not', null).where('uploadedBy', '=', w.people.dana).execute();
+      expect(kept.filter((row) => row.id === picture.fileId)).toHaveLength(1);
+      expect((await w.meta.db.selectFrom('adminium_audit_log').select('id').where('action', '=', 'studio.run.done').execute()).length).toBe(1);
+    });
+
+    it('refuses a person without “Make content with AI”, before Studio is asked anything', async () => {
+      for (const res of [await call('omar', 'GET', 'ai/studio/presets'), await call('omar', 'GET', 'ai/studio/credits'), await run('omar', { preset: PRESET.id, inputs: {}, record: record(1) })]) {
+        expect(res.statusCode, res.body).toBe(403);
+        expect(json<{ error: { details: { permission: string } } }>(res).error.details.permission).toBe('system:ai:make');
+      }
+      expect(studio.seen).toHaveLength(0);
+    });
+
+    it('refuses a file the person may not read, and a record they cannot open, before Studio is asked anything', async () => {
+      const omars = await upload('omar', png({ fill: 99 }).bytes);
+      const res = await run('dana', { preset: PRESET.id, inputs: { photo: { fileId: omars } }, record: record(1) });
+      expect(res.statusCode, res.body).toBe(404);
+      const missing = await run('dana', { preset: PRESET.id, inputs: {}, record: record(404) });
+      expect(missing.statusCode, missing.body).toBe(404);
+      expect(studio.seen).toHaveLength(0);
+    });
+
+    it('answers a Studio that is too slow with a 504 that names neither its address nor its key', async () => {
+      studio.mode = 'slow';
+      const res = await run('dana', { preset: PRESET.id, inputs: {}, record: record(1) });
+      expect(res.statusCode, res.body).toBe(504);
+      expect(json<{ error: { code: string } }>(res).error.code).toBe('STUDIO_TIMEOUT');
+      expect(res.body).not.toContain('127.0.0.1');
+      expect(res.body).not.toContain(KEY);
+    });
+
+    it('tells the dashboard who may offer Studio', async () => {
+      const allowed = async (who: Who): Promise<boolean> => json<{ data: { studio: { allowed: boolean } } }>(await call(who, 'GET', 'bootstrap')).data.studio.allowed;
+      expect(await allowed('dana')).toBe(true);
+      expect(await allowed('omar')).toBe(false);
+    });
+  });
+}
+
+describe('Adminium Studio switched off', () => {
+  let w: World;
+  beforeAll(async () => {
+    w = await world('sqlite');
+  }, 120_000);
+  afterAll(async () => {
+    await w?.close();
+  });
+
+  it('answers 404 STUDIO_OFF on every route, and the dashboard offers nothing', async () => {
+    for (const [method, url] of [['GET', 'ai/studio/presets'], ['GET', 'ai/studio/credits'], ['POST', 'ai/studio/runs'], ['GET', 'ai/studio/runs/run_1']] as const) {
+      const res = await w.app.inject({ method, url: `/api/v1/${url}`, headers: { cookie: w.owner.cookie }, ...(method === 'POST' ? { payload: { preset: 'crm/follow-up' } } : {}) });
+      expect(res.statusCode, res.body).toBe(404);
+      expect((JSON.parse(res.body) as { error: { code: string } }).error.code).toBe('STUDIO_OFF');
+    }
+    const boot = await w.app.inject({ method: 'GET', url: '/api/v1/bootstrap', headers: { cookie: w.owner.cookie } });
+    expect((JSON.parse(boot.body) as { data: { studio: { allowed: boolean } } }).data.studio.allowed).toBe(false);
+  });
+});

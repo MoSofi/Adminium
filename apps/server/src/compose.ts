@@ -484,6 +484,8 @@ import type { ResolveCatalogTemplate } from './templates/remix.js';
 import type { OfferedTemplate } from './designer/offer-template.js';
 import { exportsRoutes } from './routes/exports/index.js';
 import { filesRoutes } from './routes/files/index.js';
+import { aiStudioRoutes } from './routes/ai-studio/index.js';
+import { studioConfig } from './ai-studio/config.js';
 import { generateRoutes } from './routes/generate/index.js';
 import { importsRoutes } from './routes/imports/index.js';
 import { invoicesRoutes } from './routes/invoices/index.js';
@@ -926,6 +928,8 @@ export interface ComposeServerOptions {
   pictureSeams?: Pick<SafeFetchOptions, 'resolve' | 'connect'> | undefined;
   /** A test's own picture makers: given what the real one would be built with. */
   pictureMakerSeam?: import('./llm/connections.js').AiConnectionsDeps['createPictureMaker'] | undefined;
+  /** Tests only: how long Adminium Studio is waited for (`routes/ai-studio`), so a slow fake times out quickly. */
+  studioSeam?: Pick<import('./routes/ai-studio/index.js').AiStudioRoutesDeps, 'readTimeoutMs' | 'runTimeoutMs' | 'fetch'> | undefined;
   /**
    * For tests only: the certificate authority the operator's connect service is checked against (a fake one
    * serves a certificate of its own), and a shorter redeem timeout. There is no setting for this.
@@ -3837,6 +3841,23 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           // cap and the destination for an upload that names no column, and
           // enforces the per-record count.
           pageAttachments: (input) => columnBlocks.attachmentsFor(input.connectionId, input.table),
+        }),
+      );
+      /*
+       * Adminium Studio, forwarded (W9 T2a): an add-on page's presets, credits and runs, as the person,
+       * behind `ai.make`. Registered whether or not Studio is on: off, each route answers 404 `STUDIO_OFF`.
+       */
+      await api.register(
+        aiStudioRoutes({
+          meta,
+          storage,
+          config: studioConfig(env),
+          uploadMaxBytes: caps?.uploadMaxBytes ?? null,
+          // The files routes' own read rule: a picture is sent only by someone who may read it.
+          hiddenFile: hiddenFileCheck(meta, manager),
+          reachesRecord: fileRecordCheck(meta, manager),
+          privateFile: privateFileCheck(meta, manager),
+          ...(opts.studioSeam === undefined ? {} : opts.studioSeam),
         }),
       );
       /*

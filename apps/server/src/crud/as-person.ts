@@ -127,3 +127,29 @@ export async function readAsPerson(app: FastifyInstance, request: FastifyRequest
   const { statusCode, body } = await ask(app, request, 'GET', recordUrl(connectionId, tableId, recordId), undefined);
   return statusCode === 200 && body.data !== undefined && body.data !== null ? body.data : null;
 }
+
+/**
+ * Rows of a table as the person behind `request` lists them (their grants,
+ * row limits and masks), filtered and ordered by the list route's own
+ * grammar: `where` is a filter tree, `order` `col.desc`. An empty list for a
+ * table they may not read.
+ */
+export async function listAsPerson(
+  app: FastifyInstance,
+  request: FastifyRequest,
+  connectionId: string,
+  tableId: string,
+  query: { where?: unknown; order?: string; limit: number },
+): Promise<Record<string, unknown>[]> {
+  const params = new URLSearchParams({ limit: String(query.limit), count: 'none' });
+  if (query.where !== undefined) params.set('where', JSON.stringify(query.where));
+  if (query.order !== undefined) params.set('order', query.order);
+  const res = await app.inject({ method: 'GET', url: `${rowsUrl(connectionId, tableId)}?${params.toString()}`, headers: forwarded(request), remoteAddress: request.ip });
+  if (res.statusCode !== 200) return [];
+  try {
+    const body = JSON.parse(res.body) as { data?: unknown };
+    return Array.isArray(body.data) ? (body.data.filter((row) => row !== null && typeof row === 'object') as Record<string, unknown>[]) : [];
+  } catch {
+    return [];
+  }
+}

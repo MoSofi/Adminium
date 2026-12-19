@@ -45,6 +45,8 @@ export const OPERATOR_SECRET_NAMES: readonly string[] = [
   'PEXELS_API_KEY',
   'UNSPLASH_ACCESS_KEY',
   'PIXABAY_API_KEY',
+  // Adminium Studio's key (`llm/studio/config.ts`): an account's, billed for each run.
+  'ADMINIUM_STUDIO_KEY',
 ];
 
 /** Every model key and model address: the operator's, and a provider bills them for each call. */

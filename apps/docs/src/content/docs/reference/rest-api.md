@@ -107,6 +107,7 @@ Forty-eight namespaces. Counts are operations, not paths.
 |---|---:|---|
 | `/api/v1/about/*` | 2 | Build version, edition, and the update check |
 | `/api/v1/add-ons/*` | 51 | Installed add-ons — list what a host should mount, preview what installing would do, install from a verified package, enable or disable per host, and uninstall |
+| `/api/v1/ai/*` | 4 | Adminium Studio for an add-on’s page, where the operator switched it on: its presets for the apps installed, the account’s credits, a run on a record and the person’s pictures (only the columns a preset reads leave the server; the pictures it makes are kept as the person’s own files) and a long job’s state. Each route needs ai.make, as a signed-in person |
 | `/api/v1/analytics/*` | 21 | What strangers saw, for staff who hold the analytics grant: each day’s counts, top things, where visitors came from, about how many different visitors each day had and the months kept forever; what is counted about them (read by that grant, changed under the privacy grant with a typed sentence per lowering); deleting one place’s history; and what one signed-in customer looked at, under the privacy people grant |
 | `/api/v1/api-docs` | 1 | The public API catalogue behind /api-docs — what live keys can call; 404 while the page is off |
 | `/api/v1/api-keys/*` | 3 | Issue, list and revoke API keys |
@@ -274,6 +275,15 @@ POST /api/v1/add-ons/{key}/sample-data
 POST /api/v1/add-ons/{key}/sample-data/remove-plan
 POST /api/v1/add-ons/{key}/sample-data/remove
 GET /api/v1/add-ons/{key}/uninstall-plan
+```
+
+### `/ai`
+
+```http
+GET /api/v1/ai/studio/presets
+GET /api/v1/ai/studio/credits
+POST /api/v1/ai/studio/runs
+GET /api/v1/ai/studio/runs/{id}
 ```
 
 ### `/analytics`

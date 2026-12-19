@@ -426,6 +426,9 @@ export const OPERATOR_DECIDED_ENV = [
   'ADMINIUM_DATABASE_USER_HOST',
   'ADMINIUM_DATABASE_DENY_ADDRESSES',
   'ADMINIUM_AI_BUILD_API_KEY',
+  // Adminium Studio (`llm/studio/config.ts`): where its presets are run, and the key it is asked with.
+  'ADMINIUM_STUDIO_URL',
+  'ADMINIUM_STUDIO_KEY',
 ] as const;
 
 /** The ones that hold only for a trial: set without trial mode, they would do nothing, so the boot says so. */
@@ -433,7 +436,7 @@ const TRIAL_ONLY_ENV = OPERATOR_DECIDED_ENV.filter((name) => name.startsWith('AD
 
 /** The variables this plan added: a control character in one fails the boot on any server. */
 const NEW_OPERATOR_ENV: readonly string[] = [
-  ...OPERATOR_DECIDED_ENV.filter((name) => /^ADMINIUM_(TRIAL_|HOSTED_MODE|PUBLIC_ORIGIN|OPERATOR_|AI_OPERATOR_|DESIGNER_START_(?:PROMPT|TEMPLATE)|YOUR_DATABASE|DATABASE_USER_HOST|DATABASE_DENY_ADDRESSES|AI_BUILD_API_KEY)/.test(name)),
+  ...OPERATOR_DECIDED_ENV.filter((name) => /^ADMINIUM_(TRIAL_|HOSTED_MODE|PUBLIC_ORIGIN|OPERATOR_|AI_OPERATOR_|DESIGNER_START_(?:PROMPT|TEMPLATE)|YOUR_DATABASE|DATABASE_USER_HOST|DATABASE_DENY_ADDRESSES|AI_BUILD_API_KEY|STUDIO_)/.test(name)),
 ];
 
 /** A catalog template's key: `template-` and a name of small letters, digits and `-` (as the catalog's own). */
@@ -472,6 +475,12 @@ export function templatesAddressProblems(raw: Readonly<Record<string, string | u
   return ['ADMINIUM_TEMPLATES_CATALOG_URL', 'ADMINIUM_TEMPLATES_DOWNLOAD_URL']
     .filter((variable) => /^\s*http:/i.test(raw[variable] ?? ''))
     .map((variable) => ({ variable, problem: 'is plain http: a local catalog is for a test or development server only (NODE_ENV=development or test). Anywhere else, give its https:// address.' }));
+}
+
+/** Adminium Studio's address set to plain http on a server that is not for tests or development: the key would travel in the clear. */
+export function studioAddressProblems(raw: Readonly<Record<string, string | undefined>>): { variable: string; problem: string }[] {
+  if (devTrustHonoured(raw['NODE_ENV']) || !/^\s*http:/i.test(raw['ADMINIUM_STUDIO_URL'] ?? '')) return [];
+  return [{ variable: 'ADMINIUM_STUDIO_URL', problem: 'is plain http: a local Studio is for a test or development server only (NODE_ENV=development or test). Anywhere else, give its https:// address.' }];
 }
 
 export const envSchema = z.object({
@@ -811,6 +820,18 @@ export const envSchema = z.object({
    * alone. Unset: they use ADMINIUM_AI_COMPATIBLE_API_KEY.
    */
   ADMINIUM_AI_BUILD_API_KEY: z.preprocess(emptyToUndefined, z.string().max(500).optional()),
+  /*
+   * Adminium Studio (`llm/studio/config.ts`): the address its presets are run at (adminium.app sets
+   * `https://adminium.app/studio/v1` on the installs it hosts). Unset: Studio is off. https; plain
+   * http only to the loopback, and only on a test or development server ({@link testOnlyIssues}).
+   */
+  ADMINIUM_STUDIO_URL: templatesAddressVar(),
+  /*
+   * The key Studio is asked with (an account's Studio key, for a server adminium.app does not host).
+   * Unset: the AI gateway's token (ADMINIUM_AI_COMPATIBLE_API_KEY), and only while the gateway's
+   * address has Studio's origin, so no key is ever sent to a server it was not made for.
+   */
+  ADMINIUM_STUDIO_KEY: z.preprocess(emptyToUndefined, z.string().max(500).optional()),
   ADMINIUM_AI_GOOGLE_API_KEY: z.preprocess(emptyToUndefined, z.string().max(500).optional()),
   ADMINIUM_AI_MODEL: z.preprocess(
     emptyToUndefined,
@@ -2072,6 +2093,8 @@ const ENV_HINTS: Record<string, string> = {
   ADMINIUM_DATABASE_USER_HOST: 'host:port of the user\'s own database, e.g. db.example.com:5432 (port 1024 or above)',
   ADMINIUM_DATABASE_DENY_ADDRESSES: 'comma-separated IP addresses or CIDR ranges of the operator\'s own servers, e.g. 203.0.113.7,10.0.0.0/8',
   ADMINIUM_AI_BUILD_API_KEY: 'the operator gateway\'s key for Designer runs and the schema assistant (default: ADMINIUM_AI_COMPATIBLE_API_KEY)',
+  ADMINIUM_STUDIO_URL: 'Adminium Studio\'s address, e.g. https://adminium.app/studio/v1 (unset: Studio is off): https://…, or http://127.0.0.1 on a test or development server only',
+  ADMINIUM_STUDIO_KEY: 'the key Adminium Studio is asked with (default: ADMINIUM_AI_COMPATIBLE_API_KEY, when the AI gateway has Studio\'s origin)',
   ADMINIUM_DESIGNER_START_PROMPT_B64: `the Designer's first prompt after setup, base64, at most ${String(START_PROMPT_MAX_CHARS)} characters decoded`,
   ADMINIUM_DESIGNER_START_TEMPLATE: 'the catalog template a new instance offers to remix at the end of setup: template-<name>, or template-<name>@x.y.z (not offered with ADMINIUM_EXPERIMENTAL_SITES=off)',
   ADMINIUM_DESIGNER_START_PROMPT_FILE: `absolute path to a read-only file holding the Designer's first prompt, at most ${String(START_PROMPT_MAX_CHARS)} characters`,
@@ -2133,6 +2156,7 @@ export function testOnlyIssues(raw: Readonly<Record<string, string | undefined>>
     ...(demo === null ? [] : [{ variable: LEAD_SOURCE_DEMO_ENV, problem: demo }]),
     ...(devTrust === null ? [] : [{ variable: DEV_TRUST_ENV, problem: devTrust }]),
     ...templatesAddressProblems(raw),
+    ...studioAddressProblems(raw),
   ]);
 }
 

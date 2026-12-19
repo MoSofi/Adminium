@@ -1,0 +1,426 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+/**
+ * ADMINIUM STUDIO, FORWARDED (W9 T2a; design `T2-T9a-design.md` §3), mounted under `/api/v1`:
+ *
+ *   GET  /ai/studio/presets    what Studio offers this server's apps, in the person's language (60 s cache)
+ *   GET  /ai/studio/credits    the account's credits left and pay as you go
+ *   POST /ai/studio/runs       run a preset on a record and the person's inputs
+ *   GET  /ai/studio/runs/:id   a run's state (a long job is polled on the person's request only)
+ *
+ * Studio's prompts, models and pictures run on adminium.app; this server sends what a preset asks for
+ * and keeps what comes back. For an add-on's page (the data kit's `studio`), as the signed-in person:
+ * a session, never an API key, holding `ai.make`. Studio off (`ADMINIUM_STUDIO_URL` unset) is a 404
+ * `STUDIO_OFF` to everyone.
+ *
+ * WHAT LEAVES THE SERVER ON A RUN, and the order everything is asked in:
+ *   1. every file named is one the person may read (the files routes' own rule), a JPEG, PNG or WebP of
+ *      at most 5 MiB, at most 4 of them; the record is one they may open (the data route's own read,
+ *      their grants, row limits and masks). A refusal here is answered before Studio is asked anything;
+ *   2. the preset's description (from the presets list) says which columns it `reads`: of the record,
+ *      of a row it links to (`via`), of the last rows that link to it (`of`). Only those, as the person
+ *      reads them, are sent; nothing else of any row;
+ *   3. pictures go as the cleaned bytes (`cleanPicture`: no place, no camera, no comment), inline;
+ *   4. only the inputs the preset asks for are sent.
+ * Studio's pictures come back as bytes; each is kept as the person's own unattached upload (made with
+ * AI, cleaned, for the record's database) and answered by its file id. Texts pass through. Each run is
+ * audited as `studio.run`: the preset, the credits charged, the run and the file ids, never the words.
+ */
+import { Readable } from 'node:stream';
+
+import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { ZodTypeProvider } from 'fastify-type-provider-zod';
+import { filesRepo, settingsRepo, type FileMade, type MetaDb, type StoredFile } from '@adminium/meta';
+
+import { createStudioClient, type StudioClient, type StudioFetch } from '../../ai-studio/client.js';
+import type { StudioConfig } from '../../ai-studio/config.js';
+import { audited } from '../../audit/coverage.js';
+import { listAsPerson, readAsPerson } from '../../crud/as-person.js';
+import { loadSnapshotView } from '../../data-io/snapshot-view.js';
+import { AppError, ForbiddenError, NotFoundError, UnauthorizedError, ValidationFailedError } from '../../errors.js';
+import type { FileRecord } from '../../files/read-limited.js';
+import { tableIdOf } from '../../files/read-limited.js';
+import { fileReadRule } from '../../files/read-rule.js';
+import type { FileStore } from '../../files/store.js';
+import { bcp47 } from '../../i18n/bcp47.js';
+import { recipientLocale } from '../../i18n/server-i18n.js';
+import { cleanPicture, PictureRefused, readCapped } from '../../public-api/picture.js';
+import { PERMISSIONS } from '../../rbac/permissions.js';
+import { tagRoutes } from '../../security/route-audience.js';
+import { studioAnswer, studioRunBody, studioRunParams, type StudioRunBody } from './schema.js';
+
+/** How long one list of presets is kept, per language and set of apps. */
+export const STUDIO_PRESETS_TTL_MS = 60_000;
+/** Pictures a run may send, and the largest (Studio's own limits, `studio/catalog.ts`). */
+export const STUDIO_MAX_PICTURES = 4;
+export const STUDIO_MAX_PICTURE_BYTES = 5 * 1024 * 1024;
+const STUDIO_PICTURE_TYPES: ReadonlySet<string> = new Set(['image/jpeg', 'image/png', 'image/webp']);
+/** The most rows a preset's `of` read sends, whatever it asks. */
+const STUDIO_MAX_RELATED_ROWS = 20;
+/** Runs remembered for their person, so a poll stores a long job's results once and for them alone. */
+const STUDIO_RUNS_KEPT = 500;
+
+export interface AiStudioRoutesDeps {
+  meta: MetaDb;
+  storage: FileStore;
+  /** Where Studio is and its key; null: Studio is off. */
+  config: StudioConfig | null;
+  /** Swapped in tests: how Studio is reached, and how long it is waited for. */
+  fetch?: StudioFetch;
+  readTimeoutMs?: number;
+  runTimeoutMs?: number;
+  /** A trial's per-file limit (`ADMINIUM_TRIAL_UPLOAD_MAX_MB`): a picture Studio made is no larger. */
+  uploadMaxBytes?: number | null | undefined;
+  /** The files routes' read rule, as compose gives it to them. */
+  hiddenFile?: ((request: FastifyRequest, file: StoredFile) => Promise<boolean>) | undefined;
+  reachesRecord?: ((request: FastifyRequest, record: FileRecord, action: 'read' | 'update', opts?: { logged?: boolean }) => Promise<boolean>) | undefined;
+  /** A file kept in a secret or personal column is not sent to Studio. */
+  privateFile?: ((file: StoredFile) => Promise<'secret' | 'personal' | null>) | undefined;
+  now?: () => number;
+}
+
+/** A preset as Studio describes it: the parts this server reads. */
+interface PresetRead {
+  table: string;
+  columns: string[];
+  as?: string;
+  via?: string;
+  of?: string;
+  last?: number;
+}
+interface PresetDescription {
+  id: string;
+  inputs: { id: string; kind: string }[];
+  reads: PresetRead[];
+}
+
+type Row = Record<string, unknown>;
+const isObject = (value: unknown): value is Row => value !== null && typeof value === 'object' && !Array.isArray(value);
+const words = (value: unknown, max = 200): string | null => (typeof value === 'string' && value !== '' && value.length <= max ? value : null);
+
+/** A preset's description read from Studio's list, or null for one this server cannot read. */
+function presetOf(value: unknown): PresetDescription | null {
+  if (!isObject(value) || typeof value.id !== 'string') return null;
+  const inputs = Array.isArray(value.inputs) ? value.inputs.filter(isObject).flatMap((input) => (typeof input.id === 'string' && typeof input.kind === 'string' ? [{ id: input.id, kind: input.kind }] : [])) : [];
+  const reads: PresetRead[] = [];
+  for (const read of Array.isArray(value.reads) ? value.reads : []) {
+    if (!isObject(read) || typeof read.table !== 'string' || !Array.isArray(read.columns)) return null;
+    const columns = read.columns.filter((column): column is string => typeof column === 'string');
+    reads.push({
+      table: read.table,
+      columns,
+      ...(typeof read.as === 'string' ? { as: read.as } : {}),
+      ...(typeof read.via === 'string' ? { via: read.via } : {}),
+      ...(typeof read.of === 'string' ? { of: read.of } : {}),
+      ...(typeof read.last === 'number' ? { last: read.last } : {}),
+    });
+  }
+  return { id: value.id, inputs, reads };
+}
+
+/** Only these columns of a row, as the person read them. */
+function pick(row: Row | null, columns: readonly string[]): Row {
+  const out: Row = {};
+  if (row === null) return out;
+  for (const column of columns) if (Object.prototype.hasOwnProperty.call(row, column)) out[column] = row[column];
+  return out;
+}
+
+const PICTURE_EXTENSIONS: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' };
+
+export function aiStudioRoutes(deps: AiStudioRoutesDeps) {
+  const { meta, storage, config } = deps;
+  const now = deps.now ?? Date.now;
+  const client: StudioClient | null =
+    config === null
+      ? null
+      : createStudioClient({
+          config,
+          ...(deps.fetch === undefined ? {} : { fetch: deps.fetch }),
+          ...(deps.readTimeoutMs === undefined ? {} : { readTimeoutMs: deps.readTimeoutMs }),
+          ...(deps.runTimeoutMs === undefined ? {} : { runTimeoutMs: deps.runTimeoutMs }),
+        });
+  const files = filesRepo(meta);
+  const { canRead } = fileReadRule(deps);
+  /** Studio's presets, by language and apps: one list a minute for the whole install. */
+  const presetsCache = new Map<string, { at: number; answer: Row }>();
+  /** Runs started here: whose they are, and (once done) what came back, stored. */
+  const runs = new Map<string, { userId: string; connectionId: string | undefined; results: unknown[] | null }>();
+
+  /** The person behind a request, holding `ai.make`, on a server with Studio on: their id and Studio. */
+  async function person(request: FastifyRequest): Promise<{ userId: string; studio: StudioClient }> {
+    if (request.apiKeyPrincipal != null) throw new ForbiddenError('Adminium Studio is used by a signed-in person, never with an API key.', 'FORBIDDEN', { reason: 'api-key' });
+    const userId = request.user?.id;
+    if (userId === undefined) throw new UnauthorizedError();
+    if (client === null) throw new AppError(404, 'STUDIO_OFF', 'Adminium Studio is not switched on for this server.', { reason: 'studio-off' });
+    if (!(await request.can(PERMISSIONS.aiMake))) throw new ForbiddenError('You do not have permission to make content with AI.', 'FORBIDDEN', { permission: PERMISSIONS.aiMake });
+    return { userId, studio: client };
+  }
+
+  /** The apps (and add-ons) installed here, as `key@version`: what Studio fits its presets to. */
+  async function installedApps(): Promise<string[]> {
+    const rows = await meta.db.selectFrom('adminium_manifests').select(['manifestKey', 'version']).where('status', 'in', ['installed', 'updating']).execute();
+    return [...new Set(rows.map((row) => `${row.manifestKey}@${row.version}`))].sort();
+  }
+
+  async function presetsFor(studio: StudioClient, lang: string): Promise<Row> {
+    const apps = await installedApps();
+    const key = `${lang}|${apps.join(',')}`;
+    const kept = presetsCache.get(key);
+    if (kept !== undefined && now() - kept.at < STUDIO_PRESETS_TTL_MS) return kept.answer;
+    const answer = await studio.presets({ apps, lang });
+    if (presetsCache.size > 50) presetsCache.clear();
+    presetsCache.set(key, { at: now(), answer });
+    return answer;
+  }
+
+  /** A file named as an input, when the person may send it: else the answer a missing file gets. */
+  async function inputFile(request: FastifyRequest, userId: string, fileId: string): Promise<StoredFile> {
+    const missing = (): NotFoundError => new NotFoundError(`File ${fileId} not found.`);
+    const file = await files.findById(fileId);
+    if (file === null || file.kind !== 'upload' || file.deletedAt !== null) throw missing();
+    if (!(await canRead(request, file))) throw missing();
+    // An upload no record took yet is its uploader's alone.
+    if (file.attachedAt === null && file.uploadedBy !== userId) throw missing();
+    // A file a record keeps in a secret or personal column is somebody's data: it does not leave the server.
+    const kept = (await deps.privateFile?.(file)) ?? null;
+    if (kept !== null) throw missing();
+    if (!STUDIO_PICTURE_TYPES.has(file.mime)) throw new AppError(422, 'STUDIO_INPUT_REFUSED', 'Adminium Studio takes a JPEG, PNG or WebP picture.', { fileId, mime: file.mime });
+    if (file.sizeBytes > STUDIO_MAX_PICTURE_BYTES) throw new AppError(422, 'STUDIO_INPUT_REFUSED', 'Adminium Studio takes pictures of at most 5 MiB.', { fileId, maxBytes: STUDIO_MAX_PICTURE_BYTES });
+    return file;
+  }
+
+  /** A picture's cleaned bytes, as base64: what a camera wrote beside it stays here. */
+  async function cleanedPicture(file: StoredFile): Promise<{ mime: string; data: string }> {
+    try {
+      const opened = await storage.open(file);
+      const bytes = await readCapped(opened.stream, STUDIO_MAX_PICTURE_BYTES);
+      const clean = cleanPicture(bytes, file.mime);
+      return { mime: clean.mime, data: clean.bytes.toString('base64') };
+    } catch (error) {
+      if (error instanceof PictureRefused) throw new AppError(422, 'STUDIO_INPUT_REFUSED', 'This picture could not be read as one.', { fileId: file.id });
+      throw error;
+    }
+  }
+
+  /**
+   * The record's values the preset reads, as the person reads them, and nothing else. The record
+   * was opened before (`opened`); a row it links to and the rows that link to it are read as the
+   * person too, so a row or a column they may not read is not sent.
+   */
+  async function recordValues(app: FastifyInstance, request: FastifyRequest, record: NonNullable<StudioRunBody['record']>, own: { id: string; name: string; primaryKey: string[] }, opened: Row, reads: readonly PresetRead[]): Promise<Row> {
+    const [first, ...related] = reads;
+    if (first === undefined) return {};
+    const values = pick(opened, first.columns);
+    for (const read of related) {
+      if (read.as === undefined) continue;
+      const target = await tableIdOf(meta, record.connectionId, read.table);
+      if (target === null) continue;
+      if (read.via !== undefined) {
+        const link = opened[read.via];
+        if (link === null || link === undefined || typeof link === 'object') continue;
+        values[read.as] = pick(await readAsPerson(app, request, record.connectionId, target, String(link)), read.columns);
+      } else if (read.of !== undefined && own.primaryKey.length === 1) {
+        const key = opened[own.primaryKey[0]!] ?? record.id;
+        const view = await loadSnapshotView(meta, record.connectionId);
+        const targetTable = view.linkTable(target);
+        const order = targetTable !== null && targetTable.primaryKey.length === 1 ? `${targetTable.primaryKey[0]!}.desc` : undefined;
+        const limit = Math.max(1, Math.min(STUDIO_MAX_RELATED_ROWS, Math.floor(read.last ?? 1)));
+        const rows = await listAsPerson(app, request, record.connectionId, target, { where: { column: read.of, op: 'eq', value: key }, ...(order === undefined ? {} : { order }), limit });
+        values[read.as] = rows.map((row) => pick(row, read.columns));
+      }
+    }
+    return values;
+  }
+
+  /**
+   * A run's answer as the person is given it: each picture kept as their own unattached upload,
+   * answered by its file id; everything else as Studio said it.
+   */
+  async function keptResults(userId: string, connectionId: string | undefined, results: unknown[]): Promise<{ results: unknown[]; fileIds: string[] }> {
+    const settings = settingsRepo(meta);
+    const configured = await settings.get('files.maxBytes');
+    const maxBytes = deps.uploadMaxBytes == null ? configured : Math.min(configured, deps.uploadMaxBytes);
+    const out: unknown[] = [];
+    const fileIds: string[] = [];
+    let n = 0;
+    for (const result of results) {
+      if (!isObject(result) || result.kind !== 'picture') {
+        out.push(result);
+        continue;
+      }
+      if (typeof result.bytes !== 'string') continue;
+      n += 1;
+      const given = isObject(result.made) ? result.made : {};
+      const at = typeof given.at === 'string' && !Number.isNaN(Date.parse(given.at)) ? given.at : new Date(now()).toISOString();
+      const preset = words(given.preset);
+      const made: FileMade = {
+        by: 'ai',
+        service: words(given.service) ?? 'adminium-studio',
+        model: words(given.model) ?? 'unknown',
+        at,
+        ...(preset === null ? {} : { preset }),
+      };
+      const field = typeof result.field === 'string' ? result.field.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40) : '';
+      const mime = typeof result.mime === 'string' ? result.mime : '';
+      const stem = (preset ?? 'studio').split('/').pop()!.replace(/[^A-Za-z0-9_-]/g, '') || 'studio';
+      const stored = await storage.putUpload({
+        kind: 'upload',
+        filename: `${stem}${field === '' ? '' : `-${field}`}-${String(n)}.${PICTURE_EXTENSIONS[mime] ?? 'png'}`,
+        claimedMime: mime,
+        source: Readable.from([Buffer.from(result.bytes, 'base64')]),
+        maxBytes,
+        allowedTypes: ['png', 'jpeg', 'webp'],
+        uploadedBy: userId,
+        // Kept without what a picture maker wrote beside it, as a picture for an app's own column is.
+        clean: true,
+        made,
+        // Unclaimed: the save that puts it into a column claims it, or the sweep takes it (`files.unattachedHours`).
+        claimed: false,
+        ...(connectionId === undefined ? {} : { entityConnectionId: connectionId }),
+      });
+      fileIds.push(stored.file.id);
+      out.push({ field: result.field, kind: 'picture', fileId: stored.file.id, mime: stored.file.mime, contentPath: `/api/v1/files/${stored.file.id}/content`, made: { service: made.service, model: made.model } });
+    }
+    return { results: out, fileIds };
+  }
+
+  function remember(id: string, entry: { userId: string; connectionId: string | undefined; results: unknown[] | null }): void {
+    runs.delete(id);
+    runs.set(id, entry);
+    while (runs.size > STUDIO_RUNS_KEPT) runs.delete(runs.keys().next().value!);
+  }
+
+  return async (app: FastifyInstance): Promise<void> => {
+    // For the instance's own people, not the public (`security/route-audience.ts`).
+    tagRoutes(app, 'staff');
+    const api = app.withTypeProvider<ZodTypeProvider>();
+
+    api.get('/ai/studio/presets', { schema: { response: { 200: studioAnswer } } }, async (request) => {
+      const { userId, studio } = await person(request);
+      return await presetsFor(studio, bcp47(await recipientLocale(meta, userId)));
+    });
+
+    api.get('/ai/studio/credits', { schema: { response: { 200: studioAnswer } } }, async (request) => {
+      const { studio } = await person(request);
+      return await studio.credits();
+    });
+
+    api.post(
+      '/ai/studio/runs',
+      {
+        config: { rateLimitBucket: 'studio', audit: audited('rbac') },
+        schema: { body: studioRunBody, response: { 200: studioAnswer } },
+      },
+      async (request) => {
+        const { userId, studio } = await person(request);
+        const body = request.body;
+
+        // 1. Every file named, and the record: the person's to send, before Studio is asked anything.
+        const named = Object.entries(body.inputs).flatMap(([id, value]) => (isObject(value) && typeof value.fileId === 'string' ? [[id, value.fileId] as const] : []));
+        if (named.length > STUDIO_MAX_PICTURES) throw new ValidationFailedError(`At most ${String(STUDIO_MAX_PICTURES)} pictures.`, { inputs: 'too-many-pictures' });
+        const pictures = new Map<string, StoredFile>();
+        for (const [id, fileId] of named) pictures.set(id, await inputFile(request, userId, fileId));
+
+        let own: { id: string; name: string; primaryKey: string[] } | null = null;
+        let opened: Row | null = null;
+        const record = body.record;
+        if (record !== undefined) {
+          const missing = (): NotFoundError => new NotFoundError('That record was not found.', { connectionId: record.connectionId, table: record.table });
+          const tableId = await tableIdOf(meta, record.connectionId, record.table);
+          if (tableId === null) throw missing();
+          const table = (await loadSnapshotView(meta, record.connectionId).catch(() => null))?.linkTable(tableId) ?? null;
+          if (table === null) throw missing();
+          own = { id: table.id, name: table.name, primaryKey: table.primaryKey };
+          opened = await readAsPerson(app, request, record.connectionId, table.id, String(record.id));
+          if (opened === null) throw missing();
+        }
+        const keepFor = record?.connectionId ?? body.connectionId;
+        if (record === undefined && body.connectionId !== undefined && (await meta.db.selectFrom('adminium_connections').select('id').where('id', '=', body.connectionId).executeTakeFirst()) === undefined) {
+          throw new NotFoundError('That database was not found.', { connectionId: body.connectionId });
+        }
+
+        // 2. The preset's description: which inputs it asks for, and which columns it reads.
+        const language = bcp47(await recipientLocale(meta, userId));
+        const list = await presetsFor(studio, language);
+        const preset = (Array.isArray(list.presets) ? list.presets : []).map(presetOf).find((one) => one?.id === body.preset) ?? null;
+        if (preset === null) throw new AppError(404, 'STUDIO_UNKNOWN_PRESET', 'That preset isn’t offered for the apps on this server.', { preset: body.preset });
+
+        // 3. Only what the preset asks for: its inputs, the picture bytes cleaned, the columns it reads.
+        const inputs: Row = {};
+        for (const input of preset.inputs) {
+          const value = body.inputs[input.id];
+          if (value === undefined || value === null) continue;
+          if (input.kind === 'picture') {
+            const file = pictures.get(input.id);
+            if (file === undefined) throw new ValidationFailedError(`${input.id} is a picture: name one of your files.`, { [input.id]: 'not-a-file' });
+            inputs[input.id] = await cleanedPicture(file);
+          } else {
+            if (isObject(value)) throw new ValidationFailedError(`${input.id} is words, not a file.`, { [input.id]: 'not-a-value' });
+            inputs[input.id] = String(value);
+          }
+        }
+        let wireRecord: { table: string; values: Row } | undefined;
+        if (record !== undefined && own !== null && opened !== null && preset.reads.length > 0) {
+          const first = preset.reads[0]!;
+          if (first.table !== own.name) throw new ValidationFailedError(`This preset reads a row of ${first.table}.`, { record: 'wrong-table' });
+          wireRecord = { table: first.table, values: await recordValues(app, request, record, own, opened, preset.reads) };
+        }
+
+        // 4. The run.
+        const answer = await studio.run({ preset: preset.id, apps: await installedApps(), language, inputs, ...(wireRecord === undefined ? {} : { record: wireRecord }) });
+        const runId = typeof answer.id === 'string' ? answer.id : typeof answer.job === 'string' ? answer.job : null;
+        let fileIds: string[] = [];
+        let reply: Row = answer;
+        if (Array.isArray(answer.results)) {
+          const kept = await keptResults(userId, keepFor, answer.results);
+          fileIds = kept.fileIds;
+          reply = { ...answer, results: kept.results };
+        }
+        if (runId !== null) remember(runId, { userId, connectionId: keepFor, results: Array.isArray(reply.results) ? reply.results : null });
+        await app.rbac.audit(request, {
+          category: 'app',
+          action: 'studio.run',
+          ...(record === undefined ? {} : { connectionId: record.connectionId }),
+          changes: {
+            after: {
+              preset: preset.id,
+              run: runId,
+              state: typeof answer.state === 'string' ? answer.state : null,
+              credits: typeof answer.charged === 'number' ? answer.charged : typeof answer.credits === 'number' ? answer.credits : null,
+              files: fileIds,
+              ...(record === undefined || own === null ? {} : { table: own.id, recordId: String(record.id) }),
+            },
+          },
+        });
+        return reply;
+      },
+    );
+
+    api.get(
+      '/ai/studio/runs/:id',
+      {
+        // Audited when a long job's pictures are kept, the first time it is seen done.
+        config: { audit: audited('rbac') },
+        schema: { params: studioRunParams, response: { 200: studioAnswer } },
+      },
+      async (request) => {
+        const { userId, studio } = await person(request);
+        const known = runs.get(request.params.id);
+        // A run of somebody else's, or one this server did not start (or forgot in a restart), is not there.
+        if (known === undefined || known.userId !== userId) throw new NotFoundError('No such run.');
+        const answer = await studio.runState(request.params.id);
+        if (known.results !== null) return { ...answer, results: known.results };
+        if (!Array.isArray(answer.results)) return answer;
+        const kept = await keptResults(userId, known.connectionId, answer.results);
+        remember(request.params.id, { ...known, results: kept.results });
+        await app.rbac.audit(request, {
+          category: 'app',
+          action: 'studio.run.done',
+          ...(known.connectionId === undefined ? {} : { connectionId: known.connectionId }),
+          changes: { after: { preset: typeof answer.preset === 'string' ? answer.preset : null, run: request.params.id, credits: typeof answer.charged === 'number' ? answer.charged : null, files: kept.fileIds } },
+        });
+        return { ...answer, results: kept.results };
+      },
+    );
+  };
+}

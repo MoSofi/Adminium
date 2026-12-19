@@ -318,6 +318,11 @@ export const RATE_BUCKETS = {
    * day's allowance, so a page that loops cannot spend that allowance in a minute.
    */
   'designer-make': { max: 10, timeWindowMs: 60_000, keyBy: 'principal' },
+  /*
+   * A run of an Adminium Studio preset (`routes/ai-studio`): each one spends the account's AI credits
+   * on adminium.app, which refuses past them. Its own small budget, so a page that loops is stopped here.
+   */
+  studio: { max: 20, timeWindowMs: 60_000, keyBy: 'principal' },
   'file-bytes': { max: 30, timeWindowMs: 3_600_000, keyBy: 'principal' },
   /*
    * `POST /files` only.

@@ -44,6 +44,7 @@ import { UnauthorizedError } from '../../errors.js';
 import { addOnSettingsGrantHeld } from '../../rbac/add-on-grant.js';
 import { loadAppParts, partIsOn, partsOfOwner } from '../../rbac/app-parts.js';
 import { parseGrant, PERMISSIONS } from '../../rbac/permissions.js';
+import { studioConfig } from '../../ai-studio/config.js';
 import { getPrincipal } from '../../rbac/principal.js';
 import { grantKeyOf, installsOf } from '../../installs/resolve.js';
 import { installReachOf } from '../../installs/reach.js';
@@ -1390,6 +1391,8 @@ export async function bootstrapHandler(
         allowed: typeof request.can === 'function' ? await request.can(PERMISSIONS.assistantUse) : false,
         name: assistantName,
       },
+      // Adminium Studio for an add-on's page: on for this server, and this person may make content with it.
+      studio: { allowed: studioConfig(ctx.env) !== null && typeof request.can === 'function' ? await request.can(PERMISSIONS.aiMake) : false },
       csrfToken: csrfTokenFor(ctx, request),
       hostedApps,
       addOnNav,

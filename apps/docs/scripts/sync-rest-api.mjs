@@ -44,6 +44,11 @@ const DESCRIPTIONS = {
     'A person’s private calendar link on a booking table: whether you may renew it, the link itself for its own ' +
     'person only, and a new link that ends the old one. Each route asks your reach on that person’s row',
   about: 'Build version, edition, and the update check',
+  ai:
+    'Adminium Studio for an add-on’s page, where the operator switched it on: its presets for the apps installed, ' +
+    'the account’s credits, a run on a record and the person’s pictures (only the columns a preset reads leave the ' +
+    'server; the pictures it makes are kept as the person’s own files) and a long job’s state. Each route needs ' +
+    'ai.make, as a signed-in person',
   analytics:
     'What strangers saw, for staff who hold the analytics grant: each day’s counts, top things, where visitors came ' +
     'from, about how many different visitors each day had and the months kept forever; what is counted about them ' +

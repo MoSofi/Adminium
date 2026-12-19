@@ -444,6 +444,13 @@ export const bootstrapReply = z.object({
       name: z.string(),
     }),
     /**
+     * Whether an add-on's page may offer Adminium Studio to this session
+     * (`host.data.studio.available`): Studio is on for this server
+     * (`ADMINIUM_STUDIO_URL`) and the person holds `ai.make`. Read at
+     * sign-in, like `assistant.allowed`.
+     */
+    studio: z.object({ allowed: z.boolean() }),
+    /**
      * The session-bound CSRF token every mutating call echoes in
      * `x-adminium-csrf` (security/csrf.ts). Issued here because this is the
      * one round trip the SPA is guaranteed to make before it can mutate
