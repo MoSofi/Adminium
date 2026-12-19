@@ -271,5 +271,14 @@ test('with nothing running it quits without a question, and the folder is free a
   await Promise.race([gone, new Promise((_, reject) => setTimeout(() => reject(new Error('the app did not quit within 30 s')), 30_000))]);
   expect(before).toBe(1);
   expect(existsSync(join(project.root, '.adminium', 'running.json'))).toBe(false);
-  expect(() => process.kill(pid, 0)).toThrow();
+  // The server removes its mark and then exits, a moment after the app's own process: wait for it to go.
+  const alive = (): boolean => {
+    try {
+      process.kill(pid, 0);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  await expect.poll(alive, { timeout: 15_000 }).toBe(false);
 });
