@@ -6,7 +6,7 @@
  * Adminium is MIT. That is asserted in LICENSE and in every
  * package.json, and until now in not one of the ~1,950 source files it covers.
  * A file with no header is not a licensing crisis on its own; the problem is
- * that AGPL's obligations travel with the SOURCE, and source travels — pasted
+ * that a licence's terms travel with the SOURCE, and source travels — pasted
  * into an issue, vendored into a fork, lifted into a downstream generator,
  * scraped into a training set. `SPDX-License-Identifier` is the one line that
  * survives all of those, and it is the line every automated licence scanner
