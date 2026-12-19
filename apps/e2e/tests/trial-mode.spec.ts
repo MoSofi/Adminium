@@ -406,14 +406,14 @@ test.describe('trial mode', () => {
     await page.goto('/');
     await expectRunningStrips(page);
 
-    // A phone: the full sentence, wrapped rather than shortened, and no sideways scroll.
+    // A phone: the full sentence, never cut short or clipped (it wraps when it must), and no sideways scroll.
     await page.setViewportSize({ width: 390, height: 844 });
     await page.reload();
     await expectRunningStrips(page);
     const note = page.getByTestId('trial-no-backups');
     const sentence = note.getByText(NO_BACKUPS);
-    const lineHeight = await sentence.evaluate((el) => parseFloat(getComputedStyle(el).lineHeight));
-    expect((await sentence.boundingBox())?.height ?? 0).toBeGreaterThan(lineHeight * 1.5);
+    await expect(sentence).toHaveText(NO_BACKUPS);
+    expect(await sentence.evaluate((el) => el.scrollWidth <= el.clientWidth + 1 && getComputedStyle(el).textOverflow !== 'ellipsis')).toBe(true);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
     await page.setViewportSize({ width: 1280, height: 720 });
 
