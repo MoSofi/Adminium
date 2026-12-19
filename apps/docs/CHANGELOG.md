@@ -1,5 +1,9 @@
 # @adminium/docs
 
+## 0.4.0-rc.19
+
+No changes in this release.
+
 ## 0.4.0-rc.18
 
 No changes in this release.

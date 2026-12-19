@@ -1,5 +1,21 @@
 # @adminium/dashboard
 
+## 0.4.0-rc.19
+
+### Patch Changes
+
+- 8f0992a: `rules.linkBy` fills a link with the one row of another table whose columns match the row's own (a lesson's progress to the learner's enrolment, by person and course): on a create and when a matched column moves, and by a job when the matched row is made later or moves, through the write service so the totals over the link settle. Only Adminium writes it. Word `rules.linkBy`, from 0.4.0-rc.19.
+- da205b8: Setting up a second factor asks for the password: `POST /api/v1/auth/2fa/enroll` takes `{ password }` and answers `401` without the right one. A role that needs a second factor grants nothing until one is set up, so the set-up must not be open to a session alone. The dashboard's Security page asks for the password before it starts.
+- @adminium/legal-kit@0.4.0-rc.19
+  - @adminium/widgets@0.4.0-rc.19
+  - @adminium/add-on-contracts@0.4.0-rc.19
+  - @adminium/charts@0.4.0-rc.19
+  - @adminium/engine@0.4.0-rc.19
+  - @adminium/i18n@0.4.0-rc.19
+  - @adminium/site@0.4.0-rc.19
+  - @adminium/tokens@0.4.0-rc.19
+  - @adminium/ui@0.4.0-rc.19
+
 ## 0.4.0-rc.18
 
 ### Patch Changes

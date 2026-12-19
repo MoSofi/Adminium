@@ -1,5 +1,12 @@
 # @adminium/meta
 
+## 0.4.0-rc.19
+
+### Patch Changes
+
+- 5627ec7: A `belongs` listing may name `via` in place of `user`: the people of the row the listing's own link points at are this row's people while the listing counts. A person is a teacher's while they hold a place in a class of the teacher's, or an active enrolment on a course of theirs. A listing's link takes none of the two `via` steps, once on a path. Word `belongs.throughVia`, from 0.4.0-rc.19.
+- 8f0992a: `rules.linkBy` fills a link with the one row of another table whose columns match the row's own (a lesson's progress to the learner's enrolment, by person and course): on a create and when a matched column moves, and by a job when the matched row is made later or moves, through the write service so the totals over the link settle. Only Adminium writes it. Word `rules.linkBy`, from 0.4.0-rc.19.
+
 ## 0.4.0-rc.18
 
 No changes in this release.

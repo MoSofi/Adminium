@@ -1,5 +1,67 @@
 # @adminium/server
 
+## 0.4.0-rc.19
+
+### Patch Changes
+
+- 5627ec7: A `belongs` listing may name `via` in place of `user`: the people of the row the listing's own link points at are this row's people while the listing counts. A person is a teacher's while they hold a place in a class of the teacher's, or an active enrolment on a course of theirs. A listing's link takes none of the two `via` steps, once on a path. Word `belongs.throughVia`, from 0.4.0-rc.19.
+- 5f5a8ab: A classroom's seats no longer multiply guesses at a shared row's code (`public-token`): like a claim, it is held to one address.
+- 218f79e: A credit note's `refund_ref`, on an invoice built on the Invoices shape, is filled by Adminium alone: a person's note written first under a pending refund's reference would have been taken for the refund's own credit note, with its writer's amount and reason. Hand-made notes without it are unchanged.
+- c86245a: A session a kept device minted ("keep me signed in", renewed) no longer counts as proved moments ago: the data download and the guardian link moves (prove, accept, end) ask it for a new code, as deleting the account already did.
+- 8f0992a: The enrol door: `enrol` on a person's own read of their enrolments opens `POST /public/enrol/:ref/:id` (`enrol()` in the public client). A signed-in person enrols free on a course that allows it, or spends a credit of their own current membership within the month's credits; Adminium writes the credit and the enrolment with its own values, answers an enrolment already there, keeps one of two credits that raced for the last, and refuses with `PUBLIC_ENROL_REFUSED` and a reason. Word `publicAccess.enrol`, from 0.4.0-rc.19.
+- 519ba24: A guardian invitation can end: `guardians.expires` names a moment of the link. Past it, a link not yet active is proved, accepted and confirmed by nobody (`PUBLIC_GUARDIAN_INVITATION_ENDED` at the doors); the doors' answers say when it ends. Word `publicAccess.guardians.expires`, from 0.4.0-rc.19.
+- 46a8b49: A guardian link that carries a proof, or is active, can no longer be moved to another guardian or another student by an import, a staff edit, an automation or a hook. End it and invite the new pair instead; a move that also empties every proof and leaves the active state is taken as a new invite.
+- c06398e: A write an entry keeps for the guardian: `guardian: { writes, stamp, only: true }`. The student the row is about reads it and never makes those writes themselves (a minor cannot approve their own purchase); their own write answers `404`, and the entry takes no other write. Word `publicAccess.guardian.only`, from 0.4.0-rc.19.
+- c06398e: A guardian link's proofs are of the addresses they were made from. When the sign-in address of the guardian changes, by any writer, every proof of the link goes; when the student's changes, the student's accept goes. A link no longer proved leaves the active state, to `guardians.state.invited` (word `publicAccess.guardians.invited`, from 0.4.0-rc.19), or ends where the app names no such state.
+- ac39acb: An import that names a linked row by another column (`by`) now needs read on the linked table, that column readable and unmasked for the importer, and every row of that table in their reach. Otherwise each line's "found" or "not found" told someone who reads no customers whether an address is a customer's.
+- 8f0992a: `rules.linkBy` fills a link with the one row of another table whose columns match the row's own (a lesson's progress to the learner's enrolment, by person and course): on a create and when a matched column moves, and by a job when the matched row is made later or moves, through the write service so the totals over the link settle. Only Adminium writes it. Word `rules.linkBy`, from 0.4.0-rc.19.
+- 6dc2f7a: A number the server measures: `publicAccess[].measured: { column, at }`. A create through the entry counts none of it; a change keeps at most what the row held plus the seconds since the last counted save, so one save of a day completes no lesson. Staff writes are not measured. Word `publicAccess.measured`, from 0.4.0-rc.19.
+- 82f99e3: A signed media link of an address that is coming soon answers `404 SURFACE_COMING_SOON` from another host, as every other door of the address does, and keeps playing for the owner's preview on the address's own host.
+- 417be5a: A signed media link made through a staff-bound key (a kiosk's) plays only beside the staff sign-in the key asks for, from the screen's own page, as every other request through that key does; it also stops with the app, its side, and the key's switch. A link copied off the screen answers `403 PUBLIC_STAFF_REQUIRED`.
+- 5ddd121: The request log no longer carries a signed media link's token: `/api/v1/public/media/<token>` is logged as `/api/v1/public/media/[REDACTED]`.
+- 862ab9d: A signed media link stops playing as soon as the session that made it stops being its person's: a found session whose row changed, a shared row's link stopped, a sign-in link's address changed, a kept device ended, or the person taken off the surface's audience. The media route asks the session what the public gate asks on every request.
+- f1df57e: A row a code unlocks counts as gated for media: it hands out no anonymous media link, which would play without the code and on after it changed. An operator endpoint with `unlock_by` and `media` is refused.
+- 519ba24: An outbox producer may run by the clock (`every`: daily at a time, or weekly on a day, on the venue's clock), one message a row each time, and `each` now works on a reminder (`before`) and on such a producer: a class tomorrow told to every member, a guardian's Monday mail. Words `outbox.every` and `outbox.eachByClock`, from 0.4.0-rc.19.
+- 3452abf: A row is never held by the app's messages about it: removing a row through Adminium (a staff delete, a bulk delete, an undo of its creation) lets go of every outbox link that names it, not only an `onDelete` producer's. A sent message stays in the log naming no row; one still waiting is skipped as no longer needed. Before, a teacher could not remove a recording a mail had been written about (a foreign-key refusal).
+- c0f677a: An app's outbox takes up to 64 producers, as many as it may have email templates (32 before). More than 32 is the word `outbox.moreProducers`, from 0.4.0-rc.19.
+- 519ba24: An outbox producer may write to staff (`staff`): each person who signs in here that the app's own staff rows name, reached from the row the message is about through its link tables (a course's teachers), or every staff row a condition keeps (the office), at their own sign-in address. With `every`, a daily staff digest. Word `outbox.staff`, from 0.4.0-rc.19.
+- 8f0992a: A public entry may carry a `name`, unique on its key, and a child names its parent by it: `visibleWith.entry` and `holds.via.entry`. A catalogue anyone reads and the courses a person holds can be two entries of one table, the outline a child of the catalogue and a course's posts held through the held courses. A row may be held through a row that is itself held through another (a report through its post through its course): two steps, never three. Words `publicAccess.name` and `publicAccess.holds.viaTwo`, from 0.4.0-rc.19.
+- 422b905: The quiz door reads its host row through the host table's gate. When the table is also read through an open entry (a catalogue), that entry shows the row but no longer opens its quiz: a learner not enrolled on the course could start it, read its questions and see its answers.
+- 7576f44: A seat invite into another buyer's purchase is refused with the plain "That write was refused." before anything is said of the purchase. It used to answer why (taken, full, closed), which told any signed-in customer who holds a seat in another company's purchase.
+- da205b8: Setting up a second factor asks for the password: `POST /api/v1/auth/2fa/enroll` takes `{ password }` and answers `401` without the right one. A role that needs a second factor grants nothing until one is set up, so the set-up must not be open to a session alone. The dashboard's Security page asks for the password before it starts.
+- 72aa1b8: A role waiting for a second factor its holder has not set up now unlocks nothing outside its app's screens anywhere: no add-on settings grant (`addOn:<key>:settings`), no staff-bound kiosk key (neither handed out in the staff config nor accepted at the public gate), and no state move the role names. Every check that reads the roles a person holds goes through one rule, as the permission set already did.
+- be61851: Setting up and turning off a second factor (`POST /api/v1/auth/2fa/enroll`, `/disable`) are limited to five a minute per address, in their own bucket (`auth-second-factor`): both check the password of a signed-in person, so a stolen session can no longer guess it there at the general rate.
+- 3277c0d: A session code is checked on the plain create alone, so an entry with one now takes only GET, POST and DELETE, and no retry key, dry run, price check, agreement, person found by address, child rows, shared link or payment; no other public entry may write the session column of its table. The server also refuses, on every install, a change, batch or tree write that names a coded session column: a student could move a mark to a session whose code they never typed.
+- 8f0992a: The formulas `shortName` ("Ana Sousa" → "Ana S.") and `initials` ("A. S.") fill a text column from a person's name. A copy with `follow` puts the short name on rows a role reaches without the person's row (an open-teaching instructor's marking, a post's author), kept in step with the name and emptied when it is erased. Word `formula.shortName`, from 0.4.0-rc.19.
+- Updated dependencies [5627ec7]
+- Updated dependencies [8f0992a]
+- Updated dependencies [519ba24]
+- Updated dependencies [c06398e]
+- Updated dependencies [c06398e]
+- Updated dependencies [8f0992a]
+- Updated dependencies [ec9a0a0]
+- Updated dependencies [6dc2f7a]
+- Updated dependencies [519ba24]
+- Updated dependencies [c0f677a]
+- Updated dependencies [519ba24]
+- Updated dependencies [8f0992a]
+- Updated dependencies [a76deb4]
+- Updated dependencies [3277c0d]
+- Updated dependencies [8f0992a]
+  - @adminium/manifest@0.4.0-rc.19
+  - @adminium/meta@0.4.0-rc.19
+  - @adminium/legal-kit@0.4.0-rc.19
+  - @adminium/adapter-mysql@0.4.0-rc.19
+  - @adminium/adapter-postgres@0.4.0-rc.19
+  - @adminium/adapter-sqlite@0.4.0-rc.19
+  - @adminium/add-on-contracts@0.4.0-rc.19
+  - @adminium/engine@0.4.0-rc.19
+  - @adminium/i18n@0.4.0-rc.19
+  - @adminium/llm@0.4.0-rc.19
+  - @adminium/schema-import@0.4.0-rc.19
+  - @adminium/site@0.4.0-rc.19
+  - @adminium/skin-kit@0.4.0-rc.19
+
 ## 0.4.0-rc.18
 
 ### Patch Changes

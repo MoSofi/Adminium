@@ -1,5 +1,12 @@
 # @adminium/public-client
 
+## 0.4.0-rc.19
+
+### Patch Changes
+
+- 8f0992a: The enrol door: `enrol` on a person's own read of their enrolments opens `POST /public/enrol/:ref/:id` (`enrol()` in the public client). A signed-in person enrols free on a course that allows it, or spends a credit of their own current membership within the month's credits; Adminium writes the credit and the enrolment with its own values, answers an enrolment already there, keeps one of two credits that raced for the last, and refuses with `PUBLIC_ENROL_REFUSED` and a reason. Word `publicAccess.enrol`, from 0.4.0-rc.19.
+- 519ba24: A guardian invitation can end: `guardians.expires` names a moment of the link. Past it, a link not yet active is proved, accepted and confirmed by nobody (`PUBLIC_GUARDIAN_INVITATION_ENDED` at the doors); the doors' answers say when it ends. Word `publicAccess.guardians.expires`, from 0.4.0-rc.19.
+
 ## 0.4.0-rc.18
 
 No changes in this release.
