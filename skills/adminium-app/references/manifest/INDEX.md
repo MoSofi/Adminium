@@ -16,7 +16,7 @@
 | `references/manifest/requiredschema--tables.md` | requiredSchema — Tables | 5792 |
 | `references/manifest/requiredschema--columns.md` | requiredSchema — Columns | 7389 |
 | `references/manifest/requiredschema--columns-2.md` | requiredSchema — Columns (part 2) | 3978 |
-| `references/manifest/requiredschema--column-rules.md` | requiredSchema — Column rules | 7394 |
+| `references/manifest/requiredschema--column-rules.md` | requiredSchema — Column rules | 7635 |
 | `references/manifest/requiredschema--column-rules-2.md` | requiredSchema — Column rules (part 2) | 7581 |
 | `references/manifest/requiredschema--column-rules-3.md` | requiredSchema — Column rules (part 3) | 7659 |
 | `references/manifest/requiredschema--column-rules-4.md` | requiredSchema — Column rules (part 4) | 7245 |
@@ -24,10 +24,10 @@
 | `references/manifest/requiredschema--column-rules-6.md` | requiredSchema — Column rules (part 6) | 7367 |
 | `references/manifest/requiredschema--column-rules-7.md` | requiredSchema — Column rules (part 7) | 7834 |
 | `references/manifest/requiredschema--column-rules-8.md` | requiredSchema — Column rules (part 8) | 7842 |
-| `references/manifest/requiredschema--column-rules-9.md` | requiredSchema — Column rules (part 9) | 7635 |
-| `references/manifest/requiredschema--column-rules-10.md` | requiredSchema — Column rules (part 10) | 7682 |
-| `references/manifest/requiredschema--column-rules-11.md` | requiredSchema — Column rules (part 11) | 7581 |
-| `references/manifest/requiredschema--column-rules-12.md` | requiredSchema — Column rules (part 12) | 6295 |
+| `references/manifest/requiredschema--column-rules-9.md` | requiredSchema — Column rules (part 9) | 7695 |
+| `references/manifest/requiredschema--column-rules-10.md` | requiredSchema — Column rules (part 10) | 7461 |
+| `references/manifest/requiredschema--column-rules-11.md` | requiredSchema — Column rules (part 11) | 7417 |
+| `references/manifest/requiredschema--column-rules-12.md` | requiredSchema — Column rules (part 12) | 7488 |
 | `references/manifest/requiredschema--column-rules-13.md` | requiredSchema — Column rules (part 13) | 7351 |
 | `references/manifest/requiredschema--column-rules-14.md` | requiredSchema — Column rules (part 14) | 4289 |
 | `references/manifest/requiredschema--moments.md` | requiredSchema — Moments | 2748 |
@@ -79,7 +79,7 @@
 | `references/manifest/documents--documents-that-print-a-money-code.md` | Documents — Documents that print a money code | 987 |
 | `references/manifest/emails.md` | Emails | 850 |
 | `references/manifest/emails--outbox.md` | Emails — outbox | 6858 |
-| `references/manifest/emails--outbox-2.md` | Emails — outbox (part 2) | 7535 |
+| `references/manifest/emails--outbox-2.md` | Emails — outbox (part 2) | 7756 |
 | `references/manifest/emails--outbox-3.md` | Emails — outbox (part 3) | 7612 |
 | `references/manifest/emails--outbox-4.md` | Emails — outbox (part 4) | 3248 |
 | `references/manifest/emails--a-reply-to-the-rep.md` | Emails — A reply to the rep | 1672 |

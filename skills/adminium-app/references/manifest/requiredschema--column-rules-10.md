@@ -2,6 +2,20 @@
 
 # Manifest spec: requiredSchema — Column rules
 
+The `format` column is `text` and nullable, and its `maxLength` must hold the prefix and the
+padding. Give the text a `unique` constraint, as the example does: a second guard against a
+number twice, which MySQL's numbering also leans on.
+
+An import brings its own history: it keeps the numbers its rows carry, and a row that carries only
+the text, written as the table's prefix followed by digits, gets the number from those digits.
+The series then carries on after the largest. Sample rows spell a gapless number `null`, so they
+stay off the real series, unless the series is marked `sample`; see [Sample data](https://docs.adminium.dev/reference/manifest/#sample-data).
+
+#### Values from elsewhere
+
+A `default` rule fills a column on a create that leaves it empty, with a value read when the row is
+made:
+
 ```json
 { "ref": "currency", "type": "text", "maxLength": 3, "nullable": true,
   "rules": { "default": { "from": "connection.currency" } } },
@@ -96,17 +110,3 @@ the column holds their sum.
 | `of` | Optional. `{ "via", "column" }`: this row's nights are a part of another row's price by the night (a credit for the nights a stay did not use): `via` a foreign key of this row, `column` that row's priced column. While that row's rates are the ones it was priced at, the part is today's price exactly; after they changed, it is scaled to what the row was charged, and never more than it. That column may not itself be a part. |
 | `adjust.match` | Which adjustments apply to a night. `via`: a foreign key to what `rate.via` points at (empty on a row: every type). `weekdays`: a `text` column of at least 27 characters listing nights like `fri,sat` (empty: every night). `from`, `to`: `date` columns, the first and last night it applies on, both included (empty: open). |
 | `adjust.where` | `{ "column", "eq" }`: only adjustments whose column holds the value (`active` is `true`). The column may not be nullable. |
-
-The column is a `decimal`, `money`, `int` or `bigint`, and a table has one such price. A create
-always works it out. A change works it out again only when it writes the dates or the rate's link
-to something new, so rates edited later never re-price a stay already booked, and a form that
-sends the whole row back keeps the booked price. An import keeps a figure it brings and works out
-one it leaves out. Formulas read the price (a subtotal, the tax, the total), so they run after it.
-
-The nights themselves are worked out, never stored: a dry run answers them (`date`, `rate`,
-`base`, `tags`), staff read them at `GET /api/v1/data/<connection>/<table>/<id>/nightly`, and a
-[document](https://docs.adminium.dev/reference/manifest/#documents) can list them. When the rates changed after the stay was priced, the lines
-come back as one line equal to the stored figure, so a folio never prints lines that disagree with
-its total. A rate rule that cannot be read refuses the write `409` `NIGHTLY_RATE_UNREADABLE`.
-
-#### Typed codes

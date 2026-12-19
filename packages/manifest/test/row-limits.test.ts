@@ -373,7 +373,7 @@ describe('a stored total of rows a role reaches only in part', () => {
   const said = (document: Doc) => messages(document).filter((message) => message.includes('a stored total is every row'));
 
   it('is refused: a rep who reads every company and their own deals is not shown how many deals a company has in all', () => {
-    expect(said(counted())).toEqual(['requiredSchema.tables.11.columns.2.rules.rollup: "companies.deal_count" is a stored total of "deals", of which "rep" reaches only some rows: a stored total is every row\'s. Work it out when it is read (a measure), or keep the column from that role (limits.companies.readable)']);
+    expect(said(counted())).toEqual(['requiredSchema.tables.11.columns.2.rules.rollup: "companies.deal_count" is a stored total of "deals", of which "rep" reaches only some rows: a stored total is every row\'s. Reach those rows through the row they are counted on (a way { "via": "company_id" } in "deals".belongs), work it out when it is read (a measure), or keep the column from that role (limits.companies.readable)']);
   });
 
   it('stands when the column is kept from that role, or when the rows are reached exactly as their parent is', () => {

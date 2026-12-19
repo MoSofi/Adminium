@@ -538,6 +538,7 @@
     "sectionKey": "分区名称（模板的行区块引用它）",
     "chooseTable": "选择一个表…",
     "owner": "此人在以下列中的行",
+    "readable": "此人能访问的每一行，无论属于谁。保持原样。",
     "conditions": "{count, plural, other {另有 # 个条件，保持不变。}}",
     "withinYear": "仅限按 {column} 计今年的行，以企业日历为准。保持不变。",
     "withinDays": "{count, plural, other {仅限按 {column} 计最近 # 天的行，以企业日历为准。保持不变。}}",

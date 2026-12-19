@@ -2,6 +2,15 @@
 
 # Manifest spec: Automations — A summary for each person
 
+A signed-in person asks for their own summary with `POST /api/v1/me/summaries/{ruleId}/send`
+(`GET /api/v1/me/summaries` lists the rules that make them one). It takes no body: the rule's own
+sections, read as that person at that moment, sent to their own address, also when nothing is in
+any section and also while the rule is switched off. Three an hour for each person and rule. A
+rule that is not there and a rule that writes to roles the person does not hold answer the same
+`404`.
+
+#### What a summary does not do
+
 - It never reads "all rows", and it has no section without an `owner` column: whose a row is in a
   summary is that one staff column, not every way of the table's `belongs`. A rep who covers for a
   colleague, or helps on a colleague's deal, reads those deals on the screen and does not get them

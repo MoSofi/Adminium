@@ -15,7 +15,9 @@
  * days between two dates of it (`daysBetween`: a stay's nights). A text column
  * may join columns and text into one (`join`: a guest's full name), empty
  * parts left out, or shorten a person's name (`shortName`: "Ana S.";
- * `initials`: "A. S."). Anything that
+ * `initials`: "A. S."); an `if` between two such texts, or a text column of
+ * the row, chooses one (a name in full where the person chose so, else its
+ * initials). Anything that
  * reads another row is a `copy` or a `rollup`, which already know how to keep
  * in step when that other row changes; a formula that could read across rows
  * would need the same machinery again.
@@ -106,17 +108,50 @@ export const formulaExprSchema: z.ZodType<FormulaExpr> = z.lazy(() =>
   ]),
 );
 
-/** A formula that makes text (a join, a name shortened): it is the whole formula and fills a text column. */
-export function isTextFormula(expr: unknown): expr is { join: string[] } | { shortName: string } | { initials: string } {
-  return typeof expr === 'object' && expr !== null && ('join' in expr || 'shortName' in expr || 'initials' in expr);
+/** A text formula: a join, a name shortened, or an `if` choosing between texts. */
+export type TextFormula = { join: string[] } | { shortName: string } | { initials: string } | { if: [FormulaCondition, FormulaExpr, FormulaExpr] };
+
+/**
+ * A formula that makes text (a join, a name shortened, or an `if` between
+ * texts): it is the whole formula and fills a text column. An `if` is text
+ * when each branch is text (a column of the row, or a text formula) and at
+ * least one is a text formula: `if: [c, "a", "b"]` stays the number it is.
+ */
+export function isTextFormula(expr: unknown): expr is TextFormula {
+  if (typeof expr !== 'object' || expr === null) return false;
+  if ('join' in expr || 'shortName' in expr || 'initials' in expr) return true;
+  return isTextIf(expr);
 }
 
-/** The text column a name-shortening formula reads, or null. */
-function shortenedColumn(expr: unknown): string | null {
-  if (typeof expr !== 'object' || expr === null) return null;
-  if ('shortName' in expr) return (expr as { shortName: string }).shortName;
-  if ('initials' in expr) return (expr as { initials: string }).initials;
-  return null;
+/** An `if` whose branches are text: each a column of the row or a text formula, one at least a formula. */
+export function isTextIf(expr: unknown): expr is { if: [FormulaCondition, FormulaExpr, FormulaExpr] } {
+  if (typeof expr !== 'object' || expr === null || !('if' in expr)) return false;
+  const args = (expr as { if: unknown }).if;
+  if (!Array.isArray(args) || args.length !== 3) return false;
+  const branches = [args[1], args[2]] as unknown[];
+  return branches.every((branch) => typeof branch === 'string' || isTextFormula(branch)) && branches.some((branch) => isTextFormula(branch));
+}
+
+/**
+ * The columns a text formula reads as text: those a name is shortened from,
+ * and those a text `if` gives back as they are. Each must be a text column.
+ */
+export function textFormulaColumns(expr: unknown): { shortened: Set<string>; whole: Set<string> } {
+  const shortened = new Set<string>();
+  const whole = new Set<string>();
+  const walk = (node: unknown): void => {
+    if (typeof node !== 'object' || node === null) return;
+    if ('shortName' in node) shortened.add((node as { shortName: string }).shortName);
+    else if ('initials' in node) shortened.add((node as { initials: string }).initials);
+    else if (isTextIf(node)) {
+      for (const branch of [node.if[1], node.if[2]]) {
+        if (typeof branch === 'string') whole.add(branch);
+        else walk(branch);
+      }
+    }
+  };
+  walk(expr);
+  return { shortened, whole };
 }
 
 /** `round`, `ceil` and `floor` take an expression, or an expression and 0–4 places. */
@@ -203,11 +238,12 @@ export function formulaIssues(
   for (const [start, stop] of moments.pairs) {
     if (start === stop) out.push('hours are counted between two different columns');
   }
-  // A join makes text: it is the whole formula, never a part of a sum. So does a shortened name.
-  if (typeof expr === 'object' && !isTextFormula(expr) && joinsInside(expr)) {
+  // A join makes text: it is the whole formula, never a part of a sum. So does a shortened name; a text `if` chooses
+  // between texts, and its condition counts with nothing of them.
+  if (typeof expr === 'object' && textMisplaced(expr, isTextFormula(expr))) {
     out.push('a join or a shortened name is the whole formula, not a part of one');
   }
-  const shortened = shortenedColumn(expr);
+  const texts = textFormulaColumns(expr);
   const days = dayColumns(expr);
   for (const [start, stop] of days.pairs) {
     if (start === stop) out.push('days are counted between two different columns');
@@ -223,8 +259,11 @@ export function formulaIssues(
       out.push(`the table has no column "${name}"`);
       continue;
     }
-    if (name === shortened && found.type !== 'text') {
+    if (texts.shortened.has(name) && found.type !== 'text') {
       out.push(`"${name}" is a ${found.type} column: a name is shortened from a text column`);
+    }
+    if (texts.whole.has(name) && found.type !== 'text') {
+      out.push(`"${name}" is a ${found.type} column: a text formula chooses between text columns and texts`);
     }
     if (joined.includes(name) && !JOIN_COLUMN_TYPES.includes(found.type)) {
       out.push(`"${name}" is a ${found.type} column: a join reads text and whole-number columns only`);
@@ -261,6 +300,16 @@ export function momentColumns(expr: unknown): { columns: Set<string>; pairs: [st
   };
   walk(expr);
   return { columns, pairs };
+}
+
+/**
+ * Whether a text formula sits where a number is worked out: anywhere in a
+ * number formula, or in the condition of a text `if` (its branches are text).
+ */
+function textMisplaced(node: unknown, textHere: boolean): boolean {
+  if (!textHere) return joinsInside(node);
+  if (isTextIf(node)) return joinsInside(node.if[0]) || [node.if[1], node.if[2]].some((branch) => typeof branch === 'object' && textMisplaced(branch, true));
+  return false;
 }
 
 /** Whether a `join` appears anywhere in a formula. */
@@ -304,6 +353,11 @@ function arithmeticColumns(expr: unknown): Set<string> {
       return;
     }
     if (typeof node !== 'object' || node === null) return;
+    // A text `if` counts with its condition alone: its branches are text.
+    if (isTextIf(node)) {
+      walk(node.if[0]);
+      return;
+    }
     const [op, args] = Object.entries(node)[0] as [string, unknown];
     if (op === 'eq' || op === 'neq' || op === 'isNull' || op === 'hoursBetween' || op === 'daysBetween' || op === 'join' || op === 'shortName' || op === 'initials') return;
     const children = Array.isArray(args) ? args : [args];
@@ -521,7 +575,7 @@ function sameValue(stored: unknown, literal: string | number | boolean): boolean
  */
 export function evaluateFormula(expr: FormulaExpr, row: Readonly<Record<string, unknown>>, scale: number, keep: FormulaKeep = {}): string | null {
   if (isTextFormula(expr)) {
-    const joined = 'join' in expr ? joinText(expr.join, row) : shortenedName(row['shortName' in expr ? expr.shortName : expr.initials], 'shortName' in expr ? 'short' : 'initials');
+    const joined = textOf(expr, row, scale);
     if (joined === null) return null;
     const text = keep.normalize === undefined ? joined : normalizedText(keep.normalize, joined);
     // A joined text longer than its column holds is cut to it (by characters), never refused: a long name is still a name.
@@ -531,6 +585,20 @@ export function evaluateFormula(expr: FormulaExpr, row: Readonly<Record<string, 
   if (value === null) return null;
   const text = ratioText(value, scale);
   return keep.normalize === undefined ? text : normalizedText(keep.normalize, text);
+}
+
+/** The text a text formula makes over a row, or null; a text `if` gives back its chosen column as it is held. */
+function textOf(expr: FormulaExpr, row: Readonly<Record<string, unknown>>, scale: number): string | null {
+  if (typeof expr === 'string') {
+    const value = row[expr];
+    return value === null || value === undefined || String(value).trim() === '' ? null : String(value);
+  }
+  if (isTextIf(expr)) return textOf(holds(expr.if[0], row, scale) ? expr.if[1] : expr.if[2], row, scale);
+  if (typeof expr !== 'object') return null;
+  if ('join' in expr) return joinText(expr.join, row);
+  if ('shortName' in expr) return shortenedName(row[expr.shortName], 'short');
+  if ('initials' in expr) return shortenedName(row[expr.initials], 'initials');
+  return null;
 }
 
 /** `column.normalize`: how a `text` value is kept, whoever writes it or works it out. */

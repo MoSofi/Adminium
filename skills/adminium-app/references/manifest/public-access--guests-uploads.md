@@ -30,7 +30,9 @@ column lists it in `uploads`. Needs Adminium 0.3.43.
    guest with no session sends one proof of work for each file; a guest signed in to the entry needs
    none. The reply's `data.id` is the upload's id. See [the REST API](https://docs.adminium.dev/reference/rest-api/#a-guests-file-for-a-column).
 2. The page writes the id into the column: in the create (and its child rows) or in a change of a
-   row the guest is signed in to. In a `json` column it is one item of the list.
+   row the guest is signed in to. In a `json` column it is one item of the list; a change sends the
+   whole list, the files the row already holds kept beside the new one (a learner adding a file to
+   a draft hand-in). A list reads back as an array on every database.
 3. Once the write is saved, the file is the row's own, as a staff upload is: staff open it on the
    record, a guest reads it through [`files`](https://docs.adminium.dev/reference/manifest/#public-access) where the entry offers it, it goes to
    the bin when the row lets go of it, and an erasure of the person removes it.

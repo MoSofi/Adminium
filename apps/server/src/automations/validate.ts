@@ -22,7 +22,7 @@
  */
 
 import { stepRowProblems } from './step-rows.js';
-import { placeholderNames, placeholdersIn } from '@adminium/manifest';
+import { formulaColumns, placeholderNames, placeholdersIn } from '@adminium/manifest';
 import type {
   AutomationAction,
   AutomationCondition,
@@ -116,7 +116,8 @@ export function isActionComplete(action: AutomationAction): boolean {
       return 'users' in action.to ? action.to.users.length > 0 : 'column' in action.to ? action.to.column !== '' : 'listed' in action.to ? action.to.listed !== '' : action.to.roles.length > 0;
     case 'digest':
       if (action.templateKey === null || action.templateKey === '' || action.to === null || action.to.roles.length === 0 || action.sections.length === 0) return false;
-      return action.sections.every((section) => section.table !== '' && section.owner !== '' && section.where.every(isConditionComplete));
+      // A section of every row its reader reaches names no owner; any other names one.
+      return action.sections.every((section) => section.table !== '' && (section.reach === 'readable' || (section.owner ?? '') !== '') && section.where.every(isConditionComplete));
     case 'record.create':
       return action.table !== null && action.table !== '' && Object.keys(action.values).length > 0;
     case 'record.update':
@@ -226,6 +227,22 @@ function relatedColumn(table: ResolvedTable, ref: RelatedRef, ctx: ResolveContex
     throw new ValidationFailedError(`${where}: ${target.table.id} has no column ${ref.column}.`, { column: `${ref.link}.${ref.column}` });
   }
   return { target: target.table, column };
+}
+
+/**
+ * Whether a column moves only when a total settles after a save, and nothing
+ * is told of that move: a rollup, the balance it keeps, or a formula over one
+ * that is not announced (`column.announce`). The manifest's own check of the
+ * same (`@adminium/manifest` `settledUntold`), on the columns as they stand here.
+ */
+function settledUntold(table: ResolvedTable, name: string, seen: ReadonlySet<string> = new Set()): boolean {
+  if (seen.has(name)) return false;
+  const columns = table.table.columns as readonly { name: string; rollup?: { balance?: { column: string } }; formula?: unknown; announce?: true }[];
+  const column = columns.find((one) => one.name === name);
+  if (column === undefined) return false;
+  if (column.rollup !== undefined || columns.some((other) => other.rollup?.balance?.column === name)) return true;
+  if (column.formula === undefined || column.announce === true) return false;
+  return formulaColumns(column.formula as never).some((read) => settledUntold(table, read, new Set([...seen, name])));
 }
 
 /**
@@ -419,7 +436,10 @@ function checkAction(
         if (section.table === '') continue;
         // Read as the rule's author reads it: a table or a column they are not shown is not theirs to list for others.
         const of = tableOrThrow(ctx, section.table, `${where}, section "${section.key}"`);
-        if (section.owner !== '') {
+        if (section.reach === 'readable' && ((section.owner ?? '') !== '' || section.by !== undefined || section.target !== undefined)) {
+          throw new ValidationFailedError(`${where}: the section "${section.key}" lists every row its reader reaches, the rows of nobody in particular: it has no owner, no line a person and no target.`, { section: section.key });
+        }
+        if (section.owner !== undefined && section.owner !== '') {
           if (readColumn(of, section.owner, where) === undefined) throw new ValidationFailedError(`${where}: ${of.id} has no column ${section.owner}.`, { column: section.owner });
           if (of.table.columns.find((column) => column.name === section.owner)?.staff !== true) {
             throw new ValidationFailedError(`${where}: ${of.id}.${section.owner} does not hold a staff member, so a section cannot list "the rows that are this person's" by it.`, { column: section.owner, reason: 'not-staff' });
@@ -706,6 +726,13 @@ export function resolveRule(
         throw new ValidationFailedError(
           `The trigger: ${table.id} has no column ${trigger.changedColumn}.`,
           { column: trigger.changedColumn },
+        );
+      }
+      // A total settled after a save is told only of a formula over it that is announced: such a rule would never run.
+      if (settledUntold(table, trigger.changedColumn)) {
+        throw new ValidationFailedError(
+          `The trigger: ${table.id}.${trigger.changedColumn} moves when a total Adminium settles after a save, and a rule is not told of that move. Choose a formula column over the total that is announced.`,
+          { column: trigger.changedColumn, reason: 'settled' },
         );
       }
     }

@@ -26,7 +26,7 @@ off or delete.
 | Field | Required | Rule |
 |---|---|---|
 | `key` | yes | kebab-case, once per app. |
-| `when` | yes | `{ "table", "column", "to" }`: the watched table, its column, and 1–8 values. Heard from every door that saves, a [total worked out after the save](https://docs.adminium.dev/reference/manifest/#formulas) (`announce`) included, and a row made already holding one. An undo and a person's forgetting are never heard. |
+| `when` | yes | `{ "table", "column", "to" }`: the watched table, its column, and 1–8 values. Heard from every door that saves, a [total worked out after the save](https://docs.adminium.dev/reference/manifest/#formulas) (`announce`) included, and a row made already holding one. A column a total moves (a rollup, its balance, or a formula over one) is heard only as a formula over the total marked `"announce": true`: any other is refused, since nothing would ever be told of its move. An undo and a person's forgetting are never heard. |
 | `where` | no | 1–4 `{ "column", "in" }`: more that must hold, a column of the watched row or `<link column>.<column>` of the row a link names, each a value among 1–8. Judged again when the row is made. |
 | `make` | yes | The table a row is made in, another than the watched one. |
 | `link` | yes | The made table's link (`fk`) to the watched table: it names the row each one is issued for. A watched row that one already names makes none. Adminium writes it. |

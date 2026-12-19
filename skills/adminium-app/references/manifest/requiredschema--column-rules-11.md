@@ -2,6 +2,20 @@
 
 # Manifest spec: requiredSchema — Column rules
 
+The column is a `decimal`, `money`, `int` or `bigint`, and a table has one such price. A create
+always works it out. A change works it out again only when it writes the dates or the rate's link
+to something new, so rates edited later never re-price a stay already booked, and a form that
+sends the whole row back keeps the booked price. An import keeps a figure it brings and works out
+one it leaves out. Formulas read the price (a subtotal, the tax, the total), so they run after it.
+
+The nights themselves are worked out, never stored: a dry run answers them (`date`, `rate`,
+`base`, `tags`), staff read them at `GET /api/v1/data/<connection>/<table>/<id>/nightly`, and a
+[document](https://docs.adminium.dev/reference/manifest/#documents) can list them. When the rates changed after the stay was priced, the lines
+come back as one line equal to the stored figure, so a folio never prints lines that disagree with
+its total. A rate rule that cannot be read refuses the write `409` `NIGHTLY_RATE_UNREADABLE`.
+
+#### Typed codes
+
 A `lookup` fills a foreign key from a code a person types: a discount code on an order, a presale
 code on a ticket. The browser never names the codes row itself; Adminium finds it.
 
@@ -75,21 +89,3 @@ the write is refused `422` `VALIDATION_FAILED` with the code `out-of-range` on t
 (through the public API, `PUBLIC_WRITE_REFUSED` with `reason: "out-of-range"` and the column). With
 `"over": "empty"` the link is left empty: an order over the top delivery band goes through with no
 delivery price, for the shop to quote by hand.
-
-```json
-{ "ref": "weight", "type": "decimal", "scale": 3, "nullable": true,
-  "rules": { "rollup": { "from": "order_lines", "via": "order_id", "sum": "weight" } } },
-{ "ref": "delivery_band_id", "type": "fk", "references": "delivery_bands", "nullable": true,
-  "rules": { "band": { "table": "delivery_bands", "min": "min_kg", "max": "max_kg",
-                       "value": "weight", "over": "empty" } } },
-{ "ref": "delivery_price", "type": "decimal", "scale": 2, "nullable": true,
-  "rules": { "copy": { "via": "delivery_band_id", "from": "price", "mode": "always" } } }
-```
-
-**When it is picked.** A band whose number the write sets is picked with the copies, before every
-copy that reads through it, so the copied price and the formulas after it see the band in the same
-write. One over a formula of the row is picked once the row's formulas are worked out, and the
-formulas over what it copies are worked out again. One over a total of child rows (or a formula
-over one) is picked whenever the total settles: a guest's order created with its lines, a line
-added, changed or removed by staff, an import. A quote (`dryRun`) picks it the same way, so it
-gives the figures the save stores.

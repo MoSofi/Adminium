@@ -538,6 +538,7 @@
     "sectionKey": "區段名稱（範本的列區塊會引用它）",
     "chooseTable": "選擇一個資料表…",
     "owner": "此人在以下欄位中的列",
+    "readable": "此人能存取的每一列，無論屬於誰。保持原樣。",
     "conditions": "{count, plural, other {另有 # 個條件，保持不變。}}",
     "withinYear": "僅限依 {column} 計今年的列，以企業行事曆為準。保持不變。",
     "withinDays": "{count, plural, other {僅限依 {column} 計最近 # 天的列，以企業行事曆為準。保持不變。}}",

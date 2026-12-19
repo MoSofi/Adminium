@@ -2843,6 +2843,10 @@
     "status": "mt",
     "srcHash": "ffb4dfdfe034"
   },
+  "automations.digest.readable": {
+    "status": "mt",
+    "srcHash": "0da1e56211ce"
+  },
   "automations.digest.removeSection": {
     "status": "mt",
     "srcHash": "93f67eaee2cc"

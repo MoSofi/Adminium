@@ -229,11 +229,16 @@ row. Needs Adminium 0.3.35.
   test a rule on a table, its author must reach every row of that table.
 - **A summary is the exception: it is read as its reader.** A rule's `digest` step reads each
   section through the row limit and the columns of the person it writes to, when it is sent: their
-  own rows, or theirs and those of the people they lead, with every sum and target the same. See
+  own rows, or theirs and those of the people they lead, with every sum and target the same; a
+  section of every row they reach (`"reach": "readable"`, an office's counts) is their reach and
+  no wider. See
   [a summary for each person](/reference/manifest/#a-summary-for-each-person).
 - **A stored total is every row's.** A count or a sum kept on a parent row is written whole. An
   app's manifest is refused if it keeps such a total where a role reads only some of the rows
-  it adds up; the app works the figure out when it is read instead.
+  it adds up; the app works the figure out when it is read instead. It stands when the rows it adds
+  up are reached through the very link it counts by (`{ "via": "enrolment_id" }` among the child's
+  ways): whoever reads an enrolment then reaches every lesson's progress it counts, so the total is
+  the rows they could list. Keep the child's other ways beside it for a row the link leaves empty.
 - **A kiosk and a public entry** read with their key's scope, not with a person's rows.
 - **An owner's own code** reads whole (never a private table).
 - **A unique value still tells that it exists.** "That number is taken" is said to everybody.

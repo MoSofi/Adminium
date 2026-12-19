@@ -724,6 +724,12 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'publicAccess.guardian.only',
   'publicAccess.guardians.invited',
   'publicAccess.measured',
+  // Plan 92's last app asks: a summary's section of every row its reader reaches (automations/digest.ts); a text
+  // formula that chooses between texts (manifest formula.ts, worked out by the write service); a list of files a
+  // signed-in person reads back one by one (routes/public, public-api/private-file.ts).
+  'digest.readable',
+  'formula.textIf',
+  'publicAccess.files.list',
 ];
 
 /**

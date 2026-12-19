@@ -29,6 +29,7 @@
 import type { StoredFile } from '@adminium/meta';
 import { z } from 'zod';
 
+import { fileIdsIn } from '../files/column-values.js';
 import { parseRef } from '../files/refs.js';
 
 /** `GET /public/files/:ref/:rowId/:column`. */
@@ -38,11 +39,28 @@ export const privateFileParams = z.object({
   column: z.string().min(1).max(128),
 });
 
+/** `?file=<id>`: which file of a list column (a hand-in's files) is asked for. */
+export const privateFileQuery = z.object({ file: z.string().min(1).max(80).optional() });
+
 /** The Adminium file id a column's value names, or null for anything else (a URL, a key, a list). */
 export function fileIdOf(value: unknown): string | null {
   if (typeof value !== 'string') return null;
   const parsed = parseRef(value);
   return parsed?.kind === 'id' ? parsed.id : null;
+}
+
+/**
+ * The file a request is served of a column's value: a text column's one file
+ * (asked by nothing, or by that file's id), or, of a list column (a learner's
+ * files on a hand-in), the one asked for by its id among those the row holds.
+ * Null for anything else: a list asked for by nothing, or for an id it does
+ * not hold, is no file at all.
+ */
+export function fileIdAsked(value: unknown, asked: string | undefined): string | null {
+  const one = typeof value === 'string' && !value.trim().startsWith('[') ? fileIdOf(value) : null;
+  if (one !== null) return asked === undefined || asked === one ? one : null;
+  if (asked === undefined) return null;
+  return fileIdsIn(value).includes(asked) ? asked : null;
 }
 
 /**

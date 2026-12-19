@@ -1005,7 +1005,7 @@ export function storedTotalIssues(
         if (!readsParent || (shown !== undefined && !shown.includes(column.ref))) continue;
         out.push({
           path: ['requiredSchema', 'tables', t, 'columns', c, 'rules', 'rollup'],
-          message: `"${table.ref}.${column.ref}" is a stored total of "${rollup.from}", of which "${role.key}" reaches only some rows: a stored total is every row's. Work it out when it is read (a measure), or keep the column from that role (limits.${table.ref}.readable)`,
+          message: `"${table.ref}.${column.ref}" is a stored total of "${rollup.from}", of which "${role.key}" reaches only some rows: a stored total is every row's. Reach those rows through the row they are counted on (a way { "via": "${rollup.via}" } in "${rollup.from}".belongs), work it out when it is read (a measure), or keep the column from that role (limits.${table.ref}.readable)`,
         });
         return;
       }

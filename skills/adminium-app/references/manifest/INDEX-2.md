@@ -13,11 +13,11 @@
 | `references/manifest/people-3.md` | People (part 3) | 2802 |
 | `references/manifest/staff-accounts.md` | Staff accounts | 5204 |
 | `references/manifest/what-an-app-keeps-and-for-how-long.md` | What an app keeps, and for how long | 3149 |
-| `references/manifest/a-row-issued-when-another-moves.md` | A row issued when another moves | 2922 |
+| `references/manifest/a-row-issued-when-another-moves.md` | A row issued when another moves | 3129 |
 | `references/manifest/legal-texts.md` | Legal texts | 7718 |
 | `references/manifest/shipping.md` | Shipping | 5707 |
 | `references/manifest/public-access.md` | Public access | 2048 |
-| `references/manifest/public-access-2.md` | Public access (part 2) | 7044 |
+| `references/manifest/public-access-2.md` | Public access (part 2) | 7295 |
 | `references/manifest/public-access-3.md` | Public access (part 3) | 7748 |
 | `references/manifest/public-access-4.md` | Public access (part 4) | 5411 |
 | `references/manifest/public-access--filters.md` | Public access — Filters | 1201 |
@@ -39,7 +39,7 @@
 | `references/manifest/public-access--limits-on-a-guest-s-change.md` | Public access — Limits on a guest's change | 1325 |
 | `references/manifest/public-access--codes-that-unlock-rows.md` | Public access — Codes that unlock rows | 1923 |
 | `references/manifest/public-access--pictures.md` | Public access — Pictures | 1198 |
-| `references/manifest/public-access--guests-uploads.md` | Public access — Guests' uploads | 4411 |
+| `references/manifest/public-access--guests-uploads.md` | Public access — Guests' uploads | 4599 |
 | `references/manifest/public-access--assets.md` | Public access — Assets | 1606 |
 | `references/manifest/public-access--media.md` | Public access — Media | 2354 |
 | `references/manifest/public-access--availability.md` | Public access — Availability | 1991 |
@@ -57,8 +57,8 @@
 | `references/manifest/automations--a-value-from-the-settings-row-and-a-day-so-many-days-on.md` | Automations — A value from the settings row, and a day so many days on | 3507 |
 | `references/manifest/automations--once-per-spell.md` | Automations — Once per spell | 691 |
 | `references/manifest/automations--quiet-hours-and-urgent.md` | Automations — Quiet hours and urgent | 1412 |
-| `references/manifest/automations--a-summary-for-each-person.md` | Automations — A summary for each person | 7432 |
-| `references/manifest/automations--a-summary-for-each-person-2.md` | Automations — A summary for each person (part 2) | 1317 |
+| `references/manifest/automations--a-summary-for-each-person.md` | Automations — A summary for each person | 7417 |
+| `references/manifest/automations--a-summary-for-each-person-2.md` | Automations — A summary for each person (part 2) | 1837 |
 | `references/manifest/automations--a-row-a-step-makes.md` | Automations — A row a step makes | 3179 |
 | `references/manifest/sample-data.md` | Sample data | 975 |
 | `references/manifest/sample-data--sample-members.md` | Sample data — Sample members | 1430 |

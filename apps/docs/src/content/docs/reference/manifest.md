@@ -410,7 +410,7 @@ change or delete is theirs from then on.
 | `required` | `true` | The server requires a value on every write. |
 | `requiredWhen` | `{ "column", "in" }` | The server requires a value only while another column of the same row holds one of the values in `in` (1–32): an away event names who is away, an event in the office names nobody. See [Required for some values](#required-for-some-values). |
 | `validation` | `{ "format"?, "min"?, "max"?, "minLength"?, "maxLength"? }` | `format` is `email`, `url` or `phone`. |
-| `copy` | `{ "via", "from", "mode"?, "follow"? }` | Copies a value from a linked row. `via` is a foreign-key column of this table, `from` a column of the table it points at. With `mode: "default"` (the default) the copy fills only a value the write leaves out; with `"always"` it always wins. With `"follow": true` it keeps in step when that row changes later; see [Copies that follow](#copies-that-follow). `via` may itself be a copied column (a ticket's show, copied from its type): that copy runs first, in the same write. A column kept from readers is copied only into one kept the same way: a `secret` into a `secret`, a `personal` column into a `personal` one (or a `secret`), and a shared link's code never. The same holds for a stamp that copies a column of its row, and for a formula's inputs. |
+| `copy` | `{ "via", "from", "mode"?, "follow"? }` | Copies a value from a linked row. `via` is a foreign-key column of this table, `from` a column of the table it points at. With `mode: "default"` (the default) the copy fills only a value the write leaves out; with `"always"` it always wins when it copies (a create, and a change of the link). It is no lock: a change of the copied column alone, by a role that may update the table, is kept until the link next moves; keep such a column from writers by not granting them the update. With `"follow": true` it keeps in step when that row changes later; see [Copies that follow](#copies-that-follow). `via` may itself be a copied column (a ticket's show, copied from its type): that copy runs first, in the same write. A column kept from readers is copied only into one kept the same way: a `secret` into a `secret`, a `personal` column into a `personal` one (or a `secret`), and a shared link's code never. The same holds for a stamp that copies a column of its row, and for a formula's inputs. |
 | `default` | `{ "from" }` | A value filled on a create that leaves the column empty, read when the row is made. See [Values from elsewhere](#values-from-elsewhere). |
 | `sequence` | `{ "start"?, "gapless"?, "startSetting"?, "scope"? }` | The next number in a running series. Without `gapless`, the column's own counter; `start` is at least 1. With `"gapless": true`, a number with no gaps and none repeated. See [Numbers without gaps](#numbers-without-gaps). |
 | `format` | `{ "from", "prefix"?, "prefixSetting"?, "pad"? }` | A `text` column written from a running number of the same row, gapless or not: the prefix, then the digits padded with zeros (`INV-0042`). See [Numbers without gaps](#numbers-without-gaps). |
@@ -1014,6 +1014,20 @@ formula of its column, never a part of one. The shortened name is not personal d
 role that may not read the name may read it, and a `copy` with `follow` puts it on the rows such a
 role reaches (a post's author), kept in step with the name and emptied when the name is erased.
 Needs Adminium 0.4.0-rc.19 (the word `formula.shortName`).
+
+An `if` between two texts chooses one, from Adminium 0.4.0-rc.20 (the word `formula.textIf`): each
+branch is a `text` column of the row, a `join`, a `shortName`, an `initials`, or another such `if`,
+and at least one is not a bare column (`{ "if": [c, "a", "b"] }` stays the number formula it is).
+A certificate's check shows a learner's initials, or their full name where they chose so:
+
+```json
+{ "ref": "shown_name", "type": "text", "maxLength": 120, "nullable": true,
+  "rules": { "formula": { "if": [{ "eq": ["full_name_shown", true] }, "name", { "initials": "name" }] } } }
+```
+
+The condition is any formula condition of the row; it counts with nothing the branches make. A
+branch that is a bare column gives it back as it is held, and an empty one makes an empty column.
+A `copy` of `shown_name` onto the certificate follows the person's choice and their name.
 
 #### Numbers without gaps
 
@@ -4292,7 +4306,7 @@ approval (`hold: true`) cannot be sent from a link at all. Then exactly one of:
 | Producer | Shape | Queues a row |
 |---|---|---|
 | `onCreate` | `{ "table", "via"?, "where"? }` | When a row of the table is created. |
-| `onChange` | `{ "table", "via"?, "column", "to", "where"? }` | When the column changes to `to`, a value or a list of 1–16 values. |
+| `onChange` | `{ "table", "via"?, "column", "to", "where"? }` | When the column changes to `to`, a value or a list of 1–16 values. A column a total moves after the save is heard only as a formula over it marked `"announce": true` (any other is refused, for both forms): a learner's progress moves the enrolment's count, and nobody saves the enrolment. |
 | `onChange` | `{ "table", "via"?, "columns", "changed": true, "where"? }` | When any of 1–8 columns changes, compared with the row as it was stored (a stay's dates, whatever they became). Numbers compare as numbers and dates by day. |
 | `onDelete` | `{ "table", "where"? }` | When a row of the table is removed, by anyone: one message for each removal, written once the row is gone. See [A row that is removed](#a-row-that-is-removed). Needs Adminium 0.3.28. |
 | `before` | `{ "table", "at", "lead", "where"? }` | A lead time before `at`, a `timestamptz` of the row: a reminder. `lead.at` (`"HH:MM"`) sends it at that wall time on the venue's day the lead reaches: 24 hours before a 20:00 show, at 09:00, is 09:00 the day before. |
@@ -5139,7 +5153,7 @@ off or delete.
 | Field | Required | Rule |
 |---|---|---|
 | `key` | yes | kebab-case, once per app. |
-| `when` | yes | `{ "table", "column", "to" }`: the watched table, its column, and 1–8 values. Heard from every door that saves, a [total worked out after the save](#formulas) (`announce`) included, and a row made already holding one. An undo and a person's forgetting are never heard. |
+| `when` | yes | `{ "table", "column", "to" }`: the watched table, its column, and 1–8 values. Heard from every door that saves, a [total worked out after the save](#formulas) (`announce`) included, and a row made already holding one. A column a total moves (a rollup, its balance, or a formula over one) is heard only as a formula over the total marked `"announce": true`: any other is refused, since nothing would ever be told of its move. An undo and a person's forgetting are never heard. |
 | `where` | no | 1–4 `{ "column", "in" }`: more that must hold, a column of the watched row or `<link column>.<column>` of the row a link names, each a value among 1–8. Judged again when the row is made. |
 | `make` | yes | The table a row is made in, another than the watched one. |
 | `link` | yes | The made table's link (`fk`) to the watched table: it names the row each one is issued for. A watched row that one already names makes none. Adminium writes it. |
@@ -5410,7 +5424,7 @@ the update's check, which sends `"publicAccess": true` to `POST /api/v1/apps/{ke
 | `name` | no | The entry's own name, a lower-case letter then up to 39 lower-case letters, digits and `_`, unique on its key: what a child's `visibleWith.entry` and a held row's `holds.via.entry` name when two entries of the key read one table (the catalogue anyone reads, and the courses a person holds). A handle only: the endpoint keeps the address Adminium gives it. Needs Adminium 0.4.0-rc.19. |
 | `enrol` | no | A person enrols themself free, or by a credit of their own membership, through Adminium's door on their own read of their enrolments: `{ "target", "person"?, "values"?, "at"?, "free"?, "credit"? }`. See [The enrol door](#the-enrol-door). Needs Adminium 0.4.0-rc.19. |
 | `level` | no | `lookup` (the default) or `verified`: the session the entry needs. Only with `claimedBy` or `visibleWith`. |
-| `files` | no | 1–8 `text` columns holding a file, which a signed-in person may download: the file the row names, never one by its id. Each is in `select`. Needs a `claim`, `claimedBy` or `visibleWith`. |
+| `files` | no | 1–8 `text` columns holding a file, which a signed-in person may download: the file the row names, never one by its id. From Adminium 0.4.0-rc.20 (`publicAccess.files.list`) also a `json` column holding a list of files (a learner's on a hand-in): `GET /public/files/<entry>/<row>/<column>?file=<id>` serves the one asked for, among those the row holds, and nothing else. Each is in `select`. Needs a `claim`, `claimedBy` or `visibleWith`. |
 | `uploads` | no | 1–8 `writable` file columns a guest may upload into, each with a `file.upload` rule ([Guests' uploads](#guests-uploads)). Also on each level of `children`. A column in both `uploads` and `files` may be written and read back. Needs Adminium 0.3.43. |
 | `documents` | no | 1–8 document kinds (see [Documents](#documents)) a signed-in person may list and open for the rows the entry reaches. Needs a `claim`, `claimedBy` or `visibleWith`. |
 | `sensitive` | no | Whether the rows need a verified session to see. See [A person's own rows](#a-persons-own-rows). |
@@ -6238,7 +6252,9 @@ column lists it in `uploads`. Needs Adminium 0.3.43.
    guest with no session sends one proof of work for each file; a guest signed in to the entry needs
    none. The reply's `data.id` is the upload's id. See [the REST API](/reference/rest-api/#a-guests-file-for-a-column).
 2. The page writes the id into the column: in the create (and its child rows) or in a change of a
-   row the guest is signed in to. In a `json` column it is one item of the list.
+   row the guest is signed in to. In a `json` column it is one item of the list; a change sends the
+   whole list, the files the row already holds kept beside the new one (a learner adding a file to
+   a draft hand-in). A list reads back as an array on every database.
 3. Once the write is saved, the file is the row's own, as a staff upload is: staff open it on the
    record, a guest reads it through [`files`](#public-access) where the entry offers it, it goes to
    the bin when the row lets go of it, and an erasure of the person removes it.
@@ -6741,7 +6757,8 @@ there are, also when the section lists fewer.
 The template draws each section with a rows block that names it, `{ "block": "email.rows",
 "data": { "section": "open", "row": { "title": "{{row.name}}" }, "empty": "…" } }`, and may read
 `{{name}}`, `{{appName}}`, `{{ruleName}}`, `{{readAt}}` and `{{count.<section>}}`. Up to 6 sections
-of up to 50 rows. The validator refuses a section whose `owner` is not a staff column, a section no
+of up to 50 rows. The validator refuses a section whose `owner` is not a staff column (or that names none, but for
+`"reach": "readable"`, below), a section no
 rows block draws, and a rows block that names no section.
 
 #### A section of a team, with sums, a line a person and target cover
@@ -6760,6 +6777,7 @@ Four more words on a section, each read from Adminium 0.3.28 (and `within`, belo
 | Key | What it does |
 |---|---|
 | `"reach": "team"` | The rows whose `owner` is the person **or somebody they lead when the summary is sent** (the other members of every team they lead). Default `"own"`. There is no `"all"`: somebody whose role reads every row still gets their own, or their team's. Somebody who leads nobody gets their own. |
+| `"reach": "readable"` | Every row of `table` the person's roles reach, whoever's it is: the section names no `owner` (an office's count of the whole school's new enrolments; a teacher holding the same role counts their own courses'). It is the reader's reach exactly, never wider than a list they open; a table their roles do not read lists and counts nothing. No `by` and no `target`. From Adminium 0.4.0-rc.20 (the word `digest.readable`). |
 | `"sum": [columns]` | Up to 4 number columns, each added up by the database over **every** row of the section, not over the rows it lists: `{{sum.<section>.<column>}}`, written as money where the column is money and as a number otherwise. A section with no row sums to 0. |
 | `"by": "owner"` | The section lists one line a person instead of one a row, by name: `{{row.owner}}` (their name in Adminium), `{{row.count}}`, `{{row.sum.<column>}}`, and with a `target`, `{{row.target}}` and `{{row.cover}}`. Such a section has no `orderBy`; `limit` is the most lines. |
 | `"target"` | What the sum `of` is measured against: `column` of the rows of `table` whose `owner` staff column names the same people. `year`, a whole-number column, keeps only the rows of the calendar year the business is in. Fills `{{target.<section>}}` and `{{cover.<section>}}` (the sum as a share of the target, a whole percentage), and each line's own. |

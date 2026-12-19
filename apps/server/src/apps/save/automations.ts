@@ -342,11 +342,11 @@ class RuleWriter {
         if (roles.length === 0) this.stays('RULE_ROLE_LEFT_OUT', 'This rule sends its summary only to roles that are not in the app (a built-in role, or one left out).', true);
         const written: Doc = { kind: 'digest', templateKey: '' };
         this.template(written, action['templateKey'] as string | null);
-        type Section = { key: string; table: string; owner: string; where: AutomationCondition[]; orderBy: { column: string; dir: string } | null; limit: number; reach?: string; sum?: string[]; by?: string; target?: Doc & { table: string }; within?: Doc };
+        type Section = { key: string; table: string; owner?: string; where: AutomationCondition[]; orderBy: { column: string; dir: string } | null; limit: number; reach?: string; sum?: string[]; by?: string; target?: Doc & { table: string }; within?: Doc };
         const sections = (action['sections'] as Section[]).map((section) => ({
           key: section.key,
           table: this.table(section.table),
-          owner: section.owner,
+          ...(section.owner === undefined ? {} : { owner: section.owner }),
           ...(section.where.length === 0 ? {} : { where: section.where.map((condition) => this.condition(condition)) }),
           ...(section.orderBy === null ? {} : { orderBy: { column: section.orderBy.column, dir: section.orderBy.dir } }),
           limit: section.limit,

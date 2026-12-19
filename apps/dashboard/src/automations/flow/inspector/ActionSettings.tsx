@@ -1145,12 +1145,12 @@ function DigestSettings({ action, sources, connectionId, onChange }: ActionSetti
               <Select
                 value={section.table}
                 // Another table has other columns: what chose this one's rows goes with it.
-                onChange={(event) => setSections(action.sections.map(({ within: _within, ...kept }, i) => (i === index ? { ...kept, table: event.target.value, owner: '', where: [], orderBy: null } : action.sections[i]!)))}
+                onChange={(event) => setSections(action.sections.map(({ within: _within, ...kept }, i) => (i === index ? { ...kept, table: event.target.value, ...(kept.reach === 'readable' ? {} : { owner: '' }), where: [], orderBy: null } : action.sections[i]!)))}
                 data-testid={`digest-table-${String(index)}`}
               >
                 <option value="">{t('automations:digest.chooseTable', 'Choose a table…')}</option>
                 {tables
-                  .filter((row) => row.canRead && row.columns.some((column) => column.staff === true))
+                  .filter((row) => row.canRead && (section.reach === 'readable' || row.columns.some((column) => column.staff === true)))
                   .map((row) => (
                     <option key={row.id} value={row.id}>
                       {row.label}
@@ -1158,8 +1158,13 @@ function DigestSettings({ action, sources, connectionId, onChange }: ActionSetti
                   ))}
               </Select>
             </Field>
+            {section.reach === 'readable' ? (
+              <p className="text-[11px] leading-[1.45] text-fg-subtle" data-testid={`digest-readable-${String(index)}`}>
+                {t('automations:digest.readable', 'Every row the person reaches, whoever’s it is. Kept as it is.')}
+              </p>
+            ) : (
             <Field label={t('automations:digest.owner', 'Rows where this person is')}>
-              <Select value={section.owner} onChange={(event) => patch(index, { owner: event.target.value })} data-testid={`digest-owner-${String(index)}`}>
+              <Select value={section.owner ?? ''} onChange={(event) => patch(index, { owner: event.target.value })} data-testid={`digest-owner-${String(index)}`}>
                 <option value="">{t('automations:notif.columnChoose', 'Choose a column…')}</option>
                 {(of?.columns ?? [])
                   .filter((column) => column.staff === true)
@@ -1170,6 +1175,7 @@ function DigestSettings({ action, sources, connectionId, onChange }: ActionSetti
                   ))}
               </Select>
             </Field>
+            )}
             {section.where.length === 0 ? null : (
               <p className="text-[11px] leading-[1.45] text-fg-subtle" data-testid={`digest-where-${String(index)}`}>
                 {t('automations:digest.conditions', '{count, plural, one {And # more condition, kept as it is.} other {And # more conditions, kept as they are.}}', { count: section.where.length })}
