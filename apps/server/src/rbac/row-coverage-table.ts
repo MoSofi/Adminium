@@ -244,6 +244,8 @@ export const ROW_COVERAGE: Readonly<Record<string, RowMark>> = {
   'POST /api/v1/chat/:addOn/conversations/:id/hand': rows('visible', 'One conversation the person reaches for update; one out of reach answers as one not there. The colleague it goes to must reach it for update too.'),
   'GET /api/v1/chat/:addOn/conversations/:id/people': rows('visible', 'One conversation the person reaches for update; only colleagues who reach it for update are named, by their names alone.'),
   'GET /api/v1/chat/:addOn/inbox': rows(['list', 'safe'], 'The row test is ANDed into the list, its three counts and every page. A search over the messages matches only within conversations the person reaches, and only those conversations\' keys go out.'),
+  'GET /api/v1/chat/:addOn/available': noRows('Who switched "Available" on a chat, and whether a dashboard page of theirs is open: switches in the meta store and their sessions, by names alone; no row of the chat is read.'),
+  'POST /api/v1/chat/:addOn/available': noRows('The person\'s own "Available" switch on a chat, in the meta store: no row of the chat is read or written.'),
   'GET /api/v1/chat/:addOn/holidays': rows('safe', 'Public holidays are the same for everyone, and the chat\'s one settings row is read for a reader of its settings table: only the set it closes on goes out.'),
   // Export everything: the file copies each local SQLite source whole. Only a Super Admin, who is held to no rows, may ask.
   'POST /api/v1/export/zip': rows('all', 'Super Admin only: the file carries local SQLite sources whole, so nobody held to some rows reaches it.'),
