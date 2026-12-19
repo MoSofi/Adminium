@@ -1709,7 +1709,9 @@ export default {
         "added": "照片已添加。",
         "refused": "照片未被保留：{reason}",
         "removed": "照片 {n} 已移除。"
-      }
+      },
+      "madeWithAi": "AI 生成",
+      "madeWithAiBy": "AI 生成（{service}，{model}）"
     },
     "download": {
       "png": "PNG",

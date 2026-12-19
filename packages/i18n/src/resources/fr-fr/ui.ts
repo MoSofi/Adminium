@@ -1709,7 +1709,9 @@ export default {
         "added": "Photo ajoutée.",
         "refused": "La photo n’a pas été gardée : {reason}",
         "removed": "Photo {n} retirée."
-      }
+      },
+      "madeWithAi": "Créé par IA",
+      "madeWithAiBy": "Créé par IA ({service}, {model})"
     },
     "download": {
       "png": "PNG",

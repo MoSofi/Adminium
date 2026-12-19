@@ -7,6 +7,7 @@ import type { ReactNode } from 'react';
 
 import type { GridColumnSpec } from '../../families/tables/column-spec.js';
 import type { ResolvedFile } from '../../families/tables/cells.js';
+import { MadeWithAiChip } from '../../families/tables/made-chip.js';
 import { formatRefList, parseRefList } from '../../page-config/file-refs.js';
 import { PictureField, type PictureChooser } from '../../pictures/PictureField.js';
 import type { FileFieldUpload } from './file-upload.js';
@@ -300,6 +301,7 @@ function FileUploadField({
               {shown.filename} <span className="text-fg-subtle">{formatBytes(shown.sizeBytes)}</span>
             </a>
           )}
+          <MadeWithAiChip made={shown?.made} />
           <Button type="button" size="sm" variant="ghost" onClick={() => picker.current?.click()}>
             {t?.('ui:templates.crud.file.replace', 'Replace') ?? 'Replace'}
           </Button>
@@ -480,6 +482,7 @@ function FileListField({
                     {file.filename} <span className="text-fg-subtle">{formatBytes(file.sizeBytes)}</span>
                   </a>
                 )}
+                <MadeWithAiChip made={file?.made} />
                 <Button
                   type="button"
                   size="sm"

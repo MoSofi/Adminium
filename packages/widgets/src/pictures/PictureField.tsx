@@ -26,6 +26,7 @@ import type { ComponentPropsWithoutRef, ReactNode, Ref } from 'react';
 
 import type { GridColumnSpec } from '../families/tables/column-spec.js';
 import type { ResolvedFile } from '../families/tables/cells.js';
+import { MadeWithAiChip } from '../families/tables/made-chip.js';
 import { formatRefList, parseRefList } from '../page-config/file-refs.js';
 import { PICTURE_KIND_MIMES, PICTURE_KIND_NAMES, PICTURE_KINDS, isPictureKind, pictureKindOf, type PictureKind } from '../page-config/picture-kinds.js';
 import type { FileFieldUpload } from '../templates/page-crud/file-upload.js';
@@ -417,6 +418,7 @@ function PictureOneField({ column, value, onChange, upload, choose, resolved, ma
               <div className="flex flex-wrap items-baseline gap-2">
                 <span className="break-all font-mono text-body-sm font-semibold">{shown!.filename}</span>
                 <span className="font-mono text-caption text-fg-subtle">{formatBytes(shown!.sizeBytes)}</span>
+                <MadeWithAiChip made={shown!.made} className="self-center" />
               </div>
             ) : null}
             {state === 'link' ? <div className="break-all font-mono text-xs">{current}</div> : null}
@@ -560,7 +562,10 @@ function PictureListField({ column, value, onChange, upload, choose, resolvedByR
           return (
             <li key={`${ref}-${String(index)}`} className="relative size-20">
               {file !== null && file.mime.startsWith('image/') ? (
-                <img src={file.contentPath} alt="" className="block size-full rounded-md border border-border object-cover" />
+                <>
+                  <img src={file.contentPath} alt="" className="block size-full rounded-md border border-border object-cover" />
+                  <MadeWithAiChip made={file.made} compact className="absolute bottom-1 start-1" />
+                </>
               ) : (
                 <span className="flex size-full items-center justify-center rounded-md border-[1.5px] border-dashed border-border-strong bg-surface-2 text-fg-subtle">
                   <ImageOff aria-hidden className="size-5" />

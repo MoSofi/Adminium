@@ -68827,6 +68827,14 @@
     "srcHash": "1b9aebd6c04d",
     "status": "mt"
   },
+  "ui.widgets.files.madeWithAi": {
+    "status": "mt",
+    "srcHash": "f0934bf89ddd"
+  },
+  "ui.widgets.files.madeWithAiBy": {
+    "status": "mt",
+    "srcHash": "636193138ff3"
+  },
   "ui.widgets.files.notAllowed": {
     "status": "mt",
     "srcHash": "cfc3fa44bd40"

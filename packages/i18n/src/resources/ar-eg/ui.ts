@@ -1709,7 +1709,9 @@ export default {
         "added": "تمت إضافة الصورة.",
         "refused": "لم يتم الاحتفاظ بالصورة: {reason}",
         "removed": "تمت إزالة الصورة {n}."
-      }
+      },
+      "madeWithAi": "صُنع بالذكاء الاصطناعي",
+      "madeWithAiBy": "صُنع بالذكاء الاصطناعي ({service}، {model})"
     },
     "download": {
       "png": "PNG",

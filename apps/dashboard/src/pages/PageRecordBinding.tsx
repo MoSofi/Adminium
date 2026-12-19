@@ -416,6 +416,7 @@ export function PageRecordBinding({
       sizeBytes: file.sizeBytes,
       createdAt: file.createdAt,
       contentPath: file.contentPath,
+      made: file.made,
     });
     return {
       // The Files page, for someone who can open it: the tab is that page, filtered to this record.
@@ -1082,6 +1083,7 @@ function columnAttachments(input: {
     sizeBytes: file.sizeBytes,
     createdAt: file.createdAt,
     contentPath: file.contentPath,
+    made: file.made,
   });
 
   // `const` arrows rather than hoisted declarations: a function declaration can
