@@ -18,6 +18,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { deskManifest, helpDeskTables } from '../../../packages/manifest/test/ticket-desk-fixture.js';
 import type { SourceDatabase } from '../src/connections/manager.js';
+import { trustedDigestKey } from '../src/desk/trusted.js';
 import { createDeskCustomerDoor, type DeskCustomerDoor } from '../src/desk/customer.js';
 import { createDeskIntake } from '../src/desk/intake.js';
 import type { DeskTarget } from '../src/desk/mail/rows.js';
@@ -75,7 +76,7 @@ for (const [dialect, available] of LEGS) {
       });
       const intake = createDeskIntake({ meta: s.meta, addressKey: (address) => mail.keys.addressKey(address), webFiles: createDeskWebFiles({ meta: s.meta }) });
       mail.joinIntake(intake);
-      door = createDeskCustomerDoor({ meta: s.meta, intake, links: mail.links, ownAddress: (address) => mail.ownAddress(address), mailReady: async () => true });
+      door = createDeskCustomerDoor({ meta: s.meta, digestKey: trustedDigestKey('a-test-secret-of-some-length-0123456789'), intake, links: mail.links, ownAddress: (address) => mail.ownAddress(address), mailReady: async () => true });
       desk = { ...(await mail.target(reader))!, key: reader };
       filesTable = s.t('ticket_files');
       const team = await insert('teams', { name: 'Kettles' });

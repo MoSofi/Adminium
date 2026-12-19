@@ -19,7 +19,8 @@
  *    name from their file names;
  *  - the facts another service sent with a request it opened through the
  *    trusted door (its account, plan and deployments: `desk/trusted.ts`) are
- *    a note of theirs, and read as the marker, as their own words do;
+ *    a note of theirs, and read as the marker, as their own words do, and
+ *    the digest of their request's words on its first history line goes;
  *  - the visitor's chat lines read as the marker;
  *  - a rating keeps its score and loses its comment.
  *
@@ -269,10 +270,13 @@ export function createDeskErasure(deps: DeskErasureDeps): DeskErasure {
     counts.notes = noted.own.length + noted.others.length;
     const sentNotes = new Set([...noted.own, ...noted.elsewhere].filter((row) => textOf(row['address']) !== null || textOf(row['address_key']) !== null).map((row) => String(row['id'])));
     // The facts a trusted caller sent with a request of theirs: named by the request's first history line, theirs whole.
+    // The digest of their words beside them goes too: a repeat of that request after the erase is told it was another.
     const facts = new Set<string>();
     for (const event of await rowsIn(place, 'events', 'ticket_id', ticketIds)) {
       const data = event['kind'] === 'created' ? eventData(event['data']) : {};
-      if (data['via'] === 'intake' && typeof data['facts'] === 'string') facts.add(data['facts']);
+      if (data['via'] !== 'intake') continue;
+      if (typeof data['facts'] === 'string') facts.add(data['facts']);
+      if (write !== null && data['digest'] !== undefined && data['digest'] !== null) await rows.update('events', String(event['id']), { data: { ...data, digest: null } });
     }
     if (write !== null) {
       for (const row of notes.values()) {

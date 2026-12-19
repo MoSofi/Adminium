@@ -8,8 +8,9 @@
  *  - Its retry key is the caller's own event id under the key that sent it,
  *    as a digest that fits a message's `retry_key` (64): `k:` and 43
  *    characters. No public caller can write a `:`, so none can hit it.
- *  - Its digest is of the request as it was sent: a repeat of the same event
- *    with other words is refused (`event`), never taken as the first.
+ *  - Its digest is of the request as it was sent, under the server's key: a
+ *    repeat of the same event with other words is refused (`event`), never
+ *    taken as the first. An erase of the person empties it.
  *  - Its facts are a few closed fields (the account, its plan, its number of
  *    deployments), written by the engine as a note of the requester's own: an
  *    erase of the person takes them with their words.
@@ -18,7 +19,7 @@
  *    {@link DESK_TRUSTED_PER_KEY_DAY} from one key, counted where every
  *    instance reads them (`mail/links.ts`).
  */
-import { createHash } from 'node:crypto';
+import { createHash, createHmac, hkdfSync } from 'node:crypto';
 
 import { AppError } from '../errors.js';
 
@@ -45,8 +46,17 @@ export function trustedRetryKey(apiKeyId: string, eventId: string): string {
   return `${RETRY_PREFIX}${createHash('sha256').update(`${apiKeyId}:${eventId}`).digest('base64url')}`;
 }
 
-/** The request as it was sent, as a digest: what a repeat of the same event must match. */
-export function trustedDigest(input: {
+/** The key a request's digest is made under: the server's own, so the digest names nobody's words to anyone without it. */
+export function trustedDigestKey(secret: string): Buffer {
+  return Buffer.from(hkdfSync('sha256', secret, 'adminium-desk-intake-v1', 'digest', 32));
+}
+
+/**
+ * The request as it was sent, as a digest under the server's key: what a repeat
+ * of the same event must match. Kept on the request's first history line, and
+ * emptied by an erase of the person.
+ */
+export function trustedDigest(key: Buffer, input: {
   proof: DeskTrustedProof;
   email: string;
   name: string | null;
@@ -57,7 +67,7 @@ export function trustedDigest(input: {
   facts: DeskTrustedFacts | null;
 }): string {
   const canonical = JSON.stringify([input.proof, input.email, input.name, input.subject, input.body, input.topicId, input.language, input.facts === null ? null : [input.facts.account, input.facts.plan, input.facts.deployments]]);
-  return createHash('sha256').update(canonical).digest('base64url');
+  return createHmac('sha256', key).update(canonical).digest('base64url');
 }
 
 /** The note the facts are written as: who sent them, then each fact on a line of its own. */

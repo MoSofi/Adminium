@@ -136,6 +136,7 @@ import { createMailErasure, createMailFiles, createMailInboundChannel, createMai
 import { createMailboxWiring, type MailboxWiringDeps } from './email/mailbox/index.js';
 import { createResendWiring, type ResendWiringDeps } from './email/resend/index.js';
 import { createDeskCustomerDoor } from './desk/customer.js';
+import { trustedDigestKey } from './desk/trusted.js';
 import { createDeskCustomerMail } from './desk/mail/customer-mail.js';
 import { createDeskErasure } from './desk/erase.js';
 import { createDeskExport } from './desk/export.js';
@@ -2574,6 +2575,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   // The customer's side of every desk: their requests in the portal, the web form, and the help centre's search.
   const deskCustomers = createDeskCustomerDoor({
     meta,
+    // A trusted request's digest, under the server's own key.
+    digestKey: trustedDigestKey(env.ADMINIUM_SECRET),
     intake: deskIntake,
     links: deskMail.links,
     ownAddress: (address) => deskMail.ownAddress(address),

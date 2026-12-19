@@ -321,7 +321,8 @@ for (const [dialect, available] of LEGS) {
     });
 
     it("an erase of the person takes their facts with their words: no account id is left on the ticket", async () => {
-      const reply = await send('intake', signedIn({ email: 'bram@example.net', name: 'Bram de Vries', facts: { account: 'acc_ERASEME01', plan: 'Team', deployments: 12 } }));
+      const sent = signedIn({ email: 'bram@example.net', name: 'Bram de Vries', facts: { account: 'acc_ERASEME01', plan: 'Team', deployments: 12 } });
+      const reply = await send('intake', sent);
       expect(reply.statusCode, reply.body).toBe(201);
       const ticket = await ticketOf(answer(reply).code!);
       const erased = await s.send('owner', 'POST', '/api/v1/privacy/erase', { address: 'bram@example.net', confirm: 'bram@example.net' });
@@ -331,6 +332,11 @@ for (const [dialect, available] of LEGS) {
       const left = JSON.stringify([await rows('tickets', `id = ${String(ticket['id'])}`), await rows('ticket_notes', `ticket_id = '${String(ticket['id'])}'`), await rows('ticket_messages', `ticket_id = '${String(ticket['id'])}'`)]);
       expect(left).not.toContain('acc_ERASEME01');
       expect(left).not.toContain('bram@example.net');
+      // No digest of their words is left on its history either: the same event again is told it was another.
+      expect((await created(ticket['id']))['digest']).toBeNull();
+      const again = await send('intake', sent);
+      expect(said(again)).toBe('409 DESK_INTAKE_REFUSED');
+      expect(reason(again)).toBe('event');
     });
 
     it("writes a key's last use at most once a minute, from one look-up", async () => {

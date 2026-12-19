@@ -179,6 +179,8 @@ export interface DeskCustomerDoorDeps {
   meta: MetaDb;
   intake: Pick<DeskIntakeVerb, 'form' | 'reply'>;
   links: Pick<DeskLinks, 'startConfirm' | 'rotateTicketLinks' | 'countTrusted'>;
+  /** The key a trusted request's digest is made under (`trusted.ts` `trustedDigestKey`). */
+  digestKey: Buffer;
   /** The key the desk's customer side is served under (`customer-key.ts`); null while it has none. */
   customerKey?: ((target: DeskTarget) => Promise<string | null>) | undefined;
   /** Whether an address is one of the desk's own: a request is never taken from it. */
@@ -598,7 +600,7 @@ export function createDeskCustomerDoor(deps: DeskCustomerDoorDeps): DeskCustomer
       const proven = input.proof === 'signed-in';
       const facts = proven ? input.facts : null;
       const retryKey = trustedRetryKey(who.apiKeyId, input.eventId);
-      const digest = trustedDigest({ proof: input.proof, email, name, subject: input.subject, body: input.body, topicId: input.topicId, language: input.language, facts });
+      const digest = trustedDigest(deps.digestKey, { proof: input.proof, email, name, subject: input.subject, body: input.body, topicId: input.topicId, language: input.language, facts });
       const keyId = await customerKey(target);
 
       /** A repeat of an event: the first answer, when it carried the same words; a guest's confirm mail again when asked. */
