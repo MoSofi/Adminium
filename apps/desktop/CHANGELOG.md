@@ -1,5 +1,18 @@
 # @adminium/desktop
 
+## 0.4.1
+
+### Patch Changes
+
+- Updated dependencies [8f963b3]
+- Updated dependencies [b1beece]
+- Updated dependencies [c96caee]
+- Updated dependencies [13a9f63]
+  - @adminium/server@0.4.1
+  - @adminium/adapter-mysql@0.4.1
+  - @adminium/adapter-postgres@0.4.1
+  - @adminium/adapter-sqlite@0.4.1
+
 ## 0.4.0
 
 ### Patch Changes
