@@ -908,7 +908,10 @@ export const publicAccessSchema = z
      * the parent, or the parent's foreign key to this table.
      */
     visibleWith: z.object({ table: refSchema, via: refSchema, entry: z.string().regex(ENTRY_NAME_PATTERN).optional() }).strict().optional(),
-    /** File columns a claimed person may download (the file the row names, never by its id). */
+    /**
+     * File columns a claimed person may download (the file the row names, never by its id). A json column holding a
+     * list of files serves one of them at a time, asked for by its id among those the row holds.
+     */
     files: z.array(refSchema).min(1).max(8).optional(),
     /**
      * File columns a page plays or shows by a signed media link
@@ -2422,7 +2425,10 @@ export function publicAccessIssues(entries: readonly PublicAccess[], ctx: Public
       if (writable.has(ref) && !(entry.uploads ?? []).includes(ref)) out.push({ path: at('files'), message: `"${ref}" is offered for download, so a browser never writes it` });
       const found = column(ref);
       if (found === undefined) out.push({ path: at('files'), message: `"${entry.table}" has no column "${ref}"` });
-      else if (found.type !== 'text') out.push({ path: at('files'), message: `"${entry.table}.${ref}" is not a text column holding a file` });
+      // One file in a text column; a list of files (a learner's on a hand-in) in a json column with a file rule.
+      else if (found.type !== 'text' && !(found.type === 'json' && (found as { rules?: { file?: unknown } }).rules?.file !== undefined)) {
+        out.push({ path: at('files'), message: `"${entry.table}.${ref}" is not a text column holding a file, nor a json column holding a list of files` });
+      }
       if (entry.select !== undefined && !entry.select.includes(ref)) out.push({ path: at('files'), message: `"${ref}" is not one of the columns the entry shows` });
     }
     // A gated entry's files are served to the person who holds the row, as its rows are.

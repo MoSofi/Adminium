@@ -153,7 +153,8 @@ import { firstAccessOf, gatedColumns, holdingOf, holdingRow, type HoldsAnswer, t
 import { addressesOf, hashToken, normaliseToken, stillOpen, tokenClaimOf, tokenSessionOpen, type TokenClaim, type TokenGrant } from '../../public-api/token-claim.js';
 import { addOnSettingsParams, addOnSettingsReply, publicAddOnSettings } from '../../public-api/add-on-settings.js';
 import { createClassroomIndex, seatsFor, type ClassroomIndex } from '../../public-api/classrooms.js';
-import { fileIdOf, privateFileHeaders, privateFileParams } from '../../public-api/private-file.js';
+import { readFileList } from '../../files/column-values.js';
+import { fileIdAsked, fileIdOf, privateFileHeaders, privateFileParams, privateFileQuery } from '../../public-api/private-file.js';
 import { mediaKey } from '../../public-api/media-token.js';
 import { createDurationCache } from '../../files/media-duration.js';
 import { registerMedia, type MediaFileOf } from './media.js';
@@ -820,6 +821,11 @@ async function judgeEntryAgrees(db: Kysely<SourceDatabase>, view: SnapshotView, 
 /** The columns of a table that point at another row. */
 function references(view: SnapshotView, table: ResolvedTable): string[] {
   return view.model.relations.filter((relation) => relation.through === null && relation.from.tableId === table.id).flatMap((relation) => relation.from.columns);
+}
+
+/** A written row's column as a read answers it: a list of files is an array on every database (SQLite keeps it as text). */
+function answered(table: ResolvedTable, column: string, value: unknown): unknown {
+  return table.columns.get(column)?.file?.maxCount !== undefined ? readFileList(value) : value;
 }
 
 /** The header a device is told its session was ended by (`elsewhere`, `forgotten`). */
@@ -3649,7 +3655,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         const out: Record<string, unknown> = {};
         for (const column of columns) {
           if (hidden.has(column)) continue;
-          out[column] = blank.has(column) || masked.has(column) ? null : record[column];
+          out[column] = blank.has(column) || masked.has(column) ? null : answered(of, column, record[column]);
         }
         return wallTimesAsInstants(out, of.columns, dialect);
       };
@@ -4371,7 +4377,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         // Personal data this caller's read would never show: empty here too.
         const masked = maskedFrom(found.table, found.resource.expose, readsOwnPii(ok.key.scope, found.resource, ok.session, found.table, found.view));
         const projected: Record<string, unknown> = {};
-        for (const column of found.resource.expose) projected[column] = masked.has(column) ? null : shownRow[column];
+        for (const column of found.resource.expose) projected[column] = masked.has(column) ? null : answered(found.table, column, shownRow[column]);
         const rank = await rankOf(found, inserted);
         return reply
           .status(201)
@@ -4741,7 +4747,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         for (const column of renewedBy(outcome, found.table.table.columns)) hidden.add(column);
         // Personal data this caller's read would never show: empty in the answer to a change too.
         const masked = maskedFrom(found.table, found.resource.expose, readsOwnPii(ok.key.scope, found.resource, ok.session, found.table, found.view));
-        for (const column of found.resource.expose) if (!hidden.has(column)) projected[column] = masked.has(column) ? null : outcome.after?.[column];
+        for (const column of found.resource.expose) if (!hidden.has(column)) projected[column] = masked.has(column) ? null : answered(found.table, column, outcome.after?.[column]);
         // What the row's holder alone reads stays theirs in the answer to a change too.
         const after = outcome.after ?? null;
         const withheld = withholding(found.resource, ok.key.scope, ok.session, found.view, found.table, await declaredWithholds(ok.key.connectionId, found.resource), ok.key.purpose);
@@ -6241,7 +6247,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
       '/public/files/:ref/:rowId/:column',
       {
         config: { rateLimitBucket: 'public' },
-        schema: { params: privateFileParams, response: { 401: publicErrorReply, 403: publicErrorReply, 404: publicErrorReply, 429: publicErrorReply, 503: publicErrorReply } },
+        schema: { params: privateFileParams, querystring: privateFileQuery, response: { 401: publicErrorReply, 403: publicErrorReply, 404: publicErrorReply, 429: publicErrorReply, 503: publicErrorReply } },
       },
       async (request, reply) => {
         const ok = await gate(request, reply, 'public-read');
@@ -6283,7 +6289,8 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         } catch {
           return none();
         }
-        const fileId = fileIdOf(value);
+        // One file of a text column; of a list (a hand-in's files), the one the page names, among those the row holds.
+        const fileId = fileIdAsked(value, request.query.file);
         if (fileId === null) return none();
         const file = await filesRepo(meta).findById(fileId);
         if (

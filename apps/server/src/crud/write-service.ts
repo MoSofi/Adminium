@@ -193,7 +193,7 @@ import { bindWriteValue, booleanOf, normalizeWriteValue, sameValue, zonedWriteVa
 import type { WriteAction, WriteActor, WriteContext, WriteOrigin, WriteTarget } from './write-context.js';
 import { setsListing } from './row-writes.js';
 import { refuseHeldWrite } from '../connections/write-hold.js';
-import { NO_NEW_FILES, type FileColumnJudge } from '../files/column-judge.js';
+import { fileColumnsOf, NO_NEW_FILES, type FileColumnJudge } from '../files/column-judge.js';
 
 // The write's own vocabulary lives in a leaf, because `column-rules.ts` reads
 // it and this module reads the rules — see `write-context.ts`. Re-exported so
@@ -5648,7 +5648,9 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       const watched = input.before === undefined && !(wantsBefore || wantsAfter || stored) && (await opts.watched?.(target.connectionId, target.table.id)) === true;
       // …and so does one the consent log hears of: whether its consent column (or a tick) changed is told against the stored row.
       const told = input.before === undefined && !(wantsBefore || wantsAfter || stored || watched) && (await mirrored(target, context));
-      if ((wantsBefore || wantsAfter || stored || watched || told) && input.before === undefined) {
+      // A change naming a file column is judged against what the row holds in it: the files a list keeps are not new.
+      const namesFiles = input.before === undefined && fileColumnsOf(target.table).some((column) => Object.prototype.hasOwnProperty.call(values, column.name));
+      if ((wantsBefore || wantsAfter || stored || watched || told || namesFiles) && input.before === undefined) {
         before = input.load !== undefined ? await input.load() : ((await fetchByPk(target.db, target.table, pk)) ?? null);
       }
       // DECIDE: what this change makes Adminium write (a late cancellation's
