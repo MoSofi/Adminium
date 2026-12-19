@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * VISITS AS A FUNNEL'S STEPS: what a landing pages add-on may read of the
  * visits the engine counts, beyond its own pages and the forms on them.

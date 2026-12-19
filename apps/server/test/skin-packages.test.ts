@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A SHOP'S OWN SKIN PACKAGE: an add-on with a `skin` block,
  * attached to ONE install of an app, served to that install's shoppers only.
@@ -128,7 +128,7 @@ describe('the skin block of an add-on manifest', () => {
   });
   it('lets only a customer side speak a skin contract', () => {
     const app = (side: string) => ({
-      kind: 'app', manifestVersion: 1, key: 'shop', name: 'Shop', version: '1.0.0', publisher: { id: 'adminium', name: 'Adminium' }, license: 'AGPL-3.0-only',
+      kind: 'app', manifestVersion: 1, key: 'shop', name: 'Shop', version: '1.0.0', publisher: { id: 'adminium', name: 'Adminium' }, license: 'MIT',
       description: { key: 'd', fallback: 'A shop.' }, categories: ['operations'], compatibility: { minAdminiumVersion: '0.3.49' },
       requiredSchema: { prefixed: true, tables: [{ ref: 'vans', columns: [{ ref: 'id', type: 'int', role: 'pk' }, { ref: 'plate', type: 'text', maxLength: 20 }] }] },
       pages: [{ ref: 'shop-vans', template: 'page-crud', title: { key: 'v', fallback: 'Vans' }, nav: { group: 'library', icon: 'list', order: 1 }, bindings: { rows: 'vans' } }],

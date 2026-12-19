@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Dashboard builder UX — the edit-mode surface layered onto the
  * `page-dashboard` render path.

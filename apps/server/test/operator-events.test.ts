@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Signed instance events: what an awake instance tells its operator's control
  * service, at `ADMINIUM_OPERATOR_EVENTS_URL` and nowhere else.

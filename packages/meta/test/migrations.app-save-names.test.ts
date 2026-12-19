@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Wave 0086: a saved app's name, description and icon, on every available dialect.
  * A save from before the wave upgrades with neither; a new one keeps both, at

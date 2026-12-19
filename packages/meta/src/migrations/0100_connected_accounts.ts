@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Wave 0100 — connected accounts: several people's outside accounts on one
  * add-on install, each tied to a row of the app or to the install.

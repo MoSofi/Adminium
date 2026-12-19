@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A CHAT'S PUBLIC HOLIDAYS: the days of a Holiday calendars set that close
  * the chat, as its settings name the set (`holidays`: `GB`, or

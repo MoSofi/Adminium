@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Columns held back while a condition holds (`withhold.when`), on every door
  * a row reaches its reader by — over the box office fixture, installed by the

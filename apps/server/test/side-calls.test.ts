@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A side's calls that Adminium will refuse, found in its source (plan 65, R4).
  *

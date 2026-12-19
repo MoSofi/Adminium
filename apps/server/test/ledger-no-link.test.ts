@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A LINE WHOSE RULE HAS NO LINK BEHIND IT IS REFUSED, NOT PASSED OVER.
  *

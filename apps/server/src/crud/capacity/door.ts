@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE GUARD AT A WRITE'S DOOR — what a single-row create or change, and a
  * multi-row path, do with the table's limits.

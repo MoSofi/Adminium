@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `/` fallback when the nav tree is empty: rendered inside the content outlet
  * (`/welcome` onboarding lands with). When nav items exist the index route

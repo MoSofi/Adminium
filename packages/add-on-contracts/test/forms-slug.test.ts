@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A form's slug: the one rule the engine's door and the forms add-on's
  * builder both hold a slug to, reserved words included.

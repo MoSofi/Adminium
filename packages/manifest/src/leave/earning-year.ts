@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * An earning year that does not start on 1 January (France's 1 June,
  * Denmark's 1 September), posted the way the engine posts every year: by

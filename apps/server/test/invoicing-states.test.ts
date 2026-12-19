@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A document's life on an installed invoicing app, on every engine, through
  * every door the write path has: a single write (the dashboard's record page,

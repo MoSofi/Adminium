@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE LINES OF A LEAVE RUN, worked out with nothing written. A line's hash is
  * of its result and the rules behind it, and of nothing else: somebody booking

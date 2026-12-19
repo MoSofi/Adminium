@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE SITE TEMPLATES THAT CAME WITH THIS BUILD, so "Start from a template" is
  * never empty offline: in the image and the desktop app, a folder holds the

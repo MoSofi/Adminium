@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Every edit the flow builder can make, as PURE functions over a graph
  * (the comp's own rules, Automation Rules 405-449).

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A package that declares landing pages serves them only when Adminium can
  * vouch for its bytes, as forms and chat are: a package uploaded by hand is

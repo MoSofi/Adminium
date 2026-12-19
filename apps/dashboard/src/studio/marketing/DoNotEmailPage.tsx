@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `/email-templates/do-not-email` — the do-not-email list (comp `Email To
  * Contacts.dc.html` 4a 532-580, 4b 583-594, 4c 596-614, 4d 616-639; opened

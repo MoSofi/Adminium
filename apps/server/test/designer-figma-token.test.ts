@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A person's own Figma token, kept by the server on every engine: encrypted under its own key, on
  * their row only, read only by `figmaTokenOf`, and the project's own token for its owner alone.

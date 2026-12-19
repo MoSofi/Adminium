@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE COMPANIES TABLES A FOUND COMPANY GOES IN, AS THE OWNER LEFT THEM.
  *

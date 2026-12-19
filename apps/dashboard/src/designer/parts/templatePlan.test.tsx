@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The template plan card: the summary in the chat, the sheet it opens, the answer it sends, and how
  * it stands once it is sent, built, or answered with changes.

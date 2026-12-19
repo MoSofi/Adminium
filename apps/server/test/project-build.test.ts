@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Building a project's config and loading it back: when the build is used,
  * when it is redone, and what happens without esbuild.

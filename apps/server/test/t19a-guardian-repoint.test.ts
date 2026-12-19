@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * T19a proof (plan 92 T19, engine attacker review): a proved, active guardian
  * link can be re-pointed at another guardian or another student. The guard

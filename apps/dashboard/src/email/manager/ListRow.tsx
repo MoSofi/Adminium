@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The list layout (comp 410-450): a card-styled table with the comp's five
  * columns — Name · Lang · Status · Updated · Actions — and rows that open on

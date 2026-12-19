@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What a website chat's settings page asks the engine about its automatic
  * answers, for staff.

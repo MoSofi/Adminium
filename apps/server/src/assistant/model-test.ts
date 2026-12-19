@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Test the assistant with this model": one small turn, to find a model that
  * cannot run the assistant when it is CHOSEN, not in the middle of somebody's

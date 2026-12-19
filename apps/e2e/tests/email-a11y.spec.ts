@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The email surfaces under axe: the manager in gallery and list, grouped by
  * topic, its actions menu, the New / Import / Delete modals and archived mode;

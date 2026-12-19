@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Settings → Storage → File scanning: where the owner's ClamAV listens, what
  * it last answered, and a Test that sends the standard anti-virus test file.

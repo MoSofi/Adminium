@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Zod schemas for the widget-data routes. The descriptor schema is the
  * shared pure-Zod leaf re-exported through `@adminium/engine/config` — one

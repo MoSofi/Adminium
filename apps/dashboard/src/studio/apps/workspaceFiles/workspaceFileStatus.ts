@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Where each app of a workspace file stands on the review, and what the
  * footer says: pure, so the rules are tested without a screen.

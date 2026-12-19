@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE `/x/` SHELL'S HEADER AND FOOTER, the same on a form's page and on a
  * landing page: the business's logo (or its initial) and name over the page;

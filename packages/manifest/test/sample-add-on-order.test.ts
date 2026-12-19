@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * An add-on's own sample may hold its ledger's history. Those tables are
  * listed last and in an order the removal can run backwards: after every

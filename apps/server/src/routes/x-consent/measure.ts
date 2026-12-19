@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `POST /x/m`: what a page said it showed, and what its
  * script measured of the visit.

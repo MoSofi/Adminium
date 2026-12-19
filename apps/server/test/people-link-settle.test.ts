@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE ROW LEARNS WHO IT IS. A redeemed invitation puts the account on the
  * person's row through the write path, so what copies it follows. A write that

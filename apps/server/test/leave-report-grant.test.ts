@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `leave:<grantKey>:report`: one install's accountant report and nothing else.
  * A staff grant never opens it, a wildcard never reaches it, an add-on's role

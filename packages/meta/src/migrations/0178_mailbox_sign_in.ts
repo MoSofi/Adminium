@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Wave 0178 — mailboxes read with a Microsoft or Google sign-in.
  *

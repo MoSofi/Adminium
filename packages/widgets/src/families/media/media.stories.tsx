@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * TRACK MEDIA `media` family stories (annex): each widget's loaded variant,
  * the four WidgetFrame states through WidgetHost (acceptance #4), and

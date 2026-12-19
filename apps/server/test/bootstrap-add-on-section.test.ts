@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * AN ADD-ON'S OWN SECTION OF THE RAIL. An add-on that installs like an app
  * has a section as an app has: its generated pages and the pages of its code,

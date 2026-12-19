@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `media` family public surface (annex) — the file/media components
  * (file-browser, upload-dropzone, upload-progress-list, attachment-list,

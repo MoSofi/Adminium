@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 // @vitest-environment happy-dom
 /**
  * A TABLE FOLLOWED LIVE (`useLiveTable`), AS AN ADD-ON'S PAGE USES IT: a

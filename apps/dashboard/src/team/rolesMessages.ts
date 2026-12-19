@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The `roles` message namespace is DEFERRED (`DEFERRED_NAMESPACES`): the Roles
  * & permissions editor renders only after it is in the store, so a `roles:`

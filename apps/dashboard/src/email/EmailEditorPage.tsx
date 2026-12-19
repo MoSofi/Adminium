@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `/email-templates/$id` — the editor's route (39-email-templates-and-
  * campaigns.md). Reads the document once and hands it to the editor,

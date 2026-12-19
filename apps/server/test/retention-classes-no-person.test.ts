@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A record class of rows that belong to no person (plan 92 LA22: a class's
  * recordings, removed 90 days on), through a real install on every engine:
@@ -27,7 +27,7 @@ const app = (): Record<string, unknown> => ({
   name: 'Classes',
   version: '1.0.0',
   publisher: { id: 'local', name: 'Made here' },
-  license: 'AGPL-3.0-only',
+  license: 'MIT',
   description: { key: 'd', fallback: 'Classes.' },
   categories: ['operations'],
   compatibility: { minAdminiumVersion: WORD_FLOORS['recordClasses.noPerson'] },

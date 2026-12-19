@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A guest house's app, using the vocabulary for a create with its child rows,
  * a person found by address, the row's own link, a read for a signed-in guest

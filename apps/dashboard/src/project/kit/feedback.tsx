@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The UI kit's feedback pieces and icons: `toast`, `EmptyState` and
  * `Icon`.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `adminium skin pack`: a skin folder as a file. A shop's own package (to
  * upload in Studio › Add-ons, or `adminium skin install`), or with

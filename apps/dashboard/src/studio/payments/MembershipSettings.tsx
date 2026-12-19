@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The admin's settings for one member table: what members may do, the ways
  * to renew, and what happens when a renewal fails.

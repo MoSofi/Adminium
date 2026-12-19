@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The owner's own copy of an installed app (`apps/forks.ts`), through three
  * routes that pick their install the way every app route does (the

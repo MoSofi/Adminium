@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Bootstrap resource: `GET /api/v1/bootstrap` — the single round trip the
  * SPA issues on a cold load. Session-bound; 503 META_NOT_CONFIGURED when the

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `@adminium/widgets/binding` — the `stream` data-binding layer: the transport
  * contract + provider, the bounded newest-first buffer, the deterministic demo stream,

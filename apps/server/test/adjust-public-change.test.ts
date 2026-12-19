@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A SIGNED-IN GUEST, THROUGH THE REAL DOORS. Somebody who signed in by the
  * link sent to their address is a customer whose identity is proved: an offer

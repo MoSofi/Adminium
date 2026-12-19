@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Deterministic demo payloads for the "bars & ranking" chart group: every
  * definition's `demoData(seed)` returns the envelope the live server would

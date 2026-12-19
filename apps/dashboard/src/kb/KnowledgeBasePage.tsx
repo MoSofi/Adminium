@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `/help` — the in-app Knowledge Base (ports `Knowledge
  * Base.dc.html`), annex archetype `page-kb-docs`: hero search +

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * AN APP'S STARTING ROWS (`seeds`): what the manifest check accepts and what
  * it refuses. Until 0.3.28 an app's `seeds` were taken and never read: no

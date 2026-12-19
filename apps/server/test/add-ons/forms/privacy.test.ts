@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A PERSON'S FORM ANSWERS, AND HOW LONG ANY ARE KEPT, on the add-on's own
  * tables as it is built, on SQLite, Postgres and MySQL, through the real

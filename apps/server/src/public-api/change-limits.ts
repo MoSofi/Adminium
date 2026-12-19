@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE LIMITS ON A CHANGE A GUEST MAKES (`limits`): a ticket sent on to a
  * friend is an email to an address the sender chose, with a name they typed —

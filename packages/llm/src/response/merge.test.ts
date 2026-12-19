@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `merge.ts` — deterministic chunk reduce + PROMPT_MERGE_V1
  * orchestration. These focus on the reduce SEMANTICS with small

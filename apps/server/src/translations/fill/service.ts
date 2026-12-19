@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * FILL WITH AI: a model writes a package's missing words in one language as
  * drafts, in a run a person starts after an estimate, can pause, resume,

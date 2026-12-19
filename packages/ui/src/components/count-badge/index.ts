@@ -1,3 +1,3 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 export { CountBadge, countBadgeVariants } from './CountBadge.js';
 export type { CountBadgeProps } from './CountBadge.js';

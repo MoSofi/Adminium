@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `AppFrame` given a `src` on another origin (the Designer's preview): it
  * starts there, speaks the bridge to that origin only, and ignores a hello

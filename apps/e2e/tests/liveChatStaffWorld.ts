@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE LIVE CHAT ADD-ON'S STAFF SIDE ON A REAL SERVER: the built server and
  * dashboard, composed in this process (as the chat window's own spec does),
@@ -73,7 +73,7 @@ const CRM = {
   name: 'CRM',
   version: '1.0.0',
   publisher: { id: 'adminium', name: 'Adminium' },
-  license: 'AGPL-3.0-only',
+  license: 'MIT',
   description: { key: 'd', fallback: 'A small CRM.' },
   categories: ['crm'],
   compatibility: { minAdminiumVersion: '0.3.64', engines: ['postgres', 'mysql', 'sqlite'] },

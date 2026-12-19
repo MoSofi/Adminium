@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The page document's reader: the code that runs zod over a page document,
  * in a chunk of its own.

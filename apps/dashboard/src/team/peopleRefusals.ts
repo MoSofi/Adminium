@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A change to a person, a team or a role refused for reaching above the person
  * asking, said in their language. Anything else keeps the server's message.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * An app's section of the rail: a page its app keeps off the sidebar is not
  * drawn (and a group left empty has no heading), an entry that is not a page

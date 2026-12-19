@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE PERSON'S OWN WORDS go only to those who may see the type, on SQLite,
  * Postgres and MySQL: the person, a manager on days since they became it, and

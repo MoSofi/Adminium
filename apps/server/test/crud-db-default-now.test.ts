@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A `created_at` the DATABASE fills with "now", on a table Adminium did not
  * make, comes back as the moment the row was made.

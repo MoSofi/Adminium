@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Tracking › Presets (frames 1a and 1b): six cards in one radio group, each saying what it turns on and what
  * visitors see. A preset sets every switch in What is counted; any other set of switches is Custom, whose card names

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Boot-time adapter registration: the server — and only the server —
  * composes concrete adapter packages into the engine's process-wide

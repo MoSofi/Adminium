@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * VISITOR COUNTING AT THE FORMS DOOR, on the real server over a forms
  * add-on, its tables on each engine.
@@ -83,7 +83,7 @@ function crm(): Record<string, unknown> {
     name: 'CRM',
     version: '1.0.0',
     publisher: { id: 'adminium', name: 'Adminium' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'd', fallback: 'A small CRM.' },
     categories: ['crm'],
     compatibility: { minAdminiumVersion: '0.3.40', engines: ['postgres', 'mysql', 'sqlite'] },

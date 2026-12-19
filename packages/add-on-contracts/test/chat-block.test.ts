@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `addOn.chat`: the add-on block names a live chat's four tables. Only the
  * refs are typed here; the manifest package checks the tables themselves.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE ONE TEXT A STOPPED PERSON MAY GET: the plain confirmation of their STOP.
  *

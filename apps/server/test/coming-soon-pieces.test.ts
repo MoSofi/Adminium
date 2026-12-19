@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The pieces of coming soon that need no server: which address a
  * host or path names, the signed ticket and cookie, the pay page's token, the

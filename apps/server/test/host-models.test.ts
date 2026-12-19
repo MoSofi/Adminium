@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Keys a host keeps (the desktop app): the one reader of model values asks the
  * host and nothing else, a save goes back to the host, and no key is ever in

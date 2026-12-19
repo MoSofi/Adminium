@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The per-add-on settings grant: `addOn:<key>:settings` lets a person keep
  * ONE add-on's settings up to date without `system:manifests:manage`, which

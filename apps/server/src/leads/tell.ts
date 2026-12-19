@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE TELL MAIL — what a found person is sent as soon as they are kept:
  * where their details came from, why they are kept, for how long, their

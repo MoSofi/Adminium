@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A webhook step's header value is a secret: sealed when a rule is saved,
  * never sent back, opened only when the request goes out (`actions/webhook.ts`).

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `GET /presence`: what the dashboard sends once a minute while a person is
  * using it, where `ADMINIUM_PRESENCE` is on. For signed-in staff only, and a

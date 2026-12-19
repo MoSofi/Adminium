@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A DESK'S FIGURES, READ ONCE. Reports and the Support Overview's cards are
  * worked out by the same pure functions (`deskCore.reportPart` and its

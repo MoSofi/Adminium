@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Tables built on an add-on's shape, on SQLite, Postgres and MySQL, with a copy
  * of the real Invoices & Receipts manifest (`fixtures/invoices-add-on.json`):

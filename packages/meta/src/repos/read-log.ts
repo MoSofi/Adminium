@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * readLogRepo — adminium_read_log (0150): who opened whose record. Keys only,
  * never a value. One insert per page at most, and a repeat in a bucket writes

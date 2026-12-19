@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Where `ADMINIUM_DATA_DIR` lands when nobody names one (`cli/data-dir.ts`).
  *

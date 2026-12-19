@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A signed-in client reads the payment instructions of an add-on their app
  * needs — through the app's own key, after a verified sign-in, and only the

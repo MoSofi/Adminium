@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A PERSON'S OWN CALENDAR FEED — the third kind, beside a team member's
  * bookings and their leave: the sessions a student attends, for their own

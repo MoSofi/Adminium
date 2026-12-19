@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * One turn: the conversation between the model and this instance's own data,
  * from what the person typed to what the modal ends up showing.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Print a side-by-side review sheet: English source, the current translation,
  * and its review status, for one locale and one key prefix.

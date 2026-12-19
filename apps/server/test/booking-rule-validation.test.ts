@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `table.booking` against the live snapshot: every column it names on its own
  * table, and every table it reads elsewhere — who does what, the hours, the

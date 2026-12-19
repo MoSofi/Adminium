@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * An app's sample data: added in one go, remembered row by row, and taken out
  * again without touching anything the operator made or changed.

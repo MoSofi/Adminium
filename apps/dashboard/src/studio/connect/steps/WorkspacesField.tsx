@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Workspaces" on the new connection's source step (`Workspaces.dc.html`,
  * its add-connection dialog): a checkbox per workspace, on a server that has any. In One at a time

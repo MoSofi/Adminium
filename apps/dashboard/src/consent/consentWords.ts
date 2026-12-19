@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The consent panel's sentences: one per kind of log line, its glyph and its
  * tone, and the dates in the reader's language.

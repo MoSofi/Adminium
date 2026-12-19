@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * An app that runs from its project folder: installed from it, applied again
  * in place when its manifest changes, and left exactly as it was when a

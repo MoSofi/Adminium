@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Packages from the catalogue only, and a Designer that builds with the
  * manifest alone, under trial mode and the hosted profile: each guard where

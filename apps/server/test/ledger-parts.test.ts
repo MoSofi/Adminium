@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE RULE THAT MAKES AN APP'S TABLE POST INTO AN ADD-ON'S LEDGER, WRITTEN
  * FROM THE ADD-ON'S MANIFEST.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The manifest fields an invoicing app needs: a column's scale, formulas,
  * fills from a setting or the connection, numbers without gaps and their

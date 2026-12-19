@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE FILTER BAR: the buttons an admin defined, the chips they produce, and
  * one Clear.

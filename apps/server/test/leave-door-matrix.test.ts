@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE DOOR'S INVARIANTS, each door as each role, on SQLite, Postgres and MySQL,
  * and who is told when the person deciding changes.

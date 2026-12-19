@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A balance is whole thousandths of a day, or whole minutes on an hours
  * policy, so a sum is exact on all three databases. Every division here says

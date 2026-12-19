@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The Workspaces card of Data connections (`Workspaces.dc.html`, its managing board): one row
  * per workspace (its tile, name, "{n} databases · their names", Save

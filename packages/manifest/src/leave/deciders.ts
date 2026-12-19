@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `decidersOf`: THE ONE DEFINITION of who decides a request, worked out at the
  * moment of asking and never stored. The save, the card, the queue, the

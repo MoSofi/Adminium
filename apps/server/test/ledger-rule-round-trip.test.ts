@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * EVERY NEW RULE SURVIVES THE TRIP from a manifest to what the write path
  * reads: the rule as the manifest spells it → the override it is stored as

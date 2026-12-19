@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A person's data downloaded (wave 0070) and the privacy settings, on every
  * available dialect: a download keeps its person as a keyed hash, moves from

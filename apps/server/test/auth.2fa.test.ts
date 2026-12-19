@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * 2FA lifecycle: enroll → activate → login step-up → verify (TOTP and
  * recovery code, single-use), plus disable with password.

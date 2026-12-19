@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A translated sentence with one value drawn its own way (a Figma handle in mono): the sentence is
  * translated whole, so each language puts the value where its own word order wants it.

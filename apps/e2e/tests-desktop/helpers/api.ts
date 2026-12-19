@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A real CRUD round-trip through the embedded stack, driven from the
  * authenticated renderer.

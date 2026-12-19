@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /** Types for the parts of `fake-llm.mjs` the specs import. */
 import type { Server } from 'node:http';
 

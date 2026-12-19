@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Figma's real API, read once, to check what the fakes assume (the provider-fakes lesson: a stubbed
  * fetch never sees the real one change). Skipped unless `FIGMA_SMOKE_TOKEN` and `FIGMA_SMOKE_LINK`

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A STAFF SIDE ASKS FOR ITS OWN COPY'S RULES when the app is installed on two
  * databases.
@@ -25,7 +25,7 @@ const bills = {
   name: 'Bills',
   version: '1.0.0',
   publisher: { id: 'adminium', name: 'Adminium' },
-  license: 'AGPL-3.0-only',
+  license: 'MIT',
   description: { key: 'd', fallback: 'Bills.' },
   categories: ['operations'],
   compatibility: { minAdminiumVersion: '0.1.0' },

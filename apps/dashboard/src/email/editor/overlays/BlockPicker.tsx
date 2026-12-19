@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The block picker (comp 170-196, 1136-1142, Appendix A §E4): *Add a
  * section* with the where-line — *Inserted above {label}* or *Added at the

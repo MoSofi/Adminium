@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The project sync service a server runs (`project/service.ts`): settling a
  * conflict either way, for page and schema files and for a file the project

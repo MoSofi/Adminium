@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * EXPORT FOR ADMINIUM: one package's changed words in one language, as a
  * file the server's people save and send back themselves.

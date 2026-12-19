@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE ROWS AN APP SHIPS FOR AN ADD-ON IT NAMES. An app's sample may carry a
  * second file of rows for an add-on's tables. They are added with the app's

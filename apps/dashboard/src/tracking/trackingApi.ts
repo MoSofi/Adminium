@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What is counted, as the dashboard reads and changes it: the setting `analytics.tracking`
  * (`GET`/`PUT /api/v1/analytics/tracking`) and the suggested privacy-notice paragraph

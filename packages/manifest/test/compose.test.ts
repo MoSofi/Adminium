@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A manifest written as parts composes into the document the validator reads,
  * and a problem is said against the part's own file.

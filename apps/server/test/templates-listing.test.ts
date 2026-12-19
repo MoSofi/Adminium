@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The templates a site can start from, as the Designer lists and offers them:
  * read through the templates list's own client, in the server's language

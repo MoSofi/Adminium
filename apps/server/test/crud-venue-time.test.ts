@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A wall time on the venue's clock, read as the instant it names there —
  * across the clock changes, and spelled the way each column stores a zoned

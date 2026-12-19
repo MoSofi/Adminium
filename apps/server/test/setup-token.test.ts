@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The one-time setup token (`src/setup/token.ts`), end to end over the routes.
  *

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Builder surfaces: the `page-builder` template binding (invoice / report /
  * survey / automation flavors over adminium_pages). The Email Templates

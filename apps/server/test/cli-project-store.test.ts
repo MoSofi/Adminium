@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Opening a project's meta store outside `start` (`cli/project-store.ts`):
  * `pull` refuses a store with updates still to apply, and `new` over an

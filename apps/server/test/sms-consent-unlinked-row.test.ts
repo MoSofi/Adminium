@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A box for texts on a table whose person link may be empty (a stay booked
  * for a guest with no account), on the whole server over SQLite, Postgres
@@ -42,7 +42,7 @@ function hotel(): Record<string, unknown> {
     name: 'Stays',
     version: '1.0.0',
     publisher: { id: 'adminium', name: 'Adminium' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'd', fallback: 'Stays.' },
     categories: ['crm'],
     compatibility: { minAdminiumVersion: SMS_WORDS_FLOOR, engines: ['postgres', 'mysql', 'sqlite'] },

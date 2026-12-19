@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `/login/code`: the code on a printed slip, for somebody with no mailbox to
  * follow a link from. It leads into the same redeem flow as `/reset/<code>`.

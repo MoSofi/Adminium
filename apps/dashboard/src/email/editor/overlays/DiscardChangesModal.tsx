@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Leaving the editor with unsaved changes (39-email-templates-and-
  * campaigns.md D1): the confirm-modal anatomy (comp 153-168) reading

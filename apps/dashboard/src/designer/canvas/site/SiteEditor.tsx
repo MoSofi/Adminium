@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE SITE CANVAS IN SITE MODE: the frames with the left panel (Site, Pages,
  * Layers, Assets) and the right one (Agent · Style), the AI's marks

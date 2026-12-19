@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * PRICE — a column worked out night by night (`rules.perNight`): a stay's
  * room total, from the rate of the row its foreign key points at and the

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A FORMULA OVER A RUNNING NUMBER: an order's number as it is typed.
  *

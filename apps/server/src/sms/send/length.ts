@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * How many segments a text will cost. An ESTIMATE: the provider's own count is
  * what is billed, and carriers differ.

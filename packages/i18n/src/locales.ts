@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Canonical locale registry plus the runtime overlay that lets an
  * admin add locales the build never saw.

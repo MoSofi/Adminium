@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A project that is shared on the network instead of being built:
  * the addresses another device uses, and the port a project keeps

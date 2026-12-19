@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHAT THE REVIEW OF A SELF-MADE FILE SHOWS, read through the real routes on
  * every engine this run can reach.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Shown in" through the routes, on every available engine:
  *  - set on email templates (a whole family: every language of a key), report

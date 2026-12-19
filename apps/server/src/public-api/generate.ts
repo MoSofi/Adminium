@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * SERVER-GENERATED DEFAULTS ON THE PUBLIC SURFACE
  * (ruled 2026-09-01 as D21).

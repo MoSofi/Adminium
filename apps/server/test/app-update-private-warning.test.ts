@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * An app's own update is the one way a private table's mark comes off. So
  * the plan of an update that takes it off says so, before anything is

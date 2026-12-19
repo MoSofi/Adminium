@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The parked ticket of the local bridge (`./bridgeSeed.ts`): whether one is
  * waiting, and taking it. Kept apart from the code that captures and redeems

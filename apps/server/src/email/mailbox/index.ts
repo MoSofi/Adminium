@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Mailboxes this server reads mail from: the IMAP reader, the Microsoft Graph
  * and Gmail readers with their sign-in, where reading stands, its health, and

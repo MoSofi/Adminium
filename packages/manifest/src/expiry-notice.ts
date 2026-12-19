@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `expiryNotice`: THE HOLDERS OF A READ-LOGGED TABLE ARE TOLD ITS ROWS RUN OUT,
  * and told nothing else.

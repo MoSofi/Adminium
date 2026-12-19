@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHAT GOES WRONG ON THE ADD-ON'S SIDE IS TOLD TO AN OPERATOR, ONCE.
  *

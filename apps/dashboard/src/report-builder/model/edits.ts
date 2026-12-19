@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The editing surface every canvas block and inspector field group speaks to
  * (/B). One interface, implemented once by the editor's `useDocumentEdits`,

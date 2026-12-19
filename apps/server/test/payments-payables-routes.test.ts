@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Studio → Payments → What can be paid, over a real SQLite table: a mapping
  * checked with a live preview of three rows, a table marked payable only by

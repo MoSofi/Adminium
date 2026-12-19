@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * AN APP REMOVED, THEN INSTALLED AGAIN: WHAT BECOMES OF ITS SAMPLE.
  *

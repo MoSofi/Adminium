@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A BATCH, ITS MACHINE BOOKING AND ITS STOCK MOVEMENT IN ONE STAFF WRITE.
  *

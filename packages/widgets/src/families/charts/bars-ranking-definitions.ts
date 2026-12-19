@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `charts` family "bars & ranking" definitions (annex ids chart-bullet,
  * chart-ranking-bars, chart-pareto, chart-waterfall, chart-marimekko,

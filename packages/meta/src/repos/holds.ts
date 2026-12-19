@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * holdsRepo — adminium_holds and adminium_hold_keys (0151): a person whose
  * records must not be deleted for now, and the keys of those records as last

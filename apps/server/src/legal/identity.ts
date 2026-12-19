@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHO AN INSTALL'S CUSTOMERS DEAL WITH: the business identity of one install.
  *

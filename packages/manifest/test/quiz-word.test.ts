@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The `quiz` word (plan 92, LA4/LA5): on the app's attempts table, each rule
  * broken once on a school that otherwise validates.

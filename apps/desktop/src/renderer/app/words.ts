@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The words of the app's own pages: the `desktop` namespace, and the kit's own
  * (`ui`, which the kit's parts read). Awaited before the first render, so no

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Every Save as app story renders without a server, and the choices mode
  * reads as Save workspace's "More choices" opens it: four steps, and Check

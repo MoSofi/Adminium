@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * In trial mode, a database held by the size cap: on a page of it, the notice
  * that it is over the trial's limit and read-only until some rows are

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * emailRunsRepo — adminium_email_runs: one row per campaign send.
  *

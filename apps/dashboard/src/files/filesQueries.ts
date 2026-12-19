@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The `/files` workspace page's read layer (last bullet, Appendix C) over
  * `GET /api/v1/files` and `GET /api/v1/files/usage`.

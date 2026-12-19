@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Mailboxes, put together once for `compose.ts`: the store, the poller joined
  * to the mail channel as its `imap`, `graph` and `gmail` sources, the

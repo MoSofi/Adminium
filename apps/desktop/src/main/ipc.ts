@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Typed `ipcMain` handlers — the main-process half of the preload bridge.
  *

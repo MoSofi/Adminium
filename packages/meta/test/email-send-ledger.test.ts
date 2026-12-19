@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The campaign send ledger (wave 0067), on every available dialect: a run and
  * its log outlive the campaign, an upgraded store keeps its runs, every bounded

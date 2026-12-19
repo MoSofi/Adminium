@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * IS THIS RULE COMPLETE, AND DOES IT NAME THINGS THAT EXIST?
  *

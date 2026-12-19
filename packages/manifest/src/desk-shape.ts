@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The fixed shape of an app's help desk: the short names its tables go by in
  * the `desk` word, the columns the engine reads and writes, the states of a

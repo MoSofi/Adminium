@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * An invoicing app built on an add-on's shape, installed through the real
  * installer on a real database, with its document profiles made the way the

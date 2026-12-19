@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The map, for the project UI kit's `MapView` and for a record's place and
  * area fields: the map component and the shapes it draws, apart from the

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Whole-store copy, for moving a meta store from one database to another
  * (meta placement).

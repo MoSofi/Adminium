@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * T19a proof (plan 92 T19, engine attacker review): a signed media link
  * outlives the gate's per-request checks of its session. `sessionAlive`

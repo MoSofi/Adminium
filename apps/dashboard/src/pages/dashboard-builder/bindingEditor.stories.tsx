@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The builder's Data source dialog reading who comes back (a cohort, on the cohort card) and how far rows get (a
  * funnel, on the funnel card: by a choice column's stages, and by date columns over the board's period). The

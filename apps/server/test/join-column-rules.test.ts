@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A joined text (a stay's guest name) as an operator's rule, on every
  * engine: it reads text and whole-number columns only — a decimal is

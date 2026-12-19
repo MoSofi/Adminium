@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The Subject and Footer panels (comp 650-664, Appendix A §E3): subject
  * line, preheader and the variable chips; the footer textarea with the

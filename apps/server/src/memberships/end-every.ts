@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "END EVERY MEMBERSHIP AT THE END OF ITS PERIOD": before the app is
  * removed, memberships are switched off or the provider add-on goes, every

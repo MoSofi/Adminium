@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The operator's AI builds dashboards only (`ADMINIUM_AI_OPERATOR_SCOPE=dashboard`).
  *

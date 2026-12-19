@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `GET /api/v1/bootstrap` handler — deliberately thin: one query per
  * concern, no fan-out beyond what the shell needs on a cold load.

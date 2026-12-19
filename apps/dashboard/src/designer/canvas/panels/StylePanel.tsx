@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * STYLE, for the selected element: its name and, for a button or a link,
  * where it goes; then Size, Layout and Box (what holds others), Text (what

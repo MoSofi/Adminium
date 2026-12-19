@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * MARKETING TEXTS: their own
  * explicit consent, double opt-in where a country expects it, the audience,

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Where conversations are kept: `adminium_text_threads`,
  * `adminium_text_thread_messages`, `adminium_text_reply_switches` and

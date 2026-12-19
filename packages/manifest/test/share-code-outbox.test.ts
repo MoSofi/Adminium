@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A shared link's code and the outbox's own columns, as a studio's manifest
  * declares them: the code is never shown, filtered or ordered by — on the

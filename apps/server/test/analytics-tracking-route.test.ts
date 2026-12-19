@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What is counted, read and changed, and what a visitor said (`/x/choice`), on the whole server over each
  * meta engine:
@@ -36,7 +36,7 @@ const app = (): Record<string, unknown> => ({
   name: 'Counted',
   version: '1.0.0',
   publisher: { id: 'local', name: 'Made here' },
-  license: 'AGPL-3.0-only',
+  license: 'MIT',
   description: { key: 'd', fallback: 'Counted.' },
   categories: ['operations'],
   compatibility: { minAdminiumVersion: '0.3.0' },

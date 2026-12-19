@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The consent routes and the column door, over an app installed for real on
  * every engine: a contacts table with an address, a "may be e-mailed" column

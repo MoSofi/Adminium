@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The columns an app update needs on a table that already exists — as an edit
  * the operator can review and run, rather than a refusal they cannot act on.

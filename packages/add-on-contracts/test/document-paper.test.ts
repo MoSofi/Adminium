@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 import { describe, expect, it } from 'vitest';
 
 import { DOCUMENT_LOCALE_IDS, DOCUMENT_PAPERS, documentKindSchema } from '../src/document-render.js';

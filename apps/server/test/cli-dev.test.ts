@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `adminium dev` and `adminium build` as commands: what `dev` builds, the
  * server it starts, what it rebuilds without a restart, and how it stops. The

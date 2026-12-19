@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The `DocumentEdits` implementation (model/edits.ts) over `model/ops.ts`,
  * bound to the editor's draft actions. The 25 canvas blocks and the 25

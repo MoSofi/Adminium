@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What the model is told about the page it was opened on — and the rule that
  * every word of it is true.

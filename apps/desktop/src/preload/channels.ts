@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The renderer ↔ main wire contract for the bridge: channel names and the
  * result envelope.

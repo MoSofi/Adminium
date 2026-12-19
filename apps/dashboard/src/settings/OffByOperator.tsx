@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "The operator has switched this off": a CHOICE the installation does not
  * offer (trial mode, the hosted profile), drawn disabled with the operator's

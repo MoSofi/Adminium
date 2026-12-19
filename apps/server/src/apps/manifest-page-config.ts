@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The parts of a manifest page's `config` an app writes by hand: its form
  * and, for its Overview, its dashboard layout. Both name the app's tables by

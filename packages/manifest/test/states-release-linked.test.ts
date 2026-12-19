@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A void invoice's line letting go of what it billed (`release`), and the
  * time a line bills kept as billed (`lockLinked`): what the manifest takes,

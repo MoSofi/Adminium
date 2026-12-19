@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `adminium.sample/1` — an app's sample data, shipped in its package and named
  * by the manifest's `sampleData.file`.

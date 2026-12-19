@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The import wizard on a host that is not the dashboard: no query cache, no
  * router, no session of the dashboard's, no catalogue. Only what the wizard

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * AN AMOUNT ADMINIUM DECIDES — how much of what is due an account pays.
  *

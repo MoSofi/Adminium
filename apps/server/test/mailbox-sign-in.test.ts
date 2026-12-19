@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Microsoft and Google mailboxes, against a local fake of their sign-in and
  * their read calls (`helpers/oauth-fake.ts`).

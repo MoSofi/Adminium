@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * POST /api/v1/schema-import/parse (schema-file source mode): guard,
  * sql-ddl + json-ir fallback parsing, preview summary counts,

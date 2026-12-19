@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * viewMonthsRepo — adminium_view_months + adminium_view_rollup (0170): what
  * strangers saw, by month, kept forever.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The desktop-only About sections, rendered beneath the shared About surface
  * (see `AboutPage.tsx`) whenever the SPA runs in the Electron shell.

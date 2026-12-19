@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The pages a stranger sees (`/x/forms/<slug>`, their API, their own files
  * under `/x/assets/` and the website loader `/x/embed.js`): drawn by the

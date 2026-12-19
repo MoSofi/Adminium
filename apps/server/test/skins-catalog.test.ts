@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The skins catalog on this server: the site's `adminium-skins/1` list read
  * item by item (a skin this server can't read is skipped and counted; a field

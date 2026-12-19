@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * figmaTokensRepo: a person's own Figma token on their row (wave 0061), on every engine.
  */

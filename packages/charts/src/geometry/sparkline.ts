@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /** Pure micro-chart layout for sparklines (bar and line variants). */
 import { extent } from '../utils/stats.js';
 

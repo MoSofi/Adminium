@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `posting-rows@1` — the rows a ledger gains when a host row reaches a point.
  *

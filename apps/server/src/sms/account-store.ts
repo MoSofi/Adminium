@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The one SMS account of this server, kept in `adminium_sms_accounts`.
  *

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * An app's sample rows for an add-on it names: a second sample file with a
  * top-level `addOn`, and the `@table` directive that fills a column holding

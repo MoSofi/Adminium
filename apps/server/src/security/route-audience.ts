@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Who each route is for: the instance's own people (`staff`) or anybody on the
  * internet (`public`).

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What a project's `hooks/*.ts` and `actions/*.ts` files import from
  * `@adminiumjs/adminium`: `defineHook`, `defineAction` and their types.

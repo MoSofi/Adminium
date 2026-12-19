@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Wave 0154 — `short_keep` on the activity log: a sign-in event of somebody who
  * only uses an app's screens, kept 30 days whatever the setting says. Marked

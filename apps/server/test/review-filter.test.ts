@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 import { describe, expect, it } from 'vitest';
 
 import { abuseIn, copyKey, filterReview, NO_OWN_CONTACT, phoneIn, shoutingIn, webAddressIn, withoutOwn, type FilterInput } from '../src/reviews/filter.js';

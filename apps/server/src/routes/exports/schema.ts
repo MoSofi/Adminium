@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Zod schemas for the data-exports resource. Source/format/status
  * vocabularies come from meta's payload schemas — one authority, no drift.

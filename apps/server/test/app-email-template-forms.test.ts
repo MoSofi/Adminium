@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * AN EMAIL TEMPLATE THAT READS A FORM ITS COLUMN DOES NOT HAVE IS REFUSED
  * WHEN THE APP IS CHECKED, not when the first message fails to send.
@@ -29,7 +29,7 @@ function manifest(version: string, texts: string[]): Record<string, unknown> {
     name: 'Bills',
     version,
     publisher: { id: 'adminium', name: 'Adminium' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'd', fallback: 'Bills.' },
     categories: ['operations'],
     compatibility: { minAdminiumVersion: '0.1.0' },

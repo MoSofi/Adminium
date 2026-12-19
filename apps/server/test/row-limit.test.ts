@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Which rows a person reaches: the test `crud/row-limit.ts`
  * builds, run as SQL on a real database of every engine, for each way a

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Setting up and turning off a second factor both check the password of a
  * person already signed in. Whoever holds a stolen session could otherwise
@@ -23,7 +23,7 @@ const app = {
   name: 'School',
   version: '1.0.0',
   publisher: { id: 'local', name: 'Made here' },
-  license: 'AGPL-3.0-only',
+  license: 'MIT',
   description: { key: 'd', fallback: 'School.' },
   categories: ['operations'],
   compatibility: { minAdminiumVersion: WORD_FLOORS['roles.secondFactor'] },

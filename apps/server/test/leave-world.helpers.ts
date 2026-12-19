@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A small company with leave, installed through the routes on a real database:
  * Max manages Ann and Bob; Hana is HR; Sheffield's calendar is confirmed for

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `/about` — the About / version / license screen (v0.5 exit
  * criterion "the About screen shows version/license").

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE COUNTS A DESK SEES — every pool of a limit with its size, what is
  * taken, what holds keep, and what is left: the kitchen's "4 / 6" per slot,

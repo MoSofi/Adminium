@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A visitor's country: the table's file read whole or not at
  * all, a lookup at every range's edge, unknown for every address no country

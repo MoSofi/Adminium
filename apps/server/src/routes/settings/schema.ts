@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Zod schemas for the global-defaults settings resource: the four preference
  * axes with the same enums the meta json-payloads use, plus per-axis

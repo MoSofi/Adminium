@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A PRODUCT ASSET every visitor's browser loads: a preview model a 3D viewer
  * `fetch`es (GLB), a print model (STL, 3MF), a web font `@font-face` loads

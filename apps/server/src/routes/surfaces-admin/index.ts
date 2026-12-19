@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Managing hosted app surfaces (server half): what this instance serves, where
  * each staff surface appears, and which hosts are attached to which surface,

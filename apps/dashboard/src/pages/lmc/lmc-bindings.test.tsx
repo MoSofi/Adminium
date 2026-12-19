@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * LOGS/MEDIA/CHAT binding tests: `usePageWidgetStates` batches `kind: 'page'`
  * layouts under the shared widget-data key; the log binding derives the

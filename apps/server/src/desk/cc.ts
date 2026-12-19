@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A TICKET'S CC'S, AS STAFF SET THEM: people added, a Cc waiting for a click
  * kept, people taken off. One transaction under the ticket's name.

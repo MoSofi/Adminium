@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Presence: "someone is using this dashboard", told to the server once a
  * minute, only where the operator switched it on (`ADMINIUM_PRESENCE`, read

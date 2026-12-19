@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The shop of `state-actions.fixture.ts` behind the composed server, with the
  * people its tests sign in as: each a role of their own grants, and — for

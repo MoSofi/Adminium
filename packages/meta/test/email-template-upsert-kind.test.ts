@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * An app's install writes its mails with the store's `upsert`: a campaign it
  * ships is kept as a campaign, with its purpose, its brand and its files, on

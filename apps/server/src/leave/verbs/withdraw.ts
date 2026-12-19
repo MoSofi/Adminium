@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Taken back, with a reason, and never by the person themselves. An approval
  * by whoever signed it, until the leave starts, or by HR; a report or a

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The operator endpoint: served on `ADMINIUM_OPERATOR_LISTEN` only, never on
  * the public listener; the bearer token alone lets anyone in, compared in

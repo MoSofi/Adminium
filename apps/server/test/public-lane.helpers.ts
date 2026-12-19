@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The whole server over an installed app's store, answering its public API
  * with the app's own key — for the tests of a person's own rows and of

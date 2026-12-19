@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WORKING TIME: the minutes a desk is open between two instants, and the
  * instant a number of working minutes runs out.

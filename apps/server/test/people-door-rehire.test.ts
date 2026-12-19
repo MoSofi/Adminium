@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * AN ADDRESS THAT ALREADY HAS AN ACCOUNT. An active one is asked, and only its
  * own holder can say yes. A stopped one comes back only by a rehire naming the

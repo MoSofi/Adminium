@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * CHANGING APPROVED LEAVE, on SQLite, Postgres and MySQL. A proposal holds no
  * days; a decision lets the old ones go and judges the new ones in one

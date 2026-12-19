@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The app's toasts (`toasts.tsx`): the queue is held from the first paint, the stack that draws it is its own chunk.
  *

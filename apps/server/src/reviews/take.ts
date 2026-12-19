@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * TAKING A REVIEW: one row a customer may review, read through the session
  * that reaches it, and the review written beside it by Adminium.

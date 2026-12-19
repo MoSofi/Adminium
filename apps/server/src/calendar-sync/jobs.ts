@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The sync's fixed job kinds and timers (cT17, SYN-22). Nothing is registered
  * per add-on: the account or the row goes in the payload and the dedupe key.

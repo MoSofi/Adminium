@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The row tools: actual customer data, read through the same pipeline the data
  * grid uses.

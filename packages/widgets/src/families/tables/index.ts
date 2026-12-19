@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `tables` family public surface — standalone components consumed by the
  * page templates (page-crud composes DataGrid/PaginationFooter/… directly)

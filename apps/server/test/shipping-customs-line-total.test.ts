@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /** One unit's declared value, worked out of a line priced as a whole: exact, and never a value too small to state. */
 import { describe, expect, it } from 'vitest';
 

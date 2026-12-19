@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 import { useMemo } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Wave 0077 — what an install made of the parts only a file made on an
  * Adminium carries: its report documents, invoice layouts and scheduled

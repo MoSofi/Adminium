@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Every writer takes the rows it holds in one order — its parents, then the
  * rows its links point at, then its own rows — so two writers never hold two

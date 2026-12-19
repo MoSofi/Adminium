@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * sweepRunsRepo — adminium_sweep_runs (0152): one row per nightly retention
  * sweep, with what each record class did.

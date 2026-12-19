@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A folder app's public access on a server whose project has no config file
  * (an operator project: a trial, or the hosted installation it became). The

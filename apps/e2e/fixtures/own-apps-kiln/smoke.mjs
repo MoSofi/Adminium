@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Smoke for the Kiln Street fixture: boots the BUILT server on a fresh data
  * directory (the same composition root `adminium start` and the e2e harness

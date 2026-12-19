@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A public row that opens only with its own code (a gift card's balance), and
  * the one key an add-on may declare: a link that opens one row and only reads.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Add to a board" for a figure's ⋯ menu, first in it: `item(figure)` is the menu item, `dialog` is drawn beside the
  * figures. Only for a figure on no board yet; the dialog's code loads when it is opened.

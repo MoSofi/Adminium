@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /** RBAC internals barrel (permission grammar, resolver, principal, API keys). */
 export * from './permissions.js';
 export * from './principal.js';

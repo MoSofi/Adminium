@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The asleep answer. An operator whose proxy puts idle instances to sleep
  * (adminium.app) answers an API call to a sleeping one with a JSON 503,

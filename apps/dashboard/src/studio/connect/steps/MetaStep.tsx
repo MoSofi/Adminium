@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Step 5 — meta-storage placement: same-DB (`adminium_*` tables beside your
  * source tables) vs separate-DB (second DSN + probe requiring canWrite ∧

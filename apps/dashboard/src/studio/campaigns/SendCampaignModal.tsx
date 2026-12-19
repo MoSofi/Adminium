@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Send campaign (comp `Email To Contacts.dc.html` 1a–1e, 36-353). The
  * editor loads it lazily (`lazy.ts`) and saves the draft

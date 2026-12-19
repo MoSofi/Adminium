@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The workspaces dialogs of Data connections (`Workspaces.dc.html`, its managing boards):
  *

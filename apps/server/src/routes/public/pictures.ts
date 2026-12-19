@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `GET /public/pictures/:keyId/:ref/:rowId/:column/:fileId` — A PICTURE ANYONE
  * MAY SEE, for an `<img>` on the app's pages (a dish, a poster).

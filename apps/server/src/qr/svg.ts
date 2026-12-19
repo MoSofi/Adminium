@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A QR code as SVG for a page (staff print): one path of the dark modules
  * on a white square, crisp at any size, a few hundred bytes.

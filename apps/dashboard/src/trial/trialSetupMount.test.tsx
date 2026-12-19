@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The setup wizard sits outside the shell, so the trial's strips have their
  * own mount there, above the wizard. What the mount draws is

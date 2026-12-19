@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * An independent reader for the QR codes Adminium draws: PNG bytes read by
  * `pngjs` and decoded by `jsqr` — another codebase than the encoder's, so a

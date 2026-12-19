@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * EXPIRY NOTICES, on SQLite, Postgres and MySQL: the yearly one with its two
  * figures (what may lapse at year end, and what carries and until when), its

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The operator's secrets given as files: `<NAME>_FILE=/path` (`config/operator-secrets.ts`).
  *

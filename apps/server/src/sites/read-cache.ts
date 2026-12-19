@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHAT THE SITE DOOR KEEPS: each answer it read through a site entry, for
  * {@link SITE_READ_MS}, so a crowd opening the same page reads the database

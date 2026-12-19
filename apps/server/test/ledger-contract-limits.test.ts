@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE LIMITS AN ADD-ON'S DECIDING CODE IS HELD TO, BY THEIR NUMBERS.
  *

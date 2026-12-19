@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The test ledger installed through the add-on routes, beside tables of the
  * owner's own that each carry a posting rule — and a write service wired the

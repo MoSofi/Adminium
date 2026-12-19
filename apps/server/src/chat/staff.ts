@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHAT STAFF DO IN A WEBSITE CHAT, each step judged before anything is
  * written. The routes (`routes/chat/index.ts`) check the person's grants and

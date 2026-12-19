@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `page-wizard` template (archetype 12) — the stepped-flow shell the
  * dashboard PageRenderer mounts for `template: 'page-wizard'` envelopes (the

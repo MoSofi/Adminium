@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The removed rows a table keeps (wave 0064), on every available dialect: one
  * row per removal and per link that named a row, found under the parent a

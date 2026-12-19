@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The `/automations` and `/workflow-logs` search contracts, in a leaf module:
  * the router reads them eagerly (a `validateSearch` runs before the page

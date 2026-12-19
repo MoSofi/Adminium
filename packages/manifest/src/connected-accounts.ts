@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `table.connectedAccounts` — each row of this table may connect its own
  * outside account (a team member's calendar) through the add-ons it names.

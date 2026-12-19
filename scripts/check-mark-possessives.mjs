@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Payment providers' marks are never written in the possessive in anything
  * that ships: no screen, email, locale bundle, guide or skill says "Stripe's"

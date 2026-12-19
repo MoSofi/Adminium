@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A role that needs a second factor (plan 92 LA23), through a real install on
  * every engine: the install writes the flag and an update follows it; a
@@ -28,7 +28,7 @@ const app = (teacherNeeds = true): Record<string, unknown> => ({
   name: 'School',
   version: teacherNeeds ? '1.0.0' : '1.0.1',
   publisher: { id: 'local', name: 'Made here' },
-  license: 'AGPL-3.0-only',
+  license: 'MIT',
   description: { key: 'd', fallback: 'School.' },
   categories: ['operations'],
   compatibility: { minAdminiumVersion: WORD_FLOORS['roles.secondFactor'] },

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A write's refusal, as a caller whose role reads a table only in part may be
  * told it.

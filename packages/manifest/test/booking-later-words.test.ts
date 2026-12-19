@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The later words of a booking rule: a buffer, the times a person is away, how
  * "anyone" is given a person, hours capped by the practice's, a window for
@@ -76,7 +76,7 @@ function studio(change: (booking: Doc, tables: Doc[]) => void = () => undefined)
     name: 'Studio',
     version: '0.2.0',
     publisher: { id: 'adminium', name: 'Adminium' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'd', fallback: 'A studio.' },
     categories: ['crm'],
     compatibility: { minAdminiumVersion: '0.3.71' },

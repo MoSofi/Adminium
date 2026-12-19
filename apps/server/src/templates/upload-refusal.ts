@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The upload routes' refusal of a template: a package whose key starts
  * `template-` is remixed into an app of its own in the Designer, from the

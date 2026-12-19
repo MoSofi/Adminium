@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The server's own mail going out through a Microsoft or Google sign-in, against
  * the local fake of their sign-in and send calls (`helpers/oauth-fake.ts`).

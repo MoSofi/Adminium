@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The test panel: docked beside a test membership's panel for someone who
  * may rehearse it. One row per step the server offers (`rehearse`), each with

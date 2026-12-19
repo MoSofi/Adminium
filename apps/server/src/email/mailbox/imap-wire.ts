@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE IMAP WIRE, read: what a mail server's answers are made of, as values.
  *

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE SPLIT PANE — the booking dialog (comp
  * 318–360, 320–321).

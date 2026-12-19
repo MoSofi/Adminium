@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A small add-on that installs like an app and uses none of the rules a
  * ledger needs: tables with ordinary column rules (a capped balance, a list

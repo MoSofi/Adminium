@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What a project's config file is called and where a project is: shared by the
  * lookup (`locate.ts`) and the operator project (`operator-project.ts`), which

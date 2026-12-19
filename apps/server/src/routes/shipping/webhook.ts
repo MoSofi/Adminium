@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `POST /api/v1/shipping/webhook/:installId?token=…` — where a carrier calls
  * back about a parcel.

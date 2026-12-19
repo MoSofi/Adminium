@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * May a text go to this number? The phone module reads it; the rules of what
  * SMS does with the answer are here.

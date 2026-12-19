@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What an outbox row says about its text. Every sentence is fixed: none holds
  * a number or a word of the message, because a row's error column is read by

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Candidate rules — hook **H1 (candidate emission)** and **H2 (scoring &
  * pruning)** of the auto-instantiation pipeline, encoding the per-family

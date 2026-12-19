@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHICH INSTANTS ARE ALREADY TAKEN — the read behind a calendar's struck-out
  * days and slots.

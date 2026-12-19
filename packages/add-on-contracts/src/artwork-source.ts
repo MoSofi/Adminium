@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `artwork-source@1` — a way for a customer to supply artwork that is not a
  * plain upload.

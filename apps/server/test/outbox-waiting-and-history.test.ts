@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHAT WAITS, AND WHAT HISTORY BRINGS — the three ways a message could go
  * that nobody meant, on every engine.

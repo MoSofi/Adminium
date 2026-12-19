@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `sms.manage` on the whole server, on SQLite, Postgres and MySQL: as a role
  * that holds it, one that does not, the built-in Admin, the Super Admin and an
@@ -20,7 +20,7 @@ function app(): Record<string, unknown> {
     name: 'Desk',
     version: '0.1.0',
     publisher: { id: 'adminium', name: 'Adminium', url: 'https://adminium.dev' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'mft.desk.desc', fallback: 'A desk.' },
     categories: ['crm'],
     compatibility: { minAdminiumVersion: '0.3.38', engines: ['postgres', 'mysql', 'sqlite'] },

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Pure slope-chart layout (`chart-slope`, research/widget-registry.md): two
  * period axes (A → B) with one connecting line per record, colored by

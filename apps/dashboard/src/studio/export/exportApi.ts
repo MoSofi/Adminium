@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Export everything": the client of `POST /api/v1/export/zip`,
  * `GET /api/v1/export/zip` and `GET /api/v1/export/zip/:id`.

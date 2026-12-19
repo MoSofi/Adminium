@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Save as app: what the person chose, kept in one draft the quick save and
  * the wizard share, and turned into the request the server reads.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A HOLD IS LET GO WHEN ITS TIME HAS PASSED — by the minute's job, whatever
  * state its row is in.

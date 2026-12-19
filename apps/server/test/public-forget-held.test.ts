@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "DELETE MY DETAILS" ON WHAT A PERSON STILL HOLDS, on every engine, as the
  * person themselves and as the staff erasure.

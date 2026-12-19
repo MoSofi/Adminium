@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * GENERATED MIRROR of ../../../locales/ar-EG/mailDoor.json — do not edit by hand.
  * The JSON file is the canonical hand-authored bundle;

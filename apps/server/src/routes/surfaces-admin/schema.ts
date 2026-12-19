@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Zod schemas for `routes/surfaces-admin`. Mirrored client-side by
  * `studio/apps/hostedAppsApi.ts` — the copied-mirror convention: change both

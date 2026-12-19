@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A `desk-figures` binding: the Support Overview's cards, answered from a
  * desk's rows by the same functions as its Reports (`desk/figures.ts`).

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The text family (Appendix C, comp 145, 190, 201, 202, 210, 224, 245).
  *

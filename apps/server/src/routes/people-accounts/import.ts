@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * BRINGING PEOPLE IN FROM A FILE, AT THE APP'S PEOPLE DOOR.
  *

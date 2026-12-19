@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * translationsRepo over every package's words: who wrote a word and which run,
  * a fill that never overwrites, approval, undoing a run without taking a

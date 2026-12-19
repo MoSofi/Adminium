@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Which page this is, from its address: a form (`/x/forms/<slug>`), drawn
  * for a website's frame with `?frame=1`; a live chat's window

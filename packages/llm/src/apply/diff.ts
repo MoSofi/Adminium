@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Diff of the LLM `EnrichmentSet` against the heuristic baseline. Produces one
  * {@link SuggestionDiff} per atomic suggestion, each carrying the stable

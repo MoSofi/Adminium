@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The endpoint admin routes and key create from endpoints, over the wire,
  * against a REAL introspected SQLite source.

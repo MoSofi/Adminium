@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `/changelog`: renders from the checked-in feed (not a literal in the
  * component), formats dates through the Intl layer, and — the keeper worth a

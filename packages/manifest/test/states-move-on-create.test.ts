@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A new child row that moves its parent (`states.children.<table>.moveOnCreate`),
  * as the manifest check reads it: a sign-off made on site signs its job off,
@@ -23,7 +23,7 @@ function firm(): Doc {
     name: 'Firm',
     version: '0.1.0',
     publisher: { id: 'adminium', name: 'Adminium', url: 'https://adminium.dev' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'mft.firm.desc', fallback: 'A firm.' },
     categories: ['operations'],
     compatibility: { minAdminiumVersion: '0.3.30', engines: ['postgres', 'mysql', 'sqlite'] },

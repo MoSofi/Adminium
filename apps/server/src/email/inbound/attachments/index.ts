@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /** The files that come with a received mail (`store.ts`), and their rows (`repo.ts`). */
 export {
   createMailFiles,

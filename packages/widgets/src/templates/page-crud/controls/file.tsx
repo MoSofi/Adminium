@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The three file LOOKS (comp 233–236, 377–378, 464–475) over ONE pipeline.
  *

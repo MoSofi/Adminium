@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `sms.manage`: connecting the business's SMS provider, choosing its sender and
  * sending a test text. The key spends the business's money, so only the Super

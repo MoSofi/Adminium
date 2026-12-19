@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Whether nothing that acts for somebody else reads a table: a rule, a public
  * door, a document, an owner's code. A private table's rows are its own

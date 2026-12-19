@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHAT A SAVE MAY NOT DO TO FOUND PEOPLE, whichever door it came through (a
  * person's save, a bulk edit, an import, a rule, an API key):

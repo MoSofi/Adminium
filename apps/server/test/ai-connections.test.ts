@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Model connections: what the environment names, what a project's `.env`
  * holds, and the one resolver every caller of a model goes through.

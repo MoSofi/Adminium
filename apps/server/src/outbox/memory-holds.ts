@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Rows held for a payment on its way, on an outbox with no column to write
  * the wait into (no due column, no error column). This process keeps them

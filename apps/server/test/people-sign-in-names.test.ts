@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * SIGNING IN WITH A NAME. Noa has no mailbox: she signs in as `noa.hughes`, no
  * mail is ever queued to her, forgot says what it always says and mints

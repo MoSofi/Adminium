@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The 12 system states. Eleven variants carry the copy verbatim from System
  * States.dc.html; `suspended` is the new cloud-dunning state specced

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * SAVE AS APP, ONE PART: THE PAGES AND THEIR SHARED VIEWS.
  *

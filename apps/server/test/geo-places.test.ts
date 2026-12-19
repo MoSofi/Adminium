@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The place list: towns found by name with no site asked, however the name
  * is typed, and the three routes that answer from it.

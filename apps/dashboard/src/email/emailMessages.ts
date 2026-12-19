@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The `email` message namespace is DEFERRED (39-email-templates-and-
  * campaigns.md; `DEFERRED_NAMESPACES`): the manager and the editor render

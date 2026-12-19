@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The import wizard itself — the four-step flow on the `page-wizard` shell:
  * Upload (the host's own choice of table, then `upload-dropzone`, or rows

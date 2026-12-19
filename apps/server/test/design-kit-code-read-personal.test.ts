@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A DESIGN READ BY ITS OWN LONG CODE SHOWS ITS PERSONAL WORDS.
  *

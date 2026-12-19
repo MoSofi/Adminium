@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 import { fileURLToPath } from 'node:url';
 
 import { coverage, workers } from '@adminium/config/vitest';

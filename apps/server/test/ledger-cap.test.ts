@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A BALANCE THAT MAY NOT GO BELOW ZERO — AND THE ROW THAT MAY.
  *

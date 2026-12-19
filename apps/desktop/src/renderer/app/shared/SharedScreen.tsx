@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A project that is shared on the network: the addresses another device opens
  * (the one to give out first, a code to scan), what sharing means while it

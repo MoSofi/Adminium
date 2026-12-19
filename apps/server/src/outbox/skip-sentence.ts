@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Why a message was not sent, in words, for an outbox that keeps no reason
  * column of its own. A file of its own, with nothing to import, so that the

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A code no staff member reads (`code.hiddenFromStaff`, an order's own link)
  * is no placeholder of a rule: a rule's text reaches whoever its author says,

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The fixture the automations suites read: the four tables the OWNER'S OWN
  * EXAMPLES need, and nothing else.

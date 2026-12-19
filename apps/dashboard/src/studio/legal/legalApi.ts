@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The Legal texts page's API client: the matrix of every scope this person
  * may write, one scope's texts (the server's set or one install's), its

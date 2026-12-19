@@ -32,7 +32,7 @@ Everyday scripts (all fan out through Turborepo and are cached):
 | `pnpm typecheck` | `tsc` workspace-wide, strict mode |
 | `pnpm test` | Vitest per package |
 | `pnpm check-deps` | dependency-cruiser boundary check (`.dependency-cruiser.cjs`) |
-| `pnpm check-spdx` | every tracked source file opens with `// SPDX-License-Identifier: AGPL-3.0-only`; `--fix` inserts the missing ones |
+| `pnpm check-spdx` | every tracked source file opens with `// SPDX-License-Identifier: MIT`; `--fix` inserts the missing ones |
 | `pnpm dev-setup` | the first-run step `pnpm dev` runs for you; `--print` to see it without doing it |
 | `pnpm check-private-citations` | no comment points at a document a reader cannot open |
 | `pnpm preflight` | every gate CI runs that can run locally, in CI's order (`--quick` for the fast ones) |

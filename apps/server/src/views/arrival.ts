@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHERE A STRANGER CAME FROM: noted at the page, taken at the first counted read.
  *

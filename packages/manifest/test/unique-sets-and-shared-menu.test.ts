@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Two table-level promises in the manifest: columns unique together (one
  * waitlist entry per show per address), and a menu two apps share, checked

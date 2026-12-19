@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A TEACHER GRADES ONLY WHERE THEIR LISTING SAYS SO (plan 92, LA5), on the
  * real server over a school, each engine.

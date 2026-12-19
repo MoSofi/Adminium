@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The page loads a staff preview of a coming-soon address let through
  * (`coming-soon.ts`), each with its bar already written in the reader's

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Wave 0045: an installed app's table records gain the shape their table is
  * declared with, read from the app's stored manifest — on every available

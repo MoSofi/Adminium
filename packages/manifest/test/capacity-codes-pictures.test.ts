@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * LIMITS OF THREE KINDS, CODES A GUEST TYPES, CODES THAT RENEW, AND PICTURES
  * ANYONE MAY SEE — the manifest's words for them, and the checks that name a

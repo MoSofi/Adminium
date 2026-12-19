@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The sender checks for marketing mail: free-mail domains, DNS (DKIM and
  * DMARC), Adminium's own DKIM key and signature options, each mail service's

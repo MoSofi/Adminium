@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The keys the entry chunk may not name (`check-entry-budget.mjs`): those of
  * the deferred groups of `common`, every one `COMMON_DEFERRED_GROUPS` lists,

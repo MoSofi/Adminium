@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Manifest spec v1, frozen at `manifestVersion: 1` for all of Adminium 1.x.
  * Pure Zod v4 + types — no `node:` imports — so the storefront and the

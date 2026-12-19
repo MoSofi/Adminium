@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE WORDS OF AN EXPIRY NOTICE, in the person's language. The company keeps
  * the notice as its proof that somebody was told their days could lapse, so

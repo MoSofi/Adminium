@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What an installed app's own page — or an add-on's generated page — says
  * above its template: that its sample data is loaded — to whoever manages apps, with a way to

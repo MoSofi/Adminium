@@ -1,7 +1,7 @@
 ---
 name: night
 description: Near-black with amber and tall condensed headings. For bars, cinema, late venues and tattoo studios.
-license: AGPL-3.0-only
+license: MIT
 metadata:
   title: Night
   suits: bar, pub, cocktail, cinema, theatre, nightclub, lounge, tattoo, brewery, taproom, jazz, comedy, speakeasy, late venue, film club

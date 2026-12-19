@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `stamp.follows`: a followed copy recalculates formulas and fires no
  * stamp, so a date counted from the copy keeps the old one when the row it
@@ -33,7 +33,7 @@ function app(): Record<string, unknown> {
     name: 'Lists',
     version: '0.1.0',
     publisher: { id: 'adminium', name: 'Adminium', url: 'https://adminium.dev' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'mft.lists.desc', fallback: 'Checklists.' },
     categories: ['operations'],
     compatibility: { minAdminiumVersion: LEAVE_MIN, engines: ['postgres', 'mysql', 'sqlite'] },

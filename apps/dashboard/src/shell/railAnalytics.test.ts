@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The rail's "Analytics" row: offered to whoever may see visitors, or may open at least one board (a page of
  * figures); right after Report builder; never to anyone else.

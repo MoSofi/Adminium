@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `page-calendar` template stories: the Calendar Scheduler comp (month +
  * agenda + composer), the Release Calendar comp (legend + upcoming + range

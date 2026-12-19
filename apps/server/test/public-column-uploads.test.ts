@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A GUEST'S FILE INTO AN APP'S FILE COLUMN, through the whole server, on every
  * engine this run can reach, from an app installed by the real installer.

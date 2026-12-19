@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 import { lazy } from 'react';
 
 import { ganttChartConfigSchema, ganttChartDemoData, orgChartConfigSchema, orgChartDemoData } from './domain-config.js';

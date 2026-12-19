@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Which tables of a connection are leave tables, read from the `leave` word on
  * its request table. A kept table has no mark of its own: the word names it.

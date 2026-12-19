@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 // @vitest-environment node
 /**
  * index.html carries a LITERAL copy of @adminium/tokens' preHydrationScript

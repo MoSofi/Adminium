@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A SHOP'S OWN PAGES BEHIND A GATE, AND AN IN-SITE PAGE'S HEAD (from 0.3.91),
  * on the real server, on SQLite, Postgres and MySQL:

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHO MAY READ A FILE: the one rule every route that hands a file's bytes to
  * a person asks (the files routes, and a picture copied onto a landing page).

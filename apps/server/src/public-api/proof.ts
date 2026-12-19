@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The human check: a small proof of work a page solves before a write that
  * anyone could otherwise script (a first visit's booking, a registration) or

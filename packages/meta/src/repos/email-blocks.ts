@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * emailBlocksRepo — adminium_email_blocks: the editor's "Save as reusable
  * block" shelf, workspace-wide.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What a site session's events say to its page, without the canvas: the
  * Designer's changes to draw (`site-ops` with `ai`). The Build page reads

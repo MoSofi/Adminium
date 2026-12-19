@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What a fill of a language by a model keeps in the store, on every dialect:
  * its run row (made, read, listed, changed only by its head job and in the

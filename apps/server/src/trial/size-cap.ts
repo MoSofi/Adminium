@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A trial's size caps: how much live data each database on the operator's
  * host may hold, and how much the data folder may.

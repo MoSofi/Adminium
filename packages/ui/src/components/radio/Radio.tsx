@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 import * as RadioGroupPrimitive from '@radix-ui/react-radio-group';
 import { useId, useRef } from 'react';
 import type * as React from 'react';

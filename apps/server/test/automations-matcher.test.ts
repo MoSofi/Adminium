@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The event seam and the matcher over the real HTTP path: a write through
  * `routes/data`, the bulk route and the public surface, and what the rule

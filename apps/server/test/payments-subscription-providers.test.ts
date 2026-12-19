@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A payment service's recurring half is chosen by key, comes only from an
  * add-on that provides it beside its one-off half, is built per operation with
@@ -40,7 +40,7 @@ function manifestFor(key: string, provides = BOTH): AddOnManifest {
     name: key,
     version: '1.0.0',
     publisher: { id: 'adminium', name: 'Adminium' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: `addon.${key}.line`, fallback: 'x' },
     categories: ['payments'],
     compatibility: { minAdminiumVersion: '0.3.1' },

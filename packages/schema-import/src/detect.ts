@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Format auto-detection — ordered heuristics over the raw content. Cheap by
  * design: regex probes plus one speculative JSON.parse. `detectFormat`

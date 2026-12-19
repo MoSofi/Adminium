@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A payment service's name as people read it: the service's own mark, spelled
  * as the service spells it ("PayPal", never "Paypal"), never translated. One

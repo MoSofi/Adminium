@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The Resend account's notices, to everyone who manages this server's
  * settings, in the app and by e-mail, under the mailbox notice's own setting

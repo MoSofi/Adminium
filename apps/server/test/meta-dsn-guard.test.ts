@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A meta-store DSN typed into a route (`meta/typed-dsn.ts`), over the three
  * routes that take one: `POST /setup/probe`, `POST /setup/adopt` and

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What the import wizard is drawn with: the wizard shell, the dropzone, the
  * table that maps a file's columns and the list of what the type check found.

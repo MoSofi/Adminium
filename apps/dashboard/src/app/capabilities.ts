@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `GET /api/v1/system/info` — the deployment's capability flags, and the
  * gating matrix built on them.

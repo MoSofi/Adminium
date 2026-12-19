@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Wave 0225 — "keep me signed in on this device" (plan 92 LA13, Q20).
  *

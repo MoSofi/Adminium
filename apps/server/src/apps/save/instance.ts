@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Save as app, one part: `instance`, the deployment-wide part, written only
  * when the person chose it (`choices.instance`): the look, the languages, the

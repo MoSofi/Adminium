@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Each card of the install check, as the only card of its plan. A card a plan
  * holds alone must still be seen, because Install is the say on what it asks:

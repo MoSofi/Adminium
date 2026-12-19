@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Address in email links" when the server's operator decides it
  * (`ADMINIUM_PUBLIC_ORIGIN` / `ADMINIUM_OPERATOR_DOMAINS`, the server's

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `llm-run` job handler — the direct-API path as an `adminium_jobs` job
  * (acceptance #6).

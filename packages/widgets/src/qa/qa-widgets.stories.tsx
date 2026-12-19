@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Generated QA stories — (2). For every registered Wave-1 widget, a story
  * renders its four WidgetFrame states (skeleton · empty · error · loaded) from

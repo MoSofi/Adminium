@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "PAGES THEY SAW": the part of a person's data visitor counting keeps
  * (`sources.ts` finds, `export.ts` downloads, `erase.ts` erases).

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Edit-mode dashboard canvas. Renders the working draft on Track GRID's
  * edit-mode `DashboardGrid` (dnd-kit drag, SE-corner resize, keyboard a11y — all

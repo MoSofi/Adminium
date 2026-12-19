@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A step an add-on gives to Automations: a named write of one row of one of
  * its own tables. The manifest says what a person fills in and which column

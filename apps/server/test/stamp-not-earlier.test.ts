@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A STAMP THAT NEVER MOVES A DATE EARLIER (`notEarlier`).
  *

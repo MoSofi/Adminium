@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * NOBODY WRITES WHICH ACCOUNT A ROW IS. Only a redeemed invitation sets a column
  * marked `identity`, as the system. A person's write to it is refused, an
@@ -20,7 +20,7 @@ function app(): Record<string, unknown> {
     name: 'Identity',
     version: '0.1.0',
     publisher: { id: 'adminium', name: 'Adminium', url: 'https://adminium.dev' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'mft.idwrite.desc', fallback: 'Who a row is.' },
     categories: ['operations'],
     compatibility: { minAdminiumVersion: LEAVE_MIN, engines: ['postgres', 'mysql', 'sqlite'] },

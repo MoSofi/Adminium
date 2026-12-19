@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A move marked `undo`: the listed move that takes back the one the other
  * way (an order back to preparing after a Ready tapped by mistake).

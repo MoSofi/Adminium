@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * FORM ANSWERS IN A PERSON'S DATA, and how long they are kept, on SQLite,
  * Postgres and MySQL, over a forms add-on installed by the real installer:

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * TRACK OPS — config schemas + deterministic demo generators for the eighteen
  * ops / billing / API / marketing cards. PURE module (zod + domain-lib +

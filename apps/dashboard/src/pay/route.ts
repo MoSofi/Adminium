@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /** Which pay page this is, from its address: a link, the way back from a provider, or the demo's page. */
 export type PayRoute =
   | { kind: 'link'; token: string }

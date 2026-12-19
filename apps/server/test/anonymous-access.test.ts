@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Anyone adds through one entry, anyone reads through another: the same hole
  * as one entry holding both, and refused the same (plan 65, R4: a model,

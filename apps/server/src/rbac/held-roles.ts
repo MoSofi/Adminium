@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The roles a person holds NOW, for any check that reads roles rather than
  * the resolved permission set: an add-on's settings grant, a kiosk key, a

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Download on a project app: the version starts at the folder's and can't go
  * below it, the pack runs on the server, and the fingerprint appears only for

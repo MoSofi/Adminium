@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Settings → Maps (`/settings/maps`): two switches, and plain sentences saying
  * which server sees what.

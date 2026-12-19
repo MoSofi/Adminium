@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A source host is looked up and checked before every new pool, and the
  * driver dials what was checked.

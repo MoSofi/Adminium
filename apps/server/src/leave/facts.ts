@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What the pure leave core needs to know, read from the app's own tables and
  * turned into its plain shapes. Reads only. A whole company's setup is a few

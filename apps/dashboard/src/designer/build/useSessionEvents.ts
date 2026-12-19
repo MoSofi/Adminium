@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A session's events, kept in order: read from the start, then followed on
  * the `designer:<id>` channel. Every event is written to the session's file

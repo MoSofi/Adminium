@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The person's words for a refusal the server says in English: 403
  * `OFF_BY_OPERATOR` (a switch the operator of a trial or hosted installation

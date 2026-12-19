@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A SESSION CODE, through the public door, on SQLite, Postgres and
  * MySQL. A student marks themself present only with the code of the session

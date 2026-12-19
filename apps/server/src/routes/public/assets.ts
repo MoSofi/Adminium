@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `GET /public/assets/:keyId/:ref/:rowId/:column/:fileId` — A PRODUCT ASSET
  * ANYONE'S BROWSER MAY LOAD: the shop's preview model a 3D viewer fetches,

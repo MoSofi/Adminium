@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /*
  * Kept apart from `Toast.tsx` so the queue (`useToastQueue`), which an app holds from its first paint, does not
  * bring the toast's view with it: a bundler keeps a module whole in one chunk, and an app may load the view only

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * ERASING A PERSON, IN PLACE: "Erase everything about this person" on the
  * privacy page, by their e-mail address.

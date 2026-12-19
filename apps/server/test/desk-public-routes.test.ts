@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A desk's customer routes, through the public gate: a signed-in customer
  * lists and reads their requests and answers one; a guest's form costs a human

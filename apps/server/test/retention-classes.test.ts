@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The class sweep, through a real install on every engine: a row past its
  * period goes or is emptied, one with no date never does, a held person's stay
@@ -27,7 +27,7 @@ const app = (): Record<string, unknown> => ({
   name: 'Staff',
   version: '1.0.0',
   publisher: { id: 'local', name: 'Made here' },
-  license: 'AGPL-3.0-only',
+  license: 'MIT',
   description: { key: 'd', fallback: 'Staff.' },
   categories: ['operations'],
   compatibility: { minAdminiumVersion: WORD_FLOORS['app.recordClasses'] },

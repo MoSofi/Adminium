@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A MESSAGE ABOUT A ROW THAT IS REMOVED (`onDelete` on an outbox producer):
  * what the manifest check accepts and what it refuses, and the release an app
@@ -23,7 +23,7 @@ function crm(floor = '0.3.28') {
     name: 'CRM',
     version: '0.1.0',
     publisher: { id: 'adminium', name: 'Adminium' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'd', fallback: 'A CRM.' },
     categories: ['crm'],
     compatibility: { minAdminiumVersion: floor },

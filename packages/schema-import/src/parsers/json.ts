@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * JSON IR parser — the public ingestion contract. The "format" is simply the
  * DatabaseModel schema itself; this wraps `parseDatabaseModel` with pretty

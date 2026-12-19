@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The desktop About panel — the sections that exist ONLY in the Electron shell.
  * Renders the whole `AboutPage` with `window.adminiumDesktop` present, proving the
@@ -36,7 +36,7 @@ class FakeWebSocket {
 function makeAbout(overrides: Partial<AboutData> = {}): AboutData {
   return {
     version: '0.6.0',
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     sourceUrl: 'https://github.com/MoSofi/Adminium',
     licenseUrl: 'https://github.com/MoSofi/Adminium/blob/main/LICENSE',
     metaEngine: 'sqlite',

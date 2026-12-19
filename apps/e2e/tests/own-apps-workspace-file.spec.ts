@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A workspace of two databases, saved as one file and installed on a fresh
  * server, where the install stops part way and is finished after a reload.

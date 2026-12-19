@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Page-config client (loader contract): `GET /api/v1/pages/:pageId` → run
  * client-side config migrations (`@adminium/engine/config`, the

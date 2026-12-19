@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The text messages an app ships, written to their own store beside its
  * emails and by the same rules: one row per language, marked as the app's with

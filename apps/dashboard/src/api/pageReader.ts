@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The first paint's handle on the page document's reader (`pageDocument.ts`),
  * which is a chunk of its own because it is zod.

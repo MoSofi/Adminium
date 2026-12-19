@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `/studio/privacy/records` — Record keeping (comp `Record Keeping.dc.html`):
  * what is kept and for how long, who is on hold, and who opened what. Each tab

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `chunker.ts` — token-budget map-phase chunking for huge schemas
  * (acceptance criterion 7).

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A support desk's customer side, as a help centre uses it: the asker's
  * requests and threads, the web form with its human check and refusals, the

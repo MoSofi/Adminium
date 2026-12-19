@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /** Zod schemas for teams and for the people a writer may name. */
 import { z } from 'zod';
 

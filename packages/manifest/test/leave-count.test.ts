@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /** Units, calendar days, and how many days a request takes. */
 import { describe, expect, it } from 'vitest';
 

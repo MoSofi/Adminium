@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Send it again" through a row's own link: another link of the row (the one
  * a confirmation email carries) is made again only while the row holds what

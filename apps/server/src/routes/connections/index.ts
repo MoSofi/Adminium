@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Connections manager routes: create (test + encrypt + meta-placement
  * enforcement), list with health, get/patch, type-to-confirm delete (pool

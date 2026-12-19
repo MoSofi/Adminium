@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The form document: what a page may store, what it gets when
  * it stores nothing, and what happens when the stored one has gone stale.

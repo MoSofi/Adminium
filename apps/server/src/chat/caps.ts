@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A CHAT'S CAPS: how much one visitor, one network address and the whole
  * install may write, so a script holding a chat open cannot flood the inbox

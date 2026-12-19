@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A real app bundle, built in the test.
  *
@@ -184,7 +184,7 @@ function manifest(shape: keyof typeof TABLES, version: string): Record<string, u
     name: 'E2E Desk',
     version,
     publisher: { id: 'adminium', name: 'Adminium', url: 'https://adminium.dev' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'mft.e2e.desc', fallback: 'A bundle built by the e2e suite.' },
     categories: ['operations'],
     /*

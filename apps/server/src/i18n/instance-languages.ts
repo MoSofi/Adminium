@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The languages this server offers, as a package reads them: each one's tag, its own name, its direction and the
  * plural categories its words are written with. Built-in languages come from the compiled registry, a language made

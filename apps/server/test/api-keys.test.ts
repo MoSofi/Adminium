@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * API-key lifecycle tests: one-time secret reveal, hashed-at-rest storage,
  * the bearer request-auth path (create → authenticate → revoke → 401),

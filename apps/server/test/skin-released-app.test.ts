@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The skin commands' released app: the marketplace's version, downloaded from
  * downloads.adminium.dev, kept only when its sha512 is the shelf's, cached;

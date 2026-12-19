@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The backup writer — the thing behind `POST
  * /api/v1/desktop/backup`.

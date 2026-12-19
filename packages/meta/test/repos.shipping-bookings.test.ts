@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The booking table (wave 0109) on every available dialect: one live booking
  * per slot however many ask at once, every state move guarded, a freed slot

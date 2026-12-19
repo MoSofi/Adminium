@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The frame's half of an app screen on the owner's website: who it believes,
  * what it tells them, which screens it shows, and how it waits on a payment.

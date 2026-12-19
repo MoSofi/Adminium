@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Allowlist for `adminium/no-physical-direction-classes`. Each entry is an
  * EXACT class token (including any variant/negative prefix, e.g.

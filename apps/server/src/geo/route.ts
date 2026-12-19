@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The way between stops: how far each leg is, and, where a routing server is
  * switched on, how long it takes by road.

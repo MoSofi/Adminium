@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * ONE PLACE A RECORD WRITE IS ANNOUNCED (the shared helper designed and did
  * not build).

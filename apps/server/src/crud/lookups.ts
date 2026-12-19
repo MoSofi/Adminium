@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Cross-table lookup columns for the CRUD read endpoints (`lookup=` on the
  * list and single-record GETs): follow an outbound FK chain from the source

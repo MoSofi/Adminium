@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Zod schemas for the templates list's lookup (`GET /api/v1/templates/catalog/:key/:version`).
  */

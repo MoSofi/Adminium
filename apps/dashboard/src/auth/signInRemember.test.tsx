@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Keep me signed in" reaches the server. The box starts ticked — as both
  * sign-in comps draw it, and matching the long-lived cookie every sign-in got

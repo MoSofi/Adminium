@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Zod schemas for the import-wizard resource. Mapping/options/stats
  * vocabularies come from meta's payload schemas — one authority, no drift.

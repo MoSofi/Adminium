@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A CODE TYPED ON AN ORDER WHOSE PRICE ADD-ON IS NOT THERE.
  *

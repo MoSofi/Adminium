@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * How hard the picked model is asked to work: a menu beside the model's own,
  * with the levels that model takes and nothing else. A model that takes none

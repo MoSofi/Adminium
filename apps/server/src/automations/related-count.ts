@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "HOW MANY RELATED ROWS?" — one COUNT, the only related-record question v1
  * answers (FILL F5).

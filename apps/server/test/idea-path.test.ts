@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The idea path: the visitor's idea is the Designer's start prompt, built as a dashboard in `main`, under the
  * operator's dashboard-only scope.

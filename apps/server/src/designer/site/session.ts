@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A SITE SESSION (`kind: 'site'`): the Designer working on an app whose
  * customer side is a site document the engine draws (`apps/<key>/site/`).

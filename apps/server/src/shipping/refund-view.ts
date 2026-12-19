@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * HOW A LABEL'S REFUND STANDS, worked out from what is stored. Nothing here
  * calls a carrier.

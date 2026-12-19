@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A self-made app's table under the real name a person gave it, and in its own
  * Postgres schema: who may say so, which names and schemas are
@@ -39,7 +39,7 @@ function shop(over: Doc = {}, tables?: Doc[]): Doc {
     name: 'Shop',
     version: '1.0.0',
     publisher: { id: 'local', name: 'Made here' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'd', fallback: 'A shop.' },
     categories: ['operations'],
     compatibility: { minAdminiumVersion: '0.3.49' },

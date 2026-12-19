@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /** WHO AN ERASED STAFF PERSON READS AS: one name per account, the same on every run, and nothing without the secret. */
 import { describe, expect, it } from 'vitest';
 

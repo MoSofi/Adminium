@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * TRACK BUILDER — pure helpers behind `document-canvas` and the 22 `block-*`
  * document-vocabulary widgets (annex).

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `ceil` and `floor` written by the write path on every engine: a print job's
  * sheets are `ceil(quantity / pieces per sheet)` stored in a whole-number

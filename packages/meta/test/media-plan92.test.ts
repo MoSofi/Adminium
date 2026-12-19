@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Plan 92's waves (0215–0217), on every available dialect: a saved list of
  * accepted file types takes a phone's recording and captions where it took

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * HOW A REVIEW GOES OUT, on SQLite, Postgres and MySQL: the review word's
  * `publish` reads the app's settings when a review is taken.

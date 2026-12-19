@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The runner (…), walked over the OWNER'S FIRST EXAMPLE (Appendix C.1) with
  * the waits shortened to seconds: welcome → wait → offer → wait → did they

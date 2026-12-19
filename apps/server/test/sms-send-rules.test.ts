@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The rules of a text that need no store: how long it is, what a template may
  * say, the opt-out it carries, when it may go, and the limit's settings.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A PERSON FOUND BY A SOURCE, IN THEIR DATA: the part of a person's data an
  * add-on that finds people keeps (`sources.ts` finds, `export.ts`

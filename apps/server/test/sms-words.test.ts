@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The words the server itself puts in a text, in the eight languages, read from
  * the catalogue (`email:texts`). Each must still do its job in every language:

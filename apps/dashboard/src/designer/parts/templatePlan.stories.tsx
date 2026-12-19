@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Building from an HTML site, in the chat: the plan card, the sheet it opens (a section open in
  * each, and at phone width), building and answered; then "Check this before it goes live" asked,

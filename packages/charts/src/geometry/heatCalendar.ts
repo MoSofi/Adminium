@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Pure GitHub-style contribution-calendar geometry (research/widget-registry.md
  * `chart-heatmap-calendar`): up to 53 week columns × 7 day rows of per-day

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * GET STARTED'S CHECKS, on SQLite, Postgres and MySQL: before anyone signs in,
  * who has no manager, no work pattern, no place, or no way to sign in (no

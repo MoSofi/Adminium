@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * AN OUTBOX KIND SENT AS A TEXT, joined to the real engine on every engine this
  * run can reach: an app installed by the real installer, its real outbox

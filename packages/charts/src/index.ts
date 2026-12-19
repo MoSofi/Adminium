@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * @adminium/charts — bespoke SVG chart layer. No chart library: d3-scale +
  * d3-shape math only; colors strictly via CSS custom properties from

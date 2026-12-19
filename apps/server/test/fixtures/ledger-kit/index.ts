@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The test ledger add-on, as a package: its manifest, the file that decides
  * (`dist/server.js`, a classic script exactly as an add-on ships one), and

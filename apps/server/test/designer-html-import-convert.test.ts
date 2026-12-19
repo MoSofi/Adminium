@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * An HTML site's page turned into a React screen: the mechanical conversion (attribute names,
  * styles, form defaults, links, pictures), what the page hands back as data, and the rules that

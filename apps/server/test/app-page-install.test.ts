@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHAT ONE INSTALL'S PAGE READS, through the real routes on every engine
  * this run can reach.

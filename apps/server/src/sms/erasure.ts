@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What an erasure does to a phone number: the stop entry kept as a hash alone,
  * the consent log, stored inbound events, delivery records, the conversations

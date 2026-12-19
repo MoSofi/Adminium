@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `diagnostics-readout` (annex) — compact terminal card of key/value
  * connection-check results with semantic-toned status values + a last-checked

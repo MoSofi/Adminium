@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "From Figma…": the person's own Figma connection and a frame's link, in one dialog.
  *

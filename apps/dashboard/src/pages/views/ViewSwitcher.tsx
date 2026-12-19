@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Saved-views switcher for the page-crud toolbar. A dropdown that lists the
  * caller's views (+ shared), applies one (round-tripping the grid state

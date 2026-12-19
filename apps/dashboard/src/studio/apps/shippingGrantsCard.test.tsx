@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The install check's shipping card: each right of each role starts ticked,
  * and unticking one leaves the same role's other rights, and another role's

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Wave 0077: what an install made of the parts its file carries, on every
  * available dialect. An install from before the wave upgrades with its rows

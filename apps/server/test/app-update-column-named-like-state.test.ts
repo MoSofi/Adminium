@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * AN UPDATE ADDS A COLUMN NAMED LIKE ONE OF ITS TABLE'S STATES.
  *
@@ -29,7 +29,7 @@ function works(version: '0.1.0' | '0.1.1'): Record<string, unknown> {
     name: 'Works',
     version,
     publisher: { id: 'adminium', name: 'Adminium', url: 'https://adminium.dev' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'mft.works.desc', fallback: 'A print works.' },
     categories: ['operations'],
     compatibility: { minAdminiumVersion: '0.3.28', engines: ['postgres', 'mysql', 'sqlite'] },

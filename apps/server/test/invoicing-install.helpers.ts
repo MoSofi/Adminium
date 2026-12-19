@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * An invoicing app installed through the real installer on a REAL database,
  * shared by the tests of the rules such an app asks for: formulas, numbers
@@ -208,7 +208,7 @@ export function invoicingManifest(tables: Record<string, unknown>[] = invoicingT
     name: 'Studio',
     version: '0.2.0',
     publisher: { id: 'adminium', name: 'Adminium' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'd', fallback: 'A studio.' },
     categories: ['crm'],
     compatibility: { minAdminiumVersion: '0.3.0' },

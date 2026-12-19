@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHERE AN UPLOADED FILE GOES, on every engine this run can reach.
  *
@@ -30,7 +30,7 @@ function pottery(version: string, lineage: string | null = LINEAGE): Doc {
     name: 'Pottery',
     version,
     publisher: { id: 'local', name: 'Made here' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'd', fallback: 'A pottery.' },
     categories: ['operations'],
     compatibility: { minAdminiumVersion: '0.3.49' },

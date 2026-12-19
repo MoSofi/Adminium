@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The forms add-on with what a survey's invitations need beside its four
  * tables: an outbox that mails each invitation (two kinds, one per class,

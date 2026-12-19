@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * FOLLOW — copies that keep in step with the row they copy from
  * (`copy {mode: 'always', follow: true}`): when a stay's nights or guests

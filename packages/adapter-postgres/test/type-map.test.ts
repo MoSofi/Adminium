@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Offline unit tests — dbType → LogicalType mapping table, default
  * classification, CHECK-enum synthesis, identifier quoting, and the

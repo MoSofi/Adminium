@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A copy through a link another copy fills, on every engine: a ticket sent
  * with only its type gets its show from the type, and the show's doors and

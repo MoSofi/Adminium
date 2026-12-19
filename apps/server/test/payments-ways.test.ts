@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The ways a customer is offered: switched on, every rule passed, a provider's
  * ways only while it can take a checkout, and one PayPal button at most.

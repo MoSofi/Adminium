@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHAT KEEPS A SECRET ONE — the rules a share code's `secret: false` was
  * never meant to open, on every engine this run can reach.

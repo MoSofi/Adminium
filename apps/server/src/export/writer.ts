@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The row writer an export is written through — ONE implementation shared by
  * the `export-run` job and `POST /exports/preview`, so the preview's "Raw

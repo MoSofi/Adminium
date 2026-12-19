@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Studio → Settings → Email on a trial (the Trial Mode comp, view 6): the
  * operator's mail service read-only in place of the mail server fields, in its

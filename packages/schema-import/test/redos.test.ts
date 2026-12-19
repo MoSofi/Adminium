@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Polynomial-ReDoS regression tests for the parsers that read *uploaded* schema
  * files (CodeQL js/polynomial-redos alerts #11–#18). Each case feeds the exact

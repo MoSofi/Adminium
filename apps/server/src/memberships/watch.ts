@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WATCHING MEMBERSHIPS for what a person must hear about, and checking that
  * the app's member rows still say what the engine knows. Told to every

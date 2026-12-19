@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Live connections-manager suite against a real local PostgreSQL —
  * skipped entirely when psql, the Northwind fixture, or the postgres

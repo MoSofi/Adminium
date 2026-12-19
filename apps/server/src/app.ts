@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `buildServer()` — the Fastify 5 application skeleton. Assembles: pino logger
  * with the redaction set, `req_`-prefixed request ids echoed as
@@ -336,7 +336,7 @@ export const OPENAPI_INFO = {
   description:
     'The `/api/v1` surface of a self-hosted Adminium instance. Generated from the ' +
     'live route tree and its zod schemas — see apps/server/scripts/openapi.mjs.',
-  license: { name: 'AGPL-3.0-only', url: 'https://www.gnu.org/licenses/agpl-3.0.html' },
+  license: { name: 'MIT', url: 'https://opensource.org/license/mit' },
 } as const;
 
 /**

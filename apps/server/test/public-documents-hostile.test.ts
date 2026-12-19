@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The public document routes against a caller trying to see more than their
  * own, on every engine: two resources on one table that must not cross, a

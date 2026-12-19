@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `frontends[].embed`: THE SCREENS OF A CUSTOMER SIDE A LISTED WEBSITE MAY
  * SHOW IN A FRAME.

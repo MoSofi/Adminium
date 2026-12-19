@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The kit's `GeneratedPage` mounts a template itself: inside the project
  * page's gutter, with the render-error card and a Retry that loads a template

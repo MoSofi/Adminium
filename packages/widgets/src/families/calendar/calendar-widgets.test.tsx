@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 // @vitest-environment happy-dom
 /**
  * `calendar` family (annex, TRACK CAL): render + i18n + determinism tests for

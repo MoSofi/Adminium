@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE FILE DOOR: `POST /x/forms/api/:slug/files?q=<question>&name=<file name>`.
  *

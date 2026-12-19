@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `chart-cohort-matrix` primitive (research/widget-registry.md): cohort rows ×
  * period columns, accent-alpha cells, triangular nulls transparent, in-cell

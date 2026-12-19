@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The switch between the chat and the work area, drawn only when the window
  * is too narrow for both: then each is a view, and this is their tab list.

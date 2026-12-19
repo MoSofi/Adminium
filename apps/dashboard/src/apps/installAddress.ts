@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * An install's address. The same app or add-on may be installed once per
  * database: the first install keeps the plain key (`invoices`), a later one

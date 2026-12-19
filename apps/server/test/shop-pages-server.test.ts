@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A SHOP'S OWN PAGES ON THE REAL SERVER: a landing pages add-on attached to
  * one install of a shop, on SQLite, Postgres and MySQL, read through the

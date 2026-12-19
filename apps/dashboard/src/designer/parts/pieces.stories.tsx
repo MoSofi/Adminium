@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Pieces of Adminium Designer's Home: the model button in its three states
  * and the app card of "Start with an app".

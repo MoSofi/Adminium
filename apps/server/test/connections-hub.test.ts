@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Offline connections-hub route tests: the list DTO's included-table +
  * generated-page counts (settings allowlist wins, else the latest

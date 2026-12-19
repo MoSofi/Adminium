@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE FILES A CUSTOMER SENDS THE DESK FROM THE WEB, on SQLite, Postgres and
  * MySQL: taken through the stranger's file door with the mail's own types,

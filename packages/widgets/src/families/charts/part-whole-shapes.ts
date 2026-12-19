@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Lenient narrowing for the envelopes the part-to-whole & hierarchy charts
  * consume beyond `categorical` (which lib/shapes.ts already covers): `matrix`

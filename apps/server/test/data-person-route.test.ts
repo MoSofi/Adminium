@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The desk links a booking to a person only when it picks one: the staff
  * route finds the person with an address, or makes one — the same

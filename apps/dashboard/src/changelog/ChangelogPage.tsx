@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `/changelog` — product updates & releases (ports
  * `Changelog.dc.html`).

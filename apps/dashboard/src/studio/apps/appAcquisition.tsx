@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Getting apps from the online app catalog, in Studio (b G8-D7): the switch,
  * "Check for newer", install-from-catalog and Update.

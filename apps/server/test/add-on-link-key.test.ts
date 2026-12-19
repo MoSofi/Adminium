@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * AN ADD-ON'S OWN LINK KEY: the one key an add-on may have. Whoever holds a
  * card's link opens that card and only reads it; the key is the add-on's own

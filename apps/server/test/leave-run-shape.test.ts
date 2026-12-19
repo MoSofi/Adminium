@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /** The one shape of a leave run, with a kind made up here, on SQLite, Postgres and MySQL. */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 

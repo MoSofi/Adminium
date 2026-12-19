@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * One block's slot on the canvas (comp 528-558, Appendix A §E2): the hover
  * *Add* pill above it (an insert at this index), the selectable section with

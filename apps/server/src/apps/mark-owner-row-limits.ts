@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * SORTING STORED ROW LIMITS INTO THE APP'S AND THE OWNER'S.
  *

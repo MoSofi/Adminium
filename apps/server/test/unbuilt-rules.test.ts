@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A rule a manifest may declare before the server keeps it: the table takes
  * no creates or changes (501 `RULE_NOT_BUILT`), and a public entry using one

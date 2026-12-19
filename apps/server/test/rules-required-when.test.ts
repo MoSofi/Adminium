@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `requiredWhen`: a column required only while another column of its row
  * holds one of some values — an away event names the person who is away, an

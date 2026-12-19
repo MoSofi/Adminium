@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The Sections tab (comp 594-622, Appendix A §E3): the four pinned rows
  * with their lock, the outline of body sections — drag to reorder, with

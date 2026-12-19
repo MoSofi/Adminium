@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Step 6 — generate + success (tail): POST /connections/:id/generate with
  * the chosen intent, narrated by the staged script (classification →

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Working-copy layout state for the dashboard builder. Holds the draft
  * `PageLayout` being edited plus the current inspector selection, and exposes

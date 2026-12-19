@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Where a SKIN session's model may read and write: `skins/<key>/` of the
  * project folder, and nothing else.

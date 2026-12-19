@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A guest's write the engine gave up in a lock race (a deadlock, a lock wait
  * run out) is told as a moment's wait — 409 `PUBLIC_SLOT_BUSY` — on every

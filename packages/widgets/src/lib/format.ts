@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Metric formatting shared by the KPI + charts families (annex config:
  * `format` currency/percent/duration/compact; research/widget-registry.md

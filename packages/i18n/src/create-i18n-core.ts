@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE CORE, with no bundle of its own: `create-i18n.ts` hands it the
  * dashboard's eager English, and a page with its own small vocabulary (the

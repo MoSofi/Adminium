@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * An automation reads a `date` column as the calendar day it holds, on this
  * server's clock, on every engine and in every zone the server may run in.

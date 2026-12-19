@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE ONE FIXED ANSWER when an app's replies are off: "this number is not
  * read", with a way to reach the business. It goes in the business's own

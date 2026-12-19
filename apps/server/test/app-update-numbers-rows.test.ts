@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * AN UPDATE THAT NUMBERS A COLUMN NUMBERS THE ROWS ALREADY THERE, on SQLite,
  * Postgres and MySQL, through the real installer and the whole server.
@@ -32,7 +32,7 @@ function shop(version: '0.1.0' | '0.1.1' | '0.1.2'): Record<string, unknown> {
     name: 'Shop',
     version,
     publisher: { id: 'adminium', name: 'Adminium', url: 'https://adminium.dev' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'mft.shop.desc', fallback: 'A shop.' },
     categories: ['crm'],
     compatibility: { minAdminiumVersion: '0.3.44', engines: ['postgres', 'mysql', 'sqlite'] },

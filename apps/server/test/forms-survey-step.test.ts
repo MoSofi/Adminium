@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "SEND A SURVEY": A STEP ABOUT A PERSON, on SQLite, Postgres and MySQL, run
  * as a rule runs it.

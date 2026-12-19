@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Writing what a checked project file says into the meta store, and removing
  * what a deleted file no longer says.

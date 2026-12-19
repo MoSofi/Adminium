@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHICH FILES A WRITE MAY NAME in a column that holds files (`column.file`).
  *

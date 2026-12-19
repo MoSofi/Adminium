@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A ROW ISSUED WHEN ANOTHER MOVES (`issues`, plan 92 LA32): a certificate
  * when an enrolment completes.

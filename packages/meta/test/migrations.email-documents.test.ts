@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Wave 0026 (email documents): `adminium_email_templates` gains the envelope
  * the comp needs, and the two new tables land (39-email-templates-and-

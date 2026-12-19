@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Who a mention may name when the app gives no list of its own: the people
  * who sign in to this Adminium, found by name, read with the session the

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Django models.py parser — field options, relation forms and `class Meta`
  * shapes the Northwind fixture does not use: OneToOneField, self-references,

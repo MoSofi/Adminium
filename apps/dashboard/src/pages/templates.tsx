@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Page-template registry: PageRenderer resolves the envelope's `template` id
  * to a component. Resolution order:

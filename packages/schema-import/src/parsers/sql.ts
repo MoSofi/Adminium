@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * SQL DDL / pg_dump / mysqldump / sqlite parser. Hand-rolled tokenizer +
  * statement splitter + per-statement mini-parsers. Everything that is not

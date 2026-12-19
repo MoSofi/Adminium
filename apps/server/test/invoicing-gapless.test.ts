@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Numbers without gaps on an installed invoicing app, on every engine: INV-2040,
  * INV-2041 … taken inside the transaction that inserts each row, whichever

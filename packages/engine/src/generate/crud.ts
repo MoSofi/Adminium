@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `page-crud` envelope generation — one per included table (research/
  * widget-registry.md: "Every included table"; fixes the config body

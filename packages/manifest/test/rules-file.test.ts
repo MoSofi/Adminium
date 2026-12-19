@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A column that holds files (`rules.file`), as the manifest check reads it:
  * one file's id in a text column, a list of them in a json column with how
@@ -24,7 +24,7 @@ function signOffs(over: { signature?: Record<string, unknown>; photos?: Record<s
     name: 'Crew',
     version: '0.1.0',
     publisher: { id: 'adminium', name: 'Adminium', url: 'https://adminium.dev' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'mft.crew.desc', fallback: 'Crew.' },
     categories: ['operations'],
     compatibility: { minAdminiumVersion: '0.3.28', engines: ['postgres', 'mysql', 'sqlite'] },

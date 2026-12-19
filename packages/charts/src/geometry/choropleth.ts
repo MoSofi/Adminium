@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Pure tilegram / grid-choropleth geometry (research/widget-registry.md
  * `chart-choropleth-grid`): region tiles tinted by value, label text flipping

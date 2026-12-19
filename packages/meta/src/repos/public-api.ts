@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * publicScopesRepo / publicKeysRepo — the public surface's meta rows
  * (migration `0014_public_surface`).

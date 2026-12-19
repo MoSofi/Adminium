@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE FILE DOOR (`POST /x/forms/api/:slug/files`) on every meta engine, over
  * a catalog a test hands in and the engine's real file store:

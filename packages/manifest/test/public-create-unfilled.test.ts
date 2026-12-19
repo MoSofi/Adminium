@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A guest's create that leaves out a column its table cannot store empty is
  * refused by the database, and the guest is told "That write was refused."

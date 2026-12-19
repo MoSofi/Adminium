@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The seam between the write service and the leave rules. Types only: nothing
  * under `leave/` imports the write service as a value, so the service hands

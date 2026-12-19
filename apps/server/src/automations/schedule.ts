@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE SCHEDULE SCANNER — the owner's "a CRON workflow", and the half of
  * his appointment example a record trigger cannot express.

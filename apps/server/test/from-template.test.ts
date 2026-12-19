@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A ROW MADE FROM A TEMPLATE (`fromTemplate`), on SQLite, Postgres and MySQL:
  * a list created with its template link filled gets the template's tasks as
@@ -29,7 +29,7 @@ function manifest(withWord: boolean): Record<string, unknown> {
     name: 'Lists',
     version: '1.0.0',
     publisher: { id: 'adminium', name: 'Adminium' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'd', fallback: 'Checklists.' },
     categories: ['operations'],
     compatibility: { minAdminiumVersion: LEAVE_MIN },

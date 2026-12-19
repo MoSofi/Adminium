@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A studio's invoicing app and the add-on whose shape it builds on, shared by
  * the tests of the manifest's invoicing fields. Each test breaks one thing.

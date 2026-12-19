@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 import react from '@vitejs/plugin-react';
 import { coverage, workers } from '@adminium/config/vitest';
 import { defineConfig } from 'vitest/config';

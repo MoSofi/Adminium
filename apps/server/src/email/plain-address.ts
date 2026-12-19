@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * ONE PLAIN ADDRESS, AND NOTHING ELSE: the one character class every check of
  * a contact's address shares, so none of them can drift from the others.

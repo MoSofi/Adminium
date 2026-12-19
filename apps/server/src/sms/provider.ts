@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The one shape every SMS provider has, and the parts of an answer that do not
  * depend on which provider gave it.

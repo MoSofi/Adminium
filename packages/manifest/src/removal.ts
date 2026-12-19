@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What a table keeps of its removed rows, and a column whose earlier values
  * staff never read back.

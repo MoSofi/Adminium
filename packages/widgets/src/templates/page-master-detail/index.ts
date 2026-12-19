@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `page-master-detail` template — the component the dashboard PageRenderer
  * mounts for `template: 'page-master-detail'` envelopes: master rail +

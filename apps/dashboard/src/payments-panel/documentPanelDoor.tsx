@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The door the add-on host API publishes for a designer invoice's Payment
  * panel. The panel, its dialogs and its words load the first time one

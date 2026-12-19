@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "YOUR WEBSITES" AND THE REACH CARD on the whole server, its meta store on
  * SQLite, Postgres and MySQL:

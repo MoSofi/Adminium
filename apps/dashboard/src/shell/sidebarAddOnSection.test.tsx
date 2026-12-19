@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * An add-on's own section of the rail: its generated pages and the pages of
  * its code in the order the server gave, each opening where it lives — and

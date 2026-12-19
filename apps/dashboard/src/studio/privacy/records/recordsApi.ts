@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Record keeping's API client. Mirrors `apps/server/src/routes/privacy/records.ts`
  * (copied-mirror convention: change both together).

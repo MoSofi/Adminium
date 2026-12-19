@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Bookings' memberships, as its manifest will map them: a studio app with a
  * plan table, a member table, its periods and the payable those periods are
@@ -81,7 +81,7 @@ export function app(memberships: Doc[] = [entry()], over: Doc = {}): Doc {
     name: 'Studio',
     version: '1.0.0',
     publisher: { id: 'adminium', name: 'Adminium' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 's.desc', fallback: 'A studio.' },
     categories: ['commerce'],
     compatibility: { minAdminiumVersion: MEMBERSHIPS_MIN },

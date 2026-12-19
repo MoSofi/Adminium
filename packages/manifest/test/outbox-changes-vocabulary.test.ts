@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What an app's outbox may say about a change: a message when some columns
  * change (`onChange {columns, changed: true}`), one per change (`repeat`),

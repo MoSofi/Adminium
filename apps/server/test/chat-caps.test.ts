@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A chat's caps (`chat/caps.ts`), counted in meta on every engine this run
  * can reach: each trips at its number, on its own subject, and says how long

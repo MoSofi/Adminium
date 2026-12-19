@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Whose a row is, as the server stores it: what a manifest's
  * staff column, `belongs`, `private` and a role's `rows` become at install,

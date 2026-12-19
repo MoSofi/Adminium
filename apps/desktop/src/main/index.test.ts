@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The boot sequence, driven through `createDesktopApp`'s injected ports. No
  * Electron here — see the module header of index.ts and the `electron` alias

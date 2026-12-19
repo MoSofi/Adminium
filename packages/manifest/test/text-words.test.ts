@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The words of texts: a template of its own, a kind's channel, the person's
  * mobile, a text a customer is waiting for, and a public form's separate box.

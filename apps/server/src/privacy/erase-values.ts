@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHAT AN ERASED FIELD BECOMES. One rule for a person's own row, a copy of
  * them on another row, their outbox mail, and the images the audit log and

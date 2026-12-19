@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Onboarding client — thin typed wrappers over the onboarding-state
  * endpoints. Shapes mirror the server Zod reply

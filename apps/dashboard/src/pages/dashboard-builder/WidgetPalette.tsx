@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Widget palette: a family-grouped, searchable drawer where every entry is a live
  * demo-data preview of the widget. Selecting an entry inserts that widget into

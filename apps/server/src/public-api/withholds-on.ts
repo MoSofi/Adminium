@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Every `withhold` declared on one connection's tables, wherever it was
  * declared: an endpoint (every app's public access became one), a key scope

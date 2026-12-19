@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Export, Import and Copy from…, in the place's one dialog anatomy: what it
  * reads, what it writes, the counts, Cancel and the deed.

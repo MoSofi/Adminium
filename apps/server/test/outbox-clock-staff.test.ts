@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * PLAN 92'S MAIL ASKS on SQLite, Postgres and MySQL, through the outbox's own
  * producers and their minute scan:

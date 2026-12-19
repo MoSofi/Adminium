@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Orders in pickup slots, and portions of a dish per day, on every engine at
  * a fixed time on the venue's clock (Europe/London).

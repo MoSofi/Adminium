@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHICH TABS OF AN ADD-ON'S ROWS A RECORD HAS.
  *

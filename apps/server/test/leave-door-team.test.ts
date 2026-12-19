@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /** A manager's direct reports and HR's anyone, each day judged alone, on SQLite, Postgres and MySQL. */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 

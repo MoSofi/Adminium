@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Microsoft's and Google's sign-in, Graph's and Gmail's read calls, as one
  * local HTTP server: what the mailbox readers are tested against, with real

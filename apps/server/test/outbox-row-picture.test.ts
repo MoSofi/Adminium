@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A PICTURE FROM A ROW'S FILE COLUMN IN AN APP'S EMAIL: a repair's photo in
  * the message about it (`email.image` with `fileId: "{{job.photo}}"`).

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * FINDING A LANDING PAGE: which published page a stranger's address names
  * (`/x/pages/<slug>`).

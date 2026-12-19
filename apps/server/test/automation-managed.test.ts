@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A RULE THAT CAME WITH AN ADD-ON IS SWITCHED OFF, NEVER DELETED.
  *

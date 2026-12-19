@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The place's one period and its "Compare with": two buttons and a note, at the end of the tab band.
  *

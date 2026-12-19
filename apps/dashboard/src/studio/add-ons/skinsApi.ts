@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The Skins view's data layer over `/api/v1/add-ons/skins` and the skin doors
  * beside it (`apps/server/src/routes/add-ons/`). Shapes mirror the server's

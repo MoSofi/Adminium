@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The buttons and links an app's published site, or a live landing page,
  * counts the clicks of, by the names its pages give them, for `POST /x/m`: a

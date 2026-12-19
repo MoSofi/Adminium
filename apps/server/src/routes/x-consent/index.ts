@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE VISITOR BANNER'S ANSWERS — "Yes" and "Cookie choice" on a stranger's
  * own page (`views/visitor.ts`).

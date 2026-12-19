@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `status-pill` (annex) — the UNIVERSAL enum renderer: soft tone bg, colored
  * dot, label. Every enum column in the generated app registers one of these

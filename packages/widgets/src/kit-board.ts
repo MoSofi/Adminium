@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The board, for the project UI kit's `Board`: the kanban component and the
  * shapes it takes, apart from the widget registry. Imported only through a

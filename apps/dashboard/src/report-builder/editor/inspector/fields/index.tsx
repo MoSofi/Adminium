@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The field-group registry: kind → its inspector fields (I6, Appendix B's
  * *Inspector* column; the comp's `has…` flags, 643-671).

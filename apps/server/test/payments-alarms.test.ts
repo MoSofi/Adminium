@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The setup page's alarms come from the audit log by action and age, so a
  * busy month of pay links never hides one, and choosing the first pay

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * publicChallengesRepo / publicProofsRepo — emailed codes and used human
  * checks (migrations `0014_public_surface`, `0042_clinic_platform`).

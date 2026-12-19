@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE FILES OF AN APP'S ROWS FOR AN ADD-ON. A section file (`sampleData.addOns.<key>.file`) ships its own
  * `assets`, as the app's own sample file does: each is checked against its sha256, added to the Files library

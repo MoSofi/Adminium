@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The one install of a key a test made: what install-keyed stores (an
  * add-on's settings, its document profiles) are found by. A test with two

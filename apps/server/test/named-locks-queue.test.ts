@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The queue in front of the named locks: writers of the same names wait
  * their turn in this process, first come first served, without taking a

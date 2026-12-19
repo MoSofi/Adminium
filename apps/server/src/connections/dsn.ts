@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * DSN parsing, masking, and the connection-string SSRF guard. Scheme
  * allowlist `postgres|mysql|sqlite`, and a query-parameter allowlist per

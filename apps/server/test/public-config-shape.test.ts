@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What the public config tells a connected build about its install (plan 92
  * LA29, LA31), over the wire on every engine this run can reach: the app's

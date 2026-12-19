@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * One app, installed on two databases: two installs that share nothing.
  *
@@ -33,7 +33,7 @@ function bills(version = '1.0.0'): Record<string, unknown> {
     name: 'Bills',
     version,
     publisher: { id: 'adminium', name: 'Adminium' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'd', fallback: 'Bills.' },
     categories: ['operations'],
     compatibility: { minAdminiumVersion: '0.1.0' },

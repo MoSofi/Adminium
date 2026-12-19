@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * An add-on that finds companies and people: its sources (three registers,
  * a people service with a paid key, the engine's website reader), the

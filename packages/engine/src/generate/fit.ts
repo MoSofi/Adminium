@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `templateFit` — a template states what it needs as DATA, not as a prose
  * refusal.

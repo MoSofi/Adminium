@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `personImport` — ONE FILE BUILDS EACH PERSON'S ROWS.
  *

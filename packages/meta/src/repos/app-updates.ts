@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * appUpdatesRepo — adminium_app_updates (0078): an app update that moved its
  * version and has not finished writing what the version brings. One row per

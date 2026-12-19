@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Connection-config → database file path normalization: the SQLite
  * connection config is a FILE PATH, not a DSN, but the engine accepts the

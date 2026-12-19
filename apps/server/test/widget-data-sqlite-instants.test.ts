@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A SQLite time in a widget's rows is the instant it names, as the data
  * routes hand the same row.

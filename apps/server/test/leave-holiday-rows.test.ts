@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Public holidays inside a part-timer's allowance, kept true by one level-based
  * step, on SQLite, Postgres and MySQL. Bob works 60%, so in England his

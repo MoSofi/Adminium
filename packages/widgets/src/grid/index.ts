@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Dashboard grid barrel. Static renderer + geometry/compaction plus the
  * edit mode: dnd-kit drag/resize, keyboard a11y, `findFirstFit`, and the

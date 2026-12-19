@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The Resend address on the list of mailboxes, when one is connected: its
  * address, how it is doing, and a way to its own page.

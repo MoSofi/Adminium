@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHAT AN APP'S CUSTOMER SIDE MAY RUN: a 3D viewer among it.
  *

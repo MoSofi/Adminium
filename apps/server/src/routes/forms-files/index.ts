@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A FILE A STRANGER SENT WITH A FORM, opened by staff:
  * `GET /api/v1/forms/files/:id` (the id the add-on's files table keeps as

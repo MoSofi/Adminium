@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * mediaPositionsRepo — where a signed-in person stopped in a film (wave
  * 0217). Saved a few at once (`PUT /public/media/positions`): each place is

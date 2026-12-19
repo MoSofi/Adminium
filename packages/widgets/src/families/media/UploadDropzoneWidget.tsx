@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `upload-dropzone` as the registry places it: the widget's config turned
  * into the dropzone's props. Apart from `UploadDropzone.tsx`, which is the

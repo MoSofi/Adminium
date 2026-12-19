@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The user's own database in an operator project: `yours`, from
  * `ADMINIUM_YOUR_DATABASE` (`config/your-database.ts`), beside the operator's

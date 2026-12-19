@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Settings → Storage → File scanning. The transport is stubbed at `fetch`, so
  * what is proved is what goes on the wire:

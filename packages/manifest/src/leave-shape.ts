@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The fixed shape of an app's leave tables: their short names in the `leave`
  * word, the columns the engine reads and writes, the states of a request, and

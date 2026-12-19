@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Installed-app data layer over `/api/v1/apps`
  * (`apps/server/src/routes/apps/`).

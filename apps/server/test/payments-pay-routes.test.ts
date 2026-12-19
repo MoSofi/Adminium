@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A pay link, end to end, against the demo payment service: made by staff,
  * opened by whoever holds it, paid after the human check, and read back from

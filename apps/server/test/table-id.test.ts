@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The one reading of a real table string (`installs/table-id.ts`), and the
  * meta store's "who else uses this table?" that reads it the same way: a

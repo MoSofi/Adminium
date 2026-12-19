@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `kpi` family definitions — the COMPLETE annex slice (10 ids). The wave
  * landed `kpi-stat-card` + `usage-meter`; M7 Wave 4 (TRACK KPI-FEEDS) closes

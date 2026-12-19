@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A document store that keeps its bytes in memory — a leaf, so the add-on
  * harness and the documents harness can both use it without importing each

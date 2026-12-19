@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A chart's groups by name, on every engine: a group keyed by a foreign key
  * reads a column of the row it points at ("Dr Rao", not 7), under the caller's

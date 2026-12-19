@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Auth audit trail: every auth mutation writes an `auth`-category entry —
  * login, login_failed, logout, 2FA lifecycle, password reset — with IP, user

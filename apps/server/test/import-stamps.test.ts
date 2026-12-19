@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A file brought in runs the table's stamps, on a real database of each
  * engine: a line that becomes a new row is a create by the person who brought

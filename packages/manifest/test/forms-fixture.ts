@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A forms add-on with all four tables, as the engine reads them: what the
  * manifest's own checks start from, and what the server's forms door

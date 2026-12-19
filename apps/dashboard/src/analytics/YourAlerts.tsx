@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Your alerts": the alerts a person saved with Alert me, in their own name, opened over the Analytics place from its
  * header (and from the notice a paused alert sends). Each row says the figure, its rule (above / below / changes by

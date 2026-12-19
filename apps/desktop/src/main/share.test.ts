@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 // A test may import the server freely (it does not ship): main may not, so the two copies of the rule are held here.
 import { sharedHosts, sharedLocalName } from '@adminium/server';
 import { describe, expect, it, vi } from 'vitest';

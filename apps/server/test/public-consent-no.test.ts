@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE BOX THAT SAYS NO ("Don't send me a review request", FIL-2, ACC-11, MOD-11,
  * REV-2, cQ10), through a real public create, on SQLite, Postgres and MySQL.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A stay priced by the night on a real database: the nights and the room
  * total at the released hotel's prices, re-priced by a change of its own

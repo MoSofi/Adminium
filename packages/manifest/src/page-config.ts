@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What a records page says of itself beside its form: `config.tabs`,
  * `config.filters`, `config.bulk` and `config.columns` on a `page-crud` page.

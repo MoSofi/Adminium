@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The Resend account this server receives mail through, kept in
  * `adminium_resend_accounts`: at most one row.

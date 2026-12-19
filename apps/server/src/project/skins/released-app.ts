@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A RELEASED APP'S PACKAGE, for the skin commands: the version the
  * marketplace offers (or the one asked for), downloaded from

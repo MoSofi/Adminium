@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * MAKE IT EDITABLE HERE: an installed app's screens, copied into this
  * server's project folder so the Designer can change them.

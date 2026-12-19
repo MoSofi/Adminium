@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The Remix card: what a site template will do, said before anything of it is
  * written, and the person's answer.

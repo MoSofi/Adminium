@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A PERSON'S OWN BOXES FOR TEXTS, over the public API of a shop installed by
  * the real installer, on SQLite, Postgres and MySQL:

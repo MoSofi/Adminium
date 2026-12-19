@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Stands in for the provider's first signed reply: a server counts replies as
  * arriving, and its texts say "Reply STOP", only after one reached its reply

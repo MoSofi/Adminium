@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The three projection families of a CRUD read — `lookup=`, `agg=` and
  * `compute=` — resolved together, in alias-namespace order.

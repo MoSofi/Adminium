@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Start with an app": the copy as a job of three steps.
  *
@@ -36,7 +36,7 @@ function sourceArchive(commit: string | null = null): Buffer {
     kind: 'app',
     ...app,
     publisher: { id: 'adminium', name: 'Adminium', url: 'https://adminium.dev' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     requiredSchema: { prefixed: true, tables: [parts['manifest/tables/items.json'], parts['manifest/tables/requests.json']] },
     pages: [parts['manifest/pages/desk-items.json'], parts['manifest/pages/desk-requests.json']],
     roles: parts['manifest/roles.json'],
@@ -150,7 +150,7 @@ describe('the copy', () => {
     const at = (file: string): string => join(root, 'apps/my-desk', file);
     // The manifest, as parts, under the new key and the local publisher.
     const app = JSON.parse(readFileSync(at('manifest/app.json'), 'utf8')) as { key: string; name: string; publisher: { id: string }; license: string };
-    expect(app).toMatchObject({ key: 'my-desk', name: 'My desk', publisher: { id: 'local' }, license: 'AGPL-3.0-only' });
+    expect(app).toMatchObject({ key: 'my-desk', name: 'My desk', publisher: { id: 'local' }, license: 'MIT' });
     expect(existsSync(at('manifest/pages/my-desk-items.json'))).toBe(true);
     expect(readFileSync(at('manifest/roles.json'), 'utf8')).toContain('page:@my-desk-items:view');
     expect(existsSync(at('manifest.json'))).toBe(false);

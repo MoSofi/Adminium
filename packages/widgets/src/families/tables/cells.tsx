@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 import { mentionText } from '../forms/mentions.js';
 import { pointCount } from '../geo/map-shapes.js';
 import { areaValueOf, coordinateText, placeValueOf } from '../geo/place-value.js';

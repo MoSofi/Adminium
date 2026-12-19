@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The record page's e-mail consent over the dashboard's own session
  * (`app/api.ts`): the panel, "Record consent", "Replied" and "They said no".

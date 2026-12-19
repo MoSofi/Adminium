@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The first-run wizard's pure rules. Four of them are worth a test each
  * because they decide something the user cannot undo, or cannot see:

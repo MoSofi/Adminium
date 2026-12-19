@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A BLANK SKIN: the start `adminium skin new` and the Designer's skin mode
  * both write, so a skin begun in either is the same folder.

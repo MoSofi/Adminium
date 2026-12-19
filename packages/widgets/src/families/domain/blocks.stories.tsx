@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * TRACK BUILDER stories (annex) — `document-canvas` + the 22 `block-*`
  * document-vocabulary widgets: the canvas's four WidgetFrame states through

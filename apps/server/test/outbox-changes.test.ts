@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * EMAILS OF A CHANGE, on every engine, through an app installed by the real
  * installer and the server's own producers and sender:

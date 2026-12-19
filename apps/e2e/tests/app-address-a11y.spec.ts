@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * An app's own addresses under axe — the fifteen states of the App Address
  * Pages design, in light and dark, in English and in Arabic (right to left).

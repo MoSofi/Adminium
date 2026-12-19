@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A package's `translations/` folder, read and checked: the index, the key
  * grammar, both plural forms for a language with four categories, partial

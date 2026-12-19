@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A SMALL STOCK ROOM, MADE THROUGH REAL SAVES: a place or two, a supplier,
  * a few items, and whatever stock a test asks to open with. Every row goes

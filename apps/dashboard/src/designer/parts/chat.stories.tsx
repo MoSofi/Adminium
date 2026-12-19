@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Adminium Designer's chat pieces, in the states the build page draws. Dark,
  * right-to-left and density come from the Storybook globals and the VRT

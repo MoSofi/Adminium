@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Ambient declarations for the two imports of `families/geo/MapBubble.tsx`
  * that TypeScript has no loader for. Same pattern as

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A site app's own card on its Studio page (the site pane of the templates
  * comp, frames F·2 and F·3): whether visitors can see the site, what anyone

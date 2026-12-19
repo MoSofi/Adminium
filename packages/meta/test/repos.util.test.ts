@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * readJson must accept BOTH driver shapes (repos own JSON round-tripping):
  *  - serialized text — SQLite `text` columns always, or pg/mysql2 configured

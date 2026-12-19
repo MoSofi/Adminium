@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Workspace files: saving a workspace as one file of its apps, and
  * installing one, as the server's routes speak them.

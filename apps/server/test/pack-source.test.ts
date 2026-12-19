@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What an app's source carries in its package, and what it never does: each
  * rule that keeps something that runs out of `source/`.

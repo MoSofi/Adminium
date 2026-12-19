@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Where an instance's own state lands when nobody named a directory
  * (`ADMINIUM_DATA_DIR`, `--data-dir`).

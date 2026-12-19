@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Round trips of the saved parts: a database a person built by hand (tables
  * made with plain SQL, parts made the way their screens make them), saved as

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A DESK MESSAGE, MAILED. The message row is its own outbox: the verb that
  * writes it marks it `queued` in its transaction, and once that has committed

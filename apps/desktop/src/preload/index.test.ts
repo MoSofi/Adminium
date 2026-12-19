@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The bridge as the renderer sees it: what is exposed, and what a rejection
  * looks like.

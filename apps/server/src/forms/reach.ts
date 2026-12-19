@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Can visitors reach your public pages?" — the ONE answer the forms door
  * and the Privacy page's reach card both read.

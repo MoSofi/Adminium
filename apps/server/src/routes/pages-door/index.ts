@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE PAGES DOOR — a landing page a stranger sees at `/x/pages/<slug>`,
  * served like the forms door: always registered, on every host a customer

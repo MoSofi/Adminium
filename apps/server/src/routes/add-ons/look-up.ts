@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `POST /add-ons/:key/look-up` — one typed value across an add-on's code
  * tables (add-ons/look-up.ts).

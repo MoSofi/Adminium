@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A metric card that leads somewhere: with an `href`, the whole card is one
  * button — named by its title and value, reachable by keyboard — that asks

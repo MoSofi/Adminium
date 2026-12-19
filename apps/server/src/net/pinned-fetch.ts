@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A `fetch` that connects to one address, whatever the name in the URL says
  * when it is asked again.

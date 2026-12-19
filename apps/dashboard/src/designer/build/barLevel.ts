@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * How much the work bar folds away as it narrows, and when the chat and the
  * work area stop fitting side by side.

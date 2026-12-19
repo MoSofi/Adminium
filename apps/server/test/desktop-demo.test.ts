@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The demo database (card 4, task) — and, above everything else here, its
  * ACCEPTANCE CRITERION:

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The apps a project carries, as `adminium build` leaves them for a server:
  * a composed manifest and built sides per app, listed in the build manifest

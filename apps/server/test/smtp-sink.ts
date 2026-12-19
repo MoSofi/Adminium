@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A mail server for tests, on a loopback port: it speaks just enough SMTP for
  * nodemailer (EHLO, AUTH PLAIN, MAIL, RCPT, DATA, RSET, QUIT), keeps every

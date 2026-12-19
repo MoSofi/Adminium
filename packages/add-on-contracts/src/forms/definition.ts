@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A FORM'S DEFINITION: what the forms add-on's builder writes and the engine
  * draws, checks and stores answers against.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The app catalog's version of D8's proof (b G8-D3/D4): with its switch off,
  * NO app catalog code path makes an outbound call, and with it on, only

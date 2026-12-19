@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHY A RECORD'S ACTION WAS REFUSED, in the reader's words.
  *

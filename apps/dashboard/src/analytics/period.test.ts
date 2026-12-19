@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The place's period and "Compare with": what the address may carry, and the days the menu prints beside each choice.
  */

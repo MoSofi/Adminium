@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /*
  * The test price add-on's deciding code: one classic script, as an add-on
  * ships it. It answers by how much each line of an order is reduced.

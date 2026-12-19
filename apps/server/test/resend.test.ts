@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Mail a Resend account receives, against a fake of Resend's API.
  *
@@ -519,7 +519,7 @@ function app(): Record<string, unknown> {
     name: 'Desk',
     version: '0.1.0',
     publisher: { id: 'adminium', name: 'Adminium', url: 'https://adminium.dev' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'mft.desk.desc', fallback: 'A desk.' },
     categories: ['operations'],
     compatibility: { minAdminiumVersion: '0.3.38', engines: ['postgres', 'mysql', 'sqlite'] },

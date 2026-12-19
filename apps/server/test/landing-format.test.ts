@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A landing page in either format (`landing/format.ts`) and the seal of a
  * format 2 install (`landing/seal.ts`): an install writes the site format only

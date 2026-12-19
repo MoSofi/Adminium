@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE GATE THROUGH THE ROUTES, on SQLite, Postgres and MySQL: what proves a
  * notice reached somebody (read live from its outbox row), what the close does

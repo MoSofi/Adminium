@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /** "Keep me signed in" (LA13): the limits a school's settings lower, and the rough name of a device. */
 import { describe, expect, it } from 'vitest';
 

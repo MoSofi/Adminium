@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /** The leave door's shell, on SQLite, Postgres and MySQL: a person reads their own figures, and nobody reaches anyone else's. */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 

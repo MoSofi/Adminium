@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * An app's add-ons after the install: its settings page's Add-ons card, what
  * an uninstall keeps, and the address of a page whose feature waits on an

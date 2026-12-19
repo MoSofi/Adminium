@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The door the add-on host API publishes for the landing page canvas: the
  * Pages add-on mounts it inside its own page. The

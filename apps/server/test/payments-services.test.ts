@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What Studio keeps about a payment service: hints, never keys; a Check's
  * findings; the account the key belongs to (and the alarm when it changes);

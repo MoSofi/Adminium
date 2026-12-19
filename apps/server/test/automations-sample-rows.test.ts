@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A RULE'S WRITE FROM A SAMPLE ROW, against the whole server on SQLite,
  * Postgres and MySQL, with the sample added and removed through its routes:
@@ -35,7 +35,7 @@ function firm(): Record<string, unknown> {
     name: 'Firm',
     version: '0.1.0',
     publisher: { id: 'adminium', name: 'Adminium', url: 'https://adminium.dev' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'mft.firm.desc', fallback: 'A firm.' },
     categories: ['operations'],
     compatibility: { minAdminiumVersion: '0.3.29', engines: ['postgres', 'mysql', 'sqlite'] },

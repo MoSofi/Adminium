@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The one call a landing page makes for itself (`/x/pages/api/<slug>`): what
  * the page draws, as the pages door answers it

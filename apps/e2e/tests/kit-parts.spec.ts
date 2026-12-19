@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A kit part on an app's own screen.
  *
@@ -82,7 +82,7 @@ const MANIFEST = {
   name: 'E2E Kit',
   version: VERSION,
   publisher: { id: 'adminium', name: 'Adminium' },
-  license: 'AGPL-3.0-only',
+  license: 'MIT',
   description: { key: 'mft.e2e-kit.desc', fallback: 'A staff screen that mounts a kit part.' },
   categories: ['operations'],
   // A floor this server meets, as the other fixtures': the kit is the server's, not the manifest's.

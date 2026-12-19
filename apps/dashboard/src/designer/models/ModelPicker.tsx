@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The model picker: a popover from the model button, 340 wide, opening
  * upward (it flips when there is no room). "Find a model" is a combobox over

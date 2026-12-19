@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Shared HTTP helper tests: secret scrubbing, non-2xx → status-mapped
  * ProviderError, network + timeout mapping, and bad_response on an unparseable

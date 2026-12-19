@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What a person is granted for a year, as the lots a policy would post. Each
  * lot is rounded ONCE: rounding per month is how 2.08 × 12 becomes 24.96.

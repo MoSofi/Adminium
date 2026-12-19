@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The table-inclusion RULES behind `table-inclusion-checklist` (annex) —
  * PURE module (React-free, JSX-free, copy-free).

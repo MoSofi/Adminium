@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A manager's view of their direct reports, and HR's of anyone. A cover has
  * none: they decide for these people, and read one request at a time.

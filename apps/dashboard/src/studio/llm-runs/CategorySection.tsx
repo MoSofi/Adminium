@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * One collapsible category section of the review screen (body): a header with
  * the group icon, localized name, a total-count badge and an accepted count,

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A summary is mail the system writes to a person: it may tell her no row,
  * no name, no count and no sum her own signed-in reads would not. Proved

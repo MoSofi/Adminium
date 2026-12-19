@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The shapes of `/api/v1/geo/*`: the place list and the way between stops.
  */

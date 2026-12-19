@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Own code the server's operator keeps off: every control that leads there
  * stays in view and in the tab order, `aria-disabled`, says why, and does

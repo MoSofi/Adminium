@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `GET /api/v1/search` over the fake-adapter harness registered as a SQLITE
  * engine — so the record search exercises the real `LOWER(...) LIKE

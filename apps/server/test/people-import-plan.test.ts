@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * PASS 1 OF A PEOPLE FILE, ON ITS OWN: the mapping a file may have, and what
  * each line is before anything is written. No database: the people already

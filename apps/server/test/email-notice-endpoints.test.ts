@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The notice endpoints' encrypted store, on every engine: an endpoint opened
  * per service with its token (and, for Postmark and Brevo, the credentials

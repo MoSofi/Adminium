@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Memberships from an app's own screens, as a studio's pages use them: the
  * plans and the ways open, joining with its proof, what a person holds, each

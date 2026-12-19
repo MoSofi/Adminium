@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A GUEST'S DESIGN, CHECKED BY THE ADD-ON THAT KEEPS IT, INSIDE THE ORDER.
  *

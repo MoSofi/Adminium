@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE ENROL DOOR (`publicAccess.enrol`, plan 92 LA36): a signed-in person
  * enrols free, or by a credit of their own membership; Adminium writes the

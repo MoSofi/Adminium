@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Croner-based schedule registry (jobs plugin, BRIEF: croner + no Redis).
  * Each named schedule fires an enqueue function; a no-overlap guard skips

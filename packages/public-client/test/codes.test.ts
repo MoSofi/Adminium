@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A code a guest typed, sent with a read: in a header, never in the URL a
  * log or a proxy keeps — for a list, one row, and a parent limit's rows.

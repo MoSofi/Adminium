@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A day someone may ask a booking calendar about: a real date, in years a
  * calendar can mean. The guard counts days from today, so a date in year 9999

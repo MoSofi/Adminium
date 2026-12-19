@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A LINK THAT OPENS A LIST FILTERED — `/p/<page>?f.<column>=<op>:<value>`.
  *

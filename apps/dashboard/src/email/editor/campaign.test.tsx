@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Campaigns in the editor: *Send campaign* saves first and POSTs the
  * audience with the picked roles, then reads *Campaign sent!*; *Schedule*

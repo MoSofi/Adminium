@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /** The person takes back a request nobody has approved yet. Its days return at once. */
 import { assertSeen, daysOfRequest, movedRefusal, notAllowed, releaseDays, replayTypes, type VerbHandler } from './shared.js';
 

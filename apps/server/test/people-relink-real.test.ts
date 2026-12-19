@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * SOMEBODY WITH LEAVE ON RECORD GETS AN ACCOUNT LATER, on SQLite, Postgres and
  * MySQL source databases, through the real door and the real sign-in. Redeeming

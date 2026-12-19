@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "What we keep": last night's sweep, this server's own logs, then one card
  * per app with its record classes (comp lines 130–227). The change drawer is

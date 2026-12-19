@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A ticket sent to a friend, end to end over the public API of the box
  * office fixture, installed by the real installer, on every engine:

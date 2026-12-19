@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE PAGE OF EVERY `/x/` DOOR — the bundle's `index.html`, with words for a
  * browser that runs no script.

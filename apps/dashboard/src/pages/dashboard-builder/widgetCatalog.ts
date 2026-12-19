@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Palette catalog helpers: group the registry's grid-placeable widgets by
  * family for the family-grouped, searchable palette. Metadata-only — the

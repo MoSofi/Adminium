@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The card-reader seam (`card-terminal@1`): the service a key names, built
  * for one operation in one mode, every answer parsed against the contract's

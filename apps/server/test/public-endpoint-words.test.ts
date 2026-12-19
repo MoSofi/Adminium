@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * An availability endpoint answered by an add-on's stock words keeps `words`
  * through every layer it is stored in — the printed definition, the compiled

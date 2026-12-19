@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A side's copy of its HTML site is changed whole. A crash at each step of the swap leaves the
  * old copy or the new one, never half of either, and the next swap or build can tell which.

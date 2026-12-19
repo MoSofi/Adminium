@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A DESK'S FIGURES, worked out once, the same way for the Overview's cards
  * and for Reports: from the rounds its clocks have run (`ticket_clocks`), the

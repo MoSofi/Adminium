@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The measuring script: one send when the page is left, with the window's width, the time looked at and the deepest
  * scroll; the marked buttons and links clicked, by name, the first with the measures and each other in its own send;

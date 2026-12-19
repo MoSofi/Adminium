@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `chart-boxplot` primitive (research/widget-registry.md): whisker/box/median
  * per category with a y-axis tick scale. Categorical x mirrors in RTL (band

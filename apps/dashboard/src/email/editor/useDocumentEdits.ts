@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The inspector's writes, over the editor's draft (39-email-templates-and-
  * campaigns.md Appendix A §E3; the comp's `setBlkField` / `setBlkRow` /

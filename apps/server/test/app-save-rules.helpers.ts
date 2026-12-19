@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What the saves of roles, rules and mails share in their tests: a source
  * database with two tables a person made (customers, orders) and a page on

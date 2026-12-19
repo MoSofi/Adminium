@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A REQUEST'S NEW STAMP IS ALWAYS PAST THE ONE READ. A move is held to the
  * `updated_at` its asker saw, and MySQL keeps whole seconds: two moves in one

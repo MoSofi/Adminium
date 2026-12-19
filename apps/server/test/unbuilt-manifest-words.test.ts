@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A manifest that uses a word this server reads and does not run yet is
  * refused whole, through the doors that install one. Nothing is made of it —

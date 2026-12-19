@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The shape of a withhold's `when`, on its own so the scope compiler and the
  * rule's runtime (`withhold.ts`) can both name it without importing each other.

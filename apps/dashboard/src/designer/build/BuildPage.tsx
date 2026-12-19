@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The build page, `/design/$sessionId`: the chat on one side, the app on the
  * other. The chat is drawn from the session's events (read, then followed

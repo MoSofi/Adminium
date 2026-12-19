@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Zod schemas for the notification-centre resource (M7 reports/notifications
  * track): `/me/notifications` (keyset list + read transitions) and

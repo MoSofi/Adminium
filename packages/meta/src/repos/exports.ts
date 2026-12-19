@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * exportsRepo — adminium_exports: one row per data export request. The row
  * is the export's public state machine (`processing → ready | failed |

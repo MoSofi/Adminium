@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `chart-treemap` primitive (research/widget-registry.md): squarified
  * slice-and-dice tiles, area/alpha by value, in-tile labels above a threshold.

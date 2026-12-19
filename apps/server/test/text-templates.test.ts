@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The text-template store on every engine: an app's texts written beside its
  * emails, an operator's edit kept across an update, and an email row that a

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A CLASSROOM BEHIND ONE ADDRESS (LA17), AND THE PLAYERS A CUSTOMER PAGE MAY
  * FRAME (LA3), SET BY THE OWNER — on every engine this run can reach.

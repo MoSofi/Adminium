@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Live introspection tests, gated on a local Postgres probe (the standing
  * rule: CI without PG stays green). These suites drive the FULL introspection

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The carrier resolver and the locks, on their own: the order of the checks,
  * that a locked carrier's key is never read, which install is used on which

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Email documents — templates and campaigns (`adminium_email_templates`),
  * mounted under `/api/v1`. The reply bodies are mirrored type-for-type by

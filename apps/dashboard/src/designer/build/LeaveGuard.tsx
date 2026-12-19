@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Asked before the build page is left with text typed in the Code tab and not
  * saved: by a link inside the app (the dialog here), and by closing or

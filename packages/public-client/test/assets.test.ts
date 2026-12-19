@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A product asset's addresses, for a 3D viewer's fetch or a font load: built
  * from the config the key serves and the column's value (one file, or a list

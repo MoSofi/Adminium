@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * An invitation to a customer surface's group: the e-mail the owner's invite
  * sends, and what its link opens.

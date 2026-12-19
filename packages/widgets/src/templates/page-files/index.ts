@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `page-files` template — the component the dashboard PageRenderer mounts for
  * `template: 'page-files'` envelopes, plus the pure config-projection helpers

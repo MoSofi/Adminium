@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The Languages tab: the server's languages, each in its own name, with its tag,
  * its direction, its plural forms and how many packages take it. English is

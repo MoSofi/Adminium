@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `lead-source@1` — a place that knows about companies (a business register,
  * a company search service) or about the people who work at one.

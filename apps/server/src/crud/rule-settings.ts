@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE SETTINGS A RULE READS when it runs — a document's currency from the
  * connection, a tax rate from the app's settings row, an invoice prefix from

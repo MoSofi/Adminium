@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The Code tab, with the real editor and the real files model, over a server
  * this test plays: the list, one file, and the save with each of its answers.

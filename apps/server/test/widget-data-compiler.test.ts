@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Offline unit tests for the widget-data query-descriptor compiler:
  * SQL-text assertions over dynamic Kysely with a dummy driver proving

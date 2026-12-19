@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Which of four chips does this Adminium show right now? (the
  * chip component itself is `@adminium/ui`'s `RuntimeChip`.)

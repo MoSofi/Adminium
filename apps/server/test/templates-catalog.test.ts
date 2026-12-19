@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The templates list on this server: the site's `adminium-templates/1` list
  * read item by item (anything not a published `template-` release, or credited

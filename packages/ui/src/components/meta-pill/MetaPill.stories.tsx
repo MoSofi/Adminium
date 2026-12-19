@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Quick-create's inline field (147–180, 609–610): the two drawn states, set and
  * unset, which are the whole affordance.

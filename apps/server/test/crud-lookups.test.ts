@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Cross-table lookup columns on the CRUD read endpoints (`lookup=` params,
  * src/crud/lookups.ts) over the fake SQLite-backed adapter: single-hop and

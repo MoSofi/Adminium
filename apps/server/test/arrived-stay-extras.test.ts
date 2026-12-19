@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The rows of a stay whose nights are the stay's own (a parking spot kept for
  * it, `from`/`to` read through the stay) are judged as the stay is, on every

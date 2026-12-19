@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A state reached only by a move marked `undo` is made only by a person who
  * names the state they saw. A door that names none — an email's change once

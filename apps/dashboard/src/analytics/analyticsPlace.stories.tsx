@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The Analytics place's frame: the tab band with the one period control and "Compare with", the period menu and
  * the custom period open (a `play` presses them), and the Visitors tab where nobody can come (no public address,

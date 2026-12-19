@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * AN IN-SITE PAGE'S OWN HEAD (from Adminium 0.3.91).
  *

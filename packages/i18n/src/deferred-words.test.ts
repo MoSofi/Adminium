@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The words en-US delivers later. Two namespaces ship in two parts: `ui`
  * without its widget and template groups, `common` without four screens'

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Wave 0200 — a quiz's key, and each attempt's copy (plan 92, LA4).
  *

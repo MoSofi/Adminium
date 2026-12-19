@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The invoices/invoice_items fixture the derived-column suites read.
  * Deliberately shaped like the schema the feature was specified against: a

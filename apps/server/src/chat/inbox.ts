@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A CHAT'S INBOX, READ ON THE SERVER: which conversations a filter shows, in
  * what order, a page at a time, and how many each filter holds, within the

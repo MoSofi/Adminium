@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A shopper's lists (`filterable`, `searchable`, `orderable`, `via`,
  * `count`) and an entry's own pages from any file: which entries may say

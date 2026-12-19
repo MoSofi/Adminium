@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /** A template plan as the server sends it, for the card's tests and stories: the bakery of the comp. */
 import type { DesignerCard } from '../api.js';
 

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The legal grant (`legal:@:edit`) is said at install as well as at update,
  * in the same words: the install review's card and the update dialog's line

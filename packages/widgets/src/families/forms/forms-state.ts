@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `form-state` payload readers + the write target (annex) — PURE module. Split
  * from `forms-lib.ts` because these two concerns are what every INPUT widget

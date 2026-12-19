@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The report editor: the header, the palette, the canvas and the
  * inspector over ONE draft that only `save()` sends (D4/O6, inheriting

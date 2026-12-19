@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A skin folder as the skin commands read and pack it: every file a skin may
  * carry and nothing else; a shop's own package given a manifest the server's

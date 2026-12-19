@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The deferred `automations` namespace's contract (the `email` gate's twin,
  * `emailNamespace.test.ts`):

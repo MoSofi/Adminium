@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 import { Search, X } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
 import type * as React from 'react';

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `public-api/derive.ts` and `endpoint-service.ts` — derived scope documents
  * and the endpoint save that regenerates them.

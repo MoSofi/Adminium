@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The Visitors tab's charts, drawn as its comp draws them: a little line in a
  * tile, and a line chart of days with a dashed line for an estimate. Colours

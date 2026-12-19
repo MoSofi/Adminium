@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The tools that read this instance's OWN documents and settings, and the
  * replay that makes a second question answerable.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A SAVE THAT POSTS — an owner's rule on a table of their own hands each new
  * row to the test ledger, through the write service every door uses and the

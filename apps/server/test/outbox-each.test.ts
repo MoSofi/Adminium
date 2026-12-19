@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * ONE MESSAGE TO EACH OF MANY, on SQLite, Postgres and MySQL. A change
  * to a class's timetable queues one message for each member still in the

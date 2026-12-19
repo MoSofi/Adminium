@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Own code the server's operator keeps off (trial mode, the hosted profile;
  * `apps/server/src/trial/own-code.ts`): uploads of add-ons and apps, uploads and

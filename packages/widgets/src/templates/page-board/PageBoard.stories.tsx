@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `page-board` template stories: the stored-config kanban over a canned
  * record-list (Project Board), the swimlane variant (Kanban Swimlanes),

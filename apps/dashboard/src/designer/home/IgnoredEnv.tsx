@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * One line on the Designer's Home, inside the desktop app: the names in the
  * project's `.env` the app did not obey, because it decides them itself (where

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `chart-waterfall` primitive (research/widget-registry.md): a floating-bar
  * bridge (Start / New / Expansion / Churn / Net) with +/− colored steps and

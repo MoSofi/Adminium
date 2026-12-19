@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHAT ONE INSTALL'S CUSTOMER BUILD IS TOLD IT MAY SEND OF THE LEGAL TEXTS.
  *

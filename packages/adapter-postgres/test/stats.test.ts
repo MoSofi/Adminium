@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Offline unit tests for the Postgres statistics collector. No `pg` driver: a
  * mock executor routes catalog/scan/sampling SQL by shape so the estimate

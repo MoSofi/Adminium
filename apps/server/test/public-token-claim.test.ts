@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A row shared by link — a studio's handover page — over the wire, through
  * an app installed by the real installer, on every engine this run can reach.

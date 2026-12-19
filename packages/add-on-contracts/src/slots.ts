@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Slot registry v1 — CLOSED (eleven slots, plus two bought since and named at
  * the end of the list, in the order they were bought).

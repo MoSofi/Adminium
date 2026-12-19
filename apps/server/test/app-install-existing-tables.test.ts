@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "USE THE EXISTING TABLES" CHANGES NONE OF THEM, on every engine this run can
  * reach.
@@ -26,7 +26,7 @@ function studio(version = '1.0.0', extraColumn = false): Doc {
     name: 'Studio',
     version,
     publisher: { id: 'local', name: 'Made here' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'd', fallback: 'A studio.' },
     categories: ['operations'],
     compatibility: { minAdminiumVersion: '0.3.49' },

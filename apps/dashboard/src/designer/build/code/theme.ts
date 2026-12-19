@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * How the editor looks: the fixed-width face at 12.5 px on 20 px lines, the
  * line numbers in a gutter at least 50 wide, the caret's line tinted, and the

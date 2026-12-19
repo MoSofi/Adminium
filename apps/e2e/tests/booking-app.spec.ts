@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A booking app, installed and used over the wire on the built server — the
  * release check for what a clinic-shaped app asks of the engine: a booking
@@ -62,7 +62,7 @@ const MANIFEST = {
   name: 'E2E Clinic',
   version: VERSION,
   publisher: { id: 'adminium', name: 'Adminium' },
-  license: 'AGPL-3.0-only',
+  license: 'MIT',
   description: { key: 'd', fallback: 'A booking app.' },
   categories: ['operations'],
   compatibility: { minAdminiumVersion: '0.1.0' },

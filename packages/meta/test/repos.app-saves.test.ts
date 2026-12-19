@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Saved apps, what an install still needs, workspace files and their
  * installs, and the workspaces repo's edges: missing rows answer null or

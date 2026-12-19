@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `toggle-switch-list` (annex) — a card of rows: label + description (+
  * optional tone-tinted icon tile) + a switch bound to a `boolean-map`;

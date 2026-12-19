@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * App surfaces on an API-ONLY server: one composed with no dashboard build
  * (`staticRoot` omitted), as a from-source run without a dashboard is.

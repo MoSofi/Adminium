@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * An outbox kind's consent purpose, and the kinds whose template prints a
  * survey's link: what a forms add-on's invitations are mailed with. Each

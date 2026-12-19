@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Data-io surfaces: the number-consistency invariant, the Import Wizard's
  * upload step (target gate → dropzone), and the Data Exports page

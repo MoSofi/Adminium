@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `rollup.latest`: a column that holds the newest child row's value (a deal's
  * amount from its last sent quote), in place of a sum or a count. What the

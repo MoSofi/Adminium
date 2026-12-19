@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A model's address is checked, and then called at the address that was
  * checked: a name whose answer changes between the two gains nothing.

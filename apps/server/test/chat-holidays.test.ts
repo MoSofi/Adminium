@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A chat closed on public holidays, and the app it sends chats to: the hours
  * shut on a holiday and open on the next working day; the settings read the

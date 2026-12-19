@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Wave 0163 — a figure crosses a line: what a figure rule last
  * read, beside the rule.

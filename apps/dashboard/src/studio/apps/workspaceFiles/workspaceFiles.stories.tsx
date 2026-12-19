@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Save workspace and installing a workspace file (`Apps Per Database.dc.html`
  * parts 8 and 9): the quick dialog, the saved file, the review with its

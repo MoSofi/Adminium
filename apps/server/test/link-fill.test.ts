@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A link Adminium fills by matching columns (plan 92 LA38) and a person's
  * short name copied onto their rows (LA39), through a real install on every
@@ -30,7 +30,7 @@ const app = (): Record<string, unknown> => ({
   name: 'School',
   version: '1.0.0',
   publisher: { id: 'local', name: 'Made here' },
-  license: 'AGPL-3.0-only',
+  license: 'MIT',
   description: { key: 'd', fallback: 'School.' },
   categories: ['operations'],
   compatibility: { minAdminiumVersion: WORD_FLOORS['rules.linkBy'] },

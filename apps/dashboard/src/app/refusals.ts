@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Where the person's words for a refusal the server says in English are
  * kept once they are in: 403 `OFF_BY_OPERATOR` (a switch the operator of a

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The notice endpoints' secrets: kept encrypted, read back only where they
  * are used.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /** The words a made picture starts from: plain code, short, and no person's name. */
 import { describe, expect, it } from 'vitest';
 

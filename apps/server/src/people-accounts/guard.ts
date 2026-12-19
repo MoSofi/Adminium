@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHO THE PEOPLE DOOR MAY TOUCH, AND WHAT IT MAY GIVE.
  *

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Two words of a sales app's hand-over and its managers:
  *
@@ -69,7 +69,7 @@ function manifest(over: { tables?: Doc[]; roles?: unknown[]; floor?: string } = 
     name: 'Sales',
     version: '1.0.0',
     publisher: { id: 'adminium', name: 'Adminium' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'd', fallback: 'Sales.' },
     categories: ['operations'],
     compatibility: { minAdminiumVersion: over.floor ?? '0.3.35' },

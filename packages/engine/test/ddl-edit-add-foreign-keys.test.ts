@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `addForeignKeys` — a link for a column that is already there, to another
  * table's key: between a column and a table the database has, never from a

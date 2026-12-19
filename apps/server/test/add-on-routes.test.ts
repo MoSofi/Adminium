@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `/api/v1/add-ons` — and 26 acceptance #8, which has never had a test.
  *
@@ -108,7 +108,7 @@ function manifestFor(
     name: key,
     version: '1.0.0',
     publisher: { id: 'adminium', name: 'Adminium', url: 'https://adminium.dev' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: `addon.${key}.line`, fallback: 'x' },
     categories: ['data'],
     compatibility: { minAdminiumVersion: '0.1.0', requires: [] },
@@ -2288,7 +2288,7 @@ describe('acquisition routes', () => {
             name: 'Sample Desk',
             version: '1.0.0',
             publisher: { id: 'adminium', name: 'Adminium', url: 'https://adminium.dev' },
-            license: 'AGPL-3.0-only',
+            license: 'MIT',
             description: { key: 'mft.sample.desc', fallback: 'A sample desk.' },
             categories: ['operations'],
             compatibility: { minAdminiumVersion: '0.1.0' },

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The register's public reads, on every available dialect: the documents of
  * exactly the rows a claim reaches — the latest one per row, newest first,

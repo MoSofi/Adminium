@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * EVERYONE TOLD IS ONE KEPT ROW, WRITTEN WITH THE CHANGE, on SQLite, Postgres
  * and MySQL: its mail is queued in the same transaction, a repeat writes

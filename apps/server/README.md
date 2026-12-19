@@ -7,7 +7,7 @@ relations it finds, and generates a complete, themable React admin dashboard. Th
 package is the whole product in one install: the Fastify API, the meta-store
 migrations, the CLI, and the pre-built dashboard it serves.
 
-Adminium is free and open source under **AGPL-3.0-only**. Source, issues and
+Adminium is free and open source under **MIT**. Source, issues and
 releases: <https://github.com/MoSofi/Adminium>.
 
 > **npm naming.** The `@adminium` scope and the unscoped name `adminium` on npm both
@@ -113,5 +113,5 @@ files `adminium new` writes.
 
 ## Licence
 
-AGPL-3.0-only. The complete corresponding source for this package is at
+MIT. The complete corresponding source for this package is at
 <https://github.com/MoSofi/Adminium>. See the bundled `LICENSE`.

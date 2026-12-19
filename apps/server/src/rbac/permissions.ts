@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * RBAC permission grammar and its mapping onto the
  * `adminium_role_permissions` matrix rows.

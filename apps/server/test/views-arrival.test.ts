@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHERE A STRANGER CAME FROM (`views/arrival.ts` and the counter's facets): a referring site folded to its
  * host or its one name, the page's own host and none read as `(direct)`, a campaign's words normalised and cut; an

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The send flows against the built stack and the SMTP sink: New template from
  * *Welcome email* → rename inline → edit the heading → Save → Test → one

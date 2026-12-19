@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The blank-page backstop. A board/calendar/scheduler page created without a
  * table stores `layout: { items: [] }`, and those three templates render their

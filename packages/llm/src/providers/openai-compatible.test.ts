@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * OpenAI-compatible client — mocked-fetch wire tests: user-supplied baseUrl +
  * /chat/completions, optional Bearer, and the key behaviour — a 404 on the

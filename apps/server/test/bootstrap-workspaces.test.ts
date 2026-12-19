@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The workspaces block of `GET /api/v1/bootstrap`, as the menu reads it:
  *  - a server with no workspace says nothing of them: no block, and no item

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Enrich-with-AI step — pure state + rules. Kept out of the components so the
  * three-intent state machine, the shared-options toggles

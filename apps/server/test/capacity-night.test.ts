@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Stays that take a room of a type on every night from arrival to the night
  * before departure, a room that holds one stay a night, and parking spaces

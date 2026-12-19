@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Building a project's browser code: `pages/*.tsx` and
  * `widgets/*.tsx`.

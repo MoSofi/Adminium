@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A guest's own account, over the public API of an app installed by the real
  * installer, on every engine: signing out everywhere, deleting their details,

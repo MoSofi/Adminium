@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * NOTHING SAYS SICK to somebody the type is hidden from, on SQLite, Postgres
  * and MySQL. A manager on days from before they became the manager (or with no

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `templateTableDraft` — remedy 4: a whole new table shaped for a template.
  *

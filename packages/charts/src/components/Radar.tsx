@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `chart-radar` primitive (research/widget-registry.md): N named axes on a
  * regular polygon with one filled polygon per series (current vs an optional

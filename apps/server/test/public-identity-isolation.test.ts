@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * One person's session, and one order's own link, reach their own rows and
  * nothing else — over every ref of the shop's two keys, on every engine:

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Open in Adminium Designer": the `adminium://template/<key>@<version>` link
  * a template's page on adminium.dev opens.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * TIME THE SERVER MEASURES (`publicAccess[].measured`), on SQLite, Postgres
  * and MySQL. A learner's progress on a lesson completes when they spent long

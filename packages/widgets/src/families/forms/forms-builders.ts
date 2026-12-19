@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The closed vocabularies + pure logic behind the BUILDER widgets —
  * `rule-builder`, `flow-builder`, `question-builder`, `column-mapping-table` and

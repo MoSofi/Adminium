@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * AN APP'S CONSOLE CARDS AND ITS E-MAILS' PEOPLE: a dashboard card of a part
  * (`module`), a card's column headings in other languages (`labels`), a link

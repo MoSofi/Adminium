@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * FILL IN THE COMPANY: a rule's step that fills a company record's EMPTY
  * details from a lead source add-on's free registers.

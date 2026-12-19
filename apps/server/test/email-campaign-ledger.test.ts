@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Campaign runs on the send ledger, on SQLite, PostgreSQL and MySQL: the
  * batches, the real `email.send` queue behind them (with a recorder for a

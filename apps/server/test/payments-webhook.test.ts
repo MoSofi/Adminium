@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A payment service calls back: the exact bytes verified, the event stored
  * once, a settle queued for the attempt it is about, everything else dropped

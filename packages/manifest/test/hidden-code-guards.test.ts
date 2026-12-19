@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A CODE NO STAFF MEMBER READS (`code.hiddenFromStaff`) IS KEPT AS A SHARED
  * LINK'S CODE IS, whether or not an entry claims by it yet: it is the link an

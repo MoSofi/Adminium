@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * AI under trial mode: the person's own key to a provider's fixed public API
  * (Anthropic, OpenAI, Google), or the operator's own connection from the

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What the Visitors tab calls the things it lists: a landing page by its
  * title, a form by the name staff gave it, a site's page by its title in the

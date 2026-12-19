@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A LIST'S OWN BULK ACTION — one an app's manifest declares: one row of a
  * child table for every row ticked ("Reorder", "Reissue").

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * CrudApi implementation — the typed client for
  * `/api/v1/data/:connectionId/:table` (exact shapes from

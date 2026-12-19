@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE COUNTING LEVEL: `privacy.tracking`, Off, Counts only or Per visitor.
  *

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The Report header panel (comp 353-371; I3): Kicker · Report title ·
  * Subtitle, the five accent swatches, the three status options, and the

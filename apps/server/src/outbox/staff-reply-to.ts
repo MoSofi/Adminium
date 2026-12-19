@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A REPLY TO THE REP (`replyTo: {staff}` on a producer): a message about a
  * quote is sent by the business, and a reply to it goes to the person who

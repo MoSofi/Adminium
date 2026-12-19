@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE PAYMENT PANEL OF AN APP'S PAYABLE, on SQLite, Postgres and MySQL.
  *
@@ -50,7 +50,7 @@ function quotes(): Record<string, unknown> {
     name: 'Quoting',
     version: '0.1.0',
     publisher: { id: 'adminium', name: 'Adminium', url: 'https://adminium.dev' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'mft.quoting.desc', fallback: 'Quotes.' },
     categories: ['crm'],
     compatibility: { minAdminiumVersion: '0.3.60', engines: ['postgres', 'mysql', 'sqlite'] },

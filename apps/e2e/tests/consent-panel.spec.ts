@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A person's e-mail consent on their record page, as a marketer who may
  * change customers and is not an Admin (no setting, no unmasked columns),

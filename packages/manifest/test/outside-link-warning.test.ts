@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A link to a table the app does not create is advice, not a refusal: the
  * install takes it when the database has that table (a loyalty app on a shop's
@@ -16,7 +16,7 @@ const loyalty = (references: string) => ({
   name: 'Loyalty',
   version: '0.1.0',
   publisher: { id: 'adminium', name: 'Adminium' },
-  license: 'AGPL-3.0-only',
+  license: 'MIT',
   description: { key: 'd', fallback: 'Points per customer.' },
   categories: ['operations'],
   compatibility: { minAdminiumVersion: '0.1.0' },

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * App acquisition jobs (b, G8-D3/D5): refresh the app catalog, and download one
  * release into the app store.

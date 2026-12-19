@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Wave 0043: `common.roles.*` became the `roles` namespace, so every override
  * an admin wrote against the old address has to be re-filed or it silently

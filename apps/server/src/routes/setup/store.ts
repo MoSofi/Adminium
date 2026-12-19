@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The two setup routes that touch a DATABASE: `POST /api/v1/setup/probe` and
  * `POST /api/v1/setup/adopt`.

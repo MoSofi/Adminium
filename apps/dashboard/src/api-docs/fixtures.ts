@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /** A Northwind-shaped catalogue for the explorer's tests (Appendix B: never the comps' sample data). */
 import type { ApiDocs, CatalogueEndpoint } from './apiDocsApi.js';
 

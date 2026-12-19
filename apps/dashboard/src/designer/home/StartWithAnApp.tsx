@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Start with an app" on Designer Home: the apps of the adminium.dev list as
  * cards, each to copy into the project and make one's own.

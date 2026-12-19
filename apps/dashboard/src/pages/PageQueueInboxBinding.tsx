@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `page-queue-inbox` binding: projects the page envelope onto the
  * `PageQueueInbox` template from `@adminium/widgets` and implements its

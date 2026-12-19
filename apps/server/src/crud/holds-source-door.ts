@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE SOURCE DOOR. A course's gate opens lessons to
  * whoever a row holds them for — an enrolment, a credit, an accepted

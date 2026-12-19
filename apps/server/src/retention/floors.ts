@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE LOG FLOORS: how long the activity log and the read log are
  * really kept. Enforced here, in the sweep, from the log's own state, and not

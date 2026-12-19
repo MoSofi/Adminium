@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A MESSAGE NEVER STOPS THE ROW IT IS ABOUT FROM BEING REMOVED, by any link of an app's outbox (plan 92 LA44).
  *

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Inside the desktop app, while the project this window holds is shared on the
  * network: one line over the dashboard that says so, with the way back to the

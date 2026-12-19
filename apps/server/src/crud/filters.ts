@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The list-DSL filter grammar and its dynamic-Kysely compiler. Identifiers
  * are resolved against the snapshot before they reach Kysely

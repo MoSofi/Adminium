@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A COLUMN AN APP NO LONGER DECLARES, TURNED INTO LINKS BY THE UPDATE THAT
  * RETIRES IT (`requiredSchema.tables[].retired`), through the real installer
@@ -64,7 +64,7 @@ function app(version: Version): Record<string, unknown> {
     name: 'Shop',
     version,
     publisher: { id: 'adminium', name: 'Adminium' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'd', fallback: 'A shop.' },
     categories: ['commerce'],
     compatibility: { minAdminiumVersion: '0.3.43', engines: ['postgres', 'mysql', 'sqlite'] },

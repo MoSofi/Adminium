@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The SMS channel on the inbound core: proving a delivery, and what each stored
  * event does.

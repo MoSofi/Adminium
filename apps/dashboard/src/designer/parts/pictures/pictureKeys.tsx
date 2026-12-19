@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The picture dialog's keys: Pexels and Unsplash, each with a free key of the
  * person's own. Shown only where the host keeps keys (the desktop app, in the

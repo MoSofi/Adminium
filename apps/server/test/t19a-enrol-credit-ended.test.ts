@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * T19a proof (plan 92 T19, engine attacker review): the enrol door's credit
  * way skips the "exists" refusal the free way makes. It writes a

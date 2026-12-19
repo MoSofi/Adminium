@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A landing pages add-on with its pages and funnels tables, as the engine
  * reads them: what the manifest's own checks, and the server's seal, start

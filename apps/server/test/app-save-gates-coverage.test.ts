@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Every sealed value the meta store can hold is one the save's secret scan
  * opens. Read from the schema's source, so a new sealed column, a new sealed

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * MARKETING OR SERVICE: which of an app's mails the do-not-email list stops.
  *

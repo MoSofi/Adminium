@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Check a visitor": what a visitor from one country would be asked at each place, under a setting that may not be
  * saved yet (Tracking's draft).

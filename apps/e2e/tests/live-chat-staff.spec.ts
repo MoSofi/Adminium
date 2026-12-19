@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE LIVE CHAT ADD-ON'S STAFF PAGES against a real server
  * (`liveChatStaffWorld.ts`), with the package installed from the add-ons

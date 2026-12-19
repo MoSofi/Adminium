@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The bridge as these pages see it. They are loaded only by the app, so the
  * bridge is always there; a missing one is a build that was put together wrong,

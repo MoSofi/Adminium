@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What `GET /api/v1/pages/:pageId` says beside the document, and the shape a
  * page document is read into (`PageDocumentResult`). Types only: they are

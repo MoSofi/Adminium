@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The pay link email and the payment receipt: what they say (the shop's name,
  * never the software's; the amount in Latin digits), who they go to, that the

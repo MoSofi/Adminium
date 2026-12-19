@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What the preview is showing, held above both its frame and the bar over
  * it: which side, at which size, the opening it is on (a new opening is a

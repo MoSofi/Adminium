@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Offline unit tests for the CRUD list DSL: the filter compiler over
  * dynamic Kysely with a dummy driver, SQL-text assertions proving

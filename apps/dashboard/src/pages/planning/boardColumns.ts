@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The columns of a board that names them (an app's `config.board`, stored on
  * the board item): what `PageBoardBinding` hands the template as

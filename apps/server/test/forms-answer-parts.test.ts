@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The answer door's own parts, each alone: the confirm token (made, read,
  * changed by a byte, another install's, another secret's, too old), the

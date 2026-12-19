@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE LEAVE FIGURES: what the Overview reads, worked out once from the leave
  * rows for the whole company, and what Get started checks before anyone signs

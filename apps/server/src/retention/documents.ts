@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE DOCUMENTS SWEEP: `retention.documentsDays` deletes an issued document's
  * bytes once it is older than the setting. Empty (the default) keeps them for

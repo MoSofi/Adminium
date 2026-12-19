@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Leaving the editor with unsaved changes: the confirm-modal anatomy
  * reading *Discard unsaved changes?* with *Keep editing* / *Discard*.

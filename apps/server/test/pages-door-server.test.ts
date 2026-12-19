@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE PAGES DOOR ON THE REAL SERVER: a landing pages add-on and a forms
  * add-on installed beside the dashboard, on SQLite, Postgres and MySQL, their

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The counter as the console draws it (comp X24): encoding in plain words,
  * characters, segments, the room left in this segment, and "estimate".

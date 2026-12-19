@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Remedy 2's offer — which related tables can carry the calendar the operator
  * asked for, titled through the FK. Its own module because it COMPOSES each

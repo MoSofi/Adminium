@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Two places the app screens printed the server's own words at a person:
  * the Activity list (a raw audit key) and the install check's public access

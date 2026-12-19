@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The retention deletes with a hold in force, on every available dialect: what
  * a hold names stays, everything else old enough goes, a lifted hold's rows go

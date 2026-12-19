@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `page-dashboard` envelope generation — one per FK-cluster domain, cap 3
  * for v1 (research/widget-registry.md trigger, decision summary).

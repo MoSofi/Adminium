@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Step 1 — Source (comp 161-207): "Which table?", the connection chip, the
  * table search, the table list with locked rows, and the "Start from" card.

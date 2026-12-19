@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The connect page's own words (`xConnect`), added to the `/x/` page's
  * instance by the connect page's chunk itself: a form's page, whose first load

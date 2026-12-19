@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The desk's own quote of a change, its price check and its retry key, over a
  * small hotel priced by the night, on every engine:

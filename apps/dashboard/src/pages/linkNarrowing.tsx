@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A LINK'S NARROWING, FOR EVERY TEMPLATE THAT LISTS ROWS.
  *

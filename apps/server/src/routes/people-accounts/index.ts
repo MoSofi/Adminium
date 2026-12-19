@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * AN APP'S PEOPLE DOOR: how its HR invites and stops ordinary staff without
  * holding `users.manage`.

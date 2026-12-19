@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Workflow logs (`/api/v1/automation-runs`, 42-automations-and-workflow-
  * logs.md). Read-only, behind the same key the rules pages use — a

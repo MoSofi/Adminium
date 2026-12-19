@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The one bar over the work area: its tabs, and after them what the open tab
  * needs. For the preview that is the side, the size, whose eyes it is, reload,

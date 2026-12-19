@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The holds gate grown for a school: the grammar a
  * school's lessons are gated by validates whole and names its floor; each

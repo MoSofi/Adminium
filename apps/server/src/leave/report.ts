@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE ACCOUNTANT'S LEAVE REPORT: one line per person and day away, with the
  * place, the type of leave, the part of the day and how much it counts.

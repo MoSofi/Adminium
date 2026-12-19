@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `adminium new --from <template>`: the new project starts as a remix of a site
  * template (`templates/remix.ts`), on a machine whose sites are on (the default).

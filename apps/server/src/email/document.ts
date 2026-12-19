@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The email document envelope — what one `adminium_email_templates` row
  * MEANS, as opposed to what it stores.

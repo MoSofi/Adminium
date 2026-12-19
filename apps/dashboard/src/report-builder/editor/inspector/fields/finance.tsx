@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The seven money-shaped field groups (comp 399-411, 419-421): late fees,
  * multi-currency, recurring, discount codes, tax lines, payment history,

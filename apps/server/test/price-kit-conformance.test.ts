@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The test price add-on's own deciding file, held to what every
  * `price-adjust` provider owes — and asked the way a save asks it: compiled

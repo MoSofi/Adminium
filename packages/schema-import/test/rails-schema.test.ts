@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Rails schema.rb parser — statements and options the Northwind schema does
  * not use: t.column / t.virtual / t.belongs_to, polymorphic references,

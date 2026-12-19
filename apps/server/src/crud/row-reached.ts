@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * One row, as the person asking reaches it: read by its key with their row
  * limits, and `undefined` for a row they do not reach, exactly as for a row

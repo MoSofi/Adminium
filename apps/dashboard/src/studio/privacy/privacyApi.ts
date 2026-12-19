@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The privacy page's API client: the privacy notice, one person's data by
  * their address (find, download, what an erasure does, erase), how long

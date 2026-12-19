@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The shell's own English for the menu and its dialogs (the boot menu, and the
  * fallback behind every word a page leaves out) is the same English the app's

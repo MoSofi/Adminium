@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE LISTING RULE, FOR EVERY WRITER, on SQLite, Postgres and MySQL.
  *
@@ -45,7 +45,7 @@ function lists(): Record<string, unknown> {
     name: 'Lists',
     version: '0.1.0',
     publisher: { id: 'adminium', name: 'Adminium', url: 'https://adminium.dev' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'mft.lists.desc', fallback: 'Lists.' },
     categories: ['operations'],
     compatibility: { minAdminiumVersion: '0.3.28', engines: ['postgres', 'mysql', 'sqlite'] },

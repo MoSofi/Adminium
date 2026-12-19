@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The operator endpoint: what the server's operator (whoever runs this
  * instance for its owner) asks of it and tells it, on a listener of its own.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A row named inside a json value (`{"@ref": "<label>"}` in a funnel's steps,
  * a page's link): the bundle's check holds it to a column's `@ref` rules (an
@@ -18,7 +18,7 @@ const MANIFEST = {
   name: 'Studio',
   version: '1.0.0',
   publisher: { id: 'adminium', name: 'Adminium' },
-  license: 'AGPL-3.0-only',
+  license: 'MIT',
   description: { key: 'd', fallback: 'A studio.' },
   categories: ['crm'],
   compatibility: { minAdminiumVersion: '0.1.0' },

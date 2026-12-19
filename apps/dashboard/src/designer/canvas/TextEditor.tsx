@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE OVERLAY TEXT EDITOR: an element's words, edited in a box drawn over it.
  *

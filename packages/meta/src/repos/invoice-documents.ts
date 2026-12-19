@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * invoiceDocumentsRepo — adminium_invoice_documents (wave 0027). One table,
  * two kinds: a `template` is a reusable design, an `invoice` is a document

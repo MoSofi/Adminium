@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A create with its child rows, through the write service: an order, its
  * lines and each line's options written as one — every row or none — with

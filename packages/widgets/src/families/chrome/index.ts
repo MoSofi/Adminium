@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `chrome` family public surface (annex) — the navigation/chrome components
  * (sidebar-nav, command-palette, global-search, breadcrumb, tab-bar, nav-card,

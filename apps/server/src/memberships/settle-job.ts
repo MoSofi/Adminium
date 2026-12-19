@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The job that settles one membership from its service, and how it is queued.
  * Kept apart from the event intake: the settle and the money it records name

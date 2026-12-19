@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A row's picture, once a door has decided a visitor may see it: the checks
  * on the file itself and the serving, shared by the public API's pictures

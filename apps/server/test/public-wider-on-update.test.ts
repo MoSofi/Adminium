@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * AN UPDATE THAT WIDENS A PUBLIC ENDPOINT A KEY ALREADY USES ASKS FIRST.
  *

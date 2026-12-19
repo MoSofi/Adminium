@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A mail's must-carry blocks (`emailTemplates[].mustCarry`): an operator's
  * edited copy that drops one, or keeps its id and stops reading what it

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Whether an install sells to consumers in the EU (`legal.eu`), as the legal
  * kit works it out and as Adminium reads it, on every engine.

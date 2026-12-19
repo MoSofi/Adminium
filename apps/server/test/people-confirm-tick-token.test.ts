@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The pieces of a tick that waits for its click that need no database: when
  * a tick waits (`confirm: true` always; `by-country` in the EU and the EEA, by

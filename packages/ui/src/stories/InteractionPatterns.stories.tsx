@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Interaction-patterns gallery — the load-bearing behaviors the comps share,
  * each as a sub-story with a play-function interaction test:

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `page-scheduler` template stories: the Shift Scheduler comp
  * (click-to-cycle matrix with coverage bars + week nav), the Team Workload

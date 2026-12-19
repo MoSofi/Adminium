@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Pure Sankey flow geometry (research/widget-registry.md `chart-sankey`):
  * layered node rects + cubic-bezier ribbon paths weighted by flow. DOM-free and

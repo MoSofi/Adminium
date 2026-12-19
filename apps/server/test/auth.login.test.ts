@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Login/session/logout happy path + uniform credential failures + audit rows
  * and the 503 META_NOT_CONFIGURED boot-without-meta behavior.

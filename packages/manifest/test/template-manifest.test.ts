@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What a site or a template may hold: an allow-list of the manifest's fields,
  * screens only "none", public entries only under `site` and `forms`, and rules

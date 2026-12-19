@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What the phone side's tests share: a project whose app has the real phone
  * starter, and a stand-in for the two programs a phone side starts (npm and

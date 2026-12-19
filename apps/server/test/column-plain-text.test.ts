@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A COLUMN HELD TO PLAIN TEXT — a name or a note shown to people who did not
  * write it (the name on a gift card, a note to the kitchen) may send nobody

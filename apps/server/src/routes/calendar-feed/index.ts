@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A PERSON'S PRIVATE CALENDAR FEED: the feed itself, for a calendar service,
  * and the two staff calls about its link.

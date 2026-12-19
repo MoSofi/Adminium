@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * One gallery card (M10, M12; comp 178-210): the thumbnail region with the
  * mini sheet, the starter's accent-tinted icon tile, name + meta and the

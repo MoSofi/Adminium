@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Widget-data stream publisher. The single place server code fans a data
  * mutation out to the live stream widgets subscribed to

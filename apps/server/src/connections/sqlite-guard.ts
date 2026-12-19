@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Which files a SQLite source may open, and the list of Adminium's own files
  * that nothing a user types may ever point at.

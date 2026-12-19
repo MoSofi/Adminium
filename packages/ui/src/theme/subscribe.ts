@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Non-React theme subscription — for map style swaps, chart
  * re-tints, Electron `nativeTheme` mirroring. ThemeProvider emits AFTER

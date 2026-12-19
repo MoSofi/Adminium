@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 import { ChevronDown, ChevronUp, Minus, Plus } from 'lucide-react';
 import { useRef, useState } from 'react';
 import type * as React from 'react';

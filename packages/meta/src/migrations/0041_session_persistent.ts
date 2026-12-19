@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Wave 0041 — `adminium_sessions.persistent`: did the person tick "Keep me
  * signed in"?

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A synthetic schema built to exercise every auto-trigger the runtime can
  * compose (research/widget-registry.md, M7 exit criteria). One table per

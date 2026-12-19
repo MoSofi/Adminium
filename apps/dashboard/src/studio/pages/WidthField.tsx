@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The content-column control on the New / Edit page screens, sitting beside
  * {@link PaddingField} in the Appearance card.

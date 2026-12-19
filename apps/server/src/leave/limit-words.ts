@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHAT A COUNTRY'S PRESET DOES NOT MODEL, in the reader's language: the
  * `limits` a preset states, as Get started shows them where HR picks a

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Legal texts in the meta store (0161), on every available engine: a store
  * from before the wave upgrades with empty tables; each install keeps its own

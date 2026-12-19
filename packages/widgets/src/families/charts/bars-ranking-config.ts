@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Config schemas for the "bars & ranking" chart group: chart-bullet,
  * chart-ranking-bars, chart-pareto, chart-waterfall, chart-marimekko,

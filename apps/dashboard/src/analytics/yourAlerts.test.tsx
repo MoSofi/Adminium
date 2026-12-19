@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Your alerts": the person's own alerts with the figure, the rule, how it tells them and when it last did; Delete
  * removes one. Opened from the place's header and at `?alerts=1`.

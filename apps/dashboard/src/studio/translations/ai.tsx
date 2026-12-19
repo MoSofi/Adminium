@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Fill with AI, its shared parts: whether this person may fill and whether
  * the server can call a model, the button in its three places (a language's

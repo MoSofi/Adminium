@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Step 3 — connection test + introspection: POST /connections/test (probe)
  * → POST /connections (create) → POST /connections/:id/introspect, narrated

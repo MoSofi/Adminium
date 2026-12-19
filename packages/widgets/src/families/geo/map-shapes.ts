@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What the map draws besides bubbles, as plain data and pure functions: pins
  * that share one position spread into a ring, the view that fits everything,

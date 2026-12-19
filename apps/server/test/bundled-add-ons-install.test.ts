@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * EVERY ADD-ON THAT COMES WITH ADMINIUM INSTALLS FROM THE BYTES IT SHIPS.
  *

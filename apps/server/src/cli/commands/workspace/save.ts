@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `adminium workspace save`: every database of a workspace saved as one
  * workspace file, through the same service the dashboard's Save workspace

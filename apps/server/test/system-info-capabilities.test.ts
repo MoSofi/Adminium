@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `GET /api/v1/system/info` — the capability flags the SPA gates local-mode UX
  * on (runtime chip, SMTP-gated email actions, network-dependent features).

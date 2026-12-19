@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `adminium skin <command>`: a shop's skin as a folder of data, made, checked,
  * previewed on the released app and packed.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Wave 0135 — whether each app's replies are read, and the "not read" answer's
  * one-per-number limit.

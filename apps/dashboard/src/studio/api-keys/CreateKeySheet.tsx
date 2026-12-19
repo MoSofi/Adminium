@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The create-key sheet: pick the endpoints and the methods one key may call,
  * in two layouts — Panes (a list and a detail) and List (expandable cards).

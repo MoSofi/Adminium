@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A fake of the four free-picture sources (Openverse, Pexels, Unsplash, Pixabay) and
  * the hosts their pictures are on, reached through the safe fetch's own

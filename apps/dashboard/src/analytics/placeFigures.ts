@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What the tab on show tells the place of its figures: how many follow the period, for the "Applies to n of m" note.
  */

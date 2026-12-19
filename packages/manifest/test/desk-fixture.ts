@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 import { ADD_ON_INSTALL_FLOOR } from '../src/index.js';
 
 const pk = { ref: 'id', type: 'int', role: 'pk' } as const;

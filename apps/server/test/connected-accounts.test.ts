@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * CONNECTED ACCOUNTS, on the whole server and on every engine: a real app
  * installed through the installer, real roles signed in as themselves, and a
@@ -63,7 +63,7 @@ const addOnManifest = () => ({
   name: 'Test Calendar',
   version: '1.0.0',
   publisher: { id: 'adminium', name: 'Adminium', url: 'https://adminium.dev' },
-  license: 'AGPL-3.0-only',
+  license: 'MIT',
   description: { key: 'd', fallback: 'A calendar.' },
   categories: ['data'],
   compatibility: { minAdminiumVersion: '0.3.71', requires: [] },

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Building from an HTML site with `use_html_site`: the plan first, then the template into the side.
  *

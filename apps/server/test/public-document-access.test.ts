@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Which resources make a document a person's own, asked of the rule itself:
  * the cases no manifest can express (an entry with no claim cannot declare

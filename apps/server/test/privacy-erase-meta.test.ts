@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHAT ADMINIUM KEEPS OF AN ERASED PERSON, EMPTIED, on SQLite, Postgres and
  * MySQL meta stores (Postgres and MySQL hand JSON back parsed, and cast it

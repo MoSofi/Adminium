@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * HOW AN APP BINDS AN ADD-ON, AS THE VALIDATOR READS IT.
  *

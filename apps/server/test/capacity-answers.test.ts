@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What a guest may ask of a limit over the public API, and what a refused
  * write tells them — per kind, on every engine, at a fixed time. Nothing is

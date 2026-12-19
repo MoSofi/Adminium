@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE SETTINGS ROW: the one row of a table an app keeps to one row (its
  * outbox's `settings.table`, an add-on's `settingsTable`, a table a setting

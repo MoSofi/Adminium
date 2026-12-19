@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * workspacesRepo — `adminium_workspaces`, `adminium_workspace_connections`
  * and `adminium_item_workspaces` (wave 0075).

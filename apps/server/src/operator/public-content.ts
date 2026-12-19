@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What this instance serves to anybody: the files of every app's customer
  * side, the fields of every live form, every live landing page (its

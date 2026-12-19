@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Export everything" from Studio (security review S17): the route pair
  * `POST /export/zip` → `GET /export/zip` → `GET /export/zip/:id`, the rules

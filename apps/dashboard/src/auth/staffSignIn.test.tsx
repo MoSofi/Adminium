@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Signing in on an app's own staff address (`App Address Pages.dc.html`): the
  * venue's page, not Adminium's — its name and the app's over the form, no

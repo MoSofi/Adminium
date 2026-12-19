@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The six text-shaped blocks (comp 315, 316, 322, 329, 335, 336): heading,
  * paragraph, divider, PO terms, legal footer and refund policy. Five are one

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * AN ATTEMPT HAS ONE DOOR (plan 92, LA5): the quiz door makes and moves it.
  *

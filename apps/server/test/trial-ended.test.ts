@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A trial past its end date: read-only with a short list of exceptions,
  * public pages hidden on every host, and user mail stopped while the server's

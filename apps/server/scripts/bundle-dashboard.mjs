@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Copy the dashboard build into the published package (the `adminium` package
  * "bundles the server, the dashboard `dist/`, and the meta migrations — one

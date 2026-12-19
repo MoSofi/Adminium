@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A public write refused by a column's own rules names the column and why, on
  * SQLite, Postgres and MySQL — so a public form can put the message under the

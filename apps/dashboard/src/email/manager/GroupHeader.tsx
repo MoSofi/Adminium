@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A group's heading row (comp 359-365): icon tile, label, the sub pill and a
  * rule that takes the rest of the width. Topic groups carry the category's

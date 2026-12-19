@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A kitchen's hand-over, its receipt and the manager taking it back, on
  * every engine this run can reach.

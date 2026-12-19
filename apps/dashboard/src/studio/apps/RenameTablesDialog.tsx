@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Renaming an old install's tables to its app's prefix, ported from
  * `Installed Apps.dc.html`'s Rename tables dialog.

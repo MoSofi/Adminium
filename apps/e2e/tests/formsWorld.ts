@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE FORMS ADD-ON AS AN OWNER MEETS IT, for the forms specs: a small CRM
  * (its enquiries and its feedback opened to forms, its contacts its people,
@@ -50,7 +50,7 @@ const CRM_MANIFEST = {
   name: 'Forms CRM',
   version: '1.0.0',
   publisher: { id: 'adminium', name: 'Adminium' },
-  license: 'AGPL-3.0-only',
+  license: 'MIT',
   description: { key: 'd', fallback: 'A small CRM for the forms specs.' },
   categories: ['crm'],
   compatibility: { minAdminiumVersion: '0.3.41', engines: ['postgres', 'mysql', 'sqlite'] },

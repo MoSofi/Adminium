@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The human check's proof, below the route: signed for one key and one
  * purpose, good for two minutes, only with the work done — and spent under

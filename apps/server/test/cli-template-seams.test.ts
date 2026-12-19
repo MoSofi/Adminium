@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The template commands' seams, wired: `template new --from`, `template list`
  * and `new --from` reach the remix (`templates/remix.ts`) and the live

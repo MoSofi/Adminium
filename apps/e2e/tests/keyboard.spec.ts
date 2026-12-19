@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Keyboard-only journeys — WCAG 2.1.1 (Keyboard) and 2.4.7 (Focus Visible).
  *

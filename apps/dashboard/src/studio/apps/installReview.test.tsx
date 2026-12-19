@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Installing a file saved from a dashboard, and a file whose app is installed
  * already: the review's own cards, the refusals said per database, and the

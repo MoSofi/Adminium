@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The send dialog's "Breakdown" (comp `Email To Contacts.dc.html` 84-93,
  * 1311): who gets the campaign and who is left out, each way, from the

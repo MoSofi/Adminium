@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The design question's words as one manifest can check them: the line
  * table's `check`, the add-on's `checker` with its keyed reads, and the

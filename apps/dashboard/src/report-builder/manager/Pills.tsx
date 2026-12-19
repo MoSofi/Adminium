@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The status pill every card and row carries (comp 208, 227; `statusMeta`
  * 563). One pill, not the invoice manager's two — this comp has no language

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Route registration: each resource directory under `src/routes/<resource>/`
  * exports a plugin; all of them mount here under the single `/api/v1` prefix.

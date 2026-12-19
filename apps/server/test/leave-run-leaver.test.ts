@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * SOMEBODY LEAVING through the routes, on SQLite, Postgres and MySQL. The
  * preview says the days owed and what happens to each request; applying needs

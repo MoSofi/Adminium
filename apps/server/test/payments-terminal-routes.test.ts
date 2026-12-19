@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The card reader routes, as the roles, on SQLite, Postgres and MySQL: the
  * owner pairs the demo reader in Studio (the code the reader shows, typed

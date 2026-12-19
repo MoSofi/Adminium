@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * React-query keys for the email documents (39-email-templates-and-
  * campaigns.md). Everything hangs off `['email-templates']` so one

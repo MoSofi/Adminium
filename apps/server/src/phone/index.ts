@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * One typed phone number, read exactly: its E.164 form and its country, or the
  * reason it cannot be read.

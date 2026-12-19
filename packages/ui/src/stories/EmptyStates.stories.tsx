@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Empty-states gallery — the exemplar port of Empty States.dc.html. All six
  * designed states compose the `EmptyState` component (and its presets) and

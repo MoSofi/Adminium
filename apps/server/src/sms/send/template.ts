@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * How a text template is filled. What it may say is the manifest package's
  * one check (`text-messages.ts`), which an install and a save ask too.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Command-palette search client. The query string is the whole contract
  * here: the palette sends `types`/`limit`/`connectionId` only when it means

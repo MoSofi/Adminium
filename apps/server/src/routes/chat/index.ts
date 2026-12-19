@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A WEBSITE CHAT, FOR STAFF: what a person answering chats does, under their
  * own grants on the chat add-on's tables.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Self-host update-available check: compares the running build against the
  * latest public release so a self-hoster learns a security fix exists

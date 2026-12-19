@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE FOLDER CHECK OF A SAMPLE'S FILES says what adding the sample would
  * refuse (`apps/sample-files.ts`, which both ask): a file that is not the one

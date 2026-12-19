@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What `PageRenderer` lends to code that mounts a page template itself: the
  * data adapters and the template registry. The project UI kit's

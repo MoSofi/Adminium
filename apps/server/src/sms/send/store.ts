@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Where deliveries and the day's count are kept: `adminium_text_deliveries`
  * and `adminium_text_send_days`.

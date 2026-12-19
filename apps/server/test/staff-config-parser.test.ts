@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE APPS' PARSER READS EVERY FIELD THE STAFF CONFIG SERVES.
  *

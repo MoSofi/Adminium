@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A payment add-on's credentials, per mode, inside the add-on's one encrypted
  * credential envelope.

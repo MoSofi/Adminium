@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `adminium dev` — run the project, restart it when its settings change, and
  * rebuild its hooks and actions when they change.

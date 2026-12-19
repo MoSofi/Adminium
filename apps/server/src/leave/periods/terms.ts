@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A CHANGE OF TERMS. A year's lots were opened from the terms of the day they
  * opened; when a person's terms for that year change later (a new share, a

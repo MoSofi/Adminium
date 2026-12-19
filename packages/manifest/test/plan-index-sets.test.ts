@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Indexes over a set of columns, planned for a table that is already there:
  * the sets a table declares and the ones a ledger reads by are added where

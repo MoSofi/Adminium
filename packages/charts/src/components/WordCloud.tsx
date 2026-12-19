@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `chart-wordcloud` primitive (research/widget-registry.md): terms sized by
  * frequency, flowed into wrapped rows and rendered as SVG <text> (font size is

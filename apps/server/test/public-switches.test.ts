@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * An app's settings switches, as the public gate reads them: off unless a
  * row says on, and trusted for fifteen seconds.

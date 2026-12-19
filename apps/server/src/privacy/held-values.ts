@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHAT A PERSON STILL HOLDS, WHEN THEY ASK TO BE FORGOTTEN: a pack of visits,
  * a gift card, store credit, on an add-on's table that declares `holders`.

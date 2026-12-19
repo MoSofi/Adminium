@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE CUSTOMER SIDE'S REHEARSAL CONFIG (`payments/rehearsal.ts`).
  *

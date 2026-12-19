@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Zod schemas for the jobs resource (naming, routes). Success envelope
  * `{ data }`; the cursor list adds `cursor: { next }`.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A board page's `config.board`: what its columns are, checked against the
  * app's own tables. A manifest that names them right validates; each test
@@ -18,7 +18,7 @@ function manifest(board: unknown, over: { template?: string; floor?: string; bin
     name: 'CRM',
     version: '1.0.0',
     publisher: { id: 'adminium', name: 'Adminium' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'd', fallback: 'A sales desk.' },
     categories: ['operations'],
     compatibility: { minAdminiumVersion: over.floor ?? '0.3.28' },

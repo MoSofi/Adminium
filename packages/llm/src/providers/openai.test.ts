@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * OpenAI client — mocked-fetch wire tests: Bearer auth, /v1/chat/completions
  * body with the system message prepended, response parsing, temperature-0

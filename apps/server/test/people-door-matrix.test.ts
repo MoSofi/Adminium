@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE WHOLE DOOR, OVER HTTP, ON A REAL META STORE OF EACH ENGINE: the nine
  * things HR's door must never get wrong, and every route of it that writes to
@@ -42,7 +42,7 @@ function feedApp(): Record<string, unknown> {
     name: 'Feeds',
     version: '0.1.0',
     publisher: { id: 'adminium', name: 'Adminium', url: 'https://adminium.dev' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'mft.feeds.desc', fallback: 'Visits.' },
     categories: ['operations'],
     compatibility: { minAdminiumVersion: '0.3.71', engines: ['postgres', 'mysql', 'sqlite'] },

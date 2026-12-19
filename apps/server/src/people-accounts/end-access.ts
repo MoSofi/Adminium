@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE LEAVING RUN. An account whose end date has passed already reads as
  * suspended everywhere (`mapUser`). This does what reading cannot: closes what

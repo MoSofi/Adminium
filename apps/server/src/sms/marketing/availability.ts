@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHETHER THIS RELEASE OFFERS MARKETING TEXTS AT ALL.
  *

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Which table a rule is about (residual): resolved inside the rule's OWN
  * connection. A flat search across every connection returns whichever holds

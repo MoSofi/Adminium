@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The daily integrity check over a table that keeps its own payments, on every
  * engine, through an invoicing app installed for real: a live payment the

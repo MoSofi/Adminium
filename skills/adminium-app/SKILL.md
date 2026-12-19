@@ -1,7 +1,7 @@
 ---
 name: adminium-app
 description: Create or change an Adminium app in a project folder — its manifest written as part files (tables, dashboard pages, roles, public access, sample data), checked, tried on a throwaway Adminium and packed into an installable file. Use when someone wants a new Adminium app, a table or page added to one, a manifest fixed, or an app made installable. Open the `adminium` skill first if you have not.
-license: AGPL-3.0-only
+license: MIT
 ---
 
 # An Adminium app

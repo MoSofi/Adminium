@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "AI limit per run (tokens)" beside "Fill translations with AI": one number
  * field per role that may fill without "Run AI assist", saved through the

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The two other shapes of a guest's create with its rows: a ticket order —
  * one level, each ticket its own code, tickets counted, every ticket's type

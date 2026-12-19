@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * @adminium/widgets — Widget registry, WidgetFrame/WidgetHost, page templates,
  * dashboard grid.

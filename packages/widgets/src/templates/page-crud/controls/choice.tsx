@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The choice family (Appendix C, comp 194, 209, 419–421, 423–431, 456).
  *

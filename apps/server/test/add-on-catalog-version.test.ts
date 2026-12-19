@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `EXACT_VERSION_PATTERN` guards which add-on and app versions the installer will
  * accept from the catalogue, so it runs against strings this process did not

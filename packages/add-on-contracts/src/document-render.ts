@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `document-render@1` (Appendices A and B) — the fourth contract, and the
  * first one Adminium ITSELF consumes.

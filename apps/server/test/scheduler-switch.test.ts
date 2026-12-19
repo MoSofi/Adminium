@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `ADMINIUM_SCHEDULER=off`: the server starts with neither the job scheduler
  * nor the job queue, so nothing that is due runs. An operator starts a copied

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `hoursBetween`: a time entry's hours from its start and its stop, worked out
  * by the write path on every engine, over real rows.

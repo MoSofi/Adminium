@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * React bindings for `@adminium/i18n` (separate entry so the framework-free
  * core — server emails, jobs, CLI — never pulls React in). Deliberately thin:

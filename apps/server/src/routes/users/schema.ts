@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Zod schemas for the users resource. The user projection EXTENDS
  * `authUserView` rather than restating it: that object is the audited safe

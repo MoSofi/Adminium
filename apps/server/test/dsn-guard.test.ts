@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The DSN guard decides on the host the DRIVER will dial, not on the one the
  * URL shows.

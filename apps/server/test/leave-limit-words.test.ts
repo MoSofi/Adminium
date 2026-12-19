@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHAT A PRESET DOES NOT MODEL, in every language the engine ships: the US
  * English words are the preset's own, sentence for sentence, so the two can

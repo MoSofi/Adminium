@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `access: 'named'`: only a role that names the table reaches it. A wildcard
  * grant neither opens the table nor LIFTS a limit on it, so an Employee who

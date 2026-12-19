@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A TEMPLATE AS A FILE: read from a site app's folder (files only, the
  * working copy, nothing that runs), its pictures cleaned of what a camera

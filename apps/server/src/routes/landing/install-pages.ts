@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `GET /apps/:key/landing-pages` (from 0.3.91): an install's own Landing
  * pages, every state, for the app's staff (`landing/install-pages.ts`).

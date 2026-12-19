@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Type-prefixed monotonic ULID generator for every adminium_* primary key.
  *

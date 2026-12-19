@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Small pieces a person's data is read with: whether a text holds an address,
  * and a stored value as plain JSON (what the download writes).

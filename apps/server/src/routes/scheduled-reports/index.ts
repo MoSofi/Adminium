@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Scheduled-reports routes (M7 reports track), mounted under
  * `/api/v1`:

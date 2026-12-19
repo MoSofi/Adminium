@@ -1,7 +1,7 @@
 ---
 name: bold
 description: Black on white, one red, heavy type and square corners. For events, gyms, clubs and music.
-license: AGPL-3.0-only
+license: MIT
 metadata:
   title: Bold poster
   suits: event, events, concert, festival, tickets, gym, fitness, crossfit, boxing, sport, club, music, band, dj, skate, bike, street, party, gaming

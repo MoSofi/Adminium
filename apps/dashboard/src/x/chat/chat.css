@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: AGPL-3.0-only */
+/* SPDX-License-Identifier: MIT */
 /*
  * A live chat's window, on the design tokens (plain CSS, as the rest of
  * `/x/`). Loaded with the window's own chunk, so a form's page never pays

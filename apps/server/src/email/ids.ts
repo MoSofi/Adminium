@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Block ids for documents the server authors (starters, resets). The editor
  * mints its own (`nextBid`, comp 1104); the meta repo mints them for mirrored

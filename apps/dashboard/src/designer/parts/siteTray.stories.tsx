@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * An HTML site in the Designer's message box, in the states the composer draws: in the tray
  * with what was left out, going up (Send waits), refused, the question a second site asks, and held

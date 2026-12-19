@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The one `Range` header this server answers: `bytes=<start>-<end>`, one
  * range, a suffix (`bytes=-500`, the last 500 bytes) included. A player asks

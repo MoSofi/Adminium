@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The words of the text send path: what a delivery record can say, and every
  * reason a text did not go. Each reason is safe to log: none holds a number or

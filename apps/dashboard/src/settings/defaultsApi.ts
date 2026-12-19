@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Global-defaults API client: GET/PUT /api/v1/settings/defaults. Shapes
  * mirror apps/server src/routes/settings/schema.ts (copied per the

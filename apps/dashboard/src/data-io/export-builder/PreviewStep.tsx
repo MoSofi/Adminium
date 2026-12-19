@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Step 3 — Preview & export (comp 454-578): the settings row (file name,
  * format, rows, header row), the preview card with its Table and Raw file

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 import { Badge, IconTile, MonoText, ProgressBar } from '@adminium/ui';
 import type { Tone } from '@adminium/ui';
 import { useMaybeT } from '../../lib/i18n.js';

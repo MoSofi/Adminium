@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A document's states against the writers that could walk around them, on
  * every engine: an import updating rows already there, the outbox's own

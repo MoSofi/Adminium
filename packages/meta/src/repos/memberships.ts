@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * membershipsRepo — the memberships tables (0186): each membership, its
  * periods, the service's prices, the events it sent, the settings of each

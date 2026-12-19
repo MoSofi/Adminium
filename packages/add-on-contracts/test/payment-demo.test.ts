@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The demo payment service beyond what the conformance suite asks: the card
  * that needs a step, leaving the page, refunds settling with time, missed

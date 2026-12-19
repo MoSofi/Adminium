@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Remedy 4 — a new table shaped for this page, then the page bound to it.
  *

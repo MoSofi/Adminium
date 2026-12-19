@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A menu two apps share, installed through the real installer on every
  * engine this run can reach: the released Point of Sale 0.2.2 and an online

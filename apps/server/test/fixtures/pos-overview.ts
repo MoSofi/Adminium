@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The POS Overview's wave-1 composition: a plain grid of registry widgets on
  * the `page-dashboard` renderer, with the page's day control — the layout the

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Read-only" after the page title in the Topbar: once a trial has ended
  * (`TrialStrips.tsx`), and on the pages of a trial database over its size

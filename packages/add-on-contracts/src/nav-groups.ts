@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE RAIL'S BUILT-IN GROUPS — the canonical list, and as of 51a the only one
  * that is allowed to grow a copy.

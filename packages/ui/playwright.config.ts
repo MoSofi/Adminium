@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Playwright config for the @adminium/ui visual-regression matrix. Runs
  * vrt/vrt.spec.ts against the static Storybook build served by the

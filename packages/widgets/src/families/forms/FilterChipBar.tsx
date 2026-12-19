@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `filter-chip-bar` (annex) — toggle chips with live mono count pills
  * computed from the SIBLING list ("All 24 · Running 3 · Completed 21"); a

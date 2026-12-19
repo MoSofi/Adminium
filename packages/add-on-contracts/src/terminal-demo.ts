@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The demo card reader: `card-terminal@1` in process, for tests and demos.
  * Pretend money in test mode only. Its readers pair the way Stripe's do (the

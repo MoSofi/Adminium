@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A rule never writes a state only a move marked `undo` reaches: that move is
  * a person's, naming the state they saw, and a rule names none — so the step

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Pure, DOM-free layout for the correlation charts
  * (research/widget-registry.md): `chart-scatter-bubble`, `chart-hexbin`,

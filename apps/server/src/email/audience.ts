@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Who a campaign goes to: the workspace's users — every active account, or
  * the holders of the chosen roles — minus the ones who opted out of the

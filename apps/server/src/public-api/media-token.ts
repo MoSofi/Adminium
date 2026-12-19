@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A signed media link: what lets a `<video>`, an `<audio>` or a `<track>`
  * play a gated file. None of them can send a header, so the person's session

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A person's REHEARSAL switch, kept in meta (`rehearsal.ts` says what a
  * rehearsal does). Apart from the rest so the customer side's config can read

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * FILL WITH AI, END TO END ON EVERY META ENGINE: the routes over a bare app
  * with the real rbac plugin, the run's batches through the anthropic runner

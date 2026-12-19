@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Wave 0029 — three more message groups left `common`, so the operator's
  * rewordings of them have to move with the messages. Same shape, and the same

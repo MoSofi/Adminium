@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * An HTML site that is a folder: one in a project's `site-templates/<name>/`, or a folder a
  * person makes a project in (`adminium design` there, or the Desktop's "Make a new project here").

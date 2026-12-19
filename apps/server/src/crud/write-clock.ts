@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE WRITE'S CLOCK — which "now" a rule reads, and when it is read.
  *

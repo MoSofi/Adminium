@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The example requests on the Designer's home page: twelve, four shown at
  * a time. Each fills the prompt box with a sentence a person could have

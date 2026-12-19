@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A local IMAP server for tests: one inbox, the commands a reader sends, and a
  * record of every command it was sent (never their arguments for `LOGIN`), so

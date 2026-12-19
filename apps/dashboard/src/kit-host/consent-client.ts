@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A record's e-mail consent, for the consent part on an app's own screen:
  * the same four calls the dashboard's record page makes (`ConsentClient`),

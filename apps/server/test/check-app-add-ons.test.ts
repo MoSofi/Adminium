@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE FOLDER CHECK WITH THE ADD-ONS IN SIGHT — what `checkApp` can say once it
  * is handed the manifests of the add-ons an app names (the Designer's

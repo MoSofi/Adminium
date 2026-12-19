@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The deferred `files` namespace's contract (`DEFERRED_NAMESPACES`; the
  * `studio` gate's twin, `studioNamespace.test.ts`):

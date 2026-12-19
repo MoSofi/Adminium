@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `adminium skin check`: the kit's review of a skin folder, the one the
  * Designer, the catalog's form and its reviewer run.

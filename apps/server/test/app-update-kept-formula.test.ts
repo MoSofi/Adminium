@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * An app update that keeps a formula as it was is judged again, as a fresh
  * install would judge it, on every engine.

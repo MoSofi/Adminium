@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE FORMS ADD-ONS OF AN INSTALL, WITH THEIR TABLES: each installed add-on
  * that declares `addOn.forms`, on the database it was installed on, with the

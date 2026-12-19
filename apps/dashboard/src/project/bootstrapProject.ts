@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What the bootstrap payload says about the project a server runs: its
  * database keys, and its built pages and widgets. Plain reads, with no

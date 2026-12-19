@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What a person attaches to a Designer message: a picture, a CSV, a font of
  * their own (.woff2), a document in Markdown (.md), or a page (.html) or a

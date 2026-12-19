@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Change the style", under the last turn once the app has screens of its
  * own: every style there is, built in and the project's own, the one in use

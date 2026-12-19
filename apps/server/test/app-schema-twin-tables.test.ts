@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A SELF-MADE APP'S TABLE IN A SCHEMA OF ITS OWN, BESIDE A TWIN OF THE SAME
  * NAME.
@@ -48,7 +48,7 @@ function shop(version: string, schema: string | undefined, opts: { note?: boolea
     name: 'Shop',
     version,
     publisher: { id: 'local', name: 'Made here' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'd', fallback: 'A shop.' },
     categories: ['operations'],
     compatibility: { minAdminiumVersion: '0.3.49' },

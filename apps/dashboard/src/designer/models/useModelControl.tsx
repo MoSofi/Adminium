@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The model control of a Designer prompt box: the picker and the "Add a
  * model" dialog, together. After a save the new model is the one in use,

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Guardians: the grammar validates whole and names its floor; a
  * link table points at the people who sign in, its proofs are moments of

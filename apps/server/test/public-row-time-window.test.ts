@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A guest's change open only until a time of day kept on their own row (a
  * stay's arrival time, `time: {column}`), on every engine, the clock fixed:

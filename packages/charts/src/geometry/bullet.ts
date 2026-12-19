@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Pure bullet-graph layout (`chart-bullet`, research/widget-registry.md): per row
  * a stack of qualitative bands + a measure bar + a target tick. DOM-free. The

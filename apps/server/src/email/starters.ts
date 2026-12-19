@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The twelve starters behind the New modal — the comp's `starterDefs` and
  * `seedExtras` (825-841, 891-920), re-themed for the OPERATOR's audience.

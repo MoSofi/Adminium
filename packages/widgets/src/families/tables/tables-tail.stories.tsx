@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * TRACK TABLES-CAL-BOARDS `tables` M7 Wave-4 TAIL stories (annex): each
  * widget's loaded variant, the four WidgetFrame states through WidgetHost

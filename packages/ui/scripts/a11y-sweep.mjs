@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * a11y-sweep — automated axe pass over every story in the built
  * Storybook.

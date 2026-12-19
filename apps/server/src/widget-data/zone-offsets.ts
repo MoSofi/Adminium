@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHEN A ZONE'S CLOCK MOVES — for the engines that cannot move a row to a
  * venue's clock themselves.

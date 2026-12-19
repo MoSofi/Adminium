@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A stylesheet of an HTML site, made fit to copy into an app: comments taken out but a licence
  * kept, addresses on other sites taken out, extensions in lower case, a url() to a missing file set

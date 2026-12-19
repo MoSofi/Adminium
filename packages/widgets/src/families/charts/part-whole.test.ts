@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Registry-metadata + mapping tests for the part-to-whole & hierarchy
  * charts. Kept free of the @adminium/charts chart primitives (they load

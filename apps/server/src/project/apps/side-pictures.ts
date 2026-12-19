@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Pictures an app's screens and sample rows take from another site, read
  * from the files before a person meets them as broken images.

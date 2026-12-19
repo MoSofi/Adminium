@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Adopting the invoices add-on on upgrade.
  *
@@ -32,7 +32,7 @@ function manifestFor(version: string, requiredSchema?: unknown): string {
     name: 'Invoices & Receipts',
     version,
     publisher: { id: 'adminium', name: 'Adminium' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'addon.invoices.line', fallback: 'Invoices.' },
     categories: ['data'],
     compatibility: { minAdminiumVersion: '0.2.11' },

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A PERIOD'S MONEY, after it was paid. A period's charge is a payment attempt
  * like any other, so its refunds and disputes are the payment half's: their

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Money given back never more than money taken, on every engine, with the
  * vocabulary a stay already has: two filtered totals over its payments, the

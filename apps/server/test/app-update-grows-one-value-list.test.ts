@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * AN UPDATE GROWS A LIST THAT HELD ONE VALUE.
  *
@@ -29,7 +29,7 @@ function till(version: '0.1.0' | '0.1.1'): Record<string, unknown> {
     name: 'Till',
     version,
     publisher: { id: 'adminium', name: 'Adminium', url: 'https://adminium.dev' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'mft.till.desc', fallback: 'A till.' },
     categories: ['operations'],
     compatibility: { minAdminiumVersion: '0.3.20', engines: ['postgres', 'mysql', 'sqlite'] },

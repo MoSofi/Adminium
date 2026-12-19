@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The design link opened in a tab that already shows the Designer: the
  * address changes only after `#`, so the page does not load again and the

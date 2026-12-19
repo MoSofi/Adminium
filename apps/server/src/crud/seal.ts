@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * SEAL — a fingerprint of what somebody accepted (`column.stamp` of `hashOf`).
  *

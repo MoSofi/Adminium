@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `GET /api/v1/readyz?deep=1`: what plain `readyz` waits for
  * (the meta store, the bundled packages staged), and also the add-on runtime

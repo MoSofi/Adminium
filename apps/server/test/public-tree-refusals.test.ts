@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * How a guest's write through an entry with child rows, agreements, a retry
  * key or a dry run is refused — and what it is not refused for: a ticket for

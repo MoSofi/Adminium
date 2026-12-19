@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The hosted profile (`ADMINIUM_HOSTED_MODE=on`): a paid installation on the
  * operator's server, after the Upgrade. Its Super Admin is still a stranger

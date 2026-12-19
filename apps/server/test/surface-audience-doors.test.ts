@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The doors a closed customer surface keeps, below the route: its config
  * while the key keeps an entry open everywhere, its human check while such

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The two time-driven producers: the watch poller that sees rows Adminium
  * did not write, and the schedule scanner that asks "which rows match right

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Realtime `stream` bindings — server half. Offline units (no DB): the
  * `widget-data:*` channel grammar + subscription auth, the `stream`-shape

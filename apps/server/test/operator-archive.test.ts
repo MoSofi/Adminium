@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * An operator project's archive: the project folder
  * lives INSIDE the data folder (`<data>/project`), and it travels and comes

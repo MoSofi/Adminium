@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * SETTLING A MEMBERSHIP: asking the payment service how it stands, and
  * writing that down. Queued by its events and by the sweep; one run per

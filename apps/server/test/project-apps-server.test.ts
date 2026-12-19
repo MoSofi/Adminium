@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A project's apps inside a composed server: the whole Adminium a person runs
  * with `adminium start`, given a project folder that carries an app. The app

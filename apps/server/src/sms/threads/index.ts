@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /** Two-way text conversations: the replies customers send, and the answers. */
 export { notReadText, NOT_READ_LANGUAGES } from './not-read.js';
 export { TEXTS_READ_ACTION, TEXTS_READ_LABEL, TEXTS_READ_PERMISSION, TEXTS_REPLY_ACTION, TEXTS_REPLY_LABEL, TEXTS_REPLY_PERMISSION } from './permission.js';

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A place and an area as the manifest check reads them: each is a rule of a
  * json column, a column holds one or the other, and a manifest that uses
@@ -19,7 +19,7 @@ function depots(rules: Record<string, Record<string, unknown>> = { spot: { place
     name: 'Depots',
     version: '0.1.0',
     publisher: { id: 'adminium', name: 'Adminium', url: 'https://adminium.dev' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'mft.depots.desc', fallback: 'Depots.' },
     categories: ['operations'],
     compatibility: { minAdminiumVersion: '0.3.28', engines: ['postgres', 'mysql', 'sqlite'] },

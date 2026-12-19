@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A kitchen's ordering app: an order, its lines, each line's options, and the
  * customer the order is for — totals over totals three rows high (an option's

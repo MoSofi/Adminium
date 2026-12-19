@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /** What one change to a board did, in the Analytics place's words: History's rows. */
 import { t } from '../i18n/t.js';
 import type { BoardChangeView } from './api.js';

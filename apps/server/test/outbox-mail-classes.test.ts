@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * MARKETING OR SERVICE, as an installed app sends: against the whole server
  * with the app's database on SQLite, Postgres and MySQL, through the real
@@ -57,7 +57,7 @@ function shop(opts: { classed: boolean }): Record<string, unknown> {
     name: 'Shop',
     version: '0.1.0',
     publisher: { id: 'adminium', name: 'Adminium', url: 'https://adminium.dev' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'mft.shop.desc', fallback: 'A shop.' },
     categories: ['crm'],
     compatibility: { minAdminiumVersion: classed ? '0.3.38' : '0.3.28', engines: ['postgres', 'mysql', 'sqlite'] },

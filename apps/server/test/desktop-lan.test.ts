@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * LAN share, server side: `GET /api/v1/desktop/lan-share`'s gates and counts,
  * `lanShareActive`'s bind reading, audit-log promise.

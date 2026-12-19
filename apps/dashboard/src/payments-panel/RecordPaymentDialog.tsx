@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Record a payment taken by hand: a bank transfer, cash, a card on the shop's
  * own terminal, a cheque.

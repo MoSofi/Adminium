@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Trial mode on screen: the two strips under the Topbar (and above the
  * sign-in and setup cards), the one strip once the trial has ended, the

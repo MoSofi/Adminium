@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE LINE-ITEMS REPEATER — the comp's bordered table of child rows
  * (comp 284–314).

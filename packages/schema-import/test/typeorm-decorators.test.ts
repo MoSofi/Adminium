@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * TypeORM parser — decorators and entity-file shapes the Northwind entity
  * file does not use: the lifecycle columns, class-level @Index/@Unique,

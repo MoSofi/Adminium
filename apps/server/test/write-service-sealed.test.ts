@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A TABLE ONLY ADMINIUM REMOVES ROWS FROM (`sealedRecords`, a chat add-on's
  * conversations, messages and choices): a person's delete is refused on

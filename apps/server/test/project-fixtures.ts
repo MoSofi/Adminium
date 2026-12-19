@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * An install with a project database and its generated pages: a real SQLite
  * shop, a real meta store and the real adapters, the way a project boot makes

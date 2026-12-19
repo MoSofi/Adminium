@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Small rules of a website chat that need no database:
  *  - the wider IPv6 networks a new conversation is also counted by (a /56,

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The image block's field group (comp 381 as *Placeholder caption*, plus
  * fill).

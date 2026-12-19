@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Rehearse the project workflow against LOCAL code: `adminium new`, then the
  * project's own `build`, `check`, `dev` and `start`, the way a developer runs

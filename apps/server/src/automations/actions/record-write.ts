@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * CREATE RECORD and UPDATE FIELD — the owner's "create a row in the
  * beneficiaries table" and "mark it as a no-show".

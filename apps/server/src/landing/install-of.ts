@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHICH INSTALL OF A LANDING PAGES ADD-ON A STAFF REQUEST MEANS: the one rule
  * every `/api/v1/landing/:addOn/…` route keeps, the add-on kit's own

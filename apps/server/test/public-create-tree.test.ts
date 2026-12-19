@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A guest's order with its lines and options, over the public API of an
  * installed app: one write, every row or none, the rows a guest points at

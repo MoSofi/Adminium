@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The owner `adminium design` made, given an address and a password on the
  * page (plan 65, R3), and whom the preview is seen as.

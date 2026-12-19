@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `desk:<grantKey>:<action>`: one install's desk rights and nothing else. A
  * staff grant never opens one, a wildcard never reaches one, an add-on's role

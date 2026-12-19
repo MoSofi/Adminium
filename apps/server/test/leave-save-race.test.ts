@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * TWO SAVES OF THE SAME DAYS, on SQLite, Postgres and MySQL: one wins, the
  * other is told so, and nobody gets a 500. And a refusal after the row is in

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Per-table write capabilities on the page reply (follow-up): GET
  * /api/v1/pages/:pageId resolves canCreate/canUpdate/canDelete from the

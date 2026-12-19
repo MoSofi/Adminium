@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A project folder, end to end: `adminium new` → `adminium dev` → the folder's
  * files and code in a browser → `adminium start` as a server → `pull --from` →

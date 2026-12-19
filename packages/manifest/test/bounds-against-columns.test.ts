@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The rest of "checked against another column": a number against a number
  * (warm below stale), a time of day kept as text against another (work starts

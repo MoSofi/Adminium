@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Markdown as text with its headings and marks told apart: no preview, no
  * nested languages. Its own module so its parser is fetched only with the

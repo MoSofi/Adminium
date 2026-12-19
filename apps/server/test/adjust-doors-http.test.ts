@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * EVERY DOOR SAYS WHICH REDUCTIONS APPLIED — through the whole server: the
  * shop's own public key and a signed-in desk, the price add-on's real deciding

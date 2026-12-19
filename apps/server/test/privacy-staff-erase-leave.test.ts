@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * ERASING A PERSON WHO TAKES LEAVE: refused while a request of theirs is
  * still open, or while a cover naming them (given or taken) has not ended;

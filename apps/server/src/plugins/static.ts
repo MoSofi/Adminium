@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `static` plugin: serves a dashboard build directory when one exists, with an
  * SPA fallback to `index.html` for non-`/api/*` GET/HEAD requests (the

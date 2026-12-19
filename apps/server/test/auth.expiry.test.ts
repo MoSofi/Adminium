@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Session lifetime rules: 7-day idle timeout from `last_seen_at`, 30-day
  * absolute cap from creation — both answering 401 SESSION_EXPIRED (distinct

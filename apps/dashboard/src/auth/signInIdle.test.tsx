@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `/login?why=idle`: a person an app's screens signed out for being idle is
  * told why they are back at the sign-in, once, as a status line; every

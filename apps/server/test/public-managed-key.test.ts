@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The safe list an installed app's own key is held to, and the edits refused
  * on an endpoint it uses.

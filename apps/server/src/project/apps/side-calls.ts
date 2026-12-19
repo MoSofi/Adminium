@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What a side's own code asks of Adminium that Adminium will refuse, read
  * from the source before a person meets it on the page.

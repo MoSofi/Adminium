@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The add-ons a Designer model can name: the ones this server has, and the
  * ones its cached catalogue lists while that list is on. Read from disk;

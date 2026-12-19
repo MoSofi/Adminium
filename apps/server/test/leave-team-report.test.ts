@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE ABSENCE-BY-TEAM REPORT, on SQLite, Postgres and MySQL. HR reads annual
  * leave taken over a period by team, in a fixed order, and only while the

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The consent panel's glyphs, drawn here from lucide's own shapes (lucide,
  * ISC licence: the same 24 px box, 2 px stroke, round caps and joins) rather

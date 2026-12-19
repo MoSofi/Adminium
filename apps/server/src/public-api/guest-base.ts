@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Where an app's guest side lives, for a link Adminium puts in an email: the
  * app's own customer host when the operator mapped one, else the server's

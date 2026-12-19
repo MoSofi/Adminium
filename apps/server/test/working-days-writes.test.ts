@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `addWorkingDays` on every engine this run can reach, through an app
  * installed by the real installer, on a venue in Europe/London and a server

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The pieces both rails draw: the plain one (`SidebarNav`) and the one
  * grouped by workspace (`workspaces/WorkspaceRail`). Their own module, so the

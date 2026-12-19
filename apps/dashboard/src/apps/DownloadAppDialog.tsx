@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Download" on an app of the project folder (`Your Own App Page.dc.html` 3b):
  * the file another server installs, with the screens' source in it.

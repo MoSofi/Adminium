@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `legal` — THE LEGAL TEXTS AN APP SHOWS ITS CUSTOMERS, KEPT BY ADMINIUM.
  *

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE STYLE PANEL'S MODEL: what a node shows on the frame being edited, and
  * the operations that change it. Pure.

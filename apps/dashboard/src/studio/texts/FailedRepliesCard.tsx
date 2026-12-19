@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Texts → Activity: replies and delivery reports this server took in but
  * could not act on (`sms.manage` only).

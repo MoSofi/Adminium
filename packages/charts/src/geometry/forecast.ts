@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Forecast geometry (`chart-forecast`, research/widget-registry.md): a pure
  * linear-projection model plus a closed confidence-polygon path builder. Both

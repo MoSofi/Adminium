@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A banner group's wording version as visitors answer it: the
  * measures of the group on anywhere and the engine's revision (`groupVersion`),

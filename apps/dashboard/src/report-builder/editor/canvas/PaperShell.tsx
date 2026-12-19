@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The paper (comp `cardOuter` 692, `bgScrim` 693, 288-291;
  * C1): a 760 px rounded card with an optional full-bleed background image

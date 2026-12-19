@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A TICKET MERGED INTO ANOTHER, THE MERGE UNDONE, A TICKET SPLIT, AND A
  * FOLLOW-UP OF A CLOSED ONE: the door's moves of rows between tickets. Each

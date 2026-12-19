@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * ONE REVIEW OF A TEMPLATE PACKAGE, FOR EVERY DOOR.
  *

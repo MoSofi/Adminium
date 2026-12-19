@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `/studio/settings` — the Studio settings hub, ported from the Settings and
  * Workspace Settings design comps per the checklist:

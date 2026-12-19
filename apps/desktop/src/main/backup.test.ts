@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The BackupCoordinator — dialogs, restore choreography and the auto-backup
  * schedule.

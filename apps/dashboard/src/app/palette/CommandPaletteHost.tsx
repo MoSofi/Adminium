@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * ⌘K command palette (Command Palette.dc.html): the ui CommandPalette shell,
  * fixed group order — Actions (theme toggle, shortcuts panel, sign out),

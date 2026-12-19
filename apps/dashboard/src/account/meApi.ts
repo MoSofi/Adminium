@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Profile data layer for `/account`: `PATCH /api/v1/me`, which has existed in
  * `routes/me` since M2 with no screen behind it — the account page rendered

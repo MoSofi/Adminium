@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The editor's header row (comp 461-492, Appendix A §E1): kind pill · inline
  * name · language menu · save chip · undo/redo · Ask … · Duplicate · Delete ·

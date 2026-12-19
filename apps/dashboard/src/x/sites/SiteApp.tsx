@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A SITE, AS A VISITOR SEES IT (on its app's customer side): a chunk of its
  * own, loaded only for a site's page, with the renderer and its styles

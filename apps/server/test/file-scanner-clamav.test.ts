@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The owner's ClamAV, against a stand-in daemon on a socket of its own.
  *

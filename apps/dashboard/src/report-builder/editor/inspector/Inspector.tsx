@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The inspector (comp 349-428; I1–I4, D18): a 288 px right aside under the
  * accent-soft banner, holding the header panel, one of the 25 block field

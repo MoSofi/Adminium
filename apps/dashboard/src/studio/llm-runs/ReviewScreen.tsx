@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `/studio/llm-runs/:id/review` — the review-diff screen. Loads the run detail
  * + `SuggestionDiff[]`, groups them into the ten categories, and drives the

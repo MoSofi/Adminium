@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `page-directory` binding: projects the page envelope onto the
  * `PageDirectory` template from `@adminium/widgets`.

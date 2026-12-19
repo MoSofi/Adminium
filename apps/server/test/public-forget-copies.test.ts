@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `forget.copies`: "delete my details" also blanks the person's copies on the
  * rows linked to them, on every engine, as the person themselves.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Every registered contract with a server half loads only from a package
  * Adminium can vouch for: its code runs in this process and may be handed
@@ -32,7 +32,7 @@ function manifestFor(key: string, contract: string): AddOnManifest {
     name: key,
     version: '1.0.0',
     publisher: { id: 'adminium', name: 'Adminium' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: `addon.${key}.line`, fallback: 'x' },
     categories: ['data'],
     compatibility: { minAdminiumVersion: '0.3.66' },

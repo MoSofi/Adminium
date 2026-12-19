@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Connecting a mailbox, or changing how one is reached: choose a way, then the
  * login form, then the test the server runs (find, secure, sign in, open the

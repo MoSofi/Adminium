@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Documents an app ships for its own tables, and its staff screen asking for
  * one, on every engine.

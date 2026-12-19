@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `chart-anomaly` primitive (research/widget-registry.md): actual line over an
  * expected-range band + dashed expected line + halo dots on anomalies. A time

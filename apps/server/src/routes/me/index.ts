@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `me` routes, mounted under /api/v1 by app.ts: GET/PATCH /me (profile)
  * and GET/PATCH /me/prefs (preference axes). All of them require a live

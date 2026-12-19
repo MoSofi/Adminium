@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A RECORD'S TAB OF AN ADD-ON'S ROWS — the stock links of a dish, the cards
  * used on an order — listed and edited where their owner is looked at.

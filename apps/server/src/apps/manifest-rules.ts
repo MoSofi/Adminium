@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The column rules and option lists an app's manifest asks for, written as
  * the operator's own would be — and taken back only while they are still

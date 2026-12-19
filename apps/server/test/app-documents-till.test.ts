@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A till's documents through its staff screen, on SQLite, Postgres and MySQL.
  *

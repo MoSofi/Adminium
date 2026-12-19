@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * AN IN-SITE PAGE'S OWN HEAD, as words (`surfaces/page-head.ts`, from 0.3.91):
  * the title the skin kit's `usePageHead` sets, the description and sharing

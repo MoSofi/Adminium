@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A LEAVE REQUEST SENT TWICE IS ONE REQUEST, on SQLite, Postgres and MySQL. A
  * save with a retry key goes through the tree: the same rules, and a repeat

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * SQL DDL parser — dialect and statement variants the two Northwind dumps do
  * not contain. Every input here is a shape a real dump or migration file

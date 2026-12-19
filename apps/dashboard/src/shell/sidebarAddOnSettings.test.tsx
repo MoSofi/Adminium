@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The settings of an add-on a reader keeps through the per-add-on grant
  * (`addOn:<key>:settings`, an app's role carries it), without managing

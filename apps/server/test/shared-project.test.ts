@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A project the desktop app shares on the network (`ComposeServerOptions.shared`).
  *

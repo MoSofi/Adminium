@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Manifest validation entry point. Layers the envelope schema with the v1
  * publisher policy: the installer rejects any `publisher.id` other than

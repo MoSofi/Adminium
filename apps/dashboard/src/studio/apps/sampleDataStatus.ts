@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Whether an app's (or an add-on's) sample data is loaded: the one read the
  * banner on its pages needs.

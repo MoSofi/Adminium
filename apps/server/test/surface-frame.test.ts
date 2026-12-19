@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * An app's customer screen in a frame on the owner's website
  * (`plugins/surface-frame.ts`): which addresses a listed website may load, on

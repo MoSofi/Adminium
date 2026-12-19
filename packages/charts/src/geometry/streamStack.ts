@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Streamgraph stacking geometry (`chart-stream`, research/widget-registry.md):
  * centered ("silhouette") stacked bands over time. Pure + DOM-free; the

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A move the clock makes renews a code as any change does, on every engine:
  * a ticket offered to a friend whose offer runs out goes back to the sender

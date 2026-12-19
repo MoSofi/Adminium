@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `page-chat` template — the component the dashboard PageRenderer mounts for
  * `template: 'page-chat'` envelopes, plus the pure chat field-mapping helpers

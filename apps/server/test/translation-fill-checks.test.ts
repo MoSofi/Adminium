@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What Fill with AI holds a model's word to before it is written, how it cuts
  * a language's words into batches, what it sends and how it reads the

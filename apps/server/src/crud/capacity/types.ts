@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE LIMIT GUARD'S VOCABULARY — what a write hands the guard, and what the
  * guard answers.

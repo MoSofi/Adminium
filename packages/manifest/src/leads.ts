@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * LEADS: THE ADD-ON BLOCK'S `leads` WORD.
  *

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The questions a route OUTSIDE the data routes asks about the rows its
  * caller reaches (`row-limit.ts`): a route that hands out something made

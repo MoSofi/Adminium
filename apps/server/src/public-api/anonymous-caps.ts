@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The limits on a create nobody signed in for — a first visit booked by a
  * stranger, which is also a way to fill a diary and to have the venue email

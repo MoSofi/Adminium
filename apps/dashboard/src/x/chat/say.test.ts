@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * How the chat window writes things down: times, counts, e-mails and web
  * addresses in the mono face (a closing full stop left to the sentence);

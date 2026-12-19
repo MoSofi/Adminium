@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A `leave-figures` binding: the Overview's leave figures, and Get started's
  * checks, answered from the leave rows of a table carrying the leave word.

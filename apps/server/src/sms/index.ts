@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The SMS provider layer. A send path calls `createSmsService(...).send`, the
  * stop list implements `SmsStopList`, an inbound route reads `.credentials()`.

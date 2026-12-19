@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The forms door's own routes, over a catalog a test hands in: the content
  * policy every answer carries (exact, in both modes), the headers, the

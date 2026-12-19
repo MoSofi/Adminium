@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `/studio/public-api` — API keys & tokens, router-mounted: the route is
  * lazy, sits behind `StudioGuard`, and publishes its heading through the

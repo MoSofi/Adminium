@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A person found by address, when writers meet — on every engine, over the
  * public API of an app installed by the real installer:

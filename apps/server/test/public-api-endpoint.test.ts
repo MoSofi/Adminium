@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `public-api/endpoint.ts` — the endpoint definition, its compile, and the
  * generated defaults.

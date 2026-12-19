@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * App-level toast queue (mutations + undo): one `useToastQueue` +
  * `ToastStack` mounted by AppShell; pages push through context.

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * e2e boot script: boots the BUILT @adminium/server serving the BUILT
  * dashboard, against a Northwind source database on the engine chosen by

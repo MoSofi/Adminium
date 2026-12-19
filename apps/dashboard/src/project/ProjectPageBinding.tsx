@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The `project-page` template: a page written by hand in the project folder,
  * `pages/<slug>.tsx`.

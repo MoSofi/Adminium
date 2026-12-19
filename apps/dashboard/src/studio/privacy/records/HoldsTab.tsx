@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Holds" (comp lines 229–262, dialogs 371–421): who must not be deleted for
  * now, placed and lifted here. A hold's reason stays on this page: someone

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE LEAVE FEED ON EVERY META STORE. Its link's nonce is a row of
  * `adminium_calendar_feeds`, and every fetch reads the account, its end date

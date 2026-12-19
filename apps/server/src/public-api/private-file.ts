@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A file a signed-in person downloads through the row that names it:
  * `GET /public/files/:ref/:rowId/:column`.

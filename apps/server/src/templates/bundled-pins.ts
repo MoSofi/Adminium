@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The site templates this build bundles, by key, version and the hash of each
  * package: a copy of the pins of `scripts/release/templates-bundle.json`,

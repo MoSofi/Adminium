@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A form's `landing` ending: one of the business's own landing pages, named
  * by its row key in a pages add-on. It is added beside `words` and `page`, so

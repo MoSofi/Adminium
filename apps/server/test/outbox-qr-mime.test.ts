@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A TICKET EMAIL AS IT LEAVES: the outbox's sender queues it, the mail job
  * delivers it, and nodemailer composes the message a mail client receives.

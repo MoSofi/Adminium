@@ -35,7 +35,7 @@ There are two kinds of manifest:
   "name": "Visits",
   "version": "1.0.0",
   "publisher": { "id": "adminium", "name": "Adminium" },
-  "license": "AGPL-3.0-only",
+  "license": "MIT",
   "description": { "key": "mft.visits.desc", "fallback": "Book and track client visits." },
   "categories": ["operations"],
   "compatibility": { "minAdminiumVersion": "0.3.27" },

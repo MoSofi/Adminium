@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A `calendar-connections` binding: how many people of a table have a
  * connected calendar, by state. Whole or left out, as a team's figures are: it

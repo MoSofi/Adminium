@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A Visitors card as a figure for a board ("Add to a board"): the same counts, read by the server's visitor
  * figures, drawn on the card a board draws that shape on. On a board the figure follows the board's own period

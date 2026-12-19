@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Each app's replies switch, for the holder of the Texts set-up right
  * (`GET/PUT /texts/replies`).

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE WORDS A DESK'S MAIL IS DATED AND TIMED IN: the hours it answers in, a
  * day, a span of days. Each in the mail's language, in Latin digits (a figure

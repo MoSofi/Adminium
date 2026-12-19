@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The whole point of 0037, end to end: a package that only ever existed on the
  * local disk survives a deploy that empties it.
@@ -49,7 +49,7 @@ function addOnManifest() {
     name: 'Render Kit',
     version: VERSION,
     publisher: { name: 'Adminium' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: `addon.${KEY}.line`, fallback: 'x' },
     categories: ['data'],
     compatibility: { minAdminiumVersion: '1.0.0', requires: [] },

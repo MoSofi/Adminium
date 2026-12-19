@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The pieces gated media is made of (LA3, LA17), one at a time: the signed
  * link, the byte range, a film's length, the kinds the bytes say, the players

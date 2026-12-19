@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * New rule › "A figure crosses a line": a board, one of its single numbers, the side and the line make a figure
  * rule checked every 15 minutes; a list or a table on the board is not offered.

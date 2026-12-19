@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A mail sender per workspace, on SQLite, PostgreSQL and MySQL.
  *

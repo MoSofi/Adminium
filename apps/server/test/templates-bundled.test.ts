@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE SITE TEMPLATES THAT COME WITH ADMINIUM, so "Start from a template" is
  * never empty offline (the pins and the fetch script that writes the folder:

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * AN APP'S SAMPLE QUIZ KEYS (plan 92, CF22), on the real server over a school
  * and a forms add-on, each engine.

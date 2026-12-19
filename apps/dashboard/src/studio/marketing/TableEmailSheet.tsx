@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "E-mail settings for {table}": a people table's e-mail sheet (comp
  * `Email To Contacts.dc.html` 7a / 7b 962-1012), a 500px side sheet from the

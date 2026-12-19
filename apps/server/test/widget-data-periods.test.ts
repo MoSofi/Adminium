@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The period grammar: the spans a page's period control names
  * ("7 days", "30 days", "this month" to today, "last month", a custom range)

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A pasted Figma link, read strictly: the frames Figma's "Copy link" gives are taken, and every other
  * link is refused with the sentence that says what to paste instead.

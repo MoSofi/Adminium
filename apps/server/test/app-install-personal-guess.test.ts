@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The validator's guess of personal data from a column's name is the
  * install's: for each column of a people table and of an orders table, what

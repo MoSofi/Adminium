@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A signed-in customer's activity (wave 0171) on every available dialect: looks are kept per customer
  * row, newest first, at most 500 per customer (the oldest go); a look past a column's width is dropped; a customer's

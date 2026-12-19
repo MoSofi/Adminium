@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A desk's rights beyond reaching a ticket (`desk:<install>:reports` and the
  * rest), asked of the install whose table the desk is.

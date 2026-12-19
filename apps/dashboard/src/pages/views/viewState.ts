@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Round-trip between the page-crud toolbar grid state and a persisted view
  * config. Applying a saved view must reproduce exactly the query the grid

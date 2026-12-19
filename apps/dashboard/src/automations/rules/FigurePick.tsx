@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * New rule › "A figure crosses a line": a board, one of its cards that is a single number (or a line over time,
  * watched as its last period), above / below / changes by %, and the line. The rule then reads the figure as the

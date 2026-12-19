@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * An online shop that shares its menu with a till: the released Point of Sale
  * 0.2.2 manifest, and a shop built beside it whose four menu tables are

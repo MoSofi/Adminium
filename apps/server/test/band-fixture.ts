@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A shop whose prices fall in bands: a line's quantity among its product's
  * price breaks (coasters 1/4/8/12, flyers 1/25/250/1000, a sign with none),

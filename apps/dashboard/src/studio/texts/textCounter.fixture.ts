@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The design data block's texts (its `sms-data.js`), composed there
  * and counted by its own `countText`: [what, text, table, encoding, characters, units, segments, left].

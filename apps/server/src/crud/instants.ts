@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE ONE PLACE A SERVER-SIDE "NOW" IS SPELLED FOR A SOURCE COLUMN.
  *

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `system` family shared helpers (annex) — PURE module (no React, no
  * @adminium/ui, no lucide). Imported by both the family's config module and its

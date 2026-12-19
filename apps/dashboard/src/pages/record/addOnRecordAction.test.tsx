@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 // @vitest-environment happy-dom
 /**
  * AN ADD-ON'S ACTION ON A RECORD PAGE (`record.actions` on a companies table).

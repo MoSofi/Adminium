@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * boardChangesRepo — adminium_board_changes (0167): what Milo changed on a
  * board, so it can be undone.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Two words a checkout that takes payment needs: a state a new row may be made
  * in besides the first (`states.starts`: an order made already waiting for its

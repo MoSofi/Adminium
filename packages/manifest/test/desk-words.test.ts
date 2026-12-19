@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What a generated page offers beyond its form — a record's buttons, a tab's
  * own words, a list's filters and bulk action — a role's grant on an add-on's

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Signing in on the dashboard's own address with `?next=` naming one of the
  * dashboard's screens (a bookmark of the privacy page, a link a colleague

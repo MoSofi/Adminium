@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Structural edits over a block list (`model/ops.ts`; the comp's `applyOp`,
  * 1317-1323): insert, delete, move. The SAME op is applied locally and, when

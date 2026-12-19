@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE KEEPING SWEEP FOR FOUND PEOPLE — once a day, the engine erases:
  *

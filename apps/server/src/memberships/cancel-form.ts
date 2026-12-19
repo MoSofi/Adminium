@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE PUBLIC CANCEL FORM: a member cancels with a name and an address alone,
  * signed in or not, as consumer law asks of anything signed up for online.

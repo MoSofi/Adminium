@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The server's languages: which are offered in every language picker, and
  * adding one of your own. Studio › Translations › Languages opens it ("Add a

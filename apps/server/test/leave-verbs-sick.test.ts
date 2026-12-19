@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * SICKNESS, on SQLite, Postgres and MySQL. A report always goes in and takes
  * the slot, while the leave it displaced keeps charging until HR hands the day

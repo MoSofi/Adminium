@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `expiryNotice`: a read-logged table's holders are told each morning how many
  * of its rows run out soon, and the first date. One valid manifest, then each
@@ -65,7 +65,7 @@ function manifest(over: { rule?: Doc | null; floor?: string; outbox?: Doc | null
     name: 'People',
     version: '1.0.0',
     publisher: { id: 'adminium', name: 'Adminium' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'd', fallback: 'People.' },
     categories: ['operations'],
     compatibility: { minAdminiumVersion: over.floor ?? LEAVE_MIN },

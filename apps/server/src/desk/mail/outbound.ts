@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHAT A DESK MAIL GOES OUT WITH, beside its words: the parts that let the
  * answer find its ticket again, and let nothing else.

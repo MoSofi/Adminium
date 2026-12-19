@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A record's consent routes judged as a change of that row, against the whole
  * server on every engine: whoever may change the row (its owner, whoever

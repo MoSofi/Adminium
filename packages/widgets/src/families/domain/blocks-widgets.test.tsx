@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 // @vitest-environment happy-dom
 /**
  * TRACK BUILDER unit tests (annex) — `document-canvas` + the 22 `block-*`

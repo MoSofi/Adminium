@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The Code tab's three routes, on a whole server over a real project folder:
  * the list of an app's files, one file's text, and a save by hand.

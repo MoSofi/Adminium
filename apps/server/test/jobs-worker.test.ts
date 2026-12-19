@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * JobWorker over the sqlite meta queue: claim → run → complete, progress
  * fan-out on `jobs:<id>`, exponential backoff → dead-letter, the portable

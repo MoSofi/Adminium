@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A streamed run against OpenAI's Chat Completions API, and against servers
  * that say they speak it.

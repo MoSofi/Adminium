@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Q17: what the engine logs about somebody who only uses an app's screens.
  * Their sign-in events are marked as they are written and go after 30 days,

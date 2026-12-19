@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `leaveState`: THE ONE READ of a person's balance. Home, "Why is my balance
  * this?", the dry-run, the Overview and every preview call it. It writes

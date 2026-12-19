@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * An HTML site that is a folder: the walk that never follows a link and stops at its limits,
  * the read that refuses a file swapped while it is read, the listing of a project's HTML sites that

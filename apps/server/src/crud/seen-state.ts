@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The state a staff writer saw a row in (`from` on a change): the change is
  * made only while the row is still there — a row another screen moved on

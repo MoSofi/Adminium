@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Zod schemas for the JSON payloads stored in adminium_* json columns.
  * Repos validate every JSON write against these — an invalid payload

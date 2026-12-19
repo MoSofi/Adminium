@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The app settings page's "Parts" card: the parts of the app its owner
  * switches on and off, and, in the install check, the ticks they start with.

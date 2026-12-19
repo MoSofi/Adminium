@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE LANGUAGE A MESSAGE IS WRITTEN IN, when the app reads it from the row the
  * message is about: an order placed in German is written to in German, even

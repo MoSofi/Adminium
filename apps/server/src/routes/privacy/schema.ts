@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The privacy routes' bodies and replies (`routes/privacy/index.ts`).
  */

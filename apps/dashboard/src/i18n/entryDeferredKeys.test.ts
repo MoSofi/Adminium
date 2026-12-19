@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The entry gate (`scripts/check-entry-budget.mjs`) refuses an entry chunk
  * that names a key of a deferred group of `common`: every such group, as

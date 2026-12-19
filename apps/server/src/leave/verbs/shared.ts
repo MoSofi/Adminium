@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What every leave verb shares. A verb runs after the row's own UPDATE, under
  * the person's lock and in its transaction: whatever it refuses, the move is

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `/api/v1/designer/figma`, the whole server: a person connects their own Figma token, imports a
  * frame, and sends it with a message. Figma is a fake reached through the safe fetch's own seams (a

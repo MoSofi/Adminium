@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Several customer surfaces on one install, over the wire, on every engine
  * this run can reach: one customer key for all of them, the audience of each

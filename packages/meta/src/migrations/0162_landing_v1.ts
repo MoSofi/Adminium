@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Wave 0162 — the version 1 copy of a landing page, kept when the engine moves
  * a landing pages add-on's stored pages to the site format.

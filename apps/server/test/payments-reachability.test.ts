@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Can customers reach this server?" names the first fact that rules online
  * payments out, in a fixed order, and never calls anyone to find out.

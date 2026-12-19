@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The test price add-on installed through the add-on routes, attached to a
  * shop installed through the app routes — and a ledger runtime wired the way

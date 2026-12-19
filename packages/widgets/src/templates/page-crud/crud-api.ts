@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * CrudApi — the typed data-access adapter the `page-crud` template receives
  * as a prop. The template never fetches; the dashboard interpreter

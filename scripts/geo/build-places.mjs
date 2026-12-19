@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Builds the place list the server ships: `apps/server/assets/geo/places.tsv.gz`
  * and the `README.md` beside it.

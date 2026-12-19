@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * permissionsRepo — adminium_role_permissions. The `actions` JSON is
  * Zod-validated per resource kind and never queried in SQL (the server

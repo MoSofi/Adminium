@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The first-run wizard's chrome,: a 300px rail carrying the step list and a
  * progress bar, and a centred 560px column carrying kicker, title,

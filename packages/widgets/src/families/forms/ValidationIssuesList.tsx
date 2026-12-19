@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `validation-issues-list` (annex) — severity-toned issue rows: an icon
  * tile, the title, the resolution description, and an outcome count pill.

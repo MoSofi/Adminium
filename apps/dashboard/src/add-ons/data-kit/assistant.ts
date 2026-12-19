@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `host.data.openAssistant`: an add-on page's "Ask Milo" opens the same panel
  * the header's button and ⌘. open, with the page's words in its box. The

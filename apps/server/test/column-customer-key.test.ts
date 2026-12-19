@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A CUSTOMER'S KEY — a column that says "the same person" without saying
  * who. It is made by Adminium from the address beside it, whenever that

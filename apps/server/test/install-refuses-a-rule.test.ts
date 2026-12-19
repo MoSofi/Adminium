@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A RULE AN INSTALL CANNOT KEEP IS NOT LEFT OUT QUIETLY.
  *

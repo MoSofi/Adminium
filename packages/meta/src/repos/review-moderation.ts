@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * reviewModerationRepo — adminium_review_holds and adminium_review_deletions
  * (0185): what Adminium keeps of a review beside the add-on's own row, by the

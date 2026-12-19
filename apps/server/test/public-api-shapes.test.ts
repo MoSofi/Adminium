@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A list's response shape. Shapes apply to the list route only: one row by
  * key and every write keep `{ data }`, and errors keep their envelope

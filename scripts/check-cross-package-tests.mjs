@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Re-run, outside turbo, the unit tests whose verdict depends on a file their
  * own package's turbo cache key never hashes.

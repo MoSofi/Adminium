@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The icons a saved app may take (`Save As App.dc.html`, About the app): the
  * comp's twelve, from the product's pinned lucide set. The file carries the

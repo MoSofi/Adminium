@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Saved-views client — typed wrappers over the views CRUD endpoints. Shapes
  * mirror the server Zod reply (`apps/server/src/routes/views/schema.ts`) and

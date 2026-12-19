@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE DESK'S STAFF VERBS, on SQLite, Postgres and MySQL, through the server's
  * own routes: a reply checked before a row is written, mailed with its own

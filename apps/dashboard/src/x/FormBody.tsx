@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE FORM ITSELF, as a stranger fills it in: drawn by a form's own page
  * (`XApp.tsx`, its title the page's `h1`) and by a landing page's Form block

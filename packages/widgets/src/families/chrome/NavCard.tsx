@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `nav-card` (annex) — clickable surface card: tinted icon tile, title, 2-line
  * description, hover lift + sliding arrow; for hub/landing pages inside the

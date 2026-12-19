@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What a design needs from outside the project: npm packages, fonts (which
  * are packages too), and sites pictures are shown from.

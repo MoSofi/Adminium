@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `leave-report-run`: writes the accountant's report for the person who asked,
  * while they still hold the grant. Whose records it holds goes in the read log

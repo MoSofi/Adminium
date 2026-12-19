@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `/about`: version + AGPL licence + source offer + meta engine, and the update
  * notice's gating on the `updates.checkEnabled` preference — including the
@@ -29,7 +29,7 @@ class FakeWebSocket {
 function makeAbout(overrides: Partial<AboutData> = {}): AboutData {
   return {
     version: '0.5.0',
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     sourceUrl: 'https://github.com/MoSofi/Adminium',
     licenseUrl: 'https://github.com/MoSofi/Adminium/blob/main/LICENSE',
     metaEngine: 'postgres',
@@ -102,7 +102,7 @@ describe('AboutPage', () => {
     expect(await screen.findByRole('heading', { name: 'About Adminium' })).toBeDefined();
 
     expect(screen.getByText('0.5.0')).toBeDefined();
-    expect(screen.getByText('AGPL-3.0-only')).toBeDefined();
+    expect(screen.getByText('MIT')).toBeDefined();
     expect(screen.getByText('PostgreSQL')).toBeDefined();
     expect(screen.getByText('v22.14.0')).toBeDefined();
   });

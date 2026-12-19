@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * ONE MAIL, READ: what the worker parsed, turned into the typed reading the
  * support thread acts on ({@link MailReading}).

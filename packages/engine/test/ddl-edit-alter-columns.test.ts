@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `alterColumns`, and the link column `addColumns` may carry — the two doors an
  * app update adapts a table it already has through.

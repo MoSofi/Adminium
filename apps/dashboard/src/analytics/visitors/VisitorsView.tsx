@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Analytics › Visitors, as its comp draws it (`Analytics Place.dc.html`,
  * frames F5, F6, F6·2 and F11): fed by props, so a story or a test draws any

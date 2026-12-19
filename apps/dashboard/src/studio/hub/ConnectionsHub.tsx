@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `/studio` — the connections manager hub (ported from `Data
  * Connections.dc.html` per the checklist): stat tiles over the fleet, one

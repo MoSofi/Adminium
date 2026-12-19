@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Wave 0042 — what an app that books people needs from the meta store:
  * sessions that prove more than a lookup, emailed codes, a second browser key

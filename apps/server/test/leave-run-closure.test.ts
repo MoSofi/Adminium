@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A COMPANY CLOSURE through the routes, on SQLite, Postgres and MySQL: the
  * calendar's company days come out of each person's annual leave on the slots

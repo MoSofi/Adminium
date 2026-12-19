@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Today" is the venue's day, and a chart's hours are the venue's hours — on
  * every engine. A café in Tokyo that sold a coffee at half past midnight sold

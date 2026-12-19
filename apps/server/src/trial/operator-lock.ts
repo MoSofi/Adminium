@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Set by the operator": a setting the environment decides, shown read-only
  * and refused on save (the `designer.live` pattern).

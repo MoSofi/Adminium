@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A fake operator for "Connect Supabase": both sides of the hand-off an
  * operator's connect service plays, for tests and for trying the flow on

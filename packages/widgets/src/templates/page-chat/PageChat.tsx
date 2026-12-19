@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 import { useMaybeT } from '../../lib/i18n.js';
 import { Button, EmptyState, Spinner } from '@adminium/ui';
 import { useMemo, useRef, useState } from 'react';

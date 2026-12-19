@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * RECORDS RUNNING OUT, TOLD AS A NUMBER (`table.expiryNotice`). No rule may
  * name a read-logged table, so this job is the one way its holders hear that

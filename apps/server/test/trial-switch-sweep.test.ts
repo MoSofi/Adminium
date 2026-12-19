@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Every question `trialPolicy` answers has a test that shows it both ways: refused where the trial or hosted profile
  * turns it off, and allowed on a server where it is on.

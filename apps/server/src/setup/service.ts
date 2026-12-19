@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * First-run setup service (M10 +). The ONE code path behind both front doors:
  * the `/api/v1/setup/*` routes the dashboard's first-run wizard drives, and the

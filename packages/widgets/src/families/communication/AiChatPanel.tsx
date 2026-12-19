@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 import { Button, EmptyState, IconTile, Input, Spinner } from '@adminium/ui';
 import { useMaybeT } from '../../lib/i18n.js';
 import { KeyRound, Send, Sparkles } from 'lucide-react';

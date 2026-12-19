@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A rule the assistant drafted, on the rules page (comp `Milo Automations`,
  * 01–04): the card's preview is the builder's own drawing, small and

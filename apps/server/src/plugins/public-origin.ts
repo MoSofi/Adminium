@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Learns `system.publicOrigin` from a settings admin's ordinary writes
  * (security/public-origin.ts explains the setting and every condition).

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHAT AN ORDER TOOK OFF, AS A LIST PRINTS IT — pure.
  *

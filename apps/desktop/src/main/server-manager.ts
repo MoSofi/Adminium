@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * ServerManager — forks, supervises and shuts down the embedded server
  * (topology, boot sequence steps 5/7/9).

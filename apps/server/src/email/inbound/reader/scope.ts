@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHAT IS OURS, for the scrub (`scrub.ts`): every host our links are built on
  * and every address our mail goes out from or comes in at, read fresh for each

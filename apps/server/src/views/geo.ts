@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A visitor's country: the one place an address becomes a
  * country, for region rules (`decide()`) and the `country` measure.

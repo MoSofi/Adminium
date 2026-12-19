@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Own-account session and credential management: `GET /auth/sessions`,
  * `DELETE /auth/sessions/:id`, `POST /auth/password/change` — plus the

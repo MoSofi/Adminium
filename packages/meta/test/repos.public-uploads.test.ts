@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Files strangers uploaded (wave 0074), on every available dialect: attach is
  * all or nothing (another form, another address, a file that expired or was

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * UNDOING A CLOSE, through the routes, on SQLite, Postgres and MySQL: per
  * line and newest first, refused with the figure when the carried days are

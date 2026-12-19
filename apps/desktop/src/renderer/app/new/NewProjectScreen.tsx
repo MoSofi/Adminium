@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * New app: a name, and where its project is kept. The folder is always one of
  * its own, made from the name; main judges it as the name is typed and again

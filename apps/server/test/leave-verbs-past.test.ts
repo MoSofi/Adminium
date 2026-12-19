@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A PAST ABSENCE RECORDED, on SQLite, Postgres and MySQL, by the person's
  * manager or HR: never refused for being short, which goes on an overdraft lot

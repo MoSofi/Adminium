@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The inbound parts stand on their own: a server with no SMS account and some
  * other channel still sweeps, and SMS joins them as one channel among others.

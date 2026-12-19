@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A fake of Figma's REST API and its picture storage, reached through the safe fetch's own seams:
  * `resolve` answers every name with a public address, and `connect` answers the request in this

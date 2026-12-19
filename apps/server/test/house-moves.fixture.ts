@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A small guest house, installed for real, for the rules a stay's life needs
  * beyond its moves:

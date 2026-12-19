@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What the Designer's top bars gain inside the desktop app, when the window
  * holds a project folder: the project's name as a button with the three

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Public access" on a folder app's page, where a person allows it: the list
  * is the server's, the yes carries the list's checksum, what was allowed can

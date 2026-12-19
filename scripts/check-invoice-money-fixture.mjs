@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Invoice money-fixture gate — every copy of the arithmetic law's table must
  * be byte-identical (as amended by O25).

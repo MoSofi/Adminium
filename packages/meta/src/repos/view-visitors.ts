@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * viewVisitorsRepo — adminium_view_visitors (0169): a door's different
  * visitors of one day, as a HyperLogLog sketch.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Reading a frame from Figma: the cache by version, the two halves kept apart, one import at a time,
  * the count and the pause by Figma account, and the picture made to fit. Every counted read is

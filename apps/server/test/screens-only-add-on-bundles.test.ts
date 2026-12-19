@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE ADD-ON CODE A SCREENS-ONLY ROLE IS TOLD OF IS THE CODE IT IS SERVED.
  *

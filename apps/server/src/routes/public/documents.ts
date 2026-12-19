@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Which documents a signed-in person may see and ask for through a public
  * key — the rules the `/public/documents*` routes share.

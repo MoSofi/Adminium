@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A new hold that lets the buyer's old one go holds the old order where a
  * write holds its own rows — after the totals both orders climb into — so it

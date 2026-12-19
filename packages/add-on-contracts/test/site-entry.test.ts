@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `@adminium/add-on-contracts/site` is the engine's own site format: a page an
  * add-on checks with it is read the way the seal and the pages door read it.

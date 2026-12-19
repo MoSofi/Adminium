@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A payment provider loads only from a vouched package, is chosen by key,
  * is built per operation with its own egress client and this mode's
@@ -37,7 +37,7 @@ function manifestFor(key: string): AddOnManifest {
     name: key,
     version: '1.0.0',
     publisher: { id: 'adminium', name: 'Adminium' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: `addon.${key}.line`, fallback: 'x' },
     categories: ['payments'],
     compatibility: { minAdminiumVersion: '0.3.1' },

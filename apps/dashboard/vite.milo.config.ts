@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The assistant on an app's own staff address: a SECOND build, run after the
  * dashboard's, into the same `dist`.

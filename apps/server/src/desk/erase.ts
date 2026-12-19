@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * AN ERASED PERSON ON A SUPPORT DESK. The erase empties their customer row
  * and its copies (`privacy/erase-rows.ts`); a desk keeps more of them than

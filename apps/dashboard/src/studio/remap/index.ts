@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Studio schema remap editor. Route contract: the Studio router renders
  * `<RemapEditor connectionId={...} />` at `/studio/:connectionId/remap`.

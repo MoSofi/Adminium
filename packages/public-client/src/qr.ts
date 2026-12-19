@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `@adminium/public-client/qr` — a ticket's QR code drawn in the browser, the
  * same one Adminium puts in the ticket's email: the same encoder, pinned to

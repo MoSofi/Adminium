@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * File → "Open a project…" with an "Export everything" file: what it holds, a
  * name and a folder for the NEW project made from it, and the password of the

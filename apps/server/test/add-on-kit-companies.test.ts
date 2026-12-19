@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHAT A LEAD SOURCE ADD-ON'S PAGE IS TOLD OF THE COMPANIES TABLES.
  *

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The outbound-email ENQUEUE half (the handler half is `jobs/email-send.ts`).
  *

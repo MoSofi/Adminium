@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Exact fixed-point decimal arithmetic over BigInt — the money law for derived
  * columns.

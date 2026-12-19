@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The Designer's start prompt: the operator's first request, built for the
  * instance's owner once, right after the first-run account step.

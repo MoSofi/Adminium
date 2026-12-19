@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What a way to pay is called: every Stripe Checkout type by its owner's mark
  * (never the raw id the sandbox walk saw: "amazon pay", "mb way"), the generic

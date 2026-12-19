@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Supabase's mark, as Supabase publishes it (`supabase-logo-icon.svg` in the
  * supabase/supabase repository, also on supabase.com/brand-assets), drawn

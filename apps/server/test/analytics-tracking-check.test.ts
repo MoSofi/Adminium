@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Check a visitor" (`POST /api/v1/analytics/tracking/check`), on the whole server over each meta engine: what a
  * visitor from one country would be asked at each place under a setting sent with it, stored nowhere.
@@ -23,7 +23,7 @@ const app = (): Record<string, unknown> => ({
   name: 'Checked',
   version: '1.0.0',
   publisher: { id: 'local', name: 'Made here' },
-  license: 'AGPL-3.0-only',
+  license: 'MIT',
   description: { key: 'd', fallback: 'Checked.' },
   categories: ['operations'],
   compatibility: { minAdminiumVersion: '0.3.0' },

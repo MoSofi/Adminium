@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `chart-stacked-bar-100` primitive (research/widget-registry.md): a single
  * horizontal 100% bar of gapped segments + a multi-column legend. Composed from

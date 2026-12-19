@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * An add-on's Sources: the services a lead source add-on speaks for, each
  * with its own key, switch and caps (`lead-sources/`).

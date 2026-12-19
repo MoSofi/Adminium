@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What a stranger's answer to a form is counted by (wave 0073), on every
  * available dialect: a mark counts from its moment, by subject and purpose;

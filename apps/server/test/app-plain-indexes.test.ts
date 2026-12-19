@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A plain index on a link a limit counts by (`index: true`), on every
  * engine: a fresh install makes it (MySQL's foreign key makes one already);

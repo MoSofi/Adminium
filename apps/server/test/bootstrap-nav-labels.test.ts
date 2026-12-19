@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Bootstrap nav connection labels: every nav item carries its owning
  * `connectionId` + `connectionName` so multi-connection sidebars can group

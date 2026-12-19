@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The addresses an operator gives an instance: where it answers, and where
  * links in its email point.

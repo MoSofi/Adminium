@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE SITE DOOR (`routes/sites-door/index.ts`): a site's published copy is
  * read at `/x/sites/api/<app>/site` only while sites are on, the operator

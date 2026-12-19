@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The add-on page host, end to end, on a REAL i18next instance — the twin of
  * `studio/studioRoute.i18n.test.tsx`.

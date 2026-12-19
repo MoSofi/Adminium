@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A campaign mail's Message-ID names its send-log row: made from the row's id
  * and the From's domain, and read back from whatever form a mail service

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Fill in the company" in the builder: offered only on a companies table of
  * a database where a lead source add-on with a free register is installed;

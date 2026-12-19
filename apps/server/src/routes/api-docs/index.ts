@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `GET /api/v1/api-docs` — what the public `/api-docs` page lists.
  * No key and no session: the page is for strangers.

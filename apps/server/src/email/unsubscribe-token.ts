@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE UNSUBSCRIBE TOKEN — what every marketing mail's unsubscribe link and
  * its one-click header carry, and what the mail door reads back.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A SKIN FOLDER ON A RELEASED APP, in a browser: `adminium skin preview`.
  *

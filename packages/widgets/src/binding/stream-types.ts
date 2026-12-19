@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `stream` data-binding shape — client transport contracts (`stream`, realtime).
  * Append-only event delivery for the live widgets (`realtime-feed`, live

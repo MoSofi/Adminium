@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Widget-data states for the LOGS/MEDIA/CHAT archetype pages.
  *

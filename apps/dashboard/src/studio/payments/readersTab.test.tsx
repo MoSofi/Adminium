@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Payments → Card readers: pairing a reader by the code it shows, its row
  * (online, test), unpairing; someone who may only view sees no pairing.

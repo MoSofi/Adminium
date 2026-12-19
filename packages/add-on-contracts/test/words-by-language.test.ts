@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A text that is drawn before an add-on's code runs — a page's title in the
  * sidebar, a group's heading, a tab on a record — carries its other

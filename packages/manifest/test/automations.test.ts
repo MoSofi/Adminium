@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The rules a manifest ships: written as the rules page stores one, about
  * the manifest's own tables, roles and templates, and held to what a rule can

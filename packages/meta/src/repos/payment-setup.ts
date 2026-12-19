@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The payments set-up repos (migration 0062): pay links, payable
  * profiles, ways to pay, the small settings documents and the card-testing

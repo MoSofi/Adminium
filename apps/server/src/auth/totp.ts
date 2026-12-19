@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * TOTP two-factor auth: RFC 6238 via `otpauth`, 6 digits / 30 s / SHA-1 /
  * ±1 step verify window. Secrets are encrypted at rest (AES-256-GCM,

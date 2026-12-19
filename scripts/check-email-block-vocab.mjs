@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Email block vocabulary gate - the mail renderer, the email editor and the
  * generic canvas must agree.

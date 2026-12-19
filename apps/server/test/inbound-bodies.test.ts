@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The inbound core's side of received mail, on every engine: bytes stay bytes, a
  * body past 256 KiB is a sealed file, and that file goes wherever its body

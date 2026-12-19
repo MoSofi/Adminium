@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Visit counting drawn on its own, as a site's page mounts it: the measuring script is loaded only on a site's page
  * (and, for its clicks alone, on a landing page it can name), only after a yes to measuring, and only where the server

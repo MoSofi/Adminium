@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A PERSON'S FORM ANSWERS AND SURVEY INVITATIONS, by their address: the part
  * of a person's data a forms add-on keeps (`sources.ts` finds, `export.ts`

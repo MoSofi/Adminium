@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The Email card on a trial: the operator's mail service in place of the mail
  * server fields (the Trial Mode comp, view 6). Everything in it is the

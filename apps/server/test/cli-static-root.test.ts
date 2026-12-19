@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Dashboard-build resolution + the published-package wiring (the `adminium`
  * package "bundles the server, the dashboard `dist/`, and the meta migrations

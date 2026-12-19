@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `make_pictures`: the Designer's chat makes pictures with AI itself, for a
  * spot, for a table's sample rows, or one for each group of them, and puts

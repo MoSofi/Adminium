@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE WORDS OF THE INBOUND CORE: what a channel (texts, mail) gives the door,
  * and what the door and the job give back.

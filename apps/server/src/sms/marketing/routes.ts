@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Studio → Texts → Marketing: what the console's send dialog, its results and
  * a person's consent card read and do.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A project's widgets, drawn. Loaded lazily by `scope.tsx` the first time a
  * page shows one.

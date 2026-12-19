@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * COLUMNS ANSWERED ONLY AS THERE OR NOT. A list asked with `presentOnly` gets
  * `true` or `false` for those columns, so a screen that must say only that a

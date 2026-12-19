@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Two-way conversations on every engine: the real send path, the real inbound
  * channel and door, the real thread store and the real routes under the real

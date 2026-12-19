@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The loader that imports the project's browser code;
  * `bootstrapProject.ts` reads where it is.

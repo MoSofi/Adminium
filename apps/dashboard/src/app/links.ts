@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Navigation href helpers: the only way shell and page code build links to
  * generated pages. Leaf module (no router import) so PageRenderer can consume

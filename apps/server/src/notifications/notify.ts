@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The shared in-app notification writer (`notifications:<userId>`): every
  * producer inserts through `notificationsRepo` and, when it has the hub,

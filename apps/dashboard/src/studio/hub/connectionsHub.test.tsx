@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Connections hub component tests: card rendering (engine badge, health
  * pill, counts, relative snapshot age), the header/empty CTAs, the

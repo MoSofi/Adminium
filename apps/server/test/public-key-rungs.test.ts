@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE WHOLE KEY IS NO SWITCH A STRANGER CAN PULL. A browser key's reads and
  * writes count on the key as a whole, every visitor together — and a few

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 import { useEffect } from 'react';
 
 import { chartTableOf, type ChartTable, type ChartTableOptions } from '../lib/chart-table.js';

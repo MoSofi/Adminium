@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Anthropic Messages API client. Auth: `x-api-key` + `anthropic-version`; POST
  * `/v1/messages`, STREAMED, through the runner's own reader ({@link streamAnthropic}),

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * CONNECTING, CHANGING AND REMOVING THE RESEND ACCOUNT, and what its screen
  * reads.

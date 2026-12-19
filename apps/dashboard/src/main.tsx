@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Entry: the pre-hydration guard already ran from index.html (inline literal
  * of @adminium/tokens preHydrationScript), so the first paint carries the

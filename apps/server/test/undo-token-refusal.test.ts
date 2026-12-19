@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A REFUSED UNDO KEEPS ITS TOKEN, against the whole server on SQLite, Postgres
  * and MySQL, and once with the meta store on each engine:
@@ -24,7 +24,7 @@ function notesApp(): Record<string, unknown> {
     name: 'Notes',
     version: '0.1.0',
     publisher: { id: 'adminium', name: 'Adminium' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'd', fallback: 'Notes.' },
     categories: ['crm'],
     compatibility: { minAdminiumVersion: '0.3.38', engines: ['postgres', 'mysql', 'sqlite'] },

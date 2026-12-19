@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A cleaned SVG: read by a strict XML reader, kept from an allow-list,
  * written again from its tree. What draws nothing (a script, an event

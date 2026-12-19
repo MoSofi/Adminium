@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * AN APP'S DOCUMENT OF A KIND ITS ADD-ON DOES NOT DRAW YET, on SQLite,
  * Postgres and MySQL.

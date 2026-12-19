@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * FILES FROM STRANGERS: taken, kept unattached for a while, attached by the
  * stranger's next write, removed with the row that took them.

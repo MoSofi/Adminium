@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * AN INSTALLED APP'S SETTINGS TABLE KEEPS ONE ROW, against the whole server
  * through the real installer, with the app's database on SQLite, Postgres and
@@ -27,7 +27,7 @@ const shop: Record<string, unknown> = {
   name: 'Shop',
   version: '0.1.0',
   publisher: { id: 'adminium', name: 'Adminium', url: 'https://adminium.dev' },
-  license: 'AGPL-3.0-only',
+  license: 'MIT',
   description: { key: 'mft.shop.desc', fallback: 'A shop.' },
   categories: ['crm'],
   navGroups: [{ key: 'shop', label: { 'en-US': 'Shop' }, order: 1 }],

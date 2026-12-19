@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The two picture blocks (comp 321, 327): the image placeholder and the
  * payment QR.

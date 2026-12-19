@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The test ledger's own deciding file, held to what every `posting-rows`
  * provider owes — and asked the way a save asks it: compiled from its bytes

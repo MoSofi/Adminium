@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Where the draft came from: the format it is in, the variables it uses, the
  * tables that were read, the checks the model says it made, and what the turn

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE CODE OF AN ADD-ON'S PAGE IS THE PAGE. An add-on that installs like an
  * app keeps each page of its code behind that page's own permission: the

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `/studio/legal` — Legal texts (comp `ConsoleLegal.dc.html`, parts A and B,
  * in the dashboard's own Studio shell).

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Choose existing…" on the wire: the URLs, bodies and refusals that actually
  * leave and come back, with `fetch` itself stubbed (a test that cannot fail

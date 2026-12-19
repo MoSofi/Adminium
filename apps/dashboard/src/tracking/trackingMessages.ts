@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The `tracking` message namespace is DEFERRED: Tracking's words load with Studio › Privacy › Tracking or with
  * Analytics › Visitors › What is counted, never with the dashboard's first load. Each surface calls

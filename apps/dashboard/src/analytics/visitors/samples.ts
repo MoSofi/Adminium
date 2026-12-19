@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A week of made-up visits, as the analytics read answers them, and the week
  * before: for the tab's tests and its stories. A bakery's site, its landing

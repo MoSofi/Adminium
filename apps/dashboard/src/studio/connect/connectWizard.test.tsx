@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Connect wizard component tests (/02/03 +) — happy-dom, fetch mocked like
  * the sibling api tests (no msw): step navigation, source-mode switching,

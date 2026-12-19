@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Pure-geometry contract for the "bars & ranking" chart group: every layout is
  * deterministic (same input → deep-equal output, so server-side report

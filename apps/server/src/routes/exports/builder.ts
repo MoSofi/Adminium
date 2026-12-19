@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The export builder's reads, mounted inside `exportsRoutes` under
  * `/api/v1`:

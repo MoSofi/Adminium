@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Teams, a page of its own; the People list; and the rows a person leaves
  * behind.

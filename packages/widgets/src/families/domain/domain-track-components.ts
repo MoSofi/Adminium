@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `domain` family component barrel — the single lazy-import target for this
  * family's definitions, so the registry metadata graph reaches the widget

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * packageReviewsRepo — adminium_package_reviews (0156): a package's bytes as
  * told to the server's operator, and the verdict on them.

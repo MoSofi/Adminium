@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The sheet a card of "Start with an app" opens (Designer Pieces, piece 1).
  *

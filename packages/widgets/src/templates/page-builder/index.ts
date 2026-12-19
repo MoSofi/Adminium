@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `page-builder` template barrel — the renderer plus the pure config/doc
  * algebra the host bindings and the engine's generator consume. Mirrors

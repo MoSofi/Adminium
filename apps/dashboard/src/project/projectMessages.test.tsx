@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The deferred `project` namespace, wired (`projectMessages.ts`): a project
  * cell waits for the namespace and then speaks the reader's language, instead

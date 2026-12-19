@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The first-run consent step. Two independent opt-ins, both rendered OFF and
  * both requiring a deliberate flip — nothing here is pre-checked, which is the

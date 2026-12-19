@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Tracking › Notice paragraph (frame 8): the suggested privacy-notice paragraph, written by the server from the
  * switches, places and regions (`GET /api/v1/analytics/notice`), in any of the eight languages.

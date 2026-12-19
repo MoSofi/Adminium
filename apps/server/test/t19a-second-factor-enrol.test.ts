@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * T19a proof (plan 92 T19, engine attacker review): setting up a second
  * factor asks for no password, now that it unlocks grants (LA23).
@@ -29,7 +29,7 @@ const app = {
   name: 'School',
   version: '1.0.0',
   publisher: { id: 'local', name: 'Made here' },
-  license: 'AGPL-3.0-only',
+  license: 'MIT',
   description: { key: 'd', fallback: 'School.' },
   categories: ['operations'],
   compatibility: { minAdminiumVersion: WORD_FLOORS['roles.secondFactor'] },

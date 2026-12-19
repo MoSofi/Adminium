@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Waves 0020 + 0021 (the add-on runtime's meta surface).
  *

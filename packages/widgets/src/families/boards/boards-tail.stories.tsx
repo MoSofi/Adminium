@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * TRACK TABLES-CAL-BOARDS `boards` M7 Wave-4 TAIL stories (annex): the
  * standalone `board-card` and the `inline-compose-card` quick-add — each

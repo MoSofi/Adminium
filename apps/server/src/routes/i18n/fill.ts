@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * FILL WITH AI, ITS ROUTES (`translations/fill/service.ts` is the run).
  *

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A LANDING PAGE, DRAWN: the one renderer the stranger's page and the
  * add-on's editor canvas both use, so the canvas looks exactly like the page

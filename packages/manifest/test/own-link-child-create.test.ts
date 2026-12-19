@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A child made through a row's own link (an extra added to the stay the
  * stay's own link opened): the create names the parent it is made under by

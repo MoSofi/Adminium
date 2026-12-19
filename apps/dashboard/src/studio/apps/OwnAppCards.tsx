@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The cards an app's page gains for an app someone made (`Your Own App
  * Page.dc.html`) and for one copy of an app installed on several databases

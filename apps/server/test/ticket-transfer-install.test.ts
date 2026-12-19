@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A ticket sent to a friend, as a box office's manifest writes it: the
  * addresses a ticket's own link may be emailed to, and the columns the buyer

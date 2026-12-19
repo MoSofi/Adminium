@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * @adminium/server — Fastify 5 application plus the M0 config layer (env,
  * secrets, bootstrap file). `buildServer()` assembles the app; `start()` runs

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * React context carrying the app's realtime {@link StreamTransport}. The host
  * app (`apps/dashboard`) constructs the concrete WS/SSE transport once and

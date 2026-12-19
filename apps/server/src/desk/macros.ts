@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * SAVED REPLIES AND BULK ACTIONS, built from the staff verbs.
  *

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The Import modal: a bundle's preview counts the kinds and the (key,
  * locale) pairs that already exist, and Replace posts `mode: 'replace'`.

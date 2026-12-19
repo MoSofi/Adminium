@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What can be paid, by kind, against fake sources: the shape tables (`@1`
  * takes manual payments only, `@2` online too), the designer invoices (which

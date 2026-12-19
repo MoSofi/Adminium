@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE PRICE RULE SURVIVES THE TRIP from a manifest to what the write path
  * reads: stored with every key it was written with, its child tables by

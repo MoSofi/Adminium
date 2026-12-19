@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A project folder in the desktop app: the app's own server
  * child serves the folder as a terminal would, and the window opens Adminium

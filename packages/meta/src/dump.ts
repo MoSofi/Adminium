@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A meta store as a portable dump: every `adminium_*` table as plain JSON rows
  * that any of the three dialects can load back. The instance archive

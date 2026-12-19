@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The wording ledger (wave 0168) on every available dialect: showing a group's words opens a version once
  * and closes the group's other open one; showing an older version again opens it again; an answer adds to its

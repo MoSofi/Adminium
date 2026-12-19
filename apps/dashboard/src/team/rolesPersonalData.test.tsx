@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "See personal data in records" in the Roles matrix: the grant that shows
  * people's phone numbers and addresses in clear. It is its own row because

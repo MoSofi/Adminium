@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `@adminium/add-on-contracts/landing` — the landing page vocabulary: a
  * page's document, its blocks, links and pictures, the assistant's marks, the

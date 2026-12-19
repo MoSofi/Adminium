@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What one app install has for shipping: the carriers attached to it, which
  * one it uses, and where its parcels leave from.

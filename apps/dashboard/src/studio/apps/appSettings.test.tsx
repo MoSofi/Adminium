@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * One app's own page: what it shows, and that each control sends exactly the
  * change it names — a switch sends `off`, a choice sends its value, Disable

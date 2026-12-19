@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The six DOCUMENT languages (the comp's `langs()` 1183-1192, `i18n()`
  * 1194-1202, `localize()` 1203-1207).

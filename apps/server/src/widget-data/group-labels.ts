@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What a group keyed by a foreign key is called — "Dr Rao", not `7`.
  *

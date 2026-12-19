@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * SIGNING A MAILBOX IN WITH MICROSOFT OR GOOGLE: the owner's app, a sign-in
  * from start to end, and the tokens a poll reads with.

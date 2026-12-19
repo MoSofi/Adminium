@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Step 1 — generation intent (Console comp "What do you need?"). Option
  * cards for the four intent variants; the comp's unimplemented 'split'

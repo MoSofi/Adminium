@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * notificationSchedulesRepo — adminium_notification_schedules: when a person
  * is told. Their time zone, the hours of each weekday they are not to be

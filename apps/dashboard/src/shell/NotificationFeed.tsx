@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The body of the topbar bell's popover: the feed over `/me/notifications`
  * and the way to the notification settings.

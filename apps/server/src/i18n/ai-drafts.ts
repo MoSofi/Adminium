@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHETHER A LANGUAGE SHOWS CUSTOMERS THE WORDS A MODEL DRAFTED that nobody
  * approved yet: a switch per language, off unless a person turns it on

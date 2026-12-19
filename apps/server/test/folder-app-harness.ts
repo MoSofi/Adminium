@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * An app in a project folder, run against a real database: a temp project
  * with the starter `adminium app new` writes, built the way `adminium build`

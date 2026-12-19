@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * An http(s) address somebody else wrote, checked before every call and
  * called at what was checked: a webhook, a storage endpoint.

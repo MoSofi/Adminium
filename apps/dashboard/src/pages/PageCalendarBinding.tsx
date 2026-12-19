@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `page-calendar` binding: projects the page envelope onto the real
  * `PageCalendar` template from `@adminium/widgets`.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A SIGN-UP CONFIRMED: what the confirm page (`/m/c/<token>`) reads and does.
  *

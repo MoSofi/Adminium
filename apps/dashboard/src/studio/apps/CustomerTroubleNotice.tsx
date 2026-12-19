@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Customers cannot use this app yet" — said at the top of an app's page
  * when its customer screens are switched on and cannot answer.

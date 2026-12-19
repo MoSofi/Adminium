@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Shared, framework-light helpers for the `tables` family M7 Wave-4 TAIL slice
  * (annex) — envelope extraction, tone coercion, the good/bad delta polarity

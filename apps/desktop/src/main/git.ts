@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * git for a project's versions: found on this computer, or fetched on a
  * person's yes.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * An add-on that keeps tables of its own declares what an app declares:
  * generated pages, roles, rules, option lists, emails, sample data, public

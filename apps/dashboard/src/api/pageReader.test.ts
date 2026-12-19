@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The page document's reader is a chunk of its own (it is zod): the first
  * paint holds only `pageReader.ts`, which fetches it. Each case starts from a

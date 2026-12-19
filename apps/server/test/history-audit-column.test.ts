@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A column whose earlier values only the audit log keeps (`column.history:
  * "audit"`), at the two places a row as it was leaves the server outside

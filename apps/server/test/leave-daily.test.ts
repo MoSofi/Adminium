@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE LEAVE MORNING, on SQLite, Postgres and MySQL. The job does each person's
  * morning when their location's clock reads 06:xx, and writes only what time

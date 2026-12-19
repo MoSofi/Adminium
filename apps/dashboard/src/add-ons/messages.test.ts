@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * An add-on's own catalogue, and the two properties that make it safe to hand
  * one to the host: the add-on's words are readable, and no add-on can read

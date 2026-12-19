@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A CANCEL BY THE STUDIO IS REFUNDED IN FULL BY ITSELF, whoever at the studio
  * pressed it and however late (MON-9, cQ28), on SQLite, Postgres and MySQL. A

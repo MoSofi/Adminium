@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * TRACK OPS — shared PURE helpers for the ops / billing / API / marketing
  * cards. JSX-free and React-free: imported by BOTH the family's config module

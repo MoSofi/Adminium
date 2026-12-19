@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A LIMIT ON A LEDGER'S OWN TABLE HOLDS FOR PLANNED ROWS TOO.
  *

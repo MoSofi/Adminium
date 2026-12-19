@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The connections list, as every studio screen reads it. Its own module, so a
  * screen that Data connections opens (Save as app's wizard, from a workspace

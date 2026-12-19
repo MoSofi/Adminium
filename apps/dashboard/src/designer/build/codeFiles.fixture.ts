@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /** The Code tab's model at rest, for tests that draw the work area and are not about the Code tab. */
 import type { CodeFiles } from './useCodeFiles.js';
 

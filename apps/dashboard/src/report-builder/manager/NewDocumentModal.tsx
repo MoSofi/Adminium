@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The New modal (M15; comp 64-96, props 570-577): a dashed *Blank report*
  * tile and the twelve starters in a four-column grid, each starter a

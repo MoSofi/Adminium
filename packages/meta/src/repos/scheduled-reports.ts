@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * scheduledReportsRepo — adminium_scheduled_reports: one row per recurring
  * report. The row stores WHAT and WHEN (`schedule` per

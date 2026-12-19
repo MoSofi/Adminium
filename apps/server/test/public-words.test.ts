@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A PUBLIC ENTRY AN ADD-ON ANSWERS IN ITS OWN STOCK WORDS.
  *

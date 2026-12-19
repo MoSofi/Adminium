@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Whose deciding code may run, and when it may change. A package is trusted
  * by its bytes (bundled, or as the catalogue named it) or, outside

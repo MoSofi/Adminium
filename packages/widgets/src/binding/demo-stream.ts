@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Deterministic seeded demo stream (demo mode, determinism). Unbound stream
  * widgets — Storybook, builder-palette previews, first-run empty states —

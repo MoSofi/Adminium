@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /** Who is told of a request, and the one answer a colleague gets about who is away (R1, DC-14). */
 import { describe, expect, it } from 'vitest';
 

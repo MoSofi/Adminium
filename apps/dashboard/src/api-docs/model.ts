@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The explorer's pure half: which cards an endpoint has, what each one is
  * called, the playground's URL and prefilled body, and the status line. No

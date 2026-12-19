@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * About API client: GET /api/v1/about and /api/v1/about/update-check. Shapes
  * mirror apps/server src/routes/about/schema.ts (type-only copy per the

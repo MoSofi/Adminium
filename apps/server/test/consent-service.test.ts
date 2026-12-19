@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The consent door (`src/consent/`) over a meta store on every engine: one
  * stop-list row per address as `normaliseAddress` spells it, entries that keep

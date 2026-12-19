@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The programs a project's server may start, as the app provides them: its own
  * main program run as Node, the npm it carries, and three stand-ins (`node`,

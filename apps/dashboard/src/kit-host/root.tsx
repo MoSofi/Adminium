@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The ground every mounted part stands on: a React root of the kit's own
  * inside the app's element, the part's words in the person's language, and

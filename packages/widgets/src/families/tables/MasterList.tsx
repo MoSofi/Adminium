@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 import { useMaybeT } from '../../lib/i18n.js';
 import { Avatar, ProgressBar, StatusPill, Switch } from '@adminium/ui';
 import { useState } from 'react';

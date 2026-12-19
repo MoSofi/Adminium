@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /** The desk's tables and people as an app with customers declares them, for the customer and privacy tests. */
 import { deskTables } from '../../../packages/manifest/test/ticket-desk-fixture.js';
 

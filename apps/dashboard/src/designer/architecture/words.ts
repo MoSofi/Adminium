@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The Architecture tab's words for what the server names by id: the sides,
  * the customers, the tiles of what comes with Adminium, the kinds of line.

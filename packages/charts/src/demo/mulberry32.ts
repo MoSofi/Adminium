@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Deterministic seeded PRNG + hash: seed = FNV-1a hash of the widget
  * instance id → previews are stable across reloads and screenshot tests are

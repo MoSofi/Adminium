@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The marketplace API's wire format, `adminium-marketplace/1` — what
  * `https://adminium.dev/api/v1/marketplace/apps` and `/add-ons` answer, as an

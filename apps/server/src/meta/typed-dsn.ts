@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The guard on a meta-store DSN that somebody TYPED INTO A ROUTE:
  * `POST /setup/probe`, `POST /setup/adopt` and `POST /meta/relocate`.

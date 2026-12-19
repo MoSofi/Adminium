@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * One review-diff row: checkbox · table/column identifier chip · heuristic
  * value → LLM value side-by-side · confidence meter · reason · status pill.

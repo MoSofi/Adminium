@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * An entry that finds its person by the address a guest types
  * (`find_or_create`): which table the person is kept in and by which column,

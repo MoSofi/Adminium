@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHAT A FILE MADE FROM A DASHBOARD CARRIES BESIDE AN ORDINARY APP.
  *

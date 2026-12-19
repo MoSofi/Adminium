@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Make it yours" keeps every word of the manifest. A copy is the renamed
  * manifest written as part files: a field the parts have no file for, a rule

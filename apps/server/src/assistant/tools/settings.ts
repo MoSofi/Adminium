@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The workspace tools: the handful of settings a draft has to agree with, and
  * the variables an email document may use.

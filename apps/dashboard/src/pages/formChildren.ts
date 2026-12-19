@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The tables a line-items field draws from, keyed by relation: the page
  * REPLY's shape projected onto the template's. Shared by the crud and record

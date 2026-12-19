@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * An export file is untrusted input: hand-made exports that try to decide what
  * only the server or the person may decide. Each is built from a real export

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `boards` family public surface (annex) — the kanban board + swimlane grid
  * components plus their registry metadata. Component code is also reachable

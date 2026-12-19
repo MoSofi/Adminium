@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE GRID OF PICTURES EVERY PICKER DRAWS. One keyboard model, whoever hosts
  * it: a `listbox` with one tab stop and a roving focus; the arrows move (the

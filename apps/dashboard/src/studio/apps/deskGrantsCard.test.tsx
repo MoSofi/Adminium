@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What an app's roles may do at its desk beyond answering is said before
  * anyone installs it, right by right, and an update that newly gives one says

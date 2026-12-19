@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A RELEASED APP WEARING ONE OF ITS BUILT-IN LOOKS, in Chromium, for
  * `adminium skin new <app> --from <look>`: the throwaway Adminium of

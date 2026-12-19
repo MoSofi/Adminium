@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * automationsRepo + automationRunsRepo. The behaviours worth pinning are
  * the ones a later change could quietly break:

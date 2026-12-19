@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Studio › Templates: `GET /api/v1/templates/catalog` (the kept list, or a fresh one when asked or when none is
  * kept; a refusal said, the kept list shown) and `PUT /api/v1/templates/catalog` (the switch, audited, and what the

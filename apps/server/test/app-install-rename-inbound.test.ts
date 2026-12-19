@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * AN APP MOVES THE OPERATOR'S TABLE ASIDE, AND THE TABLES THAT LINK TO IT.
  *
@@ -91,7 +91,7 @@ describe.each(ENGINES)('renaming the operator\'s table out of an app\'s way, on 
       name: 'Notes',
       version: '1.0.0',
       publisher: { id: 'adminium', name: 'Adminium' },
-      license: 'AGPL-3.0-only',
+      license: 'MIT',
       description: { key: 'd', fallback: 'Notes.' },
       categories: ['operations'],
       compatibility: { minAdminiumVersion: '0.1.0' },

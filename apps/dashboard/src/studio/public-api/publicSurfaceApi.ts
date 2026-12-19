@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Public-surface data layer over `/api/v1/public-api`,
  * `/api/v1/public-scopes` and `/api/v1/public-keys`

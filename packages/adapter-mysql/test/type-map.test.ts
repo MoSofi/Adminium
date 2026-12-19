@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Offline unit tests — COLUMN_TYPE → LogicalType mapping (MySQL column),
  * enum(...)/set(...) parsing, default classification, CHECK-enum synthesis,

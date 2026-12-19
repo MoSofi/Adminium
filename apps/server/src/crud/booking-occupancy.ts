@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * HOW MUCH OF A PERSON'S WORKING TIME WAS BOOKED, over a run of venue days:
  * the minutes of their rows in the states asked, against the minutes they

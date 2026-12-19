@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * CODES A GUEST TYPES, ON THE PUBLIC API: what each try costs, and the rows a
  * code unlocks for reading.

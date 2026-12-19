@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE INVOICES ADD-ON'S `invoice@3`, KEPT BY ADMINIUM ON EVERY ENGINE
  * (plan 92, CR-INV-1 and CR-INV-2).

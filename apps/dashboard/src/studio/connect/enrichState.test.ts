@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Pure enrich-step rules — section/locale toggles, provider-card gating,
  * request shaping, the BYO merge gate, the repair message, and prompt

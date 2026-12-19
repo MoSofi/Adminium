@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The row a move moves too (a stay checked in turns its room occupied) is
  * told as a change of its own whoever made the move, on every engine: a

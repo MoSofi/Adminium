@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * emailTemplatesRepo — adminium_email_templates. One table, two kinds: a
  * `template` is a document the product sends (a password reset, an invite,

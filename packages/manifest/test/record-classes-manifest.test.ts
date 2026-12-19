@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `recordClasses`: what an app keeps, for how long, and what happens then.
  * One valid manifest, then each test breaks one thing and reads its sentence.
@@ -39,7 +39,7 @@ function manifest(classes: unknown): Doc {
     name: 'Staff',
     version: '1.0.0',
     publisher: { id: 'adminium', name: 'Adminium' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'd', fallback: 'Staff.' },
     categories: ['operations'],
     compatibility: { minAdminiumVersion: WORD_FLOORS['app.recordClasses'] },

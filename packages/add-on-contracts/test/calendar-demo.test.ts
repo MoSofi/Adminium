@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The built-in demo calendar beyond the conformance suite: push channels,
  * planned failures, what a person does in their own calendar, and the hook.

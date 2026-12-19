@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `progress-log-console` (annex) — terminal-style streaming checklist: mono log
  * lines, done lines get a green check, the active line gets a spinner, with a

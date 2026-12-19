@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The "Send text" step (comp `Text Templates` X36): offered in the step
  * picker beside the e-mail step, edited in its own card, and kept exactly as

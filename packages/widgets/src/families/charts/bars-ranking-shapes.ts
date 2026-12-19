@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Lenient payload narrowing for the "bars & ranking" group's envelopes.
  * Widget components receive `data: unknown` (already non-empty per the

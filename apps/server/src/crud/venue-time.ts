@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE VENUE'S CLOCK — a wall time where the venue is, not where the server is.
  *

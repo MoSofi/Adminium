@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Every workspace-file story renders without throwing: a story that crashes
  * reads as a timeout in the visual run, far from its cause.

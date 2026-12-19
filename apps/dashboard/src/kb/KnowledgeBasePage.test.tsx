@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `/help`: local search over the checked-in index, category cards that double
  * as filter toggles (the keeper), the filtered empty state, and the deep

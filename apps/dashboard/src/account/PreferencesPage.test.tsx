@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * /account/preferences integration: inheritance badges from the raw
  * NULL-per-axis prefs, override → PATCH payload via the app-root

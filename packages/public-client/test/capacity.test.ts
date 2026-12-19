@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A limit's questions from a page: a strip of days of a slot limit, the rows
  * of a parent limit, the pools of a night limit with the earliest arrival —

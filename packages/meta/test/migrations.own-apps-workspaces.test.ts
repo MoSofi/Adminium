@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Wave 0075: saves, after-install items, workspaces and their files, on every
  * available dialect, over a store that already holds rows.

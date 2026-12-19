@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Onboarding query + dismissal. The state is admin-only (the server guards
  * it with `system:connections:manage`), so the query is gated on the

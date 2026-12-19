@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * MARKETING TEXT RUNS: one text template sent to the people of one table who
  * agreed to marketing texts.

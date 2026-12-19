@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * NO UPDATE, RESTART, RENAME OR EDIT LEAVES A ROLE REACHING MORE ROWS THAN IT DID.
  *

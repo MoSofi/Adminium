@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A link that may name only some rows (`linkable`), as the manifest check
  * reads it: a rule of a foreign key, its conditions on the columns of the
@@ -20,7 +20,7 @@ function quotes(rules: Record<string, unknown> = { linkable: { where: [{ column:
     name: 'Quotes',
     version: '0.1.0',
     publisher: { id: 'adminium', name: 'Adminium', url: 'https://adminium.dev' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'mft.quotes.desc', fallback: 'Quotes.' },
     categories: ['operations'],
     compatibility: { minAdminiumVersion: '0.3.28', engines: ['postgres', 'mysql', 'sqlite'] },

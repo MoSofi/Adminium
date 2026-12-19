@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Save as app: what the flow hands its two shapes (the quick save and the
  * wizard) — one draft, one inventory, one plan.

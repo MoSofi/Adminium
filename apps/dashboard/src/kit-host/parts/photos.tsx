@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The photo field, mounted on an app's own screen (the photos of a job a
  * crew signs off).

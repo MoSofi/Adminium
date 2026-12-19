@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A ledger stays inside its own tables. One named case for each way a
  * declaration could reach outside them, each refused with its own code.

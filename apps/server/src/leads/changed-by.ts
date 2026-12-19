@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHO LAST CHANGED ONE FIELD OF A RECORD, BY NAME.
  *

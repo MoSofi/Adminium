@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What every canvas block body receives: ONE block object plus the editing
  * surface, and the viewer's locale for the three figures `Intl` formats.

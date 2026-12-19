@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A SHOP'S OWN SKIN PACKAGE, on its row in Studio: for each shop it is attached to, whether that shop wears it,
  * and when it doesn't, why, with the place in the package and the reason the

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What a project folder holds, read WITHOUT running anything of it: no config
  * file is built or imported, no `.env` is loaded into the environment, nothing

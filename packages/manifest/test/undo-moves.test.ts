@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A move that takes back the one before it (`undo` on a listed move), the
  * stamps it empties (`stamp.clearOnBack`) and a message that waits a few

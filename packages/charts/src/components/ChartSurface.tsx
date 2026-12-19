@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Responsive SVG viewport shared by every chart: ResizeObserver-driven width,
  * fixed pixel height, padding model, direction context, mount-animation flag,

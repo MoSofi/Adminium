@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Mail on a trial instance: all of it is on, and all of it goes through the
  * operator's relay (`ADMINIUM_TRIAL_SMTP_URL`), shaped so the relay cannot be

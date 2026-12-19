@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A SHOPPER'S DESIGN, MADE WITH AN ADD-ON, ON TWO SHOPS THAT SHARE ONE INSTALL.
  *

@@ -1,7 +1,7 @@
 ---
 name: adminium-template
 description: Make a site template for Adminium — a site app as data (tables, staff pages, its site, made-up sample rows and pictures) that anyone remixes into an app of their own — check it, preview it and pack it. Use when someone wants to share a site as a template, turn a site app into one, start a template from another, or get one ready for the catalog. Sites are still being built and need ADMINIUM_EXPERIMENTAL_SITES=on.
-license: AGPL-3.0-only
+license: MIT
 ---
 
 # A site template

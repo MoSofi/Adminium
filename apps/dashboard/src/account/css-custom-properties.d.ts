@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 // The sanctioned no-style-prop escape hatch passes CSS custom properties through the
 // style attribute. React's CSSProperties doesn't type `--*`
 // keys by default; this augmentation admits exactly those (mirrors

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `capacity` — how much of a pool a table's rows may take. One rule, three
  * ways of naming the pool:

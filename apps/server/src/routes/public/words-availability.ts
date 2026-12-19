@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `GET /public/availability/:ref` FOR AN ENTRY AN ADD-ON ANSWERS — in, low
  * or out for each row a page asks about, in the add-on's own stock words.

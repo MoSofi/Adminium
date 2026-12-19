@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Shared contract types: provider ids, the run status machine, and a
  * constructible `EnrichmentSet`.

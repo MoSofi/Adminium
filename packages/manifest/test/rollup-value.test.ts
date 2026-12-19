@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A total over rows added up exactly: what SQLite, adding decimals as floats,
  * gets wrong at a half cent, and what a price a guest was shown is compared

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `calendar` family TRACK CAL component barrel — the single lazy-import target
  * for this track's definitions, so the registry's metadata graph reaches the

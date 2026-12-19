@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Delete my details" takes the person's stored labels and customs invoices,
  * on every engine, as the staff erasure does: on every order linked to them,

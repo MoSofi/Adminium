@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * REMOVING AN ADD-ON THAT KEEPS TABLES OF ITS OWN.
  *

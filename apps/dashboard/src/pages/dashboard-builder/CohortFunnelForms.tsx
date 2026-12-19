@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The binding editor's cohort and funnel forms: who comes back, and how far
  * rows get. Presentation only; what they write, and what is still missing,

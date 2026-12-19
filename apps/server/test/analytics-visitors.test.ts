@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `GET /api/v1/analytics/visitors`, on every meta engine, with keys as wide as their columns: the
  * Super Admin reads every install's series, totals and top things; nobody without the grant reads anything; a
@@ -23,7 +23,7 @@ const app = (): Record<string, unknown> => ({
   name: 'Visited',
   version: '1.0.0',
   publisher: { id: 'local', name: 'Made here' },
-  license: 'AGPL-3.0-only',
+  license: 'MIT',
   description: { key: 'd', fallback: 'Visited.' },
   categories: ['operations'],
   compatibility: { minAdminiumVersion: '0.3.0' },

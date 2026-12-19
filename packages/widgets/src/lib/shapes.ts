@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Lenient payload narrowing for the canonical envelopes. Widget components
  * receive `data: unknown` from WidgetHost (already known to be non-empty

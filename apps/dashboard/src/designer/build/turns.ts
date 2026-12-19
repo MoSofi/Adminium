@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A session's events folded into what the chat draws: one entry per turn,
  * with the person's message, the Designer's text, its steps, its cards and

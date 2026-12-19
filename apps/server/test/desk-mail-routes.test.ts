@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A desk's link routes, through the public gate: a confirm link is looked at
  * without spending it, every link that cannot be used answers one 410, and a

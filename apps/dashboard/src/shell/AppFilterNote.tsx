@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The line a screen shows while it is narrowed to one installed app (the
  * address's `app`, as an entry of the app's section opens it): what is shown,

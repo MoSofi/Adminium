@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHAT A SITE'S PAGE READS, AND READING IT: every data element the page
  * draws (its own, and its header's and footer's) asks the site door for its

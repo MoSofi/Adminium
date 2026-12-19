@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Wave 0024 (files & storage): `adminium_storage_destinations` lands with its
  * one-default invariant, and `adminium_files` gains the destination pointer

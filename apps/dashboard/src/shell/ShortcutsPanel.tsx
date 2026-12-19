@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Shortcuts panel (Shortcuts Panel.dc.html): a Modal rendering the LIVE
  * registration set from the shortcut manager — never a hardcoded list — as

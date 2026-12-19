@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * An app package as the store receives one: a real npm-shaped tarball, so the
  * store's own hardening runs on it.

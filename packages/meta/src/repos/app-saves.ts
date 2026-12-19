@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Apps a person saves, what an install still needs, and workspace files
  * (wave 0075).

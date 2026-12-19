@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * reportDocumentsRepo — adminium_report_documents (wave 0030). One table,
  * two kinds: a `template` is a reusable layout, a `report` is a document

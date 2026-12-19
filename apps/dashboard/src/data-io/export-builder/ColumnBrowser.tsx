@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The end pane of step 2 — "Add columns" (comp 261-452): the search, the
  * schema warning, the Suggested chips, the "From <table>" rows, the linked

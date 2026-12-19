@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Trial mode, walked in a browser on an instance booted the way an operator
  * boots one: the built CLI's `adminium start`, its meta store on the leg's

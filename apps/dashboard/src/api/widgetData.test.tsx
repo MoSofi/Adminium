@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Widget-data batch binding: descriptor extraction from the dashboard
  * layout, batch dedupe (one round trip per page mount), and the per-item

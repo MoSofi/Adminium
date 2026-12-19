@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The trial and hosted environment: every
  * variable parsed in one block, the boots that fail, and the implied values

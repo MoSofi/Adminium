@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Every trial and operator string is operator-neutral: the engine runs for whoever operates it, so none of its words, in
  * any of the 8 locales, names adminium.app, a company or a domain, or quotes a

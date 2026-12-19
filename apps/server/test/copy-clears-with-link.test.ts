@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `clearsWithLink`: an update that empties a copy's link empties the copy. It
  * is a word a manifest asks for. Two columns beside each other, the same in all
@@ -20,7 +20,7 @@ function app(): Record<string, unknown> {
     name: 'Clears',
     version: '0.1.0',
     publisher: { id: 'adminium', name: 'Adminium', url: 'https://adminium.dev' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'mft.clears.desc', fallback: 'Copies.' },
     categories: ['operations'],
     compatibility: { minAdminiumVersion: LEAVE_MIN, engines: ['postgres', 'mysql', 'sqlite'] },

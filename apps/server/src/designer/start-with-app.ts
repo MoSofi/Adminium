@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Start with an app": a published app copied into the project and made the
  * person's own, as a job with three steps a page can show.

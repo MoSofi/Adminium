@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The doors to own code, on whole composed servers, under trial mode and the
  * hosted profile and on an ordinary server: package uploads, the Designer's

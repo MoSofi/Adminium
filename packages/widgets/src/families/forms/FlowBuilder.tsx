@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `flow-builder` (annex) — a vertical workflow canvas of typed nodes
  * (trigger=accent, condition=warn, action=pos) joined by connectors, with live

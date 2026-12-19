@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Uninstalling an app, ported from `Installed Apps.dc.html`'s Uninstall
  * dialog: what goes and what stays, side by side, read from the server's own

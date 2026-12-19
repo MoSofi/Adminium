@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A date a followed copy moves (`stamp.follows`): an `addDays` stamp counted
  * from a copy that follows its row, worked out again when the follow rewrites
@@ -21,7 +21,7 @@ function manifest(stamp: Stamp, options: { floor?: string; follow?: boolean } = 
     name: 'Lists',
     version: '1.0.0',
     publisher: { id: 'adminium', name: 'Adminium' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'd', fallback: 'Checklists.' },
     categories: ['operations'],
     compatibility: { minAdminiumVersion: options.floor ?? LEAVE_MIN },

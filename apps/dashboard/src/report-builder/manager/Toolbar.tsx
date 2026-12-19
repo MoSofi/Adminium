@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The manager's toolbar row (M4–M7; comp 151-163): the Templates/Reports
  * tray with count badges, the search field and the gallery/list segment. The

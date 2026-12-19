@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The test shop written through a real write service, wired the way the
  * server wires one: the kept installs, the price add-on's real deciding file,

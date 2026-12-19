@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The check before `/design` renders. Absent (not found) on a server that does
  * not run the Designer. With no session it is not a redirect to the login

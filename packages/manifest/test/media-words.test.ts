@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Plan 92's words (LA3, LA14): an entry's `media`, the kinds a column takes
  * for films, recordings and captions, the larger size a film may be, the
@@ -36,7 +36,7 @@ function school(lessons: Doc = {}, trailers: Doc = {}, floor = GATED_MEDIA_FLOOR
     name: 'School',
     version: '0.1.0',
     publisher: { id: 'adminium', name: 'Adminium', url: 'https://adminium.dev' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'mft.school.desc', fallback: 'School.' },
     categories: ['commerce'],
     compatibility: { minAdminiumVersion: floor, engines: ['postgres', 'mysql', 'sqlite'] },

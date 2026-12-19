@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Studio → Settings → Connections: "Allow databases on this server"
  * (Trial Mode comp, view 7, lines 305–313).

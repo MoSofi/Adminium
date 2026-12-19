@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE SOURCE DOOR, on SQLite, Postgres and MySQL.
  * A course's gate is held by rows — an enrolment, a credit, an accepted

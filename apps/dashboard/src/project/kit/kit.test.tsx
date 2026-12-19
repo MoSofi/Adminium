@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The project UI kit, piece by piece, as a page written in a project would use
  * it: layout and controls, the data table, toasts through the app's queue, the

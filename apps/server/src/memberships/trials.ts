@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * ENDING NO-CARD TRIALS EARLY: a staff action over every no-card trial of a
  * member table. Each trial that would run past the date ends on it instead;

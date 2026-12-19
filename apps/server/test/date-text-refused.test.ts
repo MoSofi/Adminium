@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * TEXT THAT IS NO DAY OR TIME IS REFUSED, on SQLite, Postgres and MySQL.
  * Postgres and MySQL refuse "the first of December" or a 30 February for a

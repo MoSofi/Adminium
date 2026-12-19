@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A venue-local time sent through the data routes lands on the instant it
  * names, whatever zone this server runs in.

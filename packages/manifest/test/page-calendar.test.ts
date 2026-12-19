@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A calendar page's `config.calendar`: the columns it plots by, checked
  * against the app's own tables. A manifest that names them right validates;
@@ -18,7 +18,7 @@ function manifest(calendar: unknown, template = 'page-calendar') {
     name: 'Clinic',
     version: '1.0.0',
     publisher: { id: 'adminium', name: 'Adminium' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'd', fallback: 'A clinic.' },
     categories: ['operations'],
     compatibility: { minAdminiumVersion: '0.1.0' },

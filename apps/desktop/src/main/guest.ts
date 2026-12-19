@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Connect to another Adminium": an address a person typed, judged before
  * anything is asked of it, then asked one thing (is an Adminium there, and

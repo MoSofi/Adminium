@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The inspector: selecting a block opens Design on it; every kind's schema
  * renders its fields and row cells; a cycle cell steps; Save as reusable

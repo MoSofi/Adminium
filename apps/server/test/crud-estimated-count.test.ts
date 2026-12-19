@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * estimatedTotal() against real engines (semantics): postgres reads
  * pg_class.reltuples, mysql reads information_schema TABLE_ROWS, sqlite always

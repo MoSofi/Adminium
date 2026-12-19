@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHETHER AN EXPIRY NOTICE REACHED ITS PERSON, asked of the mail proof each
  * time the gate reads it. The relay's stamp and the address are read live from

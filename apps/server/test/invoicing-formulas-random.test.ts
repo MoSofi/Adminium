@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A thousand random invoices, written through the write path into the real
  * installed tables, agree with an independent reference to the minor unit on

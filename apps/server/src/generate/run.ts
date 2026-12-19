@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Generation pipeline glue: latest classified snapshot (introspect first
  * when none) → `generatePages()` (@adminium/engine) → validate every

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The kit's `Board`, as code of its own: the dashboard's kanban board, with
  * the kit's plainer card. Drag with a pointer, or with the keyboard (space to

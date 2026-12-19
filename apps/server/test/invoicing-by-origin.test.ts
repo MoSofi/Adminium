@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A `byOrigin` stamp whose word for one side is itself a stamp word —
  * `today`, `now`, `user-name`, `user-id` — writes what that word means, as a

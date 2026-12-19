@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Sample mails for the mail reader's suite, written for it in the shapes real
  * clients send (Gmail, Outlook, Apple Mail, Thunderbird, a mail system's

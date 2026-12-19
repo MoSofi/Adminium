@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Sidebar: 256px rail — logo block + app-version chip and the five fixed nav
  * groups from the bootstrap NavTree (uppercase group labels, accent-soft

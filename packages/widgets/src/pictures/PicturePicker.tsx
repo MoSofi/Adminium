@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * ONE PICTURE PICKER, MANY SOURCES. A dialog of pictures in tabs, each tab a
  * source the host lists for it: no fetch of its own, so the dashboard's CRUD

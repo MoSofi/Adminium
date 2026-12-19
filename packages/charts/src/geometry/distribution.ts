@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Pure, DOM-free layout for the distribution charts
  * (research/widget-registry.md): `chart-boxplot`, `chart-violin`,

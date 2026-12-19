@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What every `adminium app …` command shares: finding the project, and
  * printing a check's findings the way `adminium check` prints its own.

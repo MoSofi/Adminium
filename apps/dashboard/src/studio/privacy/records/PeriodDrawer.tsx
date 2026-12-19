@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Change how long we keep" (comp lines 319–365): a number and a unit, what
  * happens then (shown, not editable: the app decides it), a warning when the

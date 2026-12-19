@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What main needs to serve a project folder that is not Electron's: the port,
  * the words of the one question it asks, and the test seam that opens a folder

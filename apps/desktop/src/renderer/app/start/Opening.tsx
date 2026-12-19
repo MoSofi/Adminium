@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The screens a person may meet between choosing a folder and its project
  * being open: what was found in it, a notice about how it was made, the

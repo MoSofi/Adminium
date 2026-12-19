@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A DESK'S CUSTOMERS, AS ITS SCREENS LIST THEM. One page of the people who
  * wrote in, the most recent real contact first: the latest message on one of

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A stub provider. Its replies are written from the providers' documentation
  * and cannot prove the live APIs.

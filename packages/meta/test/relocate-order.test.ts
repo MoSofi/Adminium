@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The copy order is the insert order. On Postgres and MySQL a foreign key is
  * checked the moment a row lands, and SQLite checks it at commit, so a table

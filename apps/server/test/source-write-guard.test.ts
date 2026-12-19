@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Every write to a source database goes through `crud/write-service.ts`, so
  * that project hooks run for all of them. This test fails when a new direct

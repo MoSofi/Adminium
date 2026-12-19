@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The plain words of what is counted, shared by Studio › Privacy › Tracking and Analytics › Visitors › What is
  * counted. They live in the `tracking` namespace (deferred: `useTrackingMessages`), never in `studio`, because the

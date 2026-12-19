@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * VISIT COUNTING — the slot every `/x/` shell mounts at the foot of a page: a form's page (`XApp`), a landing page
  * and a site (the site renderer's `banner` slot). It reads what this browser is asked at the page's place

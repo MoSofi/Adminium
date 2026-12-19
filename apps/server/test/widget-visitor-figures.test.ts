@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Visitor figures on a board (`kind: 'visitor-figures'`), through
  * the widget-data batch a board loads with, on every meta engine: views over
@@ -29,7 +29,7 @@ const app = (): Record<string, unknown> => ({
   name: 'Visited',
   version: '1.0.0',
   publisher: { id: 'local', name: 'Made here' },
-  license: 'AGPL-3.0-only',
+  license: 'MIT',
   description: { key: 'd', fallback: 'Visited.' },
   categories: ['operations'],
   compatibility: { minAdminiumVersion: '0.3.0' },

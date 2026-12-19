@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * KEEPING A SITE: the canvas's changes written a moment after the last one,
  * through a store the host gives. A burst of changes is one write: the

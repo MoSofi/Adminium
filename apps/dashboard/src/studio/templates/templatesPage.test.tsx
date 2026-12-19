@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Studio › Templates: the cards (credit, line, live demo in a new tab, the Designer's Remix), "Remix needs Adminium
  * Designer" where this server or person has no Designer, Remix opening the new session, a refused remix, and the

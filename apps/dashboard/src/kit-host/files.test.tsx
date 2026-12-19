@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The signature pad and the photo field, mounted as an app's own screen
  * mounts them: a plain element, the side's connection, table, column and

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A lookup into a table the connection's DATABASE role may not read (live PG,
  * Northwind) — the shape of every Supabase app, whose tables key to `auth.users`.

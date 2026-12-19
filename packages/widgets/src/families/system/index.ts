@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `system` family public surface (annex) — the state/feedback components
  * (state-hero, empty-state, status-pill, alert-banner, status-banner-hero,

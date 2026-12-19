@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The words of the customer's page the preview draws a text inside: the
  * back link, the page's heading, the version chip and the legal band. They

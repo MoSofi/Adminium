@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Regression guard for the "matrix quietly only tests sqlite" trap: the
  * dialect harness (test/helpers/db.ts) gates the Postgres and MySQL legs on

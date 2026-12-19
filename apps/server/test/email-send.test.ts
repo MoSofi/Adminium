@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The `email.send` pipeline, end to end without a socket: enqueue seals a
  * rendered body into `adminium_jobs`, the handler opens it and hands it to a

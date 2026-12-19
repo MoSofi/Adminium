@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `validateSchemaEdit` — the rules that fire BEFORE a table's own shape is
  * examined, plus the one literal form `literalMatchesType` waves through.

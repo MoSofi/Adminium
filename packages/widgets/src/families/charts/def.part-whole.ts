@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `charts` family — part-to-whole & hierarchy group: registry definitions +
  * deterministic demoData for `chart-treemap`, `chart-sunburst`,

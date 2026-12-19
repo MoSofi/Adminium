@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Start with an app": built now, shown on Home once the sheet it
  * opens. Its states are what the list route answers: loading, the cards,

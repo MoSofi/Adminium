@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Bootstrap consumption: query fn parses the `{ data }` envelope, nav
  * helpers drive `/` redirect + slug resolution, and auth failures surface as

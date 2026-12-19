@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Value renderers for the review-diff rows: each diff category carries a
  * differently-shaped `llmValue`/`heuristicValue` (the projections in

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * How a table is named inside another manifest's rows: by the manifest that
  * made it and that manifest's own short name, or by its id when nobody made

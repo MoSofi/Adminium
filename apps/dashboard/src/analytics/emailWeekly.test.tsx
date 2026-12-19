@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A board's Share › "Email this weekly": each person's row says what they will get under their own access, a row
  * previews their email over the chosen period, and "Start sending" saves a weekly board email at the chosen day, time and

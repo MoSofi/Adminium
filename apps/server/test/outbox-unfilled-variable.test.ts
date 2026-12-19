@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * AN EMAIL NEVER GOES WITH `{{…}}` IN IT — a studio's handover, on every
  * engine this run can reach, through an app installed by the real installer.

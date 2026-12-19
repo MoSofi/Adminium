@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Notification-centre routes (M7 reports/notifications track), mounted
  * under `/api/v1`. Everything here is per-user `/me` surface — RBAC needs

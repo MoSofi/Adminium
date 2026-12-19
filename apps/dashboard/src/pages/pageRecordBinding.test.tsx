@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * PageRecordBinding integration (WS-C/WS-E): the real router at
  * `/p/customers/r/1` with a detail-block envelope mounts the REAL

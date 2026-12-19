@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A LIST'S OWN BULK ACTION, AS ONE CALLER MAY RUN IT.
  *

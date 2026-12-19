@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A remix's credit (`remix: {from: {key, version, name, author}}`): plain
  * words, strict, any publisher's, read from the release that reads sites,

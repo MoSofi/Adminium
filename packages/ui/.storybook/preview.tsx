@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Storybook preview — the four theming axes as global toolbar items. One
  * decorator drives everything by mounting the real ThemeProvider with the

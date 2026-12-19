@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE INSTANCE ARCHIVE FORMAT (`adminium archive create/restore`), version 1.
  *

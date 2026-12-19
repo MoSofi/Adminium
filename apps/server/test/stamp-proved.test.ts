@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHETHER THE PERSON WAS PROVED, stamped at ordering (`stamp.set.proved`), on
  * SQLite, Postgres and MySQL.

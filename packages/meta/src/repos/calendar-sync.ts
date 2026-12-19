@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * calendarSyncRepo — the sync's own state (wave 0102): per account, the event
  * mirror, the rows waiting to be written out, the push channels and the clashes

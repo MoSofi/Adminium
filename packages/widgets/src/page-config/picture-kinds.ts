@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What makes a column a PICTURE column on a page: its `file` block takes
  * pictures, and nothing else. A block with no `accept`, or one that also takes

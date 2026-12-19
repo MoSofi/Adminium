@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * INSERT A SECTION: the "+" and its dialog. Two tabs: the Library (the
  * built-in sections and a template's) and "From this site" (the site's own

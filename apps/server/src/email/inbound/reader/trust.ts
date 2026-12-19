@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * SENDER TRUST: how far a mail's `From` may be believed, as `pass`,
  * `unknown` or `fail`, from one trusted source per way in.

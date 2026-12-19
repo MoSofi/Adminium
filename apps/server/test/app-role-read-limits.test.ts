@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * An app's role whose READ of a table is limited to some columns — a guest
  * house's housekeeping reads a stay's room, its dates and its late leaving,
@@ -57,7 +57,7 @@ const MANIFEST = {
   name: 'Lodge',
   version: '1.0.0',
   publisher: { id: 'adminium', name: 'Adminium' },
-  license: 'AGPL-3.0-only',
+  license: 'MIT',
   description: { key: 'd', fallback: 'A guest house.' },
   categories: ['operations'],
   compatibility: { minAdminiumVersion: '0.1.0' },

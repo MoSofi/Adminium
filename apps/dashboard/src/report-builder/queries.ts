@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * React-query keys for the report documents. Everything hangs off
  * `['report-documents']` so one invalidation after a mutation refreshes

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The UI walk the E2E specs share: first-run wizard → demo database → app shell
  * → data grid → chart. Selectors are role/label based, matching the repo's

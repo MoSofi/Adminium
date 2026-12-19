@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A code Adminium makes on a column whose name reads like a secret
  * (`link_token`), on every engine: it is made on create and again when the row

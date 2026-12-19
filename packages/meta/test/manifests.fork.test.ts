@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Wave 0159 — `adminium_manifests.fork`, the owner's own copy of an install.
  *

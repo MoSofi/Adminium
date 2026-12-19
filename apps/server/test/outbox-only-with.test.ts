@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A MAIL BLOCK THAT DEPENDS ON A VALUE, AND A LINK INTO AN APP.
  *

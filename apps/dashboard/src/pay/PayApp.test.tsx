@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The customer's pay page, state by state, against a pretend server: what it
  * shows, what it never shows, one h1 on every state, the polite region, focus

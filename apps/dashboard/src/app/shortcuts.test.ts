@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Keyboard manager: platform mapping, typing suppression with the
  * Esc/⌘Enter/⌘S allowlist, chord window + timeout, and the data-driven

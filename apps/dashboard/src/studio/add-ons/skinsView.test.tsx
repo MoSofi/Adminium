@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Studio › Add-ons › Skins: each catalog skin with who published it and who
  * approved it, its fit on this server (a skin that doesn't fit shows its line

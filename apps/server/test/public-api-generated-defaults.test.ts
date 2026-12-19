@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `{ "$generate": "uuid" | "now" }` in a public scope's `defaults`
  * (ruled 2026-09-01 as D21).

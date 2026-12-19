@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * AN APP'S UPDATE THAT NEEDS A NEWER ADD-ON WHOSE VERSION BRINGS TABLES takes
  * the add-on's update FIRST: the app's new version may point at those tables.

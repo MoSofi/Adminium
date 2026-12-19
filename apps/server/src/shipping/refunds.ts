@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A REFUND ON A LABEL: a request with a slow answer, and three ways it can end.
  *

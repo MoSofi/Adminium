@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Introspection against the SCHEMA SHAPES a real SQLite file can hold that
  * `northwind` and the extras database do not. Every fixture here is DDL

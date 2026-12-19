@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE GUARDIAN LINKS' GUARD. A guardian link reaches a student only with
  * two proofs (`public-api/guardians.ts`), so every writer but the one that may

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * React context carrying the host app's {@link WidgetRuntimeEnv} to WidgetHost —
  * the input to offline asset policy.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The flow builder — the comp's canvas, its nodes, its connectors and its
  * branch brackets (236-314, 502-544).

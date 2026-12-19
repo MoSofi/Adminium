@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What an app lets strangers do, or lets its pages reach, that it did not let them before: asked
  * of the person before it goes live, in a session that holds words from outside (an HTML site,

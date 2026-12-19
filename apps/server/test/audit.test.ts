@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Audit query-route tests: RBAC guard,
  * category/actor/date-range/resource filters, keyset pagination, detail

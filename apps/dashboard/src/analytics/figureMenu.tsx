@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A board figure's own ⋯ items: "Alert me" on a single number or a line over time (the Download submenu comes with
  * the card), and its Excel file through the server. No "Add to a board" here: the figure is on one already.

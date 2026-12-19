@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Copies that follow their row, on a real database: a stay's departure moved
  * a night earlier re-prices the room, brings each extra's nights into step,

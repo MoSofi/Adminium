@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE BUSY TIMES ADMINIUM KEEPS — a connected calendar's, in a table of the
  * app's own database (`table.booking.busy[].engine`), so the booking guard

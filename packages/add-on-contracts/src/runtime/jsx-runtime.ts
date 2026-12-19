@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The `react/jsx-runtime` shim a bundle build aliases to (see `./index.ts`).
  *

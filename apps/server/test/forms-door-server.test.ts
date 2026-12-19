@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE FORMS DOOR ON THE REAL SERVER, over a forms add-on installed on a real
  * database per engine, with its forms in its own table.

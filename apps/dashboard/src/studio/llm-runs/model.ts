@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Review-diff model — the pure logic behind the `/studio/llm-runs/:id/review`
  * screen: it maps the server's per-suggestion diff categories into the ten

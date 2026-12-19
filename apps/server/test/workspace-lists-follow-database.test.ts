@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Public scopes and endpoints, payable tables and document profiles follow
  * their database's workspace, on every available engine:

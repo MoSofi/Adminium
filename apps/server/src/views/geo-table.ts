@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The country table's file: address ranges to countries,
  * built from DB-IP's "IP to Country Lite" (CC BY 4.0) by

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * An order with its lines, through the client: one POST carrying the rows
  * below the order, a quote on its own route, a change saved only at the

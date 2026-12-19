@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `adminium words pull <language> [folder] --from <url>`: the words people
  * changed on a server, written into the package's own `translations/` files,

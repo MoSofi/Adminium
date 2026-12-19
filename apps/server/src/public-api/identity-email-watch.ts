@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * When the desk changes the address of a person who signs in by an emailed
  * link, the address that could sign them in is no longer theirs. So, on the

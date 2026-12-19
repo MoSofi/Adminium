@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The sender below its database: which addresses are never mailed, and how a
  * time reads in a person's language on the venue's clock.

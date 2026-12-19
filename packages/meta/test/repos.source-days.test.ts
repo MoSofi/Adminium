@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What each source of a lead source add-on was asked on a day (wave 0099), on
  * every available dialect: a store from before the wave upgrades with nothing

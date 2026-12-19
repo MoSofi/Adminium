@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * appOutboxesRepo — one row per installed app that declares an outbox
  * (migration `0042_clinic_platform`).

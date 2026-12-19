@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A create with its child rows, row by row: a child that seals a fingerprint
  * over its own totals is sealed again once they are in; a clash on the root's

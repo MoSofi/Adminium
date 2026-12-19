@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What kind of picture a file is, read from its first bytes: a name and a request's header say
  * nothing. One of the four any browser draws, or none.

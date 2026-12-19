@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * AN ADD-ON INSTALLED BEFORE ITS TABLES WERE RECORDED. The add-ons released
  * earlier made their tables and wrote down neither the database nor the

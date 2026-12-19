@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * AN OPEN CONNECTION DOES NOT OUTLIVE THE ACCOUNT. Sockets and event streams
  * are signed in once, when they open. Suspending or deleting the person closes

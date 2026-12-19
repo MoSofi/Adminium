@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A box office, a kitchen and a guest house in one app, for the emails that
  * list rows: an order's tickets with a QR code each, an order's dishes with

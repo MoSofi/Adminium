@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A NAME AS THE PERSON CHOSE IT, on SQLite, Postgres and MySQL: a person's
  * name is shown in full where they chose so, else as its initials (a text

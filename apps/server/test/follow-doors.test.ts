@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Rows that follow a changed row are brought into step through every door, on
  * every engine — on a table that keeps no totals of its own too: a public

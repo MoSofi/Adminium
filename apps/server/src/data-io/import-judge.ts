@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What an import would do with each line of its file: the one judge the
  * `import-run` job and the preview (`GET /imports/:id/preview`) both ask.

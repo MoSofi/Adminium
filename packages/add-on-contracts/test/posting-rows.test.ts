@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `posting-rows@1`: the shape of an answer, the check that it stays inside a
  * ledger's declared writes, and the conformance suite run against a provider

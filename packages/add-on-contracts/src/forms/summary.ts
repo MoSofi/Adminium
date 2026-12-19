@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A form's results, counted: per choice, per score, per star, the recommend
  * score and the stars' average, how many answered each question, and how

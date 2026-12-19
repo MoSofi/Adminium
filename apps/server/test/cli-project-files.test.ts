@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The CLI side of project files: `new` adopting an existing instance (and
  * `--import`), `pull` from the project's own database and from a server, and

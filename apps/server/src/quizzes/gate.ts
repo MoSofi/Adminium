@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE QUIZ DOOR'S HOLD ON AN ATTEMPT (plan 92, LA5). Every path that writes a row asks here first.
  *

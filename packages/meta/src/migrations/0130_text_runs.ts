@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Wave 0130 — marketing text runs: one text template sent to the people of one
  * table who agreed to marketing texts.

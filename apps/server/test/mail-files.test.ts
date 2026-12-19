@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE FILES THAT COME WITH A MAIL, on every meta engine, over the engine's
  * real file store on disk, read from real multipart mails by the reader.

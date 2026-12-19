@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A skin session's work area and "Your skins" on Designer
  * Home: the shop wearing the skin as this person's draft, the

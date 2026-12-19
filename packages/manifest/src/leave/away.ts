@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `awayFor`: THE ONE ANSWER a colleague gets about who is away. Every row has
  * the same shape: a name, "Away", and the days. No type, no reason and no

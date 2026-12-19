@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A PLAIN ADDRESS WHOSE COPY IS GONE tells where the app went only to who may
  * open it, on every engine.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * First-run setup API client: GET /api/v1/setup/state and POST
  * /api/v1/setup/super-admin. Shapes mirror apps/server

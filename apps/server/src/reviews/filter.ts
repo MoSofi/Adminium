@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE REVIEW FILTER: what it finds in a review that passed the refusal of
  * web and e-mail addresses (`public-api/plain-text.ts`, `reviewText`).

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What the manifest takes and refuses of the smaller state and moment rules:
  * a child tied to its parent's states apart for a new row and a change

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The vocabulary for a create that carries its child rows, a person found by
  * address, a row's own link, a read for a signed-in guest alone, prices by

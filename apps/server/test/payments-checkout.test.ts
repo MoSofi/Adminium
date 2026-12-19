@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A customer presses Pay, against the demo payment service: one attempt per
  * payable, reused while it fits, ended at the provider before another is

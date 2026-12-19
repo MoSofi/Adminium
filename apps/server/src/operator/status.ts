@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `GET /api/v1/operator/status`: the totals the server's operator needs to
  * run the instance (how much disk it uses, how much mail and AI it spent, when

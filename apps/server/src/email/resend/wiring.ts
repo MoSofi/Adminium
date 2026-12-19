@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The Resend account, put together once for `compose.ts`: the store, the
  * source joined to the mail channel as its `resend` source (read on the

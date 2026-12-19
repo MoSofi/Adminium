@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHAT A PRICE QUESTION ASKS ABOUT — read before an add-on's code is asked
  * anything.

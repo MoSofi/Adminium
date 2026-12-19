@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Where text consent is kept: `adminium_text_stop_list` and
  * `adminium_text_consent_log`.

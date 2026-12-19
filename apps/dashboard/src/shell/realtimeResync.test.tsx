@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The at-least-once floor for `config-changed`, on the FIRST open and not
  * only after a drop.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `shortcuts-panel` (annex) — keyboard shortcuts cheat sheet: categorized
  * groups of label + keycap combos, modifier and sequential "then" chords.

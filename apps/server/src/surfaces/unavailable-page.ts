@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The page an app's address answers with while the app, or that side of it,
  * is switched off; and the one every public page answers with while the

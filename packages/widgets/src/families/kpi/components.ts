@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `kpi` family component barrel — the single lazy-import target of this
  * family's definitions, so Vite emits one chunk for the whole family. The ONLY

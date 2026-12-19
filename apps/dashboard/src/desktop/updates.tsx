@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The SPA half of auto-update, owned by ("notification-center integration
  * / SPA surfaces").

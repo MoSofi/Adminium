@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The made pictures' start-up sweep: a job that was running when the server stopped is said to be lost (its
  * pictures stay counted); half-written files go; a picture nobody used goes after a day, one put on a spot or a

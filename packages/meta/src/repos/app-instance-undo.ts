@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * appInstanceUndoRepo — adminium_app_instance_undo (0079): each value an
  * app's deployment-wide part wrote, with what was there before it.

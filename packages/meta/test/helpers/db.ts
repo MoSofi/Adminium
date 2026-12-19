@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Dialect-parameterized test harness: every suite iterates TEST_DIALECTS with
  * `describe.skipIf(!d.available)`. SQLite (better-sqlite3, in-memory) always

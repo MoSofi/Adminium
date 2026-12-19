@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHO IS BUYING, AND WHO GAVE THE DISCOUNT — through a real write service.
  *

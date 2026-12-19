@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The operator's fixed card in the Designer: the words for a request that
  * needs customer-facing screens and for the AI used up, Upgrade only where the

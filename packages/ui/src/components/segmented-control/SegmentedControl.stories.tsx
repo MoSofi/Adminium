@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { LayoutGrid, List, Table } from 'lucide-react';
 

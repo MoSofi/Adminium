@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The address bar: what it shows, its keys, where Enter goes, what puts the
  * real path back, when it only shows, and the pages it offers on each side.

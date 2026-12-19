@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A table limit's counts as a card reads them (`kind: 'capacity-counts'`):
  * the desk's counts route, answered through the widget-data API — the same

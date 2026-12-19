@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * DATED MONEY EVENTS (plan 92 LA21), on SQLite, Postgres and MySQL.
  *

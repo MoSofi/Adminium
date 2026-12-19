@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Analytics › Visitors: reads what was counted in the period the place's
  * control chose (and in the days it is held against), and draws it with

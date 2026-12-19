@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A person's manager changed: whoever decides their open requests now is told.
  * It runs after the write is in and never throws, because the change of manager

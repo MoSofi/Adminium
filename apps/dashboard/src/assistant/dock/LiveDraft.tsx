@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A draft on the page it was made for: the card, its actions, and what
  * happens when one is pressed.

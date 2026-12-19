@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `chart-sankey` primitive (research/widget-registry.md): SVG bezier ribbons
  * between layered node rects, source→target flows weighted by volume, per-flow

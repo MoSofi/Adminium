@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Plan 92's last asks, as the manifest reads them: a summary's section of
  * every row its reader reaches (`reach: "readable"`, an office's count of the
@@ -25,7 +25,7 @@ function school(sections: Doc[], shownName?: unknown): Doc {
     name: 'School',
     version: '0.1.0',
     publisher: { id: 'adminium', name: 'Adminium', url: 'https://adminium.dev' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'mft.school.desc', fallback: 'School.' },
     categories: ['operations'],
     compatibility: { minAdminiumVersion: WORD_FLOORS['digest.readable'], engines: ['postgres', 'mysql', 'sqlite'] },

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A DESK'S PERSON COLUMNS STAY OUT OF GENERIC FIGURES, on SQLite, Postgres
  * and MySQL: a card, a team's figures, a board's mail, a figure alert and

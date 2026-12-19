@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Mount-animation gate (and research/design-system.md): elements render in
  * their "from" state, then flip to the final state after a double

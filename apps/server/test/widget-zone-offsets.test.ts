@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The instants a venue's and a server's clocks move at, found to the minute:
  * what MySQL and SQLite buckets choose each row's minutes by.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A column's database default, as the write path reads it: the value it
  * stores. A text default is its text, whatever it looks like; a number, a

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE AUTOMATIC ANSWERER of a website chat: given the owner's answers and a
  * visitor's last messages, it picks ONE of those answers, or hands the chat

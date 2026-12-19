@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The counter is a copy of the server's rules, so it is held to the server's
  * own cases (`apps/server/test/sms-send-rules.test.ts`) and to every text of

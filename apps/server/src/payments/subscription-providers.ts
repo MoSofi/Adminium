@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The recurring seam (`subscription-provider@1`): a payment service's
  * recurring half, built for one operation in one mode.

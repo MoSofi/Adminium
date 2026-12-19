@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A lead source add-on's keys, one per source in its one credential
  * envelope, and the readable state beside them: each source's key read apart

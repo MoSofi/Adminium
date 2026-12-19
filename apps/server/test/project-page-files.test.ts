@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Page files: what a stored page becomes as `pages/<slug>.json`, and back.
  *

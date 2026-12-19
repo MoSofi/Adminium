@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHAT A MEMBER DOES THEMSELF, under a session that proved their mailbox:
  * the route has found their membership by the claimed customer; this is the

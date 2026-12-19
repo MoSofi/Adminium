@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE HOLDS GATE FOR COURSES, through the public door, on
  * SQLite, Postgres and MySQL. A learner reads a course's lessons by any way

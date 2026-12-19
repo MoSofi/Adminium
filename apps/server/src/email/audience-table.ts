@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A CAMPAIGN TO THE PEOPLE OF A TABLE: a table an installed app declares as
  * people (`people/declared.ts`), narrowed by a saved view of it ("Only

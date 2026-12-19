@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A guest's order finds its person by the address typed, or makes one — over
  * the public API of an app installed by the real installer, on every engine.

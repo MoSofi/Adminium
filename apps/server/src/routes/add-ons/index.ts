@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `/api/v1/add-ons` — install, list, enable/disable and uninstall
  * (audit rows).

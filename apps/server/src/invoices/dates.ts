@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Document dates for the starters. The comp seeds literal strings ("Jul 12,
  * 2026", comp 1088); a starter minted on a real day writes today's, thirty

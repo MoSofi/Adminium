@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /** Contested days: who sees whom, and in what order they are decided, on SQLite, Postgres and MySQL. */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 

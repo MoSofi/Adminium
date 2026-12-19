@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The owner's own copy of an installed app, through the real routes, on each
  * database engine.
@@ -52,7 +52,7 @@ function shopManifest(version = '0.2.9', publisher = { id: 'adminium', name: 'Ad
     name: NAME,
     version,
     publisher,
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'd', fallback: 'A shop for makers.' },
     categories: ['operations'],
     compatibility: { minAdminiumVersion: '0.1.0' },

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Wave 0041 (`persistent`): sessions that predate the wave read back as
  * persistent — they were all given a `Max-Age` cookie — and the repo

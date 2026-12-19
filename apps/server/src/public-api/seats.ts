@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * SEATS: a buyer hands out what they bought by address, read through
  * their purchase (`publicAccess.seats`, see the manifest's `seats.ts`).

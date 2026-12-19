@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `adminium template preview [folder]`: the template's site, published and
  * with its sample rows, on a throwaway Adminium on the loopback.

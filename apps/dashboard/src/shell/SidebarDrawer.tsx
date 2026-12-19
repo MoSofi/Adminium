@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The rail as a drawer, for a page too narrow to sit beside it
  * (sidebarToggle.tsx decides when).

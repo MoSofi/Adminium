@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The enrol door (plan 92 LA36), as a page calls it: the course and the way
  * in the address and the body, nothing else of the enrolment; the answer as

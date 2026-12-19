@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Save workspace and workspace files, through their screens against a stubbed
  * server: what is shown is what the server said, and what is sent is what the

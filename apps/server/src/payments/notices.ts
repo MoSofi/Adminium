@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Telling the people who manage payments: one notice per thing, in each
  * reader's own language.

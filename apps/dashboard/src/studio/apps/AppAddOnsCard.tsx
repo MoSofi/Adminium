@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The app settings page's "Add-ons" card (`Installed Apps.dc.html`, settings
  * view): every add-on the app names, whether it is here, and the one thing to

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Live chat in a manifest: an add-on's `chat` word, which names its tables
  * for the conversations, the messages, the answers and the answerer's

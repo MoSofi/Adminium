@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The binding editor's small parts, shared by its query form and its cohort
  * and funnel forms: a column picker over the snapshot, and a titled section.

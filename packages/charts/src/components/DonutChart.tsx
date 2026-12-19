@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `chart-donut` primitive (research/widget-registry.md): SVG arcs via
  * d3-shape, inner total slot, legend rows (color dot, label, mono value),

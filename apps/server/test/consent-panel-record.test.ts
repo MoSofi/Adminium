@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE RECORD PAGE'S "E-MAIL CONSENT" PANEL, against the whole server on
  * SQLite, Postgres and MySQL, through a CRM-shaped app installed by the real
@@ -41,7 +41,7 @@ function crm(): Record<string, unknown> {
     name: 'CRM',
     version: '0.1.0',
     publisher: { id: 'adminium', name: 'Adminium' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'd', fallback: 'A small CRM.' },
     categories: ['crm'],
     compatibility: { minAdminiumVersion: '0.3.38', engines: ['postgres', 'mysql', 'sqlite'] },

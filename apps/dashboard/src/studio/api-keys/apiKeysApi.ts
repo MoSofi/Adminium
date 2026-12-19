@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The keys page's data layer over `/api/v1/public-api`, `/api/v1/public-keys`
  * and `/api/v1/public-endpoints` (`apps/server/src/routes/public-admin/`).

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A summary's section held to "this year", or to "the last N days", on the
  * business's calendar: on a real database of each engine, across the turn of

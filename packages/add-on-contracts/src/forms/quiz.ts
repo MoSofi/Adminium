@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A QUIZ'S KEY, ITS DRAW AND ITS SCORE (plan 92, LA4; CR-FORMS-1 writes it).
  *

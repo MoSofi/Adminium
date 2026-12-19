@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Booleans and any-of lists (Appendix C, comp 258–261, 402–407, 494–500).
  *

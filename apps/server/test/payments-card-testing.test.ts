@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A SCRIPTED CARD TESTER against the public starts, through the pay
  * page's own routes, against the demo payment service, on every meta store.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The operator's mail server for an installation that is not a trial
  * (`ADMINIUM_OPERATOR_SMTP_URL`, `email/trial-relay.ts` kind `operator`):

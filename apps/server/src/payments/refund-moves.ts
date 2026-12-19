@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * REFUNDS THAT START BY THEMSELVES (`refundOn`, plan 72 Q4, Q10, Q11).
  *

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The zip reader never lets an entry inflate past what it declares: zlib is asked for at most the
  * declared size, so a bomb stops at its first extra byte instead of filling memory first.

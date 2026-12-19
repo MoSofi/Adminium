@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * ONE PERSON'S CLOSED YEAR, DELETED WHOLE. The record class an app marks
  * `bundle` is this step's: the nightly sweep hands it the class's cutoff, and

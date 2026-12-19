@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "THE SCREEN SHOWED THE LINE" — how a staff save says it told the person
  * they can say no to the business's mail, where it took their address.

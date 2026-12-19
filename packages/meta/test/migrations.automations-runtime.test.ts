@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Wave 0028: the two tables migration 0006 created and nothing ever used
  * gain the six runtime columns an engine needs.

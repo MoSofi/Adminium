@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The emailed code's own rules, below the route: a try is charged before it is
  * compared, so requests in flight together — each holding the same open code,

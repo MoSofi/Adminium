@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A schema edit that a SERVER process makes on the operator's behalf — an app
  * install renaming a table out of the way, or adapting one it reuses.

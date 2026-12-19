@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The Designer's start template: the catalog template a new instance was made
  * to remix (adminium.app's "Remix online"), offered once, at the end of the

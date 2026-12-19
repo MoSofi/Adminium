@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The consent log's batched read (`latestAmong`) answers each subject exactly
  * as `latest` does one at a time: by row, by address under any key version,

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The leave door's answers, as types and nothing else: the runtime names them,
  * and the code that works them out reads the runtime's types.

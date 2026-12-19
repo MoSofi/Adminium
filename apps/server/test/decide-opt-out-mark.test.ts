@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE OPT-OUT MARK, AS DECIDE WRITES IT (`crud/decide.ts`): a strict stamp
  * whose own trigger never fires. Only a signed-in staff member's own save

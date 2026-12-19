@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /** What waits for me: `decidersOf` over a written-out keyset, on SQLite, Postgres and MySQL. */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 

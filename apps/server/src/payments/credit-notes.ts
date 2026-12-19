@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * CREDIT NOTES FOR REFUNDS ON AN INVOICE (plan 92, CR-INV-1).
  *

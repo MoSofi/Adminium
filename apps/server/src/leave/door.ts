@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE LEAVE DOOR'S FIXED ANSWERS. A manager, a cover and the next person up
  * hold no row of anybody's leave: they read what this file works out for them,

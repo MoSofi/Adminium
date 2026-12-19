@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * HOW WIDE A KEY IS, as MySQL counts it. The planner refuses a unique rule or
  * an index too wide to make, and the validator refuses a receipt table whose

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Wave 0079: the values an app's deployment-wide part replaced, on every
  * available dialect. A store from before the wave upgrades as it was; the

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A payment ON ITS WAY for one record: the service has said it is processing
  * (a bank confirming), or it succeeded and Adminium is writing it down. A

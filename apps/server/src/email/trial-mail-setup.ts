@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A trial's mail rules (`trial-relay.ts`) as the environment sets them, for
  * `compose.ts`: the operator's relay, the address it pins, the operator's name

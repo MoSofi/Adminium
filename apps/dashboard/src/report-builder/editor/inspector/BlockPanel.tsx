@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The block panel (comp 377-428; I5–I9): *Block title*, the kind's field
  * group, a hairline, the Width segment (Full / Half), the *Show in

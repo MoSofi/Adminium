@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Mail and the desk, put together: which desk a mailbox's mail is for, the
  * desk's tables at the moment a mail is read, and the one place a desk's

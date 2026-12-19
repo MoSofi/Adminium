@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * About resource: `GET /api/v1/about` and `GET
  * /api/v1/about/update-check`.
@@ -28,8 +28,8 @@ import { aboutReply, aboutUpdateCheckReply, type AboutReply, type AboutUpdateChe
 import { effectiveValue, settingLock } from '../../trial/operator-lock.js';
 import { ORDINARY_POLICY, type TrialPolicy } from '../../trial/policy.js';
 
-/** AGPL-3.0-only — matches every workspace package.json `license` field. */
-export const LICENSE_SPDX = 'AGPL-3.0-only';
+/** MIT — matches every workspace package.json `license` field. */
+export const LICENSE_SPDX = 'MIT';
 /**
  * The offer is only satisfied by a link that actually reaches the source, so
  * this must name the repository that hosts it: github.com/MoSofi/Adminium.

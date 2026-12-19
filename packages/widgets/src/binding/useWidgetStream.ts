@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `useWidgetStream` — the client half of the `stream` binding. A stream widget
  * (realtime-feed, live log-table tail, unread-badge) calls this with the

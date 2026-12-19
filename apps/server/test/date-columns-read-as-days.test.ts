@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A date column reads as the day it holds, `YYYY-MM-DD`, on every engine and
  * in every zone this server may run in.

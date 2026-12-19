@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A site's files where its app is served from and in its package: the
  * published copy always, the working copy in a build only, its faces and its

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Who is told of a change to a request. Everyone told gets one kept notice,
  * unique by a key built from what it is, and a notice never holds a leave type.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A course's own rows held through the course (plan 92 LA35): one gated read
  * of the courses a person holds, named, beside the catalogue anyone reads; the

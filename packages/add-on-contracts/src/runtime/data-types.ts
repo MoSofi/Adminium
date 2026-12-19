@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE DATA KIT'S SIGNATURES — what `host.data` holds, as a page reads it.
  *

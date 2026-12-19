@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The two addresses of a parcel: the shop's Ship from, kept per app install,
  * and the order's, read from the columns its app declared.

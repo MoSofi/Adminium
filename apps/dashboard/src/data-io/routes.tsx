@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Data-io route factory — mounted under the authed app layout by
  * app/router.tsx, the studioRoutes pattern: this module defines the surfaces,

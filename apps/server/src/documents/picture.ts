@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A PICTURE IN A DOCUMENT: the value of an add-on's `picture` slot, made here
  * from a file a column of the document's own row holds (a customer's drawn

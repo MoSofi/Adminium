@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE FORMS DOOR'S HOOK-UPS ON THE REAL SERVER, as a stranger sends answers
  * and staff read and erase them, over a forms add-on attached to a CRM-like
@@ -85,7 +85,7 @@ function crm(): Record<string, unknown> {
     name: 'CRM',
     version: '1.0.0',
     publisher: { id: 'adminium', name: 'Adminium' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'd', fallback: 'A small CRM.' },
     categories: ['crm'],
     compatibility: { minAdminiumVersion: '0.3.40', engines: ['postgres', 'mysql', 'sqlite'] },

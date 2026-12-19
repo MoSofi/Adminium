@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Moves that wait for things and moves the clock makes, in the manifest:
  * the moment every time rule reads, conditions on a linked row, the settings

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The host's upload transport for a file field, in a module of its own: the
  * file field and the picture field both take it, and neither imports the other

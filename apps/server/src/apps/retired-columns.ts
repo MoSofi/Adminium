@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHAT AN APP UPDATE DOES ONCE WITH A COLUMN THE APP NO LONGER DECLARES
  * (`requiredSchema.tables[].retired`).

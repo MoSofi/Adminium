@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Zod schemas for the report-documents resource. SYNC NOTE: the client-side
  * mirror of these shapes is `apps/dashboard/src/report-builder/api.ts`

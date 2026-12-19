@@ -258,7 +258,7 @@ export async function publish(args: readonly string[], io: CliIo, options: Publi
   let integrity: string;
   try {
     const description = typeof manifest.description?.fallback === 'string' ? manifest.description.fallback : `Built surfaces for the ${key} app.`;
-    const license = typeof manifest.license === 'string' ? manifest.license : 'AGPL-3.0-only';
+    const license = typeof manifest.license === 'string' ? manifest.license : 'MIT';
     const staged = {
       name,
       version,

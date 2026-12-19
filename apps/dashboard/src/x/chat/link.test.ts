@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The chat frame's side of the website loader: a hello taken only from its
  * own parent and a listed website, everything after it sent only to that

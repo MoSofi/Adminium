@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE OBJECT PAGE — where a person a source found says "don't keep my
  * details", from the link in the mail that told them (`leads/tell.ts`).

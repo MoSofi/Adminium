@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A record the app holds to an agreement of its own — a stay's guests no
  * more than its room sleeps, declared on the guests' create entry — is held

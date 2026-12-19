@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * CI chunk-budget gate — #3 / (5): the default `page-dashboard` bundle must pull
  * only the kpi/charts/tables/feeds family chunks, and the heavy per-family

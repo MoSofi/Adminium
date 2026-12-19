@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Two copies on one table following two parents, on every engine, the clock
  * fixed: a ticket keeps its order's status and its show's doors in step,

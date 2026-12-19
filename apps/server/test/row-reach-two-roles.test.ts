@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * TWO ROLES OF ONE APP, on SQLite, Postgres and MySQL. A person gets, for
  * each action on a table, the widest row reach any of their roles gives: one
@@ -30,7 +30,7 @@ function tasks(): Record<string, unknown> {
     name: 'Office',
     version: '0.1.0',
     publisher: { id: 'adminium', name: 'Adminium', url: 'https://adminium.dev' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'mft.office.desc', fallback: 'Office.' },
     categories: ['operations'],
     compatibility: { minAdminiumVersion: LEAVE_MIN, engines: ['postgres', 'mysql', 'sqlite'] },

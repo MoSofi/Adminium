@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `buildAddOnNav` — the rail rows an installed add-on contributes (51b).
  *
@@ -20,7 +20,7 @@ function manifest(key: string, addOn: Record<string, unknown>): { document: unkn
       name: key,
       version: '1.0.0',
       publisher: { id: 'adminium', name: 'Adminium' },
-      license: 'AGPL-3.0-only',
+      license: 'MIT',
       description: { key: `addon.${key}.line`, fallback: 'x' },
       categories: ['data'],
       // The floor the released add-ons carry: before the one that names a page under its add-on's key.

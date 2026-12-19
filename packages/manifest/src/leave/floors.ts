@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The fewest days a year a country's law allows, against which a policy's own
  * figure (`days_per_year`, a full-time year of five working days) is held. A

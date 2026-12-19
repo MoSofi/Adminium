@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Step 4 — table inclusion: every introspected table with mono row-count
  * estimates and PII warn badges; high-volume tables (> 100k rows, 05) start

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The rail grouped by workspace, in the states the comp draws and the ones
  * built from notes: One at a time with its block, Shared and the platform

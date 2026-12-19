@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The price question's words as one manifest can check them: the host's
  * `adjust` on an order's table, the add-on's `adjuster`, and what the rule

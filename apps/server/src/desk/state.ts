@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A TICKET'S STATE, MOVED BY THE DOOR, and its clocks with it. Every move a
  * ticket makes goes through {@link moveTicketState}: a customer's reply (from

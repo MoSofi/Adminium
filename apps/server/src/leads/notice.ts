@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHAT THE PRIVACY NOTICE MUST ALSO NAME while an add-on keeps the people
  * its sources find: where a person's details may come from (each source, by

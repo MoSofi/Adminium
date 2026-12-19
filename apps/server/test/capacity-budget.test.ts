@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What one guest's question of a limit costs the source database, counted
  * statement by statement: a fixed handful whatever the range asked, so a

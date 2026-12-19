@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The kit's payment parts on an app's own screen, over the person's own
  * session: the refund's two steps (and its refusal when the app keeps its

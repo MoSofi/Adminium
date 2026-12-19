@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 import { describe, expect, it } from 'vitest';
 
 import { createDesignLinks, DESIGN_BROWSER_LINK_MS } from '../src/designer/design-links.js';

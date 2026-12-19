@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The multiplexed widget-data stream transport: reference-counted channel
  * subscribe/unsubscribe, per-channel fan-out, status broadcast, and connection

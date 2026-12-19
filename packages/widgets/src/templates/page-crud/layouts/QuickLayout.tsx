@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * QUICK CREATE: a title, a detail box, and the rest as meta pills
  * (comp 142–182, 561, 609–611, 739–750).

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Names shared between the producers (matcher, watch poller, schedule
  * scanner), the job registry and `compose.ts`. Their own module so importing

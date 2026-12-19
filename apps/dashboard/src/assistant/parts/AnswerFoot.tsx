@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What stands under an answer in words (Milo Panel, section 06): where it
  * came from, how much of it was read, and what to ask next.

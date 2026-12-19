@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The comp's boolean (258–261): a bordered row whose second line says what OFF
  * means. Dark, RTL, density and accent are the Storybook globals and the VRT

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A NEW SITE, STARTED BLANK: an ordinary local app under a new key, written
  * as files the person then changes on the canvas or with the Designer.

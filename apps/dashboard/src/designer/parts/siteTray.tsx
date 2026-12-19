@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * An HTML site in the message box: its chip ("harbor-bakery · 9 pages · 64 files", and what was
  * left out, each with why), the chip while it goes up (with its percent, and Cancel), the sentence it

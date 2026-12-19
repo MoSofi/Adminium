@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * AN UPDATE TO THE RELEASE THAT MADE EVERY PROVIDER NEED A VOUCHED PACKAGE
  * DROPS NOTHING THAT RAN, on each meta engine.
@@ -40,7 +40,7 @@ function manifestFor(key: string, part: { contract?: string; events?: true }): A
     name: key,
     version: '1.0.0',
     publisher: { id: 'adminium', name: 'Adminium' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: `addon.${key}.line`, fallback: 'x' },
     categories: ['data'],
     compatibility: { minAdminiumVersion: '0.3.0' },

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Turning a recording into text: OpenAI's route, and the servers that copy
  * it. What is asserted is what leaves (the address, the form, the key), what

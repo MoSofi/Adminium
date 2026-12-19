@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A picture from a row's file column in an app's email (`email.image` with
  * `fileId: "{{ticket.photo}}"`): what `validate` takes and refuses without a

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Workspace" means ONE thing in the product: a named group of a server's
  * databases. Before workspaces existed the word meant the whole server (the

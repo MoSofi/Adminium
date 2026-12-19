@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A SITE SESSION'S WORK AREA: the site canvas over the session's own
  * `site/site.json`. It reads the file, draws it with the canvas, and keeps

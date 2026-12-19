@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The rule that makes a table of an app post into an add-on's ledger,
  * written from the add-on's own manifest.

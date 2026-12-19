@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Wave 0068 — what marketing mail needs kept secret: the addresses the mail
  * services call back on, and the keys that sign the mail.

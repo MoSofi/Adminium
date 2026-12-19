@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * TypeORM entity parser, tokenizer level (no TS compiler): `@Entity` classes
  * are located, class-level and property-level decorators parsed with a

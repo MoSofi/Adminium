@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `/setup` route component: resolves the server's password policy, then
  * renders the wizard — six steps since, two before it. On a server that asks

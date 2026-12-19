@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `chart-heatmap-calendar` primitive (research/widget-registry.md): GitHub-
  * style week×day contribution grid with intensity levels, month markers, a

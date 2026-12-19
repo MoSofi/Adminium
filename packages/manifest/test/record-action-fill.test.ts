@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A record action Adminium's own record page shows: a `record.actions` fill
  * that names the kind of declared table it acts on (`on: "companies"`), with

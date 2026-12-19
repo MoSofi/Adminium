@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A MESSAGE TO AN ADDRESS THE PRODUCING ROW HOLDS (`recipient: {column}`): a
  * ticket offered to a friend goes to the address the ticket was sent on to,

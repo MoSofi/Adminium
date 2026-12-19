@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What a counted view says about its browser, with no store: the device type, browser
  * and system from the user agent and the default client hints, each from its closed list; the language's base tag

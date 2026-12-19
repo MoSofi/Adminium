@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * stopListRepo — adminium_stop_list (0066), the do-not-email list.
  *

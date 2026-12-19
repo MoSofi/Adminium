@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * automationRunsRepo — adminium_automation_runs (migration 0006 + 0028).
  * One row per EXECUTION, and the only thing Workflow Logs reads.

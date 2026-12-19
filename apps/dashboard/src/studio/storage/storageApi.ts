@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Storage-destinations data layer over `/api/v1/storage/*` and `GET
  * /api/v1/files/usage` (`apps/server/src/routes/storage/`, `routes/files/`).

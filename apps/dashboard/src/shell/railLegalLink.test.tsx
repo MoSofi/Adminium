@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The rail's "Legal texts" row: offered to a shop owner whose app role writes
  * one install's legal texts. Whoever holds the privacy action opens the page

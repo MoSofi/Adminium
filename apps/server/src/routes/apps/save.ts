@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * SAVE AS APP: what a database would become as an app file, the file itself,
  * and the saves made here.

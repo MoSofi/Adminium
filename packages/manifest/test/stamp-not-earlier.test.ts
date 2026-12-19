@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A stamp kept from moving a date earlier (`stamp.notEarlier`): read from
  * 0.3.53, on a date or timestamptz column only.
@@ -17,7 +17,7 @@ function manifest(floor: string, type = 'date') {
     name: 'Works',
     version: '1.0.0',
     publisher: { id: 'adminium', name: 'Adminium' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'd', fallback: 'A print works.' },
     categories: ['operations'],
     compatibility: { minAdminiumVersion: floor },

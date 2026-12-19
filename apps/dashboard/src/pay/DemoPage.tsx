@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The demo payment service's pretend hosted page: what a provider's page is
  * to a real checkout. Staff only, test mode only, no money. Each button is

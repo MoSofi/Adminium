@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * One value from the project's `.env`, where the profile reads that file at
  * all. Trial mode and the hosted profile never do (`projectDotEnv`): the

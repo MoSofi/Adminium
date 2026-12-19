@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE APP'S SAMPLE PEOPLE AT THE PEOPLE DOOR: each reads as a sample person
  * on the access answer, never as somebody with no account, whether the sample

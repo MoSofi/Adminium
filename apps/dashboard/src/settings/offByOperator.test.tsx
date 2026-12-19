@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The SQLite choice under trial mode, in the three connect front doors (the
  * first-run wizard, Studio's connect wizard, the desktop app's setup): shown,

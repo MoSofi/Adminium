@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE DESK'S STAFF DOOR FROM ITS OWN SCREENS. A screens-only account (an agent
  * who opens only the desk's staff screens) reaches every desk route on a

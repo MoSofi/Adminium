@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * An add-on's record panels as its manifest is checked: on its own tables,
  * under its key, apart from its pages; opened by a role as one of its pages

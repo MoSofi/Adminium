@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Zod schemas for `routes/schema/`. Model payloads are
  * engine-owned JSON and pass through opaquely.

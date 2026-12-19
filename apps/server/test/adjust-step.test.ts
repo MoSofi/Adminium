@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE PRICE QUESTION, ASKED — the step on its own, against the test price
  * add-on installed by the real installer, on every engine this run can

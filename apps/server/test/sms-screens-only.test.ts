@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A till's own roles and texts, on the whole server over SQLite, Postgres and
  * MySQL source databases.
@@ -35,7 +35,7 @@ function till(): Record<string, unknown> {
     name: 'Till',
     version: '1.0.0',
     publisher: { id: 'adminium', name: 'Adminium' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'd', fallback: 'A till.' },
     categories: ['operations'],
     compatibility: { minAdminiumVersion: SMS_WORDS_FLOOR, engines: ['postgres', 'mysql', 'sqlite'] },

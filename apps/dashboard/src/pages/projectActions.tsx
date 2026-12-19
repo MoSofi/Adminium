@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * PROJECT ACTIONS: buttons a project's own code defines (`actions/*.ts`),
  * shown on the record page, in a table's row menu and, for `bulk` actions, in

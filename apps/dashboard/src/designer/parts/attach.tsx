@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Files with a message: a picture, a CSV, a font, a Markdown document, or a
  * page or stylesheet of an HTML site, attached from the Attach menu, a paste or a drop, and a frame imported from

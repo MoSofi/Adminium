@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A PERSON'S OWN CALENDAR FEED, on SQLite, Postgres and MySQL. A signed-in
  * student gets a private link to the sessions of the classes they are in: the

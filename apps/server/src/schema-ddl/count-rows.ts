@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 import { sql } from 'kysely';
 
 import type { DataHandle } from '../connections/manager.js';

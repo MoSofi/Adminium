@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The commerce & data families (comp 537, 541-542, 551-557): Box, Stats,
  * Product, TitledRows (multi-currency, tax breakdown), Recurring, Discount,

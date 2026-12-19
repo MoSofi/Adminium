@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The refund dialog's transport, apart from `paymentPanelApi.ts`: the record
  * page imports that file to learn whether a record has a Payment panel, and

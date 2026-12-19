@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A TEACHER SEES THEIR OWN COURSES' QUIZZES, AND NOBODY ELSE ANY (plan 92,
  * LA18), on the real server over a forms add-on and a school, each engine.

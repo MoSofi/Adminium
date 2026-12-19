@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What Studio says of a site app (`GET /api/v1/sites/:app`), for someone who
  * manages apps: whether it was ever published, and what its published copy

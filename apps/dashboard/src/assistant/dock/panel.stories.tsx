@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The assistant's panel, in the states the comp draws (Milo Panel): idle,
  * working, an answer with what stands under it, the suggestion card in both

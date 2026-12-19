@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WebSocket gateway `GET /ws`: pre-handshake auth, subscribe/unsubscribe
  * protocol, per-channel authorization (foreign user denial), the

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The website loader (`x/embed.js`), run in a page as an owner's website
  * runs it: it draws a frame for each form box, in the page's language, says
@@ -144,7 +144,7 @@ describe('the website loader', () => {
   it('is one small file as it is served, no framework, no import', async () => {
     const served = await websiteLoaderOf(SOURCE);
     expect(Buffer.byteLength(served)).toBeLessThan(4096);
-    expect(served.startsWith('/* SPDX-License-Identifier: AGPL-3.0-only */')).toBe(true);
+    expect(served.startsWith('/* SPDX-License-Identifier: MIT */')).toBe(true);
     expect(SOURCE.replace(/\/\*[\s\S]*?\*\//g, '')).not.toMatch(/\bimport\b|\brequire\(/);
     expect(SOURCE).not.toMatch(/document\.cookie|localStorage|sessionStorage/);
     // The served file is the same loader: it draws the same frames.

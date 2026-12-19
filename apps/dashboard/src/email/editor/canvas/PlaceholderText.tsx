@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A text of the canvas, with its placeholders (comp `Milo Automations`, 7a
  * and 7b).

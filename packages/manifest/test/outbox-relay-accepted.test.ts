@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /** `outbox.columns.relayAcceptedAt`: a moment only Adminium writes. */
 import { describe, expect, it } from 'vitest';
 
@@ -15,7 +15,7 @@ function manifest(accepted: Doc | null, floor = WORD_FLOORS['outbox.relayAccepte
     name: 'Staff',
     version: '1.0.0',
     publisher: { id: 'adminium', name: 'Adminium' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'd', fallback: 'Staff.' },
     categories: ['operations'],
     compatibility: { minAdminiumVersion: floor },

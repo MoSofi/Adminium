@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Track COMM `communication` family stories (annex): the conversation inbox,
  * chat thread, and AI assist panel loaded variants, the four WidgetFrame states

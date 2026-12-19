@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * SKIN DRAFTS: a skin not yet packed, held in this server's memory so a
  * preview can wear it (the Designer's skin mode, an API-staged try).

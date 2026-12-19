@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The heuristic baseline's icon vocabulary — against lucide, and against the map
  * it claims to mirror.

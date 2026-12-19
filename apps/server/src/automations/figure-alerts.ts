@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A FIGURE CROSSES A LINE: a rule whose trigger is a card's
  * figure, read on a schedule, and run when it goes above (or below) a line.

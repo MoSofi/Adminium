@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The test panel: one row per step the server offers, the
  * next renewal named for what it does to this membership, a step sent as

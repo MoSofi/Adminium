@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * One figure, read the way its card reads it, by a job no request carries:
  * as a person (their grants as a report run resolves them: the tables and

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * NAMED LOCKS — the locks a write takes before it reads or writes a row.
  *

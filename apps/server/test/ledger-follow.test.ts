@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A ROW AN ADD-ON'S ANSWER CHANGED IS FOLLOWED LIKE ONE A PERSON CHANGED.
  *

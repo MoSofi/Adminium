@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * emailChangesRepo — adminium_email_changes: a staff account's new sign-in
  * address until the link mailed to it is opened. One row per account; only the

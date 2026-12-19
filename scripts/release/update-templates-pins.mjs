@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Update the bundled launch templates' pins.
  *
@@ -104,7 +104,7 @@ async function packageBytes(pin, from) {
 
 function compiled(templates) {
   const lines = templates.map((pin) => `  { key: '${pin.key}', version: '${pin.version}', integrity: '${pin.integrity}' },`);
-  return `// SPDX-License-Identifier: AGPL-3.0-only
+  return `// SPDX-License-Identifier: MIT
 /**
  * The site templates this build bundles, by key, version and the hash of each
  * package: a copy of the pins of \`scripts/release/templates-bundle.json\`,

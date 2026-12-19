@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * LATE MOVES — a move made close to a moment: a cancellation inside the last
  * 48 hours before a stay's arrival, a guest's change the day before a visit.

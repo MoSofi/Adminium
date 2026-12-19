@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What a website chat's automatic answerer spent on a day (wave 0094) and for
  * each network address (wave 0095), on every available dialect: a store from

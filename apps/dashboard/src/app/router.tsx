@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * TanStack Router tree — code-based,: a single dynamic `/p/$slug` route
  * resolves generated pages from the nav tree (the nav is data, the route is

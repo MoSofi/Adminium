@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Whose rows the assistant reads. A tool reads as the person the turn runs
  * as, outside a request: the rows a role of theirs holds them to are the

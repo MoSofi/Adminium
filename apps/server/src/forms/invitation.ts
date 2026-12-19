@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A NAMED SURVEY'S INVITATION, AS THE DOOR READS IT: found by the token its
  * link carries (`?t=`), and spent once, by the answer that is sent with it.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Apply-confirmation modal (footer): summarizes the writes an apply would
  * perform ("Creates 2 dashboard pages, updates 41 labels…") derived from the

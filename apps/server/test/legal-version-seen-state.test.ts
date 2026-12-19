@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A table that records the legal texts an order was placed under
  * (`rules.legalVersion`) has a before hook every write runs through. What the

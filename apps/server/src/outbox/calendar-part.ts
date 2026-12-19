@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE CALENDAR ENTRY A MAIL CARRIES (`emailTemplates[].calendar`): made when
  * the mail goes, from the booking as it stands then.

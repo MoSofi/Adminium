@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * One install's business identity (comp B1–B3): who sells here, as the
  * legal notice, the withdrawal form, the pay page and receipts name them.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The `files` message namespace is DEFERRED (`DEFERRED_NAMESPACES`): the Files
  * library and its upload dialog render only after it is in the store, so a

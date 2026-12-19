@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Take the comments out of Adminium's own built JavaScript, for the Docker
  * image only.

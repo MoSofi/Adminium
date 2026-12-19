@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * AN UPDATE ASKS BEFORE IT GIVES A ROLE MORE: `privacy:@:people` and an
  * add-on's settings (`addOn:<key>:settings`).

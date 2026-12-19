@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * ONE BOOKING AS A CALENDAR ENTRY: what the invitation, the links and the feed
  * all say of it, built here and nowhere else so they cannot drift apart.

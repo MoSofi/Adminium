@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * REORDER: a request for a stock point that is low becomes a line on a draft
  * order to the item's preferred supplier, in whole packs — and a second

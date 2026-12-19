@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A picture service that calls nothing, for tests and the e2e run. Nothing
  * in Adminium's suites ever asks a real service: a fake agrees

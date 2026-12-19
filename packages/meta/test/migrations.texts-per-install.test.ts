@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Wave 0160: customers' texts belong to an install, on every available
  * dialect. A server with two installs of one app (a shop per database, each

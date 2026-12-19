@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHAT IS COUNTED: the measures a server may keep about the strangers who open its public pages, and the one setting
  * (`analytics.tracking`) that says, per measure, whether it is on, whether a visitor is asked first, and for how long

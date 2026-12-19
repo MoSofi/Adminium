@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The desktop-only half of the About screen, as the SPA sees it — the bridge
  * reads and the one server write the panel needs.

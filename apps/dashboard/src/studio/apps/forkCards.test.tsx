@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The owner's own copy on an app's page: the offer, the warning and its typed
  * name, the page of a detached copy (its pill, its version line, no update,

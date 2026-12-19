@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Dispatches a `ProviderConfig` to the matching client constructor.
  * `adminium-managed` is intentionally unsupported here — that Cloud-relay client

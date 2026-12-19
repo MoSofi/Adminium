@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Marking a table payable: every problem with a mapping is found before it is
  * saved, each beside the field it is about.

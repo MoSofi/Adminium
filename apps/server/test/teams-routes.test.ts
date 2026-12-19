@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Teams, the people a writer may name, and a role's "which rows" as the role
  * editor reads and saves it.

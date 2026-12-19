@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The released Point of Sale 0.2.2, installed from its byte-exact manifest,
  * keeps its booking limit answering as it did: the same grid, the same

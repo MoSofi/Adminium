@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * SEVERAL references, as chips over a picker (F8; comp 253–256 inside 215–221).
  *

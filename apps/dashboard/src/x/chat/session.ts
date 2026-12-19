@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * ONE VISITOR'S CONVERSATION, as the window holds it: what was said, what
  * is on its way, the conversation's state and the business's hours, and the

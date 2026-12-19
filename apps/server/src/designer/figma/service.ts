@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Reading a frame from Figma: the import a person asks for in the dialog, and the parts the model
  * reads later with `read_figma`.

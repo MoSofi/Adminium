@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The calls behind "Connect Supabase" (server: `routes/connect/`). None of
  * them carries a connection string; the password one carries the password

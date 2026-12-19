@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A CODE TYPED THROUGH A WRITE OF MANY ROWS — a bulk change, a change made
  * beside links or a form's child rows, an import — on every engine this run

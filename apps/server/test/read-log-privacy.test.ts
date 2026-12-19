@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The two doors that read a logged table as the privacy action or for the
  * whole server: a person's find and download write one row per logged row
@@ -23,7 +23,7 @@ const app = (): Record<string, unknown> => ({
   name: 'Staff',
   version: '1.0.0',
   publisher: { id: 'local', name: 'Made here' },
-  license: 'AGPL-3.0-only',
+  license: 'MIT',
   description: { key: 'd', fallback: 'Staff.' },
   categories: ['operations'],
   compatibility: { minAdminiumVersion: WORD_FLOORS['table.readLog'] },

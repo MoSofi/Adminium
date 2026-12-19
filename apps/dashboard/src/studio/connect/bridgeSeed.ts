@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The receiving end of the local bridge (`apps/server/src/routes/bridge`).
  *

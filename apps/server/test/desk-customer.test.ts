@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A DESK'S CUSTOMER SIDE, on SQLite, Postgres and MySQL: the web form (a
  * guest's request waits for its press, a signed-in customer's is worked at

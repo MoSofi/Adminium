@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `people:<grantKey>:manage`: one install's door, and nothing else's. A staff
  * grant never opens it, a wildcard never reaches it, and it survives the trip

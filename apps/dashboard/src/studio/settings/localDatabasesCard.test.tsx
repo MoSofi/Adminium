@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Studio → Settings → Connections: "Allow databases on this server", in the
  * three states the comp draws (view 7: off, on, set by the operator), and the

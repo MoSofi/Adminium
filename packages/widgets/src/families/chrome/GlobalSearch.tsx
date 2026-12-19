@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `global-search` (annex) — header search box with an anchored dropdown (quick
  * links when empty, grouped results otherwise) plus a full-page results variant

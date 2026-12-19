@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * AN ERASURE THAT REACHED A SUPPORT DESK RUNS ONCE MORE, A QUARTER OF AN HOUR
  * LATER. A desk writes all the time: a mail from the address taken in while

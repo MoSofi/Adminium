@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The `/report-builder` surface against the BUILT stack: the manager, the New
  * modal's twelve starters, the editor's canvas + inspector, the block

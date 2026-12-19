@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Pure wizard rules (/02/03 +): DSN validation + engine inference,
  * engine-picker sync (scheme rewrite, default-port swap, SQLite file form),

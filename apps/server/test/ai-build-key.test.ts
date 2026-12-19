@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `ADMINIUM_AI_BUILD_API_KEY`: the operator gateway's key for builds.
  *

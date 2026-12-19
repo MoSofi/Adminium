@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `page-builder` binding: projects the page envelope onto the `PageBuilder`
  * template renderer and wires persistence through the EXISTING pages APIs —

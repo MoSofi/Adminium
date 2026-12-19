@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Installing a workspace file, ported from `Apps Per Database.dc.html` part 9
  * (Y-A5): Bundle · Review · Done.

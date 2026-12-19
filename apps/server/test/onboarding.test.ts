@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Onboarding-state: the pure reactive derivation plus the route — each fact
  * flips exactly one step, the surface is admin-guarded, and dismissal persists

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WOULD A PLAN FIT — answered from what was read, with nothing written.
  *

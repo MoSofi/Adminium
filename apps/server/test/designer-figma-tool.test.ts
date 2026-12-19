@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `read_figma`: a part of a frame the person imported, read by the stamp the server put on the
  * import (never by a document's text), with the turn's person's own token and reads, at most three a

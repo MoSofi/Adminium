@@ -10,7 +10,7 @@ host asks.
 | | |
 |---|---|
 | What it is | Adminium, a free, open-source admin panel and back office. One long-running Node.js web server. |
-| Licence | AGPL-3.0-only. Self-hosting, including as a paid hosting service, is allowed under its terms. |
+| Licence | MIT. Self-hosting, including as a paid hosting service, is allowed under its terms. |
 | Source | https://github.com/MoSofi/Adminium |
 | Website, docs | https://adminium.dev · https://docs.adminium.dev |
 | Image | `ghcr.io/mosofi/adminium:<version>`, multi-arch (`linux/amd64`, `linux/arm64`). Pin an exact version (`0.3.48`); never deploy `latest`. Each release is a new tag: https://github.com/MoSofi/Adminium/releases |

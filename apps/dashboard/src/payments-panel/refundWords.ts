@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Why a payment cannot be refunded now, in the reader's language: the
  * server's refusal codes (`payments/refunds.ts`) and the one the panel knows

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Pure sunburst geometry (`chart-sunburst`, research/widget-registry.md): two
  * nested rings from a 2-level hierarchy — inner ring = parents (angle ∝ subtree

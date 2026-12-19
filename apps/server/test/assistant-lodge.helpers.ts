@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A whole server over a real source database on each engine, with one small
  * app installed (a guest house: rooms and stays, a page bound to stays, and
@@ -50,7 +50,7 @@ export const MANIFEST = {
   name: 'Lodge',
   version: '1.0.0',
   publisher: { id: 'adminium', name: 'Adminium' },
-  license: 'AGPL-3.0-only',
+  license: 'MIT',
   description: { key: 'd', fallback: 'A guest house.' },
   categories: ['operations'],
   compatibility: { minAdminiumVersion: '0.1.0' },

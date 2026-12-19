@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The nights of a stay where people read them: a guest's quote answers each
  * night with its rate and what was added to it (a new stay, and a change of

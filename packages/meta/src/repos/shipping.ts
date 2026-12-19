@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * shippingRepo — adminium_shipping_settings and adminium_shipping_quotes
  * (0107): what one app install chose, and the quotes it was given; and

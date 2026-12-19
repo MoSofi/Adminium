@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A Postgres `text[]` column, end to end (live PG). The page's column facts
  * mark it a list — the form edits it as chips and sends a JSON array — and the

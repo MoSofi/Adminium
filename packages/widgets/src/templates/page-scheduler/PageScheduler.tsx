@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `page-scheduler` template renderer (manifest `page-scheduler.json`,
  * annex).

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * LEAVE YEARS THAT DON'T FOLLOW THE CALENDAR, through the routes on SQLite,
  * Postgres and MySQL. France's leave year runs 1 June to 31 May and Denmark's

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Cascade-owned children default OUT of the sidebar (follow-up, 2026-08-24):
  * the schema's own composition claim — a declared, NOT-NULL, ON DELETE

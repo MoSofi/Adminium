@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * NO WAY ROUND THE READ LOG. Every route that can read without the row test
  * says why a logged row does not leave it, and only the named files may open

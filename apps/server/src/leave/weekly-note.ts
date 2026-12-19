@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHO IS AWAY NEXT WEEK, for one manager's weekly team note: their direct
  * reports' booked days, as the manager may be told of them (`team.ts`), each

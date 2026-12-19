@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A VERSION 1 LANDING PAGE ON A SERVER WITH SITES (the default since 0.3.96),
  * against a real server (`landingWorld.ts` with `sites: true`): the pages door

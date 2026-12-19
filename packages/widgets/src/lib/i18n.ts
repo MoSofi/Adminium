@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The translator every widget and page template reads its words through:
  * `@adminium/i18n/react`'s `useMaybeT`, after waiting for the widget and

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Builder-local layout placement helpers. The builder needs to place, clone,
  * remove and re-configure grid items on the working-copy layout without

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The page assistant under axe: every phase the modal has — idle, asking,
  * working, a result with each of its three tabs, the read-only bar, the

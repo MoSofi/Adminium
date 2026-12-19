@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Marketing texts are locked in this release (`sms/marketing/availability.ts`),
  * on SQLite, Postgres and MySQL: the preflight names the lock first, a run
@@ -40,7 +40,7 @@ function app(): Record<string, unknown> {
     name: 'Stays',
     version: '0.1.0',
     publisher: { id: 'adminium', name: 'Adminium', url: 'https://adminium.dev' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'mft.stays.desc', fallback: 'A small hotel.' },
     categories: ['crm'],
     compatibility: { minAdminiumVersion: SMS_WORDS_FLOOR, engines: ['postgres', 'mysql', 'sqlite'] },

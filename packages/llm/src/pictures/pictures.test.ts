@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Making pictures: what leaves for each service (every field that
  * sets the cost or the filter is the maker's own), what comes back (base64

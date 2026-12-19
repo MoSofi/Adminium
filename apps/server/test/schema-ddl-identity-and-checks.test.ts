@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The two operations the Schema Designer needs and the compiler could not do:
  * changing a column's allowed values on a table that already exists, and giving

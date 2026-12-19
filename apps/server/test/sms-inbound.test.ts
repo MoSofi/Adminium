@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The SMS channel end to end, on every engine: a request signed with a test-only
  * key goes through the real door, the store-once table, the queued job and the

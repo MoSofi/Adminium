@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE CHAT STORE: the only code that writes a chat add-on's conversations,
  * messages and choices. Adminium alone writes them (the add-on's roles,

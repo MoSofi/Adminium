@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Whether a person may save one add-on's settings through the per-add-on
  * grant `addOn:<key>:settings` — and not merely hold it.

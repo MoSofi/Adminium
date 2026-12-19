@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHO TICKED IT AND WHEN, NEVER TYPED; A CLOSED DEAL BROUGHT IN, NEVER DATED
  * BY THE IMPORT; A BLANK CELL, ITS COLUMN'S DEFAULT. Against the whole server
@@ -36,7 +36,7 @@ function crm(): Record<string, unknown> {
     name: 'CRM',
     version: '0.1.0',
     publisher: { id: 'adminium', name: 'Adminium' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'd', fallback: 'A small CRM.' },
     categories: ['crm'],
     compatibility: { minAdminiumVersion: '0.3.35', engines: ['postgres', 'mysql', 'sqlite'] },

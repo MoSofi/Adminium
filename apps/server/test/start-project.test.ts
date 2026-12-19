@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `startProject`: the terminal's start path with a handle, as the desktop
  * app's server child calls it. A real server on a real port each time: what

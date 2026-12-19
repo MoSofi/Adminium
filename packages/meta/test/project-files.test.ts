@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Wave 0034 — `adminium_project_files`, one row per project file with the
  * hash this instance last applied and whether its own copy moved since.

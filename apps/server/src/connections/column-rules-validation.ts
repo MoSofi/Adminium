@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What `PUT …/schema/overrides` will accept as a COLUMN RULE, and what it
  * refuses by name.

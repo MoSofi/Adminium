@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /** Tracking's arithmetic: the strip, the Custom card, the update card, the sentence's comparison, the parts. */
 import { describe, expect, it } from 'vitest';
 

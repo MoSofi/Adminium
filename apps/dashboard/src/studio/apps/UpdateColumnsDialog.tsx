@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * An app update that needs columns on a table the operator already has — asked,
  * shown, run, THEN updated.

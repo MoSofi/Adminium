@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What a file saved from a dashboard may carry beside an ordinary app: a
  * page's envelope, its shared views and the file's provenance (a self-made
@@ -34,7 +34,7 @@ function shop(over: Doc = {}): Doc {
     name: 'Shop',
     version: '1.0.0',
     publisher: { id: 'local', name: 'Made here' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'd', fallback: 'A shop.' },
     categories: ['operations'],
     compatibility: { minAdminiumVersion: '0.3.49' },

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A name a stranger types on a public create is judged by the rule a child
  * row's note is: no web address, handle or path — on every door that takes

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Deterministic domain-shaped demo generators for the "bars & ranking" chart
  * group. Same seed → identical payload across runs and platforms — seeded

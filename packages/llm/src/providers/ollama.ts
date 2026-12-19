@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Local Ollama client: no auth, `baseUrl` defaults to `http://localhost:11434`.
  * POST `/api/chat` (non-streaming); `GET /api/tags` for the model list. The only

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE CALENDAR SYNC, end to end on every engine: a real app installed through
  * the installer, its roles signed in as themselves, and the built-in demo

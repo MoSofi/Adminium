@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `legalAppGrants`: the bootstrap's `legalApps`, so a shop owner whose role
  * writes only their own install's legal texts finds the page in the rail.

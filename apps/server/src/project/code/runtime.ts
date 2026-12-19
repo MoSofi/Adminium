@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A running server's project code: the hooks and actions it loaded, the
  * files that failed to load, the hook failures since it started, and the

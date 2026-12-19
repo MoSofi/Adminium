@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Wave 0022: the Studio's messages became their own namespace, so every
  * override an admin wrote against the old `common:studio.*` address has to be

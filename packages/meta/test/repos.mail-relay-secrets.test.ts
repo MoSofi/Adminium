@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The two tables of wave 0068 on every available engine: a mail service's
  * notice endpoint and a sending domain's DKIM key. Each column at its full

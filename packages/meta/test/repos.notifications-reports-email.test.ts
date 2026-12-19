@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * notificationsRepo / notificationPrefsRepo / scheduledReportsRepo /
  * emailTemplatesRepo — M7 reports & notifications wave. Same

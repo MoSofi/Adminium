@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What each install still needs of its legal texts (`GET /legal/needs`): one
  * line per needed kind that has no text, and one when nothing names the

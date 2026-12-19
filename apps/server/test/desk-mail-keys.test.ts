@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /** The keys a desk matches mail with, its reply tokens and its Message-IDs. */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 

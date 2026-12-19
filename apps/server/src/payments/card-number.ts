@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A full card number never goes into a payment's text: a note, an approval
  * code, a reference. A person recording a card payment from a terminal slip

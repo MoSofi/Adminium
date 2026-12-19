@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The wire shapes of Studio → Payments: what the setup page reads and what
  * each of its saves sends. Nothing here carries a key: a saved field comes

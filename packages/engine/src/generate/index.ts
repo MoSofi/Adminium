@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `generatePages()` — Generator v1 (generation section,
  * research/widget-registry.md nav rules, intent variants).

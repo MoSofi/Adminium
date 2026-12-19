@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Erase Noa Lindqvist?" for a person with a staff account (comp
  * `Record Keeping.dc.html`, the erase and refusal dialogs), by their account.

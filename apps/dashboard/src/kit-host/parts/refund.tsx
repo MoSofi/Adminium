@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Giving back an online payment, mounted on an app's own screen: the two
  * steps the dashboard's refund takes (what and why, then the one sentence

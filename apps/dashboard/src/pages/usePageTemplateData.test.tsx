@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * usePageTemplateData (M7 archetype pages): resource envelopes are
  * `kind: 'page'` — unlike api/widgetData.ts#extractBindings this extractor

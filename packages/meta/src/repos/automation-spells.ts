@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * automationSpellsRepo — adminium_automation_spells: for a rule that visits a
  * row "once per spell", the spell each row is in and whether it is still open.

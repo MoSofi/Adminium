@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The keys page's closed vocabularies, as literal `studio:` keys with their
  * inline fallbacks (the deferred-namespace rule: every key literal, every

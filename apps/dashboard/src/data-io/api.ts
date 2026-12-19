@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Data-io API client — thin typed wrappers over `/api/v1/imports` +
  * `/api/v1/exports`. Shapes mirror the server Zod reply schemas

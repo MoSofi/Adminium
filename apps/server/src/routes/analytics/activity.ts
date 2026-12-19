@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `GET /api/v1/analytics/activity?table=&row=[&installId=]` — what one
  * signed-in customer looked at ("Recently looked at"): the looks

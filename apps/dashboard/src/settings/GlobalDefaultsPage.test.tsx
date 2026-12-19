@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * /settings/defaults integration: super-admin gating, adoption meters, the
  * full-object PUT on save + success toast, and the

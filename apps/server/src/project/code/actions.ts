@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Running a project action: a button on a record, a row menu or the bulk bar
  * that calls the project's own code.

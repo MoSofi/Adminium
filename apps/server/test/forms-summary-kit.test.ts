@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHAT A FORMS ADD-ON'S PAGES READ OF THE ENGINE, on SQLite, Postgres and
  * MySQL, over the real server:

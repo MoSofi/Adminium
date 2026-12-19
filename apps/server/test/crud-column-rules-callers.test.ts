@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A rule an admin wrote in Studio, enforced through the DOORS — not through
  * the function that enforces it.

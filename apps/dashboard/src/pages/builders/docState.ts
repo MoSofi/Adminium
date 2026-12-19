@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * page-builder doc persistence algebra — PURE module. The authored document is
  * part of the page's stored layout: it rides in the canvas slot item's

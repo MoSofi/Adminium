@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Looking for some words in a file's text: the places the editor marks, and
  * the lines the search of every file lists.

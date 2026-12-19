@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHAT A SOURCE SAYS ABOUT A COMPANY THAT LIMITS WHAT IS DONE WITH IT.
  *

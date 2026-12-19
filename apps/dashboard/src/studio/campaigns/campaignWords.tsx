@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What the campaign screens share: the Studio's words (each screen waits for
  * them itself, so the editor may open one under a `<Suspense>` without

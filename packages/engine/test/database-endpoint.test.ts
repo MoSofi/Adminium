@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A DSN read into the fields a driver is built from. The parameters come back
  * as written; which of them reach a driver is each adapter's call.

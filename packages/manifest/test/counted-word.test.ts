@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `publicAccess[].counted`: a look at one row of an entry anyone reads is counted for the Visitors tab,
  * under the entry's own name for its rows. The word asks its floor ({@link COUNTED_FLOOR}, pinned to `WORD_FLOORS`),

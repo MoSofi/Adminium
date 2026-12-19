@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Funnels over rows (`widget-data/funnels.ts`) on every engine:
  * deals by stage (a row at a later stage counts at every one before it, a

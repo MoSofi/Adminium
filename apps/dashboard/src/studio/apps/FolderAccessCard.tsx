@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Public access", on the page of an app that runs from the project folder,
  * on a server where a person is the one who allows it: a project with no

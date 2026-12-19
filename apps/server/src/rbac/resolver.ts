@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Effective-permission resolution: principal → roles (`adminium_user_roles`,
  * or the API key's single role) → union of the roles' matrix rows as grant

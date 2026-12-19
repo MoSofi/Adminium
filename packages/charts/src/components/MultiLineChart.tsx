@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `chart-multiline` primitive (research/widget-registry.md): plain
  * multi-series polylines with gridlines, end dots and end labels (cohort LTV

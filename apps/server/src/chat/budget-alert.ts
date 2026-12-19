@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "A chat's automatic answers stopped for today": the notice a website chat's
  * owner gets when the answerer's daily tokens run out before 18:00 UTC.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The start pane of step 2 — "In your file" (comp 219-259, 927-950): the
  * ordered rows with a grip, an index, the header input, the source caption,

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Desktop logging: "server stdout/stderr piped to
  * `<userData>/logs/adminium-server.log`, main-process log alongside; 5 MB × 5

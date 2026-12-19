@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Realtime client (/5): connects to the server's `GET /ws` gateway
  * (apps/server/src/realtime/ws.ts protocol), subscribes channels, and

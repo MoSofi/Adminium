@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Wave 0016 backfill (WS-A): audit rows written BEFORE the entity columns
  * existed get their denormalized keys derived from the stored RecordRef JSON,

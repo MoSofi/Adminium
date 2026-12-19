@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A site's page. A site keeps its words in the site itself, edited in the
  * Designer on the page where they show; this place only lists the site's

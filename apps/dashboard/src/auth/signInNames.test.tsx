@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The sign-in and forgot screens take a name once anybody here has one, and
  * stay the plain email forms otherwise. Forgot never promises a mail to a name.

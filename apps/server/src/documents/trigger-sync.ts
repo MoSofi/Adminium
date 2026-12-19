@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A document mapping's trigger IS an automation (last line, as ruled by D55).
  * This keeps the two in step.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Zips made byte by byte for tests: well made, as macOS makes them, and broken in each way a zip
  * reader has to refuse. Every field a reader checks can be set to a lie.

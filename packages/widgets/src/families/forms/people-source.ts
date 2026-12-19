@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Where a box that takes mentions asks who may be named. The host gives it
  * once (the dashboard: the people who sign in here, found by name); with

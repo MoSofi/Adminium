@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A PERSON'S OWN CALENDAR FEED: the third kind beside a team member's
  * bookings (`feed.ts`) and their leave. The sign-in entry of an app's key

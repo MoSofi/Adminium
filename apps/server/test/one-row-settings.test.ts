@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A TABLE AN APP KEEPS TO ONE ROW (its settings): one row, and every reader
  * reading the same one.

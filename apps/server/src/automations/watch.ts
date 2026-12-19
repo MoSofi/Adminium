@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE WATCH POLLER — the owner's "listener" (42-automations-and-workflow-
  * logs.md D4).

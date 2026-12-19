@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A table found under an add-on's name. An add-on released before the install
  * floor reads its HOST's tables, so one that is there is simply used. An

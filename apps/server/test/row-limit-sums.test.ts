@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A role whose rows are limited, held to it where a figure or a name is
  * taken from a table rather than a row listed, against the whole

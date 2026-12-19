@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE OWNER'S OWN COPY OF AN INSTALLED APP, in two kinds.
  *

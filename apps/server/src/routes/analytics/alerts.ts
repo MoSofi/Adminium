@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A person's own figure alerts ("Alert me" on a figure), apart from managing automations:
  *

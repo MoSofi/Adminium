@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "An app needs it" — the Add-ons page's dialog for uninstalling an add-on, or
  * switching it off for one app, when an installed app names it

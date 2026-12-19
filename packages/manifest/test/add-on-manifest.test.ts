@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The `kind: "add-on"` branch and — just as important — the proof that adding
  * it broke nothing: a manifest written before wave 4 carries no `kind` field

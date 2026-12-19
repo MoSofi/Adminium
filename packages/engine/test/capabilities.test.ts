@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Per-engine capability matrix + degradation notes
  * (gap-analysis): the static facts that drive the wizard's

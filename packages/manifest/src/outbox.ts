@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `outbox` and `emailTemplates` — the emails an app sends, declared with the
  * app and versioned with it.

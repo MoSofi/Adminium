@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * An app in a project folder, run from the folder, end to end: `adminium new`
  * → `adminium app new` → `adminium dev` → the app's pages and its own screen

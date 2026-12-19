@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Columns an app keeps unique together (`requiredSchema.tables[].unique`), on
  * every engine: a fresh install makes each set under its own name; a second

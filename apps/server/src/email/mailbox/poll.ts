@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * READING A CONNECTED MAILBOX, ONCE A MINUTE: the `imap` source of the mail
  * channel.

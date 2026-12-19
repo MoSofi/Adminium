@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * An app's `legal` block: the legal texts it shows, kept by Adminium per
  * install. Optional, strict, an app's alone, checked against the app's own
@@ -21,7 +21,7 @@ function app(legal?: unknown, floor = LEGAL_FLOOR): Doc {
     name: 'Shop',
     version: '1.0.0',
     publisher: { id: 'adminium', name: 'Adminium' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'd', fallback: 'A shop.' },
     categories: ['operations'],
     compatibility: { minAdminiumVersion: floor, engines: ['postgres', 'mysql', 'sqlite'] },

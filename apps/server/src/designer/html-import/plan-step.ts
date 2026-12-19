@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The plan step of `use_html_site`: before anything of a template is written, the person approves one plan.
  *

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The words of a person's data, found: what a source is, and what was found
  * in it (`sources.ts` finds them; `meta-sources.ts` finds Adminium's own).

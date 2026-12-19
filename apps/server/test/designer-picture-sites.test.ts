@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A picture site a person allowed in the Designer: kept in the project's
  * `.env` beside what was there, let through at once, and never added where

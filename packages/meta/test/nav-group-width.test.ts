@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `adminium_pages.nav_group` must hold the slugs the LLM layer is allowed to
  * propose (0032_nav_group_width.ts).

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * READING THE INBOX THROUGH MICROSOFT GRAPH AND THE GMAIL API, read only.
  *

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A trial's Designer switched on at its first boot, and the build box's operator variables, which no folder
  * decides.

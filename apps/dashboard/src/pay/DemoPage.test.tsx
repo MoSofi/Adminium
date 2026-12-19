@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The demo service's membership sign-up page: it names the plan, never its
  * key, and says what is charged when — a free trial first, a joining fee,

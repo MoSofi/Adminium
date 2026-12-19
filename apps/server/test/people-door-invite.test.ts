@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * HR INVITES FROM A ROW, AND PICKS NOTHING. The server chooses the role from the
  * person's start date, an account is made whole or not at all, and the token is

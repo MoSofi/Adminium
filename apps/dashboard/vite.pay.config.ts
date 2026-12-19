@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The customer's pay page: a THIRD build, run after the dashboard's, into the
  * same `dist`, all of it under `dist/pay/`.

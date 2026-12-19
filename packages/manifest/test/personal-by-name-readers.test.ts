@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A formula, a copy or a stamp's copy that reads personal data lands it only
  * in a column kept the same way, and "personal" is told as the install tells

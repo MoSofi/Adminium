@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The one mapper every writer takes a manifest's tables to real ones through:
  * every nested ref, in a rule, a document's states, a booking, an outbox and

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE DESK'S CUSTOMER SIDE: what a customer may read and do of their own
  * requests, through the public door (`routes/public/desk.ts`). Two people may

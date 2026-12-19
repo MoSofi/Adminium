@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * AN APP'S MAIL WEARS THE BUSINESS'S NAME, NOT ADMINIUM'S, against the whole
  * server on SQLite, Postgres and MySQL, through an app installed by the real
@@ -29,7 +29,7 @@ function shop(): Record<string, unknown> {
     name: 'Shop',
     version: '0.1.0',
     publisher: { id: 'adminium', name: 'Adminium', url: 'https://adminium.dev' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'mft.shop.desc', fallback: 'A shop.' },
     categories: ['commerce'],
     compatibility: { minAdminiumVersion: '0.3.28', engines: ['postgres', 'mysql', 'sqlite'] },

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The locale a stored per-locale label is shown in while it is edited: the
  * person's own (`de_DE`), the same one the server resolves their labels to.

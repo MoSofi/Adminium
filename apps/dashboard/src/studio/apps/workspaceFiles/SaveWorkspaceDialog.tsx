@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Save workspace, ported from `Apps Per Database.dc.html` part 8 (Y-A5).
  *

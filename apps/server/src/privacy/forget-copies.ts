@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "DELETE MY DETAILS", ON THE ROWS LINKED TO THE PERSON: what `forget.copies`
  * adds to the public delete.

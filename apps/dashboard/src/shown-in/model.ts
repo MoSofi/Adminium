@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Shown in" as data: an email template, a report layout or an invoice layout
  * is listed in every workspace (`all`, the default) or in the chosen ones

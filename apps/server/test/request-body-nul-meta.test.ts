@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * U+0000 in a request body bound for Adminium's own store, on a SQLite,
  * Postgres and MySQL meta store.

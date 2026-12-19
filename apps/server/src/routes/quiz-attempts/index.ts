@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A STUDENT'S GO AT A QUIZ, FOR THE PERSON WHO GRADES IT (plan 92, LA5):
  *

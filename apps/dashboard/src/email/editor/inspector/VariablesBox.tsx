@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * *Insert variable* (comp 654, 741; D18): dashed accent chips that APPEND
  * the token to the last-focused field, under the comp's hint. Insertion at

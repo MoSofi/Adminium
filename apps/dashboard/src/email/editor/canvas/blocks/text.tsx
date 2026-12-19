@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The text families (comp 534-545): Heading — the one block edited on the
  * canvas, an auto-growing textarea; Body — paragraphs; Twocol; List; Quote;

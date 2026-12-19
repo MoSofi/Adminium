@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A LANDING PAGE'S FORM BLOCK, for a stranger: the real form, drawn by the
  * forms page's own component (`../FormBody.tsx`), in the page's language,

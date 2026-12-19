@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `sampleData.people` and `.teams`, and the bundle word that names a sample
  * person (`{"@person": "<key>"}`): what the manifest and the bundle checks

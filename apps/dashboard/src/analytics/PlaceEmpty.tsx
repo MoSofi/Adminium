@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The place's empty and no-reach states, in the comp's one pattern: a tinted icon, a heading, one or two sentences,
  * and at most one way on.

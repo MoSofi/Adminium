@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The browser's QR code of a ticket: the same modules the server draws into
  * the ticket's email (one fixture, held by both packages), an SVG of exactly

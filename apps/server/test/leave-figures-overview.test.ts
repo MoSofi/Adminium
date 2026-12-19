@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE OVERVIEW'S FIGURES AS A SAMPLE STANDS, on SQLite, Postgres and MySQL
  * source databases: who decides is read from the people rows, today's

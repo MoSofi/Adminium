@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What the engine keeps about each source of one install, without ever
  * holding a key: one document per install (`add-on-sources:<installId>`), in

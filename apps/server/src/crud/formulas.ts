@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * FORMULA — the values Adminium works out from the other columns of a row,
  * and the places every decimal keeps.

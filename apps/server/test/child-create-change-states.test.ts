@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A child tied to its parent's state apart for a new row and a change of one
  * (`createIn` / `changeIn`), on every engine, through every door that writes

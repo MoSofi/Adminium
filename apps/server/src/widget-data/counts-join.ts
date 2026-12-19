@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A LIST'S ROWS WITH WHAT A LIMIT HAS TAKEN FROM EACH (`counts` on a
  * `record-list`): the coming shows with their tickets sold and held of what

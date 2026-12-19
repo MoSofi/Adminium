@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Pure 100%-stacked horizontal bar layout (`chart-stacked-bar-100`,
  * research/widget-registry.md): one bar split into shares with small gaps.

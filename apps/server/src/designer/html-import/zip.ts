@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A zip, read by its own written rules: an HTML site a person drops on the Designer.
  *

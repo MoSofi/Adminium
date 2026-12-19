@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * AFTER A PERSON'S ACCESS HAS ENDED (S38 c). Once the leaving run has set the
  * date (`setAccessEnd`) and `people.access-end` has been, the row no longer

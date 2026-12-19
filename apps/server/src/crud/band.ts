@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE BAND A NUMBER FALLS IN (`column.band`) — a link Adminium fills with the
  * row of a band table a number of the row is placed in: a line's quantity

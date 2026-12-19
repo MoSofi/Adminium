@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A PARCEL THAT LEAVES THE SHOP'S COUNTRY, and what is declared for it.
  *

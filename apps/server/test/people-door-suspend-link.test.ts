@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * HR STOPS AN ORDINARY PERSON, OR GIVES THEM A NEW WAY IN, AND NOBODY ELSE. A
  * link for an active person ends what is open and is marked as handed; forgot

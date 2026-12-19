@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE LEAVE MORNING. Once an hour the schedule enqueues one job per connection
  * with a leave word; each run does the morning's work for the people whose

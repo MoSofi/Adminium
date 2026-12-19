@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE CALENDAR FILE: one visit as an invitation, a cancellation or a line of a
  * feed, and the two links that add it to Google or Outlook.

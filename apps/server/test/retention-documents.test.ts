@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `retention.documentsDays`, which until now promised a deletion nothing
  * performed. An issued document past the setting loses its bytes and keeps its

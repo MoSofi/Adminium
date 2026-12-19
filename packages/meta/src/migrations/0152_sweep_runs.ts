@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Wave 0152 — what the nightly retention sweep did: one row a run, so the
  * Record keeping page can say "ran", "didn't run last night" or "hasn't run

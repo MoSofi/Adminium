@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A file question on a stranger's page ("Drawings of your
  * space"): "Choose a file" (or "Choose files"), each file picked a row with

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE MEMBERSHIP DOOR. Every path that writes a row asks here first.
  *

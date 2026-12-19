@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Shown in" on the dashboard: the cut a list or a picker makes, the control
  * on an editor, the chips, the Workspace filter, a picker's hidden item and

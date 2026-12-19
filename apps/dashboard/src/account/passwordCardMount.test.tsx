@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `PasswordCard` is mounted on TWO routes on purpose — `/account`, beside name
  * and email, and `/account/security`, beside two-factor and sessions.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A CHANGE THAT DOES NOT COUNT A LISTING (`notThrough`), against the whole
  * server on every engine: a reach of an update or a delete that names a
@@ -259,7 +259,7 @@ function sales(): Record<string, unknown> {
     name: 'Sales',
     version: '1.0.0',
     publisher: { id: 'adminium', name: 'Adminium' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'd', fallback: 'Sales.' },
     categories: ['operations'],
     compatibility: { minAdminiumVersion: '0.3.36' },

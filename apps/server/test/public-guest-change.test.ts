@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A guest's change of their own stay, over the public API of a small hotel
  * installed by the real installer, on every engine, at a fixed time in the

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Privacy → "A person's data": someone with a staff account, found by name or
  * sign-in name (comp `Record Keeping.dc.html`, "Erase a person…" and its

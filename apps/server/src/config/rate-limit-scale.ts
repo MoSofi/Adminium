@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * How much a test server widens every request limit (`ADMINIUM_RATE_LIMIT_SCALE`).
  *

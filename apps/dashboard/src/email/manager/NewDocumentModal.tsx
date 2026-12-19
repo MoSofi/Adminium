@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The New modal (comp 117-151, Appendix A §M8): a dashed *Blank email* tile
  * and the twelve starters in a four-column grid, each starter drawn as a

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE CHAT DOOR — a live chat's window on the owner's website, served like
  * the forms door: always registered, on every host a customer one included,

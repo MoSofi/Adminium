@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Time and purchases billed on invoice lines, on every engine, through every
  * door the write path has: the record page (a single write), a bulk edit, an

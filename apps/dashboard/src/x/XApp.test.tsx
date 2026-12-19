@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The page a stranger sees for a form or a survey, against a pretend server:
  * every question kind with its label wired, "show if" live, the summary and

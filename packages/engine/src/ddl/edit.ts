@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `SchemaEdit` — the desired-state document a client authors, and the closed
  * vocabulary it may author in.

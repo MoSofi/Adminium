@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The finder: what an HTML site holds, found by rule for the model to plan from. Repeated blocks
  * (one per shape across pages, filler counted, fields typed), forms and what each is for, the cart

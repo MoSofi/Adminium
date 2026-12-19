@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A DESK'S MERGE, ITS UNDO, A SPLIT AND A FOLLOW-UP, on SQLite, Postgres and
  * MySQL, through the server's own routes: each move refused where it must be,

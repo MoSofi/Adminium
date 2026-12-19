@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A sample's members recorded as Adminium's own (plan 92 LA28,
  * `sampleData.memberships`), through the real installer and "Add sample

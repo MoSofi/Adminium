@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The controls a page's form may name: the manifest check and the install
  * read the same list, so a form the check passes is one the install reads —

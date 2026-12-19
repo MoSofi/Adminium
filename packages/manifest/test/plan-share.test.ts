@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A menu two apps share: the planner offers an installed app's tables of a
  * shape this app declares, whatever their real names, and keeps the answer.

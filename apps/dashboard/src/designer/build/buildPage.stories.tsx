@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The build page's parts in the states it draws: the work bar at each of its
  * levels, the address list, bar 1's own parts, and the Code tab clean, edited,

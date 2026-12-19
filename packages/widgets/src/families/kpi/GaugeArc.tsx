@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `gauge-arc` (annex) — a 180° speedometer arc with coloured qualitative bands
  * and a needle (or a plain half-arc dasharray gauge with `needle: false`), plus

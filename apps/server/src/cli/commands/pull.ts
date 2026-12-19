@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `adminium pull [--from <url>]` — write pages and schema customizations into
  * the project folder.

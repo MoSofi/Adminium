@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Connected accounts: one outside account per row of an app (a team member's
  * calendar) or per install, signed in by the person it belongs to.

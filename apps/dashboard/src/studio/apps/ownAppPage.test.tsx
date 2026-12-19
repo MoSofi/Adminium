@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The app page for an app someone made, and for one copy of an app installed
  * on several databases: what each shows, and that every read and write names

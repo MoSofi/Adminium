@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A WAY IN THAT SOMEBODY AT WORK MADE IS SHOWN TO THE PERSON.
  *

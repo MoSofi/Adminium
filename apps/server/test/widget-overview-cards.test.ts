@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What an overview page's cards ask of widget-data, on every engine, at a
  * fixed time, in a venue that is not on UTC (Los Angeles, a Monday just

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A PAYMENT TAKEN ONLINE IS WRITTEN BY THE PAYMENT ALONE, on SQLite, Postgres and MySQL.
  *
@@ -34,7 +34,7 @@ function till(): Record<string, unknown> {
     name: 'Till',
     version: '0.1.0',
     publisher: { id: 'adminium', name: 'Adminium', url: 'https://adminium.dev' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'mft.till.desc', fallback: 'Till.' },
     categories: ['commerce'],
     compatibility: { minAdminiumVersion: '0.3.28', engines: ['postgres', 'mysql', 'sqlite'] },

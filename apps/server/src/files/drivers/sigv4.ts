@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * AWS Signature Version 4 — header signing and query presigning, zero
  * dependencies.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Whether the menu groups by workspace for this person: two groups or more
  * (the workspaces they see, and "Other databases" when they see it). Its own

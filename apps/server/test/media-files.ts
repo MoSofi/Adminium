@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /** Films and captions small enough for a test, with the index a player and the server read. */
 
 const u32 = (n: number): Buffer => {

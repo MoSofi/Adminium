@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `linkable`: a foreign key that may name only a row meeting some conditions
  * — a quote line names a price-list line still offered. On every engine,

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `inline-editable-field` (annex) — a text/number/select span rendered as a
  * transparent input inside documents and canvases: click (or Enter/Space) to

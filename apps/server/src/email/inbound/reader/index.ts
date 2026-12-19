@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The mail reader: a stored mail parsed in a limited worker thread, its sender
  * trust, its text scrubbed and trimmed, a delivery report read for what it is.

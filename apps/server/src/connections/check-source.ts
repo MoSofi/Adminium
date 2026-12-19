@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `adminium check-source`: whether a visitor's database can be the user's own
  * (`yours`) in a trial, and which tables it has. adminium.app runs it in a

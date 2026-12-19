@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A site's pictures and faces as its page asks for them, all through its own
  * door (`routes/sites-door/media.ts`): a picture by its spot, a row's picture

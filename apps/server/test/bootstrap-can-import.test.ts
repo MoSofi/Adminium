@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `canImport` OF THE SESSION BOOTSTRAP, against the whole server on SQLite,
  * Postgres and MySQL, each asked as the person it is about: whether the menu
@@ -30,7 +30,7 @@ function stock(): Record<string, unknown> {
     name: 'Stock',
     version: '0.1.0',
     publisher: { id: 'adminium', name: 'Adminium', url: 'https://adminium.dev' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'mft.stock.desc', fallback: 'Stock.' },
     categories: ['operations'],
     compatibility: { minAdminiumVersion: '0.3.28', engines: ['postgres', 'mysql', 'sqlite'] },

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Where a large inbound body is kept: a sealed file in the server's file store,
  * beside every other byte Adminium stores, on whatever destination is the

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The line-items field's pure half: which relation may be one, and what a save
  * has to do about the rows that are already there.

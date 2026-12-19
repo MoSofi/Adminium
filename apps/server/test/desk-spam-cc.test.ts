@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * SPAM, "ALWAYS ALLOW" AND A TICKET'S CC'S, on SQLite, Postgres and MySQL,
  * through the server's own routes: a ticket marked as spam leaves the queue

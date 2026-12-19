@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `page-wizard` template stories: the four Import-Wizard states —
  * upload, mapping (mid-flow with a done step), a failed run (error

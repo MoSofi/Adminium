@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What conversations need from the rest of the server, built once for
  * `compose.ts`: who a text is from, the business's clock and language, the

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A quiz's key, its draw and its score (plan 92, LA4): the pure rules the
  * quiz door and Forms' builder share.

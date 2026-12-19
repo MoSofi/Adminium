@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The four looks an app's own screens can take, in the page's words, each
  * with a swatch of its page, its ink and its accent. The colours are the ones

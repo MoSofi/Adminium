@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * About resource: `GET /api/v1/about` + `GET /api/v1/about/update-check`.
  *
@@ -50,7 +50,7 @@ describe('GET /api/v1/about', () => {
     };
 
     expect(data.version).toBe(APP_VERSION);
-    expect(data.license).toBe('AGPL-3.0-only');
+    expect(data.license).toBe('MIT');
     // AGPL: the instance links to the corresponding source + full licence.
     expect(data.sourceUrl).toBe('https://github.com/MoSofi/Adminium');
     expect(data.licenseUrl).toContain('/LICENSE');

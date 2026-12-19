@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * CONNECTING, CHANGING AND REMOVING A MAILBOX, and what the Mailboxes screens
  * read.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What `GET /x/choice` tells a page (`apps/server/src/routes/x-consent/index.ts`), and what `POST /x/choice` answers
  * after an answer (the same, without the words, `held` and `since`). Types only: nothing here is in a bundle.

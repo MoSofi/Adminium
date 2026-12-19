@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * JOINING, AND WHAT A MEMBER DOES THEMSELF, against the demo service on
  * every meta store. The app's tables are an in-memory stand-in, as in the

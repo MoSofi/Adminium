@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A STOPPED PERSON'S API KEYS. An API key acts with its own role, so nothing
  * about suspending or removing the person who made it used to touch it. Now

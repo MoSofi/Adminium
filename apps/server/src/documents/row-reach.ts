@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Whether a person reaches the rows a document is drawn from, when a role of
  * theirs holds them to some rows of a table (`crud/row-limit.ts`).

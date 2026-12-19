@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `adminium template new <app> [folder]`: a template folder made from a site
  * app of the project (`templates/<app>/` by default). The app's parts, its

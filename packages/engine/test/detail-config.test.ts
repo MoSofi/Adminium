@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The typed `config.detail` schema is validated against REAL stored configs
  * — every `page-crud` envelope in the pinned generation baseline (the

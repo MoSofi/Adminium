@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `prepareValues` — what a stranger's POST actually becomes before it reaches
  * the operator's database.

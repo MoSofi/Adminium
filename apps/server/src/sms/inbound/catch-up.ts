@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Catch-up after downtime: asks the provider what arrived while this server
  * could not hear it, so a STOP is not lost.

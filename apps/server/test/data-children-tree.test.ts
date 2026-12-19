@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A staff form's record with its child rows and their rows — a phone order:
  * the order, its lines, each line's options — written as one through the data

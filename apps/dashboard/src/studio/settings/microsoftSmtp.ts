@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Whether the saved mail server signs in to Microsoft 365 with a password,
  * which Microsoft plans to turn off by default at the end of December 2026:

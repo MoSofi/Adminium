@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A SAMPLE'S OWN FILE, held to what a person's upload of it is held to
  * (`files/store.ts`) before it goes into the Files library. A sample may give

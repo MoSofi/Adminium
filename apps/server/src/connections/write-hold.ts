@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A hold on a source database's growth: while it holds, nothing that adds to
  * the database runs, and everything that takes away still does.

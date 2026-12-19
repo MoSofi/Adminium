@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `composeTemplate` tests — + acceptance #16:
  * "`composeTemplate('page-dashboard', …)` with zero chart candidates fails only

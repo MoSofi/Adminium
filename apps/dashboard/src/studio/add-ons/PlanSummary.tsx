@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * An add-on's install plan in words — what installing it WILL do — shared by
  * the Add-ons page's consent dialog and the app settings page's Install, which

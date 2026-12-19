@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A record panel's shape, and what an add-on's own manifest can check of it:
  * its table its own, its id under its key and apart from its pages, its code

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Single-record helpers for the CRUD routes: `:recordId` parsing (JSON
  * tuple for composite PKs), PK-filtered fetches, and the inbound-FK

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Where a map may be drawn from, read off the widget runtime. Apart from
  * `offline.ts` on purpose: that module is in every page's first load (the

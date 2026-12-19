@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The place's small parts, drawn as the comp draws them: the chip, the
  * written bar with its hatched AI share, a cell's counts as icon + number, the

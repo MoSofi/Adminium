@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What fills an email step's placeholders — the rule the server's send
  * follows, restated for the inspector and for the warning a save gives.

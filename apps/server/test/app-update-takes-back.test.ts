@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What an update takes back from an app's public access, and what it gives
  * only when the operator says so — on every engine this run can reach.

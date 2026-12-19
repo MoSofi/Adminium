@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * RULES THAT TELL THE PERSON ON THE ROW, against the whole server on SQLite,
  * Postgres and MySQL, each tried as the people it is about:
@@ -37,7 +37,7 @@ function sales(): Record<string, unknown> {
     name: 'Sales',
     version: '0.1.0',
     publisher: { id: 'adminium', name: 'Adminium', url: 'https://adminium.dev' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'mft.sales.desc', fallback: 'Sales.' },
     categories: ['operations'],
     compatibility: { minAdminiumVersion: '0.3.28', engines: ['postgres', 'mysql', 'sqlite'] },

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * How an app's add-ons are put into words, wherever they appear: the install
  * check's Add-ons card, the app's settings page, the Add-ons page's "Used by"

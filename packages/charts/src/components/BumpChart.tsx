@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `chart-bump` primitive (research/widget-registry.md): rank-over-time
  * polylines with hollow dots and end labels (channel rank). Rank is an ordinal

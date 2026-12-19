@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 
 /**
  * Every built `.js` file Adminium ships carries the licence line.
  *
  * `check-spdx.mjs` proves every tracked source opens with
- * `// SPDX-License-Identifier: AGPL-3.0-only`. That is not enough on its own,
+ * `// SPDX-License-Identifier: MIT`. That is not enough on its own,
  * because the line people and scanners read is the one in the npm tarball and
  * the Docker image, and those hold what tsc wrote, not the source.
  *
@@ -38,7 +38,7 @@ import { fileURLToPath } from 'node:url';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
-const HEADER = 'SPDX-License-Identifier: AGPL-3.0-only';
+const HEADER = 'SPDX-License-Identifier: MIT';
 
 /**
  * The licence a source file ships under: the repo's, unless the workspace
@@ -175,7 +175,7 @@ function main() {
       unbuilt.push(relative(base, root));
       continue;
     }
-    const header = `SPDX-License-Identifier: ${packageLicense(root, 'AGPL-3.0-only')}`;
+    const header = `SPDX-License-Identifier: ${packageLicense(root, 'MIT')}`;
     for (const file of jsFiles(dist)) {
       files += 1;
       if (!hasHeader(readFileSync(file, 'utf8'), header)) missing.push(file);

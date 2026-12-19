@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The landing page vocabulary: every block kind is read back as written; a
  * page carries plain text and typed links only; a picture names a file the

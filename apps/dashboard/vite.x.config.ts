@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The pages a stranger sees at `/x/` (a form, a survey): a FOURTH build, run
  * after the pay page's, into the same `dist`, all of it under `dist/x/`.
@@ -27,7 +27,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 /** The loader as it is served: minified, its licence line kept on top. */
 export async function websiteLoaderOf(source: string): Promise<string> {
   const { code } = await transformWithEsbuild(source, 'embed.js', { minify: true, legalComments: 'none', target: 'es2017' });
-  return `/* SPDX-License-Identifier: AGPL-3.0-only */\n${code}`;
+  return `/* SPDX-License-Identifier: MIT */\n${code}`;
 }
 
 /** Writes the loader beside the page, minified. */

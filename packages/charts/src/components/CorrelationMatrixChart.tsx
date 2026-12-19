@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `chart-correlation-matrix` primitive (research/widget-registry.md): n×n grid of
  * Pearson r, accent for positive / danger for negative, fill opacity by |r|, mono

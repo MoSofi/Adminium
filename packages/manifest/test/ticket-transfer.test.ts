@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A ticket sent to a friend, written with the vocabulary as it stands: the
  * guest offers the ticket to an address (valid → offered, the old code still

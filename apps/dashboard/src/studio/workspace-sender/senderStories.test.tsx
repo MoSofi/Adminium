@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Every story of the sender sheet and of "Send as" renders without a server:
  * a story that throws would only show up as a VRT timeout.

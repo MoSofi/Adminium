@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The pay page itself: its HTML, its own files, the shop's logo, and the demo
  * payment service's pretend hosted pages: a payment's, a membership's

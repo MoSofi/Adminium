@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A server running `adminium design`: who it answers, who it signs in, and
  * what its preview can reach.

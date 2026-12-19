@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * SEVERAL CUSTOMER SURFACES ON ONE INSTALL of an app: the open shop, a trade
  * shop, a members' shop, each with its own name, domains, audience and skin,

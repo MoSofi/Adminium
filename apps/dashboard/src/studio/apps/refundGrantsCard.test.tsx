@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The install check's refund card: each role the app gives its refund right
  * starts ticked, and unticking one says so; an update that newly gives the

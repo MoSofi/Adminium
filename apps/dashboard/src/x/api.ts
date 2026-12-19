@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The calls a stranger's page makes to its own host (`/x/forms/api/*`).
  * On the install's own page (never in a frame) the reads and the answer go

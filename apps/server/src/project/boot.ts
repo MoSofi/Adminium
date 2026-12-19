@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What `adminium start` does first inside a project: load `.env`, load the
  * config, and work out the environment the server boots with.

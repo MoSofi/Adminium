@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `/studio/apps` and the install wizard under axe: the page with nothing
  * installed, the page with an app on it, the uninstall dialog, and each of

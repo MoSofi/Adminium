@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A NAMED SURVEY'S ONE-USE TOKEN: what an invitation's link carries
  * (`/x/forms/<slug>?t=<token>`), made when the invitation's mail goes.

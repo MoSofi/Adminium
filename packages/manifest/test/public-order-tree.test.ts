@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A create with its child rows in one write, the checks its rows must pass,
  * the dry run, the price check and the retry key — each rule broken once on

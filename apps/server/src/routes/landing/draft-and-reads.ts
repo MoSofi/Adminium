@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What a landing pages add-on's own screens ask the engine, for staff: Milo's
  * draft and the staff reads (the pages' pictures and status are `index.ts`).

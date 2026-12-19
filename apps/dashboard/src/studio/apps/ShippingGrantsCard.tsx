@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The install check's word on what the app's roles may do with its shipping
  * labels (`shipping:@:book`, `:cancel`, `:customs`). Each right of each role

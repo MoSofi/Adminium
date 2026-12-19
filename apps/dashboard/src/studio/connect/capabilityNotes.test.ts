@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Per-engine capability copy. This module owns no facts — the matrix in
  * `@adminium/engine` does — so what is tested is the two places it could

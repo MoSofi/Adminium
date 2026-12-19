@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `adminium archive create <file>` and `adminium archive restore <file>`: a
  * whole instance in one file, and back into a fresh one.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The drawing half of the map: given the map library (handed over by the one
  * file that may load it, `MapBubble.tsx`) and a scene, it keeps a live map in

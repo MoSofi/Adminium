@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Which heading of a landing page is its one `h1`: read by the vocabulary's
  * readers and by the renderer, which must not load the schemas (a stranger's

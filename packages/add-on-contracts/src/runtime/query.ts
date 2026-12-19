@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The `@tanstack/react-query` shim a page bundle's build aliases that specifier to
  * (see `./index.ts`), so the page uses the HOST's copy of

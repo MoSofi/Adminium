@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A generated page's "untouched since I made it" stamp: `config.generatedHash`,
  * the hash of the envelope without the stamp itself. An update rebuilds only a

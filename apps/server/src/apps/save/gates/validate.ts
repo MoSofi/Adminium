@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * VALIDATION, A DRY PLAN AND A TRIAL PACK: the file installs.
  *

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A FORM'S SETTINGS: what the owner sets beside the questions (comp M-4,
  * "Form settings"). What an answer becomes, who is told, the limits, and a

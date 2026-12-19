@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Limits over a real source database, on each engine: a composed server over
  * a fresh database whose tables carry `table.capacity` as stored overrides,

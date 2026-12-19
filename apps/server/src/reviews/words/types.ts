@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /** One language's list as the file keeps it: each entry base64 of its UTF-8 text. */
 export interface EncodedWordList {
   tag: string;

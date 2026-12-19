@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A YES/NO IN AN E-MAIL reads as its reader says it — "Yes", "Ja", "Oui",
  * "نعم" — in each of the eight languages Adminium ships, never `true`,
@@ -139,7 +139,7 @@ function sales(): Doc {
     name: 'Sales',
     version: '0.1.0',
     publisher: { id: 'adminium', name: 'Adminium' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'd', fallback: 'Sales.' },
     categories: ['crm'],
     compatibility: { minAdminiumVersion: '0.3.28', engines: ['postgres', 'mysql', 'sqlite'] },

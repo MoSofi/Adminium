@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A LINK INTO AN ADD-ON'S TABLE, FILLED FROM THE SETTINGS ROW — the shelf a
  * ward's supplies leave is chosen once, in its settings, and every line

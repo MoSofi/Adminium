@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What an installed app's own browser key may hold, and what nobody may do to
  * the endpoints it uses — the key made in the operator's name at install, so

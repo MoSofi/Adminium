@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * An app's Overview under axe — the composed `page-dashboard` of the POS
  * Overview design, card family by card family, in light and dark, in

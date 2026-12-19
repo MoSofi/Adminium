@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Shared `@adminium/llm` contract types: the normalized `EnrichmentSet` both
  * paths reduce to, the provider identifiers, and the run status machine.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Landing pages in a manifest: an add-on's `landing` word, which names its
  * tables for the pages and the funnels, each holding the columns the engine

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The STOP parser, the confirmation rule and the delivery rule: pure, so they
  * run once, outside the engine loop.

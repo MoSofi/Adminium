@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Installing a micro-SaaS app.
  *
@@ -68,7 +68,7 @@ function manifestFor(key: string, tables?: unknown[]): Record<string, unknown> {
     name: 'Sample Desk',
     version: '1.0.0',
     publisher: { id: 'adminium', name: 'Adminium', url: 'https://adminium.dev' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'mft.sample.desc', fallback: 'A sample desk.' },
     categories: ['operations'],
     compatibility: {

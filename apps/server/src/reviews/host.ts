@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHERE A REVIEW COMES FROM: THE APP'S `review` WORD, AS INSTALLED.
  *

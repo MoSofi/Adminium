@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Fixtures for the instance-archive suites: a meta store on each engine (an
  * EMPTY one too, the shape a fresh target has), a data dir and project folder

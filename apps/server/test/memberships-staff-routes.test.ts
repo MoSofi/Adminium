@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHO MAY DO WHAT TO A MEMBERSHIP, through the staff routes.
  *

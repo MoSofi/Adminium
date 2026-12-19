@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The block vocabulary (the comp's `palDefs` 608 and `kindMeta` 473):
  * the 25 kinds in palette order, the label and glyph each one carries,

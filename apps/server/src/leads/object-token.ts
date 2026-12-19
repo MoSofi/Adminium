@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE OBJECT LINK — what a found person's tell mail carries
  * (`{{object_link}}`), and what the Object page reads back.

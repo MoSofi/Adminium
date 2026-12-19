@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * An app install against a real database, for the suites that need one but
  * not the whole pipeline suite's machinery: a meta store, a connection to a

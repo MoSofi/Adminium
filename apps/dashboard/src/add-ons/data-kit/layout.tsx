@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The data kit's layout parts that are not the project kit's as they stand:
  * a grid with a side column, a sheet that comes up from the bottom on a

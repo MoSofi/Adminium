@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What the stored-form round trips share: a manifest's rules as its install
  * stores them, and the database its tables make.

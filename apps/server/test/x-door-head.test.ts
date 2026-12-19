@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The head the server writes into a `/x/` page (`routes/x-door/head.ts`):
  * every value of it escaped, whatever the owner typed, so the head keeps its

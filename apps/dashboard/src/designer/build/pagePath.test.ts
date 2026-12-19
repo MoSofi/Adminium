@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The one rule a page's path goes by, held to the cases the server's two
  * copies are held to; what a typed address becomes; what the page believes

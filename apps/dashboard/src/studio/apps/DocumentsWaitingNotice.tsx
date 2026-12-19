@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Signed copy waits for an update of Invoices & Receipts." — said on the
  * install's done screen and under an update's notice, for each of the app's

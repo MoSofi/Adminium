@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The words a "Send a survey" step is written in: a person input whose
  * fields fill the invitation, a record input that names a survey by its slug

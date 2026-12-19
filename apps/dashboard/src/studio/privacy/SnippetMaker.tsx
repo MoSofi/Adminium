@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The snippet maker (comp `Calendars and Embeds.dc.html`, board 4): an app's
  * screen on the owner's website. Pick the app, the screen and how it shows,

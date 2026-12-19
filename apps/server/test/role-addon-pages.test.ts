@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * AN APP'S ROLE GIVEN AN ADD-ON'S PANEL (`page:@<panel id>:view`).
  *

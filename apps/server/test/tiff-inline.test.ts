@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * TIFF, by its bytes, and what opens inline: a TIFF is found in either byte
  * order and never by its name alone; PNG, JPEG, WebP, GIF and PDF open on the

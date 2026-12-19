@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What a SITE session's model is told: its own words, never the app
  * session's skills. A site is a document the engine draws, written only

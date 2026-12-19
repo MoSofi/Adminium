@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * MESSAGES HELD FOR APPROVAL — an invoice's reminders, a studio's notices,
  * a batch of new work, on every engine.

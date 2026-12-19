@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The email manager: the topbar's title, actions menu and *New
  * {kind}*; the toolbar; the gallery or list of cards in optional groups; the

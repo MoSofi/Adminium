@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The locked footer of a marketing e-mail (comp `Email To Contacts.dc.html`
  * 9, 1110-1138): the two lines every marketing mail

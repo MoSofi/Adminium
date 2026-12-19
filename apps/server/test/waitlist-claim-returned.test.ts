@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A waitlist offer claimed on a show whose places given back are kept for the
  * waitlist (`reserved: returned`: counted against the public, not staff), on

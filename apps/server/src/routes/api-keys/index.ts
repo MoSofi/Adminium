@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * API-key routes: list, create with the one-time secret reveal (`adm_sk_…`
  * stored SHA-256-hashed + short prefix for display/lookup), and revoke. Keys

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The dashboard side of Texts → Marketing, mirroring
  * `apps/server/src/sms/marketing/routes.ts`. Every route needs

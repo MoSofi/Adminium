@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A boundary (a window's start or end, a venue day's midnight) spelled as a
  * column keeps a value, for every engine. Shared by the widget compiler and

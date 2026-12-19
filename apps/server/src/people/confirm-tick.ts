@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * DOUBLE OPT-IN FOR A PUBLIC TICK: a yes an app's public entry asks to be
  * confirmed (`publicAccess[].consent.confirm`) counts only once the person

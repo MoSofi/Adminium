@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The overlays: the image picker's Upload POSTs `/files` with the connection and
  * writes the `fileId` to the block; a test send with two addresses POSTs `{ to,

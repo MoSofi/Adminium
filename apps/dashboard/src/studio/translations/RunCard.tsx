@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A fill's card on the editor page of its language: not a modal, so the
  * words can be read as they arrive.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * JobScheduler (croner) — registration, jitter, and the no-overlap guard.
  * `croner` is declared by this wave's integration (the auth agent owns

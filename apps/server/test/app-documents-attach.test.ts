@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * An add-on connected to an app AFTER the app was installed, on SQLite,
  * Postgres and MySQL.

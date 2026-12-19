@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The counting level and its keeping (`views/tracking.ts`), on all three
  * engines: counting starts on boot when it never has, and again each time it

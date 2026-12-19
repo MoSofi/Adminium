@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Config-inspector field derivation: a widget's config inspector is
  * auto-generated from its Zod config schema. This module walks the schema's

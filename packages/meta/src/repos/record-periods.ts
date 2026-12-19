@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * recordPeriodsRepo — adminium_record_periods (0153): the periods an owner set
  * in place of what an app's record class declares.

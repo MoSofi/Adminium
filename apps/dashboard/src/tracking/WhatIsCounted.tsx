@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "What is counted" (comp `Tracking and Asking.dc.html`, frames 2, 7, 9 and 13a): every measure in six plain-word
  * groups, each row its switch, how a visitor is asked, how long it is kept, and since when it counts.

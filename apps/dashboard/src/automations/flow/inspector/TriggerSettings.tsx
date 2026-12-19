@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * FILL F1 / F3 — the trigger's own settings (42-automations-and-workflow-
  * logs.md D3, D4, D5, F6).

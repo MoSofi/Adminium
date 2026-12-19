@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Totals over totals: an option's price into its line, the line's amount into
  * the order, the order's total into the customer's lifetime. Every door that

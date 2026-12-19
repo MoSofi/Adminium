@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What the assistant asks a person to confirm, in the states the comp draws
  * (Milo Panel, 13 to 18): one change, a list, a delete with what refers to

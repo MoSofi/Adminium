@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * An installed app updated in place, with rows in it, to a version that adds
  * to it — what a studio sees the morning after, on every engine this run can

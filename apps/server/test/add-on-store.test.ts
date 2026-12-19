@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The add-on package store.
  *
@@ -147,7 +147,7 @@ describe('store: path grammar fails closed', () => {
       name: 'Design Studio',
       version: '1.0.0',
       publisher: { id: 'adminium', name: 'Adminium', url: 'https://adminium.dev' },
-      license: 'AGPL-3.0-only',
+      license: 'MIT',
       description: { key: 'a.b', fallback: 'x' },
       // `identitySchema` carries the APP category list; add-ons have their own.
       // Irrelevant here — this asserts the KEY grammar, nothing else.

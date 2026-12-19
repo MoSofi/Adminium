@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A record tab: an add-on's rows listed on the record page of the row they
  * belong to, found by the table-and-row pair the add-on keeps.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The editor toolbar's marks, and that each one is read back by the apps' own
  * reader as the block it stands for (so the toolbar never offers a mark the

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * LLM key-crypto contract tests. The concrete AES-256-GCM primitives live in the
  * server tree (see the blocker); here we inject a fake to prove the wiring: the

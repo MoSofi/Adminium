@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Four venues whose tables carry limits, each on a fresh database of any
  * engine: a kitchen (orders in pickup slots, portions of a dish per day), a

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The app page's "Customer surfaces" card: the shops one install serves to
  * its customers (the open shop, a trade shop, a members' shop), each with its

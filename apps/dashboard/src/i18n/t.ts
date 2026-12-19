@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * App-wide translator. Same call signature as the pre-M8 stub —
  * `t(key, fallback)` — but now backed by the shared i18next instance

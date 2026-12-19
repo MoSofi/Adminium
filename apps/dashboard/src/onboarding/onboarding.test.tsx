@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Onboarding surface: the progress ring, the reactive checklist at /welcome
  * (steps ✓ come straight from server-derived state), and the shell entry

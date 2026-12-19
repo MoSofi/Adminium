@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Nav rows carry lucide icon names in kebab-case (`bar-chart-3`); resolve them
  * to components, falling back to a neutral file glyph so an unknown name can

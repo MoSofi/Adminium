@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Wave 0029: `common.dataio.*`, `common.files.*` and `common.email.*` became
  * their own namespaces, so every override an admin wrote against the old

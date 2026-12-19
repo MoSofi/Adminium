@@ -1,7 +1,7 @@
 ---
 name: classic-hotel
 description: Ivory, navy and brass with an elegant serif. For hotels, venues, weddings and estates.
-license: AGPL-3.0-only
+license: MIT
 metadata:
   title: Classic hotel
   suits: hotel, inn, guesthouse, b&b, bed and breakfast, resort, venue, wedding, weddings, estate, villa, manor, lodge, retreat, hotel rooms, guest house

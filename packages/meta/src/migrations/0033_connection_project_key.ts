@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Wave 0033 — `adminium_connections.project_key`: the name a project folder
  * gives this database.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A published course's outline, read by anyone (plan 92 LA24), over the
  * public API of an app installed by the real installer, on every engine:

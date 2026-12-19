@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `column-mapping-table` (annex) — a 3-column grid mapping source columns →
  * target fields, with sample values and a target picker per row (including

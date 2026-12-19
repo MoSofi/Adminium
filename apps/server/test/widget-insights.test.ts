@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The Insights card fed: `adminium_insights` on every meta
  * engine; the nightly job reads only boards shown in 14 days whose sources

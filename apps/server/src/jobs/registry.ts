@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Typed job-handler registry (job kinds). Each kind pairs a Zod payload
  * schema with an async handler; the worker parses the stored payload

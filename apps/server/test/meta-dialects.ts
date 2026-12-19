@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A throwaway meta store on each dialect, for server suites whose claim is
  * about what gets COMMITTED — transactions, compare-and-set, JSON columns.

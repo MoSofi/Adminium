@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A table's `belongs` may go through a listing — "anyone listed for this deal
  * in deal members", "whoever covers its owner on the day". The listing's

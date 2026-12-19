@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * FILES FROM STRANGERS: the upload store on every meta engine, over the
  * engine's real file store on disk.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHERE A QUIZ COMES FROM: THE APP'S `quiz` WORD, AS INSTALLED (plan 92, LA4).
  *

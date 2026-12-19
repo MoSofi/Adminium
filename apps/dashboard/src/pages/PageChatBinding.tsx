@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `page-chat` binding: projects the page envelope onto the real
  * `PageChat` template from `@adminium/widgets`.

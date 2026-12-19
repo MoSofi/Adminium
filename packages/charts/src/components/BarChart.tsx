@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `chart-bar` primitive (research/widget-registry.md): categorical columns
  * with highlight max|current|none, grouped 2-series mode, RTL category

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE CALENDAR CONTROL — a month grid, and the times of the chosen day.
  *

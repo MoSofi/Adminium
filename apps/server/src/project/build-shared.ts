@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What the project build and the builds it runs (an app's screens, the apps
  * as a whole) all need, in a module that imports none of them.

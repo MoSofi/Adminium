@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The `desk` word: a valid app, then each test breaks one thing and reads the
  * sentence that names it. And the rule that keeps the validator's sync alive:

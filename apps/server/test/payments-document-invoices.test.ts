@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * An invoice made on the Invoices page takes payments: it carries an ISO
  * currency code, its Payment panel reads the payments Adminium keeps for it,

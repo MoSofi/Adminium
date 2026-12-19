@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A campaign run's live progress: while the latest run is scheduled or running, subscribe to its
  * job's realtime channel (`jobs:<jobId>`). `progress` events carry the worker's `{ pct, step,

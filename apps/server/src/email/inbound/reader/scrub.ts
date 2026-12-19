@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * OUR OWN SECRETS, TAKEN OUT OF A CUSTOMER'S TEXT before it is stored.
  *

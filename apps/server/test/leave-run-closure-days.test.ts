@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHICH DAYS A CLOSURE CHARGES, on SQLite, Postgres and MySQL: only those the
  * person would have worked, exactly as a request's own count. A public holiday

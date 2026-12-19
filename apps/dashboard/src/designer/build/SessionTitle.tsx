@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The middle of the build page's top bar: the session's name with a pencil
  * after it, which a click turns into a field (Enter keeps it, Escape leaves

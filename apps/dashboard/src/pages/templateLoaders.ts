@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The built-in page templates' loaders, for `resolvePageTemplate` in
  * `templates.tsx`. Each template is wrapped in the project scope

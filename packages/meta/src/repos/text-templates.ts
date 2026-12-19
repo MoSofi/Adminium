@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The text-message templates: one row per key and language. An app's rows
  * carry the hash of what it shipped, so an update can tell an operator's edit

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A person found by the address a guest types, the row's own link, "delete
  * my details", and a read for a signed-in guest alone — each rule broken once

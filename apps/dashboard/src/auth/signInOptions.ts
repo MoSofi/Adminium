@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What the sign-in screens offer on this server, asked before anybody is signed
  * in: a name instead of an address, and a code off a printed slip. When it

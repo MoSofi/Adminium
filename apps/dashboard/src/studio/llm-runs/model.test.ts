@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Pure review-model tests. Pins the two behaviours acceptance criterion 12
  * hangs on — "'Accept all ≥ 0.8' never selects rejects-heuristic or

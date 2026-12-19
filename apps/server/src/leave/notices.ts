@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * EVERYONE TOLD IS ONE KEPT ROW, written with the change. A key built from the
  * event and the person makes a repeat write nothing; the row is read first,

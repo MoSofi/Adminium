@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Export this project…", from the Designer inside the desktop app: the choice
  * of what the file holds, said in what it means for whoever opens it, then the

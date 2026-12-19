@@ -1,7 +1,7 @@
 ---
 name: adminium-skin
 description: Make a shop's own skin for an Adminium app — its colours, faces, words and the layout of its header, home sections, cards and footer — as a folder of data, check it, preview it on the released app and pack it to upload or submit to the Skins catalog. Use when someone wants a new look for an Adminium shop (Maker Shop, Online Shop, Hotel, Bookings…), a copy of a skin changed, or a skin for the catalog. List the skins that already fit first.
-license: AGPL-3.0-only
+license: MIT
 ---
 
 # A shop's own skin

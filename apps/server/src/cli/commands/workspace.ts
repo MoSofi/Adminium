@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `adminium workspace <command>`: the server's workspaces, and Save workspace
  * from the command line.

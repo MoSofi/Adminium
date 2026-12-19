@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Review the {n}" (comp `Email To Contacts.dc.html` 208-241, 1321-1324):
  * the people who say yes in the table but were ticked before records were

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A DOCUMENT THAT PRINTS A MONEY CODE IS DRAWN WHEN ASKED AND KEPT NOWHERE.
  *

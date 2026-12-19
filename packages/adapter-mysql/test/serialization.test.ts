@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Offline unit tests for the MySQL `QueryEngine` serialization policy
  * (`TypeSerializer`).

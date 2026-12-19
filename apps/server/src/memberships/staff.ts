@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHAT STAFF DO TO ONE MEMBERSHIP, beyond what a member does themself
  * (`actions.ts`, which staff use as well: cancel at the end, undo it, change

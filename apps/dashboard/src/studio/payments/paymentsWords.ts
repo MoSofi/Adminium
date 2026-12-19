@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Words and numbers the payments tabs share: what a way to pay is called,
  * how an amount and a country read in the person's language.

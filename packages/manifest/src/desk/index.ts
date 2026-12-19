@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The pure desk core: working time, a ticket's clocks, and what a mail may do. No zod, no I/O, and
  * no import but its own files, so an app can vendor it and its sample can never

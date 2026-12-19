@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A skin package's row says, per shop, whether the shop wears it, and when it
  * doesn't, why: switched off, or refused with the place and the reason the

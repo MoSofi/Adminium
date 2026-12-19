@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * GUARDIAN REACH, through the public door, on SQLite, Postgres and
  * MySQL. A guardian reads a linked student's own rows, read-only, only while

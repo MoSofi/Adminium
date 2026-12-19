@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Step 1 — what will you build first? (comp step "Choose a starting
  * point", renamed by the owner.)

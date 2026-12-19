@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The menu's groups of databases, worked out from the bootstrap. Pure: the
  * rail, the switcher, the lists and the link rule all read these.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The `TIMESTAMP` reader: on a UTC session a `TIMESTAMP` comes back as UTC wall
  * time, and that is the instant — whatever zone this process runs in. A `DATE`

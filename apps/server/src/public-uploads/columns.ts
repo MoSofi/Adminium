@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A GUEST'S FILE INTO AN APP'S FILE COLUMN: what the upload store
  * (`store.ts`) is to a public write.

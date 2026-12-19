@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A STAFF COLUMN READ AS A NAME, and days counted by the server's clock.
  *

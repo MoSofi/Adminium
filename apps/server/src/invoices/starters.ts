@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The seeded document and the twelve starters behind the New modal — the
  * comp's `base()` (1083-1115), `starterDefs()` (1117-1130), `fromStarter`

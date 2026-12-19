@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * EVERY SITE TEMPLATE THAT COMES WITH ADMINIUM IS LISTED AND REMIXED OFFLINE.
  *

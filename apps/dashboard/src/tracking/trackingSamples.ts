@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Sample answers of the tracking routes, as the comp draws them (Marrow Lane: Sam turned on four measures on 3 Dec
  * and the script on 4 Dec; screen, time and scroll tells visitors outside the strict countries). Used by the stories

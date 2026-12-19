@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A FOUND PERSON'S ROW, AS ADMINIUM ALONE WRITES IT: the add-on's
  * `found_people` table (`addOn.leads.foundPeople`).

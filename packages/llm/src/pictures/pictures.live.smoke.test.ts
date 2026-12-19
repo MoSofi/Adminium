@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The real picture services, called for real. Never in CI:
  * each picture is charged to the key's account. It runs only when

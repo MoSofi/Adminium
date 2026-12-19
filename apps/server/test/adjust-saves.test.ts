@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * REDUCTIONS ARE WORKED OUT INSIDE THE SAVE — through a real write service,
  * against the test price add-on installed by the real installer, on every

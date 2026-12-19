@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `page-dashboard` template stories: the full demo-mode comp port (4-card
  * KPI row + hero line-area + donut + secondary bar + mini-table slot), a

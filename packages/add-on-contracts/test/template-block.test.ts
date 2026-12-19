@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The `template` block: a site to start from, add-on shaped only to be
  * released and fetched. It names the package's folders as an app's own, and

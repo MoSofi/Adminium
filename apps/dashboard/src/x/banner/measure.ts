@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE MEASURING SCRIPT — its own small chunk under `/x/assets/`, loaded by the visit counting slot only on a site's
  * page, only after this browser said yes to measuring and the server says a script measure counts here.

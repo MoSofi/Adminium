@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE LEAVE DOOR FROM AN APP'S OWN SCREENS, on SQLite, Postgres and MySQL. A
  * screens-only account is shut out of the dashboard's API and reaches every

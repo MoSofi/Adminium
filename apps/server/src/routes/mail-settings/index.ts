@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The marketing mail settings: what each sender needs before marketing mail
  * may go from it, and where the mail services report bounces and spam.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A connection as ONE caller reads it: the tables their role reads only in
  * part (`roles[].limits[table].readable`) with the other columns hidden — as

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `kpi-stat-card` — the workhorse metric card (annex): tinted icon tile,
  * label, large mono value, optional delta pill (pos/danger tone with the

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A PRICE TRIED BEFORE IT IS SAVED — through the whole server, with the price
  * add-on's real deciding file. A saved order is asked about with an offer

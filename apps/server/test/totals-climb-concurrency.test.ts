@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Totals that climb, under writers that race: options added and removed on
  * the lines of five orders, lines added to them, and whole orders written for

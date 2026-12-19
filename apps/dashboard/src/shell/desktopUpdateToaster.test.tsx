@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The update toaster is loaded only where the desktop bridge is (a browser
  * never downloads it), and there it still hears a new version app-wide.

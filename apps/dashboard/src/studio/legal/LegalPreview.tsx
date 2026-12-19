@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The preview beside the editor: the text as a customer's page draws it,
  * read by the same small Markdown reader the apps use (`@adminium/legal-kit`),

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `parseSchemaFile` — the single public entry point. Detects the format
  * (unless forced via `opts.format`), dispatches to the right parser and

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The site format, for an add-on that writes landing pages in it
  * (`addOn.landing.format: 2`): the engine's own parser, profiles, operations

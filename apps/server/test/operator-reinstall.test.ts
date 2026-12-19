@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `POST /api/v1/operator/reinstall`: the catalog packages a restored (or
  * wiped) server lacks are downloaded again without a person.
@@ -83,7 +83,7 @@ function manifestFor(key: string, version: string) {
     name: 'Sample Desk',
     version,
     publisher: { id: 'adminium', name: 'Adminium', url: 'https://adminium.dev' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'mft.sample.desc', fallback: 'A sample desk.' },
     categories: ['operations'],
     compatibility: { minAdminiumVersion: '0.2.8', engines: ['postgres', 'mysql', 'sqlite'] },

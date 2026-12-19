@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The two words of the sender a marketing mail prints in its locked footer:
  * the postal address and the business's name.

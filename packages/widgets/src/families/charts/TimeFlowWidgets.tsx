@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `charts` family "time, forecast & flow" widgets (annex ids chart-multiline,
  * chart-stream, chart-forecast, chart-anomaly, chart-candlestick, chart-bump,

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "DANA WOULD SEE 2 OF 5", AND A LEAVER'S ROWS.
  *

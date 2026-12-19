@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE LEGAL TEXTS, AS STUDIO AND THE APPS READ AND WRITE THEM: what a publish
  * holds, what an install shows, and what it still needs.

@@ -1,7 +1,7 @@
 ---
 name: sharp-tech
 description: White, graphite and electric violet with a geometric heading font. For software, agencies, repair and IT.
-license: AGPL-3.0-only
+license: MIT
 metadata:
   title: Sharp tech
   suits: software, saas, startup, agency, tech, computer, phone repair, developer, hosting, computer repair, it support, web agency, mobile app

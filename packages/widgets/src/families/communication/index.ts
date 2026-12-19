@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `communication` family public surface (annex) — the standalone chat
  * components plus the Track-COMM registry metadata. Component code is also

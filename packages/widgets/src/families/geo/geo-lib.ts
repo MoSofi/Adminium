@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Shared helpers for the `geo` family (annex) — the seeded PRNG the demo
  * generators use, the `geo-points` envelope reader, the bubble radius scale, the

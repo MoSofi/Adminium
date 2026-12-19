@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `chart-sunburst` primitive (research/widget-registry.md): two nested rings
  * from a 2-level hierarchy (inner = parents, outer = children), with a legend of

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The two desktop-only setup endpoints, as the wizard's cards 1 and 4
  * call them.

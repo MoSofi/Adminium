@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Open a workspace from a screen: the tab moves to it, as choosing it in the
  * menu does, and the page becomes its first page.

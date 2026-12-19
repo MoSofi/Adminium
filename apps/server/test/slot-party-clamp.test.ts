@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A guest asking a slot limit about a party (`?party=`) is answered for what
  * one row can take of it, on every engine, through the public route: a rule

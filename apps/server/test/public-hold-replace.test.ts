@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * One live hold per buyer, over the public API of a box office installed by
  * the real installer, on every engine: a new hold made with the old hold's own

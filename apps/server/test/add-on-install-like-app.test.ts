@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * AN ADD-ON THAT KEEPS TABLES OF ITS OWN is installed the way an app is: in
  * one database, under its own prefix, its row written first and a record kept

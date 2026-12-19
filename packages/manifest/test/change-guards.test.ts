@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A write the person a column names may not make: a reach's `notBy` (a
  * manager's own target), a column's `changes` (an approval made only from
@@ -71,7 +71,7 @@ function manifest(over: { tables?: Doc[]; roles?: unknown[]; floor?: string; aut
     name: 'Sales',
     version: '1.0.0',
     publisher: { id: 'adminium', name: 'Adminium' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'd', fallback: 'Sales.' },
     categories: ['operations'],
     compatibility: { minAdminiumVersion: over.floor ?? '0.3.35' },

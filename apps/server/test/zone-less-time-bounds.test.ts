@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * AN INSTANT COMPARED WITH A TIME THAT KEEPS NO ZONE, ON EVERY ENGINE.
  *

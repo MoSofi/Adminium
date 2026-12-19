@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The pinned launch templates (`templates-bundle.json`): what both of its
  * scripts read and write.

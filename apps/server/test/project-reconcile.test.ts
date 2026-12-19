@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Keeping a project's files and its database in step: every rule of the sync
  * table, in `dev` (the folder is the master copy) and on a `server` (files

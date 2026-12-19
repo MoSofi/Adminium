@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Every label and seeded string the editor prints for a block
  * (the comp's `kindMeta` 473, `newBlockContent` 536, `insHeadMeta` 632,

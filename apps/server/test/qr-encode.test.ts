@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The QR codes Adminium draws: the modules of a ticket's code, held to a
  * fixture the browser client holds too; a PNG that is valid, one bit a

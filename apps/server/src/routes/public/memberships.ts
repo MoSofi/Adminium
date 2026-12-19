@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * MEMBERSHIPS ON AN APP'S PAGE: the plans a person may join, joining, what
  * they hold, and what they may do with it themselves.

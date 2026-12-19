@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Privacy → "A person's data" (comp boards 7a results, 7b the erase dialog,
  * 7c done, 7d nothing found, 7-phone).

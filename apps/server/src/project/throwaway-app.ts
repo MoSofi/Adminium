@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * AN APP PACKAGE ON A THROWAWAY ADMINIUM, for a look in a browser.
  *

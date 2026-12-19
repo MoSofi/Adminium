@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Settings → Maps, on the wire: `GET|PUT /api/v1/settings/maps` — mirrors
  * `settingsMapsReply` in `apps/server/src/routes/settings/schema.ts`

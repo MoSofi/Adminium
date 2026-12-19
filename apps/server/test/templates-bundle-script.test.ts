@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE BUILD'S SIDE OF THE BUNDLED SITE TEMPLATES: the pins compiled into the
  * server are the pin file's (`scripts/release/templates-bundle.json`), and the

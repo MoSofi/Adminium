@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The workspace file's own document: strict, one entry per app key, a floor
  * no lower than the first Adminium that reads it, and a newer format refused

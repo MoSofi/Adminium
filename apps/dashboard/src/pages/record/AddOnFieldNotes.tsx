@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHERE A RECORD'S FIELDS CAME FROM: "From {source} · {date}" under a field.
  *

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE PARTS OF AN APP (`modules`): what the manifest check accepts and
  * refuses, what an install leaves out while the add-on a part's tables are

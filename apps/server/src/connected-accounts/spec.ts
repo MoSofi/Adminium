@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What an add-on's manifest and its install's app registration say about
  * connecting accounts: the endpoints, the permissions, how to read who

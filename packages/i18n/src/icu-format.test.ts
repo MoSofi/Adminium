@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The ICU formatter's default error handler, and the promise its own comment
  * makes: **never throw at render time**.

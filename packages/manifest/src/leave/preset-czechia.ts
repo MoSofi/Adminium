@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Czechia (the Labour Code, zákoník práce): a starting point, to check with
  * your adviser. Not for shifts of unequal length or irregular schedules.

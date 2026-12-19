@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The `designer` namespace is DEFERRED (`DEFERRED_NAMESPACES`): every word
  * Adminium Designer's pages say, read by those lazy pages and nothing else.

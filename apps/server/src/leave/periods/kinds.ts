@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /** Every kind of leave run, by the word HR asks for it with. */
 import { closeRun } from './close.js';
 import { closureRun } from './closure.js';

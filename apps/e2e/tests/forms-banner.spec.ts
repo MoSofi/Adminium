@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Visit counting on a stranger's form page, in the BUILT bundle (`apps/dashboard/dist/x/`), with the browser's own
  * cookie jar and storage read:

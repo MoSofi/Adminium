@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `ADMINIUM_TRUST_PROXY`, as the Fastify an npm install resolves applies it
  * (`security/trust-proxy.ts`).

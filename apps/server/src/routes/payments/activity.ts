@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Studio → Payments → Activity: every attempt and refund, the ones that need
  * a person flagged, and a CSV of it all.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The Check list's words: a code the server sends is said in the person's
  * language from the item's parts, never in the server's English; a code this

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A COLUMN'S VALUE IN AN AUTOMATION'S WORDS READS THE SAME ON EVERY DATABASE.
  *

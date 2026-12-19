@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The live frames of a table, as somebody whose role reaches only some of
  * its rows gets them, through the whole

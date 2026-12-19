@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * READING MAIL A RESEND ACCOUNT RECEIVED: the `resend` source of the mail
  * channel.

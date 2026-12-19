@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Wave 0168 — the proof of what visitors were asked: the
  * wording ledger of the visitor banner's groups.

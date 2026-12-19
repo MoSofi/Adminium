@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * VISITOR FIGURES ON A BOARD (`kind: 'visitor-figures'`): what
  * strangers saw, as a card. Answered from the meta store's visitor counts

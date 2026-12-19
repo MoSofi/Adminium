@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHAT A SIGNED-IN CUSTOMER HOLDS, AND WHO CAN SPEND IT.
  *
@@ -40,7 +40,7 @@ function studio(): Doc {
     name: 'Studio',
     version: '1.0.0',
     publisher: { id: 'adminium', name: 'Adminium', url: 'https://adminium.dev' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'mft.studio.desc', fallback: 'A studio that sells packs.' },
     categories: ['operations'],
     compatibility: { minAdminiumVersion: '0.3.71', engines: ['postgres', 'mysql', 'sqlite'] },

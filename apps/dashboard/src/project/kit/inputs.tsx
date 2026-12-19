@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The UI kit's controls: `Button`, `Input`, `Select` and `Switch`, on the
  * design system's own components. A `label` wraps the control in a

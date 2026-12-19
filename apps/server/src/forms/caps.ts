@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A FORM'S CAPS: how many answers a form takes, so a bot filling it a
  * hundred times is stopped and its owner told.

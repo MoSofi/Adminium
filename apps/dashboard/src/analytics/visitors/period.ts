@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The days a period of the Analytics place's control covers, and the days it
  * is held against, as the server's own period words read them (the

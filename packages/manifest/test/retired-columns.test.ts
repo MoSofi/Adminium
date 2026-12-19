@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A COLUMN AN APP NO LONGER DECLARES (`retired`): what the manifest check
  * accepts and what it refuses. A shop's six crafts, once a closed list on

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The daily files-retention sweep (`compose.ts` FILES_RETENTION_SCHEDULE_NAME)
  * — the second clause: "delete → 31 days → the object is gone

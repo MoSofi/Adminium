@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHERE YOU CAN TEXT (comp X15): what each country asks before a business can
  * text there, as the providers' own guidance says it.

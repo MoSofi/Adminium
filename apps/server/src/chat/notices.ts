@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE CHAT'S BREAKER NOTICE: the people a chat tells learn, once, that new
  * conversations are paused (`caps.ts`), until when, and that they may resume

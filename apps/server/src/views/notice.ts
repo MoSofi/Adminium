@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE PRIVACY-NOTICE PARAGRAPH FROM THE SWITCHES: the facts
  * `@adminium/legal-kit` builds it from, read from this server's settings.

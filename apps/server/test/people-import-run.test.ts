@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A FILE OF PEOPLE WRITTEN, OVER HTTP AND THE JOB: each new person as one
  * write with every part, filled or empty, managers first; departments and

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Words from outside (a Figma file's names and texts), made safe to hand to a model.
  */

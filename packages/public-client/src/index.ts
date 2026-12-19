@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `@adminiumjs/public-client` — the browser client for Adminium's scoped public
  * API.

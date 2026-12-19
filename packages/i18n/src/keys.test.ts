@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `nestBundle` turns a flat `a.b.c → text` map into the nested object i18next
  * wants. It does that by splitting on dots and assigning down the path, which is

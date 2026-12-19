@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The client half of: the CSRF token `GET /bootstrap` issues has to reach
  * EVERY mutating request, and this app has five mutating fetch call sites of

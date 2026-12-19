@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `connection-string-field` (annex) — mono DSN input with a database icon, a
  * keyboard-shortcut badge, host parsing, provider quick-fill chips and an inline

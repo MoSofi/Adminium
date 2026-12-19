@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE TEXT CONSENT SERVICE — the only door to the text stop list and log.
  *

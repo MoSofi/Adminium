@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A SHOPPER'S LISTS ON A CATALOGUE ENTRY, on SQLite, Postgres and MySQL.
  *

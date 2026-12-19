@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `chart-ridgeline` primitive (research/widget-registry.md): overlapping
  * filled density ridges with decreasing alpha, one ridge per group (front row

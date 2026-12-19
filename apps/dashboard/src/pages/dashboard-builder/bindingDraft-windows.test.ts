@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The builder's form spells a window as "the last n units". A card whose
  * window is on the venue's calendar, moved back, following the day control or

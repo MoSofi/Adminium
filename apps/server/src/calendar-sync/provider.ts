@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The factory seam: one calendar provider, built for one account and one
  * operation, never cached. A switched-off add-on stops at the next call.

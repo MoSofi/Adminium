@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHOSE WORDS A DESK KEEPS, on SQLite, Postgres and MySQL: a mail let in on
  * somebody else's ticket (as a message or a note) and a chat added to it are

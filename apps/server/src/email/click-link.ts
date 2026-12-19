@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * SIGNED CLICK LINKS — counting clicks on a marketing send, never an open
  * redirect.

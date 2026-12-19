@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Privacy & public pages, walked by the Super Admin (the one role that
  * holds `privacy.manage`):

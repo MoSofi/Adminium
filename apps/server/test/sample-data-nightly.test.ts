@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A hotel's sample data: its stays are priced by the night from the rate
  * rules listed before them, their extras copy the stay's nights and guests,

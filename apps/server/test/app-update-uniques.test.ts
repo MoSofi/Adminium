@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The one-of-a-kind rules an app's columns are declared with, kept by an
  * update exactly as a fresh install keeps them — on every engine this run can

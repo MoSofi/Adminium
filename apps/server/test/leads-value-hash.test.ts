@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE HASH A FIELD'S NOTE IS DRAWN BY, the same on every engine: a value as
  * the record page reads it, by its column's kind, whatever the driver handed

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A SHOP'S OWN PAGES: the live Landing pages an app's customer side may show
  * inside itself (Maker Shop at `/p/<address>`), read as data beside the

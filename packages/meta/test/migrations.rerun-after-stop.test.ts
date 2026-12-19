@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * AN UPGRADE THAT STOPS PART WAY FINISHES ON THE NEXT START. MySQL has no
  * transactional DDL, so a wave stopped just before its ledger row keeps every

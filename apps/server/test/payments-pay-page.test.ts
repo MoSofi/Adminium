@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The pay page's own routes: its HTML, its files and the demo's pretend page.
  * Pins the content policy every answer carries, the headers, the file route's

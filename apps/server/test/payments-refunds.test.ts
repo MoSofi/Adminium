@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Refunds, on every engine this run can reach, against a stand-in provider:
  * what may be refunded and why not, one refund per confirmation key, two at

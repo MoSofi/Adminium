@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * PageRenderer integration: mounts the real router at /p/customers with a
  * mocked page-crud envelope and a registered test template, exercising the

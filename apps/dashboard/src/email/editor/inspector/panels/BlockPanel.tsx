@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The selected block's panel (comp 704-769, Appendix A §E3): *Choose image*
  * for image kinds, the schema's fields, the rows editor, *Insert variable*,

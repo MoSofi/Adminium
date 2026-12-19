@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Data-contract shapes for the `calendar` family (annex). `CalendarEvent`
  * mirrors the canonical `calendar-events` envelope (`{ date, title,

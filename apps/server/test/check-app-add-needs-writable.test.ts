@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * AN ENTRY THAT ADDS ROWS AND NAMES NOTHING A BROWSER MAY SET, said by the
  * folder check. Found on a trial: the Designer wrote

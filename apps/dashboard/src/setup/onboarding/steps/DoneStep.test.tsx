@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The last step's consent answers read the operator's locks from
  * `GET /settings/telemetry`: in trial mode both are drawn off

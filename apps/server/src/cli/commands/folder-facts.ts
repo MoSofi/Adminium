@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `adminium folder-facts`: what the project folder holds, as JSON, without
  * running anything of it. For a host that opens folders it did not make (the

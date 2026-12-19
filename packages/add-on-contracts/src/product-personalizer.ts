@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `product-personalizer@1` (added 2026-08-05 with `personalizer`) — the one
  * contract whose implementation spans three surfaces (shopper, staff,

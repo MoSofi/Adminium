@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The sample-data engine's pure parts: one spelling per value for the hashes,
  * the adding person's language, a venue's wall clock across a clock change,

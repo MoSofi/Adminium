@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Static grid math units: stacking order and the deterministic
  * top-gravity compaction (no overlaps, no negative coords, idempotent)

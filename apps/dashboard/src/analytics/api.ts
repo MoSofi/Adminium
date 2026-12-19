@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The Analytics place's own reads. The figures themselves come through the boards' one batch
  * (`api/widgetData.ts`); this is what the place needs around them.

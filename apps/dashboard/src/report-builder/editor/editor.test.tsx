@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The editor shell, canvas and palette: explicit
  * save with its chip and history, the discard guard, the palette's 25

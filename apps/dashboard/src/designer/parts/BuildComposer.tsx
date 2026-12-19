@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The prompt box at the foot of the chat: two lines, the model, and send —
  * or a square stop while a turn runs or a card waits. Enter sends,

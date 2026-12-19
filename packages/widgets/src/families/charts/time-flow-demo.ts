@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Deterministic seeded demo payloads for the M7 "time, forecast & flow" charts
  * (acceptance #11 — byte-identical across runs/platforms). Time base is the

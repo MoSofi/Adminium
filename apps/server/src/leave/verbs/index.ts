@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /** Every move of a leave request, by the verb the door names it with. */
 import { AppError, NotFoundError } from '../../errors.js';
 import { backEarlyAsk, backEarlyConfirm } from './back-early.js';

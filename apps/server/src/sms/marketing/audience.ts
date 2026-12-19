@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHO A MARKETING TEXT REACHES: the people of one table an installed app
  * declares with a mobile column (`people.phone`), narrowed by a saved view of

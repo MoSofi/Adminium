@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 import type { Kysely } from 'kysely';
 
 import type { SourceDatabase } from '../connections/manager.js';

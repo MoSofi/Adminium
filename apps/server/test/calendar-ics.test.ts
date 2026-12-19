@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE CALENDAR FILE, as text (FIL-3…FIL-6, FIL-9). What a mail app does with it
  * is not proved here: that is T16's walk in Gmail, Outlook and Apple Mail.

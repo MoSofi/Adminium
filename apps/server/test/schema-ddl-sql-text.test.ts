@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Free SQL text that reaches DDL (an expression default, from a snapshot or a
  * schema import) on a live database of each engine: the payload that ran a

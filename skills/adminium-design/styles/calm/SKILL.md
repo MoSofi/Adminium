@@ -1,7 +1,7 @@
 ---
 name: calm
 description: Green-grey, a soft serif and room to breathe. For wellness, beauty, yoga and therapy.
-license: AGPL-3.0-only
+license: MIT
 metadata:
   title: Soft care
   suits: wellness, spa, beauty, salon, massage, yoga, pilates, therapy, therapist, physio, skincare, nails, barber, meditation, hairdresser, skin care

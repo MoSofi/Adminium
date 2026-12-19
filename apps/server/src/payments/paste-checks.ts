@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The commonest wrong pastes into a payment service's fields, caught before
  * anything is saved or sent.

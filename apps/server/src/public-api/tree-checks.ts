@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHAT A CREATE WITH ITS CHILD ROWS IS CHECKED BY — beyond each row's own
  * column rules, which the write service keeps.

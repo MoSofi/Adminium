@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A client's address and a stranger's get the same answer from the sign-in
  * link's routes — the same status, the same body, and the same time, within

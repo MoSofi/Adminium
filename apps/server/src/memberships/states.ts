@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE STATE MACHINE AND THE ACCESS RULE. Pure: no database, no clock but the
  * one handed in.

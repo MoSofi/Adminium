@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE COMPOSITION ROOT ("All four deployment modes run the identical
  * `@adminium/server` process; only the wrapper differs").

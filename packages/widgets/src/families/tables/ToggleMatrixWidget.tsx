@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 import { useMaybeT } from '../../lib/i18n.js';
 import { EmptyState, ToggleMatrix } from '@adminium/ui';
 import type { ToggleMatrixCellState, ToggleMatrixColumn, ToggleMatrixGroup } from '@adminium/ui';

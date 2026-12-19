@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A person's e-mail consent, mounted on an app's own screen (a CRM's contact
  * page): the very panel the dashboard's record page draws

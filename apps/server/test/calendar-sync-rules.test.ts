@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /** The sync's small decisions: a name in someone's calendar, which busy times count, and what a clash is. */
 import { describe, expect, it } from 'vitest';
 

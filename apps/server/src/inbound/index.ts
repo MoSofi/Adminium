@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The inbound core, shared by every channel that receives: the door, the
  * store-once table, the queued job, the failed list, retention and erasure.

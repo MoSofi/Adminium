@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHO MAY DO WHAT WITH AN APP INSTALL'S LABELS, asked per person.
  *

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Choose an image (comp 198-242, 1273-1292; Appendix A §E4; D9): the
  * workspace's image files as tiles, an Upload tab with the Files page's

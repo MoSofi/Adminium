@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Forms for the forms door's tests: a showroom form with every kind of
  * question a stranger can be shown, an anonymous survey and a named one, each

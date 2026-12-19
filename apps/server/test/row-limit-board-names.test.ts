@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A board's headings and cards, and a chart grouped by a person, tell a
  * reader nothing their own rows do not: proved against the whole server on

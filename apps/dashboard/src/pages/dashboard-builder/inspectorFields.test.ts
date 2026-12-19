@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Inspector field derivation: the config inspector's fields are generated from
  * a widget's Zod config schema — primitive kinds only, composite fields

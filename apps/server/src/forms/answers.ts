@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * REMOVING A STRANGER'S FORM ANSWERS, as the engine does it.
  *

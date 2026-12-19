@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Pure Marimekko / Mekko layout (`chart-marimekko`,
  * research/widget-registry.md): column width = outer share, vertical segments =

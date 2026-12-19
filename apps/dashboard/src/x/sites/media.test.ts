@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /** A site page asks its door for its pictures and faces by name only. */
 import { describe, expect, it } from 'vitest';
 

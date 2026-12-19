@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A stylesheet of an HTML site, made fit to copy into an app. The app's public page bundles it,
  * so it must load nothing from another site and name no file the template lacks. It is kept as it

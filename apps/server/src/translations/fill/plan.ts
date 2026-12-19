@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * HOW A FILL IS CUT INTO BATCHES, AND WHAT EACH IS EXPECTED TO COST.
  *

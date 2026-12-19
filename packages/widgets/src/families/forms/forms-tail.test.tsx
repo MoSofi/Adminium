@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 // @vitest-environment happy-dom
 /**
  * TRACK FORMS — unit tests for the M7 Wave-4 `forms` TAIL (annex): rule-builder,

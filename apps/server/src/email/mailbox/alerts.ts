@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "A mailbox stopped receiving mail": the notice everyone who manages this
  * server's settings gets, in the app and by e-mail, when a mailbox has failed

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A small add-on that keeps a ledger, and an app whose orders post into it:
  * what the ledger and posting checks are run against.

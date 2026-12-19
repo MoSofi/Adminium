@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A ROW MADE FROM A TEMPLATE (`table.fromTemplate`): a row created with its
  * template link filled gets one row of the rule's `children` for each row of

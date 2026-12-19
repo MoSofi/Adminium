@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What a column that holds files (`column.file`) holds, read the same on every
  * database: one file's id in a text column, or a list of ids in a json

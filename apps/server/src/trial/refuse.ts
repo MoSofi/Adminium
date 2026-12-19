@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "The operator has switched this off": an action a trial or hosted
  * installation does not offer, refused where it would take effect.

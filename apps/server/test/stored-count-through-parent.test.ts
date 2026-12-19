@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A STORED COUNT OVER ROWS REACHED THROUGH THEIR PARENT, installed on every
  * engine. An enrolment keeps how many of its lessons are done (a rollup of
@@ -31,7 +31,7 @@ function manifest(throughEnrolment: boolean): Record<string, unknown> {
     name: 'Learning',
     version: '1.0.0',
     publisher: { id: 'adminium', name: 'Adminium' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'd', fallback: 'Learning.' },
     categories: ['operations'],
     compatibility: { minAdminiumVersion: '0.4.0-rc.19' },

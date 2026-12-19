@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * ONE ROW MADE BY A STRANGER: the create both the public API and the forms
  * door make, so the two can never hold a stranger's row to different rules.

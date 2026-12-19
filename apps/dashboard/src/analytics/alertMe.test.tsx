@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Alert me" on a figure: offered on a single number or a line over time (watched as its last day, week or month);
  * one sentence, how often, how the person is told; saved in their name with what they chose.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The period a board is read for when a place around it owns the period control (the Analytics place): its figures
  * that follow a page's period (`window.param: 'period'`, `window.compareParam: 'compare'`) read these two params.

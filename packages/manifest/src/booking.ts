@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `table.booking` — booking PEOPLE rather than tables: a row takes a resource
  * (a clinician) for its own length, and two counted rows of one resource may

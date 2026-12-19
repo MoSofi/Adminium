@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * AppShell: sidebar + sticky topbar + routed outlet, plus the app-wide
  * surfaces — ⌘K palette, shortcuts panel, offline banner — and the global

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `/studio/privacy` — Privacy & public pages (comp `Privacy And Public
  * Pages.dc.html`, boards 2, 4a/4b, 7a-7d and 8).

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A rule step that sends out with words of the file's own, as the install
  * review and the app page say it; and an uninstall that would put the server's

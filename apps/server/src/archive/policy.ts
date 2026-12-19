@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What an archive may carry and what a restore may write: ONE function,
  * {@link sanitizeDump}, run by the writer on the way out AND by the restore on

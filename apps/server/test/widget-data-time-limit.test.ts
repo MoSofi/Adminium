@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A time limit per figure: a statement past `analytics.queryMs`
  * is stopped on PostgreSQL (`SET LOCAL statement_timeout` in a read-only

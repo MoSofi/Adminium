@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What the server's operator holds back on this instance, read once at boot
  * and kept in memory: the gate over every public page asks on every request,

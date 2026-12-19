@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The analytics read (`GET /api/v1/analytics/visitors`) as the Visitors tab
  * asks it: once for the period, and once for the days it is held against.

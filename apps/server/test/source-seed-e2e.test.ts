@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The first-boot source seed end to end, unmocked, against a real database
  * — the boot a `docker compose up` performs, minus the container.

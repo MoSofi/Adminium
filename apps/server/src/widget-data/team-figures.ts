@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A WHOLE TEAM'S FIGURES (`kind: 'team-figures'`): what each person owns of a
  * table, added up, a target from a second table, and the cover of it.

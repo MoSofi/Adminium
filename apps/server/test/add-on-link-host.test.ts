@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * AN APP BINDS AN ADD-ON BY A LINK INTO ITS TABLE, AND THE ADD-ON SEES THAT TABLE.
  *

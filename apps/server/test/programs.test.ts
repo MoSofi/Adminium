@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * How the server starts another program, on a terminal and inside the desktop
  * app: each row of the table, in both columns.

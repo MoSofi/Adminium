@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Settings → Mailboxes, on the wire: mirrors `apps/server/src/email/mailbox/routes.ts`
  * (copied-mirror convention from app/bootstrap.ts: change both together).

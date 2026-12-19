@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A FORMULA COLUMN WITH A `normalize` RULE KEEPS ITS WORKED-OUT VALUE THAT WAY.
  *

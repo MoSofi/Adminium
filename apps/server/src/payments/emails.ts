@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The two emails a shop's customer gets about paying: the pay link, sent by
  * staff from the record's Payment panel, and the receipt, sent once when a

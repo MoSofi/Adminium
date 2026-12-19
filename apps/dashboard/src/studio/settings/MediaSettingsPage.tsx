@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Settings → Video players (`/settings/media`): which video services a
  * customer page may show a film from, in that service's own player.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Every kind of file an app's `rules.file` may name installs: the stored rule
  * takes each name the manifest check takes, digits and all (`3mf` starts with one). `mp4` and `mp3`

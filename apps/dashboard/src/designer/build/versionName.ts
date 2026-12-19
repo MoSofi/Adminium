@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A version's name in the person's language, where its shape is one the
  * server gives it itself. The names are kept in English, with the number in

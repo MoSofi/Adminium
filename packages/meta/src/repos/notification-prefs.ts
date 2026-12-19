@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * notificationPrefsRepo — adminium_notification_prefs: composite-PK `(user_id,
  * event_key)` matrix of per-event delivery channels

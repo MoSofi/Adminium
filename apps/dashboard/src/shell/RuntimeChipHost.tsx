@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The topbar's runtime chip — the two feeds sanctions, joined to
  * `runtimeChipState()`'s precedence, rendered as `@adminium/ui`'s

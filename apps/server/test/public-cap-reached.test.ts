@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * When a key's hourly limit refuses a public create, the desk can see that it
  * happened: one mark a minute per table, none for one visitor's own limit, read

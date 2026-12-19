@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Ways to pay and the pay page settings: a manual way with its bank accounts
  * (a change of them audited as its own alarm), a provider's ways offered in
@@ -38,7 +38,7 @@ const MANIFEST = {
   name: 'Card payments',
   version: '1.0.12',
   publisher: { id: 'adminium', name: 'Adminium', url: 'https://adminium.dev' },
-  license: 'AGPL-3.0-only',
+  license: 'MIT',
   description: { key: 'addon.payments-stripe.line', fallback: 'Connects to Stripe.' },
   categories: ['payments'],
   compatibility: { minAdminiumVersion: '0.3.30', requires: ['outbound-http'] },

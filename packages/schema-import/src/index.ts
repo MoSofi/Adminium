@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * @adminium/schema-import — schema-file parsers producing the engine's
  * DatabaseModel IR: SQL DDL / pg_dump / mysqldump, Prisma, Drizzle,

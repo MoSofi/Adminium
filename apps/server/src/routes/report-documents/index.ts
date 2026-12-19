@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Report documents — templates and reports (`adminium_report_documents`, wave
  * 0030), mounted under `/api/v1`. The reply bodies are mirrored type-for-type

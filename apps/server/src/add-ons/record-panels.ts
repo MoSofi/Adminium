@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHICH OF AN ADD-ON'S PANELS A RECORD PAGE SHOWS, AND TO WHOM.
  *

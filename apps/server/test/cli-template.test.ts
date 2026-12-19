@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `adminium template …` through the CLI, on a site app in a temp project:
  * a template folder made from it (files only, what it left said), checked in

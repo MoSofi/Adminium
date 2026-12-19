@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The project folder on Windows: the file writer, the dev folder watch and the
  * `adminium dev` supervisor, each given `path.win32` and a file system keyed by

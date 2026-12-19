@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The link `adminium design` opens: `…/design#designToken=<64 hex>`.
  *

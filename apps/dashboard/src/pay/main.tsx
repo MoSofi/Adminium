@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The pay page's entry: which page this is, which language and colours, then
  * the page. Words are loaded before the first render, so nothing is drawn in

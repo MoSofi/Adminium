@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The three Calculated forms (comp 379-415, 1114-1129): add or subtract two
  * columns, a percentage of one column, a rule with a threshold. Operands are

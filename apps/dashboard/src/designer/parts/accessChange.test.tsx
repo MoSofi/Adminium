@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Check this before it goes live": each change said in the person's words, asked and once allowed;
  * the lead that says whether a plan was approved; both answers, and how the card stands after each.

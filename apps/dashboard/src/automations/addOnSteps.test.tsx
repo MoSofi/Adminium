@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A step an add-on gives, in the builder (comp `Milo Automations`, 05): its
  * own group in the step menu, its fields drawn from the add-on's description,

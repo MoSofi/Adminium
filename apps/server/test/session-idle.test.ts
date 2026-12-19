@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A SHARED DEVICE FORGETS YOU. A session signed in on one lasts two minutes
  * untouched and dies with the browser, through 2FA and a password change. A

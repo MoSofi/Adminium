@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * axe over the Export Builder's states: step 1, step 2 with its browser,
  * step 3 with the sample, and the phone-width column sheet. Same rules and

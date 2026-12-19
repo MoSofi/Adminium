@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A SITE'S FORM, FOR A VISITOR: the form element's fields drawn as real
  * controls in the site's own look (`site-form-*`), sent through the site

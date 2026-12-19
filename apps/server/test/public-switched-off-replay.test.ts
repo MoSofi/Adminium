@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * An order that went through replays its retry even when online orders were
  * switched off since — the reply that was lost was for an order that exists —

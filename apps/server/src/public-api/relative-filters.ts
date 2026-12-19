@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * FILTERS ON THE VENUE'S CALENDAR — `today` and `from-today` — worked out on
  * every request, never when the scope compiles.

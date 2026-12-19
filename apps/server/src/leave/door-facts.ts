@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What the leave door knows before it answers anybody: the people, today's
  * covers, who is away, and how the asker stands to one request. Reads only.

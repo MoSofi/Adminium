@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE WEEKLY TEAM NOTE, on SQLite, Postgres and MySQL. On a manager's own
  * Friday at 06:xx they are told once what waits for their decision ("Time

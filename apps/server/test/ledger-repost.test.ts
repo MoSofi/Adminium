@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A POSTING POSTED AGAIN WHEN WHAT IT READ CHANGES (`onChange: 'repost'`).
  *

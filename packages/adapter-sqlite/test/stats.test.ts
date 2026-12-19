@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Offline unit tests for the SQLite statistics collector. No better-sqlite3
  * binding: a mock executor routes count/scan/sampling SQL by shape so the

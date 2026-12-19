@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Branded 404 (404.dc.html + ia-mapping Surface G keepers): gradient
  * mono numeral with the floating database tile, page-search

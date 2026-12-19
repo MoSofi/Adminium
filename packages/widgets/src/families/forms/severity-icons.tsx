@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The glyph per issue severity (annex `validation-issues-list`). Apart from
  * `forms-icons.tsx`, whose other tables name some twenty icons: the issues

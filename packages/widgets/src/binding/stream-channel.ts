@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Widget-data stream channel names. Channels are
  * `widget-data:{connectionId}:{qualifiedTable}`; the qualified table is the

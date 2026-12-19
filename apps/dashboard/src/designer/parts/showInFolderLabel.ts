@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 import { t } from '../../i18n/t.js';
 
 /** The system's own name for where folders are looked at. */

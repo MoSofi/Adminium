@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `applyInstall` — turning an add-on's `requiredSchema` into real
  * tables.

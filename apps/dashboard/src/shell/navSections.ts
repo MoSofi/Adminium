@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Per-connection nav sectioning (follow-up to Wave 1): with two or more
  * connected databases the generated nav groups are ambiguous ("Orders" from

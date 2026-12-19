@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * DERIVED scope documents: the scope a key made from endpoint grants runs on.
  * Pure — `endpoint-service.ts` does the reading, the

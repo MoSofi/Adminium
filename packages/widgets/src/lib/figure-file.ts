@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A figure's answer as a table to download (its ⋯ › Download › CSV or Excel): the same rows its "Show data" table
  * shows, but the figures as plain numbers and the periods as ISO dates, so a spreadsheet can count with them. A single

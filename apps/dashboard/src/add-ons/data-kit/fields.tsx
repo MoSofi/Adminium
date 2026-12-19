@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The data kit's form parts that are new: a field for a decimal quantity or
  * a price, a single on/off chip, and the labelled field under the kit's name.

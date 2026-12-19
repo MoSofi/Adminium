@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The Attachments panel's *Workspace documents* (comp 695-701; Appendix A
  * §E3; D8): the library's non-image files as rows — name, size, a plus —

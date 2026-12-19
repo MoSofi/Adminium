@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * legalTextsRepo — adminium_legal_sources, _drafts, _versions and _texts
  * (0161): the legal texts an app's customers read, kept per install with a

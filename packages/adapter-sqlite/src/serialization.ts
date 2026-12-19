@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Identifier quoting + per-LogicalType value serialization for the SQLite
  * data connection — (`QueryEngine`). Pure module (no

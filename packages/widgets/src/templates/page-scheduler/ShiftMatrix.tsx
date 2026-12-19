@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * ShiftMatrix — the INTERACTIVE resource × day scheduling grid the
  * `page-scheduler` template mounts for `schedule-matrix` items, drawn as the

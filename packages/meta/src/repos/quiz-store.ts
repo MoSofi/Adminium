@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * quizStoreRepo — adminium_quiz_keys and adminium_quiz_draws (0200): a
  * quiz's answer key by its form, and each attempt's copy by its attempt row

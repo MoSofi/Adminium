@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What the operator endpoint answers about packages held for its check
  * (`add-ons/package-review.ts`):

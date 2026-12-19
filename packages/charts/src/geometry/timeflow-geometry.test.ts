@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Geometry tests for the M7 "time, forecast & flow" chart group. Pure
  * functions → determinism (Node-vs-expected byte identity), golden path

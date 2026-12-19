@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What a request or a job needs in hand to ask which rows a person reaches
  * (`row-limit.ts`): their permission set, the whole model, and the business's

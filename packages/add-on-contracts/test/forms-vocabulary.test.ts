@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The forms vocabulary: what a form's definition and settings may say (each
  * rule a refusal with its code, and the passes beside it), which questions a

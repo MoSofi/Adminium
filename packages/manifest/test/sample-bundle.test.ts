@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -18,7 +18,7 @@ const MANIFEST = {
   name: 'Point of Sale',
   version: '1.0.0',
   publisher: { id: 'adminium', name: 'Adminium' },
-  license: 'AGPL-3.0-only',
+  license: 'MIT',
   description: { key: 'd', fallback: 'A till.' },
   categories: ['hospitality'],
   compatibility: { minAdminiumVersion: '0.1.0' },

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The judge of an HTML site: one set of rules for every way a template comes in (a zip now, a
  * project's folder later). A reader hands it a list of entries (a path, a declared size, what the

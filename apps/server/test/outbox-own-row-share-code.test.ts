@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * An order's own link in its email, when nobody is on file for it (an
  * address that only looked like a customer's, an order the desk made): the

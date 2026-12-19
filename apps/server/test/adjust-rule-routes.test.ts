@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE OWNER'S PRICE RULE, through the whole server: an app's rule is switched
  * and never changed; a table of the owner's own is given a rule, which then

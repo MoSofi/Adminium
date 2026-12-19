@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The browser tab's name. Every screen used to render a tab reading
  * "Adminium", so a strip of open tabs said nothing about which page each one

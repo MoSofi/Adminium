@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Dashboard builder integration: edit-mode gating (viewer vs admin), palette
  * insert at first-fit, the auto-generated inspector honoring a locked path,

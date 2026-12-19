@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A value a rule's step writes read from the app's settings row, and a day so
  * many days on, as the manifest check reads them: an aftercare call made when
@@ -24,7 +24,7 @@ function firm(values: Values, trigger: Record<string, unknown> = { kind: 'record
     name: 'Firm',
     version: '0.1.0',
     publisher: { id: 'adminium', name: 'Adminium', url: 'https://adminium.dev' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'mft.firm.desc', fallback: 'A firm.' },
     categories: ['operations'],
     compatibility: { minAdminiumVersion: '0.3.28', engines: ['postgres', 'mysql', 'sqlite'] },

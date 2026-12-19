@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `adminium skin preview`: the released app, with its sample data, wearing a
  * skin folder, on a throwaway Adminium on the loopback.

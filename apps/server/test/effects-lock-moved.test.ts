@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The row an effect moves was named, before the write's transaction, from a
  * look at it then; when it moved meanwhile its judge finds a lock the write

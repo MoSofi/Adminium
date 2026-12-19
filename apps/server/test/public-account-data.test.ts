@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A guest downloads their own data (plan 92 LA25), over the public API of an
  * app installed by the real installer, on every engine: only on an identity

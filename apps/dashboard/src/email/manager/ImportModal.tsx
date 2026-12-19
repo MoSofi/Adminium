@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Import template (D14, Appendix A §M1): a JSON bundle the export produced,
  * shown as a preview — *N templates and M campaigns · K already exist* — with

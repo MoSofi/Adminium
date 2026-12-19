@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Password hashing: argon2id with the OWASP first-choice parameters — 19 MiB
  * memory, 2 iterations, parallelism 1. Only this module talks to the argon2

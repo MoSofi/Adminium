@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE RECOUNT. A booked day was counted when it was asked for, and frozen when
  * it was approved. When the calendar or a person's pattern changes later, the

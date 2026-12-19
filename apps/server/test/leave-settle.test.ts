@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHAT A LOT SAYS IS WHAT ITS ROWS ADD UP TO, on SQLite, Postgres and MySQL:
  * `used`, `moved` and `left` equal a recount, a shortfall nobody may refuse

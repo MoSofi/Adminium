@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Audit-log data layer over the already-registered `/api/v1/audit` routes
  * — no new server surface. The routes have shipped since M7 with no

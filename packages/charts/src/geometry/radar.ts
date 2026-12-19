@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Pure radar geometry (`chart-radar`, research/widget-registry.md): N named
  * axes arranged on a regular polygon, one polygon per series (current vs an

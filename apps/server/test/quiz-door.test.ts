@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE QUIZ DOOR (plan 92, LA4), on the real server over a school and a forms
  * add-on, each engine: a student's goes at a quiz through their own

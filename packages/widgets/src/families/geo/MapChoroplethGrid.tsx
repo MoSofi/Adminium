@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 import { ChoroplethGridChart, hasUsTilegramTiles } from '@adminium/charts';
 import { useMaybeT } from '../../lib/i18n.js';
 import { EmptyState } from '@adminium/ui';

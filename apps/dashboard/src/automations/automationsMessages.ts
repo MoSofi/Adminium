@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The `automations` message namespace is DEFERRED (`DEFERRED_NAMESPACES`):
  * both pages render only after it is in the store, so an `automations:` key

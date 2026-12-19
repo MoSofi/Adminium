@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A LANDING PAGE'S SLUG: the last part of its address (`/x/pages/<slug>`).
  *

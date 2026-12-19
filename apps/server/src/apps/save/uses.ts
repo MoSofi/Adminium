@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What one part of a save tells a later one: the add-ons the parts it wrote
  * use. The documents and payments parts note each add-on their entries name;

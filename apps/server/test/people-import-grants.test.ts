@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A FILE OF PEOPLE, BY WHO BRINGS IT IN: what each role may make and run, and
  * what a run does to the people already there.

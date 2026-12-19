@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Edit-target gating: the layer a caller's edits persist to is driven by the
  * server's per-page `page:<id>:edit` capability (`canEditLayout`), NOT role

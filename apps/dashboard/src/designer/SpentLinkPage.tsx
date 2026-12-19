@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "This link has been used" — what `/design` shows with no session, when the
  * server signs its owner in with the one-use link `adminium design` opens.

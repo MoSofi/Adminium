@@ -1,7 +1,7 @@
 ---
 name: warm
 description: Cream, terracotta and a serif for headings. For restaurants, cafés, bakeries and anything about food.
-license: AGPL-3.0-only
+license: MIT
 metadata:
   title: Warm table
   suits: restaurant, café, cafe, coffee, bakery, bistro, pizzeria, pizza, trattoria, food, menu, kitchen, catering, deli, brunch, tea, chocolate, wine

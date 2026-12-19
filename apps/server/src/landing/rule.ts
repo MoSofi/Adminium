@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A FUNNEL'S RULE, AS ITS READERS ARE SHOWN IT: "What happens after".
  *

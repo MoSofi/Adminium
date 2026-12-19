@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The address of the page the preview is on: the side's key, a rule, and the
  * path, always written left to right. It fills what the work bar has left and

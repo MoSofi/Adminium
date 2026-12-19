@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A PRICE TRIED BEFORE IT IS SAVED: `POST /data/:connectionId/:table/try`.
  *

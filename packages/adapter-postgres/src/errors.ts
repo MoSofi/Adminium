@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Driver error → typed `AdapterError` mapping. The Studio wizard and the
  * `diagnostics-readout` widget map `code` to remediation copy, so the mapping

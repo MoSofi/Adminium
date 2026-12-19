@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `/settings/desktop` — the desktop settings panel. Everything user-facing in
  * the desktop `config.json` is also editable here.

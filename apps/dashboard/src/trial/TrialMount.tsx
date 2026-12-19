@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Where trial mode shows: the shell's strips after the Topbar (`shell`, which
  * also locks the page's writes once the trial has ended), the user menu's

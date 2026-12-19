@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What main does to a project folder between "the person agreed to open it"
  * and "its server is started": read what the engine

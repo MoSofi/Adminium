@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Watching payments for what a person must hear about, and checking that
  * recorded payments are still there.

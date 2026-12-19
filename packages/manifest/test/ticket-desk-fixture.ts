@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The smallest app with a valid `desk` word, built from the fixed shape so it
  * can never drift from it: each test breaks one thing.
@@ -134,7 +134,7 @@ export function deskManifest(over: { tables?: Doc[]; roles?: unknown[]; extra?: 
     name: 'Help desk',
     version: '0.1.0',
     publisher: { id: 'adminium', name: 'Adminium', url: 'https://adminium.dev' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'mft.helpdesk.desc', fallback: 'Tickets.' },
     categories: ['operations'],
     compatibility: { minAdminiumVersion: over.floor ?? DESK_MIN, engines: ['postgres', 'mysql', 'sqlite'] },

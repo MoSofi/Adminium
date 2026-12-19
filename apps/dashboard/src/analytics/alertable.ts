@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /** Which figures "Alert me" is offered on, and the one number each is watched as. */
 
 export interface AlertFigure {

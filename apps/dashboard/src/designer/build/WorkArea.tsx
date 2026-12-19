@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The build page's other half: the app itself (Preview) and how it is made
  * (Architecture), under one bar. The preview's state is held here, above the

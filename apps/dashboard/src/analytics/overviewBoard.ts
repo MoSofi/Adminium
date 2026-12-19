@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What the Overview reads off a board's figures, pure: which follow the place's period, which keep their own window
  * (and so wear a chip), and the visitor card the Overview adds for who may see visitors.

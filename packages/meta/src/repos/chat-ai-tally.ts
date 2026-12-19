@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * chatAiTallyRepo — adminium_chat_ai_days (0094) and adminium_chat_ai_addresses
  * (0095): what a website chat's automatic answerer spent on a UTC day, and

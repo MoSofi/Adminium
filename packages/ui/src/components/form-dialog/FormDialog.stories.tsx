@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The dialog shell every create and edit form lives in. Dark,
  * RTL, density and accent are the Storybook globals and the VRT matrix, not

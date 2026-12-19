@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The record page's reading of a document's states, as the server judges
  * them (`crud/states.ts`): locked fields, a delete the server refuses, a child

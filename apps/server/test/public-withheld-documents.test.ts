@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A document of a row whose lines can change hands draws each line as the
  * reader it is drawn for may read it: a line another client now holds is

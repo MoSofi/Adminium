@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The less travelled refusals of the invoicing fields, one break each, and
  * the exact arithmetic's edges: every value form a driver hands back, every

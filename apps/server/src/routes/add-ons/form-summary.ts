@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `GET /add-ons/:key/forms/:id/summary` — a form's results, counted over
  * every answer (`forms/summary.ts`), for a forms add-on's own pages: a

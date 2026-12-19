@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Export for Adminium: the words of one package in one language that differ
  * from what it ships, each with its tick and its flags, and the file of the

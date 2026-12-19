@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Postmark, Brevo, Mailgun, SendGrid and "another service": each one's
  * documented sample taken with the right events; a changed byte, a wrong key or

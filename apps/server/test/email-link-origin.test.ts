@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Password-reset poisoning: the host a link in an outbound email points at must
  * not be chosen by the caller (security/public-origin.ts).

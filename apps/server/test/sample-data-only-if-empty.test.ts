@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * An app's one settings row in its sample data (`"@onlyIfEmpty": true`): added
  * when the operator has none, left out when they have theirs — the sample

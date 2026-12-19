@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Planning an APP install with what the server knows about this connection:
  * the app's prefix, the tables it already recorded here, what other apps

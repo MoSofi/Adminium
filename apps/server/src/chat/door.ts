@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE CHAT DOOR'S WORK: what a visitor's window may do, each step in order,
  * all of it judged before anything is written. The routes

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Column rules for totals that count and climb, days between two dates, a
  * joined name, prices by the night, copies that follow their row, a document

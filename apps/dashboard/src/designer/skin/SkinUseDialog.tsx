@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Use on this shop" (comp D1, D1–D4): before the skin goes on the shop, the
  * person is offered one more look and told exactly where it goes.

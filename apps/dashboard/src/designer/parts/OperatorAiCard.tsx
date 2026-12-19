@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The fixed card a Designer turn on the operator's AI ends with, in place of
  * the Designer's own words: the request needs customer-facing screens, which

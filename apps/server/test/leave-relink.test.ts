@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A PERSON LINKED AFTER THEIR ROWS EXIST, on SQLite, Postgres and MySQL: every
  * kept row of theirs comes to name them, in one go, safely repeated, and a row

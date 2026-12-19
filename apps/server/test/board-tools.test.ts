@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Milo's board tools, as the people who use them, with the
  * scripted model only (no live AI).

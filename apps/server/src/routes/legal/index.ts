@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * LEGAL TEXTS: the legal notice, the privacy notice, the terms and the
  * withdrawal information an app's customers read, written in Studio and

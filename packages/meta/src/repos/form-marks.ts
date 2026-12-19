@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * formMarksRepo — adminium_form_marks (0073): what a stranger's answer to a
  * form is counted by.

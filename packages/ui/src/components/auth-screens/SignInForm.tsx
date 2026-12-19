@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 import { Eye, EyeOff, Lock, Mail, User } from 'lucide-react';
 import { useId, useState } from 'react';
 import type { ComponentPropsWithRef, FormEvent, ReactNode } from 'react';

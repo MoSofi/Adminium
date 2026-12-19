@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The safety sweep, against the demo payment service: a payment whose webhook
  * never arrived is found and settled, an attempt left waiting is asked about,

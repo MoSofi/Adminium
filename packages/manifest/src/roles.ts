@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `roles[].limits` — what a role's `update` on one of the app's tables may
  * write, when it may not write everything.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The heap watch: a `memory` line hourly, and a warning naming the fix when
  * the heap in use comes within the headroom of Node's limit twice running —

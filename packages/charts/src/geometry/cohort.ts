@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Pure cohort-retention matrix geometry (research/widget-registry.md
  * `chart-cohort-matrix`): cohort rows × period columns, accent alpha by value,

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE PAGE VOCABULARY, WRITTEN TWICE: the Landing pages' own (AGPL, the
  * editor's and the pages door's) and the skin kit's page (MIT, what an app's

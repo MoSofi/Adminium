@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A limit's counts are made of the rule's own columns (a stay's dates, its
  * state, a pool's size). A role that may not read one of them is refused the

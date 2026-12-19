@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `feeds` family public surface (annex) — standalone feed/list components plus
  * the Track-F registry metadata. Component code is also reachable through each

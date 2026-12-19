@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `LlmResponseV1` — the one response contract shared by the direct-API and BYO
  * paths. Shipped verbatim: field names and shapes are load-bearing — the

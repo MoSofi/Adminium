@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The source tables the consent door reads and writes: a connection's
  * current schema (the same cache the public routes and the payments read)

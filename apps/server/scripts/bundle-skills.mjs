@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Copy the repository's `skills/` into the server package, so the published
  * package carries the files Adminium Designer reads (the same files a coding

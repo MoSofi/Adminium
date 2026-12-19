@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A guest's booking, end to end over the public API, on every engine: which
  * times of a day have room, the booking itself, the slot filling up, a claimed

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The New modal: the grid is Blank + the twelve starters, plus *Your
  * templates* in the campaign tray; a pick creates through the API and

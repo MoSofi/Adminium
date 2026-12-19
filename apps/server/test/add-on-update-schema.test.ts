@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * AN ADD-ON'S UPDATE MAY CHANGE ITS OWN TABLES: a version that adds a column,
  * a table or an index gets them, and then what it declares beside them is

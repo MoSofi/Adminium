@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `/imports` and `/exports` — that the two data-io screens still arrive,
  * now that their bodies are behind a dynamic import.

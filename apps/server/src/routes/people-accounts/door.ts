@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE DOOR'S FIRST QUESTION, shared by its routes: the install first, then
  * that install's `people:<grantKey>:manage`, then the right to read the app's

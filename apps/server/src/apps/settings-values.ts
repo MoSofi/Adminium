@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * An app's own settings — the `settings[]` its manifest declares (a business
  * type, a currency, a sentence for a receipt) — checked on the way in and

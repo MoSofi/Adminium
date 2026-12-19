@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Did we help?" through the public gate, on SQLite, Postgres and MySQL: a
  * customer rates their own request once it is solved or closed, never while

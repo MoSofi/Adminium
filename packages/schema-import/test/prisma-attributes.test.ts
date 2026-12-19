@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Prisma parser — providers, native-type refinements, block attributes and
  * default forms the Northwind schema does not use, plus the field shapes that

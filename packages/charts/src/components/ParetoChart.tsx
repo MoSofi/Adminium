@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `chart-pareto` primitive (research/widget-registry.md): sorted bars + a
  * cumulative-% accent line with an optional 80% cutline. Composed from

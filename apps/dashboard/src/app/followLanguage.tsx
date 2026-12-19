@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Every route's screens re-render when the words change: a language switch,
  * an owner's rewording, a deferred chunk landing (`bumpI18nRevision`).

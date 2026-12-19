@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /** What a received mail may do to a ticket, and what becomes of a reply on its way out. */
 import { describe, expect, it } from 'vitest';
 

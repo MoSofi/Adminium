@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * On Postgres a write holds every row it keeps — a parent whose totals and
  * formulas it settles, a row it changes, the row its move moves too — FOR NO

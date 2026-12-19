@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A CODE NO STAFF MEMBER READS, AS THE SERVER KEEPS IT. A quote's code
  * (`code.hiddenFromStaff`) is the link its email carries, whether or not an
@@ -37,7 +37,7 @@ function quotes(): Record<string, unknown> {
     name: 'Quoting',
     version: '0.1.0',
     publisher: { id: 'adminium', name: 'Adminium', url: 'https://adminium.dev' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'mft.quoting.desc', fallback: 'Quoting.' },
     categories: ['operations'],
     compatibility: { minAdminiumVersion: '0.3.28', engines: ['postgres', 'mysql', 'sqlite'] },

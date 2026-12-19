@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `pnpm --filter @adminium/server dev` — the API server's watch loop.
  *

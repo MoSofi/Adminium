@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * page-builder binding tests: envelope → PageBuilder projection, the
  * doc-in-layout persistence path (shared vs personal routed on

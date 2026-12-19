@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * connectedAccountsRepo — the accounts people connected on an add-on install,
  * the links that let them, and the sign-ins in progress (wave 0100).

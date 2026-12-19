@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Activity: every attempt and refund, the ones that need a look flagged by
  * what happened, "Mark as checked" kept with its note, a badge of what is

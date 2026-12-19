@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * ONE BUSINESS NAME, on SQLite, Postgres and MySQL meta stores: the pay
  * page's own shop name first, then the privacy setting "Business name", then

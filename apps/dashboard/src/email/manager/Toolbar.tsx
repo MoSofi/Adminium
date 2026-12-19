@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The manager's toolbar row (comp 323-344): the Templates/Campaigns tray
  * with count badges, the *Group by* segment, the search field and the

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What the sync tells the people who manage an app's connections. Each is told
  * once per cause (a clash, a calendar that was deleted, push gone quiet), and

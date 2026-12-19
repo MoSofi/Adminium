@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Wave 0040: every role that exists when it runs — but an app's own roles and
  * Super Admin — keeps opening the apps' staff screens, now that doing so is a

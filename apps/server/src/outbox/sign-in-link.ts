@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `{{signInLink}}` — a link that signs the reader into the app's client side.
  *

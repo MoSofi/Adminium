@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A message a producer's `dropWhen` dropped while it waited, told apart from
  * one still counting for the producer's "once": a producer that holds its

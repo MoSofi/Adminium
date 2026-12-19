@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `GeneratedPage`: renders a page config held in code, such as the constant
  * `adminium eject` writes, with the same templates a generated page uses.

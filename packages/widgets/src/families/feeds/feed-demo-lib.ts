@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The framework-free leaf of the `feeds` family (annex): the deterministic
  * seeded PRNG, the fixed demo epoch, and the day constant the demo payloads and

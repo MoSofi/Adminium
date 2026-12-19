@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Send test email (comp 67-115, 1066-1069; Appendix A §E4; D1): recipients
  * as chips, *Quick add teammates* — the first three other active users —

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The words the Texts tabs share: a delivery's state and reason, a check's
  * result, a stop entry's why, and the one sentence about mainland China.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A place and an area as a column keeps them, read for the screen: the form's
  * field, a list's cell, a record's page. PURE: no React, no map engine.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The skin's colours in the panel (D1 C2): every colour token of one theme
  * in its group, and, for the one picked, an editor with the pairs it is

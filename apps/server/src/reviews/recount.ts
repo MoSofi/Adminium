@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE TOTALS, WORKED OUT AGAIN: when a reviews add-on is installed or
  * updated, every total of its database is rebuilt from the published

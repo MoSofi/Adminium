@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `page-directory` template — the component the dashboard PageRenderer mounts
  * for `template: 'page-directory'` envelopes: card-gallery people grid or

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Settings → AI LLM row: "Available, labeled; BYO round-trip is the default
  * and is highlighted first in desktop."

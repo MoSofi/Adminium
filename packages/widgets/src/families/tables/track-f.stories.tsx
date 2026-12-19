@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Track F `tables` additions stories (annex): master-list, log-table,
  * card-gallery, grouped-summary-table, schema-tree, toggle-matrix. Each shows

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `ADMINIUM_RATE_LIMIT_SCALE`: a test server widens every request limit by one
  * whole number, the API's buckets and the public API's alike. Unset, every

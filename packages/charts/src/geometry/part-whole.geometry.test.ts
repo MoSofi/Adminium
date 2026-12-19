@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Pure-geometry tests for the part-to-whole & hierarchy charts: determinism
  * (same input → byte-identical output, proving Node-vs-browser parity for
