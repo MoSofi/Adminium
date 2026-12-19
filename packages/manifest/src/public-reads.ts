@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * AN ADD-ON'S ROWS READ BY THE PERSON WHOSE OWN ROW OF THE APP LINKS THEM.
  *

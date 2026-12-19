@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * ONE ROW PER DISTINCT KEY, AND A TOTAL BETWEEN TWO DATES (plan 92 LA56),
  * through the whole server on every engine.
@@ -37,7 +37,7 @@ function app(over: { per?: unknown; unique?: unknown; within?: unknown } = {}): 
     name: 'School',
     version: '1.0.0',
     publisher: { id: 'local', name: 'Made here' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'd', fallback: 'School.' },
     categories: ['operations'],
     compatibility: { minAdminiumVersion: '0.4.1' },

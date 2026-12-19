@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A REFUND GIVEN OUTSIDE BECOMES A DATED MONEY EVENT (plan 92 LA55), on
  * SQLite, Postgres and MySQL. A purchase paid by bank and recorded by hand;

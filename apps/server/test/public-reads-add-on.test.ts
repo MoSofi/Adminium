@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * AN ADD-ON'S ROWS READ BY THE PERSON WHOSE OWN APP ROW LINKS THEM (LA54), on
  * every engine. An affiliate signs in to the app and reads their own lines of

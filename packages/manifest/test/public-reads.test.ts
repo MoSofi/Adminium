@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The two words of an add-on's rows read through a person's own app row
  * (`public-reads.ts`): each found where it is written, each from 0.4.1, and
