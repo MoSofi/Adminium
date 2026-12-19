@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
  * T19a proof (plan 92 T19, engine attacker review): staff can pre-empt the
- * engine's credit note for an online refund (T12b). The write guard
+ * engine's credit note for an online refund. The write guard
  * (`crud/payment-rows.ts`) covers an invoice shape's `#payments` part only;
  * the `#credits` part's `refund_ref` and `payment_id` are plain writable
  * columns, while `writeCreditNotes` (`payments/credit-notes.ts`) skips a
@@ -10,7 +10,7 @@
  * invoice's note for that refund is theirs (their amount, their reason); the
  * engine writes none. Fails today; passes once fixed.
  *
- * Built like the invoice@3 case of `payments-refunds.test.ts` (T12b): the
+ * Built like the invoice@3 case of `payments-refunds.test.ts`: the
  * staff write goes through the write service as the dashboard writes.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
