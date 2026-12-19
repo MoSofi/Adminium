@@ -300,7 +300,8 @@ export function automationsRoutes(deps: AutomationsRoutesDeps): FastifyPluginAsy
   async function listingsOf(model: SnapshotView['model'], table: EffectiveTable, connectionId: string, request: FastifyRequest) {
     const out: { table: string; label: string }[] = [];
     for (const way of table.belongs ?? []) {
-      if (!('through' in way) || out.some((one) => one.table === way.through.table)) continue;
+      // A listing that names the people of a row it links to holds nobody of its own to tell.
+      if (!('through' in way) || way.through.user === undefined || out.some((one) => one.table === way.through.table)) continue;
       const list = model.tables.find((candidate) => candidate.id === way.through.table);
       if (list === undefined || closedToOthers(list) || !(await request.can(`table:${connectionId}:${list.id}:read`))) continue;
       out.push({ table: list.id, label: list.label ?? list.name });

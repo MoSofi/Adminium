@@ -47,8 +47,12 @@ export const guardiansSchema = z
     /** Its column naming the guardian, and the one naming the student: both foreign keys to the identity's table. */
     guardian: refSchema,
     student: refSchema,
-    /** The link's state column, the value that reaches, and the value a link ends in. */
-    state: z.object({ column: refSchema, active: z.string().min(1).max(64), ended: z.string().min(1).max(64) }).strict(),
+    /**
+     * The link's state column, the value that reaches, and the value a link ends in. `invited`: the value a link
+     * waits in before it reaches; an active link whose proofs an address change took goes back to it (without it,
+     * such a link ends). From Adminium 0.4.0-rc.19.
+     */
+    state: z.object({ column: refSchema, active: z.string().min(1).max(64), ended: z.string().min(1).max(64), invited: z.string().min(1).max(64).optional() }).strict(),
     /** Timestamps: the guardian's mailbox proved, the adult student's accept, the office's outside check. */
     proofs: z.object({ guardian: refSchema, student: refSchema, office: refSchema }).strict(),
     /** A timestamp Adminium writes when a link is ended through its doors. */
@@ -78,6 +82,11 @@ export const guardianEntrySchema = z.union([
       writes: z.array(z.enum(GUARDIAN_WRITES)).min(1).max(2),
       /** A column holding the guardian's own key on what they write (`sent_by_guardian`): Adminium fills it. */
       stamp: refSchema,
+      /**
+       * The writes are the guardian's alone: the student the row is about reads it and never makes these writes
+       * themselves (a minor's purchase waits for a guardian's yes, never their own). From Adminium 0.4.0-rc.19.
+       */
+      only: z.literal(true).optional(),
     })
     .strict(),
 ]);
@@ -154,10 +163,13 @@ export function guardianIssues(entries: readonly GuardianEntryShape[], index: Ta
     column(g.student, ['student'], personLink, `a link to "${entry.table}", the people who sign in here`);
     if (g.guardian === g.student) out.push({ path: at('student'), message: 'the guardian and the student are two columns' });
     const state = column(g.state.column, ['state', 'column'], (c) => c.type === 'enum', 'a choice of states');
-    for (const value of [g.state.active, g.state.ended] as const) {
+    for (const value of [g.state.active, g.state.ended, ...(g.state.invited === undefined ? [] : [g.state.invited])] as const) {
       if (state !== undefined && state.type === 'enum' && !(state.enum ?? []).includes(value)) out.push({ path: at('state'), message: `"${value}" is not one of "${g.state.column}"'s values` });
     }
     if (g.state.active === g.state.ended) out.push({ path: at('state'), message: 'a link that reaches and one that ended are two states' });
+    if (g.state.invited !== undefined && (g.state.invited === g.state.active || g.state.invited === g.state.ended)) {
+      out.push({ path: at('state', 'invited'), message: 'a link waiting to be proved is in a state of its own: neither the one that reaches nor the one that ended' });
+    }
     const stamps = [g.proofs.guardian, g.proofs.student, g.proofs.office, ...(g.ended === undefined ? [] : [g.ended])];
     if (new Set(stamps).size !== stamps.length) out.push({ path: at('proofs'), message: 'each proof, and the end, is a column of its own' });
     for (const [name, ref] of Object.entries(g.proofs)) column(ref, ['proofs', name], (c) => TIMESTAMPS.includes(c.type) && c.nullable === true, 'a moment that may be empty');
@@ -194,6 +206,11 @@ export function guardianIssues(entries: readonly GuardianEntryShape[], index: Ta
     if (g === true) return;
     for (const method of g.writes) {
       if (!entry.methods.includes(method)) out.push({ path: at('guardian', 'writes'), message: `${method} is not one of the entry's methods` });
+    }
+    // Writes the guardian alone makes: the entry offers the student nothing else that writes (no other door to the same rows).
+    if (g.only === true) {
+      const other = entry.methods.filter((method) => method !== 'GET' && !(g.writes as readonly string[]).includes(method));
+      if (other.length > 0) out.push({ path: at('guardian', 'only'), message: `the writes are the guardian's alone, so the entry takes GET and ${g.writes.join(' and ')} only, not ${other.join(', ')}` });
     }
     if (g.writes.includes('POST') && entry.claimedBy === undefined) out.push({ path: at('guardian', 'writes'), message: 'a guardian creates only rows claimed by the student (claimedBy)' });
     const stamp = index.column(entry.table, g.stamp);

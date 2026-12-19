@@ -668,7 +668,11 @@ export function automationIssues(m: {
         out.push({ path: where, message: 'this rule runs for no record, so nobody is listed on it to tell' });
         return;
       }
-      const lists = (record.belongs ?? []).some((way) => typeof way === 'object' && way !== null && 'through' in way && (way as { through?: { table?: unknown } }).through?.table === ref);
+      // A listing that names the people of a row it links to (`through.via`) holds no staff member of its own to tell.
+      const lists = (record.belongs ?? []).some((way) => {
+        const through = typeof way === 'object' && way !== null && 'through' in way ? (way as { through?: { table?: unknown; user?: unknown } }).through : undefined;
+        return through?.table === ref && through.user !== undefined;
+      });
       if (!lists) out.push({ path: where, message: `"${ref}" lists nobody against "${record.ref}": name a table one of its "belongs" ways reads "through"` });
     };
 

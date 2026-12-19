@@ -324,7 +324,8 @@ export function renamedInRule(op: string, value: unknown, from: string, to: stri
 /**
  * A table's `belongs` with one column of a LISTING table renamed: the listing
  * a way goes through (`through.table`) names its own columns — the link back,
- * the person, the dates it holds from and to — and a rename of one of them
+ * the person (or its link to the row whose people it lists), the dates it
+ * holds from and to — and a rename of one of them
  * must follow in every table that reads the listing. Left alone the way reads
  * a column that is gone, and the row limit, which fails closed on a way it
  * cannot read, hides every row that way reached.
@@ -340,7 +341,7 @@ export function renamedInListing(value: unknown, table: string, from: string, to
     const through = way['through'] as Record<string, unknown> | undefined;
     if (through === undefined || through['table'] !== table) return way;
     const next = { ...through };
-    for (const key of ['link', 'user', 'from', 'to'] as const) {
+    for (const key of ['link', 'user', 'via', 'from', 'to'] as const) {
       if (next[key] === from) {
         next[key] = to;
         changed = true;

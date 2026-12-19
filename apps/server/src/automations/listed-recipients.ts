@@ -55,7 +55,8 @@ function linkTarget(ctx: Pick<ActionContext, 'source'>, table: EffectiveTable, c
 export async function listedIdsOf(ctx: Pick<ActionContext, 'meta' | 'source' | 'now'>, listed: string): Promise<string[]> {
   const source = ctx.source;
   if (source === null) throw new ActionFailure('This rule runs for no record, so nobody is listed on it to tell.');
-  const way = (source.table.table.belongs ?? []).find((candidate) => 'through' in candidate && candidate.through.table === listed);
+  // A listing that names the people of a row it links to (`through.via`) holds nobody of its own to tell.
+  const way = (source.table.table.belongs ?? []).find((candidate) => 'through' in candidate && candidate.through.table === listed && candidate.through.user !== undefined);
   if (way === undefined || !('through' in way)) throw new ActionFailure(`${listed} no longer lists people against ${source.table.id}, so this step has nobody to tell.`);
   const through = way.through;
   const list = source.view.model.tables.find((candidate) => candidate.id === through.table);
@@ -64,12 +65,13 @@ export async function listedIdsOf(ctx: Pick<ActionContext, 'meta' | 'source' | '
   if (closedToOthers(list)) throw new ActionFailure(`${listed} is ${list.private === true ? 'private' : 'read-logged'}, and no rule reads it.`);
   const on = through.on ?? (source.table.primaryKey.length === 1 ? source.table.primaryKey[0] : undefined);
   const has = (table: EffectiveTable, column: string | undefined) => column !== undefined && table.columns.some((candidate) => candidate.name === column);
-  if (on === undefined || !has(list, through.link) || !has(list, through.user)) throw new ActionFailure(`${listed} no longer lists people against ${source.table.id} as it did, so this step has nobody to tell.`);
+  const user = through.user;
+  if (on === undefined || !has(list, through.link) || user === undefined || !has(list, user)) throw new ActionFailure(`${listed} no longer lists people against ${source.table.id} as it did, so this step has nobody to tell.`);
   // Who the listing names: a staff column of it, or (`person`) a link to a row whose staff column names them.
   const person = through.person;
-  const target = person === undefined ? null : linkTarget(ctx, list, through.user);
-  if (person === undefined ? list.columns.find((column) => column.name === through.user)?.staff !== true : target?.table.columns.find((column) => column.name === person)?.staff !== true) {
-    throw new ActionFailure(`${listed}.${through.user} does not name a staff member, so this step has nobody to tell.`);
+  const target = person === undefined ? null : linkTarget(ctx, list, user);
+  if (person === undefined ? list.columns.find((column) => column.name === user)?.staff !== true : target?.table.columns.find((column) => column.name === person)?.staff !== true) {
+    throw new ActionFailure(`${listed}.${user} does not name a staff member, so this step has nobody to tell.`);
   }
   const value = source.row[on];
   if (blank(value)) return [];
@@ -77,9 +79,9 @@ export async function listedIdsOf(ctx: Pick<ActionContext, 'meta' | 'source' | '
   const db = source.db;
   let q = db
     .selectFrom(`${list.id} as adm_l` as never)
-    .select(sql.ref(`adm_l.${through.user}`).as('adm_who'))
+    .select(sql.ref(`adm_l.${user}`).as('adm_who'))
     .where(sql<SqlBool>`${sql.ref(`adm_l.${through.link}`)} = ${value}`)
-    .where(sql<SqlBool>`${sql.ref(`adm_l.${through.user}`)} is not null`);
+    .where(sql<SqlBool>`${sql.ref(`adm_l.${user}`)} is not null`);
   // Between its two days, either of which may be left open: judged on the business's day, as a row limit judges it.
   if (through.from !== undefined || through.to !== undefined) {
     const today = await venueDayOf(ctx.meta, source.connectionId, new Date(ctx.now));

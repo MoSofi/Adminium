@@ -74,6 +74,13 @@ export const LEARNING_NEXT_FLOOR = '0.4.0-rc.19';
  */
 export const LEARNING_MAIL_FLOOR = '0.4.0-rc.19';
 
+/**
+ * The first Adminium that answers plan 92's review asks (LA45–LA48): a write kept for the guardian, a link that waits
+ * again after an address change, a row a person's through a listing's own link, and time the server measures. The
+ * release round sets the real version here, in this one edit.
+ */
+export const LEARNING_REVIEW_FLOOR = '0.4.0-rc.19';
+
 /** Whether an entry's chain of `visibleWith` parents ends on an entry that asks nothing of its reader (`openChild`, raw). */
 function openParent(entries: readonly unknown[], index: number, seen: ReadonlySet<number> = new Set()): boolean {
   const entry = entries[index];
@@ -146,6 +153,12 @@ function learningNextWords(document: Doc, out: ManifestWord[]): void {
     if (entry['enrol'] !== undefined) out.push({ word: 'publicAccess.enrol', path: `${at}.enrol` });
     // A guardian invitation that ends (plan 92 LA43).
     if (isDoc(entry['guardians']) && entry['guardians']['expires'] !== undefined) out.push({ word: 'publicAccess.guardians.expires', path: `${at}.guardians.expires` });
+    // Plan 92's review asks (LEARNING_REVIEW_FLOOR): a write kept for the guardian, the state a link waits in again.
+    if (isDoc(entry['guardian']) && entry['guardian']['only'] !== undefined) out.push({ word: 'publicAccess.guardian.only', path: `${at}.guardian.only` });
+    if (entry['measured'] !== undefined) out.push({ word: 'publicAccess.measured', path: `${at}.measured` });
+    if (isDoc(entry['guardians']) && isDoc(entry['guardians']['state']) && entry['guardians']['state']['invited'] !== undefined) {
+      out.push({ word: 'publicAccess.guardians.invited', path: `${at}.guardians.state.invited` });
+    }
   });
   const tables = isDoc(document['requiredSchema']) ? list(document['requiredSchema']['tables']) : [];
   tables.forEach((table, t) => {
@@ -155,6 +168,10 @@ function learningNextWords(document: Doc, out: ManifestWord[]): void {
       const at = `requiredSchema.tables.${String(t)}.columns.${String(c)}.rules`;
       if (column['rules']['linkBy'] !== undefined) out.push({ word: 'rules.linkBy', path: `${at}.linkBy` });
       if (shortensName(column['rules']['formula'])) out.push({ word: 'formula.shortName', path: `${at}.formula` });
+    });
+    // A listing that lists the people of a row it links to (plan 92's review asks, LEARNING_REVIEW_FLOOR).
+    list(table['belongs']).forEach((way, w) => {
+      if (isDoc(way) && isDoc(way['through']) && way['through']['via'] !== undefined) out.push({ word: 'belongs.throughVia', path: `requiredSchema.tables.${String(t)}.belongs.${String(w)}.through.via` });
     });
   });
 }
@@ -764,6 +781,14 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'outbox.staff',
   // A guardian invitation that ends.
   'publicAccess.guardians.expires',
+  // Plan 92's review asks (LEARNING_REVIEW_FLOOR): a write the guardian alone makes for a student.
+  'publicAccess.guardian.only',
+  // The state a guardian link waits in again once an address change took its proofs.
+  'publicAccess.guardians.invited',
+  // A row whoever's the row a listing's own link points at is (a person, through their class place).
+  'belongs.throughVia',
+  // A number the server measures between saves, not the browser (time on a lesson).
+  'publicAccess.measured',
 ] as const;
 export type ManifestWordName = (typeof INSTALL_FLOOR_WORD_NAMES)[number];
 
@@ -1249,6 +1274,10 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'outbox.every': LEARNING_MAIL_FLOOR,
   'outbox.staff': LEARNING_MAIL_FLOOR,
   'publicAccess.guardians.expires': LEARNING_MAIL_FLOOR,
+  'publicAccess.guardian.only': LEARNING_REVIEW_FLOOR,
+  'publicAccess.guardians.invited': LEARNING_REVIEW_FLOOR,
+  'belongs.throughVia': LEARNING_REVIEW_FLOOR,
+  'publicAccess.measured': LEARNING_REVIEW_FLOOR,
 };
 
 /** The kinds of file a column takes from the release that cleans SVG and reads models and fonts whole (`ASSET_FILE_KINDS`). */

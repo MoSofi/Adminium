@@ -252,7 +252,8 @@ function staffColumn(path: string, table: ResolvedTable | null, ctx: ResolveCont
 function listingTable(listed: string, table: ResolvedTable | null, where: string): void {
   if (listed === '') return;
   if (table === null) throw new ValidationFailedError(`${where}: this rule has no record, so nobody is listed on it to tell. ${NO_RECORD_REMEDY}`, {});
-  if (!(table.table.belongs ?? []).some((way) => 'through' in way && way.through.table === listed)) {
+  // A listing that names the people of a row it links to holds nobody of its own to tell.
+  if (!(table.table.belongs ?? []).some((way) => 'through' in way && way.through.table === listed && way.through.user !== undefined)) {
     throw new ValidationFailedError(`${where}: ${listed} lists nobody against ${table.id}, so it names nobody to tell.`, { table: listed, reason: 'not-a-listing' });
   }
 }

@@ -179,6 +179,7 @@ import { areaValueOf, placeValueOf } from '../geo/values.js';
 import { fetchByPk } from './records.js';
 import { venueLocalValue } from './venue-time.js';
 import { priceValues, repricedBy } from './per-night.js';
+import type { AddressProofs } from './guardian-address.js';
 import { followChanged, followColumns, followedRollups, followNow, followsFrom, movedFollows, refuseTooManyFollowers } from './follow.js';
 import { stampNow, writeClock, type WriteClock } from './write-clock.js';
 import type { ClimbStart, HeldBalances, HoldChain, SettleChain, SettleStamps } from './climb.js';
@@ -1969,6 +1970,12 @@ export interface WriteServiceOptions {
    * moved, from the dashboard, a bulk edit, an undo or a person's file only by a holder of the enrol right.
    */
   holdsSourceDoor?: HoldsSourceDoor | undefined;
+  /**
+   * A changed address a proof was made from (`crud/guardian-address.ts`): the guardian links' proofs made from the old
+   * address go, in the step that tells the consent log, for every writer. A table it hears is read before a change and
+   * gone through row by row, as one the consent log hears is.
+   */
+  addressProofs?: AddressProofs | undefined;
   settled?: ((input: { connectionId: string; view: SnapshotView | undefined; moves: readonly SettledMove[]; context: WriteContext }) => Promise<void>) | undefined;
   /** Read on every write, so a reload swaps the hooks for the next one. */
   hooks?: (() => RecordHooks) | undefined;
@@ -2747,6 +2754,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
 
   /** Whether the consent log hears of writes to this table: its consent column, or a public tick on it. */
   const mirrored = async (target: WriteTarget, context?: WriteContext): Promise<boolean> => {
+    if ((await opts.addressProofs?.hears(target)) === true) return true;
     if (opts.people?.written === undefined) return false;
     if (context?.consentTick !== undefined && context.consentTick.table === target.table.id) return true;
     if (context?.textConsentTicks?.some((tick) => tick.table === target.table.id) === true) return true;
@@ -2757,6 +2765,8 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
 
   /** A row written, told to the consent log (a staff change of a consent column, a public tick): after the statement, before the after hooks. */
   const toldPeople = async (action: WriteAction, target: WriteTarget, context: WriteContext, record: Row | null, before: Row | null): Promise<void> => {
+    // An address a guardian link's proof was made from, changed: that proof goes first, in the same step.
+    if (action === 'update' && record !== null && before !== null) await opts.addressProofs?.written({ target, context, record, before });
     if (opts.people?.written === undefined || action === 'delete' || record === null) return;
     const tick = context.consentTick;
     const tickHeld = tick !== undefined && tick.table === target.table.id && heldTicks.has(tick);

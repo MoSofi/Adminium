@@ -57,6 +57,7 @@ import {
   writableWhenSchema,
 } from './scope.js';
 import { guardiansWireSchema, guardianWireSchema } from './guardians.js';
+import { measuredWireSchema } from './measured.js';
 import { holdsWireSchema } from './holds.js';
 import { seatsWireSchema } from './seats.js';
 import { enrolWireSchema } from './enrol.js';
@@ -391,6 +392,8 @@ export const publicEndpointDefinitionSchema = z
     guardians: guardiansWireSchema.optional(),
     /** On a person's own rows: a linked guardian reads them too, or writes for the student (`public-api/guardians.ts`). */
     guardian: guardianWireSchema.optional(),
+    /** A number the server measures between saves, not the browser (`public-api/measured.ts`). */
+    measured: measuredWireSchema.optional(),
     /** Seats a buyer hands out by address, through their purchase (`public-api/seats.ts`). */
     seats: seatsWireSchema.optional(),
     /** A person enrols free or by a credit through Adminium's door (`public-api/enrol.ts`). */
@@ -677,6 +680,7 @@ function ordered(def: PublicEndpointDefinition): Record<string, unknown> {
   if (def.holds !== undefined) out['holds'] = structuredClone(def.holds);
   if (def.guardians !== undefined) out['guardians'] = structuredClone(def.guardians);
   if (def.guardian !== undefined) out['guardian'] = structuredClone(def.guardian);
+  if (def.measured !== undefined) out['measured'] = { ...def.measured };
   if (def.seats !== undefined) out['seats'] = structuredClone(def.seats);
   if (def.enrol !== undefined) out['enrol'] = structuredClone(def.enrol);
   if (def.session_code !== undefined) out['session_code'] = structuredClone(def.session_code);
@@ -1122,6 +1126,7 @@ export function definitionToResource(
   if (def.holds !== undefined) resource.holds = structuredClone(def.holds);
   if (def.guardians !== undefined) resource.guardians = structuredClone(def.guardians);
   if (def.guardian !== undefined) resource.guardian = structuredClone(def.guardian);
+  if (def.measured !== undefined) resource.measured = { ...def.measured };
   if (def.seats !== undefined) resource.seats = structuredClone(def.seats);
   if (def.enrol !== undefined) resource.enrol = structuredClone(def.enrol);
   if (def.session_code !== undefined) resource.sessionCode = structuredClone(def.session_code);
@@ -1719,6 +1724,7 @@ export function endpointIssues(input: unknown, ctx: EndpointCompileContext): Sco
     ...(def.identity?.email === undefined ? [] : [['identity', def.identity.email] as const]),
     ...[...(def.anonymous?.per_value?.columns ?? []), ...plainColumns(def.anonymous?.plain_text)].map((column) => ['anonymous', column] as const),
     ...[...(def.limits?.per_value?.columns ?? []), ...plainColumns(def.limits?.plain_text)].map((column) => ['limits', column] as const),
+    ...(def.measured === undefined ? [] : [['measured', def.measured.column] as const, ['measured', def.measured.at] as const]),
   ];
   for (const [key, column] of named) {
     if (!table.columns.has(column)) push('ENDPOINT_COLUMN_UNKNOWN', `"${column}" (${key}) is not a column of ${def.source}`, column);

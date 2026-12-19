@@ -36,23 +36,31 @@ export interface RowLimitIssue {
 
 /**
  * The listings a table's rows are read through: the table of each of its
- * `through` ways, and of the rows it hangs off (`via`), as far up as the row
- * test follows a link. What a reach's `notThrough` may name.
+ * `through` ways, and of the rows it hangs off (`via`, or a listing's own
+ * link), as far up as the row test follows a link. What a reach's
+ * `notThrough` may name.
  */
 export function listingsOfTable(model: Pick<EffectiveModel, 'tables' | 'relations'>, tableId: string): Set<string> {
   const out = new Set<string>();
-  const walk = (id: string, steps: number, seen: ReadonlySet<string>): void => {
+  const walk = (id: string, steps: number, seen: ReadonlySet<string>, listed: boolean): void => {
     const table = model.tables.find((candidate) => candidate.id === id);
     for (const way of table?.belongs ?? []) {
-      if ('through' in way) out.add(way.through.table);
-      else if ('via' in way && steps < BELONGS_VIA_MAX_STEPS) {
+      if ('through' in way) {
+        out.add(way.through.table);
+        // A listing's own link: the row it points at is read through too, once on a path and taking no step.
+        const via = way.through.via;
+        if (via === undefined || listed) continue;
+        const hop = model.relations.find((r) => r.through === null && r.from.tableId === way.through.table && r.from.columns.length === 1 && r.from.columns[0] === via && r.to.columns.length === 1);
+        if (hop === undefined || seen.has(hop.to.tableId)) continue;
+        walk(hop.to.tableId, steps, new Set([...seen, id]), true);
+      } else if ('via' in way && steps < BELONGS_VIA_MAX_STEPS) {
         const hop = model.relations.find((r) => r.through === null && r.from.tableId === id && r.from.columns.length === 1 && r.from.columns[0] === way.via && r.to.columns.length === 1);
         if (hop === undefined || seen.has(hop.to.tableId)) continue;
-        walk(hop.to.tableId, steps + 1, new Set([...seen, id]));
+        walk(hop.to.tableId, steps + 1, new Set([...seen, id]), listed);
       }
     }
   };
-  walk(tableId, 0, new Set());
+  walk(tableId, 0, new Set(), false);
   return out;
 }
 

@@ -2,6 +2,33 @@
 
 # Manifest spec: Public access
 
+| Field | Required | Rule |
+|---|---|---|
+| `rateLimit` | no | A self-made app's only: `{ "requests", "window" }`, 1–10,000 requests a guest may make per `1s`, `1m` or `1h`. Needs Adminium 0.3.49. |
+| `response` | no | A self-made app's only: `wrapped` (rows in `data`). An app's own key reads rows wrapped, so `array` and `single` are refused for an app's entries. Needs Adminium 0.3.49. |
+
+`writableValues` and `writableWhen` pin both ends of a change: `status` may become `cancelled`,
+and only while it is `booked`. `writableWhen` is part of the change itself, never of a read, so a
+finished visit still lists but cannot be moved; a change to a row in any other state answers as if
+the row were not there. An entry with `claimedBy` that changes an enum column must list its
+`writableValues`: permission to cancel is not permission to mark a visit seen.
+
+#### A value asked for with a choice
+
+One entry often carries two answers: a customer accepts a quote, typing a name, or declines it,
+typing none. `requires` would ask for the name on both. `requiresWhen` asks for it only with the
+choice it belongs to:
+
+```json
+{ "table": "quotes", "key": "quote", "methods": ["GET", "PATCH"],
+  "claim": { "by": "token", "column": "share_code", "own": true, "address": "sent_to_email" },
+  "select": ["number", "status", "valid_until", "total"],
+  "writable": ["status", "accepted_name"],
+  "writableValues": { "status": ["accepted", "declined"] },
+  "writableWhen": { "status": ["sent"] },
+  "requiresWhen": { "accepted_name": { "status": ["accepted"] } } }
+```
+
 - A write that sets `status` to `accepted` must fill `accepted_name`; without it the write is
   refused `400` `PUBLIC_WRITE_REFUSED` with `{ column }`, as for `requires`.
 - A write that does not set `status` to `accepted` may not write `accepted_name` at all: a name

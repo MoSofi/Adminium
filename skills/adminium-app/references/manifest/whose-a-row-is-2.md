@@ -2,6 +2,19 @@
 
 # Manifest spec: Whose a row is
 
+**`via`** beside `by` judges a row of a table that hangs off a parent (its `belongs` has
+`{ "via": "<link>" }`) by a staff column of THAT parent, and by nothing else: `by` then names a
+column of the row the link points at. A sales manager reaches the visits of the deals somebody
+she leads owns, and not a visit on another team's deal, even where her rep helps on that deal or
+the visit itself names her rep:
+
+```json
+"limits": {
+  "deals":       { "rows": { "read": { "reach": "team", "by": "owner_id" }, "update": { "reach": "team", "by": "owner_id" } } },
+  "site_visits": { "rows": { "read": { "reach": "team", "via": "deal_id", "by": "owner_id" },
+                             "update": { "reach": "team", "via": "deal_id", "by": "owner_id" } } } }
+```
+
 `reach` is `own` (the parent names the person) or `team` (the person, or somebody they lead);
 `unowned` is not taken. `via` must be one of the table's own `belongs` links and `by` a staff
 column (`rules.staff`) of the table it points at. It holds on every door a reach holds on: the
@@ -90,23 +103,3 @@ own `belongs` names) are changed only by somebody the stored row names in one of
 leads that person where the role's reach is `team`. Somebody who reaches the row another way (a
 helper listed on it, a cover, the owner of its parent) works on the row and cannot give it away
 or take it. A record's `handOver` button frees whom the row may go to, not who may hand it over.
-
-Where such a column is kept as a copy of the row's parent (`copy` with `mode: "always"`), the
-person is decided by the link: a writer held to some rows sets that link only to a parent that
-names them there (or somebody they lead, with `set: "team"`), and is refused 403 with reason
-`parent-not-theirs` otherwise. And the person column of a table that another table's `belongs`
-reads `through` takes only somebody who reads at least one of those tables (422, the field
-marked `cannot-open`), whoever writes: a person on the dashboard, a bulk edit, an import (by
-somebody nothing limits too), a rule's write step, the row an effect moves, a timed move, and
-the owner's code. Every one of them is judged on the row as its rules leave it, a person's own
-change and new row included (from 0.3.35), so a stamp that puts a person into such a column (its
-writer, or a person copied from another column) is held to the same. See
-[Whose a row is](https://docs.adminium.dev/guides/apps/whose-a-row-is/).
-
-**`handOver`**, on one of a table's [`states.actions`](https://docs.adminium.dev/reference/manifest/#states), marks the one write in which a
-person limited to their own rows may name a colleague: the button asks for a staff column and
-sets it to anybody.
-
-```json
-{ "id": "hand-over", "label": { "en-US": "Hand over" }, "set": {}, "in": ["open"], "ask": ["owner_id"], "handOver": true }
-```
