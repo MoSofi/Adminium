@@ -389,7 +389,10 @@ export function createChatDoor(deps: ChatDoorDeps) {
    * A signed-in visitor's identity, read and spent once: null when there is
    * none, it fails a check, or it was spent before (each refusal counted for
    * the settings page, never told to the visitor). `site`: the website the
-   * window is linked to.
+   * window is linked to, as the window says it. The caller supplies it: a
+   * direct call to the door may name any listed website, so matching it to
+   * `iss` only keeps an honest frame from taking a token meant for another
+   * website. It is no defence; the signature and the listed key are.
    */
   async function identityOf(chat: LiveChat, raw: unknown, site: unknown, at: number): Promise<ChatIdentity | null> {
     if (raw === undefined || raw === null || deps.identityKeys === undefined) return null;
@@ -549,7 +552,8 @@ export function createChatDoor(deps: ChatDoorDeps) {
       if (!charged.ok) return charged.cap === 'paused' ? notAvailable() : tooMany(charged);
       const { automatic } = await automaticNow(chat, hours, at);
       const state: ChatState = automatic ? 'bot' : 'waiting';
-      // A signed-in visitor: their address, and their name when the website gave one, from the start.
+      // A signed-in visitor: their address, and their name when the website gave one, from the start. (`site` is the
+      // caller's word, a frame-only check: see `identityOf`.)
       const identity = await identityOf(chat, sent.identity, sent.site, at);
       const proved = identity === null ? {} : { email: identity.email, name: identity.name, verified: { site: identity.site, account: identity.account } };
       let started: Awaited<ReturnType<ChatStore['start']>>;
@@ -704,6 +708,7 @@ export function createChatDoor(deps: ChatDoorDeps) {
       if (Object.keys(errors).length > 0) return { status: 400, body: { state: 'refused', errors } };
       const charged = await caps.chargeStart(chat.addOn, request.ip, at);
       if (!charged.ok) return charged.cap === 'paused' ? notAvailable() : tooMany(charged);
+      // `site` is the caller's word, a frame-only check: see `identityOf`.
       const identity = offered ? await identityOf(chat, sent.identity, sent.site, at) : null;
       // An identity that was refused, with no address typed: refused as a missing address is, and the hour's start given back.
       if (identity === null && (typed === null || typed === undefined)) {
@@ -793,6 +798,7 @@ export function createChatDoor(deps: ChatDoorDeps) {
       const held = await heldToken(chat, sent?.token ?? header, true, at, true);
       if (isReply(held)) return held;
       const was = held.conversation;
+      // `site` is the caller's word, a frame-only check: see `identityOf`.
       const identity = await identityOf(chat, sent?.identity, sent?.site, at);
       const answer = async (state: 'verified' | 'mismatch' | 'saved', conversation: ChatConversation): Promise<DoorReply> => ({
         status: 200,
@@ -804,7 +810,12 @@ export function createChatDoor(deps: ChatDoorDeps) {
         },
       });
       if (was.verifiedAccount !== null) {
-        if (identity === null || identity.site !== was.verifiedSite || identity.account !== was.verifiedAccount || identity.email !== was.email) return answer('mismatch', was);
+        if (identity === null || identity.site !== was.verifiedSite || identity.account !== was.verifiedAccount || identity.email !== was.email) {
+          // Not this account now (signed out, another person, a refused token): the server forgets the last proof, so no
+          // ticket is vouched for from it and its window's token reads as lost, until the same account proves it again.
+          const cleared = was.verifiedLastAt === null ? was : ((await store.update(chat, was.id, { verifiedLastAt: null })) ?? was);
+          return answer('mismatch', cleared);
+        }
         const proved = await store.update(chat, was.id, { verifiedLastAt: at });
         return proved === null ? LOST : answer('verified', proved);
       }

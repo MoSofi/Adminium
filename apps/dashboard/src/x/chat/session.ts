@@ -642,5 +642,16 @@ export function useChatSession(deps: SessionDeps) {
 
   const setHours = useCallback((hours: ChatHours) => update((prev) => ({ ...prev, hours })), [update]);
 
-  return { session, send, retry, talk, saveDetails, changeDetails, question, newChat, setOpen, setLanguage, setHours, pollNow, forget: drop, peek };
+  /**
+   * The website's person signed out: the door is told nobody is signed in now
+   * (it forgets the conversation's last proof, so nothing more is vouched for
+   * from it), and the window starts afresh at once, whatever the door says.
+   */
+  const forget = useCallback(() => {
+    const token = ref.current!.token;
+    if (token !== null && !preview && ref.current!.signedIn !== null) void door.identify(token, { identity: null, site: deps.site?.() ?? null }).catch(() => undefined);
+    drop();
+  }, [door, preview, drop]);
+
+  return { session, send, retry, talk, saveDetails, changeDetails, question, newChat, setOpen, setLanguage, setHours, pollNow, forget, peek };
 }

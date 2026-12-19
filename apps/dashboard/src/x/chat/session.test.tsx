@@ -152,8 +152,12 @@ describe('a signed-in visitor in the window', () => {
     expect(calls.filter((one) => one.name === 'identify')).toHaveLength(0);
     await act(async () => void (await vi.advanceTimersByTimeAsync(REIDENTIFY_EVERY_MS)));
     await waitFor(() => expect(calls.filter((one) => one.name === 'identify')).toHaveLength(1));
+    const before = calls.filter((one) => one.name === 'identify').length;
     act(() => result.current.forget());
     expect(result.current.session).toMatchObject({ token: null, signedIn: null, messages: [] });
+    // The door is told too: nobody is signed in now.
+    expect(calls.filter((one) => one.name === 'identify')).toHaveLength(before + 1);
+    expect(calls.at(-1)!.sent).toEqual({ identity: null, site: SITE });
   });
 
   it('a question outside hours carries the token fetched to show who is signed in, and needs no typed address', async () => {
