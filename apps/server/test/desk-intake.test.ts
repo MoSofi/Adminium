@@ -310,6 +310,14 @@ for (const [dialect, available] of LEGS) {
       expect((await rows('ticket_clocks', `ticket_id = '${done.ticketId}'`)).map((row) => row['name']).sort()).toEqual(['first', 'resolution']);
     });
 
+    it('two presses with one retry key from two addresses at once make one ticket, and both answer it', async () => {
+      const press = (email: string) => intake.form(desk, { subject: 'Twice at once', body: 'Same key, two addresses.', name: null, email, retryKey: 'form-twice-at-once' });
+      const [first, second] = await Promise.all([press('one@guest.example'), press('two@guest.example')]);
+      expect(first!.ticketId).toBe(second!.ticketId);
+      expect([first!.created, second!.created].sort()).toEqual([false, true]);
+      expect(await rows('ticket_messages', `retry_key = 'form-twice-at-once'`)).toHaveLength(1);
+    });
+
     it("a press of the guest's confirm link makes their request somebody's work", async () => {
       const done = await intake.form(desk, { subject: 'Pressed', body: 'Please look.', name: 'Rui', email: 'rui@guest.example', retryKey: 'form-press' });
       const token = await mail.links.startConfirm(desk, { keyId, ticketId: done.ticketId, at: clock });

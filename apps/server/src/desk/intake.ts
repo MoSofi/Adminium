@@ -59,7 +59,7 @@ import { mimesForKeys } from '../files/sniff.js';
 import type { InboundHandled } from '../inbound/types.js';
 import { normaliseAddress } from '../public-api/claim-code.js';
 import { deskDoorRows, flagOf, textOf, wholeOf, type DeskDoorPlace, type DeskDoorRows } from './door-rows.js';
-import { senderLock, ticketLock } from './locks.js';
+import { retryLock, senderLock, ticketLock } from './locks.js';
 import type { DeskIntake, DeskIntakeInput } from './mail/inbound.js';
 import { markMailboxOf } from './mail/keys.js';
 import type { DeskTarget } from './mail/rows.js';
@@ -843,7 +843,7 @@ export function createDeskIntake(deps: DeskIntakeDeps): DeskIntakeVerb {
       from: address,
       columns: request.columns ?? {},
     });
-    const locks = [senderLock(target.connectionId, addressKey), ...(signedIn && route.spread && route.team !== null ? [teamLock(target.connectionId, route.team)] : [])];
+    const locks = [senderLock(target.connectionId, addressKey), retryLock(target.connectionId, request.retryKey), ...(signedIn && route.spread && route.team !== null ? [teamLock(target.connectionId, route.team)] : [])];
     const changes: DeskTicketChange[] = [];
     // The same press twice: the first press's ticket, its files already its own.
     const pressed = await pressedBefore(outside, request.retryKey);
