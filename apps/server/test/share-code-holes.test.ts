@@ -200,7 +200,7 @@ describe.each(LEGS)('an app that reuses a table with secrets — %s', (dialect, 
       table: users.id,
       column: 'api_token',
       op: 'column.secret',
-      reason: `It would show "${h.real('users')}.api_token", which is kept from readers, on a table that was here before the app: only an operator can show it, in Studio, as Super Admin.`,
+      reason: `It would show "${h.real('users')}.api_token", which is kept from readers, on a table that was here before the app: only an operator can show it, in Admin, as Super Admin.`,
     });
     // Nothing of the app's says otherwise in the store.
     const secrets = (await overridesRepo(h.meta).listForConnection(h.connectionId)).filter((o) => o.op === 'column.secret' && o.tableName === users.id);

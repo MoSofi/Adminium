@@ -498,7 +498,7 @@ describe('the install wizard', () => {
         {
           table: 'users',
           column: 'api_token',
-          message: 'It would show "users.api_token", which is kept from readers, on a table that was here before the app: only an operator can show it, in Studio, as Super Admin.',
+          message: 'It would show "users.api_token", which is kept from readers, on a table that was here before the app: only an operator can show it, in Admin, as Super Admin.',
         },
       ],
     };
