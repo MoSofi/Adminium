@@ -7396,6 +7396,13 @@ What Adminium guards in the payments table, whoever writes (staff, an API key, t
 - **A row recorded by hand** (no reference, or the `hand_…` one Payments gives a hand payment) stays its
   person's: made, corrected and removed as before — its approval code and last four included, which a
   card paid on the counter's own terminal is written with. The same goes for `provider` and `paidAt`.
+- **A refund given outside** (by bank or in cash) of a row recorded by hand is written down through
+  Payments (`POST /api/v1/payments/record-refund`, a person with the right to refund payments), from
+  Adminium 0.4.1: one dated `refund` event of the events table about that payment (`source: staff`,
+  keyed `outside-refund:<payment>:<n>`), told to the app's outbox, rules and postings as an online
+  refund's event is, and the row's `refunded` moves with it. Never more than is left of the payment,
+  two at once included; a partial one is fine. A payment taken online is refunded through its
+  service instead. Adminium moves no money: it records what the business did.
 
 | Field | Rule |
 |---|---|

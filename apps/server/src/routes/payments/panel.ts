@@ -61,6 +61,7 @@ import { payReachable } from '../../payments/links.js';
 import { exactAmount, fromMinorUnits, pkOfRowKey, resolvePayable, rowKeyOf, type PayableSources, type ResolvedPayable } from '../../payments/payables.js';
 import { recordedByOf, setPaidStatus, writePaymentRow, type PaymentActor } from '../../payments/record.js';
 import { refundableOf, refundRefusalOf } from '../../payments/refunds.js';
+import { OutsideRefundRefused, recordOutsideRefund } from '../../payments/money-events.js';
 import { isTestPayable } from '../../payments/test-payables.js';
 import { PERMISSIONS } from '../../rbac/permissions.js';
 import { createPublicViews } from '../../public-api/runtime.js';
@@ -108,6 +109,14 @@ const paymentFields = {
   key: z.string().regex(/^[A-Za-z0-9_-]{16,59}$/),
 };
 const recordBody = z.union([recordQuery.extend(paymentFields), documentQuery.extend(paymentFields)]);
+/** A refund the business gave outside, of a payment recorded by hand: which payment (`row:<key>`), how much, and the day. */
+const refundBody = recordQuery.extend({
+  payment: z.string().min(1).max(200),
+  amount: z.string().trim().min(1).max(32),
+  /** The day it was given back, `YYYY-MM-DD`. */
+  refundedOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+});
+const refundReply = z.object({ data: z.object({ ref: z.string(), refunded: z.string(), left: z.string() }) });
 
 const refusalView = z.object({ code: z.string(), message: z.string() });
 const paymentView = z.object({
@@ -722,6 +731,48 @@ export function paymentPanelRoutes(deps: PaymentPanelDeps): FastifyPluginAsyncZo
           });
         }
         return { data: { key: body.key, already, due: sameAmount(due, '0') ? '0' : due } };
+      },
+    );
+
+    /*
+     * A REFUND GIVEN OUTSIDE (plan 92 LA55): the business paid back a payment
+     * recorded by hand, by bank or in cash. Written down as a dated money
+     * event, heard by the app's outbox, rules and an add-on's ledger as an
+     * online refund's is (`payments/money-events.ts`). Adminium moves no money.
+     */
+    app.post(
+      '/payments/record-refund',
+      { config: { audit: audited('rbac') }, schema: { body: refundBody, response: { 200: refundReply } } },
+      async (request) => {
+        const person = personOf(request);
+        const body = request.body;
+        const { found, rowKey } = await reach(request, body, 'update');
+        const kind = await kindOf(body.connectionId, found.table.id);
+        if (kind === null) throw new NotFoundError('This record takes no payments.');
+        if (await moneyHidden(request, sources, body.connectionId, found.table)) throw new ForbiddenError('You may not record a refund on this record.', 'TABLE_FORBIDDEN');
+        const ref: PayableRef = { kind, connectionId: body.connectionId, tableName: found.table.id, rowKey };
+        if (!(await mayRefundPayment(meta, request, ref))) throw new ForbiddenError('Recording a refund needs the right to refund payments.', 'FORBIDDEN', { permission: PERMISSIONS.paymentsRefund });
+        const now = app.rbac.now();
+        const day = Date.parse(`${body.refundedOn}T12:00:00Z`);
+        if (Number.isNaN(day) || day > now + 36 * 3600_000) throw new ValidationFailedError('The day it was refunded cannot be in the future.', { field: 'refundedOn', reason: 'DATE' });
+        // The day typed is the shop's: noon on its clock, as a payment recorded by hand is dated.
+        const zone = (await sources.table(body.connectionId, found.table.id))?.target.timezone ?? 'UTC';
+        const at = wallTimeToInstant(`${body.refundedOn} 12:00`, zone)?.getTime() ?? day;
+        const actor = { kind: 'user' as const, id: person.id, label: person.label };
+        let done: Awaited<ReturnType<typeof recordOutsideRefund>>;
+        try {
+          done = await recordOutsideRefund({ meta, sources, app: app as unknown as FastifyInstance, ...(deps.writes === undefined ? {} : { writes: deps.writes }) }, { ref, paymentKey: body.payment, amount: body.amount, at, actor });
+        } catch (error) {
+          if (!(error instanceof OutsideRefundRefused)) throw error;
+          if (error.reason === 'NO_PAYMENT') throw new NotFoundError(error.message);
+          throw new ValidationFailedError(error.message, { field: error.reason === 'AMOUNT' || error.reason === 'MORE_THAN_LEFT' ? 'amount' : 'payment', reason: error.reason, ...(error.left === undefined ? {} : { left: error.left }) });
+        }
+        await app.rbac.audit(request, {
+          category: 'payments',
+          action: 'payments.refund.recorded',
+          changes: { after: { kind: ref.kind, connectionId: ref.connectionId, tableName: ref.tableName, rowKey: ref.rowKey, payment: body.payment, amount: body.amount, refundedOn: body.refundedOn, outside: true } },
+        });
+        return { data: done };
       },
     );
   };
