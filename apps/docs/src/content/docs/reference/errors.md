@@ -67,7 +67,7 @@ headers are exposed to cross-origin pages, so `headers.get()` reads them, and
 | `PUBLIC_STAFF_REQUIRED` | 403 | A kiosk's key used without its staff member signed in on that screen. | none |
 | `PUBLIC_KEY_OFF` | 503 | A key the app switches in its settings row is off. | none |
 | `SURFACE_CLOSED` | 403 | The customer surface this request is on is switched off, or its host names a surface the install no longer has. Only entries the app keeps open on every surface (`everySurface`) answer, with `/public/config` (reduced to those entries) and, when one of them asks for the human check, `/public/challenge?purpose=write` (its proof spends only on such an entry). The surface's `surface-config.json` answers `503` with this code when there is nothing to serve at all (its surface is gone, or the install's customer key was revoked). | `surface` |
-| `SURFACE_COMING_SOON` | 404 | The customer surface this request is on is coming soon: its owner has not opened it yet. Every public door of it (its host, its `/apps/…/customer/` mount, its pay pages) answers the server's coming-soon page to a browser and this code to anything else; the public API answers it to every request but `/public/legal`. A staff preview (from Studio's "Preview the site") passes. Inbound payment webhooks and the mail door stay open. | `surface` |
+| `SURFACE_COMING_SOON` | 404 | The customer surface this request is on is coming soon: its owner has not opened it yet. Every public door of it (its host, its `/apps/…/customer/` mount, its pay pages) answers the server's coming-soon page to a browser and this code to anything else; the public API answers it to every request but `/public/legal`. A staff preview (from Admin's "Preview the site") passes. Inbound payment webhooks and the mail door stay open. | `surface` |
 | `SURFACE_SIGN_IN_REQUIRED` | 401 | The customer surface is open to signed-in customers (or to a group), and the request has no verified session opened on this surface. Show the sign-in. | `surface` |
 | `SURFACE_ELSEWHERE` | 409 | `POST /public/claim/link/verify` with a sign-in link, or its code, for another customer surface of this install, used on this surface's address. Nothing was spent and nobody was signed in: open the same link (or type the same code) at `home`, that surface's address. | `surface`, `home` |
 | `SURFACE_INVITE_REFUSED` | 409 | An invitation's link was continued by someone the shop has no customer record of, and the record could not be made in the app's people table (a column it requires, a rule that refused it). The shop's log says why. | none |
@@ -658,7 +658,7 @@ sends. The other sentences are in [app emails](/guides/apps/emails/#sending).
 ### An app's public access warnings
 
 The same check lists, in `publicAccess.warnings`, what would stop the app's public access working
-though the install goes ahead. Each has a `code` and an English `message`; Studio words them itself.
+though the install goes ahead. Each has a `code` and an English `message`; Admin words them itself.
 
 | Code | Meaning |
 |---|---|
@@ -882,9 +882,9 @@ A request that leaves `publicAccess` out, or sends it by someone who may not all
 that does not refuse (connecting an add-on to an app, switching it on), succeeds and opens
 nothing: the reply's `publicAccess.skipped` lists each entry left off the app's key, with why.
 
-### Saving an endpoint in Studio
+### Saving an endpoint in Admin
 
-An endpoint Studio cannot compile is refused `422` `VALIDATION_FAILED`, with
+An endpoint Admin cannot compile is refused `422` `VALIDATION_FAILED`, with
 `details.issues` listing each problem's `code`, `message` and, where there is one, `column`. The
 codes the endpoint features for app pages raise (child rows, quotes, retries, windows, codes):
 

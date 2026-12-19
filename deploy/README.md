@@ -120,7 +120,7 @@ empty data directory. After that:
 |---|---|
 | **Comes back by itself** | The add-ons bundled in the image, at the version the image bundles. |
 | **Is gone** | Every installed app, and every add-on the image does not carry at that exact version: one you uploaded, one you updated past the image's copy, or one a newer image now bundles at a newer version. In that last case the Add-ons page offers **Upgrade**, which brings it back. |
-| **What Studio shows** | Both are listed, marked **Missing**, with a line saying their files are not on this server. The Apps shelf shows that badge in place of the green "Installed"; the installed add-ons list shows it beside the version, where a gone add-on used to read as healthy down to its green "Connected" badge (the credential outlives the volume, the files do not). |
+| **What Admin shows** | Both are listed, marked **Missing**, with a line saying their files are not on this server. The Apps shelf shows that badge in place of the green "Installed"; the installed add-ons list shows it beside the version, where a gone add-on used to read as healthy down to its green "Connected" badge (the credential outlives the volume, the files do not). |
 | **What a lost app's URL answers** | `503` with the code `APP_FILES_MISSING`. It used to answer the dashboard's "page not found" page with **HTTP 200**, so an uptime check reading only the status stayed green. A check on `/apps/<key>/<side>/` now goes red, which is the point. |
 | **What the log says** | One error per lost package, with its key and version: `installed add-on is not on this server …` or `installed app is not on this server …`. |
 | **Kept** | Everything in the managed database (users, settings, pages, the install records), the tables an app created in your database, and files in your storage destination. |
@@ -185,10 +185,10 @@ holds.
 |---|---|---|
 | C1 | Open the host's URL right after the deploy finishes. | The first-run wizard opens over HTTPS. Where the host brought a database (Railway, Render, Droplet), it opens on the **account** step: the database is already connected. |
 | C2 | Finish the wizard. In the browser's developer tools → Application → Cookies, look at `adminium_session`. | It is marked **Secure**. If not, the trust-proxy setting does not match the host's edge: find `remoteAddress` in the host's log lines for your requests and report it. |
-| C3 | In Studio → Audit log, find your sign-in. | Its address is your own public IP (compare with any "what is my IP" page), not a private or `100.x` address. |
+| C3 | In Admin → Audit log, find your sign-in. | Its address is your own public IP (compare with any "what is my IP" page), not a private or `100.x` address. |
 | C4 | `curl -s -o /dev/null -X POST https://<host>/api/v1/auth/login -H 'content-type: application/json' -H 'X-Forwarded-For: 203.0.113.9' -d '{"email":"nobody@example.com","password":"wrong-password-1"}'`, then look at the audit log. | The failed sign-in shows your own IP, **not** `203.0.113.9`. If it shows `203.0.113.9`, the edge passes a client's header through unchanged: note it; the engine then needs to read the host's own header (Railway sets `X-Real-IP`). |
-| C5 | Where the host brought a database: Studio → your connection → schema editor, create a table `deploy_check` with one text column. | The table appears with its page; adding a row works. |
-| C6 | Install one app from the Apps shelf, upload a logo in Studio → Settings (the **Upload logo** button), and add a row in `deploy_check`. | All three show. |
+| C5 | Where the host brought a database: Admin → your connection → schema editor, create a table `deploy_check` with one text column. | The table appears with its page; adding a row works. |
+| C6 | Install one app from the Apps shelf, upload a logo in Admin → Settings (the **Upload logo** button), and add a row in `deploy_check`. | All three show. |
 | C7 | Restart the service from the host's dashboard. Then redeploy the same version. | After each, you are still signed in or can sign in, and C6's app, logo and row are all there; the Add-ons page shows no **Missing** badge. |
 | C8 | After 30 minutes of light use, read the memory graph. | Under 900 MB, with no restarts from running out of memory. |
 | C9 | Delete the project, service, app or Droplet and any database and volume it made. | The host's billing page shows nothing left running. |

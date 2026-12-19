@@ -24,7 +24,7 @@ A change to a file anywhere under `apps/` checks and rebuilds the
 server installs a new app, applies a changed manifest in place (the app keeps
 serving, and its rows stay), and an open screen of the app reloads. An app that
 does not build is named with its file and field, and keeps what it had. What
-holds data and was taken out of a manifest is never dropped on the way: Studio
+holds data and was taken out of a manifest is never dropped on the way: Admin
 asks.
 
 Under `dev` the server listens on this computer only: `HOST` defaults to
@@ -39,8 +39,8 @@ customer side answers 404 "Route not found" to everything.
 The [project files](https://docs.adminium.dev/reference/cli/#project-files) are the master copy while it runs:
 
 - a saved page or schema file is applied at once, and open dashboards reload;
-- an edit made in Studio, or by a command such as `apply-llm-response`, is
-  written to its file, and a page created or deleted in Studio creates or
+- an edit made in Admin, or by a command such as `apply-llm-response`, is
+  written to its file, and a page created or deleted in Admin creates or
   deletes its file;
 - deleting a file deletes its page;
 - when a file and the database both changed, the file wins, and `dev` says so;

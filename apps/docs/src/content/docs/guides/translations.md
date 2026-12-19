@@ -1,11 +1,11 @@
 ---
 title: Translations on your server
-description: Studio › Translations for the people who run a server — every package's words in every language, the editor, locked and legal words, adding a language, who may change words, Fill with AI with its estimate, cap and undo, and Export for Adminium.
+description: Admin › Translations for the people who run a server — every package's words in every language, the editor, locked and legal words, adding a language, who may change words, Fill with AI with its estimate, cap and undo, and Export for Adminium.
 ---
 
 From Adminium 0.4.0.
 
-**Studio › Translations** (`/studio/translations`) holds every word your server shows, in every language it has:
+**Admin › Translations** (`/studio/translations`) holds every word your server shows, in every language it has:
 Adminium's own words, the legal kit's, and the words of each app, add-on and skin. You can change any word there,
 fill a language's missing words with AI, and save the words you changed as a file to give back to Adminium.
 
@@ -18,7 +18,7 @@ For the people who write a package and its `translations/` folder, see [A packag
 
 Two permissions, given on **Settings › Roles**:
 
-- **Edit, import and export translations** opens Studio › Translations: reading and changing words, approving AI
+- **Edit, import and export translations** opens Admin › Translations: reading and changing words, approving AI
   drafts, Import, Export and Export for Adminium. Without it the place says "You can’t open Translations", and the
   server refuses every read. It is a permission of its own, apart from the server's settings, so a translator can be
   given the words and nothing else. The Super Admin and Admin roles have it, and a role that could change the server's settings before
@@ -42,7 +42,7 @@ Some rows have no cells, and say why instead:
 - **A site** keeps its words in the site itself. Edit them in the Designer, on the page where they show; its page
   here lists only the site's languages. A site is never sent to Adminium.
 - **An app with no `translations/` folder**: "This app’s screens can’t be edited yet". Its table, column and page
-  names can still be renamed in Studio › Apps. When an update brings a folder, its words show here.
+  names can still be renamed in Admin › Apps. When an update brings a folder, its words show here.
 - **An app whose folder doesn't read** names the problem. Its author can check the folder with
   `adminium words check`.
 - **An uninstalled package** keeps its edits for 30 days. Install it again before then and they are back where they

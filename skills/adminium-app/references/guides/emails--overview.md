@@ -11,6 +11,6 @@ The app declares its outbox and its templates; the fields are in the
 [manifest reference](https://docs.adminium.dev/reference/manifest/#emails).
 
 Email has to be set up on the server: an SMTP relay and a sender under
-**Studio → Settings → Email** (see [Senders](https://docs.adminium.dev/guides/email/#senders)). Without it, the install's
+**Admin → Settings → Email** (see [Senders](https://docs.adminium.dev/guides/email/#senders)). Without it, the install's
 table check warns "Email is not set up", and every queued row fails with "Email is not set up on
 this server".

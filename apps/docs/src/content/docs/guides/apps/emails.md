@@ -12,7 +12,7 @@ The app declares its outbox and its templates; the fields are in the
 [manifest reference](/reference/manifest/#emails).
 
 Email has to be set up on the server: an SMTP relay and a sender under
-**Studio → Settings → Email** (see [Senders](/guides/email/#senders)). Without it, the install's
+**Admin → Settings → Email** (see [Senders](/guides/email/#senders)). Without it, the install's
 table check warns "Email is not set up", and every queued row fails with "Email is not set up on
 this server".
 
@@ -695,7 +695,7 @@ and the booking page, as the app names them. Adminium builds them from:
 
 1. the domain attached to the app's customer side, when there is one
    (see [Addresses and domains](/guides/apps/settings/#addresses-and-domains));
-2. else **Address in email links** under **Studio → Settings → Email**, followed by
+2. else **Address in email links** under **Admin → Settings → Email**, followed by
    `/apps/<key>/customer` (see [Links in emails](/guides/email/#links-in-emails));
 3. else nothing. The link is left empty rather than guessed, because a send has no request to
    take an address from.

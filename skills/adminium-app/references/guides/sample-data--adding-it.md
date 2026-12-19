@@ -7,7 +7,7 @@ There are two ways in:
 - **At install.** The **Sample data** box on the table check reads **Add sample data** and is
   **not** ticked. When you tick it, the records are added after the install has finished. If that
   part fails, the app stays installed and you can add the data later.
-- **Later.** On the app's settings page (**Studio → Hosted apps**, then the app's name), the
+- **Later.** On the app's settings page (**Admin → Hosted apps**, then the app's name), the
   **Sample data** card shows **Not loaded** and an **Add sample data** button.
 
 The dialog says how many records go into each table, how many images go to **Files**, and the

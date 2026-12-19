@@ -2,7 +2,7 @@
 
 # An app's settings page
 
-Every installed app has a page of its own. Open **Studio → Hosted apps** and click the app's name
+Every installed app has a page of its own. Open **Admin → Hosted apps** and click the app's name
 under **Installed apps**. It needs the **Install and manage apps and add-ons** permission; without
 it the page is not offered at all.
 

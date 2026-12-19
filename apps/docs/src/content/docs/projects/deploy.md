@@ -13,7 +13,7 @@ A project deploys like any other Node application, in one of two shapes:
   systemd or whatever runs your other services.
 
 Either way the folder is read-only in production: a server applies the page
-files it was deployed with and never writes them. Edits people make in Studio on
+files it was deployed with and never writes them. Edits people make in Admin on
 that server are kept and flagged, so you can
 [pull them back](/projects/pull-and-check/) into the repository.
 
@@ -215,7 +215,7 @@ it.
 `ADMINIUM_STORAGE_URL` is required here, not optional, and it has to exist
 before the first boot: point it at a Space or any other S3-compatible bucket.
 One more thing the missing disk costs you: **apps and add-ons you install are
-lost on every deploy**, because their packages live in the data folder. Studio
+lost on every deploy**, because their packages live in the data folder. Admin
 still lists them and the boot log names each one. If you install any, use a host
 with a disk, or build your own image carrying those packages —
 [`deploy/README.md`](https://github.com/MoSofi/Adminium/blob/main/deploy/README.md)

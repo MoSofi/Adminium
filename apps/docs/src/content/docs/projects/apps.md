@@ -67,7 +67,7 @@ From then on, save a file and it is applied while the server runs. Nothing resta
 | a new folder under `apps/` | The new app is installed |
 
 A change that cannot be applied — a column that must hold a value no two rows may share, while two
-rows already do — leaves the app running exactly as it was. The terminal says what stopped it, Studio
+rows already do — leaves the app running exactly as it was. The terminal says what stopped it, Admin
 marks the app **Not applied** with the same sentence, and the same files are not tried again until
 you change them (or restart). A manifest that does not check is said with its file and field, as
 [`app check`](#check-it) would say it, and the app keeps what it had.
@@ -77,11 +77,11 @@ once a second whether the app was rebuilt. That works on a customer screen too, 
 in. A screen that should do something other than reload calls `stopReloading()` and passes its own
 listener to `onAppChanged(listener)`. A packed app never asks.
 
-Studio lists the app as **From this project's folder**, and the folder decides what it is: Studio does
+Admin lists the app as **From this project's folder**, and the folder decides what it is: Admin does
 not install, update or uninstall it while `apps/<key>/` is there, and a package may not be uploaded
 under its key (`KEY_IN_PROJECT`). Deleting the folder does not uninstall it — a branch checked out
 from before the app existed would otherwise take its pages and roles with it. The app stays
-installed, marked **Folder gone**, until you uninstall it in Studio.
+installed, marked **Folder gone**, until you uninstall it in Admin.
 
 ### Taking things out
 
@@ -89,7 +89,7 @@ When the manifest no longer declares something, the next apply deals with it:
 
 | Taken out of the manifest | What happens |
 |---|---|
-| a page | Removed. A page somebody edited in Studio is kept, as an ordinary page of yours |
+| a page | Removed. A page somebody edited in Admin is kept, as an ordinary page of yours |
 | a role | Removed with its grants. The terminal says how many people and API keys held it |
 | all of its emails, or all of its documents | Removed, as an uninstall removes them |
 | what the customer side may reach | Taken back from the app's key at once |
@@ -98,7 +98,7 @@ When the manifest no longer declares something, the next apply deals with it:
 | a column that now holds less (a shorter text, an option taken away, a value now required) | Never changed in the database. The rows that no longer fit are counted and stay as they are; new writes follow the new rule |
 
 Nothing that holds data is dropped on the way. The rest of the manifest is applied, and the question
-waits in **Studio → Hosted apps**, under the app:
+waits in **Admin → Hosted apps**, under the app:
 
 ```
 apps/repairs/ no longer declares these, and they hold data. Nothing was removed.
@@ -108,7 +108,7 @@ apps/repairs/ no longer declares these, and they hold data. Nothing was removed.
 
 **Keep the data** leaves the table or column in the database and takes it out of the app; the same
 manifest does not ask again. **Remove them** drops them, with their data, and takes a second click
-and a Super Admin. The same question can be read and answered without Studio:
+and a Super Admin. The same question can be read and answered without Admin:
 `GET /api/v1/project/apps/<key>/removals`, and `POST` the same address with `{ "accept": true }` or
 `{ "accept": false }`.
 
@@ -139,7 +139,7 @@ Which of the two a server is depends on how the process was started, never on a 
 server into a developer's machine.
 
 An add-on an app requires has to be on the server for either of them to use it: uploaded in
-**Studio → Add-ons**, downloaded from the catalogue, or bundled — each `<key>-<version>.tgz` beside
+**Admin → Add-ons**, downloaded from the catalogue, or bundled — each `<key>-<version>.tgz` beside
 its `.tgz.integrity` in an `add-ons-bundle/` folder in the project
 ([Installing add-ons](/self-hosting/installing-add-ons/#adminium_bundled_add_ons)). Without it the app
 is not applied, and the message names the add-on.
@@ -173,7 +173,7 @@ started on it warns the same way.
 A server with no `adminium.config.ts` at all (a trial, or a hosted installation: an
 [operator project](/self-hosting/env-vars/), `ADMINIUM_OPERATOR_PROJECT`) has nothing to set
 `publicAccess` in, and its folder is written by Adminium Designer. There a person allows it instead:
-the app's page under **Studio → Apps** has a **Public access** card that lists what the app's
+the app's page under **Admin → Apps** has a **Public access** card that lists what the app's
 customer screens would do, with **Allow this public access**. It needs the permission to manage API
 keys, opens at once, and is taken back in the same place. The yes is for the list that was shown:
 when the app later asks for more, it is applied without the more, customers go on with what was
@@ -275,7 +275,7 @@ npx @adminiumjs/adminium app try
 
 [`adminium app try`](/reference/cli/#app-try) proves the app installs. It packs it, starts a fresh
 Adminium in a temp folder with an empty SQLite database, and installs the package through the same
-routes Studio uses. Then it opens each side, reads a table as the signed-in person, and asks the
+routes Admin uses. Then it opens each side, reads a table as the signed-in person, and asks the
 public API for what `access.json` grants and for what it does not:
 
 ```
@@ -297,7 +297,7 @@ npx @adminiumjs/adminium app pack
 ```
 
 [`adminium app pack`](/reference/cli/#app-pack) writes `.adminium/packs/<key>-<version>.tgz` and
-its fingerprint beside it. Install it on any Adminium from **Studio → Hosted apps → Install an
+its fingerprint beside it. Install it on any Adminium from **Admin → Hosted apps → Install an
 app**: upload the file and check it against the fingerprint on the review
 ([Installing apps](/self-hosting/installing-apps/)). On a project server, **Download** on the app's
 row on Hosted apps packs it the same way from the dashboard. The package carries the screens' source,

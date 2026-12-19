@@ -1,6 +1,6 @@
 ---
 title: Legal texts
-description: Write each app's legal notice, privacy notice, terms and withdrawal information in Studio, publish them as locked versions, name the business behind each app, and, for app authors, read the texts, record what an order was placed under and print it in its e-mails.
+description: Write each app's legal notice, privacy notice, terms and withdrawal information in Admin, publish them as locked versions, name the business behind each app, and, for app authors, read the texts, record what an order was placed under and print it in its e-mails.
 ---
 
 From Adminium 0.3.86, for an app that says in its manifest which legal texts it shows (its
@@ -18,7 +18,7 @@ them. It doesn't check what they say, and nothing on this page is legal advice.
 
 ## Where to find it
 
-Open **Studio → Legal texts** (`/studio/legal`). It is listed in **Server settings**, beside
+Open **Admin → Legal texts** (`/studio/legal`). It is listed in **Server settings**, beside
 Privacy, and in the sidebar.
 
 - Whoever holds the privacy permission (`system:privacy:manage`, the Super Admin's) sees every app
@@ -105,7 +105,7 @@ its rules. The page shows how it reads on the legal notice as you type.
 ## What an install still needs
 
 Each app says which texts it needs. **Server settings** shows one warning that lists each install's
-missing texts, and each app's row in **Studio → Apps** says what that install still needs: a legal
+missing texts, and each app's row in **Admin → Apps** says what that install still needs: a legal
 notice, a privacy notice, terms, withdrawal information, a business identity, or earlier texts not
 copied in yet.
 
@@ -114,7 +114,7 @@ These are warnings only. **Orders keep coming in, and nothing is paused.**
 An app's own staff screen can say the same, in the same words: `legalNeedLines(needs, locale)` from
 `@adminiumjs/legal-kit` (0.3.89) turns the `needs` Adminium reads out for the install into a heading,
 a line per missing text (then the business identity, then texts not copied yet) and "Write them in
-Adminium: Studio › Legal texts.", in all eight languages, or `null` when nothing is needed. The
+Adminium: Admin › Legal texts.", in all eight languages, or `null` when nothing is needed. The
 drawing is the app's.
 
 An app can need a text only while it sells to consumers in the EU (the withdrawal information, say).
@@ -128,9 +128,9 @@ where, its install or update copies them into Adminium once:
 - Texts kept in the app's settings become version 1.
 - Versions the app had numbered keep their numbers, dates and publishers, so the record of what an
   old order was shown stays what it was.
-- If you already published texts in Studio, the earlier texts become drafts instead, and a draft you
+- If you already published texts in Admin, the earlier texts become drafts instead, and a draft you
   are writing is kept.
-- A copy that fails never stops the update. Studio says so, and the next update tries again.
+- A copy that fails never stops the update. Admin says so, and the next update tries again.
 
 ## Uninstalling and moving a server
 
@@ -163,9 +163,9 @@ Add a [`legal` block](/reference/manifest/#legal-texts) and raise `minAdminiumVe
 
 A shop that sells to consumers online in the EU also publishes an accessibility statement (the
 European Accessibility Act; in Germany the BFSG): add `accessibility` to `kinds` and raise
-`minAdminiumVersion` to `0.4.0-rc.16`. The owner writes it in Studio like the others.
+`minAdminiumVersion` to `0.4.0-rc.16`. The owner writes it in Admin like the others.
 
-`identity` names the settings columns read while the owner has written no business in Studio.
+`identity` names the settings columns read while the owner has written no business in Admin.
 `import` copies texts the app kept itself before (see
 [Texts kept before 0.3.86](/reference/manifest/#texts-kept-before-0386)). Give the shop owner's role
 `legal:@:edit` to let it write its own install's texts.

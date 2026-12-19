@@ -3,7 +3,7 @@
 # Building an app's screens: Moving a copy to the site page format
 
 A copy made with "Make it yours" (or "Start with an app") never updates from its source, so on a server with
-sites it shows no Landing pages until it is rebuilt. Studio names each such copy. Ask the Designer "Move this
+sites it shows no Landing pages until it is rebuilt. Admin names each such copy. Ask the Designer "Move this
 copy to the new page format", or do it by hand, in the copy's own code:
 
 1. **The kit.** In `package.json`, take `@adminiumjs/skin-kit` `^1.3.0` (or later), and install.

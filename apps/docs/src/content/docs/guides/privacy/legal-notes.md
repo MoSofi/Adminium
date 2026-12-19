@@ -49,7 +49,7 @@ These hold whatever you switch on, so you can rely on them in your own assessmen
 
 The GDPR applies to all your visitors, wherever they are (Art. 3(1) GDPR). Lowering the asking for
 "Everyone else" may still need a yes under your own country's cookie rules. **When in doubt, do not
-lower.** Tracking warns you beside each lowering when the shop country set under Studio ›
+lower.** Tracking warns you beside each lowering when the shop country set under Admin ›
 Payments › Pay page is in one of these regions.
 
 ## The United Kingdom

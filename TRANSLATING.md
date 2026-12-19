@@ -14,7 +14,7 @@ This file is about Adminium's own words, in this repository. Two other places
 cover the rest:
 
 - [Translations on your server](https://docs.adminium.dev/guides/translations/):
-  how the people who run a server change any word in Studio › Translations,
+  how the people who run a server change any word in Admin › Translations,
   fill missing words with AI, and save the words they changed with
   **Export for Adminium**.
 - [A package's words](https://docs.adminium.dev/guides/package-words/): how an

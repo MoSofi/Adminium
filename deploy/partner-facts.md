@@ -38,7 +38,7 @@ Every variable: https://docs.adminium.dev/self-hosting/env-vars/
 
 ## Things your users will ask
 
-- **Email:** Adminium sends over SMTP only (Studio → Settings → Email). If
+- **Email:** Adminium sends over SMTP only (Admin → Settings → Email). If
   your network blocks ports 25, 465 or 587, say which port works (many
   providers also listen on 2525). If you offer an SMTP relay, say so.
 - **Updates:** change the image tag to the next exact version. Migrations run
@@ -48,9 +48,9 @@ Every variable: https://docs.adminium.dev/self-hosting/env-vars/
   backup of Adminium itself. The user's own database is backed up separately.
 - **Custom domain:** nothing to set in Adminium. Point the domain at your
   proxy; Adminium learns the address for email links from the first admin
-  who signs in on it (or Studio → Settings → Email → Address in email links).
+  who signs in on it (or Admin → Settings → Email → Address in email links).
 - **AI:** optional; users bring their own key (Anthropic, OpenAI, an
-  OpenAI-compatible server, or Ollama) in Studio → Settings → AI, or as
+  OpenAI-compatible server, or Ollama) in Admin → Settings → AI, or as
   `ADMINIUM_AI_*` variables.
 
 ## A Compose file to start from

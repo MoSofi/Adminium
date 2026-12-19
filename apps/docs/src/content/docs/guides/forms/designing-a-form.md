@@ -1,9 +1,9 @@
 ---
 title: Designing a form
-description: The form designer in Studio — layouts, sections, field settings, what "reset to generated" really does, and why a design that matches the generated form is not stored.
+description: The form designer in Admin — layouts, sections, field settings, what "reset to generated" really does, and why a design that matches the generated form is not stored.
 ---
 
-**Studio → Pages → (a page) → Create form.** The card opens on the form your
+**Admin → Pages → (a page) → Create form.** The card opens on the form your
 dialog shows today, so you start from what people already see rather than from
 an empty canvas.
 
@@ -61,7 +61,7 @@ See [References](/guides/forms/references/).
 ## Missing columns
 
 If your design leaves out a column that must be filled in and has no default,
-Studio says so by name. Such a form cannot create a row, and the notice is the
+Admin says so by name. Such a form cannot create a row, and the notice is the
 only warning you get before somebody tries.
 
 ## Reset to generated

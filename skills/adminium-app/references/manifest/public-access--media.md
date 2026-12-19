@@ -30,7 +30,7 @@ minute or so, and reads it back with `GET /public/media/positions`. See
 [the REST API](https://docs.adminium.dev/reference/rest-api/#films-recordings-and-captions). Needs Adminium 0.4.0-rc.16.
 
 A film kept on a video service (YouTube, Vimeo, Bunny, Mux, Wistia, Loom, Cloudflare Stream)
-plays in that service's own player in a frame. The owner switches each on in Studio › Settings ›
+plays in that service's own player in a frame. The owner switches each on in Admin › Settings ›
 Video players (`PUT /api/v1/settings/media`, `{ "players": ["vimeo"] }`); a customer page Adminium
 serves frames only the players switched on (within half a minute of the switch), and loads media
 from this server and its file stores.

@@ -159,12 +159,12 @@ Forty-eight namespaces. Counts are operations, not paths.
 | `/api/v1/onboarding/*` | 2 | The first-run checklist |
 | `/api/v1/option-lists/*` | 5 | Named sets of answers a column accepts, written once and pointed at by as many columns as need them. Reading one needs only a session — a create dialog has to render the choices to anyone who may add a row — while writing needs the same grant that points a column at a list. The built-in lists live in code and are served with their labels in the caller's locale; editing one makes an ordinary copy rather than changing it. Deleting a list a column still names is refused with 409 and the columns using it. |
 | `/api/v1/pages/*` | 19 | Pages and dashboards — layout, config, nav order, shared views, and what a template needs from a table (with a new table drafted to fit when none does) |
-| `/api/v1/payments/*` | 67 | Studio → Payments: connect a payment service with your own keys, choose the ways to pay and their rules, mark tables payable, set the pay page and make pay links. Setup changes need payments.manage and a signed-in person (never an API key); payments.view reads only. |
+| `/api/v1/payments/*` | 67 | Admin → Payments: connect a payment service with your own keys, choose the ways to pay and their rules, mark tables payable, set the pay page and make pay links. Setup changes need payments.manage and a signed-in person (never an API key); payments.view reads only. |
 | `/api/v1/people` | 1 | Names and ids of staff, for picking somebody (an owner, a hand-over) |
 | `/api/v1/permissions` | 1 | The permission catalog every role is built from |
 | `/api/v1/presence` | 1 | Someone is using this dashboard: an empty answer the dashboard asks for once a minute while its person is active, only where the operator set ADMINIUM_PRESENCE=on, for a proxy that counts any request as use |
 | `/api/v1/privacy/*` | 40 | A person’s data by their e-mail address — finding everything kept about them, downloading it as a .zip of JSON and CSV, erasing them in place (with a preview of what goes and what stays), and how long things are kept — plus the privacy notice (business name, notice address), the sender’s postal address and visitor counting (Off, Counts only or Per visitor, and the visitor banner’s words). Needs privacy.manage (only the Super Admin holds it unless granted) and a signed-in person; the postal address needs settings.manage. |
-| `/api/v1/project/*` | 13 | A project folder on the server that runs one — which pages and schema customizations differ from the deployed files, settling a page changed on both sides, the changed copies `adminium pull --from` writes into the project, running the project’s actions, the built files of its own pages and widgets, and what Studio shows about the project |
+| `/api/v1/project/*` | 13 | A project folder on the server that runs one — which pages and schema customizations differ from the deployed files, settling a page changed on both sides, the changed copies `adminium pull --from` writes into the project, running the project’s actions, the built files of its own pages and widgets, and what Admin shows about the project |
 | `/api/v1/public/*` | 100 | The scoped public API for customer- and staff-facing pages (off by default) |
 | `/api/v1/public-api/*` | 3 | Turn the public API on or off, and see whether this instance opted in |
 | `/api/v1/public-endpoints/*` | 5 | Build the endpoints a key can be granted — source, columns, filters, methods and limits |
@@ -181,7 +181,7 @@ Forty-eight namespaces. Counts are operations, not paths.
 | `/api/v1/search` | 1 | Cross-resource search for the command palette |
 | `/api/v1/settings/*` | 19 | Instance settings — defaults, branding, email, security, telemetry |
 | `/api/v1/setup/*` | 5 | First-boot super-admin creation, whether setup is still open, the one-time setup token, and — in that same window — checking a database for an Adminium store already in it and adopting that store |
-| `/api/v1/sites` | 1 | A site app as Studio shows it: whether it is published and at which revision, the tables and columns anyone may see on it, and the tables its forms write into |
+| `/api/v1/sites` | 1 | A site app as Admin shows it: whether it is published and at which revision, the tables and columns anyone may see on it, and the tables its forms write into |
 | `/api/v1/sms/*` | 35 | Text messages: the business’s own Twilio or Telnyx account, its sender, the daily limit and sending hours, Activity, the do-not-text list, text templates, and marketing texts (who a run reaches and why not, runs and their numbers, a person’s marketing yes with its double opt-in). Changes need a signed-in person, never an API key |
 | `/api/v1/storage/*` | 13 | Where uploaded and generated files are stored — configure destinations (this server’s disk, an S3-compatible bucket, a WebDAV server), test one, choose the default, and move existing files between them; and the malware scanner (ClamAV) the files people send are handed to |
 | `/api/v1/surfaces/*` | 13 | Hosted app surfaces — placement in the dashboard, and attaching your own domains |
@@ -1745,7 +1745,7 @@ operator's own listener (`ADMINIUM_OPERATOR_LISTEN`), and only
 | `GET /api/v1/operator/status` | Disk used, mail and AI spent, the Super Admins' last 20 sign-ins (time and address), the last sign-in, and whether the public pages are hidden |
 | `POST /api/v1/operator/public-pages` | `{ "hidden": true, "reason": "…" }` hides every public page at once (404 on every host); `{ "hidden": false }` shows them again |
 | `GET /api/v1/operator/public-content` | What the instance serves to anybody: every customer side's files, with their text, and every live form's fields |
-| `POST /api/v1/operator/reinstall` | Downloads again every installed catalog app and add-on whose files are not on this server (after a restore, say), at its installed version and checked as Studio's Download checks it; answers what came back, what was already here, and what failed and why |
+| `POST /api/v1/operator/reinstall` | Downloads again every installed catalog app and add-on whose files are not on this server (after a restore, say), at its installed version and checked as Admin's Download checks it; answers what came back, what was already here, and what failed and why |
 | `GET /api/v1/operator/packages` | With `ADMINIUM_PACKAGE_REVIEW=operator`: the packages held for the operator's check and the verdicts given (`?state=pending`) |
 | `POST /api/v1/operator/packages/<id>/verdict` | `pass` or `refuse` (with a reason) one held package, naming the `sha512` that was read |
 | `POST /api/v1/operator/packages/<id>/preview` | A one-use ticket that opens a held skin on the preview's address, as a visitor would |
@@ -2287,9 +2287,9 @@ an empty list. A person's places go with the key.
 "academy"]`), as the owner switched them on this key's install, so a build picks its menus by the
 shape. It is absent for a key of no app and an app with no modules. On the owner's preview of a
 surface that is not open to customers yet (or of a look not live yet) only, it also says
-`preview: true` and where Studio keeps this install's legal texts (`console.legal`, on the
+`preview: true` and where Admin keeps this install's legal texts (`console.legal`, on the
 server's public address, or a path on its own when it has none), so a page can draw the owner's
-empty states ("Preview: not live", "Open Studio › Legal texts") and never a customer's. A
+empty states ("Preview: not live", "Open Admin › Legal texts") and never a customer's. A
 customer's read carries neither. Adminium 0.4.0-rc.17.
 
 ### The server's clock

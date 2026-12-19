@@ -9,7 +9,7 @@ rules of "Jobs on site". It switches that part off.
 
 ## Switching a part
 
-Open **Studio → Apps**, the app, and its **Parts** card. Each part shows what it holds: its pages,
+Open **Admin → Apps**, the app, and its **Parts** card. Each part shows what it holds: its pages,
 the rules that are on, and its roles.
 
 - A part marked **Always on** has no switch.

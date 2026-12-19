@@ -34,7 +34,7 @@
 | `references/guides/landing-pages--drafting-with-milo.md` | Drafting with Milo | 1084 |
 | `references/guides/landing-pages--publishing.md` | Publishing | 1478 |
 | `references/guides/landing-pages--the-page-s-address.md` | The page's address | 761 |
-| `references/guides/landing-pages--your-own-domain-and-a-home-page.md` | Your own domain and a home page | 805 |
+| `references/guides/landing-pages--your-own-domain-and-a-home-page.md` | Your own domain and a home page | 804 |
 | `references/guides/landing-pages--sharing-and-search-engines.md` | Sharing and search engines | 976 |
 | `references/guides/landing-pages--switching-a-page-off.md` | Switching a page off | 465 |
 | `references/guides/landing-pages--languages.md` | Languages | 429 |
@@ -45,15 +45,15 @@
 | `references/guides/take-payments--overview.md` | Take payments | 399 |
 | `references/guides/take-payments--who-the-seller-is.md` | Who the seller is | 883 |
 | `references/guides/take-payments--what-you-need.md` | What you need | 693 |
-| `references/guides/take-payments--who-may-do-what.md` | Who may do what | 1001 |
-| `references/guides/take-payments--set-it-up.md` | Set it up | 5140 |
+| `references/guides/take-payments--who-may-do-what.md` | Who may do what | 1000 |
+| `references/guides/take-payments--set-it-up.md` | Set it up | 5139 |
 | `references/guides/take-payments--on-a-record.md` | On a record | 1326 |
-| `references/guides/take-payments--what-the-customer-sees.md` | What the customer sees | 4181 |
+| `references/guides/take-payments--what-the-customer-sees.md` | What the customer sees | 4180 |
 | `references/guides/take-payments--when-a-payment-arrives.md` | When a payment arrives | 1712 |
 | `references/guides/take-payments--refunds.md` | Refunds | 1351 |
 | `references/guides/take-payments--disputes.md` | Disputes | 1354 |
-| `references/guides/take-payments--activity.md` | Activity | 415 |
-| `references/guides/take-payments--card-testing.md` | Card testing | 1518 |
+| `references/guides/take-payments--activity.md` | Activity | 414 |
+| `references/guides/take-payments--card-testing.md` | Card testing | 1517 |
 | `references/guides/take-payments--stopping.md` | Stopping | 404 |
 | `references/guides/take-payments--what-it-does-not-do.md` | What it does not do | 578 |
 | `references/guides/take-payments--see-also.md` | See also | 636 |

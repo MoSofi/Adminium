@@ -6,7 +6,7 @@ description: Edit the words of the texts your apps send, in each language. What 
 From Adminium 0.3.76.
 
 A text template is the words of one kind of text, such as a visit reminder, in each language it is
-written in. Apps bring their own templates when you install them. You edit them on **Studio → Texts
+written in. Apps bring their own templates when you install them. You edit them on **Admin → Texts
 → Templates**. You need the **Set up text messages** permission.
 
 A text template is separate from an email template. Editing one never changes the other.

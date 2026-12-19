@@ -31,7 +31,7 @@ later; uninstall it and install it again where you want it.
 
 ## The check, before anything is made
 
-Studio › Add-ons shows, before you confirm: the tables it creates, the pages and roles it adds,
+Admin › Add-ons shows, before you confirm: the tables it creates, the pages and roles it adds,
 its lists, whether its tables start with rows, and what it would open to the public. The install
 makes exactly that. If the database changed between the check and the install, the install stops
 and asks you to check again.
@@ -199,7 +199,7 @@ them a second time, and removing sample data never touches them.
 
 ## Updating
 
-An update may add tables, columns and indexes to the add-on's own tables. Studio shows what it
+An update may add tables, columns and indexes to the add-on's own tables. Admin shows what it
 adds first when it changes a table or would open something new to the public. While an update
 runs the add-on does nothing; when it stops part way, press Update again.
 
@@ -328,7 +328,7 @@ columns on the install check, under the add-on's row ("…'s roles get 6 of its 
 update that would let its roles do more with an add-on's tables shows what is new and asks before
 it is given. An add-on update that narrows its `appGrants` narrows what the apps' roles hold at
 once; one that widens them lists each app's role that would get more, and asks before it is given
-(Studio's **Update** button allows it; through the API, `"roleTables": true`, or the update is
+(Admin's **Update** button allows it; through the API, `"roleTables": true`, or the update is
 refused with `ROLE_TABLES_WIDER`).
 
 ## Rules, tabs and stock words
@@ -359,7 +359,7 @@ An add-on may ask for two kinds of public access. Neither is opened by installin
 
 The entries leave an app's key the moment the add-on stops being there for that app: when you
 switch it off for the app, uninstall it, or update it to a version that drops the entry. Switching
-it back on does not put them back by itself; Studio asks.
+it back on does not put them back by itself; Admin asks.
 
 See [An app's public access](/guides/apps/public-access/#what-an-add-on-adds) for how this looks
 from the app's side.

@@ -17,7 +17,7 @@ The file is an app like any other, with the publisher `local`. Installing it is 
 
 **Save as app** sits in two places:
 
-- On **Studio → Hosted apps**, beside **Install an app**. With more than one database it asks
+- On **Admin → Hosted apps**, beside **Install an app**. With more than one database it asks
   **Save which database?** and lists each database once, with its engine and table count.
 - On a connection's card on **Data connections**, after **Regional settings**. It opens Hosted apps
   with that database already picked.

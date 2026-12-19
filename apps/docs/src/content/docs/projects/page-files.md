@@ -69,7 +69,7 @@ refuses a file that carries one.
 
 `generated.hash` is how Adminium knows whether it may regenerate a page. An
 untouched generated page carries the hash of its own settings; once you or
-Studio change the page, the hash no longer matches, and regenerating the
+Admin change the page, the hash no longer matches, and regenerating the
 database leaves that page alone. Do not edit the hash: delete the file if you
 want the page generated again from scratch.
 
@@ -115,18 +115,18 @@ again, so they would be noise in a diff. Your own corrections, including one
 that turns a proposed mask off, are written.
 
 `"status": "disabled"` keeps a row in the file while turning it off — the same
-thing as switching it off in Studio.
+thing as switching it off in Admin.
 
 ## In `npm run dev`, the folder wins
 
-While `dev` runs, the folder is the master copy and Studio writes back into it:
+While `dev` runs, the folder is the master copy and Admin writes back into it:
 
 | | |
 |---|---|
 | You save a page or schema file | It is applied at once, and open pages reload. Adminium prints `Applied pages/contacts.json.` |
 | You delete a file | Its page is removed |
-| You edit a page in Studio | The change is saved and written to its file, touching only the lines that changed |
-| You create a page in Studio | A new file is written for it |
+| You edit a page in Admin | The change is saved and written to its file, touching only the lines that changed |
+| You create a page in Admin | A new file is written for it |
 | A command such as `apply-llm-response` changed something | It is written to its file, including changes made while `dev` was not running |
 | Both the file and the database changed | The file wins, and `dev` says so |
 | A file has a mistake | It is not applied, the last good version stays in use, and the reason names the file and the field |
@@ -146,7 +146,7 @@ pages/contacts.json was not applied:
 ## On a server, the deploy wins
 
 A server does not write your folder. It applies the files it was deployed with
-and, when someone edits a page in Studio there, keeps that edit and marks it:
+and, when someone edits a page in Admin there, keeps that edit and marks it:
 
 | | |
 |---|---|
@@ -157,7 +157,7 @@ and, when someone edits a page in Studio there, keeps that edit and marks it:
 | A file deleted in the deploy | Its page is removed, unless it was edited here — then it is kept and marked |
 | A file with a mistake | Not applied; the boot log says why, and the last good copy stays in use |
 
-Nothing is lost either way, and nothing is overwritten silently. Studio → Pages
+Nothing is lost either way, and nothing is overwritten silently. Admin → Pages
 shows a banner naming what happened:
 
 > **3 pages were changed on this server** — Pull the changes into your project
@@ -168,9 +168,9 @@ A page changed on both sides offers two buttons: **Keep server copy** leaves it
 flagged until you pull it, and **Use project copy** applies the file's version
 now. For a schema file, using the project copy needs Super Admin when it would
 show a column kept from readers — a secret, or a personal column's mask — as the
-same change made in Studio does.
+same change made in Admin does.
 
-**Studio → Settings → Project** (super admins) shows the whole picture for the
+**Admin → Settings → Project** (super admins) shows the whole picture for the
 project the server runs: which folder, whether it runs as `dev` or as a server,
 how many page and schema files, what changed here, and the hooks, actions, pages
 and widgets it loaded — with any that failed to load, and any hook that has
@@ -180,7 +180,7 @@ errored since the server started.
 
 - Pages that installed **apps and add-ons** bring, and Adminium's own system
   pages.
-- Pages of a database `adminium.config.ts` does not list. Studio says so:
+- Pages of a database `adminium.config.ts` does not list. Admin says so:
   add the database to the config to keep its pages in the project.
 - A second page that wants an address another one already has. The database
   whose key sorts first alphabetically gets the file.

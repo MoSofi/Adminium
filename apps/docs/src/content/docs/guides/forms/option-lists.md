@@ -8,7 +8,7 @@ to a column and every form that shows it offers a menu; the server checks
 against the same list, so a value nobody can pick is also a value nobody can
 send.
 
-**Studio → Option lists.**
+**Admin → Option lists.**
 
 ## The three built in
 
@@ -43,7 +43,7 @@ apart.
 
 ## Attaching a list to a column
 
-**Studio → Schema → a column → Rules → Option list.** A rule that names a list
+**Admin → Schema → a column → Rules → Option list.** A rule that names a list
 is checked against the list that exists: naming one nothing defines is refused
 at the save, because a rule that quietly checks nothing is worse than no rule —
 the form would promise it.

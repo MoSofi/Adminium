@@ -14,7 +14,7 @@ When an app's own screens start payments (an order a customer pays for at checko
   checkout from an app's screens.
 - **A pause.** When cards are declined from ten different addresses within the hour, payments
   started from apps' screens pause for an hour. The apps then offer their other ways to pay, links
-  you send keep working, and the people who set up payments are told. **Resume** in Studio →
+  you send keep working, and the people who set up payments are told. **Resume** in Admin →
   Payments ends the pause sooner.
 
 Adminium keeps a scrambled form of the address, never the address itself, and forgets it after

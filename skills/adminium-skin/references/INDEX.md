@@ -11,9 +11,9 @@ file. Every file is 8 KB or less.
 |---|---|---|
 | `references/guides/shop-skins--overview.md` | A shop's own skin | 530 |
 | `references/guides/shop-skins--a-skin-is-data.md` | A skin is data | 1371 |
-| `references/guides/shop-skins--each-shop-its-own.md` | Each shop its own | 1050 |
-| `references/guides/shop-skins--what-adminium-checks-and-when.md` | What Adminium checks, and when | 2626 |
-| `references/guides/shop-skins--pages-in-the-shop.md` | Pages in the shop | 3037 |
+| `references/guides/shop-skins--each-shop-its-own.md` | Each shop its own | 1049 |
+| `references/guides/shop-skins--what-adminium-checks-and-when.md` | What Adminium checks, and when | 2625 |
+| `references/guides/shop-skins--pages-in-the-shop.md` | Pages in the shop | 3035 |
 | `references/guides/shop-skins--checking-a-skin-before-you-upload-it.md` | Checking a skin before you upload it | 507 |
 | `references/guides/shop-skins--for-an-app-the-kit-s-shared-parts.md` | For an app: the kit's shared parts | 1857 |
 | `references/guides/shop-skins--for-an-app-the-kit-s-shared-parts--the-owner-s-theme.md` | For an app: the kit's shared parts — The owner's theme | 1929 |
@@ -48,35 +48,35 @@ file. Every file is 8 KB or less.
 
 | File | What it covers | Bytes |
 |---|---|---|
-| `references/cli/overview.md` | CLI reference | 1706 |
+| `references/cli/overview.md` | CLI reference | 1696 |
 | `references/cli/global-options.md` | Global options | 271 |
 | `references/cli/environment.md` | Environment | 969 |
 | `references/cli/exit-codes.md` | Exit codes | 1102 |
-| `references/cli/project-files.md` | Project files | 1899 |
+| `references/cli/project-files.md` | Project files | 1898 |
 | `references/cli/new.md` | `new` | 3295 |
-| `references/cli/dev.md` | `dev` | 3010 |
+| `references/cli/dev.md` | `dev` | 3007 |
 | `references/cli/design.md` | `design` | 1569 |
 | `references/cli/app-approve-build.md` | `app approve-build` | 1277 |
 | `references/cli/owner.md` | `owner` | 645 |
-| `references/cli/pages.md` | `pages` | 663 |
+| `references/cli/pages.md` | `pages` | 662 |
 | `references/cli/install.md` | `install` | 1170 |
 | `references/cli/folder-facts.md` | `folder-facts` | 595 |
 | `references/cli/build.md` | `build` | 1221 |
 | `references/cli/check.md` | `check` | 1558 |
-| `references/cli/app.md` | `app` | 7528 |
-| `references/cli/skin.md` | `skin` | 5673 |
+| `references/cli/app.md` | `app` | 7526 |
+| `references/cli/skin.md` | `skin` | 5672 |
 | `references/cli/words.md` | `words` | 4114 |
 | `references/cli/template.md` | `template` | 3827 |
 | `references/cli/workspace.md` | `workspace` | 1844 |
 | `references/cli/pull.md` | `pull` | 1333 |
 | `references/cli/eject.md` | `eject` | 1119 |
 | `references/cli/try.md` | `try` | 1463 |
-| `references/cli/start.md` | `start` | 2869 |
+| `references/cli/start.md` | `start` | 2866 |
 | `references/cli/migrate.md` | `migrate` | 1052 |
 | `references/cli/introspect.md` | `introspect` | 1072 |
 | `references/cli/generate-prompt.md` | `generate-prompt` | 1432 |
 | `references/cli/apply-llm-response.md` | `apply-llm-response` | 1251 |
 | `references/cli/export-zip.md` | `export-zip` | 1077 |
-| `references/cli/import-zip.md` | `import-zip` | 3981 |
-| `references/cli/archive.md` | `archive` | 2229 |
+| `references/cli/import-zip.md` | `import-zip` | 3979 |
+| `references/cli/archive.md` | `archive` | 2228 |
 | `references/cli/check-source.md` | `check-source` | 1480 |

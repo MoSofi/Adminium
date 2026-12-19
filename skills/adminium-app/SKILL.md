@@ -89,14 +89,14 @@ before children. **run** adds it once; an install adds it only when asked.
 **run** installs the app from its folder and applies each saved file: tables and columns appear,
 pages change, nothing restarts. Read its output. `was not applied` means the app is as it was;
 fix the cause it names. Taking out a table or column that holds data never drops it: the question
-waits in Studio → Hosted apps, so tell the person. See
+waits in Admin → Hosted apps, so tell the person. See
 `references/projects/apps--run-it-from-the-folder.md`.
 
 **try** packs the app and installs it on a throwaway Adminium with an empty database, then probes
 each side and the public API. Every line must be `✓`; a `✗` carries the server's own words.
 
 **pack** writes `.adminium/packs/<key>-<version>.tgz` and its fingerprint, to install on another
-Adminium: Studio → Hosted apps → Install an app, upload the file, paste the `.integrity` file's
+Adminium: Admin → Hosted apps → Install an app, upload the file, paste the `.integrity` file's
 contents. Raise `version` in `app.json` before packing a change to an installed app.
 
 ## 7. Say what you built

@@ -46,7 +46,7 @@ dashboard; a question is asked as the general assistant, with the app named.
 
 A person whose roles are all [screens only](/guides/apps/roles-and-staff-access/#people-who-only-use-the-app)
 (a cashier) gets the button only when an administrator has given their role the
-assistant permission on **Studio → Roles**; no role has it by default, and an
+assistant permission on **Admin → Roles**; no role has it by default, and an
 app cannot give it to its own roles. Such a person can ask about their app's
 data and where things are done. The document pages of the dashboard (email
 templates, invoices, reports, rules) are not their screens, so the assistant
@@ -151,7 +151,7 @@ The assistant is gated by a system permission, seeded on a fresh install to
 **Super Admin** and **Admin** — not to Editor or Viewer. Opening it sends your
 documents, and (with the switch on) rows you can read, to a third-party model;
 withholding that from a role is a decision an operator has to be able to make.
-Grant or revoke it on **Studio → Roles**.
+Grant or revoke it on **Admin → Roles**.
 
 Saving is a **second** permission — the same one the page's own Save button
 needs, which on a stock install only Super Admin holds. So a role that can
@@ -187,7 +187,7 @@ enrichment paths, where BYO **is** a first-class option.
 |---|---|---|
 | *No AI provider is configured yet.* | Nobody has set one up on this instance. | An administrator configures one in **Settings → AI**. |
 | *Outbound network features are off on this instance.* | This install is air-gapped, or outbound calls are switched off. | A change to the instance's configuration — the assistant needs to reach a provider. |
-| *You do not have permission to use …* | Your role does not hold the assistant permission. | Whoever manages roles grants it on **Studio → Roles**. |
+| *You do not have permission to use …* | Your role does not hold the assistant permission. | Whoever manages roles grants it on **Admin → Roles**. |
 
 ## Naming it
 

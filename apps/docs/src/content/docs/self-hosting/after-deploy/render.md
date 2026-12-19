@@ -45,7 +45,7 @@ The disk is only readable with `ADMINIUM_SECRET`.
 ## Email
 
 The Blueprint uses a paid instance, where outbound SMTP is open: set your
-provider in **Studio → Settings → Email** with port 465 or 587. (Render's free
+provider in **Admin → Settings → Email** with port 465 or 587. (Render's free
 instances block those ports, but they also cannot have a disk, so Adminium does
 not run on them.)
 
@@ -56,7 +56,7 @@ not run on them.)
    the bare domain, an ALIAS/ANAME record to it, or an A record to
    `216.24.57.1`, and remove any AAAA records.
 3. Render issues the certificate itself.
-4. In **Studio → Settings → Email**, change **Address in email links** to
+4. In **Admin → Settings → Email**, change **Address in email links** to
    `https://` and your domain. It still holds the `onrender.com` address you
    first signed in on.
 
@@ -71,7 +71,7 @@ example `ADMINIUM_AI_ANTHROPIC_API_KEY` with
 Your tables live in **adminium-postgres**. It accepts connections only from inside
 Render (`ipAllowList: []`); to reach it from a desktop tool, allow your own
 address in the database's inbound IP rules. To use a database you already have instead,
-add it in Studio.
+add it in Admin.
 
 ## Costs
 

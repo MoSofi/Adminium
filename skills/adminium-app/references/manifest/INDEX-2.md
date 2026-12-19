@@ -5,7 +5,7 @@
 | File | What it covers | Bytes |
 |---|---|---|
 | `references/manifest/texts--texttemplates.md` | Texts — textTemplates | 2108 |
-| `references/manifest/texts--text-kinds-in-the-outbox.md` | Texts — Text kinds in the outbox | 3006 |
+| `references/manifest/texts--text-kinds-in-the-outbox.md` | Texts — Text kinds in the outbox | 3005 |
 | `references/manifest/texts--textreplies.md` | Texts — textReplies | 819 |
 | `references/manifest/texts--conversations-for-an-app-s-roles.md` | Texts — Conversations for an app's roles | 1101 |
 | `references/manifest/people.md` | People | 979 |
@@ -14,7 +14,7 @@
 | `references/manifest/staff-accounts.md` | Staff accounts | 5204 |
 | `references/manifest/what-an-app-keeps-and-for-how-long.md` | What an app keeps, and for how long | 3149 |
 | `references/manifest/a-row-issued-when-another-moves.md` | A row issued when another moves | 3862 |
-| `references/manifest/legal-texts.md` | Legal texts | 7718 |
+| `references/manifest/legal-texts.md` | Legal texts | 7712 |
 | `references/manifest/shipping.md` | Shipping | 5707 |
 | `references/manifest/public-access.md` | Public access | 2048 |
 | `references/manifest/public-access-2.md` | Public access (part 2) | 7355 |
@@ -28,11 +28,11 @@
 | `references/manifest/public-access--a-create-with-its-child-rows.md` | Public access — A create with its child rows | 5159 |
 | `references/manifest/public-access--dry-runs-price-checks-and-retries.md` | Public access — Dry runs, price checks and retries | 1764 |
 | `references/manifest/public-access--a-person-found-by-address.md` | Public access — A person found by address | 2502 |
-| `references/manifest/public-access--a-consent-tick.md` | Public access — A consent tick | 5236 |
+| `references/manifest/public-access--a-consent-tick.md` | Public access — A consent tick | 5235 |
 | `references/manifest/public-access--a-box-for-texts.md` | Public access — A box for texts | 4158 |
 | `references/manifest/public-access--a-row-s-own-link.md` | Public access — A row's own link | 3677 |
 | `references/manifest/public-access--delete-my-details.md` | Public access — Delete my details | 1801 |
-| `references/manifest/public-access--download-my-data.md` | Public access — Download my data | 905 |
+| `references/manifest/public-access--download-my-data.md` | Public access — Download my data | 904 |
 | `references/manifest/public-access--the-enrol-door.md` | Public access — The enrol door | 4292 |
 | `references/manifest/public-access--reads-for-a-signed-in-guest.md` | Public access — Reads for a signed-in guest | 556 |
 | `references/manifest/public-access--withheld-columns.md` | Public access — Withheld columns | 2088 |
@@ -42,7 +42,7 @@
 | `references/manifest/public-access--guests-uploads.md` | Public access — Guests' uploads | 4599 |
 | `references/manifest/public-access--an-add-on-s-rows-read-through-a-person-s-own-row.md` | Public access — An add-on's rows, read through a person's own row | 2528 |
 | `references/manifest/public-access--assets.md` | Public access — Assets | 1606 |
-| `references/manifest/public-access--media.md` | Public access — Media | 2354 |
+| `references/manifest/public-access--media.md` | Public access — Media | 2353 |
 | `references/manifest/public-access--availability.md` | Public access — Availability | 1991 |
 | `references/manifest/public-access--limits-on-a-stranger-s-create.md` | Public access — Limits on a stranger's create | 4808 |
 | `references/manifest/public-access--publickeys.md` | Public access — publicKeys | 3463 |

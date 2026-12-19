@@ -2,7 +2,7 @@
 
 # A package's words: Words changed on a server
 
-People who run a server can change a package's words there, in Studio › Translations (see
+People who run a server can change a package's words there, in Admin › Translations (see
 [Translations on your server](https://docs.adminium.dev/guides/translations/)). Each place reads the changes by itself:
 the dashboard lays them over an add-on's page words and its labels; an app's screens ask for them with
 `translations(part, tag)` (see [Building a side](https://docs.adminium.dev/guides/apps/building-a-side/#words-people-changed)); and a

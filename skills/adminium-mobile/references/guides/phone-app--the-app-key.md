@@ -11,7 +11,7 @@ key of its own kind beside its customer key, an **app key** (`adm_app_…`):
   It is never a server key. Two things a page can do it cannot: a sign-in **link** (it opens in a
   web page) is refused for it, and it is not handed to a page that asks for the app's settings.
 - It is made when the app is installed or applied, and only when the app grants public access. An
-  update that adds a phone side asks for it like any new access. Revoke it in Studio → API keys
+  update that adds a phone side asks for it like any new access. Revoke it in Admin → API keys
   and no update makes it again. It is a second key: revoking the website's key does not revoke it.
 - Switching the app's customer side off stops the phone app too.
 
@@ -25,7 +25,7 @@ phone app you build for a store reads them from three values at build time:
 | Value | What |
 |---|---|
 | `EXPO_PUBLIC_ADMINIUM_URL` | The address of the Adminium the app is installed on, as a phone reaches it |
-| `EXPO_PUBLIC_ADMINIUM_KEY` | The app key: Studio → API keys → the app's "phone app" key → reveal |
+| `EXPO_PUBLIC_ADMINIUM_KEY` | The app key: Admin → API keys → the app's "phone app" key → reveal |
 | `EXPO_PUBLIC_ADMINIUM_TABLES` | Optional. A JSON object, short table name → public name, when the app's tables are not named `<key>_<table>` |
 
 That server needs the public API on (`ADMINIUM_PUBLIC_API_ORIGINS`, for example `self`) and an

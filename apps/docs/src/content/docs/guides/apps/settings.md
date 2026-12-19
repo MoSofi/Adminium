@@ -3,7 +3,7 @@ title: An app's settings page
 description: Switch an installed app's staff and customer screens on or off, choose where its staff screens live, give it addresses and extra instances, and disable, update or uninstall it.
 ---
 
-Every installed app has a page of its own. Open **Studio → Hosted apps** and click the app's name
+Every installed app has a page of its own. Open **Admin → Hosted apps** and click the app's name
 under **Installed apps**. It needs the **Install and manage apps and add-ons** permission; without
 it the page is not offered at all.
 
@@ -46,7 +46,7 @@ With the staff side on, **Where it lives** chooses between:
   bar, and each screen is a row in the app's section of the sidebar.
 
 The app chooses one when it is installed. **Placement** on the **Surfaces** card of
-**Studio → Hosted apps** is the same setting.
+**Admin → Hosted apps** is the same setting.
 
 ## Addresses and domains
 
@@ -56,9 +56,9 @@ Each side shows its address, with **Copy**: its domain when one is attached, oth
 staff screens. The customer side has **Preview**, which opens the
 customer screens in a new tab.
 
-To give the customer side a domain, use the **Domains** card on **Studio → Hosted apps**: enter
+To give the customer side a domain, use the **Domains** card on **Admin → Hosted apps**: enter
 the host, pick the surface, and **Save domains**. A host already mapped to another app is refused,
-and so is the host you are using to reach Studio. DNS, the reverse proxy and certificates are set
+and so is the host you are using to reach Admin. DNS, the reverse proxy and certificates are set
 up as in [An app surface on its own domain](/self-hosting/app-domains/).
 
 ### What a customer domain serves
@@ -84,7 +84,7 @@ install the app again on that database: see [An app on several databases](/self-
 An instance is the older, lighter way: the same copy's screens again, reading another database.
 
 One installed app can serve more than one database, for example two branches with a database each.
-On **Studio → Hosted apps**, the **Instances** card adds one: pick the **App**, type a **URL
+On **Admin → Hosted apps**, the **Instances** card adds one: pick the **App**, type a **URL
 segment**, choose the connection it **Reads**, and **Save instances**.
 
 An instance answers at `/apps/<key>/<segment>/staff/` and `/apps/<key>/<segment>/customer/`, and
@@ -103,7 +103,7 @@ An app can declare settings of its own, such as a business type. Each one is a c
 with the app's label, its choices and a line of help. A change saves at once, and the app's screens
 read it the next time they load.
 
-**App names** on **Studio → Hosted apps** renames the app: in its own screens and in the sidebar.
+**App names** on **Admin → Hosted apps** renames the app: in its own screens and in the sidebar.
 Leave it empty to use the name the app was built with.
 
 ## Data, sample data and activity

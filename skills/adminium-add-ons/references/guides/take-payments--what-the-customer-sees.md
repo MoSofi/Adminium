@@ -40,7 +40,7 @@ Switching an app on or off changes more than its screens, when the app says so i
 
 ### Try an app as a customer
 
-Before you go live, walk an app's own checkout yourself. In **Studio → Payments → Apps that can take
+Before you go live, walk an app's own checkout yourself. In **Admin → Payments → Apps that can take
 payments**, **Try {app} as a customer** switches rehearsal on for you and opens the app's customer
 screens on this server's address. You need the right to set up payments. Rehearsal works whether
 or not the app is switched on, and ends by itself after four hours, or when you click **Stop

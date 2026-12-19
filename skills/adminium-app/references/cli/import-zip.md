@@ -27,12 +27,12 @@ transaction: a bundle that fails halfway leaves no half-restored instance behind
 | `--local-owner` | off | Export file: `--owner` is also this computer's owner, whom the desktop app signs in without a password |
 | `--json` | off | Export file: say the outcome, or the refusal, as one line of JSON |
 
-`import-zip` also reads the **Export everything** file (from Studio, or
+`import-zip` also reads the **Export everything** file (from Admin, or
 `adminium archive create --export`) into a fresh instance. The file carries no
 passwords, so the import gives one Super Admin a new one: asked twice in a
 terminal, or read with `--password-stdin`. Everyone else signs in through a
 password reset; connection strings, mail and AI keys are entered again. See
-[Export everything from Studio](https://docs.adminium.dev/self-hosting/export-everything/).
+[Export everything from Admin](https://docs.adminium.dev/self-hosting/export-everything/).
 
 With `--json` an export file's import prints one line of JSON instead of
 sentences: with `--dry-run`, what the file holds and its Super Admins (so an app

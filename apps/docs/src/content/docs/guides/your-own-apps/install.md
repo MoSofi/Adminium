@@ -4,7 +4,7 @@ description: Install an app file someone saved with Save as app. The review (whe
 ---
 
 An app file made with [Save as app](/guides/your-own-apps/save-as-app/) installs the way any app
-file does: **Studio → Hosted apps → Install an app**, then upload the `.tgz`. The steps are the
+file does: **Admin → Hosted apps → Install an app**, then upload the `.tgz`. The steps are the
 usual four, **Bundle**, **Database**, **Schema plan** and **Done**, described in
 [Installing apps](/self-hosting/installing-apps/#installing-an-app). This page covers what is
 different for a file of your own.

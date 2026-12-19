@@ -20,7 +20,7 @@ again. The invoice's email and its reminders carry `{{pay_url}}`, and the printe
 its pay link and a code to scan while something is owed.
 
 Spell out the `@2` parts from the add-on's manifest exactly as for `@1`. A table on `@2` is payable
-as soon as the shop has set up payments: it needs no mapping in **Studio → Payments**.
+as soon as the shop has set up payments: it needs no mapping in **Admin → Payments**.
 
 An app already on `@1` moves to `@2` in an update of its own: the update adds the new columns, and
 rows already there keep their payments. `@1` itself does not change.

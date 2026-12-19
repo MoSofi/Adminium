@@ -7,7 +7,7 @@ and the booking page, as the app names them. Adminium builds them from:
 
 1. the domain attached to the app's customer side, when there is one
    (see [Addresses and domains](https://docs.adminium.dev/guides/apps/settings/#addresses-and-domains));
-2. else **Address in email links** under **Studio → Settings → Email**, followed by
+2. else **Address in email links** under **Admin → Settings → Email**, followed by
    `/apps/<key>/customer` (see [Links in emails](https://docs.adminium.dev/guides/email/#links-in-emails));
 3. else nothing. The link is left empty rather than guessed, because a send has no request to
    take an address from.

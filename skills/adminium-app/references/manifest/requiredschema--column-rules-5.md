@@ -34,7 +34,7 @@ table it points at that is not a `secret`.
   moment as a quote names it may still be named, as if the quote had come first.
 - **A rule that can no longer be read.** When the link's relation is gone, or a column a condition
   reads is no longer on the table, no row can be shown to meet the rule: every new link is refused,
-  and rows that already hold one keep it. Put the column back, or change the rule in Studio.
+  and rows that already hold one keep it. Put the column back, or change the rule in Admin.
 
 ##### A row that must match the row written
 
@@ -64,10 +64,10 @@ so a deal with no company yet matches no contact; an empty link is still taken. 
   the visit names.
 - The validator refuses a column the linked table does not have, a secret on either side, a hop
   through a column that is not a foreign key, the link compared with itself, and two columns that
-  can never hold one value (a number and a text). Studio checks that each column and link is
+  can never hold one value (a number and a text). Admin checks that each column and link is
   there.
 
-An operator may set the same rule on a column in Studio; Studio refuses one whose column is not a
+An operator may set the same rule on a column in Admin; Admin refuses one whose column is not a
 foreign key, or whose conditions name a column the linked table does not have. The screens are
 still the app's to filter: a picker that offers only active lines is kinder than a refusal.
 

@@ -28,7 +28,7 @@
 | `references/guides/working-days--how-the-count-goes.md` | How the count goes | 1106 |
 | `references/guides/working-days--when-it-is-counted-again.md` | When it is counted again | 2315 |
 | `references/guides/working-days--showing-the-customer.md` | Showing the customer | 400 |
-| `references/guides/working-days--limits.md` | Limits | 456 |
+| `references/guides/working-days--limits.md` | Limits | 451 |
 | `references/guides/course-gates--overview.md` | Courses held by enrolments, credits and classes | 782 |
 | `references/guides/course-gates--a-gate-held-by-rows.md` | A gate held by rows | 5502 |
 | `references/guides/course-gates--rows-held-through-another-via.md` | Rows held through another: `via` | 3422 |
@@ -53,7 +53,7 @@
 | `references/guides/quantity-prices--sheets-boxes-and-rolls-rounding-up.md` | Sheets, boxes and rolls: rounding up | 795 |
 | `references/guides/quantity-prices--delivery-by-weight.md` | Delivery by weight | 1232 |
 | `references/guides/quantity-prices--what-the-customer-sees.md` | What the customer sees | 637 |
-| `references/guides/quantity-prices--limits.md` | Limits | 504 |
+| `references/guides/quantity-prices--limits.md` | Limits | 499 |
 | `references/guides/public-assets--overview.md` | Models, fonts and SVG pieces on public pages | 797 |
 | `references/guides/public-assets--the-kinds.md` | The kinds | 2312 |
 | `references/guides/public-assets--declaring-them.md` | Declaring them | 2058 |
@@ -74,7 +74,7 @@
 | `references/guides/package-words--the-parts.md` | The parts | 1545 |
 | `references/guides/package-words--plural-forms.md` | Plural forms | 810 |
 | `references/guides/package-words--check-it.md` | Check it | 440 |
-| `references/guides/package-words--words-changed-on-a-server.md` | Words changed on a server | 1572 |
+| `references/guides/package-words--words-changed-on-a-server.md` | Words changed on a server | 1571 |
 | `references/guides/package-words--locked-words.md` | Locked words | 642 |
 | `references/guides/package-words--pull-the-words-people-changed.md` | Pull the words people changed | 636 |
-| `references/guides/package-words--accept-a-file-sent-back.md` | Accept a file sent back | 1204 |
+| `references/guides/package-words--accept-a-file-sent-back.md` | Accept a file sent back | 1203 |

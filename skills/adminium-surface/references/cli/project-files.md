@@ -22,7 +22,7 @@ installed package, so an editor can complete it. Pages that installed add-ons
 and apps bring are not written to files.
 
 In [`dev`](https://docs.adminium.dev/reference/cli/#dev) the files are the master copy. On a server they change only
-with a deploy: [`start`](https://docs.adminium.dev/reference/cli/#start) applies them, and pages edited in Studio there
+with a deploy: [`start`](https://docs.adminium.dev/reference/cli/#start) applies them, and pages edited in Admin there
 are kept until you [`pull`](https://docs.adminium.dev/reference/cli/#pull) them.
 
 ---

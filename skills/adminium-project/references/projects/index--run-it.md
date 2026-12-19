@@ -21,7 +21,7 @@ Wrote pages/orders.json.
 ```
 
 From here the folder and the running admin stay in step in both directions: edit
-`pages/orders.json` and the open page changes; rename a column in Studio and the
+`pages/orders.json` and the open page changes; rename a column in Admin and the
 file changes. That is [page files](https://docs.adminium.dev/projects/page-files/).
 
 `npm run dev` restarts when `adminium.config.ts` or `.env` changes, and reloads

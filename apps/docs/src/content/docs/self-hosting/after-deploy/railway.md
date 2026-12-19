@@ -53,7 +53,7 @@ A backup of the Adminium volume is only readable with `ADMINIUM_SECRET`.
 Railway blocks outbound SMTP on the Trial, Free and Hobby plans; it is allowed
 on **Pro**. Adminium sends email only over SMTP, so below Pro it sends none:
 password resets and invitations do not arrive, and you hand out sign-in
-details yourself. On Pro, set your provider in **Studio → Settings → Email**
+details yourself. On Pro, set your provider in **Admin → Settings → Email**
 with port 465 or 587.
 
 ## A domain of your own
@@ -62,7 +62,7 @@ with port 465 or 587.
 2. Add **both** DNS records Railway shows: the CNAME and the TXT record. The
    domain answers 404 until both are there.
 3. Railway issues the certificate itself, within about an hour.
-4. In **Studio → Settings → Email**, change **Address in email links** to
+4. In **Admin → Settings → Email**, change **Address in email links** to
    `https://` and your domain. It still holds the Railway address you first
    signed in on, and password-reset links use it.
 
@@ -76,7 +76,7 @@ Saving variables redeploys the service.
 
 Your tables live in the **Postgres** service. Connect other tools to it with
 its public URL (**Postgres → Variables → `DATABASE_PUBLIC_URL`**, billed as
-egress). To use a database you already have instead, add it in Studio; you can
+egress). To use a database you already have instead, add it in Admin; you can
 then delete the Postgres service, after moving anything you keep.
 
 ## Costs

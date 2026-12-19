@@ -64,7 +64,7 @@ The allowed import graph is enforced by `.dependency-cruiser.cjs`, where each bo
 | `packages/public-client` | The browser client for the scoped public API, published for other repos to install |
 | `packages/config` | Shared tsconfig / ESLint / Prettier / Vitest policy (dev-only) |
 | `apps/server` | Fastify API + boot sequence, serves the dashboard |
-| `apps/dashboard` | React SPA (Studio + Generated App) |
+| `apps/dashboard` | React SPA (Admin + Generated App) |
 | `apps/desktop` | Electron shell |
 | `apps/docs` | Astro Starlight docs site |
 | `apps/e2e` | Playwright end-to-end suites (web + desktop) |

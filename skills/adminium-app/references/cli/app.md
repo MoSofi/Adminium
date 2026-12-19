@@ -80,7 +80,7 @@ adminium app try [key] [--add-ons <dir>] [--keep] [--json]
 
 Packs the app, then proves the package installs and is served. It starts a
 fresh Adminium in a temp folder, with an empty SQLite database and nothing
-listening on a port, and does what a person does in Studio through the same
+listening on a port, and does what a person does in Admin through the same
 routes: uploads the package with its fingerprint, checks the tables, installs,
 and adds the sample data. It then:
 
@@ -123,7 +123,7 @@ bytes. A link or a hidden file in `seeds/` is refused, and so is a package
 larger than an upload takes (32 MB). The project's hooks and actions are not
 part of an app package.
 
-Install the file from **Studio → Hosted apps → Install an app**: upload it and
+Install the file from **Admin → Hosted apps → Install an app**: upload it and
 check it against the fingerprint on the review. See [Installing apps](https://docs.adminium.dev/self-hosting/installing-apps/).
 The package also carries the app's source, stripped of anything that runs when it is built.
 

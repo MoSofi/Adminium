@@ -28,7 +28,7 @@ second run is safe.
 
 The consequences run deep:
 
-- **Editing is a write, not a patch.** Studio's page builder produces the same
+- **Editing is a write, not a patch.** Admin's page builder produces the same
   JSON the engine produces.
 - **A project folder can hold the same settings as files.**
   [Page files](/projects/page-files/) are that JSON on disk, checked against a

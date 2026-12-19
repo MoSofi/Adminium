@@ -1,10 +1,10 @@
-<!-- produced from apps/docs/src/content/docs/reference/errors.md § Codes met outside a request — Saving an endpoint in Studio; do not edit -->
+<!-- produced from apps/docs/src/content/docs/reference/errors.md § Codes met outside a request — Saving an endpoint in Admin; do not edit -->
 
-# Error codes: Codes met outside a request — Saving an endpoint in Studio
+# Error codes: Codes met outside a request — Saving an endpoint in Admin
 
-### Saving an endpoint in Studio
+### Saving an endpoint in Admin
 
-An endpoint Studio cannot compile is refused `422` `VALIDATION_FAILED`, with
+An endpoint Admin cannot compile is refused `422` `VALIDATION_FAILED`, with
 `details.issues` listing each problem's `code`, `message` and, where there is one, `column`. The
 codes the endpoint features for app pages raise (child rows, quotes, retries, windows, codes):
 

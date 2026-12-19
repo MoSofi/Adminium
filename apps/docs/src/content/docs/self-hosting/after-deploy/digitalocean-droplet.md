@@ -44,7 +44,7 @@ On the IP, Adminium is served over plain HTTP. For HTTPS:
 2. When it resolves, run `adminium-droplet domain admin.example.com`. It
    refuses while the name points elsewhere, because Caddy could not get a
    certificate for it.
-3. Open `https://admin.example.com`, and in **Studio → Settings → Email**
+3. Open `https://admin.example.com`, and in **Admin → Settings → Email**
    change **Address in email links** to it. It still holds the IP address you
    first signed in on.
 
@@ -105,7 +105,7 @@ If the version changed since that backup, first set `ADMINIUM_VERSION` in
 
 DigitalOcean blocks outbound SMTP on ports 25, 465 and 587 on every Droplet.
 Use a provider that also listens on **2525** (Postmark, Brevo, Mailgun and
-SendGrid do) and set it in **Studio → Settings → Email**. DigitalOcean support
+SendGrid do) and set it in **Admin → Settings → Email**. DigitalOcean support
 can open a port on request; their docs promise nothing.
 
 ## AI keys

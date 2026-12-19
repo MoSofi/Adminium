@@ -35,14 +35,14 @@ again when the line is written, holding the entry: an entry changed in between r
 A listed column Adminium works out (a formula) is kept too: a change to what it is worked out from
 is refused naming it. A total over the entry's own child rows (a rollup) is Adminium's, and moves.
 
-A `lockLinked` link is followed through its foreign key. Studio refuses to save states whose link
+A `lockLinked` link is followed through its foreign key. Admin refuses to save states whose link
 has none, or names a column the linked table does not have. If the link later stops leading
-anywhere Adminium can read (its relation removed in Studio, its foreign key or a kept column
+anywhere Adminium can read (its relation removed in Admin, its foreign key or a kept column
 dropped), the rule fails closed: a line may no longer be linked through it, and creating one or
 changing its link is refused `409` `RECORD_LOCKED` with `details.unresolved: true` and the link as
 `details.column`. Emptying the link, and every other change to the line, still goes through, and
 the columns that can still be followed stay kept. Put the relation back, or change the states in
-Studio, to bill through it again. A refusal names tables by their own names (`linkedFrom`,
+Admin, to bill through it again. A refusal names tables by their own names (`linkedFrom`,
 `parent`), never with a schema in front.
 
 A move that is not listed is not one the row may make. Columns Adminium keeps (totals, balances,

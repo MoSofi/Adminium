@@ -52,7 +52,7 @@ refuses a file that carries one.
 
 `generated.hash` is how Adminium knows whether it may regenerate a page. An
 untouched generated page carries the hash of its own settings; once you or
-Studio change the page, the hash no longer matches, and regenerating the
+Admin change the page, the hash no longer matches, and regenerating the
 database leaves that page alone. Do not edit the hash: delete the file if you
 want the page generated again from scratch.
 

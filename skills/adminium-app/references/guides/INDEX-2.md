@@ -44,7 +44,7 @@
 | `references/guides/undo-a-status-move--naming-the-state-it-saw.md` | Naming the state it saw | 1543 |
 | `references/guides/undo-a-status-move--only-shortly-after.md` | Only shortly after | 803 |
 | `references/guides/undo-a-status-move--stamps.md` | Stamps | 1494 |
-| `references/guides/undo-a-status-move--columns-the-move-back-empties.md` | Columns the move back empties | 1875 |
+| `references/guides/undo-a-status-move--columns-the-move-back-empties.md` | Columns the move back empties | 1874 |
 | `references/guides/undo-a-status-move--an-email-that-waits.md` | An email that waits | 1627 |
 | `references/guides/undo-a-status-move--the-undo-button.md` | The Undo button | 1926 |
 | `references/guides/undo-a-status-move--doors-that-never-make-an-undo.md` | Doors that never make an undo | 1099 |
@@ -58,7 +58,7 @@
 | `references/guides/shared-menu--when-one-app-leaves.md` | When one app leaves | 1312 |
 | `references/guides/shared-menu--sample-data-on-a-shared-menu.md` | Sample data on a shared menu | 1978 |
 | `references/guides/shared-menu--upgrading.md` | Upgrading | 366 |
-| `references/guides/emails--overview.md` | An app's emails | 915 |
+| `references/guides/emails--overview.md` | An app's emails | 914 |
 | `references/guides/emails--the-outbox-table.md` | The outbox table | 1443 |
 | `references/guides/emails--what-queues-a-row.md` | What queues a row | 6742 |
 | `references/guides/emails--messages-about-changes.md` | Messages about changes | 4152 |
@@ -70,7 +70,7 @@
 | `references/guides/emails--variables.md` | Variables | 7781 |
 | `references/guides/emails--variables--the-person-a-staff-column-names.md` | Variables — The person a staff column names | 1053 |
 | `references/guides/emails--emails-that-list-rows.md` | Emails that list rows | 7245 |
-| `references/guides/emails--links.md` | Links | 850 |
+| `references/guides/emails--links.md` | Links | 849 |
 | `references/guides/emails--upgrading.md` | Upgrading | 1762 |
 | `references/guides/public-access--overview.md` | An app's public access | 539 |
 | `references/guides/public-access--what-the-install-shows-first.md` | What the install shows first | 1590 |
@@ -86,8 +86,8 @@
 | `references/guides/public-access--the-human-check.md` | The human check | 1611 |
 | `references/guides/public-access--limits-on-a-stranger-s-create.md` | Limits on a stranger's create | 2319 |
 | `references/guides/public-access--a-kiosk.md` | A kiosk | 2376 |
-| `references/guides/public-access--switches-in-the-settings-row.md` | Switches in the settings row | 915 |
-| `references/guides/public-access--what-an-add-on-adds.md` | What an add-on adds | 2366 |
+| `references/guides/public-access--switches-in-the-settings-row.md` | Switches in the settings row | 914 |
+| `references/guides/public-access--what-an-add-on-adds.md` | What an add-on adds | 2365 |
 | `references/guides/public-access--what-the-app-s-keys-can-never-do.md` | What the app's keys can never do | 1221 |
 
 More: `references/guides/INDEX-3.md`

@@ -21,5 +21,5 @@ has one install per database, and each can wear its own skin package, under its 
 ```
 
 An add-on you upload carries the publisher `local` and a key that starts `local-`. One version of a key runs
-on a server, so each partner's skin has a key of its own. Upload it in **Studio → Add-ons**, install it on the
+on a server, so each partner's skin has a key of its own. Upload it in **Admin → Add-ons**, install it on the
 shop's database and attach it to the app there. One skin package per shop: detach the old one first.

@@ -24,7 +24,7 @@
   column (`rules.staff`) of the row or of the table a foreign key of it names, a person named
   twice or both `by` and `notBy`, and a guard on a column Adminium decides (`copy`, `sequence`,
   `code`, `rollup`, `stamp`, `formula`, `format`, `lookup`, `perNight`), which no writer changes.
-  Studio checks that each column and link is there. An app may add it to a column of a part of an
+  Admin checks that each column and link is there. An app may add it to a column of a part of an
   add-on's [shape](https://docs.adminium.dev/reference/manifest/#tables-built-on-an-add-ons-shape).
 
 #### Files in a column

@@ -4,7 +4,7 @@
 
 An app made in [a project of your own](https://docs.adminium.dev/projects/apps/) runs from the project's folder under
 `adminium dev` and `adminium start`, with nothing to upload: the installed list marks it **From this
-project's folder**, and the folder, not Studio, installs, changes and removes it
+project's folder**, and the folder, not Admin, installs, changes and removes it
 ([Run it from the folder](https://docs.adminium.dev/projects/apps/#run-it-from-the-folder)).
 
 To install it on another Adminium, it installs the same way as a sideloaded one.

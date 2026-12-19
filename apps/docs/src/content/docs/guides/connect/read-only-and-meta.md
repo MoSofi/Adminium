@@ -26,7 +26,7 @@ when you ask them to:
 
 - **Editing records** needs write access on the data connection.
 - **Editing your schema** — creating, altering and dropping tables from
-  Studio → Schema → Design — needs DDL privileges on it. A read-only connection
+  Admin → Schema → Design — needs DDL privileges on it. A read-only connection
   simply does not offer that surface, and the API refuses it with
   `403 READ_ONLY_MODE` rather than failing halfway.
 - **Importing a CSV** inserts or upserts rows, so it is refused on a read-only
@@ -129,7 +129,7 @@ Everything backed by the **meta** store still works, because that connection is
 still read-write. That is the whole reason the two are separate.
 
 **A record's files are on the meta side, so they still work.** Turn on
-**Files on each record** for a page in Studio and its record pages accept
+**Files on each record** for a page in Admin and its record pages accept
 uploads even on a read-only connection: the bytes go to Adminium's own storage, and the row tracking them —
 filename, size, checksum, and the connection, table and record it belongs to —
 lives in `adminium_files` in the meta store. No column is written and no write

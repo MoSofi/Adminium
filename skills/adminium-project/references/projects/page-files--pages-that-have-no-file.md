@@ -4,7 +4,7 @@
 
 - Pages that installed **apps and add-ons** bring, and Adminium's own system
   pages.
-- Pages of a database `adminium.config.ts` does not list. Studio says so:
+- Pages of a database `adminium.config.ts` does not list. Admin says so:
   add the database to the config to keep its pages in the project.
 - A second page that wants an address another one already has. The database
   whose key sorts first alphabetically gets the file.

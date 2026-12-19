@@ -31,7 +31,7 @@ is the way back. Adminium snapshots an embedded SQLite meta store to
 `/data/backups` before it migrates; the host's own backup covers the rest. More
 in [Upgrading](/self-hosting/upgrades/).
 
-**Email goes out over SMTP**, set in **Studio → Settings → Email**. Several
+**Email goes out over SMTP**, set in **Admin → Settings → Email**. Several
 hosts block the usual ports; each page says which ones work. Links in emails
 use **Address in email links** on the same page. Adminium fills it in from the
 first address an admin signs in on, which is usually the host's own address,

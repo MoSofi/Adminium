@@ -12,7 +12,7 @@ Adminium writes, so every message the desk makes would be refused, or stuck. Its
 `validation` of the address a person types is fine. Nor may another column's rule read one of them
 where the read could refuse Adminium's write: a note `requiredWhen` the status is `sent`, a `formula`
 worked out from `effectAt`, a `notBefore` bound on `sentAt`. The install names the column, and a
-Studio save refuses the same rules on an installed outbox's columns.
+Admin save refuses the same rules on an installed outbox's columns.
 
 Every name a rule uses is checked against the manifest: `copy.via` must be a foreign key of the
 table, `rollup.via` must point back at this table, and so on. `normalize` is for `text` columns

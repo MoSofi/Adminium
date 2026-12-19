@@ -49,10 +49,10 @@ For nginx, set `proxy_set_header Host $host;` — the pass-through is the whole 
    hosts. Append real origins beside it only for standalone pages deployed elsewhere.
    → [Environment variables](/self-hosting/env-vars/#adminium_public_api_origins)
 
-2. **Attach the domain in Studio.** The **Domains** card on *Studio → Hosted apps* maps any
+2. **Attach the domain in Admin.** The **Domains** card on *Admin → Hosted apps* maps any
    surface: enter the host, pick the surface, save. For staff screens there is a shortcut on the
    app's own page: **Add a domain** beside them. The mapping takes effect within a few
-   seconds. Adminium refuses the host you are using to reach Studio — mapping it would take the
+   seconds. Adminium refuses the host you are using to reach Admin — mapping it would take the
    dashboard away from you. It also never gives the host of this server's public address (the
    **Address in email links**) to an app's side or to the add-on pages: the links in its mail, the
    pay page and staff's own screens need the dashboard there.
@@ -87,7 +87,7 @@ when you leave **Allow this public access** ticked — see
 [An app's public access](/guides/apps/public-access/). If you unticked it, the surface has no key
 and its `surface-config.json` answers `404`; mint one on the API keys page and bind it to the app's
 customer surface. The surface fetches its key from the server at load time, so rotating it later is
-Studio + reload — no rebuild.
+Admin + reload — no rebuild.
 
 ## What a mapped staff domain does about sign-in
 
@@ -109,7 +109,7 @@ mapping is always recoverable from the host you did not map.
 One install of a shop can answer as several shops: the open shop on `shop.example.com`, a trade
 shop on `trade.example.com` for invited buyers, a members' shop for signed-in customers. They
 share the app, its data and its one key; each has its own domains, its own audience and its own
-skin. Set them up on the app's page in Studio, on the **Customer surfaces** card:
+skin. Set them up on the app's page in Admin, on the **Customer surfaces** card:
 
 1. **Add a surface** and name it. Surface one (the shop as it always was) is always there.
 2. Attach its domain here on **Hosted apps** as usual, then move it to the surface with the
@@ -138,7 +138,7 @@ never another surface's shop. Removing a surface that still has a domain is refu
 ## Coming soon
 
 Set a surface's **State** to **Coming soon** before the shop opens. Every visitor of that address
-then gets a plain page drawn by Adminium, not the app: the business's name (from Studio ›
+then gets a plain page drawn by Adminium, not the app: the business's name (from Admin ›
 Legal texts, else the app's own settings) and the server's logo, your short message (up to 280
 characters), the opening day if you give one, and links to the legal notice and privacy texts
 you published for the install. The app's own pages are not loaded at all.
@@ -208,7 +208,7 @@ docker exec <adminium-container> node -e "require('http').get({host:'127.0.0.1',
 |---|---|
 | `302 /login?next=%2F` | The mapping works. A staff surface with no session redirects to its own login page. |
 | `401` | **Also the mapping working.** The gate only redirects for a browser navigation — a request carrying `sec-fetch-mode: navigate`, or an `Accept` holding `text/html`. Anything else gets the API envelope instead. Drop the `Accept` header above and you will see this. |
-| `200` | **This is the failure** for a staff domain. The host matched no mapping, so it fell through to the dashboard. Check the host spelling in Studio. |
+| `200` | **This is the failure** for a staff domain. The host matched no mapping, so it fell through to the dashboard. Check the host spelling in Admin. |
 | `503` | The host is mapped, but to an app that is switched off, uninstalled or missing. See [above](#when-the-app-is-switched-off-or-removed). |
 
 A **customer** domain answers `/` with its own page, `200`, so ask it for `/login` instead: a mapped

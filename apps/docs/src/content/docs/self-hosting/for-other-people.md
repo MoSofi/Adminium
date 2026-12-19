@@ -48,7 +48,7 @@ them.
   port (`localhost:5432`). Only that host and port pass.
 - **Lock the super admin's switch off** with `ADMINIUM_LOCAL_DATABASES=off`.
   Otherwise a super admin can turn on **Allow databases on this server** in
-  Studio, which lets their connections reach any port on your loopback. With
+  Admin, which lets their connections reach any port on your loopback. With
   `off` the switch shows disabled, marked *Set by the operator*, with your list.
 
 ```bash
@@ -144,7 +144,7 @@ downloaded again; call the operator endpoint's
 [`POST /api/v1/operator/reinstall`](/self-hosting/operator-endpoint/#post-apiv1operatorreinstall)
 once the restored instance is up, and it fetches them all without a person.
 
-Your client can download **Export everything** from Studio themselves. On a
+Your client can download **Export everything** from Admin themselves. On a
 server without a terminal, `adminium import-zip` needs `--owner <email>` when
 the file holds more than one super admin.
 
@@ -157,11 +157,11 @@ that are due wait in the copy's queue, so none runs on the copy and again on
 the original. Never leave it off on an instance people use.
 
 → [Back up and move an instance](/self-hosting/archive/) ·
-[Export everything from Studio](/self-hosting/export-everything/)
+[Export everything from Admin](/self-hosting/export-everything/)
 
 ## 7. The "Put this online" link
 
-Studio's user menu, its Export everything page and About carry **Put this
+Admin's user menu, its Export everything page and About carry **Put this
 online…**, a link to [adminium.dev/deploy](https://adminium.dev/deploy) with
 ways to host an installation. If you offer hosting yourself, or rebrand, hide
 it:
@@ -251,7 +251,7 @@ The [operator endpoint](/self-hosting/operator-endpoint/) is a second listener o
 your own network, behind a token only you hold: how much disk the instance uses,
 when its Super Admins last signed in and from where, what it serves to the
 public, and one call that hides every public page at once while you sort
-something out with its owner. Staff pages keep working, and Studio tells the
+something out with its owner. Staff pages keep working, and Admin tells the
 owner why. Another call downloads again the catalog apps and add-ons a restore
 left Missing.
 
@@ -274,7 +274,7 @@ all, and its config cannot set any trial or operator variable. What trial mode
 implies (`ADMINIUM_NETWORK_POLICY=strict`, `ADMINIUM_LOCAL_DATABASES=off`, no
 telemetry, no map or routing server) is enforced, not defaulted: left unset,
 those variables read as the profile says, and set to anything else, they stop
-the boot. Studio shows those settings read-only, marked **Set by the
+the boot. Admin shows those settings read-only, marked **Set by the
 operator**.
 
 ### The variables
@@ -451,7 +451,7 @@ ADMINIUM_SOURCE_URL=postgres://trial_7f3a9c:…@pg-trials:5432/trial_7f3a9c
 - **Small.** At most 3 source connections, pools of at most 3, and 10
   connection tests a minute for the whole installation.
 - **The meta store is yours.** Its address comes from your environment and
-  cannot be moved from Studio or the setup screens. At boot it must pass the
+  cannot be moved from Admin or the setup screens. At boot it must pass the
   check a typed connection does (only the query parameters a source may carry,
   a name that resolves, never a cloud metadata address).
 
@@ -692,7 +692,7 @@ each one before anybody else is served it. Set
 be told at once, the [instance events](/self-hosting/operator-endpoint/#signed-instance-events):
 
 1. **The upload.** A package with a part that would run on the server is refused
-   (`SERVER_CODE_NOT_ALLOWED`). Any other is kept and held: Studio says it is being checked, and
+   (`SERVER_CODE_NOT_ALLOWED`). Any other is kept and held: Admin says it is being checked, and
    it cannot be installed or updated to yet, so what the shop shows now stays. Uploads are capped
    at `ADMINIUM_PACKAGE_UPLOADS_PER_DAY` (10) a day.
 2. **You are told.** A `package.uploaded` event carries the package's key, version, `sha512` and
@@ -701,7 +701,7 @@ be told at once, the [instance events](/self-hosting/operator-endpoint/#signed-i
    [preview ticket](/self-hosting/operator-endpoint/#post-apiv1operatorpackagesidpreview) and open
    the shop with it on `ADMINIUM_PREVIEW_ORIGIN`, as a visitor with no account.
 4. **Your verdict** names the `sha512` you read: `pass`, and the admin can install it; `refuse`
-   with a reason, and it is removed and Studio says why.
+   with a reason, and it is removed and Admin says why.
 
 A package installed before you switched this on, put back after a redeploy, or restored from an
 archive has no verdict here (an archive never carries one): it is held, its skin is not drawn for

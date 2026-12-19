@@ -81,12 +81,12 @@ filters and inline edit, detail pages that follow your foreign keys, dashboards,
 roles and an audit log — and a folder that describes all of it.
 
 `npm run dev` watches the folder: a page file you save is applied at once, a
-change made in Studio is written back to its file, and your own code is rebuilt
+change made in Admin is written back to its file, and your own code is rebuilt
 and reloaded without a restart. Ctrl-C stops it.
 
 ## 3. Change something
 
-Rename a column in Studio, then look at `git diff`: the page's file changed, and
+Rename a column in Admin, then look at `git diff`: the page's file changed, and
 only the lines you touched. Or edit the file yourself —
 
 ```json title="pages/contacts.json"
@@ -170,7 +170,7 @@ adminium start
 
 It prints a one-time [setup token](/self-hosting/security/#the-setup-token)
 under its URL; the first-run wizard asks for it before it creates the first
-account. Connections are then added through Studio or the REST API. Every
+account. Connections are then added through Admin or the REST API. Every
 variable: [Environment variables](/self-hosting/env-vars/).
 
 **On a server, pin the version.** With no version in the spec, `npx` checks the

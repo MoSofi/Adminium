@@ -76,12 +76,12 @@ bulk edit that a hook rejects for one row saves none of them.
 
 A before hook that throws, or runs past its time limit, stops the change too.
 The person sees that a project hook failed; the error goes to the server log
-and to **Studio → Settings → Project**.
+and to **Admin → Settings → Project**.
 
 ### After a change
 
 After hooks run once the change is saved. An error in one is logged and shown
-in **Studio → Settings → Project**, and never undoes the change.
+in **Admin → Settings → Project**, and never undoes the change.
 
 A CSV import is one action, not thousands of changes, so after hooks skip its
 rows unless the hook sets `onImport: true`. Before hooks always run.
@@ -181,6 +181,6 @@ stay imports, so they must be installed where the server runs. The project's
 Docker image copies the project folder without its `node_modules`, so keep
 them out of hooks and actions that you deploy that way.
 
-On a server, a file that fails to load is skipped and listed in **Studio →
+On a server, a file that fails to load is skipped and listed in **Admin →
 Settings → Project**; the rest keep working. How to get the project onto a
 server at all: [Deploy a project](/projects/deploy/).

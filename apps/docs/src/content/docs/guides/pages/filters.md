@@ -20,7 +20,7 @@ choose between.
 
 ## Choosing them yourself
 
-**Studio → Pages → (a page) → Filters.** Add a filter from the table's columns,
+**Admin → Pages → (a page) → Filters.** Add a filter from the table's columns,
 name it, choose its control, reorder, remove. Up to six.
 
 **Back to the suggested filters** does not store a copy of today's suggestion —

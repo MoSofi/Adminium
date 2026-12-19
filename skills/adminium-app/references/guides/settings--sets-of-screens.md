@@ -25,4 +25,4 @@ With the staff side on, **Where it lives** chooses between:
   bar, and each screen is a row in the app's section of the sidebar.
 
 The app chooses one when it is installed. **Placement** on the **Surfaces** card of
-**Studio → Hosted apps** is the same setting.
+**Admin → Hosted apps** is the same setting.

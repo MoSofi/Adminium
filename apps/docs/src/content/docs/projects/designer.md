@@ -593,7 +593,7 @@ table first.
 
 The add-on has to be on your server for this, and the Designer gets it for you. When your request
 needs one that is not there, a card asks: "This app needs the add-on Invoices & Receipts. Get it?"
-**Get it** downloads it from adminium.dev and installs it, as **Studio → Add-ons** would, and the
+**Get it** downloads it from adminium.dev and installs it, as **Admin → Add-ons** would, and the
 turn goes on and builds on it. **Do without** builds the rest, and the Designer does not ask again
 in that turn.
 
@@ -609,18 +609,18 @@ in that turn.
 - You are asked only if you may add an add-on to this server (on a live server, a Super Admin).
   Otherwise the Designer tells you who can, and builds the rest.
 - A server set to ask nothing of adminium.dev (`ADMINIUM_NETWORK_FEATURES=off`) shows no card;
-  upload the add-on in **Studio → Add-ons** instead.
+  upload the add-on in **Admin → Add-ons** instead.
 
 ## Start with an app
 
 Under the message box, **Start with an app** lists the apps published on
 [adminium.dev](https://adminium.dev/marketplace). The list is read online: a new install shows it from
 the first start, and a server whose app list is off shows it once the list is switched on
-(**Studio → Hosted apps**). A card opens a sheet with two choices:
+(**Admin → Hosted apps**). A card opens a sheet with two choices:
 
 | Choice | What you get |
 |---|---|
-| **Install as it is** | The app, unchanged, with its updates. The sheet takes you to its install in Studio, where you read its plan first. The Designer can build beside it, not inside it |
+| **Install as it is** | The app, unchanged, with its updates. The sheet takes you to its install in Admin, where you read its plan first. The Designer can build beside it, not inside it |
 | **Make it yours** | The app's source, copied into your project under a name and a key you give. The Designer can change anything in it. It gets no more updates |
 
 A copy is fetched from the app's own repository at its release, and renamed wherever its key is
@@ -664,12 +664,12 @@ The work area has one bar: the tabs **Preview**, **Architecture** and **Code**, 
 open tab needs.
 
 - **Preview** shows the app at desktop, tablet and phone width. **Dashboard** is your own
-  dashboard, as the owner you are: the app's pages, and Studio, people and settings with them.
+  dashboard, as the owner you are: the app's pages, and Admin, people and settings with them.
   **Staff** and **Customer**, when the app has them, show its own screens as its people see them.
   A chip says whose eyes it is: "Seen as: owner", "Seen as: Baker" (a preview person with that
   role), "Seen as: visitor" on the customer side. **Open in a new tab** opens the staff side
   inside the dashboard, as staff meet it, signed in as that preview person: the dashboard there
-  has no Studio, no people and no settings, and a bar across its top says so and links to **Open
+  has no Admin, no people and no settings, and a bar across its top says so and links to **Open
   the dashboard as yourself**.
 - **The address bar** shows the page the side is on, and follows the app as you move through
   it. Click it for the pages of that side (the dashboard's pages, the staff side's menu, and

@@ -6,7 +6,7 @@ Every time a shop's page asks for its configuration, the server works out whethe
 worn: it is switched on, the contract it was written for fits the app build being served (the same major
 version, a minor no newer), every file is of an allowed type and size, and `skin.json` passes the skin kit's
 checks against that app's contract. The answer is never stored. When it is no, the shop shows its own look,
-and the package's row in Studio says which shop wears it and, for one that doesn't, where in the package the
+and the package's row in Admin says which shop wears it and, for one that doesn't, where in the package the
 problem is and why ("skin.json › home.featured: unknown prop `badge`").
 
 The shopper's browser checks again before it draws a block, filters the CSS through its own parser, and falls

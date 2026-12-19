@@ -6,7 +6,7 @@
 
 One install of an app can serve several **customer surfaces**: the open shop, a trade shop, a
 members' shop. They share the app's one customer side, its one back end and its one key. Each has
-its own domains, its own audience and its own skin, set by the owner on the app's page in Studio.
+its own domains, its own audience and its own skin, set by the owner on the app's page in Admin.
 An install that never adds one has exactly surface one, `main`, open to everyone, as before.
 
 `surface-config.json` says which surface it was served for:

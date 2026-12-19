@@ -40,7 +40,7 @@ mistakes*, not defence against the author:
   Past the ceiling the write is refused, which stops a hook that triggers
   itself.
 - **An after hook never undoes a write.** Its failure is logged and shown in
-  Studio; the record stays saved.
+  Admin; the record stays saved.
 - **Actions run as the person who pressed the button.** The user's permissions
   apply, and the run is audited.
 

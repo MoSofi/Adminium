@@ -8,7 +8,7 @@ say by itself. There are four, they live on the column, and they apply to every
 write Adminium handles: the New dialog, the Edit dialog, a CSV import, the REST
 API, an automation.
 
-**Studio → Schema → a connection → a column → Rules.**
+**Admin → Schema → a connection → a column → Rules.**
 
 That reach is the point. A limit typed into one form is a limit one form has; a
 rule on the column is a limit the table has.

@@ -27,6 +27,6 @@ You can also run the CLI from a
 (`node apps/server/dist/cli/index.js`) or through the
 [Docker image](https://docs.adminium.dev/getting-started/docker/), whose entrypoint is the same CLI.
 
-CLI subcommands call the same services the Studio's HTTP routes call — one code
+CLI subcommands call the same services Admin's HTTP routes call — one code
 path, two front doors. A run created by `generate-prompt` is the same kind of row
-the Studio creates; an introspection from the CLI is the same snapshot.
+Admin creates; an introspection from the CLI is the same snapshot.

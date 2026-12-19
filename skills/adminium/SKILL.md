@@ -74,12 +74,12 @@ app file.
    it installs anywhere, that its pages have their tables, that its screens are served and that
    customers reach only what is granted. It opens no screen in a browser, moves no row through
    its states, sends no email: say so, and have the person open each screen once under **run**.
-6. **pack** — the file to install on another Adminium (Studio → Hosted apps → Install an app).
+6. **pack** — the file to install on another Adminium (Admin → Hosted apps → Install an app).
    An app that only runs in its own project needs no pack.
 
 ## What does not exist yet
 
-- Card details on a customer screen. Customers pay on Adminium's own pay page (Studio →
+- Card details on a customer screen. Customers pay on Adminium's own pay page (Admin →
   Payments); write no payment code. An app's screen opens it for a row its `payments.payables`
   names (client `payments`: `available`, `start`, `state`). Invoices paid online build on
   `invoice@2`. Read `references/guides/take-payments--*.md`.

@@ -9,7 +9,7 @@ customer key** — so the app's page asks for them like any of its own.
 
 - The app's install check lists them beside the app's own entries, each with the add-on it comes
   from, when the install would bring that add-on.
-- An add-on installed or connected later puts nothing on the key by itself. Studio shows **Allow
+- An add-on installed or connected later puts nothing on the key by itself. Admin shows **Allow
   public access**; ticking it needs the permission to manage API keys.
 - They leave the key when the add-on is switched off for the app, removed, or updated to a version
   that drops them, and when the app is updated to a version that no longer names the add-on.

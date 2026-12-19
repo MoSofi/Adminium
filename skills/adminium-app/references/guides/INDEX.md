@@ -27,7 +27,7 @@
 | `references/guides/manifest-by-task--values-adminium-fills-in.md` | Values Adminium fills in | 4278 |
 | `references/guides/manifest-by-task--things-a-manifest-cannot-do.md` | Things a manifest cannot do | 1146 |
 | `references/guides/sample-data--overview.md` | Sample data | 414 |
-| `references/guides/sample-data--adding-it.md` | Adding it | 4036 |
+| `references/guides/sample-data--adding-it.md` | Adding it | 4035 |
 | `references/guides/sample-data--sample-times-that-follow-the-calendar.md` | Sample times that follow the calendar | 2543 |
 | `references/guides/sample-data--rows-for-an-add-on-the-app-names.md` | Rows for an add-on the app names | 6385 |
 | `references/guides/sample-data--sample-people.md` | Sample people | 1893 |
@@ -43,11 +43,11 @@
 | `references/guides/roles-and-staff-access--people-who-only-use-the-app.md` | People who only use the app | 5829 |
 | `references/guides/roles-and-staff-access--someone-without-access.md` | Someone without access | 902 |
 | `references/guides/roles-and-staff-access--signing-in-on-the-app-s-own-address.md` | Signing in on the app's own address | 1753 |
-| `references/guides/settings--overview.md` | An app's settings page | 1311 |
-| `references/guides/settings--sets-of-screens.md` | Sets of screens | 1654 |
-| `references/guides/settings--addresses-and-domains.md` | Addresses and domains | 1801 |
-| `references/guides/settings--extra-instances.md` | Extra instances | 1410 |
-| `references/guides/settings--the-app-s-own-settings.md` | The app's own settings | 550 |
+| `references/guides/settings--overview.md` | An app's settings page | 1310 |
+| `references/guides/settings--sets-of-screens.md` | Sets of screens | 1653 |
+| `references/guides/settings--addresses-and-domains.md` | Addresses and domains | 1799 |
+| `references/guides/settings--extra-instances.md` | Extra instances | 1409 |
+| `references/guides/settings--the-app-s-own-settings.md` | The app's own settings | 549 |
 | `references/guides/settings--data-sample-data-and-activity.md` | Data, sample data and activity | 758 |
 | `references/guides/settings--disable-and-enable.md` | Disable and enable | 755 |
 | `references/guides/settings--in-the-sidebar-and-the-command-palette.md` | In the sidebar and the command palette | 817 |

@@ -7,7 +7,7 @@ install the app again on that database: see [An app on several databases](https:
 An instance is the older, lighter way: the same copy's screens again, reading another database.
 
 One installed app can serve more than one database, for example two branches with a database each.
-On **Studio → Hosted apps**, the **Instances** card adds one: pick the **App**, type a **URL
+On **Admin → Hosted apps**, the **Instances** card adds one: pick the **App**, type a **URL
 segment**, choose the connection it **Reads**, and **Save instances**.
 
 An instance answers at `/apps/<key>/<segment>/staff/` and `/apps/<key>/<segment>/customer/`, and

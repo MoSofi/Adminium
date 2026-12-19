@@ -32,14 +32,14 @@ half-configured and fail later.
 | `AWS_SECRET_ACCESS_KEY` | No | *(unset)* | Secret key for the AWS storage variables. |
 | `ADMINIUM_BUNDLED_ADD_ONS` | No | `./add-ons-bundle` | Directory of pre-verified add-on tarballs seeded into the store at boot — see [Installing add-ons](/self-hosting/installing-add-ons/). |
 | `ADMINIUM_OPERATOR_ADD_ONS` | No | *(unset)* | An absolute path to a folder of **your own** add-ons, laid out like the bundled set (`<key>-<version>.tgz` beside its `.integrity`). Each boot seeds them, installs each one that is not installed and updates each one to the newest version the folder carries (never down). An admin can switch such an add-on's page off but can't uninstall it: the Add-ons page says *Provided by your host*. Add-ons that keep tables of their own are seeded but not installed. The image's bundled set is still seeded from its own folder. Unset: nothing changes. See [Installing add-ons](/self-hosting/installing-add-ons/#adminium_operator_add_ons). |
-| `ADMINIUM_BUNDLED_APPS` | No | `./apps-bundle` | Directory of pre-verified app tarballs seeded at boot, so *Studio → Hosted apps* has apps to install without reaching the network. See below. |
+| `ADMINIUM_BUNDLED_APPS` | No | `./apps-bundle` | Directory of pre-verified app tarballs seeded at boot, so *Admin → Hosted apps* has apps to install without reaching the network. See below. |
 | `ADMINIUM_LOG_LEVEL` | No | `info` | `fatal` · `error` · `warn` · `info` · `debug` · `trace` |
 | `ADMINIUM_STATIC_ROOT` | No | *(auto-detected)* | Serve the dashboard build from this directory instead of the auto-detected copy. |
 | `ADMINIUM_SURFACES_DIR` | No | *(unset)* | Directory of built app surfaces, served at `/apps/<app>/<side>/`. Unset means this instance hosts no apps. See below. |
 | `ADMINIUM_COUNTRY_TABLE` | No | `assets/geo/country-table.bin` in the server package | The country table that places a visitor's address in a country for Tracking's region rules (DB-IP's IP to Country Lite, CC BY 4.0; [IP Geolocation by DB-IP](https://db-ip.com)). Read once at start; a missing or damaged file makes every visitor's country unknown, which is decided as the strictest region. The address is never stored. |
 | `ADMINIUM_CSP_IMG_HOSTS` | No | *(unset)* | CSV of extra origins pictures may load from — for app data that links images hosted elsewhere. Named hosts only: **no bare `*`**, no scheme on its own. See below. |
 | `ADMINIUM_DATABASE_HOSTS` | In trial and hosted mode | *(unset)* | CSV of `host[:port]` database hosts a production server may reach on its own loopback, such as `localhost:5432` for a Postgres on the same server. Source databases only. See below. |
-| `ADMINIUM_LOCAL_DATABASES` | No | `setting` | `setting` lets a super admin switch on *Allow databases on this server* in Studio's Server settings, for any database on this server's own loopback; `off` locks that switch off, so only `ADMINIUM_DATABASE_HOSTS` counts. See below. |
+| `ADMINIUM_LOCAL_DATABASES` | No | `setting` | `setting` lets a super admin switch on *Allow databases on this server* in Admin's Server settings, for any database on this server's own loopback; `off` locks that switch off, so only `ADMINIUM_DATABASE_HOSTS` counts. See below. |
 | `ADMINIUM_SQLITE_DIRS` | No | *(unset)* | CSV of absolute folders a SQLite source database must lie in, such as `/srv/databases`. Unset means any file the server can open, except Adminium's own. See below. |
 | `ADMINIUM_STORAGE_DIRS` | No | *(unset)* | CSV of absolute folders a `local` storage destination must lie in, such as `/srv/files`. Unset means any folder, except Adminium's own. See below. |
 | `ADMINIUM_NETWORK_POLICY` | No | `open` | `strict` also refuses the server's own network (private ranges) for source databases, webhooks and storage endpoints, and this machine and its network for the user's own SMTP server, AI addresses a user saves (Ollama included) and add-ons' network calls. A source host in `ADMINIUM_DATABASE_HOSTS` still passes. See below. |
@@ -47,7 +47,7 @@ half-configured and fail later.
 | `ADMINIUM_ROUTING_SERVER` | No | `https://router.project-osrm.org` | The OSRM server asked for routes along roads, once that is switched on in Settings → Maps; or `off`. See below. |
 | `ADMINIUM_TELEMETRY` | No | *(unset)* | Overrides the consent screen's answer. Unset = let it stand; telemetry is opt-in either way. |
 | `ADMINIUM_NETWORK_FEATURES` | No | `on` | `off` on air-gapped installs — the UI stops offering webhooks, OAuth, and provider-API AI, and the server asks adminium.dev for no list of add-ons or apps. |
-| `ADMINIUM_DEPLOY_LINK` | No | `on` | `off` hides **Put this online…**, a link to [adminium.dev/deploy](https://adminium.dev/deploy) in the user menu, on Studio's Export everything page and on About (and in the desktop app's Help menu). For an operator who offers their own hosting or rebrands. Only a link: nothing is fetched. |
+| `ADMINIUM_DEPLOY_LINK` | No | `on` | `off` hides **Put this online…**, a link to [adminium.dev/deploy](https://adminium.dev/deploy) in the user menu, on Admin's Export everything page and on About (and in the desktop app's Help menu). For an operator who offers their own hosting or rebrands. Only a link: nothing is fetched. |
 | `ADMINIUM_SUPABASE_CONNECT_URL` | No | *(unset)* | The `https://` address of an operator's connect service. Set, the connect wizards show **Connect Supabase** above the connection-string form, and the instance redeems a one-time code at `<address>/redeem`. **https only**, or the boot fails. Unset, nothing changes. See [Running Adminium for other people](/self-hosting/for-other-people/#8-connect-supabase). |
 | `ADMINIUM_TRIAL_MODE` | No | `off` | `on` runs a trial for someone else on your server: connections only to your host list, no code of their own, no outgoing calls of their choosing (mail goes through your relay), banners and size caps. Needs `ADMINIUM_TRIAL_ENDS_AT`, `ADMINIUM_SETUP_TOKEN`, `ADMINIUM_PUBLIC_ORIGIN` and `ADMINIUM_DATABASE_HOSTS`, or the boot fails. See [Trial mode and the hosted profile](#trial-mode-and-the-hosted-profile). |
 | `ADMINIUM_TRIAL_ENDS_AT` | In trial mode | — | When the trial ends: a date and time **with its zone**, `2026-12-01T00:00:00Z`. |
@@ -83,7 +83,7 @@ half-configured and fail later.
 | `ADMINIUM_SITES` | No | `on` | `off`: no site answers a visitor, whatever an app or a project says. |
 | `ADMINIUM_TEMPLATES_CATALOG_URL` | No | `https://adminium.dev/api/v1/marketplace/templates` | Where the site templates' list is read: a staging or a local catalog. `https://`, or `http://127.0.0.1` on a test or development server only (`NODE_ENV=development` or `test`). A template from a list moved here is credited as not reviewed by Adminium. Never read from a project's `.env`. |
 | `ADMINIUM_TEMPLATES_DOWNLOAD_URL` | No | `https://downloads.adminium.dev` | Where site template packages are downloaded from, under the same rules. Each is checked against the fingerprint its list gives. |
-| `ADMINIUM_BUNDLED_TEMPLATES` | No | `./templates-bundle` | Directory of the site templates that came with this build (the Docker image and the desktop app can carry them; no release carries any yet). They are listed and remixed while the templates list can't be read: network features off, or adminium.dev out of reach. Each package is checked against the fingerprint compiled into the server, and one the last list read withdrew is not offered. With the online list switched off in Studio, none is shown. Never read from a project's `.env`. |
+| `ADMINIUM_BUNDLED_TEMPLATES` | No | `./templates-bundle` | Directory of the site templates that came with this build (the Docker image and the desktop app can carry them; no release carries any yet). They are listed and remixed while the templates list can't be read: network features off, or adminium.dev out of reach. Each package is checked against the fingerprint compiled into the server, and one the last list read withdrew is not offered. With the online list switched off in Admin, none is shown. Never read from a project's `.env`. |
 | `ADMINIUM_AI_OPERATOR_ONLY` | No | `off` | `on`: AI runs on your connection unless the user adds their own key to Anthropic, OpenAI or Google. |
 | `ADMINIUM_AI_OPERATOR_SCOPE` | No | *(unset)* | `dashboard`: AI on your connection builds dashboards only. |
 | `ADMINIUM_AI_OPERATOR_BUDGET_TOKENS` | No | *(unset)* | Tokens AI on your connection may spend over the instance's life. |
@@ -321,9 +321,9 @@ only for the reference stored in your own table, never as a read path.
 
 **It runs once.** On a boot where no storage destination exists at all, it
 creates one and makes it the default. On every later boot it changes nothing
-and says so in the log. A destination you configured in Studio is never
+and says so in the log. A destination you configured in Admin is never
 overridden, and a value that will not parse is reported as a warning — the boot
-continues, because Studio is where you fix it.
+continues, because Admin is where you fix it.
 
 **A storage it cannot use stops the boot.** An endpoint a rule refuses (see
 [`ADMINIUM_NETWORK_POLICY`](#adminium_network_policy)), a folder outside
@@ -385,7 +385,7 @@ reappearing on the next `docker compose up`. An instance that already has
 connections ignores the variable entirely and says so in the boot log.
 
 **A DSN that does not work does not stop the boot.** The server starts, the
-connection is recorded with the driver's own error where Studio shows it, and the
+connection is recorded with the driver's own error where Admin shows it, and the
 next boot tries again with whatever the variable says then — so a typo is fixed
 where you wrote it, not in the database. That retry is the reason the failure is
 not claimed: a stored DSN cannot be edited through the API, only replaced.
@@ -420,7 +420,7 @@ ADMINIUM_DATABASE_HOSTS=localhost:5432
 - **Only that host and port pass.** Another port on the same host, or another
   spelling of it (`127.0.0.1` when you listed `localhost`), is still refused, so
   list each one you use.
-- **Source databases only**: connections made in Studio, `ADMINIUM_SOURCE_URL`,
+- **Source databases only**: connections made in Admin, `ADMINIUM_SOURCE_URL`,
   and a project's databases. The meta store's own `ADMINIUM_META_URL` never
   needed it.
 - **The cloud metadata address** (`169.254.169.254`, `metadata.google.internal`)
@@ -446,7 +446,7 @@ anyway: on your own computer a local database is the normal case.
 
 ## `ADMINIUM_LOCAL_DATABASES`
 
-The list above is the operator's way in. A super admin has a second one: Studio →
+The list above is the operator's way in. A super admin has a second one: Admin →
 Server settings → Connections → **Allow databases on this server**. Switched on, a source
 connection may reach **any** database on this server's own loopback, on any port,
 as well as the hosts on `ADMINIUM_DATABASE_HOSTS`. Switching it on asks for the
@@ -458,11 +458,11 @@ ADMINIUM_LOCAL_DATABASES=off
 ```
 
 - **`setting`** (the default) lets the switch decide.
-- **`off`** locks it off, whatever it was set to. Studio shows the switch off and
+- **`off`** locks it off, whatever it was set to. Admin shows the switch off and
   disabled, marked *Set by the operator*, with the hosts you allow on
   `ADMINIUM_DATABASE_HOSTS`. Use it on a server whose super admin you do not
   run the box for: with host networking, loopback is every service on it.
-- **Source databases only**, like the list: connections made in Studio and a
+- **Source databases only**, like the list: connections made in Admin and a
   project's databases. Storage destinations, webhooks, AI addresses and the meta
   store keep their own rules, and the cloud metadata address is never allowed.
   `ADMINIUM_SOURCE_URL` is checked at boot against the list alone.
@@ -489,7 +489,7 @@ ADMINIUM_SQLITE_DIRS=/srv/databases,/data/apps
 - **Absolute folders**, separated by commas. A relative path stops the boot.
 - **Real paths are compared**: a symlink inside one of these folders that
   points out of them is refused, and so is a path that climbs out with `..`.
-- **Every way in**: connections made in Studio, `ADMINIUM_SOURCE_URL` (a file
+- **Every way in**: connections made in Admin, `ADMINIUM_SOURCE_URL` (a file
   outside the folders stops the boot) and a project's databases.
 - **Not in the desktop app**, which opens whichever file its user picks. Its
   own files stay refused there too.
@@ -518,7 +518,7 @@ ADMINIUM_STORAGE_DIRS=/srv/files,/mnt/uploads
 - **Real paths are compared**: a symlink inside one of these folders that
   points out of them is refused, and so is a symlink that points into
   Adminium's own folders.
-- **Every way in**: saving or testing a destination in Studio, a destination
+- **Every way in**: saving or testing a destination in Admin, a destination
   saved before the rule (it can no longer be read or written), and
   `ADMINIUM_STORAGE_URL` (a folder Adminium refuses stops the boot).
 - **Not in the desktop app**, which writes wherever its user picks. Its own
@@ -606,7 +606,7 @@ apps-bundle/
   clinic-1.0.0.tgz.integrity     # sha512-…
 ```
 
-At boot they are staged into this instance's app store, where *Studio → Hosted apps* offers them
+At boot they are staged into this instance's app store, where *Admin → Hosted apps* offers them
 for install. Staging is not installing: nothing is created in your database, and nothing is served,
 until you pick a connection and confirm the schema plan.
 
@@ -659,7 +659,7 @@ the dashboard sidebar), which connection it reads, which domains answer for it,
 and how many instances of it you run.
 
 A directory that is absent, empty, or misspelled is **not** an error. You get no
-apps, no warning, and an empty *Studio → Hosted apps*; the boot log is where you
+apps, no warning, and an empty *Admin → Hosted apps*; the boot log is where you
 check, and silence there is the symptom.
 
 A hosted **customer** surface also needs the public API admitted for pages this
@@ -897,7 +897,7 @@ probe, rather than one that refuses. When it is set, three gates apply:
    ticket is worthless without an admin session.
 
 The bridge never connects to anything. It parks a string for a few minutes and
-the Studio wizard uses it to **pre-fill the connect form**, which you still
+the Admin wizard uses it to **pre-fill the connect form**, which you still
 review and submit yourself.
 
 ## `ADMINIUM_TELEMETRY`
@@ -1017,12 +1017,12 @@ Accepts `on`, `true`, `1` (and `off`, `false`, `0`). Default `on` from 0.3.96; i
 The name keeps its word "experimental" so a value you already set still holds.
 
 On, the server has sites (an app whose customer side is a page document the server draws), the
-Designer's canvas, site templates (Studio › Templates, `adminium template`, `adminium new --from`),
+Designer's canvas, site templates (Admin › Templates, `adminium template`, `adminium new --from`),
 and Landing pages in the site format: a Landing pages add-on that asks for the site format keeps
 its pages in it, and visitors' pages are drawn in it.
 
 `off` gives back what 0.3.95 did with Landing pages, and nothing of sites: no site, canvas or
-template, no Studio tab or start choice, and every Landing pages install reads and writes its pages
+template, no Admin tab or start choice, and every Landing pages install reads and writes its pages
 in version 1 only. The server says so in its log when it starts.
 
 **Off is a bridge, not a way back.** It helps only before your Landing pages add-on moves to the
@@ -1111,7 +1111,7 @@ makes and the retries:
 download) until you have checked its bytes:
 
 - the upload is kept, and a `package.uploaded` [event](/self-hosting/operator-endpoint/#signed-instance-events)
-  tells you of it; Studio says it is being checked;
+  tells you of it; Admin says it is being checked;
 - it cannot be installed or updated to until your verdict passes it, so the version that is live
   stays live;
 - an installed package with no verdict (restored from an archive, put back after a redeploy,
@@ -1166,7 +1166,7 @@ the setup token, the deploy link, Connect Supabase). So does a trial variable
 (`ADMINIUM_TRIAL_*`) set without trial mode, and in a trial
 `ADMINIUM_SOURCE_POOL_MAX` above 3. Saying what a
 profile implies is fine: `ADMINIUM_NETWORK_POLICY=strict` passes. What a profile
-implies is enforced whatever the variable holds, so Studio shows those settings
+implies is enforced whatever the variable holds, so Admin shows those settings
 read-only, marked **Set by the operator**.
 
 ### What the two profiles switch off
@@ -1260,7 +1260,7 @@ read-only, marked **Set by the operator**, and a change to it through
 set, a trial sends no email at all.
 
 - **From** is always `"<instance name> via <ADMINIUM_OPERATOR_NAME>" <ADMINIUM_TRIAL_MAIL_FROM>`.
-  The instance name is the **Application name** (Studio's Server identity) with everything a header or an
+  The instance name is the **Application name** (Admin's Server identity) with everything a header or an
   address is made of and accents taken out. It is dropped for the instance's
   host name when anything but ASCII letters, digits, spaces and `.-'&` is
   left, or when it holds a brand or an account-safety word (`PayPal`,
@@ -1285,7 +1285,7 @@ set, a trial sends no email at all.
   each counted as one email, and is capped at `ADMINIUM_TRIAL_EMAIL_MAX_PER_DAY`
   a day (default 50), 20 an hour and 20 different people a day (UTC). Past a
   cap it waits in the outbox and goes out in the first hour the caps leave
-  room in; Studio's Email settings say how many wait and list them. Five
+  room in; Admin's Email settings say how many wait and list them. Five
   bounced addresses or one spam report in a day (what the do-not-email list
   learns from your relay's refusals and the mail services' notices) hold it
   until the next day; those reports cannot be taken off the list before then
@@ -1313,7 +1313,7 @@ With `ADMINIUM_PUBLIC_ORIGIN` or `ADMINIUM_OPERATOR_DOMAINS` set, on any server:
   the server is alive and ready;
 - the address in email links (`system.publicOrigin`) is `https://` and the first
   listed domain, else `ADMINIUM_PUBLIC_ORIGIN`. It is written at every boot,
-  Studio shows it read-only, a change through `PUT /api/v1/settings/email` is
+  Admin shows it read-only, a change through `PUT /api/v1/settings/email` is
   refused (409 `SET_BY_OPERATOR`), and the server never learns another from a
   browser;
 - a domain mapped to an app's side or to the add-on pages must be one of the
@@ -1389,7 +1389,7 @@ relay.
   footer is added.
 - **Mail the person wrote** is capped at `ADMINIUM_OPERATOR_EMAIL_MAX_PER_DAY`
   a day (default 500, UTC), each recipient counted. Past it, it waits in the
-  outbox for the next day, and Studio's Email settings say how many wait.
+  outbox for the next day, and Admin's Email settings say how many wait.
 - **Account email** (password reset, invitation, sign-in code, address
   changed) is never counted or held, and keeps the installation's own wording.
 - **Marketing mail** needs their own mail server: it is not queued through

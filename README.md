@@ -6,7 +6,7 @@ Adminium is an open-source engine (MIT) that takes a database connection string 
 introspects the structure and relations, and generates a complete, professional, themable React admin dashboard.
 
 > **Status: milestones M0–M11 complete** — foundation, design system, engine and adapters,
-> generated app, Studio, LLM assist, widget registry (176/176 annex ids), i18n, self-host
+> generated app, Admin, LLM assist, widget registry (176/176 annex ids), i18n, self-host
 > distribution (CLI, Docker, zip export), and the Electron desktop shell. The free v1.0
 > release is M0–M11 plus a hardening pass.
 
@@ -25,7 +25,7 @@ npm run dev   # → http://localhost:4600
 pinned `@adminiumjs/adminium` dependency; `--sample` adds a small demo
 database. Without a name, `npx @adminiumjs/adminium new` turns the current
 folder into the project. Its pages and schema customizations are files under
-`pages/` and `schema/`, which `npm run dev` keeps in step with Studio. Its own
+`pages/` and `schema/`, which `npm run dev` keeps in step with Admin. Its own
 server code goes in `hooks/` and `actions/`, and pages and widgets written in
 React in `pages/` and `widgets/`.
 [Projects](https://docs.adminium.dev/projects/) ·
@@ -147,7 +147,7 @@ name both belong to unrelated parties — so the CLI installs as
 | Path | Workspace | Purpose |
 |---|---|---|
 | `apps/server` | `@adminium/server` | Fastify API + serves the dashboard |
-| `apps/dashboard` | `@adminium/dashboard` | React SPA: Studio + Generated App |
+| `apps/dashboard` | `@adminium/dashboard` | React SPA: Admin + Generated App |
 | `apps/desktop` | `@adminium/desktop` | Electron offline app |
 | `apps/docs` | `@adminium/docs` | docs.adminium.dev |
 | `apps/e2e` | `@adminium/e2e` | Playwright end-to-end suites (web + desktop) |

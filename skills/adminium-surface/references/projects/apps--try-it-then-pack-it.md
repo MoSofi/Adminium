@@ -8,7 +8,7 @@ npx @adminiumjs/adminium app try
 
 [`adminium app try`](https://docs.adminium.dev/reference/cli/#app-try) proves the app installs. It packs it, starts a fresh
 Adminium in a temp folder with an empty SQLite database, and installs the package through the same
-routes Studio uses. Then it opens each side, reads a table as the signed-in person, and asks the
+routes Admin uses. Then it opens each side, reads a table as the signed-in person, and asks the
 public API for what `access.json` grants and for what it does not:
 
 ```
@@ -30,7 +30,7 @@ npx @adminiumjs/adminium app pack
 ```
 
 [`adminium app pack`](https://docs.adminium.dev/reference/cli/#app-pack) writes `.adminium/packs/<key>-<version>.tgz` and
-its fingerprint beside it. Install it on any Adminium from **Studio → Hosted apps → Install an
+its fingerprint beside it. Install it on any Adminium from **Admin → Hosted apps → Install an
 app**: upload the file and check it against the fingerprint on the review
 ([Installing apps](https://docs.adminium.dev/self-hosting/installing-apps/)). On a project server, **Download** on the app's
 row on Hosted apps packs it the same way from the dashboard. The package carries the screens' source,

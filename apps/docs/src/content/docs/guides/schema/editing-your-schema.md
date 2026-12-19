@@ -1,9 +1,9 @@
 ---
 title: Editing your schema
-description: Create, change and delete tables, columns and foreign keys from Studio — what Adminium will do, what it refuses, and why each refusal exists.
+description: Create, change and delete tables, columns and foreign keys from Admin — what Adminium will do, what it refuses, and why each refusal exists.
 ---
 
-Adminium can change the structure of your database, not only read it. Studio →
+Adminium can change the structure of your database, not only read it. Admin →
 **Schema** → **Design** creates tables, adds and alters columns, and creates real
 foreign keys.
 
@@ -164,7 +164,7 @@ The confirm dialog names these before you apply.
 
 ## Seeing the shape
 
-Studio → **Schema** → **Diagram** draws the tables and their relations, and
+Admin → **Schema** → **Diagram** draws the tables and their relations, and
 distinguishes the three kinds of link:
 
 - a **foreign key** your database enforces,

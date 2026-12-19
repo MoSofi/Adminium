@@ -15,7 +15,7 @@ https://<your pay address>/api/v1/payments/webhook/<service>/<mode>
 - **Keep the server's clock right.** A webhook signature carries a time, and Stripe refuses one more
   than five minutes off. The Setup tab warns when this server's clock is more than a minute away
   from the service's. Run NTP.
-- **When you change the address**, Studio warns you and names the webhook addresses to update at
+- **When you change the address**, Admin warns you and names the webhook addresses to update at
   Stripe and PayPal. Until you do, payments are still found by Adminium's own checks, but late.
 
 Adminium answers a webhook at once and does the work in a job. An event that is not about one of

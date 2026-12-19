@@ -18,7 +18,7 @@
 
 | Command | |
 |---|---|
-| `npm run dev` | Run it, with the folder and Studio in step |
+| `npm run dev` | Run it, with the folder and Admin in step |
 | `npm run build` | Compile the config and your code into `.adminium/build/` |
 | `npm start` | Run the build, the way a server does |
 | `npm run check` | [Check](https://docs.adminium.dev/projects/pull-and-check/#check) the project without starting it |

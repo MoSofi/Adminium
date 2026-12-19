@@ -19,7 +19,7 @@ and the app installed on **one database only**. An app you made yourself is alre
 
 ## Making one
 
-On the app's page in Studio, **Make your own copy** (the whole app) is beside Update, and **Your own
+On the app's page in Admin, **Make your own copy** (the whole app) is beside Update, and **Your own
 customer screens** is a card below. Each opens a warning that says what stops, and that going back is a
 migration. Type the app's name to accept.
 

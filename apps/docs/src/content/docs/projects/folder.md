@@ -97,8 +97,8 @@ files work on your laptop and on a server.
 | Change its URL | The stored connection string is updated, still encrypted. |
 | Leave the URL empty | The project starts without it: *Database "billing" has no URL yet. Set it in .env (or the environment) and restart.* |
 | A URL that does not answer | The connection is kept in an error state and the boot continues; the next start tries again. |
-| Remove a key | Nothing is deleted. Every start says the connection is no longer in the project config, and you remove it in Studio if you meant to. |
-| Add a database in Studio | It has no key, so its pages stay in Adminium's database only, and Studio says so. Add it to `adminium.config.ts` to keep its pages in the project. |
+| Remove a key | Nothing is deleted. Every start says the connection is no longer in the project config, and you remove it in Admin if you meant to. |
+| Add a database in Admin | It has no key, so its pages stay in Adminium's database only, and Admin says so. Add it to `adminium.config.ts` to keep its pages in the project. |
 
 ## `.env`
 
@@ -151,7 +151,7 @@ Dockerfile does.
 
 | Command | |
 |---|---|
-| `npm run dev` | Run it, with the folder and Studio in step |
+| `npm run dev` | Run it, with the folder and Admin in step |
 | `npm run build` | Compile the config and your code into `.adminium/build/` |
 | `npm start` | Run the build, the way a server does |
 | `npm run check` | [Check](/projects/pull-and-check/#check) the project without starting it |
