@@ -13,6 +13,8 @@
  *   them until they are removed.
  * - No app named to take chats: the first by name. No holiday calendar named
  *   (or an add-on with no such column): open on public holidays as on any day.
+ * - `needs_someone` off (or an add-on with no such column): nobody's presence
+ *   is read, and the window is as it always was.
  *
  * A value that does not read (a JSON column holding something else, a zone
  * this runtime does not know) is read as not set, never as an error: a broken
@@ -56,6 +58,8 @@ export interface ChatSettings {
   takesApp: string | null;
   /** The Holiday calendars set whose days close the chat (`GB`, `GB/england-and-wales`); null: none. */
   holidays: string | null;
+  /** The window says whether someone is there to answer now (`chat/presence.ts`); off: nobody's presence is read. */
+  needsSomeone: boolean;
 }
 
 /** The settings a chat with no settings row has. */
@@ -73,6 +77,7 @@ export const CHAT_SETTINGS_DEFAULTS: ChatSettings = {
   theme: 'light',
   takesApp: null,
   holidays: null,
+  needsSomeone: false,
 };
 
 /** A short word as the settings hold it: trimmed, at most `max` characters, of the characters it may have; else null. */
@@ -132,6 +137,7 @@ export function readChatSettings(row: Record<string, unknown> | null | undefined
     theme,
     takesApp: wordOf(row['takes_app'], CHAT_TAKES_APP_MAX, APP_KEY),
     holidays: wordOf(row['holidays'], CHAT_HOLIDAYS_MAX, HOLIDAY_SET),
+    needsSomeone: yes(row['needs_someone']),
   };
 }
 

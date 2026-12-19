@@ -250375,6 +250375,250 @@
         }
       }
     },
+    "/api/v1/chat/{addOn}/available": {
+      "get": {
+        "summary": "Who is there to answer a website chat",
+        "tags": [
+          "chat"
+        ],
+        "description": "The person's own \"Available\" switch, the colleagues whose switch is on and who may answer the chat (each with whether a dashboard page of theirs is open, or they made a request, in the last 10 minutes), whether anyone is there, and whether the chat shows it to visitors (`needs_someone`). For someone who may read the chat's conversations.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "in": "query",
+            "name": "install",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "in": "path",
+            "name": "addOn",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "mine": {
+                          "type": "object",
+                          "properties": {
+                            "available": {
+                              "type": "boolean"
+                            },
+                            "here": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "available",
+                            "here"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "people": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "firstName": {
+                                "type": "string"
+                              },
+                              "initials": {
+                                "type": "string"
+                              },
+                              "here": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "name",
+                              "firstName",
+                              "initials",
+                              "here"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "someone": {
+                          "type": "boolean"
+                        },
+                        "needsSomeone": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "mine",
+                        "people",
+                        "someone",
+                        "needsSomeone"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Switch \"Available\" for a website chat",
+        "tags": [
+          "chat"
+        ],
+        "description": "The person's own switch, on or off. While it is on and a dashboard page of theirs is open (or they made a request in the last 10 minutes), the chat counts them as there to answer. Only for someone who may answer the chat's conversations; nobody switches a colleague.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "available": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "available"
+                ]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "in": "query",
+            "name": "install",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "in": "path",
+            "name": "addOn",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "mine": {
+                          "type": "object",
+                          "properties": {
+                            "available": {
+                              "type": "boolean"
+                            },
+                            "here": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "available",
+                            "here"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "people": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "firstName": {
+                                "type": "string"
+                              },
+                              "initials": {
+                                "type": "string"
+                              },
+                              "here": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "name",
+                              "firstName",
+                              "initials",
+                              "here"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "someone": {
+                          "type": "boolean"
+                        },
+                        "needsSomeone": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "mine",
+                        "people",
+                        "someone",
+                        "needsSomeone"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/chat/{addOn}/inbox": {
       "get": {
         "summary": "A page of a website chat's inbox",

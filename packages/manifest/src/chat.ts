@@ -185,6 +185,14 @@ export const CHAT_SETTINGS_COLUMNS: Readonly<Record<string, ChatColumn>> = {
    * Optional: an older add-on has no such column.
    */
   holidays: optional(text(CHAT_HOLIDAYS_MAX, true)),
+  /**
+   * The chat says whether someone is there to answer now: while it is on,
+   * the window's config and polls carry `here` (an agent with "Available" on
+   * at a dashboard in the last ten minutes), and in hours with nobody there
+   * the window says so. Off: as before the column. Optional: an older add-on
+   * has no such column.
+   */
+  needs_someone: optional(bool()),
 };
 
 /** The parts only Adminium writes: staff write the answers. */

@@ -207,6 +207,7 @@ import { chatAiRoutes } from './routes/chat-ai/index.js';
 import { createChatCaps, type ChatCaps } from './chat/caps.js';
 import { createChatCatalog, type ChatCatalog, type LiveChat } from './chat/catalog.js';
 import { createChatDoor, type ChatDoor } from './chat/door.js';
+import { createChatPresence, type ChatPresence } from './chat/presence.js';
 import { chatSettingsLink, tellChatPaused } from './chat/notices.js';
 import { createChatStore, type ChatStore } from './chat/store.js';
 import { createChatStaff, type ChatStaff } from './chat/staff.js';
@@ -967,7 +968,7 @@ export interface ComposedServer {
    * conversations and messages, its caps and its door (`chat/`). The staff
    * routes write through the same store, so a visitor's poll hears them.
    */
-  chat: { catalog: ChatCatalog; store: ChatStore; caps: ChatCaps; door: ChatDoor; staff: ChatStaff; waiting: ChatWaiting; tickets: ChatTickets | null };
+  chat: { catalog: ChatCatalog; store: ChatStore; caps: ChatCaps; door: ChatDoor; staff: ChatStaff; waiting: ChatWaiting; tickets: ChatTickets | null; presence: ChatPresence };
   /**
    * The people an add-on's sources found (`leads/people.ts`): keeping them
    * (what the lead door calls, with the staff member's request), what keeping
@@ -5726,10 +5727,14 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       if (chat !== null) await chatStore.logChoice(chat, row);
     },
   });
+  // Who is there to answer a chat: each agent's "Available" switch, and whether a page of theirs is open (`chat/presence.ts`).
+  const chatPresence = createChatPresence({ meta, hub: () => (app.hasDecorator('realtime') ? app.realtime : null) });
   const chatDoor = createChatDoor({
     meta,
     secret: env.ADMINIUM_SECRET,
     catalog: chatCatalog,
+    // While a chat's `needs_someone` is on, its window is told whether someone is there.
+    presence: chatPresence,
     store: chatStore,
     caps: chatCaps,
     // A question left outside hours becomes a row through an app's `chat` entry, under the forms door's rules.
@@ -5801,6 +5806,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           reach: { networkFeatures: env.ADMINIUM_NETWORK_FEATURES, desktop: env.ADMINIUM_RUNTIME === 'desktop', trustProxy: env.ADMINIUM_TRUST_PROXY },
           tickets: chatTickets,
           handed: (chat, conversationId, to, byName) => chatWaiting.handed(chat, conversationId, to, byName),
+          presence: chatPresence,
         }),
       );
       /*
@@ -6936,7 +6942,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     bridgePairingCode: bridge?.pairingCode ?? null,
     packagesSeeded: Promise.all([appSeed, addOnSeed]).then(() => undefined),
     addOnsLoaded,
-    chat: { catalog: chatCatalog, store: chatStore, caps: chatCaps, door: chatDoor, staff: chatStaff, waiting: chatWaiting, tickets: chatTickets },
+    chat: { catalog: chatCatalog, store: chatStore, caps: chatCaps, door: chatDoor, staff: chatStaff, waiting: chatWaiting, tickets: chatTickets, presence: chatPresence },
     leads: { deps: leadsPeopleDeps, keep: (input) => keepFoundPeople(leadsPeopleDeps, input), sweep: sweepLeads, step: companyFillDeps },
     calendarSync,
   };

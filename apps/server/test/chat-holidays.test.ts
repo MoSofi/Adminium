@@ -43,6 +43,14 @@ describe('a chat closed on public holidays', () => {
     expect(readChatSettings({ theme: 'dark' })).toMatchObject({ takesApp: null, holidays: null });
   });
 
+  it('reads "Show as open only while someone is available" as off unless it is set', () => {
+    expect(readChatSettings(null).needsSomeone).toBe(false);
+    // A settings table made before the column, and each engine's way of saying yes and no.
+    expect(readChatSettings({ theme: 'dark' }).needsSomeone).toBe(false);
+    for (const on of [true, 1, '1', 'true', 't']) expect(readChatSettings({ needs_someone: on }).needsSomeone, String(on)).toBe(true);
+    for (const off of [false, 0, '0', null, 'yes']) expect(readChatSettings({ needs_someone: off }).needsSomeone, String(off)).toBe(false);
+  });
+
   it('a set is a country, or a country and one of its regions', () => {
     expect(holidaySetOf('GB/scotland')).toEqual({ country: 'GB', region: 'scotland' });
     expect(holidaySetOf('US')).toEqual({ country: 'US', region: null });

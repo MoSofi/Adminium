@@ -2781,6 +2781,15 @@ export interface AdminiumPaymentReadersTable {
   updatedAt: Ts;
 }
 
+/** Wave 0232 — a person's "Available" switch on one website chat install (`installId`: its `adminium_manifests.id`). */
+export interface AdminiumChatAvailableTable {
+  installId: string;
+  userId: Id;
+  /** Boolean as each engine stores one: read with `readBool`. */
+  available: number | boolean;
+  changedAt: Ts;
+}
+
 /** Wave 0094 — what a website chat's automatic answerer spent on one UTC day, per install and add-on. */
 export interface AdminiumChatAiDaysTable {
   installId: string;
@@ -3953,6 +3962,7 @@ export interface MetaDB {
   adminium_trial_history: AdminiumTrialHistoryTable;
   adminium_quiz_keys: AdminiumQuizKeysTable;
   adminium_quiz_draws: AdminiumQuizDrawsTable;
+  adminium_chat_available: AdminiumChatAvailableTable;
   adminium_public_uploads: AdminiumPublicUploadsTable;
   adminium_app_saves: AdminiumAppSavesTable;
   adminium_app_after_install: AdminiumAppAfterInstallTable;
@@ -4200,4 +4210,5 @@ export const META_TABLE_NAMES = [
   'adminium_trial_history',
   'adminium_quiz_keys',
   'adminium_quiz_draws',
+  'adminium_chat_available',
 ] as const satisfies readonly (keyof MetaDB)[];

@@ -15,7 +15,11 @@
  *  - a message: the token, the conversation's caps, the message; with the
  *    answerer, it is asked; "Talk to a person" hands it over (`asked`);
  *  - a poll: the messages after a cursor, the state, the hours, and the
- *    visitor's heartbeat. A poll with nothing new reads none of the add-on's
+ *    visitor's heartbeat. While the chat's `needs_someone` is on, config,
+ *    start and poll also say `here`: whether someone is there to answer now
+ *    (`presence.ts`). `open` is the hours alone, whoever is there: with
+ *    nobody there in hours, the answerer still answers and the chat waits
+ *    for a person. A poll with nothing new reads none of the add-on's
  *    tables (`store.ts` keeps what it needs);
  *  - details: the name, the e-mail and the language the visitor gives, at
  *    most ten changes an hour; one that changes nothing writes nothing;
@@ -52,6 +56,7 @@ import { ANSWERER_MESSAGES, answererAnswers, answerText, automaticLanguage, HAND
 import { chatAiAddressKey, type ChatCapRefusal, type ChatCaps } from './caps.js';
 import type { ChatCatalog, LiveChat } from './catalog.js';
 import { hoursAt, knownZone, type HoursNow } from './hours.js';
+import type { ChatPresence } from './presence.js';
 import { chatSubjectOf } from '../desk/chat.js';
 import { becomeRow, type ChatQuestionDeps, type QuestionField } from './question.js';
 import type { ChatTickets } from './tickets.js';
@@ -159,6 +164,8 @@ export interface WireHours {
   open: boolean;
   closesAt: string | null;
   nextOpen: HoursNow['nextOpen'];
+  /** Only while the chat's `needs_someone` is on: someone is there to answer now. */
+  here?: boolean;
 }
 
 /** A door answer: a status and a body. */
@@ -193,6 +200,8 @@ export interface ChatDoorDeps {
   ai: () => Promise<ChatAi>;
   /** The business's listed websites ("Your websites"): a "came from" keeps its path only on one of them. None by default. */
   websites?: ListedWebsites;
+  /** Whether someone is there to answer a chat (`presence.ts`); absent, `here` is never said. */
+  presence?: Pick<ChatPresence, 'someoneHere'> | undefined;
   /** Whether the chat's day of automatic answers still has tokens left; the answerer's tally by default. */
   budgetLeft?: (chat: LiveChat, at: number) => Promise<boolean>;
   now?: () => number;
@@ -238,6 +247,13 @@ export function createChatDoor(deps: ChatDoorDeps) {
   }
 
   const wireHours = (hours: HoursNow): WireHours => ({ open: hours.open, closesAt: hours.closesAt, nextOpen: hours.nextOpen });
+
+  /** The hours as a window is told them, with `here` while the chat asks for it. A presence that cannot be read is nobody there. */
+  async function hoursFor(chat: LiveChat, hours: HoursNow, at: number): Promise<WireHours> {
+    const wired = wireHours(hours);
+    if (!chat.settings.needsSomeone || deps.presence === undefined) return wired;
+    return { ...wired, here: await deps.presence.someoneHere(chat, at).catch(() => false) };
+  }
 
   /** The chat's default language: the workspace's own, as a chat names languages. */
   async function defaultLanguageOf(): Promise<FormLanguage> {
@@ -428,7 +444,7 @@ export function createChatDoor(deps: ChatDoorDeps) {
           // The words people changed for the window, in its language, and this server's languages.
           ...(await publicI18n(meta, language, CHAT_NAMESPACES)),
           theme: chat.settings.theme,
-          ...wireHours(hours),
+          ...(await hoursFor(chat, hours, at)),
           timeZone: await zoneOf(chat),
           welcome: wordsIn(chat.settings.welcome, language, defaultLanguage),
           outsideWords: wordsIn(chat.settings.outsideWords, language, defaultLanguage),
@@ -457,7 +473,7 @@ export function createChatDoor(deps: ChatDoorDeps) {
       const hours = await hoursOf(chat, at);
       // The trap: answered as a start is, and nothing written or counted; its token opens nothing.
       if (typeof sent.website === 'string' && sent.website.trim() !== '') {
-        return { status: 200, body: { state: 'started', token: await tokenFor(chat, NO_CONVERSATION, at), conversation: { state: 'waiting', language }, messages: [], cursor: '0', ...wireHours(hours) } };
+        return { status: 200, body: { state: 'started', token: await tokenFor(chat, NO_CONVERSATION, at), conversation: { state: 'waiting', language }, messages: [], cursor: '0', ...(await hoursFor(chat, hours, at)) } };
       }
       const body = cleanBody(sent.body);
       if (body === null) return { status: 400, body: { state: 'refused', errors: { body: 'length' } } };
@@ -482,7 +498,7 @@ export function createChatDoor(deps: ChatDoorDeps) {
           conversation: { state: started.conversation.state, language },
           messages: await wire(chat, started.conversation, started.messages, at),
           cursor: first.id,
-          ...wireHours(hours),
+          ...(await hoursFor(chat, hours, at)),
         },
       };
     },
@@ -531,7 +547,7 @@ export function createChatDoor(deps: ChatDoorDeps) {
       // A closed conversation is still read (the window shows who closed it), until it lapses.
       if (latest === null || chatTokenRefusal(claim, latest, { now: at, write: false }) !== null) return LOST;
       if (latest.state !== 'closed') await store.heartbeat(chat, claim.conversation, at, HEARTBEAT_EVERY_MS).catch(() => undefined);
-      const hours = wireHours(await hoursOf(chat, at));
+      const hours = await hoursFor(chat, await hoursOf(chat, at), at);
       const staff = latest.state === 'open' && latest.takenBy !== null;
       if (compareKeys(latest.lastId, cursor) <= 0) return { status: 200, body: { state: latest.state, staff, messages: [], cursor, ...hours } };
       const messages = await store.since(chat, claim.conversation, cursor, POLL_LIMIT);
@@ -593,7 +609,7 @@ export function createChatDoor(deps: ChatDoorDeps) {
       if (!(await spendProof(chat, request.headers['x-adminium-proof'], at))) return { status: 403, body: { state: 'proof' } };
       if (sent === null) return { status: 400, body: { state: 'refused', errors: { '*': 'shape' } } };
       const hours = await hoursOf(chat, at);
-      if (hours.open) return { status: 409, body: { state: 'in-hours', ...wireHours(hours) } };
+      if (hours.open) return { status: 409, body: { state: 'in-hours', ...(await hoursFor(chat, hours, at)) } };
       const defaultLanguage = await defaultLanguageOf();
       const language = visitorLanguage(sent.language, await languagesOf(chat, defaultLanguage), defaultLanguage);
       // The trap: answered as a question is, and nothing written or counted.

@@ -124,4 +124,40 @@ describe('RealtimeHub', () => {
     expect(seen).toHaveLength(0);
     expect(hub.channelCount).toBe(0);
   });
+
+  it('says whether a person holds a connection now, and when their last one ended', () => {
+    let at = 1_000;
+    const hub = new RealtimeHub(() => at);
+    expect(hub.isConnected('user_1')).toBe(false);
+    expect(hub.lastReleasedAt('user_1')).toBeNull();
+    const first = hub.holdConnection('user_1', () => undefined);
+    const second = hub.holdConnection('user_1', () => undefined);
+    expect(hub.isConnected('user_1')).toBe(true);
+    expect(hub.isConnected('user_2')).toBe(false);
+    at = 2_000;
+    first();
+    // One page of two closed: still there, and nothing ended yet.
+    expect(hub.isConnected('user_1')).toBe(true);
+    expect(hub.lastReleasedAt('user_1')).toBeNull();
+    at = 3_000;
+    second();
+    second();
+    expect(hub.isConnected('user_1')).toBe(false);
+    expect(hub.lastReleasedAt('user_1')).toBe(3_000);
+    // A page opened again: connected, and the ended stamp no longer counts.
+    const third = hub.holdConnection('user_1', () => undefined);
+    expect(hub.lastReleasedAt('user_1')).toBeNull();
+    at = 4_000;
+    third();
+    expect(hub.lastReleasedAt('user_1')).toBe(4_000);
+  });
+
+  it('leaves no ended stamp for a person whose connections were closed because they stopped', () => {
+    const hub = new RealtimeHub(() => 5_000);
+    const release = hub.holdConnection('user_1', () => undefined);
+    expect(hub.closeUserConnections('user_1')).toBe(1);
+    release();
+    expect(hub.isConnected('user_1')).toBe(false);
+    expect(hub.lastReleasedAt('user_1')).toBeNull();
+  });
 });

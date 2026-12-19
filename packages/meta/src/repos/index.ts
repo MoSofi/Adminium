@@ -90,6 +90,7 @@ export * from './public-uploads.js';
 export * from './workspaces.js';
 export * from './app-saves.js';
 export * from './chat-ai-tally.js';
+export * from './chat-available.js';
 export * from './view-days.js';
 export * from './view-facets.js';
 export * from './insights.js';
