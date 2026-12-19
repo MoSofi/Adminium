@@ -985,7 +985,7 @@ export function columnRuleIssue(
       if (within !== undefined) {
         const dated = child.columns.find((c) => c.name === String(within['column']));
         if (dated === undefined) return `${child.name} has no column ${JSON.stringify(within['column'])} to count a range by.`;
-        const kind = (logical: string) => (logical === 'date' ? 'date' : logical === 'timestamp' || logical === 'timestamptz' ? 'moment' : model.dialect === 'sqlite' && TEXTUAL_TYPES.has(logical) ? 'text' : null);
+        const kind = (logical: typeof dated.logicalType) => (logical === 'date' ? 'date' : logical === 'timestamp' || logical === 'timestamptz' ? 'moment' : model.dialect === 'sqlite' && TEXTUAL_TYPES.has(logical) ? 'text' : null);
         if (kind(dated.logicalType) === null) return `${child.name}.${dated.name} is not a date or a moment.`;
         for (const side of ['from', 'to'] as const) {
           const bound = parent?.columns.find((c) => c.name === String(within[side]));
