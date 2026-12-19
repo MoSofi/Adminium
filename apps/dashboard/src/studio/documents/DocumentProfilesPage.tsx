@@ -641,7 +641,7 @@ function ProfileEditor({
                 <span className="text-xs text-fg-muted">
                   {studioT(
                     'studio:documents.delivery.noSmtp',
-                    'This Adminium has no email server set up yet, so nothing can be sent. Set one up in Studio → Settings → Email.',
+                    'This Adminium has no email server set up yet, so nothing can be sent. Set one up in Admin → Settings → Email.',
                   )}
                 </span>
               )}

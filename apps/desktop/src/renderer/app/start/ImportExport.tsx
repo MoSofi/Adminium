@@ -30,7 +30,7 @@ export function exportRefusalWords(t: T, refused: DesktopExportRefusal): string 
     case 'full-archive':
       return t('desktop:export.refuse.fullArchive', 'This is a whole-server archive, not an Export everything file. Restore it on a server with adminium archive restore.');
     case 'not-an-export':
-      return t('desktop:export.refuse.notAnExport', 'This file is not an Export everything file. Make one in Studio, under Settings, Export everything.');
+      return t('desktop:export.refuse.notAnExport', 'This file is not an Export everything file. Make one in Admin, under Settings, Export everything.');
     case 'refused':
       return t('desktop:export.refuse.refused', 'This file did not pass the checks, so nothing was made from it.');
     case 'failed':
@@ -345,7 +345,7 @@ export function ImportExportScreen({
       </div>
 
       <p className="m-0 mt-[22px] text-[12.5px] leading-[1.55] text-fg-muted [text-wrap:pretty]">
-        {t('desktop:export.secrets', 'Connection strings, mail and AI keys are not in the file. After it opens, the connections that need theirs are marked in Studio.')}
+        {t('desktop:export.secrets', 'Connection strings, mail and AI keys are not in the file. After it opens, the connections that need theirs are marked in Admin.')}
       </p>
 
       {failure === null ? null : <Problem title={failure.title} detail={failure.detail} />}

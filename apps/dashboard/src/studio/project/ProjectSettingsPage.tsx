@@ -125,7 +125,7 @@ function Overview({ overview, onOpenPages }: { overview: ProjectOverviewDto; onO
             label: t('studio:project.mode.label', 'Runs as'),
             value:
               overview.mode === 'dev'
-                ? t('studio:project.mode.dev', 'Development: the folder and Studio stay in step')
+                ? t('studio:project.mode.dev', 'Development: the folder and Admin stay in step')
                 : t('studio:project.mode.server', 'Server: the folder changes only with a deploy'),
           },
           {

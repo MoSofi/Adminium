@@ -178,7 +178,7 @@ export function DoneStep({
         )
       : t(
           'onboarding:done.next.connectedNoPages',
-          'Your server is ready. Your database is connected; add pages from Studio whenever you are.',
+          'Your server is ready. Your database is connected; add pages from Admin whenever you are.',
         );
   } else if (generating) {
     next = t(

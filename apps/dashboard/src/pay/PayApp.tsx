@@ -762,7 +762,7 @@ export function PayApp({ route }: { route: Exclude<PayRoute, { kind: 'demo' } | 
               {onlyDemo ? (
                 <p className="pp-staff-note" data-testid="pay-staff-no-way">
                   <Icon of={Info} size={14} />
-                  <span>{t('pay:ways.staffNoWay', 'Only you see this: no way to pay online is switched on for this record, so this test page offers only the demo service. Switch one on in Studio → Payments → Ways to pay.')}</span>
+                  <span>{t('pay:ways.staffNoWay', 'Only you see this: no way to pay online is switched on for this record, so this test page offers only the demo service. Switch one on in Admin → Payments → Ways to pay.')}</span>
                 </p>
               ) : null}
               {state === 'locked' ? null : providers.map((source, index) => wayButton(source, index))}

@@ -38,7 +38,7 @@ export default {
     "noteStripe": "You'll pay on the Stripe page. This shop never sees your card.",
     "notePaypal": "You'll pay on the PayPal page. This shop never sees your card.",
     "noteBoth": "You'll pay on the Stripe or PayPal page. This shop never sees your card.",
-    "staffNoWay": "Only you see this: no way to pay online is switched on for this record, so this test page offers only the demo service. Switch one on in Studio → Payments → Ways to pay."
+    "staffNoWay": "Only you see this: no way to pay online is switched on for this record, so this test page offers only the demo service. Switch one on in Admin → Payments → Ways to pay."
   },
   "provider": {
     "stripe": "Stripe",

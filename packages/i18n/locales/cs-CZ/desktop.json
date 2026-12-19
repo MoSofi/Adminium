@@ -281,14 +281,14 @@
     "passwordLength": "Alespoň {count, plural, one {# znak} few {# znaky} many {# znaku} other {# znaků}}.",
     "passwordAgain": "Totéž heslo znovu",
     "passwordDiffer": "Hesla nejsou stejná.",
-    "secrets": "Připojovací řetězce, klíče k poště a AI v souboru nejsou. Po otevření jsou připojení, která je potřebují, ve Studiu označena.",
+    "secrets": "Připojovací řetězce, klíče k poště a AI v souboru nejsou. Po otevření jsou připojení, která je potřebují, v Administraci označena.",
     "opening": "Vytváří se projekt…",
     "open": "Otevřít projekt",
     "made": "Projekt {name} je vytvořen. {owner} se přihlásí novým heslem.",
     "madeConnections": "Projekt {name} je vytvořen. {owner} se přihlásí novým heslem. Znovu zadejte připojovací řetězec pro: {connections}.",
     "refuse": {
       "fullArchive": "Toto je archiv celého serveru, ne soubor „Exportovat vše“. Obnovte ho na serveru příkazem adminium archive restore.",
-      "notAnExport": "Tento soubor není soubor „Exportovat vše“. Vytvořte ho ve Studiu v Nastavení, Exportovat vše.",
+      "notAnExport": "Tento soubor není soubor „Exportovat vše“. Vytvořte ho v Administraci v Nastavení, Exportovat vše.",
       "refused": "Tento soubor neprošel kontrolami, a tak z něj nic nevzniklo.",
       "failed": "Tento soubor se nepodařilo otevřít."
     }

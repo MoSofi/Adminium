@@ -203,7 +203,7 @@ export default {
     "userMenu": "Nabídka účtu",
     "profile": "Profil",
     "preferences": "Předvolby",
-    "studio": "Studio",
+    "studio": "Administrace",
     "dataConnections": "Datová připojení",
     "workspaceSettings": "Nastavení serveru",
     "help": "Centrum nápovědy",
@@ -242,7 +242,7 @@ export default {
     "panel": "Zobrazit panel zkratek",
     "search": "Přejít na hledání",
     "sidebar": "Přepnout postranní panel",
-    "studio": "Přejít do Studia",
+    "studio": "Přejít do Administrace",
     "theme": "Přepnout světlý / tmavý režim",
     "then": "pak",
     "footerPre": "Stiskněte",
@@ -320,7 +320,7 @@ export default {
     },
     "emptyNoPages": {
       "title": "Zatím žádné stránky",
-      "body": "Databáze je připojená, ale zatím z ní nebyly vytvořeny žádné stránky. Vytvořte je ve Studiu, nebo nainstalujte aplikaci."
+      "body": "Databáze je připojená, ale zatím z ní nebyly vytvořeny žádné stránky. Vytvořte je v Administraci, nebo nainstalujte aplikaci."
     },
     "emptyWithheld": {
       "title": "Zatím s vámi nebyly sdíleny žádné stránky",
@@ -340,17 +340,17 @@ export default {
     },
     "connectionPaused": {
       "title": "Toto připojení je pozastavené",
-      "body": "Správce pozastavil databázi, ze které tato stránka čte, takže se teď nenačítají žádná data. Nic se nesmazalo – vše se vrátí, jakmile se připojení obnoví ve Studiu → Datová připojení.",
+      "body": "Správce pozastavil databázi, ze které tato stránka čte, takže se teď nenačítají žádná data. Nic se nesmazalo – vše se vrátí, jakmile se připojení obnoví v Administraci → Datová připojení.",
       "secondary": "Zpět"
     },
     "appDisabled": {
       "title": "Tato aplikace je vypnutá",
-      "body": "Správce aplikaci vypnul. Nic nebylo smazáno — zapněte ji v Studio → Aplikace.",
+      "body": "Správce aplikaci vypnul. Nic nebylo smazáno — zapněte ji v Administraci → Aplikace.",
       "secondary": "Zpět"
     },
     "screensOff": {
       "title": "Tyto obrazovky jsou vypnuté",
-      "body": "Obrazovky pro personál této aplikace jsou vypnuté. Nic nebylo smazáno — zapněte je v Studio → Aplikace.",
+      "body": "Obrazovky pro personál této aplikace jsou vypnuté. Nic nebylo smazáno — zapněte je v Administraci → Aplikace.",
       "secondary": "Zpět"
     },
     "appExternal": {
@@ -360,7 +360,7 @@ export default {
     },
     "partOff": {
       "title": "Tato část aplikace je vypnutá",
-      "body": "Správce tuto část aplikace vypnul. Nic nebylo smazáno — zapněte ji ve Studiu → Aplikace, v oddílu Části.",
+      "body": "Správce tuto část aplikace vypnul. Nic nebylo smazáno — zapněte ji v Administraci → Aplikace, v oddílu Části.",
       "secondary": "Zpět"
     },
     "partsOff": {
@@ -922,7 +922,7 @@ export default {
       "noConnectionTitle": "Tato stránka nemá databázové připojení",
       "noDateColumns": "Tato tabulka nemá žádný sloupec s datem ani časovým razítkem.",
       "noFilters": "Žádné filtry — počítá se každý řádek tabulky.",
-      "noSnapshotBody": "Tabulky a sloupce pocházejí z poslední introspekce připojení. Spusťte introspekci ve Studiu a poté tento editor znovu otevřete.",
+      "noSnapshotBody": "Tabulky a sloupce pocházejí z poslední introspekce připojení. Spusťte introspekci v Administraci a poté tento editor znovu otevřete.",
       "noSnapshotTitle": "Pro toto připojení není žádný snímek schématu",
       "op": {
         "between": "je mezi",

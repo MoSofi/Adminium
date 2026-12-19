@@ -68,8 +68,8 @@ function PreviewBar({ roles }: { roles: readonly string[] }): ReactNode {
       <Eye aria-hidden="true" className="size-4 shrink-0 text-fg-subtle" />
       <span className="min-w-0 flex-1">
         {roles.length === 0
-          ? t('designer:banner.previewNoRole', 'This is a preview of the app, seen as a person with no role. It is not your own sign-in: you cannot reach Studio, people or settings here.')
-          : t('designer:banner.preview', 'This is a preview of the app, seen as its staff ({roles}). It is not your own sign-in: you cannot reach Studio, people or settings here.', { roles: roles.join(', ') })}
+          ? t('designer:banner.previewNoRole', 'This is a preview of the app, seen as a person with no role. It is not your own sign-in: you cannot reach Admin, people or settings here.')
+          : t('designer:banner.preview', 'This is a preview of the app, seen as its staff ({roles}). It is not your own sign-in: you cannot reach Admin, people or settings here.', { roles: roles.join(', ') })}
       </span>
       <a href={ownDashboardUrl()} className="font-bold text-accent hover:underline">
         {t('designer:banner.openOwn', 'Open the dashboard as yourself')}

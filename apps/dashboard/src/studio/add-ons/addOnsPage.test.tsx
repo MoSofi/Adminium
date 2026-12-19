@@ -719,7 +719,7 @@ describe('AddOnsPage', () => {
           body: {
             error: {
               code: 'VALIDATION_FAILED',
-              message: '"sample-desk" is an app, not an add-on. Install it from Studio → Hosted apps.',
+              message: '"sample-desk" is an app, not an add-on. Install it from Admin → Hosted apps.',
               requestId: 'r',
             },
           },

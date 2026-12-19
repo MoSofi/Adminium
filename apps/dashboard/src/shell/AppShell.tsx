@@ -304,7 +304,7 @@ export function AppShell() {
         manager.register({
           id: 'go-studio',
           group: 'Navigation',
-          label: t('shortcuts.studio', 'Go to Studio'),
+          label: t('shortcuts.studio', 'Go to Admin'),
           keys: ['G', 'then', 'S'],
           handler: () => void navigate({ to: '/studio' }),
         }),

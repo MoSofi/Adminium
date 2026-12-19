@@ -125,7 +125,7 @@ function ByoPanel({ highlighted = false }: { highlighted?: boolean }): ReactNode
         <p className="text-body-sm text-fg-muted">
           {t(
             'studio:settingsAi.byo.body',
-            'Studio can generate a self-contained prompt from your schema. Run it in Claude Code, ChatGPT, or any tool you like, then paste the JSON it returns back into the connect wizard. Same validation, same review, same result as the direct path.',
+            'Adminium can generate a self-contained prompt from your schema. Run it in Claude Code, ChatGPT, or any tool you like, then paste the JSON it returns back into the connect wizard. Same validation, same review, same result as the direct path.',
           )}
         </p>
         <div>

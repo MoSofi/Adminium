@@ -502,7 +502,7 @@
       "email": "Send til",
       "noEmail": "Ingen — behold det på posten",
       "noEmailSlot": "Denne bilagstype har ikke noget adressefelt og kan derfor ikke sendes.",
-      "noSmtp": "Dette Adminium har endnu ingen e-mailserver, så der kan ikke sendes noget. Opsæt en under Studio → Indstillinger → E-mail.",
+      "noSmtp": "Dette Adminium har endnu ingen e-mailserver, så der kan ikke sendes noget. Opsæt en under Administration → Indstillinger → E-mail.",
       "stored": "Bliver altid på posten."
     },
     "disabled": "slået fra",
@@ -697,7 +697,7 @@
     "openApp": "Åbn din app",
     "run": "Generér dashboard",
     "subtitle": "Én side pr. medtaget tabel plus dashboards pr. domæne — formål:",
-    "successBody": "{pages} sider i {groups} navigationsgrupper — genereret fra dit skema, redigerbare i Studio.",
+    "successBody": "{pages} sider i {groups} navigationsgrupper — genereret fra dit skema, redigerbare i Administration.",
     "successTitle": "Dit dashboard er klar",
     "title": "Generér din app",
     "blankBody": "Der blev ikke genereret noget, præcis som du bad om. Byg din første side fra denne forbindelse, når du er klar.",
@@ -1881,7 +1881,7 @@
       "save": "Gem ændringer",
       "saveFailed": "Ændringerne kunne ikke gemmes",
       "schemaFailed": "Tabellerne kunne ikke vises",
-      "schemaFailedBody": "Denne forbindelse er måske ikke analyseret endnu. Kør introspektion fra Studio → Dataforbindelser.",
+      "schemaFailedBody": "Denne forbindelse er måske ikke analyseret endnu. Kør introspektion fra Administration → Dataforbindelser.",
       "title": "Rediger side"
     },
     "empty": {
@@ -1948,9 +1948,9 @@
         "failed": "Det virkede ikke",
         "partial": "Én af de ting, siden mangler, kan ikke tilføjes for dig, så den vil stadig være ufuldstændig bagefter.",
         "cannot": "Den her kan Adminium ikke tilføje for dig",
-        "cannotBody": "Denne side skal bruge en henvisning til en anden tabel, som skal sættes op under Studio → Skema.",
+        "cannotBody": "Denne side skal bruge en henvisning til en anden tabel, som skal sættes op under Administration → Skema.",
         "halfDone": "Kolonnerne blev tilføjet, men Adminium kunne ikke notere, hvad de betyder",
-        "halfDoneBody": "Intet skal køres igen — kolonnerne findes. Angiv deres betydning under Studio → Skema, eller bed en administrator om det."
+        "halfDoneBody": "Intet skal køres igen — kolonnerne findes. Angiv deres betydning under Administration → Skema, eller bed en administrator om det."
       },
       "needs": "For at bygge siden mangler tabellen:",
       "noDdl": "Adminium kan ikke ændre denne tabel for dig",
@@ -1964,7 +1964,7 @@
       "slotOnly": "Intet i denne tabel kan udfylde området “{slot}”.",
       "tag": {
         "title": "Brug en kolonne, du allerede har",
-        "help": "Dette noterer kun, hvad kolonnen betyder. Din database ændres ikke, og du kan fortryde det under Studio → Skema.",
+        "help": "Dette noterer kun, hvad kolonnen betyder. Din database ændres ikke, og du kan fortryde det under Administration → Skema.",
         "action": "Brug denne kolonne",
         "failed": "Kolonnen kunne ikke markeres"
       },
@@ -1983,9 +1983,9 @@
         "confirm": "Opret tabellen",
         "noDdl": "Adminium kan ikke oprette en tabel her",
         "halfDone": "Tabellen blev oprettet, men Adminium kunne ikke gemme, hvad dens kolonner betyder",
-        "halfDoneBody": "Intet skal køres igen — tabellen findes. Angiv kolonnernes betydning i Studio → Skema, eller bed en administrator om det.",
+        "halfDoneBody": "Intet skal køres igen — tabellen findes. Angiv kolonnernes betydning i Administration → Skema, eller bed en administrator om det.",
         "notReread": "Tabellen blev oprettet, men Adminium kunne ikke læse den ind igen endnu",
-        "notRereadBody": "Intet skal køres igen. Opdater skemaet fra Studio → Dataforbindelser, og vælg derefter den nye tabel her."
+        "notRereadBody": "Intet skal køres igen. Opdater skemaet fra Administration → Dataforbindelser, og vælg derefter den nye tabel her."
       },
       "related": {
         "title": "Brug datoerne fra en tilknyttet tabel",
@@ -2242,7 +2242,7 @@
     },
     "loadFailed": "Projektet kunne ikke indlæses",
     "mode": {
-      "dev": "Udvikling: mappen og Studio holdes i takt",
+      "dev": "Udvikling: mappen og Administration holdes i takt",
       "label": "Kører som",
       "server": "Server: mappen ændres kun ved en udrulning"
     },
@@ -2458,13 +2458,13 @@
       "optionsAnything": "Hvad som helst",
       "optionsInline": "Disse værdier",
       "optionsList": "En liste",
-      "optionsListHelp": "Selve listerne redigerer du under Studio → Lister.",
+      "optionsListHelp": "Selve listerne redigerer du under Administration → Lister.",
       "optionsListLabel": "Liste",
       "optionsListUnavailable": "Listerne kunne ikke læses.",
       "optionsMissingList": "{key} (ikke på denne server)",
       "optionsPickList": "Vælg en liste…",
       "optionsSource": "Tilladte værdier",
-      "optionsSourceHelp": "En liste skrives én gang i Studio og bruges af hver kolonne, der nævner den.",
+      "optionsSourceHelp": "En liste skrives én gang i Administration og bruges af hver kolonne, der nævner den.",
       "optionsValues": "Værdierne",
       "decided": {
         "title": "Bestemt af Adminium",
@@ -2606,7 +2606,7 @@
       "title": "Assistent"
     },
     "byo": {
-      "body": "Studio kan generere en selvstændig prompt ud fra dit skema. Kør den i Claude Code, ChatGPT eller et hvilket som helst værktøj, og indsæt derefter den returnerede JSON tilbage i forbindelsesguiden. Samme validering, samme gennemgang, samme resultat som den direkte vej.",
+      "body": "Adminium kan generere en selvstændig prompt ud fra dit skema. Kør den i Claude Code, ChatGPT eller et hvilket som helst værktøj, og indsæt derefter den returnerede JSON tilbage i forbindelsesguiden. Samme validering, samme gennemgang, samme resultat som den direkte vej.",
       "guarantee1": "Prompten indeholder kun dit skema og aggregeret statistik — aldrig rækkedata som standard.",
       "guarantee2": "Ingen legitimationsoplysninger, instans-URL eller identifikatorer er indlejret.",
       "guarantee3": "BYO-kørsler foretager ingen netværkskald.",
@@ -3402,7 +3402,7 @@
     "title": "Analyserer dit skema",
     "trust": "Vi læser kun dit skema og dine data. Intet ændres."
   },
-  "title": "Studio",
+  "title": "Administration",
   "translations": {
     "addLanguage": "Tilføj et sprog",
     "added": {
@@ -3574,7 +3574,7 @@
       "authors": "Sådan tilføjer forfattere oversættelser",
       "body": "Forfatteren har ikke flyttet dens ord ind i en mappe translations/. Når en opdatering bringer en, vises dens ord her, på hvert sprog denne server har, og dine ændringer overlever derefter hver opdatering.",
       "openApps": "Åbn i Apps",
-      "rename": "Dens tabel-, kolonne- og sidenavne kan stadig omdøbes i Studio › Apps › {name}.",
+      "rename": "Dens tabel-, kolonne- og sidenavne kan stadig omdøbes i Administration › Apps › {name}.",
       "title": "Denne apps skærme kan ikke redigeres endnu"
     },
     "noPackages": "Ingen pakke matcher den søgning.",
@@ -4454,7 +4454,7 @@
     "disableLine3": "Tabellerne, posterne og indstillingerne forbliver, som de er.",
     "crumb": "Apps",
     "sampleLedger": "Adminiums liste over eksempelposter",
-    "customerApiOff": "Siderne åbner, men de kan hverken læse eller gemme noget: den offentlige API er slået fra. Slå den til under Studio › API-nøgler.",
+    "customerApiOff": "Siderne åbner, men de kan hverken læse eller gemme noget: den offentlige API er slået fra. Slå den til under Administration › API-nøgler.",
     "customerNoAccess": "Siderne åbner, men de kan hverken læse eller gemme noget: appen blev installeret uden sin offentlige adgang. Opdater appen, og tillad den.",
     "phone": "Telefonapp",
     "phoneLine": "Denne app har en telefonapp til kunder. Adminium viser den ikke til nogen: Den kører på en telefon og når det, gæster må nå, med sin egen nøgle. Slår du kundeskærmene fra, stopper den også.",
@@ -4565,7 +4565,7 @@
       "noEmailConfirmNetwork": "En tilmelding her bekræftes via e-mail, men netværksfunktionerne er slået fra på serveren, så linket i den e-mail ville ikke kunne åbnes. Der sendes ingen e-mail, og ingen bliver tilmeldt, før de er slået til.",
       "noEmailConfirmDesktop": "En tilmelding her bekræftes via e-mail, men skrivebordsappen kan ikke nås fra internettet, så linket i den e-mail ville ikke kunne åbnes. Der sendes ingen e-mail, og ingen bliver tilmeldt her.",
       "noPublicAddress": "Denne app har ingen offentlig adresse, så der kan ikke sendes et loginlink. Knyt et domæne til dens kundeside, eller angiv serverens offentlige adresse.",
-      "currency": "Denne database har ingen valuta, så appens beløb vises i amerikanske dollar på dashboardet og uden valuta i dens e-mails. Vælg en under Studio › Forbindelser › Regionale indstillinger."
+      "currency": "Denne database har ingen valuta, så appens beløb vises i amerikanske dollar på dashboardet og uden valuta i dens e-mails. Vælg en under Administration › Forbindelser › Regionale indstillinger."
     },
     "createConfirmed": "Tilføje til {table} og få en bekræftelsesmail",
     "phoneKey": "Giv appens telefonapp sin egen nøgle til det, gæster allerede må nå. Den virker fra en telefonapp, aldrig fra en webside."
@@ -8769,7 +8769,7 @@
       "emptyTitle": "{name} har endnu ingen virksomhedsoplysninger.",
       "emptyBody": "Dens juridiske meddelelse, fortrydelsesformular, betalingsside og kvitteringer angiver ingen sælger, før du udfylder dette. Det overtages aldrig fra en anden app eller fra denne server.",
       "fromAppTitle": "Læst fra {name}s egne indstillinger.",
-      "fromAppBody": "Gem her for i stedet at angive virksomheden fra Studio: Disse oplysninger går så forud for appens indstillinger.",
+      "fromAppBody": "Gem her for i stedet at angive virksomheden fra Administration: Disse oplysninger går så forud for appens indstillinger.",
       "who": "Hvem der sælger her",
       "whoSub": "Bruges i den juridiske meddelelse, fortrydelsesformularen, betalingssiden og kvitteringerne. Pr. app: aldrig overtaget fra en anden app.",
       "name": "Virksomhedsnavn",

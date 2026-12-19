@@ -203,7 +203,7 @@ export default {
     "userMenu": "Menu du compte",
     "profile": "Profil",
     "preferences": "Préférences",
-    "studio": "Studio",
+    "studio": "Administration",
     "dataConnections": "Connexions de données",
     "workspaceSettings": "Paramètres du serveur",
     "help": "Centre d’aide",
@@ -242,7 +242,7 @@ export default {
     "panel": "Afficher le panneau des raccourcis",
     "search": "Activer la recherche",
     "sidebar": "Afficher/masquer la barre latérale",
-    "studio": "Aller au Studio",
+    "studio": "Aller à l’Administration",
     "theme": "Basculer clair / sombre",
     "then": "puis",
     "footerPre": "Appuyez sur",
@@ -320,7 +320,7 @@ export default {
     },
     "emptyNoPages": {
       "title": "Aucune page pour l’instant",
-      "body": "Une base de données est connectée, mais aucune page n’en a encore été créée. Créez-les dans le Studio ou installez une application."
+      "body": "Une base de données est connectée, mais aucune page n’en a encore été créée. Créez-les dans l’Administration ou installez une application."
     },
     "emptyWithheld": {
       "title": "Aucune page partagée avec vous pour l’instant",
@@ -340,17 +340,17 @@ export default {
     },
     "connectionPaused": {
       "title": "Cette connexion est en pause",
-      "body": "Un administrateur a mis en pause la base de données derrière cette page, qui ne charge donc aucune donnée pour le moment. Rien n’a été supprimé — tout revient dès que la connexion est reprise dans Studio → Connexions de données.",
+      "body": "Un administrateur a mis en pause la base de données derrière cette page, qui ne charge donc aucune donnée pour le moment. Rien n’a été supprimé — tout revient dès que la connexion est reprise dans Administration → Connexions de données.",
       "secondary": "Retour"
     },
     "appDisabled": {
       "title": "Cette app est désactivée",
-      "body": "Un administrateur a désactivé cette app. Rien n’a été supprimé — réactivez-la dans Studio → Apps.",
+      "body": "Un administrateur a désactivé cette app. Rien n’a été supprimé — réactivez-la dans Administration → Apps.",
       "secondary": "Retour"
     },
     "screensOff": {
       "title": "Ces écrans sont désactivés",
-      "body": "Les écrans du personnel de cette app ont été désactivés. Rien n’a été supprimé — réactivez-les dans Studio → Apps.",
+      "body": "Les écrans du personnel de cette app ont été désactivés. Rien n’a été supprimé — réactivez-les dans Administration → Apps.",
       "secondary": "Retour"
     },
     "appExternal": {
@@ -360,7 +360,7 @@ export default {
     },
     "partOff": {
       "title": "Cette partie de l’application est désactivée",
-      "body": "Un administrateur a désactivé cette partie de l’application. Rien n’a été supprimé — réactivez-la dans Studio → Applications, sous Parties.",
+      "body": "Un administrateur a désactivé cette partie de l’application. Rien n’a été supprimé — réactivez-la dans Administration → Applications, sous Parties.",
       "secondary": "Retour"
     },
     "partsOff": {
@@ -922,7 +922,7 @@ export default {
       "noConnectionTitle": "Cette page n’a aucune connexion à une base de données",
       "noDateColumns": "Cette table n’a aucune colonne de type date ou horodatage.",
       "noFilters": "Aucun filtre — toutes les lignes de la table sont comptées.",
-      "noSnapshotBody": "Les tables et les colonnes proviennent de la dernière introspection de la connexion. Lancez une introspection dans le Studio, puis rouvrez cet éditeur.",
+      "noSnapshotBody": "Les tables et les colonnes proviennent de la dernière introspection de la connexion. Lancez une introspection dans l’Administration, puis rouvrez cet éditeur.",
       "noSnapshotTitle": "Aucun instantané de schéma pour cette connexion",
       "op": {
         "between": "est compris entre",

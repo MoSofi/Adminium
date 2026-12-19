@@ -76,7 +76,7 @@ export function ActionSettings(props: ActionSettingsProps): ReactNode {
           <p className="text-xs text-fg-muted">
             {t(
               'automations:insp.documentNote',
-              'This step belongs to a document mapping. Change what it draws, and who it is emailed to, in Studio › Document mappings.',
+              'This step belongs to a document mapping. Change what it draws, and who it is emailed to, in Admin › Document mappings.',
             )}
           </p>
         </Card>

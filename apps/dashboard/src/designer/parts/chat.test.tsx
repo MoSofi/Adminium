@@ -245,7 +245,7 @@ describe('a published app offered before one is built', () => {
   it('answered yes, keeps the way to the Apps page; answered no or never, has no button left', () => {
     render(<AppOfferCard card={card} answered accepted busy={false} onUse={vi.fn()} onSkip={vi.fn()} />);
     expect(screen.getByText('You chose Maker Shop.')).not.toBeNull();
-    expect(screen.getByRole('link', { name: 'Open Studio → Apps' }).getAttribute('href')).toBe('/studio/apps#app=maker-shop');
+    expect(screen.getByRole('link', { name: 'Open Admin → Apps' }).getAttribute('href')).toBe('/studio/apps#app=maker-shop');
     expect(screen.queryByRole('button')).toBeNull();
     cleanup();
     render(<AppOfferCard card={card} answered accepted={false} busy={false} onUse={vi.fn()} onSkip={vi.fn()} />);

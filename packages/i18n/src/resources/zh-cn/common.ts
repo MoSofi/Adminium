@@ -203,7 +203,7 @@ export default {
     "userMenu": "账户菜单",
     "profile": "个人资料",
     "preferences": "偏好设置",
-    "studio": "Studio",
+    "studio": "管理后台",
     "dataConnections": "数据连接",
     "workspaceSettings": "服务器设置",
     "help": "帮助中心",
@@ -242,7 +242,7 @@ export default {
     "panel": "显示快捷键面板",
     "search": "聚焦搜索框",
     "sidebar": "切换侧边栏",
-    "studio": "转到 Studio",
+    "studio": "转到管理后台",
     "theme": "切换浅色 / 深色",
     "then": "然后",
     "footerPre": "随时按",
@@ -320,7 +320,7 @@ export default {
     },
     "emptyNoPages": {
       "title": "还没有页面",
-      "body": "已连接数据库，但尚未从中创建任何页面。请在 Studio 中创建，或安装一个应用。"
+      "body": "已连接数据库，但尚未从中创建任何页面。请在管理后台中创建，或安装一个应用。"
     },
     "emptyWithheld": {
       "title": "尚无与您共享的页面",
@@ -340,17 +340,17 @@ export default {
     },
     "connectionPaused": {
       "title": "此连接已暂停",
-      "body": "管理员暂停了此页面所用的数据库，因此当前不会加载数据。没有任何内容被删除 — 在 Studio → 数据连接中恢复该连接后即可恢复正常。",
+      "body": "管理员暂停了此页面所用的数据库，因此当前不会加载数据。没有任何内容被删除 — 在管理后台 → 数据连接中恢复该连接后即可恢复正常。",
       "secondary": "返回"
     },
     "appDisabled": {
       "title": "此应用已关闭",
-      "body": "管理员关闭了此应用。没有删除任何内容——在 Studio → 应用 中开启即可。",
+      "body": "管理员关闭了此应用。没有删除任何内容——在管理后台 → 应用 中开启即可。",
       "secondary": "返回"
     },
     "screensOff": {
       "title": "这些界面已关闭",
-      "body": "此应用的员工界面已关闭。没有删除任何内容——在 Studio → 应用 中开启即可。",
+      "body": "此应用的员工界面已关闭。没有删除任何内容——在管理后台 → 应用 中开启即可。",
       "secondary": "返回"
     },
     "appExternal": {
@@ -360,7 +360,7 @@ export default {
     },
     "partOff": {
       "title": "应用的这一部分已关闭",
-      "body": "管理员关闭了应用的这一部分。没有删除任何内容——请在“工作室 → 应用”的“组成部分”中重新开启。",
+      "body": "管理员关闭了应用的这一部分。没有删除任何内容——请在“管理后台 → 应用”的“组成部分”中重新开启。",
       "secondary": "返回"
     },
     "partsOff": {
@@ -922,7 +922,7 @@ export default {
       "noConnectionTitle": "此页面没有数据库连接",
       "noDateColumns": "此数据表没有日期或时间戳列。",
       "noFilters": "没有筛选条件——表中的每一行都会被计入。",
-      "noSnapshotBody": "表和列来自该连接上次内省的结果。请在 Studio 中运行内省，然后重新打开此编辑器。",
+      "noSnapshotBody": "表和列来自该连接上次内省的结果。请在管理后台中运行内省，然后重新打开此编辑器。",
       "noSnapshotTitle": "此连接没有架构快照",
       "op": {
         "between": "介于",

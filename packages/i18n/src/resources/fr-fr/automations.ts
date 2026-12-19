@@ -220,7 +220,7 @@ export default {
     "delete": "Supprimer",
     "close": "Fermer",
     "settings": "Réglages",
-    "documentNote": "Cette étape appartient à un mappage de document. Modifiez ce qu’elle génère, et à qui elle l’envoie, dans Studio › Mappages de documents.",
+    "documentNote": "Cette étape appartient à un mappage de document. Modifiez ce qu’elle génère, et à qui elle l’envoie, dans Administration › Mappages de documents.",
     "wordsIs": "{link} : {addOn} indique {state}",
     "wordsNot": "{link} : {addOn} n’indique pas {state}",
     "wordsIn": "en stock",

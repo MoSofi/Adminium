@@ -211,7 +211,7 @@ export const SYSTEM_STATES: Record<SystemStateId, SystemStateSpec> = {
     title: { key: 'states.connectionPaused.title', en: 'This connection is paused' },
     body: {
       key: 'states.connectionPaused.body',
-      en: 'An admin paused the database behind this page, so it is not loading data right now. Nothing has been deleted — it comes back as soon as the connection is resumed in Studio → Data connections.',
+      en: 'An admin paused the database behind this page, so it is not loading data right now. Nothing has been deleted — it comes back as soon as the connection is resumed in Admin → Data connections.',
     },
     secondary: { key: 'states.connectionPaused.secondary', en: 'Go back' },
   },
@@ -227,7 +227,7 @@ export const SYSTEM_STATES: Record<SystemStateId, SystemStateSpec> = {
     title: { key: 'states.appDisabled.title', en: 'This app is switched off' },
     body: {
       key: 'states.appDisabled.body',
-      en: 'An admin switched this app off. Nothing was deleted — switch it on in Studio → Apps.',
+      en: 'An admin switched this app off. Nothing was deleted — switch it on in Admin → Apps.',
     },
     secondary: { key: 'states.appDisabled.secondary', en: 'Go back' },
   },
@@ -239,7 +239,7 @@ export const SYSTEM_STATES: Record<SystemStateId, SystemStateSpec> = {
     title: { key: 'states.partOff.title', en: 'This part of the app is switched off' },
     body: {
       key: 'states.partOff.body',
-      en: 'An admin switched this part of the app off. Nothing was deleted — switch it on in Studio → Apps, under Parts.',
+      en: 'An admin switched this part of the app off. Nothing was deleted — switch it on in Admin → Apps, under Parts.',
     },
     secondary: { key: 'states.partOff.secondary', en: 'Go back' },
   },
@@ -250,7 +250,7 @@ export const SYSTEM_STATES: Record<SystemStateId, SystemStateSpec> = {
     title: { key: 'states.screensOff.title', en: 'These screens are switched off' },
     body: {
       key: 'states.screensOff.body',
-      en: 'An admin switched off this app’s staff screens. Nothing was deleted — switch them on in Studio → Apps.',
+      en: 'An admin switched off this app’s staff screens. Nothing was deleted — switch them on in Admin → Apps.',
     },
     secondary: { key: 'states.screensOff.secondary', en: 'Go back' },
   },

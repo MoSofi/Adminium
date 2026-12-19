@@ -177,7 +177,7 @@ describe('a skin session’s work area', () => {
   it('says why the shop shows nothing with its public API off, and where to turn it on', async () => {
     draw(STATE({ publicApi: 'off' }));
     expect(await screen.findByText('The shop can’t read its products here: its public API is off.')).toBeTruthy();
-    expect(screen.getByText(/Turn on “Serve the public API” on Studio’s Public API page, then reload the preview\./)).toBeTruthy();
+    expect(screen.getByText(/Turn on “Serve the public API” on the Public API page in Admin, then reload the preview\./)).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Open the Public API page' }).getAttribute('href')).toBe('/studio/public-api');
   });
 
@@ -261,7 +261,7 @@ describe('Use on this shop', () => {
     expect(await screen.findByText('This server’s operator checks every skin before it is worn. ecommerce-shop keeps its look until then.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Preview (only you, on this server’s preview address)' })).toBeTruthy();
     expect(await screen.findByText(/Every install of ecommerce-shop wears skin-ecommerce-shop-tide/)).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Open Studio › Skins' }).getAttribute('href')).toBe('/studio/add-ons#skins');
+    expect(screen.getByRole('link', { name: 'Open Admin › Skins' }).getAttribute('href')).toBe('/studio/add-ons#skins');
     fireEvent.click(screen.getByRole('button', { name: 'Send for the operator’s check' }));
     expect(await screen.findByText(/Harbour 1.0.1 is held until the server’s operator checks it/)).toBeTruthy();
     expect(calls.some((call) => call.url.endsWith('/use'))).toBe(false);
@@ -441,7 +441,7 @@ describe('the skins offered before a new look is made', () => {
   it('says what was chosen once answered', () => {
     render(<SkinsOfferCard card={CARD} answered picked={{ key: 'skin-ecommerce-shop-tide', action: 'use' }} busy={false} onUse={vi.fn()} onStart={vi.fn()} onNew={vi.fn()} />);
     expect(screen.getByText('You chose Tide.')).toBeTruthy();
-    expect(screen.getByRole('link', { name: /Open Studio › Add-ons › Skins/ }).getAttribute('href')).toBe('/studio/add-ons#skins');
+    expect(screen.getByRole('link', { name: /Open Admin › Add-ons › Skins/ }).getAttribute('href')).toBe('/studio/add-ons#skins');
     expect(screen.queryByRole('button', { name: 'Use it' })).toBeNull();
   });
 });

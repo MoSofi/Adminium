@@ -58,7 +58,7 @@ export function customerTrouble(access: AppSettingsView['publicAccess'], appKey 
   if (!access.apiOn) {
     return t(
       'studio:appSettings.customerApiOff',
-      'These pages open, but they cannot read or save anything: the public API is switched off. Switch it on under Studio › API keys.',
+      'These pages open, but they cannot read or save anything: the public API is switched off. Switch it on under Admin › API keys.',
     );
   }
   return null;

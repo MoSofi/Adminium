@@ -286,11 +286,11 @@ export function FitTableSetup({
           halfDone.kind === 'meanings'
             ? `${t(
                 'studio:pages.fit.table.halfDoneBody',
-                'Nothing needs running again — the table exists. Set its columns’ meaning in Studio → Schema, or ask an administrator to.',
+                'Nothing needs running again — the table exists. Set its columns’ meaning in Admin → Schema, or ask an administrator to.',
               )} ${halfDone.message}`
             : t(
                 'studio:pages.fit.table.notRereadBody',
-                'Nothing needs running again. Refresh the schema from Studio → Data connections, then choose the new table here.',
+                'Nothing needs running again. Refresh the schema from Admin → Data connections, then choose the new table here.',
               )
         }
       />

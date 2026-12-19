@@ -220,7 +220,7 @@ export default {
     "delete": "刪除",
     "close": "關閉",
     "settings": "設定",
-    "documentNote": "此步驟屬於某個文件對應。要變更它產生的內容和寄送對象，請前往 Studio › 文件對應。",
+    "documentNote": "此步驟屬於某個文件對應。要變更它產生的內容和寄送對象，請前往管理後台 › 文件對應。",
     "wordsIs": "{link}：{addOn} 顯示{state}",
     "wordsNot": "{link}：{addOn} 未顯示{state}",
     "wordsIn": "有貨",

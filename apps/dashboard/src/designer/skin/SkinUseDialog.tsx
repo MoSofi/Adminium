@@ -131,9 +131,9 @@ export function SkinUseDialog({ session, state, onClose, onUse }: { session: Des
               <p className="m-0 text-[12.5px] leading-normal text-fg-muted">{t('designer:skin.useOwnPick', 'A page with a skin of its own keeps it: choose one page’s skin on the surfaces page.')}</p>
               {everyInstall !== null && everyInstall.key !== local?.key ? (
                 <div className="flex flex-col gap-1 rounded-[10px] border border-border bg-surface-2 px-3 py-2.5 text-[12.5px] leading-normal">
-                  <span>{t('designer:skin.useSwitchOn', 'Every install of {app} wears {skin}, set in Studio › Skins. {shop} keeps this as its own choice and wears it once that is turned off.', { app: state.app, skin: everyInstall.key, shop: address })}</span>
+                  <span>{t('designer:skin.useSwitchOn', 'Every install of {app} wears {skin}, set in Admin › Skins. {shop} keeps this as its own choice and wears it once that is turned off.', { app: state.app, skin: everyInstall.key, shop: address })}</span>
                   <a href={SKINS_PAGE} className="self-start font-bold text-accent underline-offset-2 hover:underline">
-                    {t('designer:skin.useOpenSkins', 'Open Studio › Skins')}
+                    {t('designer:skin.useOpenSkins', 'Open Admin › Skins')}
                   </a>
                 </div>
               ) : null}

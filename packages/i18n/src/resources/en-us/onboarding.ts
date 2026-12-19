@@ -86,7 +86,7 @@ export default {
     "next": {
       "blank": "Your server is ready. Add a page whenever you are — nothing was generated, exactly as you asked.",
       "connected": "Your server is ready. The pages made from your database are on the dashboard.",
-      "connectedNoPages": "Your server is ready. Your database is connected; add pages from Studio whenever you are.",
+      "connectedNoPages": "Your server is ready. Your database is connected; add pages from Admin whenever you are.",
       "generate": "Your server is ready. Next we will pick the tables to include and generate your pages.",
       "ready": "Your server is ready."
     },

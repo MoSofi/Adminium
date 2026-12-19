@@ -261,7 +261,7 @@ export function FitColumnSetup({
         )}
         body={`${t(
           'studio:pages.fit.columns.halfDoneBody',
-          'Nothing needs running again — the columns exist. Set their meaning in Studio → Schema, or ask an administrator to.',
+          'Nothing needs running again — the columns exist. Set their meaning in Admin → Schema, or ask an administrator to.',
         )} ${halfDone}`}
       />
     );
@@ -276,7 +276,7 @@ export function FitColumnSetup({
         title={t('studio:pages.fit.columns.cannot', 'Adminium cannot add this one for you')}
         body={t(
           'studio:pages.fit.columns.cannotBody',
-          'This page needs a link to another table, which has to be set up in Studio → Schema.',
+          'This page needs a link to another table, which has to be set up in Admin → Schema.',
         )}
       />
     );

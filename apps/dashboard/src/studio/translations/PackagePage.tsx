@@ -369,7 +369,7 @@ function NoWords({ summary }: { summary: PackageSummary }): ReactNode {
                     'Its author hasn’t moved its words into a translations/ folder. When an update brings one, its words show here, in every language this server has, and your edits from then on survive every update.',
                   )}
             </p>
-            <p>{t('studio:translations.noFolder.rename', 'Its table, column and page names can still be renamed in Studio › Apps › {name}.', { name: summary.name })}</p>
+            <p>{t('studio:translations.noFolder.rename', 'Its table, column and page names can still be renamed in Admin › Apps › {name}.', { name: summary.name })}</p>
           </>
         }
       >

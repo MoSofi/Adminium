@@ -1006,7 +1006,7 @@ function EditPageForm({ page }: { page: PageSummaryDto }) {
                   title={t('studio:pages.editor.schemaFailed', 'Tables could not be listed')}
                   body={t(
                     'studio:pages.editor.schemaFailedBody',
-                    'This connection may not have been analysed yet. Run introspection from Studio → Data connections.',
+                    'This connection may not have been analysed yet. Run introspection from Admin → Data connections.',
                   )}
                 />
               ) : null}

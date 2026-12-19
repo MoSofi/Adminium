@@ -177,7 +177,7 @@ export default {
     "userMenu": "Account menu",
     "profile": "Profile",
     "preferences": "Preferences",
-    "studio": "Studio",
+    "studio": "Admin",
     "dataConnections": "Data connections",
     "workspaceSettings": "Server settings",
     "help": "Help centre",
@@ -197,7 +197,7 @@ export default {
     "panel": "Show shortcuts panel",
     "search": "Focus search",
     "sidebar": "Toggle sidebar",
-    "studio": "Go to Studio",
+    "studio": "Go to Admin",
     "theme": "Toggle light / dark",
     "then": "then",
     "footerPre": "Press",
@@ -275,7 +275,7 @@ export default {
     },
     "emptyNoPages": {
       "title": "No pages yet",
-      "body": "A database is connected, but no pages have been made from it yet. Make them in Studio, or install an app."
+      "body": "A database is connected, but no pages have been made from it yet. Make them in Admin, or install an app."
     },
     "emptyWithheld": {
       "title": "No pages shared with you yet",
@@ -295,17 +295,17 @@ export default {
     },
     "connectionPaused": {
       "title": "This connection is paused",
-      "body": "An admin paused the database behind this page, so it is not loading data right now. Nothing has been deleted — it comes back as soon as the connection is resumed in Studio → Data connections.",
+      "body": "An admin paused the database behind this page, so it is not loading data right now. Nothing has been deleted — it comes back as soon as the connection is resumed in Admin → Data connections.",
       "secondary": "Go back"
     },
     "appDisabled": {
       "title": "This app is switched off",
-      "body": "An admin switched this app off. Nothing was deleted — switch it on in Studio → Apps.",
+      "body": "An admin switched this app off. Nothing was deleted — switch it on in Admin → Apps.",
       "secondary": "Go back"
     },
     "screensOff": {
       "title": "These screens are switched off",
-      "body": "An admin switched off this app’s staff screens. Nothing was deleted — switch them on in Studio → Apps.",
+      "body": "An admin switched off this app’s staff screens. Nothing was deleted — switch them on in Admin → Apps.",
       "secondary": "Go back"
     },
     "appExternal": {
@@ -315,7 +315,7 @@ export default {
     },
     "partOff": {
       "title": "This part of the app is switched off",
-      "body": "An admin switched this part of the app off. Nothing was deleted — switch it on in Studio → Apps, under Parts.",
+      "body": "An admin switched this part of the app off. Nothing was deleted — switch it on in Admin → Apps, under Parts.",
       "secondary": "Go back"
     },
     "partsOff": {

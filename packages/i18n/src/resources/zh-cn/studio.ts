@@ -512,7 +512,7 @@ export default {
       "email": "发送给",
       "noEmail": "不发送——只留在记录上",
       "noEmailSlot": "这种单据没有地址字段，因此无法发送。",
-      "noSmtp": "这套 Adminium 还没有设置邮件服务器，因此无法发送。请在 Studio → 设置 → 邮件中设置一个。",
+      "noSmtp": "这套 Adminium 还没有设置邮件服务器，因此无法发送。请在管理后台 → 设置 → 邮件中设置一个。",
       "stored": "始终留在记录上。"
     },
     "disabled": "已关闭",
@@ -707,7 +707,7 @@ export default {
     "openApp": "打开你的应用",
     "run": "生成仪表板",
     "subtitle": "每个已包含的表一个页面，外加按领域生成的仪表板——意图：",
-    "successBody": "{pages} 个页面，分布于 {groups} 个导航组——由你的架构生成，可在 Studio 中编辑。",
+    "successBody": "{pages} 个页面，分布于 {groups} 个导航组——由你的架构生成，可在管理后台中编辑。",
     "successTitle": "你的仪表板已就绪",
     "title": "生成你的应用",
     "blankBody": "按照你的要求，没有生成任何内容。准备好后，即可基于此连接构建你的第一个页面。",
@@ -1891,7 +1891,7 @@ export default {
       "save": "保存更改",
       "saveFailed": "无法保存更改",
       "schemaFailed": "无法列出数据表",
-      "schemaFailedBody": "此连接可能尚未分析。请在“工作室 → 数据连接”中运行架构分析。",
+      "schemaFailedBody": "此连接可能尚未分析。请在“管理后台 → 数据连接”中运行架构分析。",
       "title": "编辑页面"
     },
     "empty": {
@@ -1958,9 +1958,9 @@ export default {
         "failed": "操作未成功",
         "partial": "此页面所需的其中一项无法为你添加，因此之后仍会不完整。",
         "cannot": "这一项 Adminium 无法为你添加",
-        "cannotBody": "此页面需要指向另一个表的关联，需要在 Studio → 结构 中设置。",
+        "cannotBody": "此页面需要指向另一个表的关联，需要在管理后台 → 结构 中设置。",
         "halfDone": "列已添加，但 Adminium 无法记录它们的含义",
-        "halfDoneBody": "无需重新执行——这些列已存在。请在 Studio → 结构 中设置它们的含义，或请管理员代为设置。"
+        "halfDoneBody": "无需重新执行——这些列已存在。请在管理后台 → 结构 中设置它们的含义，或请管理员代为设置。"
       },
       "needs": "要构建此页面，该表还需要：",
       "noDdl": "Adminium 无法为你修改此表",
@@ -1974,7 +1974,7 @@ export default {
       "slotOnly": "此表中没有内容可以填充“{slot}”区域。",
       "tag": {
         "title": "使用你已有的列",
-        "help": "这只记录该列的含义。你的数据库不会被修改，并且可以在 Studio → 结构 中撤销。",
+        "help": "这只记录该列的含义。你的数据库不会被修改，并且可以在管理后台 → 结构 中撤销。",
         "action": "使用此列",
         "failed": "无法标记该列"
       },
@@ -1993,9 +1993,9 @@ export default {
         "confirm": "创建表",
         "noDdl": "Adminium 无法在此创建表",
         "halfDone": "表已创建，但 Adminium 无法记录其列的含义",
-        "halfDoneBody": "无需再次运行——表已存在。请在 Studio → 架构 中设置其列的含义，或请管理员设置。",
+        "halfDoneBody": "无需再次运行——表已存在。请在管理后台 → 架构 中设置其列的含义，或请管理员设置。",
         "notReread": "表已创建，但 Adminium 暂时无法重新读取它",
-        "notRereadBody": "无需再次运行。请在 Studio → 数据连接 中刷新架构，然后在此选择新表。"
+        "notRereadBody": "无需再次运行。请在管理后台 → 数据连接 中刷新架构，然后在此选择新表。"
       },
       "related": {
         "title": "使用关联表的日期",
@@ -2252,7 +2252,7 @@ export default {
     },
     "loadFailed": "无法加载项目",
     "mode": {
-      "dev": "开发：文件夹与 Studio 保持同步",
+      "dev": "开发：文件夹与管理后台保持同步",
       "label": "运行方式",
       "server": "服务器：文件夹只随部署而改变"
     },
@@ -2468,13 +2468,13 @@ export default {
       "optionsAnything": "任意内容",
       "optionsInline": "这些值",
       "optionsList": "一个列表",
-      "optionsListHelp": "列表本身在 Studio → 列表 中编辑。",
+      "optionsListHelp": "列表本身在管理后台 → 列表 中编辑。",
       "optionsListLabel": "列表",
       "optionsListUnavailable": "无法读取列表。",
       "optionsMissingList": "{key}（不在此服务器上）",
       "optionsPickList": "选择一个列表…",
       "optionsSource": "允许的值",
-      "optionsSourceHelp": "列表在 Studio 中写一次，引用它的每一列都能使用。",
+      "optionsSourceHelp": "列表在管理后台中写一次，引用它的每一列都能使用。",
       "optionsValues": "这些值",
       "decided": {
         "title": "由 Adminium 决定",
@@ -2616,7 +2616,7 @@ export default {
       "title": "助手"
     },
     "byo": {
-      "body": "Studio 可以根据你的架构生成一个自包含的提示词。在 Claude Code、ChatGPT 或任意工具中运行它，然后将返回的 JSON 粘贴回连接向导。验证、审阅和结果都与直连方式相同。",
+      "body": "Adminium 可以根据你的架构生成一个自包含的提示词。在 Claude Code、ChatGPT 或任意工具中运行它，然后将返回的 JSON 粘贴回连接向导。验证、审阅和结果都与直连方式相同。",
       "guarantee1": "提示词仅包含你的架构和聚合统计——默认绝不包含行数据。",
       "guarantee2": "不嵌入任何凭据、实例 URL 或标识符。",
       "guarantee3": "BYO 运行不进行任何网络调用。",
@@ -3412,7 +3412,7 @@ export default {
     "title": "正在分析你的架构",
     "trust": "我们只读取你的架构和数据，不会做任何修改。"
   },
-  "title": "Studio",
+  "title": "管理后台",
   "translations": {
     "addLanguage": "添加语言",
     "added": {
@@ -3584,7 +3584,7 @@ export default {
       "authors": "作者如何添加翻译",
       "body": "它的作者还没有把文字移到 translations/ 文件夹中。当更新带来该文件夹时，它的文字会以此服务器的每种语言显示在这里，此后你的编辑会在每次更新后保留。",
       "openApps": "在应用中打开",
-      "rename": "它的表、列和页面名称仍可在 Studio › 应用 › {name} 中重命名。",
+      "rename": "它的表、列和页面名称仍可在管理后台 › 应用 › {name} 中重命名。",
       "title": "此应用的屏幕暂时无法编辑"
     },
     "noPackages": "没有软件包匹配该搜索。",
@@ -4464,7 +4464,7 @@ export default {
     "disableLine3": "数据表、记录和设置保持不变。",
     "crumb": "应用",
     "sampleLedger": "Adminium 的示例记录清单",
-    "customerApiOff": "这些页面可以打开，但无法读取或保存任何内容：公共 API 已关闭。请在 Studio › API 密钥中开启。",
+    "customerApiOff": "这些页面可以打开，但无法读取或保存任何内容：公共 API 已关闭。请在管理后台 › API 密钥中开启。",
     "customerNoAccess": "这些页面可以打开，但无法读取或保存任何内容：安装应用时未启用其公共访问。请更新应用并允许它。",
     "phone": "手机应用",
     "phoneLine": "此应用带有面向顾客的手机应用。Adminium 不向任何人提供它：它在手机上运行，并用专属密钥访问访客可以访问的内容。关闭顾客界面也会让它停止。",
@@ -4575,7 +4575,7 @@ export default {
       "noEmailConfirmNetwork": "此处的订阅需通过电子邮件确认，但此服务器已关闭网络功能，邮件中的链接将无法打开。不会发送任何邮件，在开启之前不会有人订阅成功。",
       "noEmailConfirmDesktop": "此处的订阅需通过电子邮件确认，但桌面应用无法从互联网访问，邮件中的链接将无法打开。不会发送任何邮件，此处不会有人订阅成功。",
       "noPublicAddress": "此应用没有公开地址，因此无法发送登录链接。请将域名映射到其客户界面，或设置服务器的公开地址。",
-      "currency": "此数据库未设置货币，因此应用的金额在仪表盘上以美元显示，在其邮件中不带货币。请在 Studio › 连接 › 区域设置中设置。"
+      "currency": "此数据库未设置货币，因此应用的金额在仪表盘上以美元显示，在其邮件中不带货币。请在管理后台 › 连接 › 区域设置中设置。"
     },
     "createConfirmed": "添加到 {table}，并收到确认邮件",
     "phoneKey": "为该应用的手机应用提供一个专属密钥，用于访客本来就可以访问的内容。它只能在手机应用中使用，不能在网页中使用。"
@@ -8779,7 +8779,7 @@ export default {
       "emptyTitle": "{name} 还没有商家信息。",
       "emptyBody": "在你填写之前，它的法律声明、撤回表格、支付页面和收据都不会注明卖方。这些信息绝不会取自其他应用或此服务器。",
       "fromAppTitle": "读取自 {name} 自己的设置。",
-      "fromAppBody": "在此保存，即可改由 Studio 注明商家：这些信息将优先于应用的设置。",
+      "fromAppBody": "在此保存，即可改由管理后台注明商家：这些信息将优先于应用的设置。",
       "who": "谁在这里销售",
       "whoSub": "用于法律声明、撤回表格、支付页面和收据。按应用分别设置：绝不会继承自其他应用。",
       "name": "商家名称",

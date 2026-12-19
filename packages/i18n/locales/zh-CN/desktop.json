@@ -281,14 +281,14 @@
     "passwordLength": "至少 {count, plural, other {# 个字符}}。",
     "passwordAgain": "再次输入同一密码",
     "passwordDiffer": "两次输入的密码不一致。",
-    "secrets": "连接字符串、邮件和 AI 密钥不在文件中。打开后，需要重新填写的连接会在 Studio 中标出。",
+    "secrets": "连接字符串、邮件和 AI 密钥不在文件中。打开后，需要重新填写的连接会在管理后台中标出。",
     "opening": "正在创建项目…",
     "open": "打开项目",
     "made": "已创建 {name}。{owner} 用新密码登录。",
     "madeConnections": "已创建 {name}。{owner} 用新密码登录。请为以下连接重新填写连接字符串：{connections}。",
     "refuse": {
       "fullArchive": "这是整台服务器的归档，不是“导出全部”文件。请在服务器上用 adminium archive restore 恢复。",
-      "notAnExport": "此文件不是“导出全部”文件。请在 Studio 的“设置”→“导出全部”中创建。",
+      "notAnExport": "此文件不是“导出全部”文件。请在管理后台的“设置”→“导出全部”中创建。",
       "refused": "此文件未通过检查，因此没有用它创建任何内容。",
       "failed": "无法打开此文件。"
     }

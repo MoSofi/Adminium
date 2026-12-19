@@ -281,14 +281,14 @@
     "passwordLength": "Au moins {count, plural, one {# caractère} other {# caractères}}.",
     "passwordAgain": "Le même mot de passe, à nouveau",
     "passwordDiffer": "Les deux mots de passe ne sont pas identiques.",
-    "secrets": "Les chaînes de connexion, les clés de messagerie et d’IA ne sont pas dans le fichier. Une fois le projet ouvert, les connexions qui ont besoin de la leur sont signalées dans Studio.",
+    "secrets": "Les chaînes de connexion, les clés de messagerie et d’IA ne sont pas dans le fichier. Une fois le projet ouvert, les connexions qui ont besoin de la leur sont signalées dans l’Administration.",
     "opening": "Création du projet…",
     "open": "Ouvrir le projet",
     "made": "{name} a été créé. {owner} se connecte avec le nouveau mot de passe.",
     "madeConnections": "{name} a été créé. {owner} se connecte avec le nouveau mot de passe. Saisissez à nouveau la chaîne de connexion pour : {connections}.",
     "refuse": {
       "fullArchive": "Ceci est l’archive d’un serveur entier, pas un fichier « Tout exporter ». Restaurez-la sur un serveur avec adminium archive restore.",
-      "notAnExport": "Ce fichier n’est pas un fichier « Tout exporter ». Créez-en un dans Studio, sous Paramètres, Tout exporter.",
+      "notAnExport": "Ce fichier n’est pas un fichier « Tout exporter ». Créez-en un dans l’Administration, sous Paramètres, Tout exporter.",
       "refused": "Ce fichier n’a pas passé les vérifications ; rien n’a été créé à partir de lui.",
       "failed": "Ce fichier n’a pas pu être ouvert."
     }

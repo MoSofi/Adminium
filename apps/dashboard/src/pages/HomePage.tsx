@@ -27,7 +27,7 @@ export const HOME_NO_PAGES: SystemStateSpec = {
   title: { key: 'states.emptyNoPages.title', en: 'No pages yet' },
   body: {
     key: 'states.emptyNoPages.body',
-    en: 'A database is connected, but no pages have been made from it yet. Make them in Studio, or install an app.',
+    en: 'A database is connected, but no pages have been made from it yet. Make them in Admin, or install an app.',
   },
 };
 

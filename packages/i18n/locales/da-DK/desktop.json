@@ -281,14 +281,14 @@
     "passwordLength": "Mindst {count, plural, one {# tegn} other {# tegn}}.",
     "passwordAgain": "Den samme adgangskode igen",
     "passwordDiffer": "De to adgangskoder er ikke ens.",
-    "secrets": "Forbindelsesstrenge, mail- og AI-nøgler er ikke i filen. Når projektet er åbnet, er de forbindelser, der mangler deres, markeret i Studio.",
+    "secrets": "Forbindelsesstrenge, mail- og AI-nøgler er ikke i filen. Når projektet er åbnet, er de forbindelser, der mangler deres, markeret i Administration.",
     "opening": "Laver projektet…",
     "open": "Åbn projektet",
     "made": "{name} er lavet. {owner} logger ind med den nye adgangskode.",
     "madeConnections": "{name} er lavet. {owner} logger ind med den nye adgangskode. Angiv forbindelsesstrengen igen for: {connections}.",
     "refuse": {
       "fullArchive": "Dette er et arkiv af en hel server, ikke en “Eksportér alt”-fil. Gendan det på en server med adminium archive restore.",
-      "notAnExport": "Denne fil er ikke en “Eksportér alt”-fil. Lav en i Studio under Indstillinger, Eksportér alt.",
+      "notAnExport": "Denne fil er ikke en “Eksportér alt”-fil. Lav en i Administration under Indstillinger, Eksportér alt.",
       "refused": "Denne fil bestod ikke kontrollerne, så der blev ikke lavet noget ud fra den.",
       "failed": "Denne fil kunne ikke åbnes."
     }

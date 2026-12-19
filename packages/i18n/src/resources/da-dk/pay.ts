@@ -38,7 +38,7 @@ export default {
     "noteStripe": "Du betaler på siden hos Stripe. Denne butik ser aldrig dit kort.",
     "notePaypal": "Du betaler på siden hos PayPal. Denne butik ser aldrig dit kort.",
     "noteBoth": "Du betaler på siden hos Stripe eller PayPal. Denne butik ser aldrig dit kort.",
-    "staffNoWay": "Kun du ser dette: ingen onlinebetalingsmåde er slået til for denne post, så denne testside tilbyder kun demotjenesten. Slå en til under Studio → Betalinger → Betalingsmåder."
+    "staffNoWay": "Kun du ser dette: ingen onlinebetalingsmåde er slået til for denne post, så denne testside tilbyder kun demotjenesten. Slå en til under Administration → Betalinger → Betalingsmåder."
   },
   "provider": {
     "stripe": "Stripe",

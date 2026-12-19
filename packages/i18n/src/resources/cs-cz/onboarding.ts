@@ -86,7 +86,7 @@ export default {
     "next": {
       "blank": "Váš server je připraven. Přidejte stránku, až budete chtít — nic jsme nevygenerovali, přesně jak jste si přáli.",
       "connected": "Váš server je připraven. Stránky vytvořené z vaší databáze najdete na nástěnce.",
-      "connectedNoPages": "Váš server je připraven. Databáze je připojena; stránky přidáte ve Studiu, až budete chtít.",
+      "connectedNoPages": "Váš server je připraven. Databáze je připojena; stránky přidáte v Administraci, až budete chtít.",
       "generate": "Váš server je připraven. Teď vybereme tabulky a vygenerujeme vaše stránky.",
       "ready": "Váš server je připraven."
     },

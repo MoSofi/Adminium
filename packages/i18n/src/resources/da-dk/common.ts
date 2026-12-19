@@ -203,7 +203,7 @@ export default {
     "userMenu": "Kontomenu",
     "profile": "Profil",
     "preferences": "Præferencer",
-    "studio": "Studio",
+    "studio": "Administration",
     "dataConnections": "Dataforbindelser",
     "workspaceSettings": "Serverindstillinger",
     "help": "Hjælpecenter",
@@ -242,7 +242,7 @@ export default {
     "panel": "Vis genvejspanelet",
     "search": "Fokusér søgning",
     "sidebar": "Slå sidepanelet til/fra",
-    "studio": "Gå til Studio",
+    "studio": "Gå til Administration",
     "theme": "Skift mellem lys / mørk",
     "then": "derefter",
     "footerPre": "Tryk på",
@@ -320,7 +320,7 @@ export default {
     },
     "emptyNoPages": {
       "title": "Ingen sider endnu",
-      "body": "En database er forbundet, men der er endnu ikke lavet sider ud fra den. Lav dem i Studio, eller installer en app."
+      "body": "En database er forbundet, men der er endnu ikke lavet sider ud fra den. Lav dem i Administration, eller installer en app."
     },
     "emptyWithheld": {
       "title": "Ingen sider er delt med dig endnu",
@@ -340,17 +340,17 @@ export default {
     },
     "connectionPaused": {
       "title": "Denne forbindelse er sat på pause",
-      "body": "En administrator har sat databasen bag denne side på pause, så den indlæser ikke data lige nu. Intet er slettet – det hele er tilbage, så snart forbindelsen genoptages under Studio → Dataforbindelser.",
+      "body": "En administrator har sat databasen bag denne side på pause, så den indlæser ikke data lige nu. Intet er slettet – det hele er tilbage, så snart forbindelsen genoptages under Administration → Dataforbindelser.",
       "secondary": "Gå tilbage"
     },
     "appDisabled": {
       "title": "Denne app er slået fra",
-      "body": "En administrator har slået appen fra. Intet er slettet — slå den til i Studio → Apps.",
+      "body": "En administrator har slået appen fra. Intet er slettet — slå den til i Administration → Apps.",
       "secondary": "Gå tilbage"
     },
     "screensOff": {
       "title": "Disse skærme er slået fra",
-      "body": "Personaleskærmene i denne app er slået fra. Intet er slettet — slå dem til i Studio → Apps.",
+      "body": "Personaleskærmene i denne app er slået fra. Intet er slettet — slå dem til i Administration → Apps.",
       "secondary": "Gå tilbage"
     },
     "appExternal": {
@@ -360,7 +360,7 @@ export default {
     },
     "partOff": {
       "title": "Denne del af appen er slået fra",
-      "body": "En administrator har slået denne del af appen fra. Intet er slettet — slå den til i Studio → Apps under Dele.",
+      "body": "En administrator har slået denne del af appen fra. Intet er slettet — slå den til i Administration → Apps under Dele.",
       "secondary": "Tilbage"
     },
     "partsOff": {
@@ -922,7 +922,7 @@ export default {
       "noConnectionTitle": "Denne side har ingen databaseforbindelse",
       "noDateColumns": "Denne tabel har ingen dato- eller tidsstempelkolonne.",
       "noFilters": "Ingen filtre — hver eneste række i tabellen tælles med.",
-      "noSnapshotBody": "Tabeller og kolonner kommer fra forbindelsens seneste introspektion. Kør introspektion i Studio, og åbn derefter denne editor igen.",
+      "noSnapshotBody": "Tabeller og kolonner kommer fra forbindelsens seneste introspektion. Kør introspektion i Administration, og åbn derefter denne editor igen.",
       "noSnapshotTitle": "Intet skema-snapshot for denne forbindelse",
       "op": {
         "between": "er mellem",

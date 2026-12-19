@@ -502,7 +502,7 @@
       "email": "Odeslat na",
       "noEmail": "Nikomu — jen ponechat u záznamu",
       "noEmailSlot": "Tento druh dokladu nemá pole s adresou, a nelze jej tedy odeslat.",
-      "noSmtp": "Toto Adminium zatím nemá nastavený e-mailový server, takže nelze nic odeslat. Nastavte jej v Studio → Nastavení → E-mail.",
+      "noSmtp": "Toto Adminium zatím nemá nastavený e-mailový server, takže nelze nic odeslat. Nastavte jej v Administraci → Nastavení → E-mail.",
       "stored": "Zůstává vždy u záznamu."
     },
     "disabled": "vypnuto",
@@ -697,7 +697,7 @@
     "openApp": "Otevřít aplikaci",
     "run": "Vygenerovat nástěnku",
     "subtitle": "Jedna stránka na zahrnutou tabulku plus nástěnky podle domény — záměr:",
-    "successBody": "{pages} stránek v {groups} navigačních skupinách — vygenerováno z vašeho schématu, upravitelné ve Studiu.",
+    "successBody": "{pages} stránek v {groups} navigačních skupinách — vygenerováno z vašeho schématu, upravitelné v Administraci.",
     "successTitle": "Vaše nástěnka je připravena",
     "title": "Vygenerujte svou aplikaci",
     "blankBody": "Nic se nevygenerovalo, přesně jak jste chtěli. První stránku z tohoto připojení vytvořte, až budete připraveni.",
@@ -1881,7 +1881,7 @@
       "save": "Uložit změny",
       "saveFailed": "Změny se nepodařilo uložit",
       "schemaFailed": "Tabulky se nepodařilo načíst",
-      "schemaFailedBody": "Toto připojení možná ještě nebylo analyzováno. Spusťte introspekci ve Studiu → Datová připojení.",
+      "schemaFailedBody": "Toto připojení možná ještě nebylo analyzováno. Spusťte introspekci v Administraci → Datová připojení.",
       "title": "Upravit stránku"
     },
     "empty": {
@@ -1948,9 +1948,9 @@
         "failed": "To se nepovedlo",
         "partial": "Jednu věc, kterou tato stránka potřebuje, za vás přidat nelze — zůstane tedy nekompletní.",
         "cannot": "Tohle za vás Adminium přidat nemůže",
-        "cannotBody": "Tato stránka potřebuje odkaz na jinou tabulku, který je třeba nastavit v Studio → Schéma.",
+        "cannotBody": "Tato stránka potřebuje odkaz na jinou tabulku, který je třeba nastavit v Administraci → Schéma.",
         "halfDone": "Sloupce byly přidány, ale Adminium nemohlo zaznamenat jejich význam",
-        "halfDoneBody": "Nic není třeba spouštět znovu — sloupce existují. Nastavte jejich význam v Studio → Schéma, nebo o to požádejte správce."
+        "halfDoneBody": "Nic není třeba spouštět znovu — sloupce existují. Nastavte jejich význam v Administraci → Schéma, nebo o to požádejte správce."
       },
       "needs": "Aby šla stránka sestavit, tabulka potřebuje:",
       "noDdl": "Adminium nemůže tuto tabulku změnit za vás",
@@ -1964,7 +1964,7 @@
       "slotOnly": "Nic v této tabulce nedokáže naplnit oblast „{slot}“.",
       "tag": {
         "title": "Použít sloupec, který už máte",
-        "help": "Zaznamená se pouze význam sloupce. Vaše databáze se nemění a v Studio → Schéma to lze vrátit zpět.",
+        "help": "Zaznamená se pouze význam sloupce. Vaše databáze se nemění a v Administraci → Schéma to lze vrátit zpět.",
         "action": "Použít tento sloupec",
         "failed": "Tento sloupec se nepodařilo označit"
       },
@@ -1983,9 +1983,9 @@
         "confirm": "Vytvořit tabulku",
         "noDdl": "Adminium zde nemůže vytvořit tabulku",
         "halfDone": "Tabulka byla vytvořena, ale Adminium nemohlo uložit význam jejích sloupců",
-        "halfDoneBody": "Nic není třeba spouštět znovu — tabulka existuje. Nastavte význam jejích sloupců ve Studio → Schéma, nebo o to požádejte administrátora.",
+        "halfDoneBody": "Nic není třeba spouštět znovu — tabulka existuje. Nastavte význam jejích sloupců v Administraci → Schéma, nebo o to požádejte administrátora.",
         "notReread": "Tabulka byla vytvořena, ale Adminium ji zatím nemohlo znovu načíst",
-        "notRereadBody": "Nic není třeba spouštět znovu. Obnovte schéma ve Studio → Datová připojení a pak zde vyberte novou tabulku."
+        "notRereadBody": "Nic není třeba spouštět znovu. Obnovte schéma v Administraci → Datová připojení a pak zde vyberte novou tabulku."
       },
       "related": {
         "title": "Použít data propojené tabulky",
@@ -2242,7 +2242,7 @@
     },
     "loadFailed": "Projekt se nepodařilo načíst",
     "mode": {
-      "dev": "Vývoj: složka a Studio zůstávají v souladu",
+      "dev": "Vývoj: složka a Administrace zůstávají v souladu",
       "label": "Běží jako",
       "server": "Server: složka se mění jen nasazením"
     },
@@ -2458,13 +2458,13 @@
       "optionsAnything": "Cokoli",
       "optionsInline": "Tyto hodnoty",
       "optionsList": "Seznam",
-      "optionsListHelp": "Samotné seznamy upravíte ve Studiu → Seznamy.",
+      "optionsListHelp": "Samotné seznamy upravíte v Administraci → Seznamy.",
       "optionsListLabel": "Seznam",
       "optionsListUnavailable": "Seznamy se nepodařilo načíst.",
       "optionsMissingList": "{key} (není na tomto serveru)",
       "optionsPickList": "Vyberte seznam…",
       "optionsSource": "Povolené hodnoty",
-      "optionsSourceHelp": "Seznam se napíše jednou ve Studiu a použije jej každý sloupec, který jej pojmenuje.",
+      "optionsSourceHelp": "Seznam se napíše jednou v Administraci a použije jej každý sloupec, který jej pojmenuje.",
       "optionsValues": "Hodnoty",
       "decided": {
         "title": "Určuje Adminium",
@@ -2606,7 +2606,7 @@
       "title": "Asistent"
     },
     "byo": {
-      "body": "Studio umí z vašeho schématu vygenerovat samostatný prompt. Spusťte jej v Claude Code, ChatGPT nebo libovolném nástroji a vrácené JSON vložte zpět do průvodce připojením. Stejná validace, stejná kontrola, stejný výsledek jako přímá cesta.",
+      "body": "Adminium umí z vašeho schématu vygenerovat samostatný prompt. Spusťte jej v Claude Code, ChatGPT nebo libovolném nástroji a vrácené JSON vložte zpět do průvodce připojením. Stejná validace, stejná kontrola, stejný výsledek jako přímá cesta.",
       "guarantee1": "Prompt nese jen vaše schéma a agregované statistiky — ve výchozím stavu nikdy data řádků.",
       "guarantee2": "Nejsou vloženy žádné přihlašovací údaje, URL instance ani identifikátory.",
       "guarantee3": "Běhy BYO nedělají žádné síťové volání.",
@@ -3402,7 +3402,7 @@
     "title": "Analýza vašeho schématu",
     "trust": "Vaše schéma a data pouze čteme. Nic se nemění."
   },
-  "title": "Studio",
+  "title": "Administrace",
   "translations": {
     "addLanguage": "Přidat jazyk",
     "added": {
@@ -3574,7 +3574,7 @@
       "authors": "Jak autoři přidávají překlady",
       "body": "Autor ještě nepřesunul jeho slova do složky translations/. Až ji přinese aktualizace, slova se zobrazí zde, v každém jazyce tohoto serveru, a vaše úpravy od té doby přežijí každou aktualizaci.",
       "openApps": "Otevřít v Aplikacích",
-      "rename": "Názvy tabulek, sloupců a stránek lze dál přejmenovat ve Studio › Aplikace › {name}.",
+      "rename": "Názvy tabulek, sloupců a stránek lze dál přejmenovat v Administraci › Aplikace › {name}.",
       "title": "Obrazovky této aplikace zatím nelze upravovat"
     },
     "noPackages": "Tomuto hledání neodpovídá žádný balíček.",
@@ -4454,7 +4454,7 @@
     "disableLine3": "Tabulky, záznamy a nastavení zůstanou, jak jsou.",
     "crumb": "Aplikace",
     "sampleLedger": "Seznam ukázkových záznamů Adminia",
-    "customerApiOff": "Tyto stránky se otevřou, ale nemohou nic číst ani ukládat: veřejné API je vypnuté. Zapněte ho ve Studiu › Klíče API.",
+    "customerApiOff": "Tyto stránky se otevřou, ale nemohou nic číst ani ukládat: veřejné API je vypnuté. Zapněte ho v Administraci › Klíče API.",
     "customerNoAccess": "Tyto stránky se otevřou, ale nemohou nic číst ani ukládat: aplikace byla nainstalována bez veřejného přístupu. Aktualizujte ji a přístup povolte.",
     "phone": "Aplikace pro telefon",
     "phoneLine": "Tato aplikace má aplikaci pro telefon určenou zákazníkům. Adminium ji nikomu neposkytuje: běží v telefonu a s vlastním klíčem se dostane k tomu, k čemu smějí hosté. Vypnutím zákaznických obrazovek se zastaví i ona.",
@@ -4565,7 +4565,7 @@
       "noEmailConfirmNetwork": "Přihlášení se zde potvrzuje e-mailem, ale síťové funkce jsou na tomto serveru vypnuté, takže odkaz v e-mailu by se neotevřel. Žádný e-mail neodejde a dokud nebudou zapnuté, nikdo přihlášen nebude.",
       "noEmailConfirmDesktop": "Přihlášení se zde potvrzuje e-mailem, ale desktopová aplikace není z internetu dostupná, takže odkaz v e-mailu by se neotevřel. Žádný e-mail neodejde a nikdo zde přihlášen nebude.",
       "noPublicAddress": "Tato aplikace nemá veřejnou adresu, takže nelze poslat přihlašovací odkaz. Přiřaďte doménu její zákaznické části, nebo nastavte veřejnou adresu serveru.",
-      "currency": "Tato databáze nemá nastavenou měnu, takže částky aplikace se v přehledu zobrazují v amerických dolarech a v jejích e-mailech bez měny. Nastavte ji ve Studiu › Připojení › Regionální nastavení."
+      "currency": "Tato databáze nemá nastavenou měnu, takže částky aplikace se v přehledu zobrazují v amerických dolarech a v jejích e-mailech bez měny. Nastavte ji v Administraci › Připojení › Regionální nastavení."
     },
     "createConfirmed": "Přidávat do {table} a dostat potvrzovací e-mail",
     "phoneKey": "Dát aplikaci pro telefon vlastní klíč k tomu, k čemu už hosté smějí. Funguje z aplikace v telefonu, nikdy z webové stránky."
@@ -8769,7 +8769,7 @@
       "emptyTitle": "{name} zatím nemá žádné údaje o firmě.",
       "emptyBody": "Její právní informace, formulář pro odstoupení od smlouvy, platební stránka a účtenky neuvádějí prodejce, dokud to nevyplníte. Nikdy se to nepřebírá z jiné aplikace ani z tohoto serveru.",
       "fromAppTitle": "Načteno z vlastního nastavení aplikace {name}.",
-      "fromAppBody": "Uložením tady budete firmu uvádět ze Studia: tyto údaje pak mají přednost před nastavením aplikace.",
+      "fromAppBody": "Uložením tady budete firmu uvádět z Administrace: tyto údaje pak mají přednost před nastavením aplikace.",
       "who": "Kdo tu prodává",
       "whoSub": "Používá se v právních informacích, ve formuláři pro odstoupení od smlouvy, na platební stránce a v účtenkách. Pro každou aplikaci zvlášť: nikdy se nepřebírá z jiné aplikace.",
       "name": "Název firmy",

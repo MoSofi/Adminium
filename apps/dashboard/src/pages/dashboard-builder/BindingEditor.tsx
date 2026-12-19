@@ -454,7 +454,7 @@ export function BindingEditor({
         title={t('builder.binding.noSnapshotTitle', 'No schema snapshot for this connection')}
         body={t(
           'builder.binding.noSnapshotBody',
-          'Tables and columns come from the connection’s last introspection. Run introspection in Studio, then reopen this editor.',
+          'Tables and columns come from the connection’s last introspection. Run introspection in Admin, then reopen this editor.',
         )}
       />
     );

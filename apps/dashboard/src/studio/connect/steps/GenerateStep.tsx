@@ -155,7 +155,7 @@ export function GenerateStep({ state, onOpenApp, onCreatePage, lineDelayMs = 250
     return (
       <SuccessState
         title={t('studio:generate.successTitle', 'Your dashboard is ready')}
-        body={t('studio:generate.successBody', '{pages} pages across {groups} navigation groups — generated from your schema, editable in Studio.', { pages: String(result.pages), groups: String(result.navGroups.length) })}
+        body={t('studio:generate.successBody', '{pages} pages across {groups} navigation groups — generated from your schema, editable in Admin.', { pages: String(result.pages), groups: String(result.navGroups.length) })}
         doneLabel={t('studio:generate.openApp', 'Open your app')}
         onDone={() => {
           clearWizardState();

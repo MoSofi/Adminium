@@ -195,7 +195,7 @@ function IdentityForm({ install, state, scopeRef }: { install: MatrixInstall; st
           <Info aria-hidden className="mt-px size-[18px] shrink-0 text-info" />
           <p>
             <span className="font-bold">{t('studio:legal.identity.fromAppTitle', 'Read from {name}’s own settings.', { name: install.name })}</span>{' '}
-            {t('studio:legal.identity.fromAppBody', 'Save here to name the business from Studio instead: these details then win over the app’s settings.')}
+            {t('studio:legal.identity.fromAppBody', 'Save here to name the business from Admin instead: these details then win over the app’s settings.')}
           </p>
         </div>
       ) : null}
