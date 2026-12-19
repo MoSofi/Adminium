@@ -40,6 +40,7 @@ import { appRoutes } from '../src/routes/apps/index.js';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { packageTarball } from './app-bundle-helpers.js';
 import { TEST_SECRET } from './helpers.js';
+import { APP_VERSION } from '../src/version.js';
 
 export type Dialect = 'sqlite' | 'postgres' | 'mysql';
 export const POSTGRES_URL = process.env.TEST_POSTGRES_URL || undefined;
@@ -197,7 +198,7 @@ export async function installHarness(dialect: Dialect, options: HarnessOptions =
     forkBuilds,
     credentialCrypto: { encrypt: (v) => v, decrypt: (v) => v },
     directoryKeys: () => [],
-    serverVersion: '0.4.0',
+    serverVersion: APP_VERSION,
     ...(options.library === undefined ? {} : { library: options.library }),
     schemaTarget: createAppSchemaTarget({ meta, manager, crypto: dsnCryptoFromSecret(TEST_SECRET) }),
     ...(addOnStore === null

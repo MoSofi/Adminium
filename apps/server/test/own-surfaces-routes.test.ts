@@ -29,6 +29,7 @@ import { ENGINES, installHarness, type Harness } from './app-install-harness.js'
 import { canBuildSides, tempProject } from './app-project-helpers.js';
 import { fakeDeps, fakeIo } from './cli-helpers.js';
 import { TEST_SECRET } from './helpers.js';
+import { APP_VERSION } from '../src/version.js';
 
 const PLAIN = { encrypt: (v: string) => v, decrypt: (v: string) => v };
 
@@ -93,7 +94,7 @@ async function harness(dialect: Parameters<typeof installHarness>[0], extra: Par
   const { folder, ...rest } = extra;
   const h = (open = await installHarness(dialect, {
     ...(folder === undefined ? {} : { folder }),
-    routes: (deps) => [ownSurfaceRoutes({ meta: deps.meta, store: deps.store, adminiumVersion: '0.4.0', masterSecret: TEST_SECRET, displayName: async () => 'Fernhill main', ...rest })],
+    routes: (deps) => [ownSurfaceRoutes({ meta: deps.meta, store: deps.store, adminiumVersion: APP_VERSION, masterSecret: TEST_SECRET, displayName: async () => 'Fernhill main', ...rest })],
   }));
   const send = async (request: { method: 'GET' | 'POST'; url: string; payload?: unknown; headers?: Record<string, string> }): Promise<Reply> =>
     (await h.inject(request as never)) as unknown as Reply;
@@ -145,7 +146,7 @@ for (const [dialect, available] of ENGINES) {
       const manifest = JSON.parse(entries['manifest.json'] as string) as { version: string; provenance: Record<string, unknown>; compatibility: { minAdminiumVersion: string } };
       const lineage = (JSON.parse(readFileSync(join(root, 'apps/shop/lineage.json'), 'utf8')) as { lineage: string }).lineage;
       expect(manifest.version).toBe('1.2.0');
-      expect(manifest.provenance).toMatchObject({ label: 'Fernhill main', adminiumVersion: '0.4.0', lineage });
+      expect(manifest.provenance).toMatchObject({ label: 'Fernhill main', adminiumVersion: APP_VERSION, lineage });
       expect(manifest.compatibility.minAdminiumVersion).toBe('0.3.49');
 
       // The next Download keeps the lineage: a newer file of the same app.
