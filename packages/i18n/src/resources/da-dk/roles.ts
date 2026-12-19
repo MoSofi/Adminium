@@ -101,7 +101,8 @@ export default {
     "analyticsView": "Se besøgende, og hvad der tælles",
     "translationsManage": "Redigere, importere og eksportere oversættelser",
     "translationsAi": "Udfylde oversættelser med AI",
-    "reviewsDelete": "Slette anmeldelser for altid"
+    "reviewsDelete": "Slette anmeldelser for altid",
+    "aiMake": "Lave indhold med AI"
   },
   "rename": {
     "failed": "Rollen kunne ikke omdøbes",

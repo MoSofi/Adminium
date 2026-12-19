@@ -91,7 +91,8 @@
     "analyticsView": "查看访客及统计内容",
     "translationsManage": "编辑、导入和导出翻译",
     "translationsAi": "用 AI 填写翻译",
-    "reviewsDelete": "永久删除评价"
+    "reviewsDelete": "永久删除评价",
+    "aiMake": "用 AI 生成内容"
   },
   "rename": {
     "failed": "无法重命名该角色",

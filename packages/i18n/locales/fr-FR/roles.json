@@ -91,7 +91,8 @@
     "analyticsView": "Voir les visiteurs et ce qui est compté",
     "translationsManage": "Modifier, importer et exporter les traductions",
     "translationsAi": "Remplir les traductions avec l’IA",
-    "reviewsDelete": "Supprimer définitivement des avis"
+    "reviewsDelete": "Supprimer définitivement des avis",
+    "aiMake": "Créer du contenu avec l’IA"
   },
   "rename": {
     "failed": "Impossible de renommer le rôle",

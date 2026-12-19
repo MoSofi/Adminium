@@ -128,6 +128,8 @@ export const BUILTIN_ROLES: readonly BuiltinRoleDef[] = [
       'translations.ai',
       // Deleting a customer's review, which has no undo: for the people who run the install, never a moderator.
       'reviews.delete',
+      // Making content with Adminium Studio: it spends the account's AI credits, which this role already looks after.
+      'ai.make',
     ],
   },
   {

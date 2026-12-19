@@ -31727,6 +31727,10 @@
     "status": "mt",
     "srcHash": "0ffd21b5b828"
   },
+  "roles.permission.aiMake": {
+    "status": "mt",
+    "srcHash": "f6523be0e690"
+  },
   "roles.permission.analyticsView": {
     "status": "mt",
     "srcHash": "2c93659520e4"
