@@ -94,6 +94,12 @@ export const LEARNING_FINISH_FLOOR = '0.4.0-rc.20';
  */
 export const LEARNING_041_FLOOR = '0.4.1';
 
+/**
+ * The first Adminium that lets an app's sample rows post into an add-on's ledger action that says so
+ * (`ledger.sample`): plan 92's 0.4.2 ask. The release round sets it here.
+ */
+export const LEARNING_042_FLOOR = '0.4.2';
+
 /** Whether an entry's chain of `visibleWith` parents ends on an entry that asks nothing of its reader (`openChild`, raw). */
 function openParent(entries: readonly unknown[], index: number, seen: ReadonlySet<number> = new Set()): boolean {
   const entry = entries[index];
@@ -844,6 +850,8 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'issues.per',
   'issues.monthOf',
   'rollup.within',
+  // An add-on's ledger action an app's sample rows may post into (LEARNING_042_FLOOR).
+  'ledger.sample',
 ] as const;
 export type ManifestWordName = (typeof INSTALL_FLOOR_WORD_NAMES)[number];
 
@@ -1341,6 +1349,7 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'issues.per': LEARNING_041_FLOOR,
   'issues.monthOf': LEARNING_041_FLOOR,
   'rollup.within': LEARNING_041_FLOOR,
+  'ledger.sample': LEARNING_042_FLOOR,
 };
 
 /** The kinds of file a column takes from the release that cleans SVG and reads models and fonts whole (`ASSET_FILE_KINDS`). */
@@ -1447,6 +1456,8 @@ export function installFloorWords(document: unknown): ManifestWord[] {
     list(block['ledgers']).forEach((ledger, l) => {
       for (const [name, action] of Object.entries(isDoc(ledger) && isDoc(ledger['actions']) ? ledger['actions'] : {})) {
         if (isDoc(action) && action['decides'] !== undefined) out.push({ word: 'ledger.decides', path: `addOn.ledgers.${String(l)}.actions.${name}.decides` });
+        // An action an app's sample rows may post into (LEARNING_042_FLOOR).
+        if (isDoc(action) && action['sample'] !== undefined) out.push({ word: 'ledger.sample', path: `addOn.ledgers.${String(l)}.actions.${name}.sample` });
       }
     });
   } else {

@@ -116,6 +116,12 @@ export const ledgerActionSchema = z
     unavailable: z.object({ allow: z.object({ read: readName, column: refSchema }).strict() }).strict().optional(),
     /** The tables of the ledger's `writes` this action writes; absent, all of them. */
     writes: z.array(refSchema).min(1).max(LEDGER_WRITES_MAX).optional(),
+    /**
+     * An app's sample rows may post into this action, as a real row would: what it writes is listed with the
+     * sample and leaves with it. The add-on's own code works the rows out, so no check of it is passed by. Never
+     * an action that decides an amount (what a card may pay) or holds, and only its `post` phase is run.
+     */
+    sample: z.literal(true).optional(),
   })
   .strict()
   .refine((a) => new Set(a.phases).size === a.phases.length, { message: 'a phase is listed once', path: ['phases'] })
@@ -583,6 +589,7 @@ export const LEDGER_ISSUE_CODES = [
   'LEDGER_LOCK',
   'LEDGER_TABLE_GUARDED',
   'LEDGER_DECIDES_TYPE',
+  'LEDGER_SAMPLE',
 ] as const;
 export type LedgerIssueCode = (typeof LEDGER_ISSUE_CODES)[number];
 
@@ -768,6 +775,13 @@ export function ledgerIssues(m: { tables: readonly LedgerScopeTable[]; ledgers: 
           if (stands.some((candidate) => locked.has(candidate))) continue;
           out.push({ code: 'LEDGER_LOCK', path: here('locks'), message: `the action "${name}" writes "${ref}", whose rows a capped total of "${parent.ref}" adds up: lock "${parent.ref}"${stands.length > 1 ? ` (or ${stands.slice(1).map((candidate) => `"${candidate}"`).join(', ')}, which it always belongs to)` : ''}` });
         }
+      }
+
+      // A sample's rows post only what a plain sale would: never an amount Adminium decides for a card, never a hold.
+      if (action.sample === true) {
+        if (action.decides !== undefined) out.push({ code: 'LEDGER_SAMPLE', path: here('sample'), message: `the action "${name}" decides an amount a card may pay: a sample's rows never post into it` });
+        if (action.holds === true) out.push({ code: 'LEDGER_SAMPLE', path: here('sample'), message: `the action "${name}" holds until a time: a sample's rows never post into it` });
+        if (!action.phases.includes('post')) out.push({ code: 'LEDGER_SAMPLE', path: here('sample'), message: `the action "${name}" has no "post" phase, the only one a sample's rows run` });
       }
 
       // Rule 7: an amount Adminium decides is a number, between zero and a number it reads.

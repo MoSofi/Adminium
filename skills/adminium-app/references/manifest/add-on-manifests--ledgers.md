@@ -54,6 +54,7 @@ An **action**:
 | `holds` | `true`: `reserve` writes something that ends. A posting into it says until when. |
 | `decides` | `{ "input", "min": "0", "max": { "input" } \| { "read", "column" } }` entries: an amount Adminium writes to the posting row itself, between the bounds it reads. Two entries for one input are two ceilings. |
 | `unavailable` | `{ "allow": { "read", "column" } }`: while the code cannot be asked, a save may still go through when every row of that read has the yes/no column on. It leaves a receipt to be worked out later. |
+| `sample` | `true`: an app's [sample rows](https://docs.adminium.dev/reference/manifest/#sample-data) post into this action as real rows would. A sample row is written as history and hands nothing to a ledger, so without it a sample sale has none of the rows a real one makes (a payee's share) and a check that compares the two finds a difference that is not there. Once the app's rows for the add-on (`sampleData.addOns`) are in, each of the app's own sample rows that a rule of its table posts into this action on the row's create (`"post": { "on": { "create": true } }`, no `via`) has that rule's `post` phase run, by the write service: the add-on's own code works out what it writes, and every lock, cap and check of a real save holds. What the ledger wrote is listed as the app's sample and leaves with it; adding again posts nothing twice. A posting the add-on refuses takes out what was posted and the app's rows for the add-on, and says so (`SAMPLE_POST_REFUSED`). An app's rows for the add-on still bring none of the ledger's own tables or receipts. Never on an action that `holds` or `decides`, and only on one with a `post` phase. Needs Adminium 0.4.2. |
 
 Three rules of the add-on's own tables are for ledgers:
 
@@ -95,22 +96,3 @@ The add-on names one script of its package, and the outside hosts that page may 
 
 Adminium serves it at `/x/add-on-frame/<key>`, and its script at `…/frame.js`, while the add-on is
 attached to an installed app and switched on there; otherwise both are a 404. The page's own policy:
-
-- **sandboxes it however it is opened** (`allow-scripts allow-popups allow-popups-to-escape-sandbox`),
-  so it has no origin, none of the app's storage and no reach into the page around it;
-- allows its one script and the listed `https` hosts, by directive (`script`, `style`, `img`, `font`,
-  `connect`, `frame`). A host is a name with at most one leading `*.`, and `evalScripts` adds
-  `'unsafe-eval'` and `blob:` workers inside the sandbox only;
-- lets only this host and the listed websites frame it;
-- has no origin of its own, so **a browser sends no `Referer` from it**. A service that checks a key
-  against the page's address may refuse it.
-
-The app's own pages keep their policy. The app makes the frame with the same `sandbox` attribute, and
-speaks to it by `postMessage`, checking `event.source`.
-
-#### Code that decides
-
-The add-on's package provides the contract `posting-rows`, version 1, as one self-contained
-script. Adminium calls its `rows(input)` with the lines, the rows it read and the add-on's
-settings, and writes what it answers. See
-[A ledger, and code that decides](https://docs.adminium.dev/guides/add-ons-with-tables/#a-ledger-and-code-that-decides).
