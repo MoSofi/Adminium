@@ -71,6 +71,8 @@ export const NEVER_ARCHIVED_TABLES: readonly string[] = [
   'adminium_calendar_channels',
   // The server operator's verdicts on uploaded packages: never a file's word. A restore holds each package again.
   'adminium_package_reviews',
+  // The Studio runs this server started, polled with this server's Studio key: another copy has no such runs.
+  'adminium_studio_runs',
 ];
 
 /** Staff API keys and the public API's keys. */

@@ -81,6 +81,8 @@ import {
   isRowHeld,
   readLogRepo,
   sweepRunsRepo,
+  STUDIO_RUN_KEEP_MS,
+  studioRunsRepo,
   translationsRepo,
   type HeldKeys,
   shippingBookingsRepo,
@@ -6631,6 +6633,13 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     } catch (error) {
       app.log.warn({ err: error }, 'retention sweep: translations purge failed');
     }
+    // Adminium Studio's runs a week after they were made (0233): a long job is polled within hours.
+    let studioRuns: number | null = null;
+    try {
+      studioRuns = await studioRunsRepo(meta).gc(at - STUDIO_RUN_KEEP_MS);
+    } catch (error) {
+      app.log.warn({ err: error }, 'retention sweep: Studio runs purge failed');
+    }
     // Last: what each app said it keeps, a class at a time. One that fails is said, and the others go on.
     const classes = await sweepRecordClasses({ meta, crypto: addOnCredentialCryptoFromSecret(env.ADMINIUM_SECRET), manager, log: app.log, bundle: leaveBundle }, at, held);
     const failedClass = Object.values(classes).some((one) => one.failed);
@@ -6655,6 +6664,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         shortKept,
         documentBytes,
         translationWords,
+        studioRuns,
         jobsDays,
         auditLogDays,
         automationRunsDays,

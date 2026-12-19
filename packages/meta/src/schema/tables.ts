@@ -1948,6 +1948,30 @@ export interface AdminiumMediaPositionsTable {
   updatedAt: Ts;
 }
 
+/**
+ * An Adminium Studio run this server started (wave 0233): whose it is, and once a poll found it
+ * done, its results as kept here (each picture or file by its file id), answered to every later poll.
+ */
+export interface AdminiumStudioRunsTable {
+  /** Studio's id for the run. */
+  id: string;
+  userId: Id;
+  preset: string;
+  /** The app whose short table names the preset uses; null for a preset for any app. */
+  appKey: string | null;
+  /** The database its pictures and files are kept for. */
+  connectionId: Id | null;
+  /** `running` | `storing` | `done` | `failed` | `refused` | `expired`. */
+  state: string;
+  results: JsonColumn | null;
+  fileIds: JsonColumn | null;
+  notes: JsonColumn | null;
+  createdAt: Ts;
+  /** The poll keeping its results now (`storing`). */
+  claimedAt: Ts | null;
+  finishedAt: Ts | null;
+}
+
 export interface AdminiumPictureUseTable {
   day: string;
   made: ColumnType<number, number | undefined, number>;
@@ -3914,6 +3938,7 @@ export interface MetaDB {
   adminium_assistant_turns: AdminiumAssistantTurnsTable;
   adminium_assistant_use: AdminiumAssistantUseTable;
   adminium_picture_use: AdminiumPictureUseTable;
+  adminium_studio_runs: AdminiumStudioRunsTable;
   adminium_media_positions: AdminiumMediaPositionsTable;
   adminium_teams: AdminiumTeamsTable;
   adminium_team_members: AdminiumTeamMembersTable;
@@ -4203,4 +4228,5 @@ export const META_TABLE_NAMES = [
   'adminium_trial_history',
   'adminium_quiz_keys',
   'adminium_quiz_draws',
+  'adminium_studio_runs',
 ] as const satisfies readonly (keyof MetaDB)[];
