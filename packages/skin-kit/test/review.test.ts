@@ -219,7 +219,7 @@ describe('reviewSkin, the catalog', () => {
   });
 
   it('holds the licence and, once accepted, the key', async () => {
-    const pkg = { ...fernlight(), manifest: { key: 'local-fernlight', license: 'MIT' } };
+    const pkg = { ...fernlight(), manifest: { key: 'local-fernlight', license: 'GPL-3.0-only' } };
     const review = await reviewSkin(SHOP_CONTRACT, pkg, { profile: 'catalog', accepted: true });
     expect(codes(review.findings, 'must-fix')).toEqual(expect.arrayContaining(['license @ manifest.json › license', 'local-key @ manifest.json › key']));
   });
