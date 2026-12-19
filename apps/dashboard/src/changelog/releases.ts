@@ -67,6 +67,25 @@ export type Release = z.infer<typeof releaseSchema>;
 /** Newest first — the page renders in array order. */
 const RAW: unknown = [
   {
+    version: '0.4.1',
+    date: '2026-12-19',
+    title: 'MIT, and money an add-on keeps for the people around a sale',
+    summary:
+      'Adminium is now MIT-licensed. This release also lets a customer read their own rows in an add-on, writes down a refund given by bank or in cash, and makes one row per key with totals counted between two dates.',
+    notice: {
+      title: 'Before you upgrade',
+      items: [
+        'From 0.4.1 Adminium is MIT-licensed. Versions released before it stay AGPL-3.0-only, as released.',
+      ],
+    },
+    changes: [
+      { tag: 'New', text: 'An app may let a signed-in customer read an add-on’s rows through their own row’s link to them (`publicReads`), where the add-on’s table allows a public read (`table.publicRead`). Read only; a customer sees only the rows their own row leads to.' },
+      { tag: 'New', text: 'A refund given outside, by bank or in cash, of a payment recorded by hand is written down through Payments: one dated refund money event that the app’s outbox, rules and add-on ledgers hear as they hear an online refund. Never more than is left of the payment. Adminium moves no money.' },
+      { tag: 'New', text: 'An issue may make one row per key (`issues.per`, `issues.monthOf`), found again rather than made twice, and a total may count only the rows between two dates of its row (`rollup.within`).' },
+      { tag: 'Improved', text: 'The licence is MIT everywhere: every package, the About screen, the docs and the README.' },
+    ],
+  },
+  {
     version: '0.4.0',
     date: '2026-12-19',
     title: 'Adminium 0.4.0: schools, courses and the people around a learner',
