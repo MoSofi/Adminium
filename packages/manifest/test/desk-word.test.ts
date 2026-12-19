@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
-import { DESK_DECIDED, DESK_MIN, DESK_NEVER_PUBLIC, WORD_FLOORS, installFloorWords, validateManifest } from '../src/index.js';
+import { DESK_DECIDED, DESK_INTAKE_FLOOR, DESK_MIN, DESK_NEVER_PUBLIC, WORD_FLOORS, installFloorWords, validateManifest } from '../src/index.js';
 import { deskManifest, deskTables, helpDeskTables, refOf, STAFF_ROLE, ticketTable, type Doc } from './ticket-desk-fixture.js';
 
 const messages = (document: Doc): string[] => {
@@ -31,6 +31,14 @@ describe('the desk word', () => {
     expect(WORD_FLOORS['table.desk']).toBe(DESK_MIN);
     expect(WORD_FLOORS['roles.desk']).toBe(DESK_MIN);
     expect(messages(deskManifest({ floor: '0.3.99' })).some((message) => message.includes(DESK_MIN))).toBe(true);
+  });
+
+  it("takes a key's intake right on an app's role, from the release that has the trusted door", () => {
+    const intake = { key: 'intake', name: 'Intake', permissions: ['desk:@:intake'] };
+    expect(messages(deskManifest({ roles: [STAFF_ROLE, intake], floor: DESK_INTAKE_FLOOR }))).toEqual([]);
+    expect(installFloorWords(deskManifest({ roles: [STAFF_ROLE, intake], floor: DESK_INTAKE_FLOOR }))).toContainEqual({ word: 'roles.deskIntake', path: 'roles.1.permissions.0' });
+    expect(WORD_FLOORS['roles.deskIntake']).toBe(DESK_INTAKE_FLOOR);
+    expect(messages(deskManifest({ roles: [STAFF_ROLE, intake] })).some((message) => message.includes(DESK_INTAKE_FLOOR))).toBe(true);
   });
 
   it('names every table, each once, and refuses one it does not know', () => {

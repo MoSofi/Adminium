@@ -101,6 +101,13 @@ export const LEARNING_041_FLOOR = '0.4.1';
  */
 export const LEARNING_042_FLOOR = '0.4.2';
 
+/**
+ * The first Adminium with the desk's trusted door: an app role's `desk:@:intake`, which a key holds to open
+ * requests for a person another service signed in, or for a guest who confirms by mail. The release round sets the
+ * real version here, in this one edit.
+ */
+export const DESK_INTAKE_FLOOR = '0.4.1';
+
 /** Whether an entry's chain of `visibleWith` parents ends on an entry that asks nothing of its reader (`openChild`, raw). */
 function openParent(entries: readonly unknown[], index: number, seen: ReadonlySet<number> = new Set()): boolean {
   const entry = entries[index];
@@ -365,6 +372,7 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'table.leave.absenceByTeam',
   'table.desk',
   'roles.desk',
+  'roles.deskIntake',
   'staffAccounts',
   'personImport',
   'roles.invitedByApp',
@@ -1240,6 +1248,8 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'table.desk': DESK_MIN,
   // What only some of a desk's staff may do: assign, merge, release held mail, shared replies, reports, settings.
   'roles.desk': DESK_MIN,
+  // A key's right to open a desk's requests through its trusted door.
+  'roles.deskIntake': DESK_INTAKE_FLOOR,
   // The app's own staff: who the door may invite, roles that follow the data, a link that may not loop.
   staffAccounts: LEAVE_MIN,
   // One file builds each person's rows: the people door's import.
@@ -1507,6 +1517,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
         if (grant === 'people:@:manage') out.push({ word: 'roles.peopleManage', path: `roles.${String(r)}.permissions.${String(g)}` });
         if (grant === 'leave:@:report') out.push({ word: 'roles.leaveReport', path: `roles.${String(r)}.permissions.${String(g)}` });
         if (typeof grant === 'string' && /^desk:@:(assign|merge|release|macros|reports|settings)$/.test(grant)) out.push({ word: 'roles.desk', path: `roles.${String(r)}.permissions.${String(g)}` });
+        if (grant === 'desk:@:intake') out.push({ word: 'roles.deskIntake', path: `roles.${String(r)}.permissions.${String(g)}` });
         if (grant === 'memberships:@:manage') out.push({ word: 'roles.membershipsManage', path: `roles.${String(r)}.permissions.${String(g)}` });
         if (grant === 'holds:@:enrol') out.push({ word: 'roles.holdsEnrol', path: `roles.${String(r)}.permissions.${String(g)}` });
         if (grant === LEGAL_EDIT_GRANT) out.push({ word: 'roles.legalEdit', path: `roles.${String(r)}.permissions.${String(g)}` });
