@@ -44,12 +44,12 @@
   },
   "devDependencies": {
     "@adminium/config": "workspace:*",
-    "@types/node": "22.20.7",
+    "@types/node": "22.20.8",
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.4",
     "eslint": "catalog:",
-    "react": "^19.2.8",
-    "react-dom": "^19.2.8",
+    "react": "^19.2.9",
+    "react-dom": "^19.2.9",
     "typescript": "catalog:",
     "vitest": "catalog:"
   },
