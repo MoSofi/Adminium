@@ -372,6 +372,9 @@ export interface AdminiumFilesTable {
   // ── wave 0182 ─────────────────────────────────────────────────────────────
   /** What the owner's malware scanner said of a stranger's file: `clean`, `not-scanned`, or null (no scanner, or not a stranger's). */
   scan: string | null;
+  // ── wave 0232 ─────────────────────────────────────────────────────────────
+  /** That AI made the file, and with what: `{ by: 'ai', service, model, at, preset? }`; null for every other file. */
+  made: JsonColumn | null;
 }
 
 /** Where bytes may be written. */

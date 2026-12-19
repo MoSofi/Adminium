@@ -49,6 +49,25 @@ for (const dialect of TEST_DIALECTS) {
       expect((await files.findById(id))?.scan).toBeNull();
     });
 
+    it('keeps that AI made a file and with what, and reads a shape it does not know as no mark', async () => {
+      const files = filesRepo(meta());
+      const made = { by: 'ai' as const, service: 'openai', model: 'gpt-image-1', at: '2026-12-19T10:00:00.000Z', preset: 'product-photo' };
+      const created = await files.create({ filename: 'pear.png', mime: 'image/png', sizeBytes: 10, sha256: 'e'.repeat(64), kind: 'upload', uploadedBy: null, made });
+      expect(created.made).toEqual(made);
+      expect((await files.findById(created.id))?.made).toEqual(made);
+      // Without a preset, and a person's own file: none.
+      const plain = { by: 'ai' as const, service: 'google', model: 'imagen-4', at: '2026-12-19T10:00:00.000Z' };
+      const second = await files.create({ filename: 'plum.webp', mime: 'image/webp', sizeBytes: 10, sha256: 'd'.repeat(64), kind: 'upload', uploadedBy: null, made: plain });
+      expect((await files.findById(second.id))?.made).toEqual(plain);
+      expect((await files.findById(await fileRow()))?.made).toBeNull();
+      // A mark that is not one is refused on the way in, and not read back on the way out.
+      await expect(files.create({ filename: 'x.png', mime: 'image/png', sizeBytes: 1, sha256: 'c'.repeat(64), kind: 'upload', made: { ...plain, service: '' } })).rejects.toThrow(/made with AI/);
+      for (const odd of ['"ai"', '[]', JSON.stringify({ ...plain, by: 'person' }), JSON.stringify({ ...plain, at: 'yesterday' }), JSON.stringify({ ...plain, preset: 7 })]) {
+        await meta().db.updateTable('adminium_files').set({ made: odd }).where('id', '=', second.id).execute();
+        expect((await files.findById(second.id))?.made).toBeNull();
+      }
+    });
+
     it('holds every file named or none, from any address: another column, expired, taken or missing refuses all', async () => {
       const repo = publicUploadsRepo(meta());
       const one = await upload(1, LOGO);

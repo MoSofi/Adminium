@@ -70,6 +70,8 @@ export interface StoredFile {
   entityId: string | null;
   /** What the owner's scanner said of a stranger's file; null when none was set up, or it is not a stranger's (0182). */
   scan: FileScanMark | null;
+  /** That AI made the file, and with what; null for every other file (0232). */
+  made: FileMade | null;
 }
 
 /** A scanner's word kept on a file: it looked and found nothing, or it could not answer (served as a download only). */
@@ -78,6 +80,40 @@ export type FileScanMark = (typeof FILE_SCAN_MARKS)[number];
 
 function scanOf(value: string | null | undefined): FileScanMark | null {
   return (FILE_SCAN_MARKS as readonly string[]).includes(value ?? '') ? (value as FileScanMark) : null;
+}
+
+/**
+ * That AI made a file (a picture Adminium Studio made for a person), kept on
+ * its row for good: the service and model that made it, when, and the
+ * preset it was asked with. A picture is served with a mark a machine reads
+ * (`files/made-mark.ts` in the server), and the dashboard says "Made with
+ * AI" beside it. The EU AI Act (Art. 50) asks for both.
+ */
+export interface FileMade {
+  by: 'ai';
+  /** The service the picture was made with, as Adminium names it (`openai`, `google`…). */
+  service: string;
+  /** The model, as the service names it. */
+  model: string;
+  /** When it was made, ISO 8601. */
+  at: string;
+  /** The Studio preset it was asked with, when one was. */
+  preset?: string;
+}
+
+/** The longest service, model or preset name a mark keeps. */
+const MADE_NAME_MAX = 200;
+
+const madeName = (value: unknown): value is string => typeof value === 'string' && value.length > 0 && value.length <= MADE_NAME_MAX;
+
+/** A kept mark read back, or null for anything that is not one: a shape this build does not know is no mark. */
+export function fileMadeOf(value: unknown): FileMade | null {
+  const read = readJsonOrNull<unknown>(value);
+  if (read === null || typeof read !== 'object' || Array.isArray(read)) return null;
+  const { by, service, model, at, preset } = read as Record<string, unknown>;
+  if (by !== 'ai' || !madeName(service) || !madeName(model) || typeof at !== 'string' || Number.isNaN(Date.parse(at))) return null;
+  if (preset !== undefined && !madeName(preset)) return null;
+  return { by, service, model, at, ...(preset === undefined ? {} : { preset }) };
 }
 
 export interface CreateFileInput {
@@ -117,6 +153,8 @@ export interface CreateFileInput {
    * ever claim this?", and for a library file the answer is the workspace.
    */
   attachedAt?: number | null;
+  /** That AI made the file (0232). Refused when it is not a mark {@link fileMadeOf} reads back. */
+  made?: FileMade | null;
 }
 
 /** The three denormalized lookup keys a sidecar attachment is found by. */
@@ -148,6 +186,7 @@ function decode(row: Selectable<AdminiumFilesTable>): StoredFile {
     entityTable: row.entityTable,
     entityId: row.entityId,
     scan: scanOf(row.scan),
+    made: fileMadeOf(row.made),
   };
 }
 
@@ -185,6 +224,8 @@ export function filesRepo(meta: MetaDb) {
     async create(input: CreateFileInput, at: number = Date.now()): Promise<StoredFile> {
       const id = input.id ?? newId('file');
       const entity = input.entity == null ? null : recordRefSchema.parse(input.entity);
+      const made = input.made == null ? null : fileMadeOf(input.made);
+      if (input.made != null && made === null) throw new Error('A file\'s "made with AI" mark must name the service, the model and when.');
       const row = {
         id,
         storage: input.storage ?? 'local',
@@ -201,6 +242,7 @@ export function filesRepo(meta: MetaDb) {
         destinationId: input.destinationId ?? null,
         attachedAt: input.attachedAt ?? null,
         scan: null,
+        made: made === null ? null : packJson(made),
         ...entityColumns(
           entity === null
             ? null
