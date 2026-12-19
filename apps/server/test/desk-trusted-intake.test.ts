@@ -308,6 +308,18 @@ for (const [dialect, available] of LEGS) {
       expect(await rows('tickets', `email = 'sol@lumen.example'`)).toHaveLength(3);
     });
 
+    it('counts one mailbox however its domain is spelled, and refuses a character nobody sees', async () => {
+      for (const email of ['x@bücher.de', 'x@xn--bcher-kva.de', 'X@BÜCHER.de']) expect((await send('intake', signedIn({ email }))).statusCode).toBe(201);
+      expect(reason(await send('intake', signedIn({ email: 'x@xn--bcher-kva.de' })))).toBe('address');
+      // One address on the tickets, as the DNS spells it.
+      expect(await rows('tickets', `email = 'x@xn--bcher-kva.de'`)).toHaveLength(3);
+      for (const email of ['x@a.example\u200b', 'x\u200d@a.example', 'x@a.exa\u202emple']) {
+        const refused = await send('intake', signedIn({ email }));
+        expect(said(refused), email).toBe('400 DESK_INTAKE_REFUSED');
+        expect(reason(refused)).toBe('address');
+      }
+    });
+
     it("an erase of the person takes their facts with their words: no account id is left on the ticket", async () => {
       const reply = await send('intake', signedIn({ email: 'bram@example.net', name: 'Bram de Vries', facts: { account: 'acc_ERASEME01', plan: 'Team', deployments: 12 } }));
       expect(reply.statusCode, reply.body).toBe(201);

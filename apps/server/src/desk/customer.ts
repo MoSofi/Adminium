@@ -35,6 +35,8 @@
  * (`files`) when one is not theirs to name. A file of the thread is found
  * for its download only through a message the thread shows.
  */
+import { domainToASCII } from 'node:url';
+
 import { LOCALES } from '@adminium/i18n';
 import { DESK_CUSTOMER_STATES, DESK_TICKET_COLUMNS } from '@adminium/manifest';
 import type { MetaDb } from '@adminium/meta';
@@ -218,12 +220,24 @@ export interface DeskCustomerDoor {
 /**
  * A typed address as one bare address, lower case, or null when it is not
  * one: a name around it (`Ana <ana@x>`), a list (`a@x, b@x`), a quoted part
- * or a comment is refused, never read for whichever address it seems to hold.
+ * or a comment is refused, never read for whichever address it seems to hold;
+ * so is a character nobody sees. Its domain is the one the DNS spells
+ * (punycode), so an address has one spelling to count and to match.
  */
 export function bareAddressOf(typed: string): string | null {
-  const normal = normaliseAddress(typed);
-  if (/[<>,;:"()[\]\\]/.test(normal) || normal.length > 254) return null;
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normal) ? normal : null;
+  // Its compatibility form first: a full-width or styled letter is the letter it looks like.
+  const folded = typed.normalize('NFKC');
+  // Nothing a reader cannot see: printable ASCII and the letters, marks and digits of any script, and no other character
+  // (a zero-width space, a direction mark), so one mailbox is never two addresses to a count.
+  if (/[^\x20-\x7E\p{L}\p{M}\p{N}]/u.test(folded)) return null;
+  const normal = normaliseAddress(folded);
+  if (/[<>,;:"()[\]\\]/.test(normal)) return null;
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normal)) return null;
+  // The domain as the DNS spells it: `bücher.de` and `xn--bcher-kva.de` are one domain.
+  const at = normal.lastIndexOf('@');
+  const domain = domainToASCII(normal.slice(at + 1));
+  const bare = `${normal.slice(0, at)}@${domain}`;
+  return domain === '' || bare.length > 254 ? null : bare;
 }
 
 const filesRefused = (error: unknown): boolean => error instanceof ValidationFailedError && (error.details as { reason?: unknown } | undefined)?.reason === 'DESK_FILES';
