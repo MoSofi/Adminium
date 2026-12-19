@@ -817,7 +817,10 @@ export function createChatDoor(deps: ChatDoorDeps) {
         ...(was.name === null && identity.name !== null ? { name: identity.name } : {}),
         verifiedSite: identity.site,
         verifiedAccount: identity.account,
-        verifiedAt: at,
+        // The boundary of "before sign-in", on the next whole second: a database that keeps seconds alone (MySQL) never
+        // puts a stranger's line written this second after it. A line of the next moments may read "before sign-in": never
+        // the other way round.
+        verifiedAt: Math.floor(at / 1000) * 1000 + 1000,
         verifiedLastAt: at,
       });
       if (proved === null) {

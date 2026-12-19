@@ -362,11 +362,12 @@ describe.each(LEGS)('signed-in visitors in a website chat — %s', (dialect, ava
     expect(row).toMatchObject({ email: 'pia@lumen.example', verified_account: 'acc_pia' });
     const [line] = await rows(`SELECT * FROM ${table('live-chat', 'messages')} WHERE conversation_id = ${plain.id}`);
     expect(ms(line!['sent_at'])).toBeLessThan(ms(row['verified_at']));
-    // Proved again: the last proof moves, the first stays.
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    // Proved again (a second later, as a database keeping seconds alone tells): the last proof moves, the first stays.
+    await new Promise((resolve) => setTimeout(resolve, 1100));
     expect(((await identify(plain.token, mint({ sub: 'acc_pia', email: 'pia@lumen.example' }))).json() as Doc).state).toBe('verified');
     const again = await conversation(plain.id);
-    expect(ms(again['verified_last_at'])).toBeGreaterThan(ms(again['verified_at']));
+    expect(ms(again['verified_at'])).toBe(ms(row['verified_at']));
+    expect(ms(again['verified_last_at'])).toBeGreaterThan(ms(row['verified_last_at']));
     // Another account, the same account with another address, a refused token, nobody: mismatch, and nothing moves.
     for (const identity of [mint({ sub: 'acc_other', email: 'pia@lumen.example' }), mint({ sub: 'acc_pia', email: 'claim@lumen.example' }), mint({ sub: 'acc_pia', email: 'pia@lumen.example' }, { key: stranger.privateKey }), null]) {
       const answer = (await identify(plain.token, identity)).json() as Doc;
