@@ -38327,6 +38327,10 @@
     "status": "mt",
     "srcHash": "34b67a6631d1"
   },
+  "studio.hostedApps.install.deskGrants.intake": {
+    "status": "mt",
+    "srcHash": "80b450417d99"
+  },
   "studio.hostedApps.install.deskGrants.macros": {
     "status": "mt",
     "srcHash": "654871baf0b9"

@@ -984,6 +984,7 @@ export default {
         "release": "{roles} mohou pustit zadrženou poštu na podporu.",
         "macros": "{roles} mohou upravovat uložené odpovědi podpory.",
         "reports": "{roles} mohou číst přehledy podpory.",
+        "intake": "Klíč vytvořený z {roles} může na podporu zakládat požadavky z jiné služby, za lidi, které tam přihlásila, i za hosty, kteří je potvrdí e-mailem. Nic nečte.",
         "settings": "{roles} mohou měnit nastavení podpory."
       }
     },

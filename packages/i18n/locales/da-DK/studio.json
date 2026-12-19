@@ -974,6 +974,7 @@
         "release": "{roles} kan lukke tilbageholdt post igennem til kundeservice.",
         "macros": "{roles} kan redigere kundeservicens gemte svar.",
         "reports": "{roles} kan læse kundeservicens rapporter.",
+        "intake": "En nøgle lavet ud fra {roles} kan oprette henvendelser i kundeservice fra en anden tjeneste, for folk den har logget ind og for gæster, der bekræfter via e-mail. Den læser intet.",
         "settings": "{roles} kan ændre kundeservicens indstillinger."
       }
     },

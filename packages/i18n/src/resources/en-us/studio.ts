@@ -984,6 +984,7 @@ export default {
         "release": "{roles} can let held mail through to the desk.",
         "macros": "{roles} can edit the desk’s saved replies.",
         "reports": "{roles} can read the desk’s reports.",
+        "intake": "A key made from {roles} can open requests at the desk from another service, for people it has signed in and for guests who confirm by email. It reads nothing.",
         "settings": "{roles} can change the desk’s settings."
       }
     },

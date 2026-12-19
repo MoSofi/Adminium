@@ -984,6 +984,7 @@ export default {
         "release": "{roles} dürfen zurückgehaltene E-Mails zum Helpdesk durchlassen.",
         "macros": "{roles} dürfen die gespeicherten Antworten des Helpdesks bearbeiten.",
         "reports": "{roles} dürfen die Berichte des Helpdesks lesen.",
+        "intake": "Ein Schlüssel aus {roles} darf aus einem anderen Dienst Anfragen am Helpdesk anlegen, für Personen, die dort angemeldet sind, und für Gäste, die per E-Mail bestätigen. Er liest nichts.",
         "settings": "{roles} dürfen die Einstellungen des Helpdesks ändern."
       }
     },

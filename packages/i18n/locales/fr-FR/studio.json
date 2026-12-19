@@ -974,6 +974,7 @@
         "release": "{roles} peuvent laisser passer vers le service client les e-mails retenus.",
         "macros": "{roles} peuvent modifier les réponses enregistrées du service client.",
         "reports": "{roles} peuvent lire les rapports du service client.",
+        "intake": "Une clé créée à partir de {roles} peut ouvrir des demandes au service client depuis un autre service, pour les personnes qui y sont connectées et pour les invités qui confirment par e-mail. Elle ne lit rien.",
         "settings": "{roles} peuvent modifier les réglages du service client."
       }
     },
