@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 export * from './util.js';
 export * from './users.js';
 export * from './sessions.js';

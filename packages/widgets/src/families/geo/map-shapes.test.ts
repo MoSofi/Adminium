@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The map's pure half: pins that share a position, the view that fits, a
  * route's legs in words, the link to a phone's maps app, and an area's

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The drawn half of a skin's review, on the preview server: each customer page
  * opened in Chromium, phone and desktop, light and dark; the kit's rendered

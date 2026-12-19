@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Rehearse `npx @adminiumjs/adminium` against LOCAL code, without publishing.
  *

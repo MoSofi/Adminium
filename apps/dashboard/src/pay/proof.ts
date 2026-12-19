@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The human check, solved in the page: find a nonce such that
  * sha256(salt + nonce) starts with `difficulty` zero bits (the server's

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "DOWNLOAD EVERYTHING": a person's data as a .zip, for their access request.
  *

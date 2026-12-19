@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * TanStack Query client + the API-error → system-state mapping consumed by
  * route `errorComponent`s.

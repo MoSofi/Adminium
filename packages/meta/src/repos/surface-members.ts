@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * surfaceMembersRepo — adminium_surface_members (0157): the addresses invited
  * to a customer surface's group, per install. `isMember` is on the public

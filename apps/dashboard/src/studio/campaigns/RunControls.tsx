@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The run in the editor's header (comp `Email To Contacts.dc.html` 2a–2c,
  * 364-429): what replaces today's chip and its "Cancel sending"

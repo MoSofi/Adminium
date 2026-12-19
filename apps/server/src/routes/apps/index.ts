@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `/api/v1/apps` — installing a micro-SaaS app into this
  * instance.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Onboarding progress ring (keeper from Workspace Onboarding.dc.html). A
  * bespoke SVG data-viz — like the chart widgets it uses token colors via

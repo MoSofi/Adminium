@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * An app, or one side of it, switched off: every way in answers "not
  * available", a page load with the script-free page, anything else with the

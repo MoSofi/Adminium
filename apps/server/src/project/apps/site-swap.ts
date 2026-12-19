@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A side's copy of its HTML site (`src/site/`) is changed whole: the new copy is written beside
  * it (`src/.site-new/`), the old one moved aside (`src/.site-aside/`), the new one moved in, and the

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE ACCOUNT MANAGER ON A DEAL HE IS ON, against the whole server on every
  * engine: several reaches for one action, and a listing that counts only

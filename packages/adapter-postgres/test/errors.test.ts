@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Offline unit tests — driver error → `AdapterError` mapping. The driver
  * error shapes are constructed by hand (a `pg.DatabaseError` is an

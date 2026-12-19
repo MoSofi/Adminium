@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What the Designer's page does with an app's phone side outside a turn:
  * say how it stands, add it or get its packages on a person's yes, and open

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Determinism gate — #11 / (4): `demoData(seed)` is byte-identical
  * across runs and platforms for every registered widget. Runs over the

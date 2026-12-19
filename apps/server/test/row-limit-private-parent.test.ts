@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A ROW HUNG ON A PRIVATE ROW, REACHED BY THAT ROW'S OWN PEOPLE — on SQLite,
  * Postgres and MySQL, through the whole server.

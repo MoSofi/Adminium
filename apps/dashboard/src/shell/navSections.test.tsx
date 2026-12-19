@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Per-connection nav sectioning: the pure helpers plus SidebarNav rendering —
  * flat with zero/one connection (no redundant label), sub-labeled by

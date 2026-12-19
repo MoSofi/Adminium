@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Record keeping (`/studio/privacy/records`), router-mounted: who gets in, what
  * we keep with the sweep's states, and the change drawer.

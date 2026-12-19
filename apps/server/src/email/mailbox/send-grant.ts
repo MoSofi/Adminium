@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE SERVER'S OWN MAIL GOING OUT THROUGH A MICROSOFT OR GOOGLE SIGN-IN, in
  * place of an SMTP password: password resets, receipts, every app's mail.

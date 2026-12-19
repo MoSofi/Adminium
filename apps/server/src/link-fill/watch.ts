@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A MATCHED LINK FILLED LATER (`column.linkBy`, plan 92 LA38): the learner's
  * progress saved before their enrolment was written is linked to it once it

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A payment service's name is its own mark, spelled as the service spells it,
  * the same on a record's "recorded by", a receipt and a notice.

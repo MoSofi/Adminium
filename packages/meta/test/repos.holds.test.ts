@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Holds (wave 0151), on every available dialect: one active hold per person,
  * also when two are placed at once; a lift forgets the keys; the snapshot is

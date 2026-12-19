@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The one call a site's page makes for itself (`/x/sites/api/<app>/site`):
  * the site's published copy, as the site door answers it

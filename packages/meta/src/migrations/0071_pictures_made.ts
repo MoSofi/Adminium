@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Wave 0071 — pictures made with AI, counted a UTC day at a time.
  *

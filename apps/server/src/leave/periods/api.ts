@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /** What a leave run answers, as types and nothing else: the runtime names them. */
 import type { TableLeaveRule } from '../../connections/effective-schema.js';
 import type { WriteTarget } from '../../crud/write-context.js';

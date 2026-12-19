@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The inspector (I1–I10, Appendix B's *Inspector* column), rendered on its
  * own over a full draft and a mocked `DocumentEdits`: every one of the 25

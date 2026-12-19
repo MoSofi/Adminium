@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The manager's two view preferences — gallery/list and the group-by — kept
  * in `localStorage` so they survive a reload (39-email-templates-and-

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The public API's surfaces through axe, in light and dark: the keys page,
  * the create-key sheet in both layouts, the endpoint builder stacked over it,

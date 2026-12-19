@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * App keys: `adm_app_`, a phone app's. Valid with no Origin, refused from any
  * browser, with a visitor's reach and limits (never a server key's), shown

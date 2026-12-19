@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "SEND A TEST": two mails to a connected mailbox, through this server's own
  * mail settings, to show both that mail reaches it and whether its host

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `adminium try` (and the hidden alias `adminium init`) — the interactive setup
  * wizard. Up to 0.2.9 it was what `adminium` ran with no arguments; that now

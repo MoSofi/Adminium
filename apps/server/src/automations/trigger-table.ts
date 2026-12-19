@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The table a rule's trigger runs its steps on: a record rule's table, a
  * schedule's `forEach` table, and none for a bare tick or a figure crossing

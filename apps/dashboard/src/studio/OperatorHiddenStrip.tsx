@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The strip every Studio page shows while the server's operator has hidden
  * the instance's public pages: what happened, the operator's reason, and what

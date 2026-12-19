@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * AUTOMATION CONDITIONS → THE LIST FILTER DSL (42-automations-and-workflow-
  * logs.md D5).

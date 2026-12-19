@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A FILE OF PEOPLE AT THE APP'S DOOR, OVER HTTP: made, previewed, refused,
  * and never run by the plain import routes.

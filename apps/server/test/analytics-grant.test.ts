@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `system:analytics:view`, on every meta engine: the Super Admin holds it, no other built-in role does, the roles
  * screen lists it, a role that opens the dashboard may be given it, a screens-only role may not, and an app never
@@ -22,7 +22,7 @@ const app = (): Record<string, unknown> => ({
   name: 'Counted',
   version: '1.0.0',
   publisher: { id: 'local', name: 'Made here' },
-  license: 'AGPL-3.0-only',
+  license: 'MIT',
   description: { key: 'd', fallback: 'Counted.' },
   categories: ['operations'],
   compatibility: { minAdminiumVersion: '0.3.0' },

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The table's e-mail sheet, as the send dialog opens it (through the lazy
  * wrapper), for the marketer:

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Document profiles an app ships: which of its columns make a printed
  * document (an invoice, a receipt, a statement), drawn by an add-on that

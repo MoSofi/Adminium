@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHICH ROWS A ROLE REACHES, WHEN ITS APP AND ITS OWNER BOTH HAVE A SAY.
  *

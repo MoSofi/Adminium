@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What an app's outbox may say about the language a message is written in —
  * read from the row the message is about (an order placed in German), or

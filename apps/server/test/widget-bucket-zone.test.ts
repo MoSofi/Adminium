@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A chart's periods name the same moment on every engine, wherever the server
  * and the database keep their clocks.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What trial mode does to the pages strangers reach: public, but hidden from
  * search engines, and without the pay pages.

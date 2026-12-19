@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * CONSENT ON THE WRITE SIDE: the consent log and the yes/no column an app
  * declares for one purpose (`people[].consent`, the CRM's `may_email`) kept

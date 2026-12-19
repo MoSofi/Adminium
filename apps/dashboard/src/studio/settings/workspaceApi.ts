@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Workspace-settings API client — mirrors the Zod reply schemas in
  * `apps/server/src/routes/settings/schema.ts` (copied-mirror convention from

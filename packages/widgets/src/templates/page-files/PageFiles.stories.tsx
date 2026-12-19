@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `page-files` template stories: the demo-mode composition (file-browser +
  * usage-meter), a bound run over an attachments-shaped table

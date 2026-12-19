@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A TEMPLATE PACKAGE: an add-on with a `template` block, read as a template
  * only where a template is reviewed, packed or remixed (`template: true`).

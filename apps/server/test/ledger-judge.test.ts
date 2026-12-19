@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Would a plan fit — the sum a save's cap works out after its rows are in,
  * worked out here from what was read, for a quote that writes nothing.

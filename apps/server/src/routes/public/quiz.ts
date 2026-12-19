@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE QUIZ DOOR ON AN APP'S PAGE (plan 92, LA4): a student's goes at the quiz
  * a host row holds (a lesson's quiz), through their own session.

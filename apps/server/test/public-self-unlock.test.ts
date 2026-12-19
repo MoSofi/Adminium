@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A ROW OPENED BY ITS OWN CODE (`unlockBy.self`), over the public API — a
  * gift card's balance, read by whoever types the card's code.

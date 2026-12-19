@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `@adminium/llm` provider clients barrel. The direct-API wire layer:
  * fetch-based clients for Anthropic / OpenAI / OpenAI-compatible / Ollama,

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The generated-field renderer shared by `modal-wizard` and `drawer-form`
  * (annex auto-instantiation: "column type → control (text/varchar→input,

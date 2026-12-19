@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A LINK TO ITS OWN TABLE MAY NOT PUT A ROW ABOVE ITSELF (`notLoop`), on every
  * door and for every writer: Ana manages Ben, so Ben cannot manage Ana. A chain
@@ -19,7 +19,7 @@ function app(): Record<string, unknown> {
     name: 'Loops',
     version: '0.1.0',
     publisher: { id: 'adminium', name: 'Adminium', url: 'https://adminium.dev' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'mft.loops.desc', fallback: 'Chains.' },
     categories: ['operations'],
     compatibility: { minAdminiumVersion: LEAVE_MIN, engines: ['postgres', 'mysql', 'sqlite'] },

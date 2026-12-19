@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * IS THIS POSTING LIVE? — asked on every write that reaches a posting's
  * point, answered from memory.

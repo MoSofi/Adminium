@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A column that holds files (`column.file`), on a real database of each
  * engine: a crew's sign-off, with the customer's signature (one PNG) and the

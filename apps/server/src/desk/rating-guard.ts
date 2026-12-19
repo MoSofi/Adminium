@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHEN A CUSTOMER MAY ANSWER "DID WE HELP?". A desk's ratings table is a
  * setup table, so the public door writes it through an app's own entry: the

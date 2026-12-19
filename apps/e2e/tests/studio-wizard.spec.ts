@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Studio connect-wizard happy path in DSN mode — postgres
  * engine only (the wizard drives a live test+introspect+generate against the

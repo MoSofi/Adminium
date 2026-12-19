@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Shared fetch plumbing for the provider clients: one JSON request helper with
  * a timeout, deterministic error mapping to `ProviderError`, and — the

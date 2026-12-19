@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Process entrypoint: loadEnv → buildServer → listen, with graceful shutdown
  * on SIGTERM/SIGINT (the fuller boot sequence gains meta

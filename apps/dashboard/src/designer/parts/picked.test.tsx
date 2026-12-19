@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /** The chip of the element a person pointed at: waiting above the prompt box, and under a sent message. */
 import { render, screen } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';

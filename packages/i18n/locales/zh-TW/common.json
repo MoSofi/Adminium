@@ -16,7 +16,7 @@
   "auth": {
     "headline": "把任何資料庫變成儀表板。",
     "description": "連上 PostgreSQL，Adminium 就會產生一套可換佈景、懂權限的管理後台——完全不必寫程式。",
-    "trust": "AGPL 核心 · 自行架設 · 資料永遠屬於你",
+    "trust": "開源 · 自行架設 · 資料永遠屬於你",
     "signIn": {
       "title": "歡迎回來",
       "subtitle": "登入你的 Adminium 伺服器。",
@@ -1124,7 +1124,7 @@
     },
     "licenseCard": {
       "title": "自由與開放原始碼",
-      "body": "Adminium 以 GNU Affero 通用公共授權條款 v3.0 授權。您可以自由地執行、研究、修改與分享它。若您透過網路向他人提供修改後的版本，AGPL 要求您同樣向他們提供其原始碼。"
+      "body": "Adminium 以 MIT 授權條款開源。您可以自由地使用、研究、修改與分享它，也可以出售它或為他人代管；只需在程式碼中保留著作權與授權聲明。"
     },
     "viewLicense": "閱讀授權條款",
     "viewSource": "取得原始碼",
@@ -1189,9 +1189,9 @@
       },
       "legal": {
         "title": "授權",
-        "agpl": "Adminium Desktop 是遵循 GNU Affero General Public License v3.0 的自由軟體。",
+        "agpl": "Adminium Desktop 以 MIT 授權條款開源。",
         "viewLicense": "檢視授權",
-        "licenseTitle": "GNU Affero General Public License v3.0",
+        "licenseTitle": "MIT 授權條款",
         "licenseUnavailable": "此組建中沒有隨附的授權檔案。",
         "viewNotices": "第三方授權",
         "noticesTitle": "第三方聲明",

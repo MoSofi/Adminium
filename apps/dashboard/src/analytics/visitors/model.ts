@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What the Visitors tab shows, worked out from the analytics read of the
  * period and of the days it is held against. Pure: no words, no React.

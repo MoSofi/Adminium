@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Zod schemas for the scheduled-reports resource (M7 reports track).
  * Schedule/recipients/format vocabularies come from meta's payload schemas —

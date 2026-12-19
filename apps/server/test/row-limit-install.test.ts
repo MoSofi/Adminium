@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * An app that says whose its rows are, installed on every engine: its staff columns, each table's `belongs` with a listing's table made
  * real, and each role's `rows` on the grant it narrows — then held to at
@@ -27,7 +27,7 @@ function manifest(version: string, over: { limits?: Record<string, unknown>; bel
     name: 'Sales',
     version,
     publisher: { id: 'adminium', name: 'Adminium' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'd', fallback: 'Sales.' },
     categories: ['operations'],
     compatibility: { minAdminiumVersion: '0.3.28' },

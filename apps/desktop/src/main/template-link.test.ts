@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Open in Adminium Designer": the `adminium://` link a page chooses is read by
  * one strict parser, only after `--` on a command line, asked about one at a

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `state-hero` (annex) — parameterized full-page status: optional giant mono
  * HTTP code, tone-tinted icon chip, title, body, primary/secondary CTAs. The 404

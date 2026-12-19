@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Every `forget` declared on one connection's tables, wherever it was
  * declared: an endpoint, a key scope written by hand, and an app's own

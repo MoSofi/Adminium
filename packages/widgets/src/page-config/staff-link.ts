@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `@staff` AND `@staff/<path>`: A PAGE LINK INTO ITS APP'S OWN STAFF SIDE.
  *

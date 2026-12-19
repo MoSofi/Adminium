@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A SITE'S ROWS (`GET /x/sites/api/<app>/rows/<entry>`), on SQLite, Postgres
  * and MySQL: an installed shop opens its products to its site through an

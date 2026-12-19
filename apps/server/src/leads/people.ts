@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * FOUND PEOPLE IN A PERSON'S DATA: keeping the people a source found, the
  * People switch, and every other mail held back until they are told.

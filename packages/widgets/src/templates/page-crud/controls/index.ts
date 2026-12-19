@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The control registry: one entry per control in Appendix C, and NOTHING that
  * decides which one a column gets — that is `controlFor`'s answer, and it lives

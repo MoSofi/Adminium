@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * electron-builder's `beforePack` hook: the server package gets what its npm
  * `prepack` gives it, before it is packed.

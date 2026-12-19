@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The door: the ONE place the assistant sends a request to this server's own
  * routes, as the person who is signed in.

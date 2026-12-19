@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A PAYMENT STARTED FROM A FRAME ON THE OWNER'S WEBSITE, on every meta store.
  * Its tab was opened beside the frame, so it ends with "you can close this

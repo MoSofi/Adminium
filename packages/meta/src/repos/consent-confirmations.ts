@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * consentConfirmationsRepo — adminium_consent_confirmations (0155): a public
  * tick waiting for the click in its mail.

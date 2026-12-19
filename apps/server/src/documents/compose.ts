@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The document pipeline's WIRING — what turns `documents/render.ts` from a
  * function nobody calls into a feature.

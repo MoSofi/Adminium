@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The mail door on every engine: the unsubscribe page, its two buttons, the
  * RFC 8058 one-click, the counted click link, the reserved `/m/c/`, and the

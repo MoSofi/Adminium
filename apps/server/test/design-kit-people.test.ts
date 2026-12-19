@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A PERSON'S WORDS ON AN ADD-ON'S TABLE, FOUND, EXPORTED AND ERASED WITH THEM.
  *

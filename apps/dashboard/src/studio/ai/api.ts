@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Studio AI (LLM-assist) API client — one typed wrapper over the `/api/v1/llm/*`
  * routes that every Batch-4 AI surface (Settings → AI, the connect-wizard

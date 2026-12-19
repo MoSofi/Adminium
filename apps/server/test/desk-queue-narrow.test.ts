@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A DESK'S QUEUE, NARROWED AND READ, on SQLite, Postgres and MySQL: a page
  * narrowed by inbox, team, assignee, priority, topic or tag while the tabs

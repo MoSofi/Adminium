@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 export * from '../src/calendar-provider.js';
 export { CONTRACT_REGISTRY } from '../src/contracts.js';
 export { DEMO_CALENDAR_SECRET_HEADER, createDemoCalendarBackend } from '../src/calendar-demo.js';

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Leave out, with no store: an address or CIDR range of either family is read as typed and an IPv4
  * address mapped into IPv6 as itself; a query parameter is matched by name in the address asked for or in the page's

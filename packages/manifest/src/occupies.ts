@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `table.occupies` — a row takes a resource for a time: a room for an hour,
  * a van for a morning, a crew for a day. The plain rule beside `booking`.

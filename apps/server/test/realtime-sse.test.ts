@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * SSE fallback `GET /api/v1/events`: auth + channel authorization via
  * inject, and a real-HTTP streaming test that watches a noop-progress job

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * AN APP'S PLAN, read from its plans table through the memberships mapping:
  * what a member signs up to, read again at every start (a price changed

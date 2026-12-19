@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * FOUND PEOPLE, THE TELL MAIL AND THE OBJECT PAGE, ON THE REAL SERVER: an
  * add-on that finds companies and people, attached to a CRM whose contacts
@@ -102,7 +102,7 @@ function crm(): Doc {
     name: 'CRM',
     version: '1.0.0',
     publisher: { id: 'adminium', name: 'Adminium' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'd', fallback: 'A small CRM.' },
     categories: ['crm'],
     compatibility: { minAdminiumVersion: '0.3.64', engines: ['postgres', 'mysql', 'sqlite'] },

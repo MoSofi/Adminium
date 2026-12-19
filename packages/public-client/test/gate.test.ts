@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE GATE MODULE (`@adminiumjs/public-client/gate`): the served surface, the
  * closed config, a refusal heard (through the client's event and through a

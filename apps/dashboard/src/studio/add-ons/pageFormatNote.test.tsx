@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Landing pages in the new format": a Pages add-on still writing version 1
  * is named to update, an app whose shop reads pages the old way to update,

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The stored half of a person's account, on the engines the meta store runs
  * on: a link that stands for one row and one account, a date that ends access

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * RENDER ONE MESSAGE AND HAND IT TO THE RELAY — the last few lines of every
  * send path, in one place.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * How this server starts another program: Node, the package manager, git, a
  * browser, and the PATH an app's own build line runs with.

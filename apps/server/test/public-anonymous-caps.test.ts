@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The limits on a create nobody signed in for, below the route: one person's
  * number however it is spelled, a name that is only a name, and a charge

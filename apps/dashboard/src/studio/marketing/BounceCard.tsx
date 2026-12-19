@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Bounces and spam reports", the card after Senders in Server settings
  * (comp `Email To Contacts.dc.html` 5a 723-751, 5d 816-831): which mail

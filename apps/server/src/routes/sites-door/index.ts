@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE SITE DOOR (`/x/sites/api/<app>/…`): what a site's page reads, and
  * nothing it writes:

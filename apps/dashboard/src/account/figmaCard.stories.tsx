@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The Figma card of the Security page: not connected, connected, and set by the project's environment. Nothing asks
  * a server: the connection is written into the page's cache.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * An order's link code no desk hands out (`code.hiddenFromStaff`), on every
  * engine: left out of every staff read, Super Admin's too, and still printed

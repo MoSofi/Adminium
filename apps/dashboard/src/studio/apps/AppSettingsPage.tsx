@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * One installed app's own page — `/studio/apps/$key`, ported from
  * `Installed Apps.dc.html`'s Settings view.

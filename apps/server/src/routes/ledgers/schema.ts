@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Bodies and replies of the ledger-rule routes: an owner's posting on one of
  * their tables as it is stored, what a rule's page lists, and what the two

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Step 2 — source: three input modes behind a SegmentedControl — DSN (mono
  * connection-string field + provider quick-fill chips + live scheme

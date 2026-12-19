@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A SUPPORT DESK'S CUSTOMER SIDE: the requests a customer reads and answers,
  * the web form, and the help centre's search.

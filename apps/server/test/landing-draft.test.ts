@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Milo's draft of a landing page, held by the server whatever the model
  * wrote; a funnel's rule as its readers see it; a form's `landing` ending as

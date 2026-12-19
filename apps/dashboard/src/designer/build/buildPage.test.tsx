@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The build page, mounted through the real `/design/$sessionId` route, its
  * history read from the catch-up route and its live part sent down a socket

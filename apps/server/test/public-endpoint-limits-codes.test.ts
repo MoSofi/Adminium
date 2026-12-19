@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * An endpoint's words for a limit's availability (`capacity_rule`,
  * `show_left`, `under`), the rows a code unlocks (`unlock_by`) and the

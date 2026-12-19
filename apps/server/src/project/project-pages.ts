@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The page rows behind a project's hand-written pages,
  * `pages/<slug>.tsx`.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Send a test payment" and the pay page's full preview, end to end against
  * the demo payment service: a throwaway payable of one unit, a test link on

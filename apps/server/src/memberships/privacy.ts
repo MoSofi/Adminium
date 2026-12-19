@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A MEMBER WHO ASKS TO BE FORGOTTEN, OR FOR THEIR DATA (D37, Q21, SP27).
  *

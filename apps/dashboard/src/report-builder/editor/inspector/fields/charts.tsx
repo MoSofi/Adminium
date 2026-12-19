@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The four data field groups (comp 383-387): the KPI metrics, the bar/line
  * data points, and the table's rows — all three through one `RowsEditor`.

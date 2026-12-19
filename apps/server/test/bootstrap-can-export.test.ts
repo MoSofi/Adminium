@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `canExportSomewhere`: the rail offered "Data exports" to a helper whose
  * role could export nothing.

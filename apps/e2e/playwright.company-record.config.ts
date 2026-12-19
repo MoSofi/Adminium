@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Playwright config for the company record spec alone: an add-on's action and
  * the field notes on a declared companies table. The spec composes its own

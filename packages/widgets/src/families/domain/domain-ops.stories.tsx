@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * TRACK OPS stories (annex) — the eighteen ops / billing / API / marketing cards
  * that close the annex catalog: the four WidgetFrame states through WidgetHost

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Signing in by an emailed link: a person types only their address, and a
  * one-use link (with a six-digit code for another device) goes to it.

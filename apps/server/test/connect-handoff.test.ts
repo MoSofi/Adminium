@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Connect Supabase": the operator hand-off (`connect/handoff.ts`,
  * `connect/redeem.ts`, `routes/connect/`), against the fake operator in

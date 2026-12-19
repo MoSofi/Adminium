@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `dropUniques` — a rule that no two rows hold the same values in several
  * columns together, taken off an existing table by the name the database

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What `adminium words` commands share: finding a package's `translations/`
  * folder from where they are run, reading it from disk, and printing what a

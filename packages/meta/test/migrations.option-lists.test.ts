@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Wave 0035 (option lists): `adminium_option_lists` lands on every dialect, and
  * the repo over it keeps the two promises the rest of the plan relies on — the

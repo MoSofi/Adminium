@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHAT FOLLOWS A BOUGHT LABEL: safe to run any number of times.
  *

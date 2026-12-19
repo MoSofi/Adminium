@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * How project files are written: JSON with a fixed key order, two-space
  * indent and a trailing newline. The same object always produces the same

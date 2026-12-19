@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The few values and rules the answer's check shares with the schemas,
  * kept apart from them: no schema here, so a page that checks answers in

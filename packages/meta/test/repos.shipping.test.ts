@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What one app install chose for shipping, and its stored quotes (wave 0107),
  * on every available dialect: a store from before the wave upgrades with

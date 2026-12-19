@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * GET /api/v1/pages/:pageId (read surface): returns the stored envelope
  * verbatim under `data`, 404s on missing/disabled pages, and requires an

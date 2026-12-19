@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `lead-source@1`: the demo passes the conformance suite; a source that
  * reaches a host outside its client, ignores a stop, misses a call it gives or

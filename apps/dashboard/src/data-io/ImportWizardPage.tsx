@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The dashboard's Import page: the import wizard (`ImportWizard.tsx`, which
  * knows nothing of the dashboard) with what the dashboard gives it — its own

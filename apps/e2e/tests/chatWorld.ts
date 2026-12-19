@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A LIVE CHAT ON A REAL SERVER, for the chat window's spec: the built server
  * serving the built `/x/` bundle and loader, composed in this process (as

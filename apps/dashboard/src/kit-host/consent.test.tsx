@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The e-mail consent panel, as an app's own screen mounts it (a CRM's contact
  * page): plain props in, a handle out.

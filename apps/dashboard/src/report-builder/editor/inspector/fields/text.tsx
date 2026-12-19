@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The six text field groups (comp 381, 401, 413, 415): one textarea each for
  * the heading, the paragraph, the image caption, the PO terms, the legal

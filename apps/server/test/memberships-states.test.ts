@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The state machine and the access rule, by the table: each provider status
  * read by date, who is current under each rule and margin, and the rule

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /** What the workspace commands share: the meta store flags and how they open it. */
 import type { MetaDb } from '@adminium/meta';
 

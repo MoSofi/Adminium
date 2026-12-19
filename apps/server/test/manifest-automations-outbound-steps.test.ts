@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A SHIPPED STEP THAT SENDS OUT WITH NO ADDRESS TO FILL IN ARRIVES SWITCHED OFF.
  *

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "MY DETAILS": a person signed in by an emailed link reads their own row of
  * the table they sign in through — its address too, which is personal data

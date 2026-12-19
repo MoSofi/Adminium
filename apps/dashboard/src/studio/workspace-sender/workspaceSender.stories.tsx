@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A workspace's sender sheet, in the states its notes describe: no sender yet,
  * its own sender, a From the server cannot send for (refused in words), and a

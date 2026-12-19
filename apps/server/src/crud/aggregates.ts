@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The `agg=` WIRE GRAMMAR — reverse-link aggregate columns on the CRUD read
  * endpoints: count the rows of a table whose FK points AT the source table,

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A site's addresses: which site this page is and where its addresses start
  * (the two metas the server writes in its head, `sites/serve.ts`), the

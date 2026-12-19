@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE CARD: one request, as the person asking may read it. Everyone gets the
  * name, the dates and the days. What the person wrote in their own words (the

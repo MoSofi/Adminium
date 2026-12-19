@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Text consent: the stop list for phones, service and marketing consent,
  * people known only by phone, their erasure, and redaction. The send path and

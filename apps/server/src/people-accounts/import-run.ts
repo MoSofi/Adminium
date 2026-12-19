@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `people-import-run`: A FILE OF PEOPLE WRITTEN, A PERSON AT A TIME.
  *

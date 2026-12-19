@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 import { Component } from 'react';
 import type { ErrorInfo, ReactNode } from 'react';
 

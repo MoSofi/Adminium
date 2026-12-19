@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A source row + a profile's mapping → the `DocumentSubject` a provider draws
  * from.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A value an app's rule writes from its settings row, or so many days on, as
  * the step's editor and the canvas say it: never as "Now".

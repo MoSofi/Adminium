@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * How a trial's size cap measures a database, against real Postgres and
  * MySQL servers: the order rows were written in cannot hide them, a vacuum

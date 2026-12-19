@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * settingsRepo — adminium_settings. Stores explicit overrides
  * only; reads resolve `stored ?? registry default`.

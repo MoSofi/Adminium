@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The card's fixed shapes, field by field, as each role, on SQLite, Postgres
  * and MySQL. A field somebody may not have is absent, and a cover or the next

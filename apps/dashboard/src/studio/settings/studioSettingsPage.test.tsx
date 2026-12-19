@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * /studio/settings integration: workspace identity for super admins with the
  * review-then-confirm save modal (changed fields listed, branding PUT), the

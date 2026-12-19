@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The condition card's "Count of" table picker (42-automations-and-workflow-
  * logs.md FILL F5, D25's residual): searchable, and scoped to the rule's own

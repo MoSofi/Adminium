@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A COMPANY'S FACTS FROM ITS OWN WEBSITE, AS THE ENGINE READ IT.
  *

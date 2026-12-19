@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Pure editing math for the dashboard grid edit mode. The static renderer's
  * geometry + top-gravity compaction live in `./layout-math.ts` and are REUSED

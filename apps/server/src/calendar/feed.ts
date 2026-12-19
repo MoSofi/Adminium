@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A PERSON'S PRIVATE CALENDAR FEED: their counted bookings, thirty days back to
  * sixty ahead, for a calendar service to fetch.

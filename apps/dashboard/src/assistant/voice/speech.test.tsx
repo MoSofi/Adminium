@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The assistant speaking: the hook over the browser's voices, which reply is
  * read when, and the two places a person meets it (the speaker on a reply,

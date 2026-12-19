@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `auth` plugin: resolves the signed `adminium_session` cookie (or an
  * `Authorization: Bearer adm_…` API key — stub for the key-management

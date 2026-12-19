@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * GENERATED MIRROR of ../../../locales/da-DK/common.json — do not edit by hand.
  * The JSON file is the canonical hand-authored bundle;
@@ -26,7 +26,7 @@ export default {
   "auth": {
     "headline": "Forvandl enhver database til et dashboard.",
     "description": "Forbind PostgreSQL, og Adminium genererer en admin-app med eget tema og styr på rettigheder — helt uden kode.",
-    "trust": "AGPL-kerne · Selvhostet · Dine data forbliver dine",
+    "trust": "Open source · Selvhostet · Dine data forbliver dine",
     "signIn": {
       "title": "Velkommen tilbage",
       "subtitle": "Log ind på din Adminium-server.",
@@ -1134,7 +1134,7 @@ export default {
     },
     "licenseCard": {
       "title": "Frit og open source",
-      "body": "Adminium er licenseret under GNU Affero General Public License v3.0. Du må frit køre, studere, ændre og dele det. Hvis du tilbyder en ændret version til andre over et netværk, beder AGPL dig om også at tilbyde dem kildekoden."
+      "body": "Adminium er open source under MIT-licensen. Du må frit bruge, studere, ændre og dele det, sælge det eller hoste det for andre; ophavsrets- og licensteksten skal følge med koden."
     },
     "viewLicense": "Læs licensen",
     "viewSource": "Hent kildekoden",
@@ -1199,9 +1199,9 @@ export default {
       },
       "legal": {
         "title": "Licenser",
-        "agpl": "Adminium Desktop er fri software under GNU Affero General Public License v3.0.",
+        "agpl": "Adminium Desktop er open source under MIT-licensen.",
         "viewLicense": "Vis licens",
-        "licenseTitle": "GNU Affero General Public License v3.0",
+        "licenseTitle": "MIT-licensen",
         "licenseUnavailable": "Den medfølgende licensfil er ikke tilgængelig i denne build.",
         "viewNotices": "Tredjepartslicenser",
         "noticesTitle": "Tredjepartsmeddelelser",

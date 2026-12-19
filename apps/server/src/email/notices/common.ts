@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What the notice readers share: the path token and basic-auth checks (both
  * in constant time), reading a header, and turning a service's address and

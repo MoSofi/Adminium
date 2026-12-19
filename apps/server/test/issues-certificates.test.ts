@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A row issued when another moves (plan 92 LA32), through a real install on
  * every engine: an enrolment that completes on a course that gives
@@ -28,7 +28,7 @@ const app = (): Record<string, unknown> => ({
   name: 'School',
   version: '1.0.0',
   publisher: { id: 'local', name: 'Made here' },
-  license: 'AGPL-3.0-only',
+  license: 'MIT',
   description: { key: 'd', fallback: 'School.' },
   categories: ['operations'],
   compatibility: { minAdminiumVersion: WORD_FLOORS['issues'] },

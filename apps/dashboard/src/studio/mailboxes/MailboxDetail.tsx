@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * One mailbox (`/settings/mailboxes/$id`): how it is reached, what its last
  * day brought in, what became of each message, and, when reading stopped,

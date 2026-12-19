@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A dish's photo, uploaded by staff, shown by an `<img>` on a page of ANOTHER
  * site, in a real browser, through the built server.
@@ -34,7 +34,7 @@ const MANIFEST = {
   name: 'E2E Kitchen',
   version: VERSION,
   publisher: { id: 'adminium', name: 'Adminium' },
-  license: 'AGPL-3.0-only',
+  license: 'MIT',
   description: { key: 'd', fallback: 'A menu with photos.' },
   categories: ['operations'],
   compatibility: { minAdminiumVersion: '0.1.0' },

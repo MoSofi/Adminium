@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The JSON Schemas a project's files point at with `$schema`, so an editor can
  * complete and check them: `schemas/page.json`, `schemas/schema.json`,

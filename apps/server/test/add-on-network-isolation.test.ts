@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * D8's load-bearing proof: with the online catalog off, NO add-on code path
  * makes an outbound call (#2) — and with it on, exactly two first-party hosts

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The record page's "E-mail consent" panel, state by state, against a
  * pretend server, as the people who use it: a marketer who may change the

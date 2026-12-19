@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * POST_TO_LEDGER — the Designer's tool that makes a table of the app post
  * into an add-on's ledger, against a real starter app on disk.

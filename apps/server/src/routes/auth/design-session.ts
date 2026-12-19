@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `POST /api/v1/auth/design-session` — the link `adminium design` opens signs
  * its owner in, once.

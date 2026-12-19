@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What a refused answer says, by the forms vocabulary's code: loaded at the
  * first Send (`FormBody.tsx`), never in the page's first load, since a form

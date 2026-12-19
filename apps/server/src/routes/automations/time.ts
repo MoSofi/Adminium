@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "TODAY" IS THE VIEWER'S, NOT THE SERVER'S (42-automations-and-workflow-
  * logs.md D22).

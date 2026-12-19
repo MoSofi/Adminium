@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `ADMINIUM_NETWORK_POLICY`: `open` (the default) calls the server's own
  * network like any other address; `strict` refuses private ranges for source

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The invoice-documents routes — driven through a bare Fastify app with the
  * real rbac plugin and an `x-test-user-id` header, the way

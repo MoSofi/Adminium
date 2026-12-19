@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `charts` part-to-whole group — Zod config schemas, config types and the pure
  * -envelope→primitive input mappers, split out of `def.part-whole.ts` so the

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The install check's word on the app's roles that may give back the money
  * paid online for its own records (`payments:@:refund`). Each role starts

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A mail service's hard bounce takes back an outbox row's proof that its mail
  * left. Each service's own notice is read for the `Message-ID`; the route then

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /** `leaveState`: the one read. It writes nothing, opens no year, and works "taken" out from the date. */
 import { describe, expect, it } from 'vitest';
 

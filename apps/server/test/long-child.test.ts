@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A program that runs until stopped (the phone door's bundler), started for
  * real: it is the program asked for, with its own arguments; it is ended when

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A FORM'S SLUG: the last part of its address (`/x/forms/<slug>`).
  *

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 import { IconButton, MonoText } from '@adminium/ui';
 import { useMaybeT } from '../../lib/i18n.js';
 import { ChevronDown, ChevronUp, Trash2 } from 'lucide-react';

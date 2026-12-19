@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * FROM A SHORT NAME TO A TABLE. A page names its add-on's tables as its
  * manifest does (`items`, `count_lines`) and the tables that hand it rows by

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The table that maps a file's columns to a table's fields: a row for each
  * source column, a sample of what it holds, and a picker of where it goes

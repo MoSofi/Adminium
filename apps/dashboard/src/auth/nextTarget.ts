@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Where sign-in hands a person back: the `next` the staff gate of an app's
  * screens puts on `/login` (plugins/surfaces.ts), and the dashboard's own

@@ -1,12 +1,12 @@
 #!/usr/bin/env node
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * SPDX header gate — every first-party source file must declare the licence.
  *
- * Adminium is AGPL-3.0-only. That is asserted in LICENSE and in every
+ * Adminium is MIT. That is asserted in LICENSE and in every
  * package.json, and until now in not one of the ~1,950 source files it covers.
  * A file with no header is not a licensing crisis on its own; the problem is
- * that AGPL's obligations travel with the SOURCE, and source travels — pasted
+ * that a licence's terms travel with the SOURCE, and source travels — pasted
  * into an issue, vendored into a fork, lifted into a downstream generator,
  * scraped into a training set. `SPDX-License-Identifier` is the one line that
  * survives all of those, and it is the line every automated licence scanner
@@ -94,7 +94,7 @@ import { fileURLToPath } from 'node:url';
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 /** The one licence this repo ships under. Must match LICENSE + every package.json. */
-const LICENSE_ID = 'AGPL-3.0-only';
+const LICENSE_ID = 'MIT';
 
 /** The exact line `--fix` inserts. Line comments work in all five extensions. */
 const HEADER_LINE = `// SPDX-License-Identifier: ${LICENSE_ID}`;
@@ -143,7 +143,7 @@ const HEADER_WINDOW = 5;
  * Returns `null` when there is no tag in the window, or the raw id string when
  * there is — so a file carrying the WRONG licence is reported differently from
  * one carrying none. That distinction matters: a missing header is an
- * oversight `--fix` can repair, whereas an `MIT` header in an AGPL repo is
+ * oversight `--fix` can repair, whereas a header naming another licence is
  * someone's copy-paste from another project and needs a human.
  */
 function declaredLicense(text) {
@@ -152,7 +152,7 @@ function declaredLicense(text) {
     const at = line.indexOf(SPDX_TAG);
     if (at === -1) continue;
     const rest = line.slice(at + SPDX_TAG.length).trim();
-    // Stop at whitespace or a comment terminator: ` * SPDX-…: AGPL-3.0-only */`.
+    // Stop at whitespace or a comment terminator: ` * SPDX-…: MIT */`.
     return rest.split(/\s|\*\//)[0] ?? '';
   }
   return null;

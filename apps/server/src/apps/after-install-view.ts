@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * AN INSTALL'S "AFTER YOU INSTALL" LIST, AS ITS PAGE SHOWS IT.
  *

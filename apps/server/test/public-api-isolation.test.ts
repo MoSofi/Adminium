@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A publishable key is inert on every route that is not the public
  * namespace (acceptance criterion 1).

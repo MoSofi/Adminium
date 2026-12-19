@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * visitorsRepo — adminium_visitors and adminium_visits (0097): the visitors
  * who said yes to "Per visitor", and the pages each of them saw.

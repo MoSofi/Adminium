@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Which tables of a connection are a desk's, read from the `desk` word on its
  * ticket table. A kept table has no mark of its own: the word names it.

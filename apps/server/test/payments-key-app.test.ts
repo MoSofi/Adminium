@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Download the app template": the provider's own function stamps this
  * install's app id (made once, then always the same) and the shop's name, and

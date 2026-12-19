@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The `addOn` manifest block and its validation rules. Lives here rather than
  * in `@adminium/manifest` because the rules are assertions ABOUT the registries

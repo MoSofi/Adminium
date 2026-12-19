@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The email manager against the built stack (39-email-templates-and-
  * campaigns.md, first slice: the manager).

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The step-3 transition: create the account, then land everything the first two
  * steps held (ruling R1).

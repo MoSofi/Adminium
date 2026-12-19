@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Realtime → cache invalidation map: `config-changed` refreshes bootstrap +
  * every page document; table / widget-data publications refresh the matching

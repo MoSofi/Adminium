@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The buckets that are NOT declared on a route (`plugins/core.ts`): the
  * general `/api/` default, the widget-data / exports-imports / LLM /

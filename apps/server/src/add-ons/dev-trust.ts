@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `ADMINIUM_ADD_ON_DEV_TRUST`: a developer's list of add-on keys whose server
  * code this server runs whatever its bytes, and where it may be read. Like the

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * TIMED MOVES — the moves Adminium makes by itself once a moment of the row
  * has passed (`states.timed`): a held order expires at its `held_until`, a

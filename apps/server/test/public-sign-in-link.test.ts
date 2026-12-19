@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Signing in by an emailed link, over the wire, through an app installed by
  * the real installer, on every engine this run can reach.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The "From Figma…" dialog in the states the server's answer decides: not connected, connected, set
  * by the project's environment, network features off, and a server with no lasting disk. Dark, right-to-left and density come from the

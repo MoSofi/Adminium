@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Track BOARDS `boards` family stories (annex): the kanban board + swimlane grid
  * loaded variants, the four WidgetFrame states through WidgetHost (acceptance

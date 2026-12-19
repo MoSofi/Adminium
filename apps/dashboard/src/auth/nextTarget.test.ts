@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Where sign-in hands a person back: a path of this origin, and for the
  * staff gate's `next` only into an app's own screens.

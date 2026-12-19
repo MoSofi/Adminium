@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Meta-placement resource: `GET /api/v1/meta/placement`,
  * `POST /api/v1/meta/relocate`.

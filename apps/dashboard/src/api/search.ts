@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Global-search client (`GET /api/v1/search`; exact shapes from
  * apps/server/src/routes/search/schema.ts). The ⌘K palette calls with

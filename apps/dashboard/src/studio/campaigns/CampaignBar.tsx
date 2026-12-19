@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What sits under the editor's header for a campaign that has been sent
  * (comp `Email To Contacts.dc.html` 380, 407, 466-469):

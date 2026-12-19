@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The plain shell every screen before a project shares: the mark and the
  * name, then one centred column. No theme or language control (they follow the

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 // @vitest-environment happy-dom
 /**
  * `/studio/documents` — (a value typed here) and step 8 (draw one from a

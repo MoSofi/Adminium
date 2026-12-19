@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `adminium_mail_files` (0179): one row per part of a received mail that was
  * looked at as a file. Rows only; what a row may become is the store's

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Telling payment managers, checking recorded payments, and what going live,
  * a refused key, a waiting payment and removed sample rows do:

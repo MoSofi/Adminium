@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A plain-text column named with what else it may hold: `{ "column": "note",
  * "digits": 4, "max": 140 }` beside a bare name. On a create's `anonymous`,

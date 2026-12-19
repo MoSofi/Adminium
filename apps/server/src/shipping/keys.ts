@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A CARRIER KEY'S OWN DOOR: asking the carrier about a key, and whether the
  * saved key is still the one it answered for.

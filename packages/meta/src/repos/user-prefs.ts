@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * userPrefsRepo — adminium_user_prefs plus the BRIEF preference
  * resolution: system default → global settings override → non-NULL user

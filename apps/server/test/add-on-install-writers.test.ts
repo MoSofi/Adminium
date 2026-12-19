@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHAT AN ADD-ON DECLARES BESIDE ITS TABLES is written at its install, with
  * no app anywhere: its option lists and column rules, its generated pages,

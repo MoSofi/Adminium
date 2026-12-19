@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * T19a proof (plan 92 T19, engine attacker review): a signed media link's
  * token is not scrubbed from the request log. `scrubPathForLog` /

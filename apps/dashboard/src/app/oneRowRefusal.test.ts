@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A create in a table an app keeps to one row (409 `ONE_ROW_TABLE`, its
  * settings) reads in the person's language wherever an error's message is

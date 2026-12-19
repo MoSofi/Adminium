@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The two `adminium archive` commands, and the export-file branch of
  * `adminium import-zip`. The rules live in `src/archive/` (format, policy, MAC,

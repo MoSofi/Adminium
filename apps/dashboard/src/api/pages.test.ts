@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Page-config client: migrate → validate, with every failure mode returned as
  * a value — too-new documents and invalid envelopes render cards, never crash

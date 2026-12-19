@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Whether this address is an app's staff address, as its branding says —
  * asked by a sign-in that has just succeeded, before it decides where to go.

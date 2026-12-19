@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE CONVERSATION TOKEN — what a visitor's window holds once its one human
  * check started a conversation, and sends with every message and poll after.

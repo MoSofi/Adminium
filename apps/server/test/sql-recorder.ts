@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A kysely `Dialect` wrapper that records every SQL string the CRUD path
  * actually sends, so a test can assert on the EMITTED query rather than on

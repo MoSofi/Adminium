@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHO IS HR, on SQLite, Postgres and MySQL. The door, the card, the
  * verbs and the period runs read one definition: whoever holds the install's

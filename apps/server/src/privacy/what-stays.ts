@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHAT STAYS after a person is erased, and why: the copies the law makes the
  * business keep, and the stores kept for a set time, each with how long.

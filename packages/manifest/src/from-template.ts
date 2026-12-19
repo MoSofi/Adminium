@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `fromTemplate`: A ROW MADE FROM A TEMPLATE GETS THE TEMPLATE'S TASKS, in the
  * same write, whichever door makes it.

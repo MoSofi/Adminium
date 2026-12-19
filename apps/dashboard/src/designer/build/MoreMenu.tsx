@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "More", at the end of the work bar: what the bar had no room left for.
  * Past its first fold that is the camera switch; in two rows it is also the

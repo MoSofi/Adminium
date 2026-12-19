@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Column-spec composition for the page-column manager — the bridge from the
  * schema reply (`studioApi.getSchema`) to stored `config.columns[]` entries.

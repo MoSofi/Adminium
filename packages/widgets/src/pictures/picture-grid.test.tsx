@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 // @vitest-environment happy-dom
 /**
  * The grid every picker draws: one keyboard model whoever hosts it, and the

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The action inspector's one table picker — Create record's target: a
  * searchable `Combobox` over the tables this step could actually write,

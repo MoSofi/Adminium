@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The AI-provider configuration form — provider choice, base URL, model, the
  * write-only API key, Save and Test connection.

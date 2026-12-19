@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Seeing the page: what the preview says of the app's own screen once it has
  * built, kept until the turn that built it asks.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `adminium words accept <file> --repo <checkout>`: a file a server saved
  * with Export for Adminium (`adminium-words/1`), written into the package's

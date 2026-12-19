@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The block's eight style axes (comp 741-766, 1516-1527; Appendix A §E3):
  * Alignment · Background · Text colour · Spacing · Text size (sized kinds) ·

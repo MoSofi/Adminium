@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A place and an area written in an app's manifest, on a real database of
  * each engine: the install makes the json columns and keeps the two rules,

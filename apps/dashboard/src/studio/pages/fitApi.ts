@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Template-fit client: what a template needs from a table, and the writes that
  * record what the operator's columns MEAN.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHAT A DESK WRITES BY ITSELF, on SQLite, Postgres and MySQL: the receipt
  * with the desk's hours, a reply under its agent's first name and the copy

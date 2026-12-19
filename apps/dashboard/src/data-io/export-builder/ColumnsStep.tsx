@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Step 2 — Columns (comp 209-452): "What goes in the file.", the two panes
  * (the file's ordered list at the start, the column browser at the end), and

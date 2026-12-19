@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Can a mail's reader reach the mail door?" — the ONE answer both sides use.
  *

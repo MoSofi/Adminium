@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * One scope's editor (comp A4–A7): the kind tabs, "Where this app's legal
  * notice comes from" (the legal notice and the privacy notice of an install),

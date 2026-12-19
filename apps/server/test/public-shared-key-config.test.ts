@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * An app's public side is handed the key its shared links open rows with (a
  * handover page), beside its own key — and never a staff-bound key (a

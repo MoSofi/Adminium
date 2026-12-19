@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A RECEIVED MAIL, AT THE DESK THAT READS ITS MAILBOX: what it is, which
  * ticket it belongs to, and what it may do there. Joined to the mail reader

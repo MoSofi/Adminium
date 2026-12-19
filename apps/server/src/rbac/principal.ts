@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The RBAC principal — "who is acting" (the auth layer resolves a principal,
  * not a session, so API keys and users flow through the same enforcement

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A file held only in a column the reader's role does not read. A file
  * attached to a record is read with the record's table; when the reader's

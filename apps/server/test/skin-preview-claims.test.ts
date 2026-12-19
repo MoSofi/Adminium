@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A skin tried on a live shop before it goes live ("Preview on my shop"): the
  * preview ticket carries a skin claim, a stored package (`key@version`) or a

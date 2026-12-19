@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A row made from a template (`fromTemplate`): a list created with its
  * template link filled gets that template's tasks as its own. A word of the
@@ -27,7 +27,7 @@ function manifest(rule: Doc | null = RULE, options: { floor?: string; tables?: (
     name: 'Lists',
     version: '1.0.0',
     publisher: { id: 'adminium', name: 'Adminium' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'd', fallback: 'Checklists.' },
     categories: ['operations'],
     compatibility: { minAdminiumVersion: options.floor ?? LEAVE_MIN },

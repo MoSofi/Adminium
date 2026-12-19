@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What proves a notice reached somebody, on every meta engine, against the
  * real endpoint and stop-list stores.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Wave 0036 (the page assistant): `adminium_assistant_sessions` and
  * `adminium_assistant_turns` land on every dialect, and the repo over them

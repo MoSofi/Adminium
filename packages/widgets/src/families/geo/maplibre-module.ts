@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * MapLibre's TYPE, and nothing else: no code of the library is reached from
  * here, so this file may be imported by anything without putting the map

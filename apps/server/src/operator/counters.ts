@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The totals the operator endpoint reports that other parts of the server
  * count: mail sent through the operator's mail relay, and the AI the operator

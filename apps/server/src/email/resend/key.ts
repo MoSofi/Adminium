@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The key the Resend account's secrets are sealed under: its API key, its
  * webhook's signing secret and Gmail's forwarding code. Its own salt, so no

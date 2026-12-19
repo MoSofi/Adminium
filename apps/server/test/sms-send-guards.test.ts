@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The send path's guards at its edges, on SQLite, Postgres and MySQL:
  *

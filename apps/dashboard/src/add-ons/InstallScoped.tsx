@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHICH COPY A SCREEN IS OF. The same add-on may be installed once per
  * database. While a screen of one copy is drawn (a record's panel, the

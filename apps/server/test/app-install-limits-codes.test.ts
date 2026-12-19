@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHAT AN INSTALL WRITES OF A LIMIT, A TYPED CODE, A RENEWING CODE AND A
  * PUBLIC PICTURE READS BACK AS THE APP WROTE IT — on every engine this run
@@ -153,7 +153,7 @@ function venue(version: string): Record<string, unknown> {
     name: 'Venue',
     version,
     publisher: { id: 'adminium', name: 'Adminium' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'd', fallback: 'A venue.' },
     categories: ['operations'],
     compatibility: { minAdminiumVersion: '0.1.0', updatesFrom: '>=0.1.0' },

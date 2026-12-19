@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The table's e-mail sheet, loaded when it is first opened: the send dialog
  * (and any other screen) renders this inside a `<Suspense>`, never the sheet

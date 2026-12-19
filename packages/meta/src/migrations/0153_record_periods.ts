@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Wave 0153 — a record class's period as the owner set it. No row means the
  * period the app declares. What happens at the end of it is the app's, and is

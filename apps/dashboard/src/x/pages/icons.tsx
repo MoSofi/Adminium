@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A feature's icon on a landing page, by its name on the vocabulary's closed
  * list (`LANDING_FEATURE_ICONS`): drawn here with the house's icon set, in

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * AN APP RUNS ONCE PER DATABASE, AND ONE VERSION OF IT PER SERVER, on every
  * engine this run can reach.
@@ -25,7 +25,7 @@ function manifest(version: string): Record<string, unknown> {
     name: 'Front Desk',
     version,
     publisher: { id: 'adminium', name: 'Adminium' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'd', fallback: 'A desk.' },
     categories: ['operations'],
     compatibility: { minAdminiumVersion: '0.1.0' },

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Telling the owner that strangers' uploads are being refused: a pool is full
  * (`quota`: forms' files, or guests' files for an app's columns, each said

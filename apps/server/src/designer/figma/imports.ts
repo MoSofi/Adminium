@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Frames a person imported and has not sent yet, kept on the server under an id of its own.
  *

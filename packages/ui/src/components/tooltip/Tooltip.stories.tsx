@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Dark / RTL / density / accent axes are exercised via the Storybook globals
  * toolbar and the VRT profile matrix — they are intentionally NOT separate

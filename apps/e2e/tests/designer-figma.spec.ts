@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The Designer reads Figma, end to end: `adminium design` with Figma answered by a
  * fake in the server's own process (`scripts/figma-design.mjs`, through the safe fetch's seams; no

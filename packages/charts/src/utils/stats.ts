@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * In-package stats helpers (~60 LOC) so @adminium/charts never pulls d3-array
  * (only d3-scale and d3-shape are allowed as math dependencies).

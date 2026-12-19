@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE TEST PANEL: staff walk a test membership through what time and
  * the service would do to it, while every reader keeps the real clock.

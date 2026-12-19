@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHAT A MAIL MAY DO TO A TICKET: the rules a received mail is judged by, and
  * what happens to a reply on its way out. Facts in, a decision out. The engine

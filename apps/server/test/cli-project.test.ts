@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The project commands through the CLI: `new`, bare `adminium`, `build`,
  * `check`, `start` inside a project, and `try` refusing to run in one.

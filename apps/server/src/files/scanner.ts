@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE SCANNER SEAM: where a file a stranger sent can be handed to a malware
  * scanner the owner runs, before it is kept.

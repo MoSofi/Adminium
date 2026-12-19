@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE INSTALL A MOUNT SERVES IS THE ONE ITS GRANT NAMES.
  *

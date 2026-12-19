@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * GIFT CARDS AT A TILL, START TO FINISH, WITH A SCRIPTED MODEL.
  *

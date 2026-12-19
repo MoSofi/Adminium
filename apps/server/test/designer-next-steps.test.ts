@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The buttons under a reply: what a model may ask for, and what the server
  * lets stand. The names a person reads are the server's, never the model's.

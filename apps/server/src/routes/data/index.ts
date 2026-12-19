@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The generated CRUD API (`routes/data/`): list (filter DSL + `q` +
  * keyset/offset), get (+ inbound counts), the cascade preflight,

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A table's limits, a typed code's lookup and a renewing code against the
  * live snapshot: every column a rule names — the table's own, or of the row

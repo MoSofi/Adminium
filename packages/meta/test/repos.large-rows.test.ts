@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Every sorted read of a row that can carry a large document, over rows larger
  * than MySQL's sort buffer.

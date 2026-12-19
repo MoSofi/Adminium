@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The sound of a spending mark passed: two short falling tones, made here so
  * no file is fetched. A browser that will not play (no sound device, sound

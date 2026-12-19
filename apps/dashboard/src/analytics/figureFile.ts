@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A figure's Excel file: the server writes the workbook from the table the card shows (the same writer a table
  * export uses), and the browser saves it.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A LINK FILLED BY MATCHING (`column.linkBy`, plan 92 LA38) — a foreign key
  * Adminium fills with the one row of another table whose `on` columns hold

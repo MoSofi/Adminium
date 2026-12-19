@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Shared RBAC/audit/api-keys test harness (not collected — no .test suffix).
  *

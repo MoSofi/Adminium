@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What an app's manifest may ask of its roles: grants through placeholders on
  * its own tables and pages, never the console, never a wildcard, never a clone

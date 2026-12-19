@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * EXPIRY NOTICES: the yearly one, with its two figures, and a fresh one for
  * held days. Each is written in one transaction under the person's lock: read

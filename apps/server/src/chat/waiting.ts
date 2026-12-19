@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "A CHAT IS WAITING": staff are told that a visitor waits for a person, once
  * per conversation until someone opens it.

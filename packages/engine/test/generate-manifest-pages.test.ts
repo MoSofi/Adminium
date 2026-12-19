@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * An app manifest's pages, checked against the manifest's own tables — what
  * an app's CI runs before it publishes, and what the install preview reports.

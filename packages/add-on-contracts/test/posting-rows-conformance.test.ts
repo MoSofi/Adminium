@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The posting conformance suite, tried on a provider that is right and on
  * providers that are each wrong in one way: the suite is only worth running

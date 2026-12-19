@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `@adminiumjs/adminium/ui`: what a project's `pages/*.tsx` and
  * `widgets/*.tsx` import.

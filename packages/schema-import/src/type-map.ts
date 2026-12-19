@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Generic SQL-ish native type → LogicalType mapping ("extend, never fork").
  * Covers Postgres, MySQL/MariaDB and SQLite spellings in one table because

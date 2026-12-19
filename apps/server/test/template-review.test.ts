@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE TEMPLATE REVIEW: a site to start from is an allow-list, judged by one
  * function every door runs (pack, remix, the catalog's check, its reviewer).

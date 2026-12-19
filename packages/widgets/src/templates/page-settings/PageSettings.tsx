@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `page-settings` template (comp: Notification Settings.dc.html) — an event ×
  * delivery-channel preference matrix with PER-CELL AUTOSAVE choreography:

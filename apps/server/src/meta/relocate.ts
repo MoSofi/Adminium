@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Moving a live meta store to a different database (meta placement;
  * bootstrap precedence).

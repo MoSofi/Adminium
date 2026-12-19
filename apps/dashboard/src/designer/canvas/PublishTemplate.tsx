@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * PUBLISH AS TEMPLATE, in a site session: the "More" menu beside Publish, and
  * its dialog in three steps.

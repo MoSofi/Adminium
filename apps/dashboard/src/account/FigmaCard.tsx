@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The person's Figma connection on their Security page, so a token can be seen and taken off without
  * starting an import. It reads the same route as the Designer's "From Figma…" dialog.

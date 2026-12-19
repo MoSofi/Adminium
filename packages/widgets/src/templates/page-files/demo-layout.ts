@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The default `page-files` demo layout — the manifest's slot areas
  * (templates/page-files.json) filled the way the archetype pass fills them on

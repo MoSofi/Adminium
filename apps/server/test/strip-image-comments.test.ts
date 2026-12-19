@@ -1,9 +1,9 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The Docker image's comment strip (`scripts/release/strip-image-comments.mjs`)
  * takes out explanatory comments and keeps every licence comment, wherever it
  * stands: the `// SPDX-License-Identifier` line that heads each file (the code
- * is AGPL-3.0), `/*!` notices and `@license` blocks. Text that only looks like
+ * is MIT), `/*!` notices and `@license` blocks. Text that only looks like
  * a comment (in a string, a template, a regular expression) and the meta
  * migrations stay as they were, and the code still parses.
  */
@@ -17,7 +17,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 const SCRIPT = fileURLToPath(new URL('../../../scripts/release/strip-image-comments.mjs', import.meta.url));
 
-const SOURCE = `// SPDX-License-Identifier: AGPL-3.0-only
+const SOURCE = `// SPDX-License-Identifier: MIT
 /**
  * A long explanation — with a dash.
  */
@@ -60,7 +60,7 @@ async function strip(): Promise<{ out: string; migration: string }> {
 describe('the image’s comment strip', () => {
   it('keeps the SPDX line, /*! notices and @license blocks wherever they stand', async () => {
     const { out } = await strip();
-    expect(out.startsWith('// SPDX-License-Identifier: AGPL-3.0-only\n')).toBe(true);
+    expect(out.startsWith('// SPDX-License-Identifier: MIT\n')).toBe(true);
     expect(out).toContain('/*! a pinned notice */');
     expect(out).toContain('/**\n * @license MIT\n * Copyright Someone\n */');
   });

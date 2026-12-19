@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `load-older-paginator` (annex) — the footer button that appends N older
  * records per click and relabels (or disappears) on exhaustion. Attached to a

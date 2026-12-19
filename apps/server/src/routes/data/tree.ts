@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A staff form's record with its child rows is held to what the app declares
  * for its guests' creates on the same table: a row's values agree with its

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The project's HTML sites, offered on the Designer's home: one is named in a sentence with
  * "Start from it"; several are listed, a folder whose name the Designer cannot take says to rename

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A set of columns the installed version kept unique together and the new
  * version no longer declares comes off the app's own table on an update

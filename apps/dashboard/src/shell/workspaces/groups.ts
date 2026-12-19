@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The menu's groups and the tab's place among them: the part of the model the
  * shell reads on every page (the tab's workspace, for the lists below it).

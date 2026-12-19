@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * An app's console cards, as a browser draws them: a table card's headings in
  * the reader's language, a chart's "Show data" and a board's headings writing

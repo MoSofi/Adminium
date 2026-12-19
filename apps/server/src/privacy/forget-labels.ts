@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "DELETE MY DETAILS", ON THE PARCELS. A label and a commercial invoice name the
  * customer and their address, so they go with the person, as in the staff

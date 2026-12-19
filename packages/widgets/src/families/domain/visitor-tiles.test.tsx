@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 // @vitest-environment happy-dom
 /**
  * `visitor-tiles`: four figures in one card, the visitors one an estimate, nobody-yet said in words, and product

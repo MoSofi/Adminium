@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Signing in by an emailed link, a row shared by link, a person's own files,
  * an add-on's settings and the documents door — as a page uses them.

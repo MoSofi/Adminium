@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE MAIL READER: what the mail channel calls for each stored mail
  * (`channel.ts` `joinReader`), and the seam the support thread joins.

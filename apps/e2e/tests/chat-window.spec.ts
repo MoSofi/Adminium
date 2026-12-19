@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE LIVE CHAT WINDOW ON A WEBSITE, against a real server (`chatWorld.ts`):
  * the owner's page loads `/x/embed.js` with `data-adminium-chat`, and a

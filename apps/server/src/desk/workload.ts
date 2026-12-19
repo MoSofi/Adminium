@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * PERSON COLUMNS: a desk's columns that say whose work a row is (who works a
  * ticket, who wrote a reply, who decided on held mail), and the app's own it

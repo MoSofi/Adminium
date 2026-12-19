@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Wave 0078: an app update that moved its version and has not finished, on
  * every available dialect. An install from before the wave upgrades as it

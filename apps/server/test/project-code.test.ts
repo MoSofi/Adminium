@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Project code, piece by piece: loading the built files, the hook runner's
  * rules (order, limits, rejection, loops, imports) and the runtime that swaps

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE MAIL DOOR — the pages and calls a marketing mail's links lead to, for
  * whoever holds the mail. Always registered, on every install and every host

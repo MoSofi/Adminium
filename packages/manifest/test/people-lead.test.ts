@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A company's details in the declaration: the `lead` word on a `companies`
  * entry of `people`, which says where a found company's number, website,
@@ -36,7 +36,7 @@ function crm(lead: Doc | null = LEAD, floor = '0.3.66'): Doc & { requiredSchema:
     name: 'CRM',
     version: '0.1.0',
     publisher: { id: 'adminium', name: 'Adminium' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'd', fallback: 'A CRM.' },
     categories: ['crm'],
     compatibility: { minAdminiumVersion: floor },

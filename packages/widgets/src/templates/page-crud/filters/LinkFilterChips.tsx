@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE FILTERS A LINK OPENED THIS LIST WITH — one chip each.
  *

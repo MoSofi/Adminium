@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * One rule for turning a loaded add-on module into a `document-render@1`
  * provider (0.3 trap 11).

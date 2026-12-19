@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHAT ONE PERSON'S LEAVE FEED HOLDS: their own days, exactly as a colleague
  * is told of them by `awayFor`, and nothing else. Every entry is "Away".

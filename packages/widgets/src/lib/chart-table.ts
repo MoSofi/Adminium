@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A chart's figures as a table: the text alternative every chart carries
  * (WCAG 1.1.1) and what its "Show data" toggle shows. Built from the answer

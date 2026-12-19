@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A small add-on that keeps codes of three kinds, for the look-up: gift cards
  * whose code is stored with its `GC-` prefix, vouchers and packs kept in one

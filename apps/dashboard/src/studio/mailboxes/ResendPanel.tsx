@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Settings → Mailboxes → Resend (`/settings/mailboxes/resend`): mail a Resend
  * account receives, read into Adminium.

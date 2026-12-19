@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The placement cache as the availability gate reads it: app statuses, the
  * per-side `off` switch, and what it answers when the meta store fails.

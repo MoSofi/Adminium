@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `textAppGrants`: which apps' conversations an app role opens. The bootstrap
  * hands it to the console, which offers Conversations to a desk that holds no

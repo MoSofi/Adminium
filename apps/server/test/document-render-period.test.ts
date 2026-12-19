@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The record page's "make a document" carries a statement's period to the
  * job that draws it — one of three words, never a date — so a statement drawn

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A sample row the clock moves stays the app's own: a held sample order that
  * expires by its timed move is recorded again as the sample now holds it, so

@@ -1,3 +1,3 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 export { Breadcrumbs } from './Breadcrumbs.js';
 export type { BreadcrumbItem, BreadcrumbsProps } from './Breadcrumbs.js';

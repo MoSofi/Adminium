@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Set by the operator": the chip a locked setting carries
  * (Trial Mode comp, lines 272 and 307), and how a page tells a lock from the

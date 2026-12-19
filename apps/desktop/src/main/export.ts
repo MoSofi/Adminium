@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Export this project…": one ZIP of a project folder, made by the app, with
  * the choice of what goes in it.

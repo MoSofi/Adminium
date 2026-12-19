@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Zod schemas for `GET /api/v1/bootstrap`: the one-round-trip boot payload
  * — session user + roles, server-resolved preference axes, the

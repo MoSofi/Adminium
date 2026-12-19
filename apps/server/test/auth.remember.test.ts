@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Keep me signed in" (`remember` on POST /auth/login) decides the session
  * cookie: ticked or absent ⇒ `Max-Age` (the long-lived cookie every client

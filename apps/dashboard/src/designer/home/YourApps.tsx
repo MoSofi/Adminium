@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Your apps" on Designer Home: every app of the project folder, with the
  * newest session that built it. "Continue" opens that session; an app no

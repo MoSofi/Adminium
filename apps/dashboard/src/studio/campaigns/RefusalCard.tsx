@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Sender not ready" (comp `Email To Contacts.dc.html` 1c, 267-273): one
  * danger card, one row per refusal a marketing send meets now, each with its

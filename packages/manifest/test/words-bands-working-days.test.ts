@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The release that reads a band link, a date counted in working days, and a
  * formula rounded up or down: a manifest that uses one names it, so an older

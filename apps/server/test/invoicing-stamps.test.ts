@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The values Adminium decides on an installed invoicing app, on every engine,
  * and the seams a hook judges a write through:

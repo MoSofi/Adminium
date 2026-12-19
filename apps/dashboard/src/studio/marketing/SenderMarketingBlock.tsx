@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The "Marketing mail" block under a sender in Server settings › Senders
  * (comp `Email To Contacts.dc.html` 5a 694-715, 5b 763-789, 5c 797-809):

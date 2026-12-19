@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A column that keeps a table's name, after that table is renamed. A table
  * nobody made is kept by its id, which is its name: those rows are rewritten.

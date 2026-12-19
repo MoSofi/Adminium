@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Studio → Payments → Memberships, mounted bare with `fetch`
  * stubbed, so the claims are about what reaches the wire and what the person

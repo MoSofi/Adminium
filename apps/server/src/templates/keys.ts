@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A template's key, and the refusal every door that is not the templates list
  * says of one. Its own module, with nothing heavy in it, so the app and

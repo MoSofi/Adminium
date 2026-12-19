@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Two packaging facts a project in the app stands on, read from the files a
  * release is built from.

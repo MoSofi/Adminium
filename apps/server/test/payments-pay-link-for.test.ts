@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A printed invoice's pay link: the `pay-link` slot default fills a text slot
  * with the record's live link, a QR slot with the same link when it is short

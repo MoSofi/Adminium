@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE CONNECT DOOR — where a person connects their own outside account, signed
  * in or not (`connected-accounts/service.ts`).

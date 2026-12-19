@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A CODE MADE AGAIN WHEN ITS ROW CHANGES HANDS — on every engine this run can
  * reach, through an app installed by the real installer and the whole server.

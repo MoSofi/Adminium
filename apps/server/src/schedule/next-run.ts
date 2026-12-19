@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * CALENDAR TIME MATH — "daily at 09:00 in Europe/Berlin", as an instant.
  *

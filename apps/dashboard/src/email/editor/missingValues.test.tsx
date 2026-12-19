@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A value that is missing, in the editor (comp `Milo Automations`, 7a and 7b):
  * a placeholder is a chip that asks what to write when its value is missing;

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * CHANGING YOUR OWN SIGN-IN ADDRESS. The password alone no longer moves it: a
  * link goes to the NEW address, and the old address stays in force until the

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The app's own screens, one at a time, named by the hash so "Back" and the
  * window's own back gesture mean the same thing.

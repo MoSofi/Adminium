@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `routes/surfaces-admin`: the surface list, the placement toggle, and domain
  * attachment — including the property the whole write path exists for: a saved

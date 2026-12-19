@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * GENERATED MIRROR of ../../../locales/cs-CZ/designer.json — do not edit by hand.
  * The JSON file is the canonical hand-authored bundle;
@@ -644,7 +644,7 @@ export default {
     "buildTitle": "Tato aplikace sestavuje své obrazovky vlastními příkazy",
     "buildLine": "Spouštějí se na tomto počítači, ve složce aplikace, při každém sestavení. Než je povolíte, přečtěte si je.",
     "approve": "Tyto příkazy se smějí spustit",
-    "licence": "Zdrojový kód této aplikace je pod licencí AGPL-3.0 a vaše kopie si tuto licenci ponechává. Pokud vaši kopii používají lidé přes síť (vaši zákazníci, na vašem webu), licence po vás žádá, abyste jim nabídli zdrojový kód své verze včetně změn.",
+    "licence": "Zdrojový kód této aplikace je pod licencí MIT: svou kopii můžete upravovat, hostovat i prodávat. Ponechte v ní upozornění na autorská práva a licenci.",
     "needsModel": "Nejdřív přidejte model: Designer se otevře nad vaší kopií.",
     "startFailed": "Kopii se nepodařilo spustit.",
     "cancel": "Zrušit",

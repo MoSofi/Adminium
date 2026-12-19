@@ -1,3 +1,3 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 export { AdminiumMark } from './AdminiumMark.js';
 export type { AdminiumMarkProps } from './AdminiumMark.js';

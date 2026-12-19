@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A campaign to a table's people, through the real editor, as a marketer (a
  * custom role holding the campaigns' grant, not the Admin):

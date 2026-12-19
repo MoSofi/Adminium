@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The server's file doors, for the signature pad and the photo field on an
  * app's own screen: an upload for one column of one table, and throwing away

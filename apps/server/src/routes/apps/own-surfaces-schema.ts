@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Wire shapes for an app's own screens as files: Download (a project app
  * packed at a version) and Make it editable here (an installed package's

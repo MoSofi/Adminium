@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Anthropic client — mocked-fetch wire tests. Locks the exact request shape (URL,
  * x-api-key + anthropic-version headers, Messages body), response parsing,

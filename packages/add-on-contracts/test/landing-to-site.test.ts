@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Every Landing page this vocabulary accepts converts into the site format
  * and reads there, in the landing profile: the generator's pages are held to

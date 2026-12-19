@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The Code tab's files, as the page holds them: the list the server allows,
  * what each opened file held when it was read (its text and its hash), what a

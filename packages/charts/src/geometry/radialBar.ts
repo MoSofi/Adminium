@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Pure radial-bar geometry (`chart-radial-bar`, research/widget-registry.md):
  * concentric progress rings, one per category (≤4), each a stroke-dashoffset

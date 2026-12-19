@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * emailNoticeEndpointsRepo — adminium_email_notice_endpoints (0068).
  *

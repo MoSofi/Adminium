@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * An update that makes a column of the app's own table optional, on every
  * engine. Version 1 keeps an order's email NOT NULL; version 2 lets it be

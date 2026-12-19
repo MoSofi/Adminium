@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Settings → Mailboxes (`/settings/mailboxes`, and one mailbox at
  * `/settings/mailboxes/$id`): how customer mail reaches Adminium.

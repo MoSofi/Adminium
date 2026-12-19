@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Run the gates CI runs, here, before pushing.
  *
@@ -86,7 +86,7 @@ const listOnly = argv.has('--list');
  * go first, so a missing SPDX header does not cost a four-minute build to learn.
  */
 const STEPS = [
-  { id: 'check-spdx', cmd: 'pnpm run check-spdx', why: 'every tracked source file declares AGPL-3.0-only', tier: 'quick' },
+  { id: 'check-spdx', cmd: 'pnpm run check-spdx', why: 'every tracked source file declares MIT', tier: 'quick' },
   { id: 'check-mark-possessives', cmd: 'pnpm run check-mark-possessives', why: "no shipped string writes a payment provider's mark in the possessive", tier: 'quick' },
   {
     // In `quick` because it is a text scan over tracked files: 1.5 s, no build.
@@ -203,7 +203,7 @@ const STEPS = [
   { id: 'skills-claims-check', cmd: 'pnpm run skills-claims-check', why: 'the skills name no command, flag, route or export that is gone (reads the manifest dist)', tier: 'full' },
   { id: 'openapi-check', cmd: 'pnpm run openapi-check', why: 'openapi.json matches the route tree (it reads dist, so it needs the build above)', tier: 'full' },
   { id: 'server-runtime-deps-check', cmd: 'pnpm run server-runtime-deps-check', why: "the published CLI's traced dependency list is current (reads dist)", tier: 'full' },
-  { id: 'check-dist-spdx', cmd: 'pnpm run check-dist-spdx', why: 'every built .js file the npm packages and the image ship declares AGPL-3.0-only (reads dist)', tier: 'full' },
+  { id: 'check-dist-spdx', cmd: 'pnpm run check-dist-spdx', why: 'every built .js file the npm packages and the image ship declares MIT (reads dist)', tier: 'full' },
   { id: 'ir-schema-check', cmd: 'pnpm run ir-schema-check', why: 'the published IR JSON Schema is current', tier: 'full' },
   { id: 'project-schemas-check', cmd: 'pnpm run project-schemas-check', why: "the project file schemas the package ships are current (reads dist)", tier: 'full' },
   { id: 'rest-api-docs-check', cmd: 'pnpm run rest-api-docs-check', why: 'the REST reference covers every operation', tier: 'full' },

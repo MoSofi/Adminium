@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Add to a board": the boards the person may change (never a database's Overview), or a new one; the figure goes on
  * the chosen board and the board is a link away.

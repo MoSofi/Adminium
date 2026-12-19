@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * privacyExportsRepo — adminium_privacy_exports (0070): a person's data,
  * downloaded.

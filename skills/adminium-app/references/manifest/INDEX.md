@@ -5,7 +5,7 @@
 | File | What it covers | Bytes |
 |---|---|---|
 | `references/manifest/overview.md` | Manifest spec | 1611 |
-| `references/manifest/a-small-app-manifest.md` | A small app manifest | 1478 |
+| `references/manifest/a-small-app-manifest.md` | A small app manifest | 1468 |
 | `references/manifest/conventions.md` | Conventions | 1241 |
 | `references/manifest/identity.md` | Identity | 2267 |
 | `references/manifest/compatibility.md` | Compatibility | 2056 |

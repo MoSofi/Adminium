@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * TWO GUARDIAN RULES, through the public door and the write service, on
  * SQLite, Postgres and MySQL:

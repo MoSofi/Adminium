@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Lucide subset grid for the table icon override (`table.label.icon`).
  * Kebab-case names, resolved via `lucideByName` so an unknown value can

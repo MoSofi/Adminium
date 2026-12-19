@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A candidate orders below its release, and candidates by their number: a
  * floor of `0.4.0-rc.5` holds between rcs, so rc.0 to rc.4 answer "needs a

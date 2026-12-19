@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * EARNINGS, AS IT IS BUILT, ON EVERY ENGINE (plan 92, Q23 A).
  *

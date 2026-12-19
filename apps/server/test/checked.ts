@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The statements (`insertRow`, `insertRows`, `updateRows`) take a
  * `CheckedRow`, a brand only the write service's check step produces — that is

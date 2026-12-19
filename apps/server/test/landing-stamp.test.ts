@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A LANDING TABLE'S STAMP: a column of a landing table that is neither
  * nullable nor defaulted passes the add-on's contract when its role is a

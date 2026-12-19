@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHAT A POSTING READS, AND ITS RECEIPTS — against the test ledger installed
  * by the real installer, on every engine this run can reach: the lines under

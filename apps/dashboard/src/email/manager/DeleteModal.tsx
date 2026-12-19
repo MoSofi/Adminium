@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The comp's delete confirm (153-168, Appendix A §M9) in the system's modal
  * anatomy: danger tile, *Delete {name}?*, one sentence, Cancel / Delete.

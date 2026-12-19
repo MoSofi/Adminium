@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Email (SMTP) → "Sign in with Microsoft / Google": this server's own mail
  * (password resets, receipts, every app's mail) going out through a sign-in

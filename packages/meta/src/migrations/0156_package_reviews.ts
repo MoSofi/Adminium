@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Wave 0156 — package reviews: the server's operator's verdict on a package
  * nobody vouches for, bound to its bytes.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The templates a site can start from, as the doors that list them say them:
  * a line each (key, version, name, author, what it is), out of the templates

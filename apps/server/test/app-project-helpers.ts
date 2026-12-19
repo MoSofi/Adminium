@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A temp project for the `adminium app` tests, with what a real project has
  * installed linked in: the esbuild that comes with vitest's own bundler,

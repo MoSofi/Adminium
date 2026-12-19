@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * SAVE AS APP: the wizard, ported from `Save As App.dc.html` (boards 3a–3e).
  *

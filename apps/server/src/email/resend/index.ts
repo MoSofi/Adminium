@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Mail a Resend account receives: read through Resend's API on the mail
  * channel's minute, and at once when Resend's signed webhook says it arrived.

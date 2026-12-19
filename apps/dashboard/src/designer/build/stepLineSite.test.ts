@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * use_html_site's step line: building the screens from the template while it runs, how many it built,
  * and a build that did not happen said plainly.

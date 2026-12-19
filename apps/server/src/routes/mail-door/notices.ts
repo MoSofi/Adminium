@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `POST /api/v1/email/notices/:service/:token` — where a mail service tells
  * this server, after the fact, that a mail bounced, was marked as spam, or

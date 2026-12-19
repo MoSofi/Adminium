@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHERE A PERSON STANDS ON TEXTS FROM ONE APP, as an app's staff page and the
  * person's own Prefs read it (`GET /texts/consent`, `GET /public/texts/standing`).

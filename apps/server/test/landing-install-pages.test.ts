@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * AN INSTALL'S OWN LANDING PAGES, FOR ITS STAFF (`GET /apps/:key/landing-pages`,
  * 0.3.91), on the real server, on SQLite, Postgres and MySQL.

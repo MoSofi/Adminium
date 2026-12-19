@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE DESK DOOR'S OWN STATEMENTS: a row of the ticket table or of a table its
  * desk word names, read, made or changed by the door alone (`origin: 'desk'`).

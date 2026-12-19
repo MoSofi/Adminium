@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A create sent with a retry key (`clientKey`) to a table whose rows take a
  * resource for a time (`table.occupies`), on a real database of each engine.

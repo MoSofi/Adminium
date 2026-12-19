@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * READING A MICROSOFT OR GOOGLE MAILBOX, ONCE A MINUTE: the `graph` and
  * `gmail` sources of the mail channel.

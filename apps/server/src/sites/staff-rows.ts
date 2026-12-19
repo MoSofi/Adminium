@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A SITE ENTRY'S ROWS, AS ITS EDITOR SEES THEM: what the canvas draws a data
  * element with while the person works on the site.

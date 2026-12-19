@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /** Pure, DOM-free line/area path builders (d3-shape only). */
 import { area, curveLinear, curveMonotoneX, line } from 'd3-shape';
 

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A site's data and forms as a visitor sees them, against a pretend site
  * door: a list reads its entry's rows and links each to its own page

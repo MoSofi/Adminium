@@ -9,7 +9,7 @@
     "name": "Adminium",
     "url": "https://adminium.dev"
   },
-  "license": "AGPL-3.0-only",
+  "license": "MIT",
   "description": {
     "key": "addon.invoices.line",
     "fallback": "Invoices, quotes, receipts, credit notes and statements drawn from your own records, in eight languages — printed, downloaded or emailed."

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE TELL MAIL'S OWN WORDS: the sentences the engine adds after the
  * add-on's text, in the language the person is told in, and which languages

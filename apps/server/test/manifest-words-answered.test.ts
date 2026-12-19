@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Every newer word a manifest can use has one answer on this server: it is
  * run, or a manifest that uses it is refused with the release that runs it.

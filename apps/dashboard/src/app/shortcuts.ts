@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Global keyboard manager: components register shortcut definitions; the
  * shortcuts panel renders from the live registration set — never a

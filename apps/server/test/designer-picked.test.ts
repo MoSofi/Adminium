@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The element a person pointed at in the preview: what a page said of it is
  * held to its shape, and what the model is told of it.

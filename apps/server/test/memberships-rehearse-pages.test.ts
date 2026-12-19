@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE DEMO SERVICE'S MEMBERSHIP PAGES, on every meta store: the hosted
  * sign-up page and the card page, both on this server, staff only.

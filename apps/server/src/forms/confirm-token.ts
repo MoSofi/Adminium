@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE SIGN-UP CONFIRM TOKEN — what a confirmation mail's link carries
  * (`/m/c/<token>`), and what the mail door reads back.

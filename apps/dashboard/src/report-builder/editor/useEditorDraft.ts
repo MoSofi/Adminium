@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The editor's state (inheriting model): the draft, its history, the last
  * saved draft, and the one way anything reaches the server — `save()`.

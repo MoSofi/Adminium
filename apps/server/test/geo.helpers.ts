@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The whole server over an empty store, with its owner signed in: enough for
  * the routes that read no table (`/geo/*`, `/settings/maps`).

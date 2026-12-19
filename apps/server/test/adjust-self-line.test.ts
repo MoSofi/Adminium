@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * AN ORDER THAT IS ITS OWN LINE — a stay: one row, priced by the night, with
  * no table of lines under it. The price rule reads the row itself as the one

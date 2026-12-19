@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * filesRepo / exportsRepo / importsRepo — data-io wave. Same
  * dialect-parameterized harness as the sibling repo suites.

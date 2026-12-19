@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `forms` family public surface (annex) — the form/wizard/input components
  * (modal-wizard, drawer-form, stepper, progress-bar, otp-input, chip-input,

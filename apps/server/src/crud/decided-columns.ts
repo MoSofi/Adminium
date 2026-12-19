@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE COLUMNS ADMINIUM DECIDES — a copied price, a running number, a code.
  *

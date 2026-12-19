@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The engine's words on a stranger's page: the `x` namespace, and nothing
  * else (the owner's words, a form's title and questions, come from the API

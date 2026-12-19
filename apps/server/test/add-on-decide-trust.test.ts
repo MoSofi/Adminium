@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * An add-on's deciding code is loaded only from bytes somebody vouches for,
  * and it is compiled, never imported. What is vouched for: the packages this
@@ -33,7 +33,7 @@ function manifestFor(key: string, provides: { contract: string; version: number;
     name: key,
     version: '1.0.0',
     publisher: { id: 'adminium', name: 'Adminium' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: `addon.${key}.line`, fallback: 'x' },
     categories: ['data'],
     compatibility: { minAdminiumVersion: '0.3.1' },

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The upload half of the files transport — progress, abort, and the request
  * that actually leaves.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `payments.events` (plan 92 LA21): a payable's dated money events, written
  * to a table of the app's own that Adminium alone writes. Each refusal one
@@ -23,7 +23,7 @@ function app(events: Doc = EVENTS, eventColumns: Doc[] | null = null, floor = '0
     name: 'School',
     version: '1.0.0',
     publisher: { id: 'adminium', name: 'Adminium' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 's.desc', fallback: 'A school.' },
     categories: ['commerce'],
     compatibility: { minAdminiumVersion: floor },

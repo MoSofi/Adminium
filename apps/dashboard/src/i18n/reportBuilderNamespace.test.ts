@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The deferred `reportBuilder` namespace's contract (the `invoices`
  * gate's twin, `invoicesNamespace.test.ts`):

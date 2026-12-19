@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHAT A DOOR SAYS OF A PRICE, and the one refusal a price check answers in
  * a code's place. The reply is one named entry per reduction, in the reader's

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A person's own rows, opened through ONE identity: the scope rules that hold
  * it together (a sensitive identity opens only its own select at `lookup`;

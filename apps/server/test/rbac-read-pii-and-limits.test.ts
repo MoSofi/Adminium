@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The grammar's `read_pii` action and the update limits, below the routes:
  * what a stored grant is taken to mean, and how limits from several roles

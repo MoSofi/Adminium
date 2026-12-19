@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `table.leave` — the word on an app's request table that makes it a leave
  * table: which of the app's tables are its people, calendar and policies, and

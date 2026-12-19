@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The window manager itself, against a stand-in for Electron's window: which
  * page the one window holds, and that there is never a moment with no window

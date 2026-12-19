@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE RULES OF FOUND PEOPLE THAT NEED NO DATABASE: the day a person must be
  * told by, which language they are told in, what counts as a shared inbox,

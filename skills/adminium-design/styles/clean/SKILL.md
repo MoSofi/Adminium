@@ -1,7 +1,7 @@
 ---
 name: clean
 description: Cool white, slate and a clear blue. For clinics, law and accounting offices, and anything that should feel orderly.
-license: AGPL-3.0-only
+license: MIT
 metadata:
   title: Clean service
   suits: clinic, doctor, dentist, medical, law, lawyer, legal, accounting, accountant, finance, insurance, pharmacy, vet, consultancy, notary, clinics

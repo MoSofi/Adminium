@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The canvas (comp 287-347; C1–C8): the paper, the document header, and
  * the block stack — a wrapping flex row at gap 16 where a `half` block is

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The Test animation's cadence — the comp's own two numbers, pinned with
  * fake timers.

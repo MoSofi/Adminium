@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `adminium template <command>`: a site to start from, as a folder made from
  * a site app, checked, previewed and packed.

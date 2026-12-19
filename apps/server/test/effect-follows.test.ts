@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A move whose effect moves a column other rows follow brings them into step
  * in the same write, on every engine: a stay's check-out turns its room to

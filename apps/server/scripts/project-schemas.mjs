@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Emit `apps/server/schemas/{page,schema,config}.json`: the JSON Schemas a
  * project's files point at with `$schema`, so an editor can complete them.

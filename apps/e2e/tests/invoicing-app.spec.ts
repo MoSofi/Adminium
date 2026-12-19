@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * An invoicing app built on an add-on's shape, installed and used over the
  * wire on the built server — the release check for what an app that numbers,
@@ -199,7 +199,7 @@ const ADD_ON_MANIFEST = {
   name: 'E2E Invoices',
   version: ADD_ON_VERSION,
   publisher: { id: 'adminium', name: 'Adminium', url: 'https://adminium.dev' },
-  license: 'AGPL-3.0-only',
+  license: 'MIT',
   description: { key: 'addon.e2e-invoices.line', fallback: 'Numbers, totals and draws invoices.' },
   categories: ['data'],
   compatibility: { minAdminiumVersion: '0.3.0', requires: [] },
@@ -254,7 +254,7 @@ function appManifest(version = VERSION, extra: Record<string, unknown> = {}, mor
     name: 'E2E Ledger',
     version,
     publisher: { id: 'adminium', name: 'Adminium' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'd', fallback: 'Invoices built on an add-on.' },
     categories: ['operations'],
     compatibility: { minAdminiumVersion: '0.1.0' },

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Trial mode and the hosted profile: every "is this allowed?" in one place.
  *

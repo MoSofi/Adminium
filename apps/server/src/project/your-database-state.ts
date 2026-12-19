@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * How the user's own database (`yours`, `ADMINIUM_YOUR_DATABASE`) is doing,
  * for `/system/info` and the trial banner.

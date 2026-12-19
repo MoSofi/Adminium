@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A sample row, or an imported one, that brings an EMPTY code gets one made,
  * as a person's create does — a studio's sample handover opens with its link.

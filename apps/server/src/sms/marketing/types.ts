@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE WORDS OF MARKETING TEXTS: what a run, a person it reaches and a
  * confirmation can say, and every reason one does not go. Each reason is a

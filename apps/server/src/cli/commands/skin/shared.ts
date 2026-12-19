@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /** What the skin commands share: the folder, the app's released package, its contract. */
 
 import { resolve } from 'node:path';

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Relations tab for the selected table: declared FKs read-only, inferred
  * relations with confidence + accept / suppress (accept persists a

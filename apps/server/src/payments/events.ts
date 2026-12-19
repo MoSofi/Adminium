@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What a stored payment event sets going, wherever it was stored from (the
  * webhook, the sweep's missed events, the redrive).

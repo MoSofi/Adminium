@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * viewSaltsRepo — adminium_view_salts (0169): one random salt per install and
  * day, so every process hashes a visitor alike that day.

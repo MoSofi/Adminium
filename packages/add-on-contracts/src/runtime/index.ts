@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE HOST RUNTIME CONTRACT: how code loaded at run time gets React from the
  * page that loads it.

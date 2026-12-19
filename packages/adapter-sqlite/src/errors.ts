@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Driver error → typed `AdapterError` mapping. better-sqlite3 errors carry a
  * `code` like `SQLITE_CANTOPEN`; filesystem failures carry Node errnos

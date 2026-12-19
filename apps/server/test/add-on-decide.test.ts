@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * An add-on's deciding code, run: one classic script in a bare context made
  * for the call, with no clock, no randomness, no network and no way to make

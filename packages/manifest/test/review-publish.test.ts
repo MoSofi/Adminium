@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The review word's `publish`: how reviews go out and whether the site shows
  * them (two settings of the app), and a person's own yes and name choice

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A site's page as a visitor sees it, against a pretend site door: the route
  * read from the two metas the server writes, the page by its address (the

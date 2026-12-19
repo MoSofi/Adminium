@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The SMS parts as the server puts them together, on every engine: the real
  * account table, what an install with no provider does (nothing), the sweep,

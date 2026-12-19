@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A MEMBERSHIP'S LIFE against the demo service, on every meta store: the
  * moves a hands-on walk takes, each checked in meta and in the app's row.

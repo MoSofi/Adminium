@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The card facts: what the manager's card, row and thumbnail draw without
  * decoding the body, written by the server on every save. The shape is

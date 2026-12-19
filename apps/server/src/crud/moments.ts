@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * MOMENTS ON THE SERVER — the one place a rule turns a stored value, or a
  * manifest `Moment`, into an instant.

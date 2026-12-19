@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Opening {app}…" — what a staff address shows between a successful sign-in
  * and the app's own screens loading (`App Address Pages.dc.html`, handover):

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Every card × language, pinned. A sample is what people paste into their own
  * code, so a change to one is a change to the product's contract and must be

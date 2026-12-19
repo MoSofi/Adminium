@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The Visitors tab's words for the things the server names by a code: a
  * measure, a breakdown, a device, a bucket of screen width, time or scroll,

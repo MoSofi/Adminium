@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The closed vocabularies both pages render from (42-automations-and-
  * workflow-logs.md D10, D21; the comp's `kindMeta`, Automation Rules

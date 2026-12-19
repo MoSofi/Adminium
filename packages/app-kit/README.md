@@ -3,7 +3,7 @@
 The plumbing every Adminium app used to copy, written once: the staff session and its config, the page's address
 kept in step with the screen, the bridge for an app shown inside another page, the Vite plugin, the demo contract,
 the words helpers, the tests every app's suite shares, and the `adminium-app` command for its release chores. MIT,
-so an app depends on it without taking on the engine's AGPL. It has no runtime dependency and imports nothing of
+like the engine. It has no runtime dependency and imports nothing of
 Adminium's.
 
 Pin it exactly, next to `@adminiumjs/manifest` pinned to your app's floor:

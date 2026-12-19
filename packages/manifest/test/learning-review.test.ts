@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Plan 92's review asks, as the manifest reads them: a write kept for the
  * guardian (`guardian.only`), the state a link waits in again once an address

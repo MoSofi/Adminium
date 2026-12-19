@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A LINK THAT CARRIES ITS OWN FACTS, SEALED: a review link, a calendar feed.
  *

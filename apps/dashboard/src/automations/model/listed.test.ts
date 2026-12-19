@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A step to the people listed on the record, as the canvas says it under the
  * step and as the editor judges it finished: the listing by its label, and

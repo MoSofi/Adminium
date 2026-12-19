@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The four chip states and the precedence between them
  * (`shell/runtimeChipState.ts`).

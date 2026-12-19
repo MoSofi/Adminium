@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The telemetry payload — the EXACT and complete document a consenting instance
  * ever sends. Documented here because "what is sent" is a promise, not an

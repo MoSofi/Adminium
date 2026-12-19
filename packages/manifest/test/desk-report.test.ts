@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A desk's figures, worked by hand from a dozen rounds: what a window counts,
  * where its edges fall, what a void or running round leaves out, how a

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE STATEMENTS MAIL MAKES ON A DESK'S TABLES: what a received mail is
  * matched against, and what a reply's fate writes.

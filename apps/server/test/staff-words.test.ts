@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHAT STAFF ARE TOLD OF THE ROWS A SCREEN SHOWS, in an add-on's stock words.
  *

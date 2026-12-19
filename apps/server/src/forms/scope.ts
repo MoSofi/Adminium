@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE FORMS SCOPE: which tables a form's answer may become a row of, and
  * what it may write there.

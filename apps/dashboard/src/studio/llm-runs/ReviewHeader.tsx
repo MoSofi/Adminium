@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Review-screen header: a run summary (path · model-or-"BYO" · snapshot ·
  * counts agree/conflict/new/rejects) plus the bulk controls — an "Accept all ≥

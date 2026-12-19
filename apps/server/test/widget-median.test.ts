@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The middle value, and the earliest and the latest of a day, on a real
  * database of each engine.

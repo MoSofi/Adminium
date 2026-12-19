@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The roles an app's manifest declares — a till's cashier, its manager —
  * installed as `<appKey>-<key>` roles that belong to the app.

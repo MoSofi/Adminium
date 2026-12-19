@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The built-in email templates are seeded once per release and translation
  * change, not on every start: the seed loads every locale's words, and they

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `introspectSqlite` driven through a WRAPPED executor — the paths that a
  * healthy database cannot reach on its own:

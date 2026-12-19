@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `buildPrompt(input, opts)` — the ONLY producer of prompt text.
  *

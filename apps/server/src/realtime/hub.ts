@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Realtime channel hub. In-process pub/sub that both the WS gateway
  * (`realtime/ws.ts`) and the SSE fallback (`realtime/sse.ts`) attach to, and

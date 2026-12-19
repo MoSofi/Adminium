@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The generic "rows + Add + per-row remove" shape the comp draws for
  * eight repeaters: metrics 383, data points 385, table rows 387, files 393,

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * publicUploadsRepo — adminium_public_uploads (0074): files strangers
  * uploaded, what each was taken for, and whose it became.

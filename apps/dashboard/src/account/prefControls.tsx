@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Shared preference-axis controls: theme and density segmented controls,
  * the accent swatch row, and the locale select with native names from the

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A PAGE SAVED FROM A DASHBOARD, INSTALLED; AND A PAGE ADDRESS ALREADY TAKEN.
  *
@@ -89,7 +89,7 @@ function shop(version = '1.0.0', pages?: Doc[]): Doc {
     name: 'Shop',
     version,
     publisher: { id: 'local', name: 'Made here' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'd', fallback: 'A shop.' },
     categories: ['operations'],
     compatibility: { minAdminiumVersion: '0.3.49' },

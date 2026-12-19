@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The *Ask …* button of a page that drafts documents, and what makes the
  * page's drafts usable in the panel.

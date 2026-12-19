@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Analytics › Visitors, in the states its comp draws: a week of visits held
  * against the week before, at full width and at a phone's width, in Arabic

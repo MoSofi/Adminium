@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE DEVELOPER'S ADD-ON LIST (`ADMINIUM_ADD_ON_DEV_TRUST`) is read on a test
  * or development server only:

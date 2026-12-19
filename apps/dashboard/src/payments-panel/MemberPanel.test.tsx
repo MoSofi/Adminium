@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The member panel against a pretend server: the head in the
  * comps' order, the actions the server lists and no others (the desk's as

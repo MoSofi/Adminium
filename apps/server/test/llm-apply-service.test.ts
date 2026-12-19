@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * LLM apply EXECUTOR (b) — integration against a seeded in-memory SQLite
  * meta store (no live source DB, no provider network).

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Settings registry: every global settings key with its Zod schema, code
  * default, and secret flag. `adminium_settings` stores explicit overrides

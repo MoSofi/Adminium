@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A POLICY'S DAYS A YEAR, NEVER BELOW ITS COUNTRY'S FLOOR. A write that leaves
  * a leave word's policy group (`groups`) with a preset that has a statutory

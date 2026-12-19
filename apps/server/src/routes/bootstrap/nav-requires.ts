@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHO SEES A STAFF SCREEN'S SIDEBAR ROW (`surface.json` nav `requires`).
  *

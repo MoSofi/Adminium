@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The inspector's shared parts (I3, I7-I10; the comp's 349-428): the 11 px
  * uppercase eyebrow the comp repeats ~40 times, the divider, the option pill

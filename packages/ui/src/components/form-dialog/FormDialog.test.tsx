@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `FormDialog` — the shell, its behaviour, and the four places its anatomy
  * deliberately differs from `Modal`'s.

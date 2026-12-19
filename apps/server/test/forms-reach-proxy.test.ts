@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * When the reach card cannot tell whether strangers come through a proxy
  * (`forms/reach.ts`, `proxyUncheckedOf`): only while no proxy is trusted and

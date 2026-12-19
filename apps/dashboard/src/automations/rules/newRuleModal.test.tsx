@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The New-rule modal's trigger fields (FILL F1/F4): "When" offers four
  * events and no table; the table is a searchable `Combobox` that appears

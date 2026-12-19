@@ -1,3 +1,3 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 export { Select } from './Select.js';
 export type { SelectProps } from './Select.js';

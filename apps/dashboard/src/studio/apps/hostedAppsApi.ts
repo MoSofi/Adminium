@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Hosted-apps data layer over `/api/v1/surfaces`
  * (`apps/server/src/routes/surfaces-admin/`).

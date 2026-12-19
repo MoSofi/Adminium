@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * SIGNING IN TO A MICROSOFT OR GOOGLE MAILBOX: the owner's own app at the
  * provider, the permissions asked for, the sign-in page's address, the token

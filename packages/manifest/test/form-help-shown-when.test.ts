@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A form field's help in each language, and a field shown only while another
  * holds a value: the tick "told about the review e-mail", with the line staff
@@ -19,7 +19,7 @@ function manifest(floor: string, told: Record<string, unknown>) {
     name: 'Shop',
     version: '1.0.0',
     publisher: { id: 'adminium', name: 'Adminium' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'd', fallback: 'A shop.' },
     categories: ['operations'],
     compatibility: { minAdminiumVersion: floor },

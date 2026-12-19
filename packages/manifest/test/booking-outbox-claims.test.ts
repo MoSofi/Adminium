@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The manifest fields a practice that books people needs: a booking rule
  * with hours, breaks and closures; stamps; a rollup that keeps a balance and

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A PERSON'S DOWNLOAD WRITTEN AS IT IS MADE: the files it holds read one at a
  * time, each written out before the next is read, and the .zip the same as

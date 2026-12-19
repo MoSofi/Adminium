@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `chart-stream` primitive (research/widget-registry.md): centered stacked
  * "stream" bands over time with a legend (traffic composition). Time x never

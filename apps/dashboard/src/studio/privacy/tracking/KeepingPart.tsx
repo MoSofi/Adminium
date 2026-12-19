@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Tracking › Keeping (frame 3a): the one place to set how long counting data stays. One row per measure that is on,
  * each a choice of months; then the two fixed lines (monthly totals kept forever, breakdown detail 90 days). The

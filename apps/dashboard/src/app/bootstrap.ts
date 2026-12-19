@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Bootstrap query + types: the one round trip that primes the shell — session
  * user, resolved preference axes, the nav tree, and version/configVersion

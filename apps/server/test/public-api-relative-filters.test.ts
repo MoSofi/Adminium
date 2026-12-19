@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The venue's calendar in an endpoint's filter — `today`, `from-today` —
  * worked out per request, on the venue's clock, and spelled the way each

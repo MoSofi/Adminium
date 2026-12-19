@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A PERMANENT REFUSAL AT SEND TIME: the mail server said, while the message
  * was being handed to it, that the address does not take mail.

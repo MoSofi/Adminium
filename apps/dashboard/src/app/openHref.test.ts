@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Following an address the server wrote: the dashboard's own in place, an
  * app's own address as a document, and nothing else at all.

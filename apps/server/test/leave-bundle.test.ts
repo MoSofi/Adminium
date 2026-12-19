@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * ONE PERSON'S CLOSED YEAR, DELETED WHOLE, through the nightly class sweep, on
  * SQLite, Postgres and MySQL. Ann's 2026 closes into 2027 with three days

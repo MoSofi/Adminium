@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The doors a write to a limited table comes through, other than a single
  * row: a bulk change or a public batch (no pool lock is held there, so a row

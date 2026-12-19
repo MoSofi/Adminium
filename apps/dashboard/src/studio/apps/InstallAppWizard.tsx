@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Installing an app, ported from `Marketplace.dc.html`'s install
  * wizard.

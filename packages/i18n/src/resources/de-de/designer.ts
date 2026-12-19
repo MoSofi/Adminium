@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * GENERATED MIRROR of ../../../locales/de-DE/designer.json — do not edit by hand.
  * The JSON file is the canonical hand-authored bundle;
@@ -644,7 +644,7 @@ export default {
     "buildTitle": "Diese App baut ihre Bildschirme mit eigenen Befehlen",
     "buildLine": "Sie laufen auf diesem Rechner, im Ordner der App, bei jedem Bau der App. Lesen Sie sie, bevor Sie zustimmen.",
     "approve": "Diese Befehle dürfen ausgeführt werden",
-    "licence": "Der Quellcode dieser App steht unter AGPL-3.0, und Ihre Kopie behält diese Lizenz. Wenn Menschen Ihre Kopie über ein Netzwerk nutzen (Ihre Kunden, auf Ihrer Website), verlangt die Lizenz, dass Sie ihnen den Quellcode Ihrer Version anbieten, einschließlich Ihrer Änderungen.",
+    "licence": "Der Quellcode dieser App steht unter der MIT-Lizenz: Sie dürfen Ihre Kopie verändern, hosten und verkaufen. Der Urheberrechts- und Lizenzhinweis bleibt darin.",
     "needsModel": "Fügen Sie zuerst ein Modell hinzu: Der Designer öffnet sich auf Ihrer Kopie.",
     "startFailed": "Die Kopie konnte nicht gestartet werden.",
     "cancel": "Abbrechen",

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The host runtime this dashboard publishes for project code: its React is
  * this app's React, and the lists the build's shims re-export still match

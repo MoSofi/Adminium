@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Automation rules (`/api/v1/automations`, 42-automations-and-workflow-
  * logs.md). Every route is behind `system:automations:manage` — one key

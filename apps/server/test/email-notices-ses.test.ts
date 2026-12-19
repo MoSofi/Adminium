@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Amazon SES through SNS: the signed message, the pinned topic and host, the
  * handshake, and SES's own notice inside `Message`.

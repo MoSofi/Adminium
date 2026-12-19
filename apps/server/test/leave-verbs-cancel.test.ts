@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * TAKING LEAVE BACK, on SQLite, Postgres and MySQL: the person's cancel before
  * approval, and a decider's or HR's withdrawal after it. The days return, the

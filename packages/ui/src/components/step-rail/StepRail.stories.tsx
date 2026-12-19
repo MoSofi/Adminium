@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The wizard's rail (365–372, 660–667). Dark, RTL, density and accent come
  * from the Storybook globals and the VRT matrix, not from separate stories.

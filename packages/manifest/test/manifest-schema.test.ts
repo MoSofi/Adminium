@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Manifest spec v1 validation: a valid ecommerce-shop manifest round-trips,
  * and every documented rule rejects.

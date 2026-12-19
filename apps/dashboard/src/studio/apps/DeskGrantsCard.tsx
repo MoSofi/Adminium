@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The install check's word on what the app's roles may do at its desk beyond
  * answering a ticket (`desk:@:assign|merge|release|macros|reports|settings`):

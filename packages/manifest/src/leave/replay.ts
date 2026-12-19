@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE REPLAY: which lots each day charges, worked out whole from the lots and
  * the days, so its answer depends on what is true and never on the order

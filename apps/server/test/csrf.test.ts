@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * CSRF — the active legs (`security/csrf.ts` + the `preValidation` hook in
  * `plugins/core.ts`).

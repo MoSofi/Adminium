@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHO MAY DO WHAT WITH FORMS, with the add-on as it is built, on SQLite,
  * Postgres and MySQL, each person signed in as themselves.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A page or a stylesheet of an HTML site, as text a model reads: what starts as a page, what
  * is minified, how a window is cut, which files a page names, and what a minified file's summary

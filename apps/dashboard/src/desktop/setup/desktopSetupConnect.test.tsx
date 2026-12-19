@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `/desktop/setup` step 4 with a server database (card 3) — finding V29.
  *

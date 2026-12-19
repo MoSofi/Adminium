@@ -1,7 +1,7 @@
 ---
 name: craft-market
 description: Oat, charcoal and clay with a friendly serif. For makers, small shops, florists and potters.
-license: AGPL-3.0-only
+license: MIT
 metadata:
   title: Craft market
   suits: shop, store, maker, handmade, craft, pottery, ceramics, florist, flowers, candles, jewellery, jewelry, gift, market, boutique, bookshop, farm

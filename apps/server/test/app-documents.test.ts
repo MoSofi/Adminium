@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Documents for an app's own rows, on every engine: the profiles its install
  * makes from the shape its tables are built on, what a printed invoice says,

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A small venue app whose moves wait for things: tickets let in once, only
  * for a paid order and inside the doors' hours; orders held for ten minutes

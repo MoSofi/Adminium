@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * QUIZZES: A STUDENT'S GO AT A QUIZ, KEPT ON THE APP'S OWN ROW, SCORED BY ADMINIUM.
  *

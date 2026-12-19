@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A new row that moves the earlier rows sharing its link (`states.supersedes`),
  * as the manifest check reads it: a proof sent again moves the line's earlier
@@ -23,7 +23,7 @@ function shop(): Doc {
     name: 'Shop',
     version: '0.1.0',
     publisher: { id: 'adminium', name: 'Adminium', url: 'https://adminium.dev' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'mft.shop.desc', fallback: 'A shop.' },
     categories: ['operations'],
     compatibility: { minAdminiumVersion: '0.3.50', engines: ['postgres', 'mysql', 'sqlite'] },

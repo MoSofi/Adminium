@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What a receipt prints, on every engine: the balance left as it stood right
  * after ITS payment — not the invoice's balance when it is drawn — and the

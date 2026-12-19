@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What a writer saw, and what its copies read, against what the before hooks
  * do with the values — on every engine:

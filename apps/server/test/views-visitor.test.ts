@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Per visitor"'s parts (`views/visitor.ts`): the cookie is read only under
  * its own name for the address it came on, and only a value this server

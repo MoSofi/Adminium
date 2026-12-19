@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /** The kept rows of a person, in the words of the pure replay. */
 import { leaveCore as core } from '@adminium/manifest';
 

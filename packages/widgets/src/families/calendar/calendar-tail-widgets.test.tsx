@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 // @vitest-environment happy-dom
 /**
  * TRACK TABLES-CAL-BOARDS — the `calendar` family M7 Wave-4 TAIL (annex):

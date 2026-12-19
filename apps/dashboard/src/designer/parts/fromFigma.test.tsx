@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The Attach menu and the "From Figma…" dialog, on Designer Home through the real `/design` route
  *

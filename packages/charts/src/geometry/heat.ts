@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Shared heat-intensity helpers for the matrix/calendar/geo charts (Track E).
  * Pure and DOM-free so scheduled-report workers reuse them. Sequential intensity

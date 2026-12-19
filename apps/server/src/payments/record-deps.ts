@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What the record job is given, kept in a file of its own so the refund code
  * can take a part of it without importing the job.

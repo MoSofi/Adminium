@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Writing a project's files: what a new folder gets, and what an existing one
  * keeps.

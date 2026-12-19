@@ -1,10 +1,10 @@
 #!/usr/bin/env node
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 
 /**
  * Put the licence line back at the top of each built `.js` file that lost it.
  *
- * Every source opens with `// SPDX-License-Identifier: AGPL-3.0-only`
+ * Every source opens with `// SPDX-License-Identifier: MIT`
  * (scripts/check-spdx.mjs), but tsc does not always keep it. It hangs a file's
  * first comments on the first statement, and when that statement is erased
  * from the output (an `import type`, an `export type`, an interface) the
@@ -39,7 +39,7 @@ function ownLicense() {
     return null;
   }
 }
-const HEADER = `SPDX-License-Identifier: ${ownLicense() ?? 'AGPL-3.0-only'}`;
+const HEADER = `SPDX-License-Identifier: ${ownLicense() ?? 'MIT'}`;
 const LINE = `// ${HEADER}`;
 
 /** Lines the header may already sit in. Same window as check-spdx and check-dist-spdx. */

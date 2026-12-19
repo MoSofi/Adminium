@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Three edges of the row test that no table of the test firm reaches, found
  * by breaking `crud/row-limit.ts` on purpose and watching which breakage no

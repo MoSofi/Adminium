@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Texts → Conversations: one thread per phone number and app, the messages
  * in it, and the answer box.

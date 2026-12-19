@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A stored expiry notice in the gate's words. Whether it reached the person is
  * asked of the mail proof each time and never kept: the outbox's `sent` proves

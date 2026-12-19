@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The booking rule's later words, on every engine, through the routes a page
  * and a desk really call: a visit's buffer, the studio's hours capping a

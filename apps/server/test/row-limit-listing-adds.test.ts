@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHO ADDS SOMEBODY TO A DEAL, AND WHO MAY BE ADDED.
  *

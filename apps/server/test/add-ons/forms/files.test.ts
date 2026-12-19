@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A FORM'S ANSWERS AS STAFF READ THEM, with the add-on as it is built, on
  * SQLite, Postgres and MySQL, each person signed in as themselves:

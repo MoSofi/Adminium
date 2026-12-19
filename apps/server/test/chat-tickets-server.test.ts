@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A WEBSITE CHAT AND A SUPPORT DESK, ON THE REAL SERVER: a live chat add-on
  * attached to a help desk app, on SQLite, Postgres and MySQL.

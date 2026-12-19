@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Save as app: the data layer over `/api/v1/apps/save*`
  * (`apps/server/src/routes/apps/save.ts`).

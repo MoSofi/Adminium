@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Apps that need add-ons, on SQLite, Postgres and MySQL: the install check
  * shows each add-on's state, source and own plan; the install puts the

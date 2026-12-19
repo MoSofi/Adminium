@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHAT THE GATES READ, AND HOW A PLACE IN THE FILE IS NAMED.
  *

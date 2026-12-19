@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Where a tall picture is cut for a model to read: a provider shrinks a whole
  * page in one picture until its layout no longer reads.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `page-builder` template stories: the four flavors the annex names for this
  * template's comps — an invoice document canvas with palette + inspector,

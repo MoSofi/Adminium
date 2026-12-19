@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The install's legal texts through the client: the read of the newest
  * version and of one by number, the config's `legal` part, and the two

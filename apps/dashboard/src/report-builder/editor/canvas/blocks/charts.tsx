@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The four data blocks (comp 317-320): the KPI row, the bar chart, the line
  * chart and the two-column table. All four hold LITERALS — a report is typed,

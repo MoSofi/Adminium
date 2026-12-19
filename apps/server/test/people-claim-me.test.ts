@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE OWNER'S OWN ROW. Only a signed-in Super Admin, only once, and it never
  * takes a row key: HR holds the door's grant, and must not be able to claim an

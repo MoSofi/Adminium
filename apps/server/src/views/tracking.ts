@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE COUNTING LEVEL AND ITS KEEPING: Off, Counts only, Per visitor; when
  * counting started; and the daily sweep of what is kept past its months.

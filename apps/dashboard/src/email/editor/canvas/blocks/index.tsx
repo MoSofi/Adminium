@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * One preview per canvas family (the comp's `FAMS`, 1420), dispatched by the
  * registry's `family`. An unknown kind (a row saved by a newer server)

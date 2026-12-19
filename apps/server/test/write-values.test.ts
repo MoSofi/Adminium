@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Write-side naive-timestamp normalization (crud/write-values.ts): the
  * sibling of the widgets DATE −1-day fix. The pg driver reads a naive

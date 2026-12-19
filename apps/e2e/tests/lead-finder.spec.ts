@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE LEAD FINDER ADD-ON, END TO END, against a real server
  * (`leadFinderWorld.ts`): the real add-on's pages and fill sheet, its sources

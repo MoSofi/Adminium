@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The booking calendar's month grid (322–334, 634–652). Dark, RTL, density and
  * accent come from the Storybook globals and the VRT matrix.

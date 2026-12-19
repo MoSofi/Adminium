@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A person's own Figma token: kept encrypted on their own row, read only where a Figma request is
  * made, and never anywhere else.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Workspaces: named groups of a server's databases, managed on Data
  * connections by whoever manages connections.

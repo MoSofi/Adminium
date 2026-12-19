@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 export { Modal, ModalBody, ModalClose, ModalFooter, ModalHeader, ModalTrigger } from './Modal.js';
 export type {
   ModalBodyProps,

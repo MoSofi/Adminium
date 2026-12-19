@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Playwright config for the landing page's specs alone (version 1, and
  * converted to the site format). The spec composes its

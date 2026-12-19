@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Whether an existing column can hold what a manifest stores in it — shared by
  * both halves of the planner.

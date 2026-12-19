@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * INSTALLING A WORKSPACE FILE: one run, recorded on its row, app by app.
  *

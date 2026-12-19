@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE CALENDAR SYNC. Bookings go out to each person's connected calendar, and
  * the times they are busy come back into a table the booking guard reads.

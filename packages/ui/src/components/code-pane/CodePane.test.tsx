@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 import { fireEvent, render, screen } from '@testing-library/react';
 import { Braces } from 'lucide-react';
 import { describe, expect, it, vi } from 'vitest';

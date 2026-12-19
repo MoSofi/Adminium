@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A small school on the studio's memberships:
  * courses and their lessons; enrolments the office or a payment writes; a

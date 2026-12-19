@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "This change shows more to anyone": a site change that opens a table, or more of it, said in the server's words,
  * the safe answer first; both answers, and how the card stands after each.

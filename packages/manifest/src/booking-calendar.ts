@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `table.booking.calendar` — a booking as a calendar entry: the invitation a
  * mail carries, the links that add it to a calendar, and a person's private

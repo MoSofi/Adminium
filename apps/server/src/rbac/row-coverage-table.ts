@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The marks: every `/api` route and every job kind, with how it treats a person
  * held to some rows of a table (see `row-coverage.ts` for the rules, and for

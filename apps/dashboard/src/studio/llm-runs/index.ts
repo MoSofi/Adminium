@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Studio LLM-runs review area (milestone). The route factory
  * (`studio/routes.tsx`) lazy-loads {@link ReviewScreen} from

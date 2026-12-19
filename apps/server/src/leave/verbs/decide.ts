@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A request decided. Who may is worked out here, under the person's lock, from
  * what is true now. The route sends no state: a first step of two leaves the

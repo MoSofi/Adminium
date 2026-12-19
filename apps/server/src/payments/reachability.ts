@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Can customers reach this server?" — answered from what this server knows,
  * without calling anyone.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A CAMPAIGN TO THE PEOPLE OF A TABLE, against the whole server on SQLite,
  * Postgres and MySQL: a small CRM whose contacts declare their address,
@@ -57,7 +57,7 @@ function crm(): Record<string, unknown> {
     name: 'Sales CRM',
     version: '0.1.0',
     publisher: { id: 'adminium', name: 'Adminium' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'd', fallback: 'A small CRM.' },
     categories: ['crm'],
     compatibility: { minAdminiumVersion: '0.3.38', engines: ['postgres', 'mysql', 'sqlite'] },

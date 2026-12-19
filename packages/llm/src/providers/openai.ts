@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * OpenAI Chat Completions client. Auth: `Authorization: Bearer`; POST
  * `/v1/chat/completions`. The wire-format helpers are exported and reused by the

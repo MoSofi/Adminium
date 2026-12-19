@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * GET /api/v1/bootstrap: auth gating, resolved prefs, nav-tree derivation
  * from adminium_pages (fixed group order, disabled rows dropped, navOrder

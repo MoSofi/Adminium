@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * GENERATED MIRROR of ../../../locales/zh-CN/designer.json — do not edit by hand.
  * The JSON file is the canonical hand-authored bundle;
@@ -644,7 +644,7 @@ export default {
     "buildTitle": "此应用用自己的命令构建界面",
     "buildLine": "每次构建应用时，它们都会在这台电脑上、应用的文件夹里运行。同意之前请先阅读。",
     "approve": "允许运行这些命令",
-    "licence": "此应用的源代码采用 AGPL-3.0 许可，你的副本也沿用该许可。如果有人通过网络使用你的副本（例如你网站上的客户），许可要求你向他们提供你这个版本的源代码，包括你的修改。",
+    "licence": "此应用的源代码采用 MIT 许可证：你可以修改、托管和出售你的副本，只需在其中保留版权和许可声明。",
     "needsModel": "请先添加模型：Designer 会在你的副本上打开。",
     "startFailed": "无法开始复制。",
     "cancel": "取消",

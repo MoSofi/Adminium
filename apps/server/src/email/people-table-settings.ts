@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A PEOPLE TABLE'S E-MAIL SHEET: the owner's word on one table an app
  * declares as people ("E-mail settings for Contacts").

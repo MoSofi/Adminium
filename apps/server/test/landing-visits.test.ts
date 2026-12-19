@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * VISITS AS A FUNNEL'S STEPS (`/landing/:addOn/visits`, `…/visits/steps`), on
  * every source engine this run can reach, with a landing pages add-on that

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Columns an app keeps unique together, planned: an update gives a table
  * the app made earlier each set it lacks, by the set's own name (over a

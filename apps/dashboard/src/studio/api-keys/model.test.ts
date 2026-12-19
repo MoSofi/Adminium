@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `model.ts` — the keys page's rules, one describe per rule the comp's
  * script carries ("Script rules carried verbatim").

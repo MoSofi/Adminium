@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The HTML site's zip reader: a well-made zip and macOS's are read; every zip a reader could
  * read two ways is refused whole. Where the zip library the server already has (fflate) would take

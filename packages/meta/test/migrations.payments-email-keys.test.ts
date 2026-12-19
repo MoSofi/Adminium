@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Wave 0062 makes `payment-link` and `payment-receipt` built-in email keys. A
  * template a person made before it under one of those keys is theirs: it

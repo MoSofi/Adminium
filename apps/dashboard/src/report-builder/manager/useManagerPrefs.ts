@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The manager's one view preference — gallery or list — kept in
  * `localStorage` so it survives a reload (S4, M6; the invoice surface's hook

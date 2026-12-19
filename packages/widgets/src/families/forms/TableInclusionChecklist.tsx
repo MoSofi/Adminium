@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `table-inclusion-checklist` (annex) — scrollable toggleable table list:
  * custom checkbox, mono name, human row counts, PII warning badges,

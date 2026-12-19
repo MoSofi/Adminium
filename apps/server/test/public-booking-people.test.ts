@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Booking PEOPLE over HTTP, on every engine: the patients' side asking which
  * times are free (one day, or a strip of days), booking one, and hearing why

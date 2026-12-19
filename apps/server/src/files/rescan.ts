@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * FILES KEPT "NOT SCANNED", SCANNED AGAIN once the owner's ClamAV answers.
  *

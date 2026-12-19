@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A person's own links, stopped or made again, on rows a lock keeps — over
  * the public API of a shop installed by the real installer, on every engine:

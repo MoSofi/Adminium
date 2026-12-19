@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The two signed links a marketing mail can carry, below any database: the
  * unsubscribe token (the address sealed, the purpose and the install

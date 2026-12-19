@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Campaign runs: the `email.campaign-run` batches and the `email.send` queue
  * behind them through a recorder transport, and the campaign routes through a

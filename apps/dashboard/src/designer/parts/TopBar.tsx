@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The Designer's top bar: the mark and its name back to `/design`, a
  * middle part a page may fill (the build page's app name and version), and at

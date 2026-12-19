@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * How long "What stays" says a thing is kept. A notification's clock starts
  * when it is read, and an unread one is never swept, so a plain "Kept for 90

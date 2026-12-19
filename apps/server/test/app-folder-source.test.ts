@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * An app whose files are a project folder, as the app routes read it: listed
  * as the folder's and never as an install whose files are gone, its sample

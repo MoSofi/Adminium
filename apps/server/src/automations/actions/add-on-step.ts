@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A STEP AN ADD-ON GIVES — "issue a voucher to the order's customer".
  *

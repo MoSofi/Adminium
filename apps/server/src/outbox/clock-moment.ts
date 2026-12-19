@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE MOMENT of a message by the clock (`outbox.producers[].every`): the
  * latest `at` on the venue's clock that is not after now — of any day, or of

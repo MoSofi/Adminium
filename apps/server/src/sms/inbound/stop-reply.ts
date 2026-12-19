@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Whether a STOP gets a confirmation from Adminium. The send itself is the send
  * path's; this decides.

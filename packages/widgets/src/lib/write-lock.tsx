@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The write locks: while the host holds one, the create, edit, delete and save
  * controls the templates draw are off, and say why.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE INSTALLS WHOSE STORED ROW LIMITS ARE STILL TO BE SORTED. An upgrade lists
  * every install there is; a new store lists none; and a run stopped part way

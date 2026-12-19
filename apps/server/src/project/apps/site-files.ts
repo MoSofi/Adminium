@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The files of an app's site that go where the app is served from
  * (`build-apps.ts`, into `.adminium/build/apps/<key>/`) and into its package

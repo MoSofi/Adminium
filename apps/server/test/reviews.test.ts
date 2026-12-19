@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A CUSTOMER'S REVIEW OF A SHIPPED ORDER LINE, on SQLite, Postgres and MySQL.
  *

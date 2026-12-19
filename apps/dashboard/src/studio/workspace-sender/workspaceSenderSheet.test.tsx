@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A workspace's sender sheet: it opens from the row's button, lists where
  * the server can send from, refuses a From outside them in words before it

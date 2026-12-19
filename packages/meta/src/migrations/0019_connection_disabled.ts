@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Wave 0019 — `adminium_connections.disabled_at`: the operator PAUSED this
  * source, and when.

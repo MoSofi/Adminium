@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * M2 exit criteria, end-to-end ("M2 — Server core", Exit criteria)
  * against ONE composed server instance on a fresh in-memory SQLite meta

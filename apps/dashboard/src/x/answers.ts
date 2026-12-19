@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What the page holds of an answer while it is typed, and how it is read:
  * which questions are shown ("show if", the vocabulary's own

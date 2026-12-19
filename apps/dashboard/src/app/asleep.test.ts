@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The asleep answer (`asleep.ts`): an API call that gets a 503 with
  * `X-Aapp-Asleep: 1` reloads the page, at most once in the gap, and any other

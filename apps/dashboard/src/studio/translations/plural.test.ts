@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A plural word's fields: the language's categories and sample numbers from
  * `Intl.PluralRules`, and the two forms a package saves a plural in.

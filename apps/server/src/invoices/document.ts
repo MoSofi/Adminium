@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The invoice document envelope on the server — what one
  * `adminium_invoice_documents` row's `body` MEANS (the comp's `base()`,

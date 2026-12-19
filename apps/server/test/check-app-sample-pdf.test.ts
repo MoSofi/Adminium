@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A SAMPLE'S PDF (a help article's manual), held to what an upload of it is
  * held to (`apps/sample-files.ts`, which both the add and the folder check

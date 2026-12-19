@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The record drawer a calendar, a board and a schedule open: a choice column
  * reads in the person's language, from the page reply's column facts, as it

@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: AGPL-3.0-only */
+/* SPDX-License-Identifier: MIT */
 /*
  * A landing page's blocks, as `render.tsx` draws them: plain CSS on the house
  * design tokens (`@adminium/tokens`), no Tailwind, every class prefixed `lp-`.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Texts → Do-not-text list (comp `Texts Activity`, X45–X51), in the
  * do-not-email list's layout.

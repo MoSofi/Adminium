@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The answer's check as an entry of its own (`./forms/check`): a stranger's
  * page checks answers with it in the browser, so it reaches no schema and no

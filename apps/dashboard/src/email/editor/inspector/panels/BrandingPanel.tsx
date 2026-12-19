@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The Branding panel (comp 627-648, Appendix A §E3): brand name, the logo
  * mark grid (twelve marks + *Your logo* when the workspace has one, D6),

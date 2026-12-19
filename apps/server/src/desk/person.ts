@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHO A PERSON IS ON A SUPPORT DESK: the desks of the apps in scope, and on
  * each their tickets (those the privacy search found, an erased or asked-for

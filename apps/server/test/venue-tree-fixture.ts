@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A box office and an inn in one app, for the tests of a guest's and a
  * desk's writes with their child rows: ticket orders whose tickets climb into

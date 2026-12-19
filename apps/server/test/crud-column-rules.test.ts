@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * COLUMN RULES — what Adminium fills in, and what it refuses, before a row
  * reaches the database.

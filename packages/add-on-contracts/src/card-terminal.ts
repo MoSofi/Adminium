@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `card-terminal@1` — a card reader on the shop's counter, driven by a cloud
  * API (Stripe Terminal, Square Terminal). The till asks the engine; the engine

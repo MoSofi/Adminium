@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The effort menu beside the model's own: it lists the levels the picked model
  * takes and nothing else, and a model that takes none shows no menu.

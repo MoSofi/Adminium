@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The translated label and hint of every block kind (the comp's `blockDefs`
  * labels, Appendix C). Written out per kind rather than built from the kind

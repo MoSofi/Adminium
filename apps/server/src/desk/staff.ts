@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE DESK'S STAFF VERBS: what a person does to a ticket they reach, each in
  * one transaction under the ticket's name, written by the door alone.

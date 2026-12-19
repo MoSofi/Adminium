@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Save as app: the steps drawn from notes rather than from the comp. The
  * Database step lists every database once with its workspace chips (the comp

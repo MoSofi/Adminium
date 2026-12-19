@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A Figma frame as a design document: what the model reads of a frame, from real exported JSON
  * (the GOV.UK Design System's file, `test/fixtures/figma/`) and from small frames made for one rule.

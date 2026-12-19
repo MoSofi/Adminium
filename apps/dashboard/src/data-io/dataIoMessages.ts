@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The `dataio` message namespace is DEFERRED (`DEFERRED_NAMESPACES`): the
  * import wizard, the exports manager and the export builder render only after

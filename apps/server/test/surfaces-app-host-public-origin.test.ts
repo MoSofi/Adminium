@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE PUBLIC ADDRESS'S HOST IS NEVER AN APP'S, on every engine.
  *
@@ -235,7 +235,7 @@ const DESK = {
   name: 'Desk',
   version: '0.2.0',
   publisher: { id: 'adminium', name: 'Adminium', url: 'https://adminium.dev' },
-  license: 'AGPL-3.0-only',
+  license: 'MIT',
   description: { key: 'mft.desk.desc', fallback: 'A desk.' },
   categories: ['operations'],
   compatibility: { minAdminiumVersion: '0.1.0', engines: ['postgres', 'mysql', 'sqlite'] },

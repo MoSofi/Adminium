@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `charts` family — distribution & correlation group. Metadata-only
  * definitions for the seven annex ids `chart-boxplot`, `chart-violin`,

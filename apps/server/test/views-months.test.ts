@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Monthly totals kept forever, as the server runs them, on every meta engine: the daily roll takes each
  * day once it is three days behind, oldest first, from the first day held, and two processes rolling at once roll

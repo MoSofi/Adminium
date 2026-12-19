@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A HAND-OVER THAT CARRIES CHILD ROWS, and THE LISTING RULE ON THE ROW AS ITS
  * RULES FILL IT, on SQLite, Postgres and MySQL.
@@ -44,7 +44,7 @@ function handing(): Record<string, unknown> {
     name: 'Handing',
     version: '0.1.0',
     publisher: { id: 'adminium', name: 'Adminium', url: 'https://adminium.dev' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'mft.handing.desc', fallback: 'Handing over.' },
     categories: ['operations'],
     compatibility: { minAdminiumVersion: '0.3.35', engines: ['postgres', 'mysql', 'sqlite'] },

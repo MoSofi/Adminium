@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The Legal texts page's shared words: each kind's name, what a cell of the
  * matrix says, and the plain sentences for the publish refusals.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The inspector aside (comp 588-592, 625; Appendix A §E3): the *Sections /
  * Design* tray, the Sections tab, or the Design tab's context header — the

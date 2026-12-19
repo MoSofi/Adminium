@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `GET /api/v1/setup/state`: whether this instance still needs its first
  * account. Its own module because the router reads it on every navigation, so

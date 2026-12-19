@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * OPENING BALANCES through the routes, on SQLite, Postgres and MySQL: what a
  * company brings over before go-live comes in as a year opened with what was

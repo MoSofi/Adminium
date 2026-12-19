@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The page error card (`pages/PageRenderer.tsx` has the same one), for use
  * inside a project page, which already sits in the page gutter. Kept here so

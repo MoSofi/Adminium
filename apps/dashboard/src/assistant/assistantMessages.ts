@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The `assistant` message namespace is DEFERRED (`DEFERRED_NAMESPACES`):
  * everything the assistant says — four pages' worth of greetings, chips,

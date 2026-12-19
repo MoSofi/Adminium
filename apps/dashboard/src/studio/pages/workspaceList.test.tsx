@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Studio → Pages under workspaces. The "All pages" list follows the
  * workspace; the sidebar organizer keeps every page, because it saves the

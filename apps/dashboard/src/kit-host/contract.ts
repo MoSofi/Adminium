@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What an app's own screen and the kit agree on: the names of the parts, what
  * each takes, and what a mount answers.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The five blocks about people and paperwork (comp 323-326, 337): the
  * signature pair, the terms checkbox, the attachment list, the approval row

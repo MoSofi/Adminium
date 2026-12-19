@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A LANDING PAGE AS A STRANGER SEES IT, against a real server
  * (`landingWorld.ts`): the built `/x/` bundle, the pages door and the forms

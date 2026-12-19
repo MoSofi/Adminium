@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * GENERATED MIRROR of ../../../locales/fr-FR/common.json — do not edit by hand.
  * The JSON file is the canonical hand-authored bundle;
@@ -26,7 +26,7 @@ export default {
   "auth": {
     "headline": "Transformez n’importe quelle base de données en tableau de bord.",
     "description": "Connectez PostgreSQL et Adminium génère une application d’administration personnalisable et respectueuse des permissions — sans écrire une ligne de code.",
-    "trust": "Cœur AGPL · Auto-hébergé · Vos données restent les vôtres",
+    "trust": "Open source · Auto-hébergé · Vos données restent les vôtres",
     "signIn": {
       "title": "Bon retour",
       "subtitle": "Connectez-vous à votre serveur Adminium.",
@@ -1134,7 +1134,7 @@ export default {
     },
     "licenseCard": {
       "title": "Libre et open source",
-      "body": "Adminium est distribué sous licence GNU Affero General Public License v3.0. Vous êtes libre de l’exécuter, de l’étudier, de le modifier et de le partager. Si vous proposez une version modifiée à d’autres via un réseau, l’AGPL vous demande de leur proposer aussi son code source."
+      "body": "Adminium est open source sous licence MIT. Vous êtes libre de l’utiliser, de l’étudier, de le modifier et de le partager, de le vendre ou de l’héberger pour d’autres ; gardez la mention de copyright et de licence avec le code."
     },
     "viewLicense": "Lire la licence",
     "viewSource": "Obtenir le code source",
@@ -1199,9 +1199,9 @@ export default {
       },
       "legal": {
         "title": "Licences",
-        "agpl": "Adminium Desktop est un logiciel libre sous licence GNU Affero General Public License v3.0.",
+        "agpl": "Adminium Desktop est open source sous licence MIT.",
         "viewLicense": "Voir la licence",
-        "licenseTitle": "GNU Affero General Public License v3.0",
+        "licenseTitle": "Licence MIT",
         "licenseUnavailable": "Le fichier de licence intégré n’est pas disponible dans cette version.",
         "viewNotices": "Licences tierces",
         "noticesTitle": "Mentions des tiers",

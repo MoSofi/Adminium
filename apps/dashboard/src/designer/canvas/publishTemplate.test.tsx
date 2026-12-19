@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Publish as template: the More menu, the three steps, Download, and Submit
  * (closed while the catalog check has something to fix; otherwise it saves the

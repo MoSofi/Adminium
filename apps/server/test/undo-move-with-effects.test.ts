@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A status move that moved another row too is not offered an Undo that would
  * take back only half of it, on every engine.

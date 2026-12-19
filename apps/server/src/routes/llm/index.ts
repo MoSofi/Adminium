@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * LLM-assist routes — the HTTP surface over the T07 run service, the T08
  * `llm-run` job, and the T10b apply executor.

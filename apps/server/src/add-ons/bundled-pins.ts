@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The add-on packages this build bundles, by key, version and the hash of
  * each tarball: a copy of `scripts/release/add-ons-bundle.json`, held equal

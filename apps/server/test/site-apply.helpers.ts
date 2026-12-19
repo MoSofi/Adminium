@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A site's app applied as the server applies it, on every engine: a project
  * whose meta store and `main` database are each a database of their own on

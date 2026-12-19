@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A stand-in for ClamAV's daemon, speaking its protocol (`src/files/clamd.ts`)
  * on a socket of its own in a temporary folder: `zPING\0`, `zVERSION\0` and

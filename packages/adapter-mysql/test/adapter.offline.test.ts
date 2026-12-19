@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `MysqlAdapter` lifecycle, probes and role guards, against a mocked `mysql2`.
  *

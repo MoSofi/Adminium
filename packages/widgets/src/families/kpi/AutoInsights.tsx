@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `auto-insights` (annex) — a short RANKED list of generated insights:
  * sparkles/tone icon, bold stat + sentence, and a mini sparkline; plus the

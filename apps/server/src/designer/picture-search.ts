@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Searching the free-picture sources from the picture dialog, within what
  * each source gives this server.

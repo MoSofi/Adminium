@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * AN APP'S SAMPLE BRINGS AN ADD-ON'S THINGS, AND ASKS THE ADD-ON FOR THEIR STOCK.
  *

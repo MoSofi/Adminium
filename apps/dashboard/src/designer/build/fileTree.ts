@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The Code tab's file list as rows: each group's files, with the folders
  * their labels name. A label is the server's (`customer/pages/Menu.tsx`,

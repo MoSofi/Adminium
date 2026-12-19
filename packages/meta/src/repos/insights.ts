@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * insightsRepo — adminium_insights (0164): a board's Insights lines.
  *

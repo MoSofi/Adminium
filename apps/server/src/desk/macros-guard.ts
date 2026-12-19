@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHO WRITES A DESK'S SAVED REPLIES. The macros table is a setup table, edited
  * as any table under a person's grants, and one more right decides two things:

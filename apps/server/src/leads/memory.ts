@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHAT A SOURCE ANSWERED ONE PERSON, KEPT A WHILE FOR THEIR NEXT CLICK.
  *

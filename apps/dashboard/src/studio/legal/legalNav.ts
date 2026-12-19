@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The Legal texts page's address and width, shared by its three views: the
  * matrix, a scope's editor and an install's business identity.

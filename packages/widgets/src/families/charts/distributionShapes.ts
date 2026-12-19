@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Distribution & correlation charts group: config schemas, envelope
  * narrowing, and deterministic seeded demo payloads for the seven widgets

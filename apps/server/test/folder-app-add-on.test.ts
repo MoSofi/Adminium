@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A FOLDER APP THAT NEEDS AN ADD-ON WITH TABLES OF ITS OWN — the acceptance
  * run through a project folder: under `adminium dev` the add-on is installed

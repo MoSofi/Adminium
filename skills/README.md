@@ -203,4 +203,4 @@ it by hand.
 
 ## Licence
 
-AGPL-3.0-only, as Adminium is. The apps you build with the skills are yours.
+MIT, as Adminium is. The apps you build with the skills are yours.

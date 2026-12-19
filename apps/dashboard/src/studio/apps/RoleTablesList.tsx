@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHAT AN APP'S ROLES WILL HOLD OF AN ADD-ON'S TABLES, before anyone agrees.
  *

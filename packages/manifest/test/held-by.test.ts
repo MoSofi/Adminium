@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `heldBy`: an add-on's read of the rows held in the address a signed-in
  * customer proved. Anything that could show one person another's is refused

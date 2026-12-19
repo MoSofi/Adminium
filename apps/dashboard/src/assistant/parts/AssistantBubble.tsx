@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The assistant's own shape in the thread: a 28 px accent avatar and a white
  * card beside it, with the corner nearest the avatar squared off.

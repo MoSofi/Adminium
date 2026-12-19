@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE CHAT'S AUTOMATIC ANSWERER, with a fake model, on SQLite, Postgres and
  * MySQL (its day's tally is a meta table):

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Installed apps, projected into the surfaces the rest of the server already
  * knows how to serve.

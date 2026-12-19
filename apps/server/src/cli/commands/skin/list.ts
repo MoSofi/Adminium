@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `adminium skin list --app <key>`: the skins that already fit an app, before
  * anyone spends time (or an AI's tokens) on a new one. The catalog's skins for

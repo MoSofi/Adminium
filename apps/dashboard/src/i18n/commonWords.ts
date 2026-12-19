@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The words of four screens — the dashboard builder, the knowledge base, the
  * About page and the Team page — are not in the entry chunk: en-US keeps

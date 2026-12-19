@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The Designer's versions, against a real git, inside a person's own
  * repository that does everything it can to get in the way: a hook that

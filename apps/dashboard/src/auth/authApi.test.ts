@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Auth flow requests (step-up). Two things are load-bearing here and
  * neither is visible from a screen test.

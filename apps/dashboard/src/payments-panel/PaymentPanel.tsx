@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The record page's Payment panel: what is due, what was paid and how, what
  * waits for the bank, the pay link, and the two actions — copy a pay link

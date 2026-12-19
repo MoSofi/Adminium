@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The sheet's shared pieces (comp CSS 51-53; C2, C5): the borderless inline
  * input and textarea (`.nb-in`), the light palette's literals, and the

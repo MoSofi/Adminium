@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * viewLedgerRepo — adminium_view_ledger and adminium_view_ledger_days (0168):
  * the wording ledger of the visitor banner's groups.

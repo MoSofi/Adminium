@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Minimal fetch client for `/api/v1` (envelope). Cookie-session auth
  * (same-origin); every non-2xx response is normalized to an `ApiError`

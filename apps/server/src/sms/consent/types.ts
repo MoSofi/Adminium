@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE WORDS OF TEXT CONSENT — what the send path, the inbound route, the
  * console and the erasure say to `createTextConsentService`.

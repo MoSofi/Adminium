@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Charts family stories: each registry widget's loaded variants plus the
  * WidgetFrame states through WidgetHost (acceptance criterion #4). Demo

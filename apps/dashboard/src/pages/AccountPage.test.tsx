@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `/account` integration: the profile form over `PATCH /api/v1/me`, plus the
  * one navigation this page's siblings depend on.

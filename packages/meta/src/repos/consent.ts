@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * addressKeysRepo — adminium_address_keys (0065), and
  * consentLogRepo — adminium_consent_log (0065).

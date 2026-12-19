@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A SHOP THAT USES OFFERS, AS AN APP WOULD.
  *
@@ -38,7 +38,7 @@ export function shopManifest(): Doc {
     name: 'Shop',
     version: '1.0.0',
     publisher: { id: 'adminium', name: 'Adminium', url: 'https://adminium.dev' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'mft.shop.desc', fallback: 'A shop that takes offers and gift cards.' },
     categories: ['operations'],
     compatibility: { minAdminiumVersion: '0.3.18', engines: ['postgres', 'mysql', 'sqlite'] },

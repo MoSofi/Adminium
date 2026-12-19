@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Static layout math for the dashboard grid. M4 renders layouts read-only
  * — the dnd-kit editing pipeline (applyMove, drag compaction,

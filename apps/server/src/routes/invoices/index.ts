@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Invoice documents — templates and invoices
  * (`adminium_invoice_documents`, wave 0027), mounted under `/api/v1`. The

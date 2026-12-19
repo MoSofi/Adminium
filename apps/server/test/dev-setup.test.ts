@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `scripts/dev-setup.mjs` — the step `pnpm dev` runs before anything else.
  *

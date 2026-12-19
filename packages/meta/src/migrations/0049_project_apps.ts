@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Wave 0049 — `adminium_project_apps`: what this instance last applied of an
  * app its project folder carries.

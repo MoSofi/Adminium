@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Table-shape classification — (roles) plus the structural detectors that
  * live at table granularity: join-table detection (rule 2), self-FK

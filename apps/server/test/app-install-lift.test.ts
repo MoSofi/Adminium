@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHERE THE INSTALL'S WORK LIVES. The route file takes a request and gives a
  * reply; what an install writes and an uninstall removes is the service's and

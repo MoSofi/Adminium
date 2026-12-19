@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A desk's form with child rows that reach past the record: tickets that
  * climb into what each type has sold and take from its capacity. An undo of

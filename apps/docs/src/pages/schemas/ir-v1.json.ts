@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `https://docs.adminium.dev/schemas/ir-v1.json` — the JSON Schema for the
  * schema IR.

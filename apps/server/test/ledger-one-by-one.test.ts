@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * ROWS WRITTEN ONE AT A TIME — the route a list page falls back to when a
  * bulk change is refused because its rows post, and the route an add-on's

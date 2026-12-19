@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE REVIEW FILTER'S WORD LISTS: one per language, encoded (see
  * `scripts/review-words.mjs`), decoded once when first asked for.

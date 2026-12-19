@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Tests for the pure -envelope → primitive-input adapters. Exercised against
  * the deterministic demo payloads plus hand-built edge cases; null on malformed

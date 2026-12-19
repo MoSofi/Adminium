@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A LANDING PAGE'S DOCUMENT: what a page is made of, as staff write it, as
  * the assistant drafts it, and as the engine draws it for a stranger.

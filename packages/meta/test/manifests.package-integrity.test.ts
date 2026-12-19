@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Wave 0037 — `adminium_manifests.package_integrity`, the fingerprint of the
  * copy held in the storage destination.

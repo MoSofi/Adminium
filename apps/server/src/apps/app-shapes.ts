@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * An app's tables built on an add-on's shape, checked against the add-on the
  * install will really run on.

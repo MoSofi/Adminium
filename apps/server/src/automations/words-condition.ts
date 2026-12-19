@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A RULE THAT ASKS AN ADD-ON'S WORDS — "is the variant this request is
  * about back in stock?" — in a condition or branch step.

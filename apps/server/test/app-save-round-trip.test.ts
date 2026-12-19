@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * SAVE AS APP, END TO END: a database built by hand, saved through the service
  * into a real `.tgz`, read back the way an upload reads it, and installed on a

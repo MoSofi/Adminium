@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Wave 0072: the desktop first-run wizard's `common.desktop.setup.*` messages
  * became `common.onboarding.desktopSetup.*` (a deferred group of `common`), so

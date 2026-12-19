@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `adminium check-source` — can this database be the user's own in a trial,
  * and which tables does it have? (`connections/check-source.ts` holds the

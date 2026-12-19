@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Cta, Divider (+ the legacy spacer), Image, Social and Html previews (comp
  * 536-550). An image with a real URL, or a library file the resolver found

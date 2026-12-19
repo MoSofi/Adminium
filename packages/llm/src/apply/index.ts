@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /** `@adminium/llm` apply barrel. */
 export * from './suggestion-id.js';
 export * from './normalize.js';

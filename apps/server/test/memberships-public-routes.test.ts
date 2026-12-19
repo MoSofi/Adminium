@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE PUBLIC MEMBERSHIP ROUTES, through the public door, on SQLite, Postgres
  * and MySQL, with a studio app installed whose memberships are switched on

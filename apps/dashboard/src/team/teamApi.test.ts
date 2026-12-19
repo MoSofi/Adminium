@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The team directory's data layer. The first half is the pure helpers (no DOM,
  * no fetch): the query-string builder, the activation-link join, and the

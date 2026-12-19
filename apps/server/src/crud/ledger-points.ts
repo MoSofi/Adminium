@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHEN A POSTING FIRES — pure: no database, no add-on, no clock.
  *

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Can visitors reach your public pages?" — the first thing on the "Privacy
  * notice" and "Your websites" tabs (comp `Privacy And Public Pages.dc.html`,

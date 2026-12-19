@@ -1,3 +1,3 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 export { Eyebrow, Label } from './Label.js';
 export type { EyebrowProps, LabelProps } from './Label.js';

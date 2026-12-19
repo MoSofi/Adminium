@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A guest's order whose entry requires a CHOICE (a country, a way to collect
  * it) and whose table keeps a column the entry does not list, over the

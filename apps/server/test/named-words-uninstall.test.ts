@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE WORDS OUTLIVE THE APP. `table.access` and `table.readLog` are installed
  * as rules, and an uninstall that leaves the table behind keeps both:
@@ -24,7 +24,7 @@ const staffApp: Doc = {
   name: 'Staff',
   version: '1.0.0',
   publisher: { id: 'local', name: 'Made here' },
-  license: 'AGPL-3.0-only',
+  license: 'MIT',
   description: { key: 'd', fallback: 'Staff.' },
   categories: ['operations'],
   compatibility: { minAdminiumVersion: WORD_FLOORS['table.readLog'] },

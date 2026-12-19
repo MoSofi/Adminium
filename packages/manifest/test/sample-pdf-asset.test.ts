@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /** A sample ships a PDF into a column of one download that takes PDFs (a help article's manual), and nowhere else. */
 import { describe, expect, it } from 'vitest';
 
@@ -11,7 +11,7 @@ const MANIFEST = {
   name: 'Help',
   version: '1.0.0',
   publisher: { id: 'adminium', name: 'Adminium' },
-  license: 'AGPL-3.0-only',
+  license: 'MIT',
   description: { key: 'd', fallback: 'A help centre.' },
   categories: ['operations'],
   compatibility: { minAdminiumVersion: '0.4.0' },

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The model keys a person gave the app, kept with the app and not with any
  * project: `<userData>/models.json`, each value

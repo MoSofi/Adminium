@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * CHARGES ON A CARD READER, on SQLite, Postgres and MySQL, against the
  * demo reader standing in for a live service: the amount read again from the

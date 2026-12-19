@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * AN ADD-ON'S OWN EMAILS — its outbox table and its templates, installed with
  * it and sent by the same sender that sends an app's: a message queued in the

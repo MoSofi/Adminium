@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Which row limit is the owner's: the pure rules, and the one pass that writes
  * it down for limits stored before it was recorded.

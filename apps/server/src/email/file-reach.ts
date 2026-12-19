@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The files an email document names by their id — its attachments and the
  * pictures in its blocks — as far as whoever writes the document may name

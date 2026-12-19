@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The one-time setup token, at the layer that makes it hold: checked and
  * consumed inside `createFirstSuperAdmin`'s transaction. The server mints and

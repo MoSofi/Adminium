@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Server keys: `adm_srv_`, valid with no Origin, refused from any browser,
  * shown once, rotated as its own kind, and the only kind a service-role

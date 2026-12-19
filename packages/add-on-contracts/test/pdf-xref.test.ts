@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `parseXrefBack` — the walker the PDF conformance case trusts, tested on its own.
  *

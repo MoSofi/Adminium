@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Meta-store relocation — the service, the retire step, and the host that
  * restarts onto the moved store.

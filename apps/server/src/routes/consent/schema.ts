@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The consent routes' bodies and replies (`routes/consent/index.ts`).
  */

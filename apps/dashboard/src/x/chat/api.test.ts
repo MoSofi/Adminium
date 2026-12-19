@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The chat door as the window reads it: a closed chat's poll is an answer
  * (the window shows who closed it), never a refusal; a write on it is; a

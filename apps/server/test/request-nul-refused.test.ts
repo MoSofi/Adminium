@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * U+0000 in what a request READS with, on SQLite, Postgres and MySQL.
  *

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Two pieces of rule vocabulary: a column required only while another column
  * of its row holds one of some values (`requiredWhen`), and the hours between

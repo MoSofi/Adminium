@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Checked-in extraction of the widget-registry ANNEX catalog
  * (the internal widget-registry annex) — the source of truth the

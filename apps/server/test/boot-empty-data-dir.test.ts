@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A boot on an EMPTY data directory while the meta store still records what was
  * installed — which is what every redeploy looks like on a host with no
@@ -92,7 +92,7 @@ function renderAddOn(key: string, version: string) {
     name: key,
     version,
     publisher: { id: 'adminium', name: 'Adminium', url: 'https://adminium.dev' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: `addon.${key}.line`, fallback: 'x' },
     categories: ['data'],
     compatibility: { minAdminiumVersion: '1.0.0', requires: [] },

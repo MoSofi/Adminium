@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * SPAM, AND THE SENDERS ALWAYS LET THROUGH. Nothing is ever deleted: a ticket
  * marked as spam waits under held mail, as any held mail does, until a person

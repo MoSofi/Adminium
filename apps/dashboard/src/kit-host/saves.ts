@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A save the app does for a part (a card moved, a pin dragged), followed to
  * its answer. The app may answer nothing, a promise, `{ refused }`, or throw;

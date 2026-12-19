@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /** The replay in judge mode: hand-worked cases first, then random histories. */
 import { describe, expect, it } from 'vitest';
 

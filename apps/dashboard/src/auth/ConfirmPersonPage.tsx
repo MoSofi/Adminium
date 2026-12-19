@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `/account/confirm-person/$token`: an account that already exists is asked
  * whether a staff record at their workplace is theirs.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The throwaway Adminium both previews start (`project/throwaway-app.ts`),
  * for real: an empty SQLite database, the package uploaded and installed.

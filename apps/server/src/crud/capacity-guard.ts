@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE SLOT LIMIT'S OLD HELPERS — what the booking guard, the outbox and the
  * released slot limit's availability still read.

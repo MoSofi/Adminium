@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * filesRepo — adminium_files: one row per stored artifact (export
  * bundles, import uploads, error reports, branding assets…).

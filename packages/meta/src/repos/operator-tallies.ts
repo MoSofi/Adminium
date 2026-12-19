@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * operatorTalliesRepo — adminium_operator_tallies (0089): what the server
  * counts for its operator on this instance, by name: a whole number and when

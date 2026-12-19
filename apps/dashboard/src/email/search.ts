@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The `/email-templates` search contract, in a leaf module: the router reads
  * it eagerly (a `validateSearch` runs before the page loads), and the page is

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A column a price rule writes says so in the inspector, naming the table
  * whose rule it is — on the order and on the tables under it. The rule is the

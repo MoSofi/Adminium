@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * T19a proof (plan 92 T19, engine attacker review): a staff-bound kiosk key
  * ignores its role's second factor (LA23). The key is handed out
@@ -35,7 +35,7 @@ const manifest = {
   name: 'Clinic',
   version: '1.0.0',
   publisher: { id: 'local', name: 'Made here' },
-  license: 'AGPL-3.0-only',
+  license: 'MIT',
   description: { key: 'd', fallback: 'A clinic.' },
   categories: ['operations'],
   compatibility: { minAdminiumVersion: WORD_FLOORS['roles.secondFactor'] },

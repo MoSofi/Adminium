@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A fake OpenAI-compatible endpoint for the assistant's e2e legs.
  *

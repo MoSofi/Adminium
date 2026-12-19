@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The card's thumbnail (comp 372-382): an accent banner with the mark tile
  * and a skeleton pill, the first heading, two skeleton lines and a mini CTA

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A picture column's field and the picker it opens, in the states a person
  * meets: empty, holding a picture, a picture no longer there, a link to

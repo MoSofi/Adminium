@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Validation error model shared by the whole response pipeline. Every stage —
  * extract, parse, version, Zod, locale, referential, run-binding — reports

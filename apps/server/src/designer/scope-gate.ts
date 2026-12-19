@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Each Designer tool, as a turn on the operator's AI under its dashboard
  * scope meets it (`operator-scope.ts`).

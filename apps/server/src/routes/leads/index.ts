@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE LEAD DOOR: what a lead source add-on's staff screens ask of the engine.
  *

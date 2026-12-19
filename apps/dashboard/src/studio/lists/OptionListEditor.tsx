@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * OptionListEditor — one option list, in a dialog (plan 50 F3, D20).
  *

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The pure half of the data role's table grants: which writes a rights map
  * refuses, and which database errors are privilege refusals. Unknown rights

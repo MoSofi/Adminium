@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "E-mail consent": a person's standing for each purpose, the do-not-email
  * list, and the history of what they said, newest first; with "Replied",

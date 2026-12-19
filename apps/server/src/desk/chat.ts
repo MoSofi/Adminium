@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A DESK'S SIDE OF A WEBSITE CHAT: a chat made into a ticket, or added to
  * one, and the chat's lines kept on it.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Trial mode's switches, one `describe` each: every switch OFF under
  * `ADMINIUM_TRIAL_MODE=on`, ON without it, and as the hosted profile keeps or

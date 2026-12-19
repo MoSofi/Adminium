@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The doors in the read log's wall, on the whole server and every engine: a
  * list, one row and a file's content open a read-logged table, and each writes

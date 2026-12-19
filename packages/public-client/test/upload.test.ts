@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `upload()`: one file a guest sends for a file column. The body is the file
  * with its own type, the entry and the column in the query; a visitor with no

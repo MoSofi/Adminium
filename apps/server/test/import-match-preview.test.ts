@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What an import's preview and its run say of a line, on a real database of
  * each engine: the two are the same judge, and here they are held to the

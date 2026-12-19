@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The project's HTML sites on the Designer's home: one, several (one to rename, more past
  * the list), and why a folder was not copied in. Dark, right-to-left and density come from the

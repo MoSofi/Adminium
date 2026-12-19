@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * An export DEFINITION — the builder's ordered column list with its headers,
  * linked values, counts, folds and calculated columns — resolved against the

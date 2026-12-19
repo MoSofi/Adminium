@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Saved-view round trip. The property that matters is the one the feature is
  * named after: applying a saved view has to reproduce EXACTLY the query the

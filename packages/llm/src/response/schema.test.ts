@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `LlmResponseV1` contract + version negotiation. Locks: the golden
  * response validates with zero errors; malformed responses are rejected;

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `column.band` on every engine this run can reach, through an app installed
  * by the real installer: a guest's order through the public create route

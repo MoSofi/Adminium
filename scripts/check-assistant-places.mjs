@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The assistant tells a person WHERE something is done from a table of the
  * dashboard's screens kept on the server (apps/server/src/assistant/places.ts):

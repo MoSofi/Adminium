@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A DOCUMENT'S OPTIONS, TRIGGER AND DELIVERY, AS AN APP'S FILE GIVES THEM.
  *

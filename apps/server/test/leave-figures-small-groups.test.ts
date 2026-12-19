@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * NO TEAM OF FEWER THAN FIVE GETS A FIGURE, decided on the server. When
  * exactly one team is that small, the next smallest is held back too, or the

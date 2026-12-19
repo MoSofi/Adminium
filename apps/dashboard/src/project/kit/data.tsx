@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The UI kit's data pieces: `DataTable` and `Stat`. `DataTable` is the
  * dashboard's own grid, so a project table sorts, aligns and formats values

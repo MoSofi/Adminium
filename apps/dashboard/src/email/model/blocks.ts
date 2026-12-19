@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The email block registry — the comp's `blockDefs` / `pickerCats` /
  * `defaultData` / `blockSchema` (1108-1231) as data, keyed by the

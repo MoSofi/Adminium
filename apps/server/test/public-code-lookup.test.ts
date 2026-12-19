@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * CODES A GUEST TYPES, THROUGH THE PUBLIC API — on every engine this run can
  * reach, through an app installed by the real installer and the whole server.

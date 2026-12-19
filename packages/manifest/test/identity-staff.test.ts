@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A person found by address for staff too (`publicAccess[].identity.staff`):
  * a word of its own release, read only as `true`.

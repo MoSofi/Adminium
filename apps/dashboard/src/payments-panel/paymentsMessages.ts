@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The `payments` message namespace is DEFERRED (`DEFERRED_NAMESPACES`): the
  * Payment panel's words load with the first record that takes payments,

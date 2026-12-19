@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Pure contract for the "bars & ranking" widget group: config-schema defaults
  * + per-widget empty copy, envelope narrowing, deterministic demo payloads,

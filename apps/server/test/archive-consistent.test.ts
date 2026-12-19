@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `adminium archive create` against an instance that keeps writing: the meta
  * store is read at ONE point in time (`withMetaSnapshot`), on every engine.

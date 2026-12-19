@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHO THE PEOPLE DOOR MAY TOUCH. The guard alone, then the `access` route on
  * SQLite, Postgres and MySQL: who gets in, and what it says of each kind of

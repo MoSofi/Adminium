@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A fake of the parts of Resend's API that receiving mail uses, in memory,
  * as the `fetch` the client calls and the download its raw-message links

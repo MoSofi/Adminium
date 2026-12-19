@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHAT THE ASSISTANT IS TOLD, READS AND IS HELD TO ON THE AUTOMATIONS PAGE.
  *

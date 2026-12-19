@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Amounts and dates as the customer reads them: in their language, always
  * with Latin digits, and an amount with exactly the decimals the server sent

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Studio → Texts → Marketing on the whole server, on SQLite, Postgres and
  * MySQL: who may reach the routes, what the preflight refuses and why, a
@@ -38,7 +38,7 @@ function app(): Record<string, unknown> {
     name: 'Stays',
     version: '0.1.0',
     publisher: { id: 'adminium', name: 'Adminium', url: 'https://adminium.dev' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'mft.stays.desc', fallback: 'A small hotel.' },
     categories: ['crm'],
     compatibility: { minAdminiumVersion: SMS_WORDS_FLOOR, engines: ['postgres', 'mysql', 'sqlite'] },

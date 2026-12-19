@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHAT A CUSTOMER IS TOLD WHEN A LEDGER SAYS NO: out of stock — with the
  * line, and how many are left only where the owner shows it — or a card

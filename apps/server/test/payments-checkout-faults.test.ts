@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The checkout service when the payment service misbehaves, against a fake
  * service whose every answer a test sets: a timeout never lets a taken

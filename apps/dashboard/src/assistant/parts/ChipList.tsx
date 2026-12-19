@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The two chip rows: the three suggestions under the greeting, and the
  * follow-ups above the composer.

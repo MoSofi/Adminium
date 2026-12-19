@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What the first screens ask of main: the recent list, where a new project may
  * go, making one, and opening one.

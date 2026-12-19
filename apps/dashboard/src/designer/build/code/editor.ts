@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The Code tab's editor: one view, and a state for each file that has been
  * opened, kept while the tab lives. So a file's undo history and caret are its

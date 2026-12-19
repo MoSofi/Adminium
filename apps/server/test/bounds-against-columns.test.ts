@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE REST OF "CHECKED AGAINST ANOTHER COLUMN", against the whole server on
  * SQLite, Postgres and MySQL, on every door a person writes by: a create, a
@@ -33,7 +33,7 @@ function desk(): Record<string, unknown> {
     name: 'Desk',
     version: '0.1.0',
     publisher: { id: 'adminium', name: 'Adminium' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'd', fallback: 'A small desk.' },
     categories: ['operations'],
     compatibility: { minAdminiumVersion: '0.3.35', engines: ['postgres', 'mysql', 'sqlite'] },

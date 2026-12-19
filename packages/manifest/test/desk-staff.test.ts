@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What a person at the desk may do, decided without the database: where a
  * reply leaves its ticket, and what a saved reply says and does.

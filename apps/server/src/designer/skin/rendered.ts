@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE LOOK CHECK, AS THE PERSON'S BROWSER SAW IT (K1b in the Designer).
  *

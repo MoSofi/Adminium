@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What every block preview receives. The canvas is a PREVIEW: blocks are
  * edited in the inspector, except the heading, which the comp edits inline

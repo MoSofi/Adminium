@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Allow databases on this server" (`connections.allowLocalDatabases`): a
  * Super Admin's switch, which the operator can lock off with

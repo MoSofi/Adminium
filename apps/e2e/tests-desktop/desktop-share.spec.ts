@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Build and Share in the desktop app: a project is built on this computer only,
  * or shared on the network with the Designer off, never both. Share is never

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The language of a file, by its ending. Only the language objects are taken
  * from the packages: their bundled setups bring completion, lint and HTML,

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Snapshot-backed identifier allowlisting: every `:table` and column name in a
  * data request resolves against the active schema snapshot — the strings that

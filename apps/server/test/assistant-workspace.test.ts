@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The assistant follows the tab's workspace, on SQLite, PostgreSQL and MySQL.
  *

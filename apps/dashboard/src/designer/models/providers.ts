@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The four providers a model can come from, as the Designer's picker and
  * "Add a model" dialog name them. Which fields each needs comes from Studio's

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * ONE RULE, SAID IN TWO PLACES, HELD TOGETHER HERE.
  *

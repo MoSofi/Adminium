@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `/studio/settings/ai` — Settings → AI. Where an Admin configures the
  * direct-API provider used to enrich a schema, reads the BYO (copy-paste)

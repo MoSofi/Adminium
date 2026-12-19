@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * REFUNDS AN APP KEEPS AS ROWS OF ITS OWN, on SQLite, Postgres and MySQL.
  *

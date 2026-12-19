@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Per-path validation-error list for the BYO paste screen. Every error renders
  * verbatim — code · JSON path · human sentence (+ optional hint) — with a

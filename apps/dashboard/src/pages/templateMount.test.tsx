@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `TemplateMount` when a template's code does not load: the render-error card
  * with a Retry that loads it again, instead of a skeleton that never ends.

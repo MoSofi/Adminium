@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The picture dialog's server side: searching a source, keeping what the
  * person picked, and (`apply`) filling spots with no turn.

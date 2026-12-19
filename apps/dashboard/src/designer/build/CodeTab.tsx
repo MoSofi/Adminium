@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The Code tab's panel: the files a person may change, and an editor for the
  * one that is open. Loaded when the tab is first opened, and kept after: what

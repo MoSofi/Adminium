@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `@adminium/engine` inference entry point — rules 1–2, the relations a
  * schema implies but never declares.

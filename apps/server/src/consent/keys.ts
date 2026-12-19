@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE ADDRESS KEYS — what the consent log and the stop list hash an address
  * under, and how they survive a change of `ADMINIUM_SECRET`.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `/api-docs` — the public API explorer, ported from the SPLIT layout of the
  * API & Backend design comp: a topbar, the resources rail, the endpoint

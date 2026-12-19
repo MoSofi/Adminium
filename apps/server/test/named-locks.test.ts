@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Named locks, all of a write's in one call: taken once each, in name order,
  * held until the commit, and recorded against the handle the write goes

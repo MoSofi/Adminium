@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The schema assistant's first run on the user's own database: once, by
  * itself, on the operator's AI.

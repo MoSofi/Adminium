@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The auth flows past the sign-in form, against `/api/v1/auth/*`: the step-up code (`/otp`) and the password
  * reset (`/forgot`, `/reset`). Apart from `authApi.ts` because the sign-in form is in the first paint and these

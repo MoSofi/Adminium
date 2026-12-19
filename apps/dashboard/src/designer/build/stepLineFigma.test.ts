@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * read_figma's step line: the part it read, the reads it cost said
  * after it, the saved copy said as free, a read that did not happen said plainly, and the line under

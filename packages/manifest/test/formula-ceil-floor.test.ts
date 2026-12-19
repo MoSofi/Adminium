@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `ceil` and `floor` in a formula: rounding up and down on the exact ratio,
  * beside `round`, with the same shape (`expr` or `[expr, places]`). Print's

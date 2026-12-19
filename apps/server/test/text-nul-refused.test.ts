@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * U+0000 in text, through every door a row is written by, on SQLite, Postgres
  * and MySQL.

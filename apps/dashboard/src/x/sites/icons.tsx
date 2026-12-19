@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A site's icons (`@adminium/site`'s `SITE_ICONS`), drawn: each name the
  * format takes, by its Lucide face. What a visitor's page and the canvas give

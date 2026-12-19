@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A board's History (its menu › History): the last 10 versions, newest first, each by who and when; Milo's changes
  * read "Milo, asked by …". Opening a version shows it, read-only (its cards where they stood); "Restore" puts it back

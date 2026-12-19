@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE LEAVE DOOR ON EVERY META STORE. Leave's own rows are the app's, in the
  * source database; what the door writes to the meta store is its audit trail,

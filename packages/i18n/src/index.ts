@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * @adminium/i18n — 8-locale registry, i18next+ICU runtime factory, Intl
  * formatter layer, RTL utils. Framework-free; React bindings live in

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Config inspector: a side drawer whose fields are auto-generated from the
  * selected widget's Zod config schema (`deriveInspectorFields`). Each edit

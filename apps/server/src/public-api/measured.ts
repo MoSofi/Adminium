@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A NUMBER THE SERVER MEASURES (`publicAccess[].measured`): time on a lesson
  * is what passed on the server's clock between a learner's saves, never the

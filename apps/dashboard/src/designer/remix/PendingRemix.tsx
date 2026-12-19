@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A site session that began as a remix and waits on its Remix card: the card,
  * over the session's page, until it is answered. Nothing of the site exists

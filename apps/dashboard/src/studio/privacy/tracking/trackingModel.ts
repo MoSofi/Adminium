@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Tracking's arithmetic, kept apart from its drawing so it can be tested alone: the summary strip's figures, the
  * Custom card's difference, the update card's rule, and the typed sentence's comparison (the server checks again).

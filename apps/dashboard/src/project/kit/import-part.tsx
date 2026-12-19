@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The kit's `ImportWizard`, as code of its own: the dashboard's import wizard
  * with its table already chosen. What a person may import is decided by the

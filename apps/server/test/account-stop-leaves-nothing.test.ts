@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHAT A STOPPED ACCOUNT, OR A CORRECTED ADDRESS, LEAVES BEHIND. Links are
  * minted by one feature and honoured by another, so each is walked here across

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Add your own": a design skill a person uploads, saved into the project's
  * `design-skills/`.

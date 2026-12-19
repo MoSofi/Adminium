@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Import-time cell coercion (data-io/coerce.ts): strict per-type parsing,
  * the two auto-resolutions (trim, empty→NULL when nullable), and issue

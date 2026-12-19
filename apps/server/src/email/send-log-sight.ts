@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHAT A READER OF A CAMPAIGN'S SEND LOG SEES OF EACH PERSON.
  *

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The install a caller means, when it has only a key and a database, or not
  * even a database: never the first of several.

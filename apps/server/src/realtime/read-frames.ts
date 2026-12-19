@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The live frames of a table as ONE subscriber reads it. A `widget-data`
  * frame carries the written row (personal and secret columns already taken

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The guard's own contract, below any door: it judges only rows whose locks
  * are held (a row that moved away from the lock it was named by starts the

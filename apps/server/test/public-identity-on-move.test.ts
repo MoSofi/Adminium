@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A ticket sent to a friend finds (or makes) the friend's person only on the
  * save that accepts it — the move to `valid` — and never on another save the

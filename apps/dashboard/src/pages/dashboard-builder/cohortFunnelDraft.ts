@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The two bindings a plain query cannot say, as the binding editor authors
  * them: who comes back (`kind: 'cohort'`) and how far rows get

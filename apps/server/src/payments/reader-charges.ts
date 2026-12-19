@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * CHARGES ON A CARD READER: the till asks, the engine drives the reader.
  *

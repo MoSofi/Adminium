@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Scope-mapped npm publish.
  *
@@ -540,8 +540,8 @@ function validateTarball(tarball, expectedName, version) {
 
   if (!entries.includes('package/LICENSE')) {
     throw new Error(
-      `${label}: no package/LICENSE — the manifest declares "${manifest.license}" and AGPL section 4 ` +
-        `requires the licence text to travel with every copy`,
+      `${label}: no package/LICENSE — the manifest declares "${manifest.license}" and the MIT License ` +
+        `requires its notice to travel with every copy`,
     );
   }
 

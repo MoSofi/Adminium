@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Files on a row (`column.file`) through the doors that save more than one
  * row, or save it through a before hook: a bulk edit is judged as a single

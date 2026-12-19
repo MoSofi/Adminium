@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 // @vitest-environment node
 /**
  * A call's `signal` cancels the request itself: an add-on page's Stop aborts

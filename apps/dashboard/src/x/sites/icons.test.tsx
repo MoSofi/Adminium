@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What a site's page draws for its icons, its prices and its dates: every
  * icon the format names has a face and an unknown name draws nothing; money

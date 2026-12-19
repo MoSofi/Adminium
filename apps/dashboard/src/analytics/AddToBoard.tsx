@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A figure's ⋯ › "Add to a board", for a figure that is on no board yet (the Visitors figures, and any figure drawn
  * outside a board): the boards the person may change, or a new one, then the figure goes at that board's bottom and

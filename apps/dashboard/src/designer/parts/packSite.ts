@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A folder dropped on the message box, packed into a zip the page sends as an HTML site.
  *

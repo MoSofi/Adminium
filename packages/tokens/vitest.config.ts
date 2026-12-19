@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Coverage floors only — this package had no vitest config, so it ran on
  * defaults and was measured by nothing.

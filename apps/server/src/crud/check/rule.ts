@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE DESIGN RULE, AS A WRITE READS IT — pure: no database, no add-on, no clock.
  *

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * viewFacetsRepo — adminium_view_facets (0165): what strangers' counted views
  * were, per door and day, by one dimension at a time: where they

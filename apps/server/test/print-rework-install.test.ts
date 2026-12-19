@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * PRINT SHOP, REWORKED, INSTALLED WITH THE BUILT CUSTOMISER IT REQUIRES.
  *

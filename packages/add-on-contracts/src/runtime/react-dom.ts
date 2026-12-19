@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The `react-dom` shim a bundle build aliases `react-dom` to (see
  * `./index.ts`). A bundle may portal and flush with the host's `react-dom`;

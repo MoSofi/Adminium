@@ -261,7 +261,7 @@ jobs:
           labels: |
             org.opencontainers.image.title=Adminium
             org.opencontainers.image.description=Open-source admin panel generator
-            org.opencontainers.image.licenses=AGPL-3.0-only
+            org.opencontainers.image.licenses=MIT
             org.opencontainers.image.version=${{ steps.version.outputs.version }}
 
       # ── Publish BY DIGEST, under a throwaway tag ─────────────────────────────

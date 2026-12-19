@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Offline introspection tests — the assembly pipeline driven through a
  * canned-rows executor (no server, no `pg` driver).

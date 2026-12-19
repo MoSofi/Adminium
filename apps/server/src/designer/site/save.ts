@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE SITE'S SAVE PATH: the one way its working copy (`site/site.json`) is
  * written, by the person's canvas and by the Designer's site tools alike.

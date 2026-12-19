@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * electron-builder's `afterPack`: check what the archive holds, and put the
  * carried npm beside it.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `chart-violin` primitive (research/widget-registry.md): mirrored density
  * profiles with a median line, one violin per group. Categorical x mirrors in

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A quote of a change that other rows follow — a stay's guests, under its
  * breakfast — works the follow out as the save would, and holds nothing:

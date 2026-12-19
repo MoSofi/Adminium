@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The started state (comp 580-604, 1138-1150): the file name, the progress
  * pill and bar, the note in its two variants, and the download / "Back to

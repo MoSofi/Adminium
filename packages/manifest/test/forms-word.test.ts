@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Forms in a manifest: an add-on's `forms` word, which names its tables for
  * the forms, the answers, the invitations and the files, each holding the

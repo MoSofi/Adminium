@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The people tables of an install, as its owner left them (people/declared.ts),
  * and the new words' first server answers: a rule's e-mail keeps its class

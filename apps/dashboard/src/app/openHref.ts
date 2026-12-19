@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Following an address the SERVER wrote: a notice's link, an entry of an
  * app's section that is not a page, a search hit that opens in its app.

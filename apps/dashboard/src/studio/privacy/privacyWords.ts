@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Words and checks the privacy page's tabs share: the https check on the
  * notice's address, what an erasure's "What goes" and "What stays" say, and

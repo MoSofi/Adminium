@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A landing page in the site format (`v: 2`), as a stranger sees it: drawn by
  * the site renderer, loaded only when such a page is shown (the `/x/` first

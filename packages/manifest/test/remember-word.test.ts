@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `claim.remember` (plan 92 LA13): "keep me signed in on this device" on an
  * emailed-link sign-in. Within the engine's own account limits, idle never

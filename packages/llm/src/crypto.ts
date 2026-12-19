@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * AES-256-GCM secret-at-rest for the encrypted `llm.apiKey` setting. The LLM key
  * is protected with the SAME mechanism connection strings use: an HKDF-SHA256 key

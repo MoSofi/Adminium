@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Back early: the person says when their leave really ended, whoever decides
  * it confirms, and the days after that are theirs again. Until then nothing

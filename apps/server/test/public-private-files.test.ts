@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A signed-in person downloads the file a row of theirs names — over the
  * wire, uploaded through the real files route, on every engine this run can

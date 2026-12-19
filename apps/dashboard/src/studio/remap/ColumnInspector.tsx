@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Right-pane inspector for a selected column: label override, logical type
  * (read-only — see note), semantic override over the engine SEMANTIC_TAGS

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHAT A POSTING DID, TOLD ONCE THE SAVE HAS COMMITTED.
  *

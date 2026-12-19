@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The fingerprint an accepted proposal is sealed with, on every engine: the
  * SHA-256 of what it said — the signature, the dates, its lines, and its terms

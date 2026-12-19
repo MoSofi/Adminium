@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHAT AN APP UPDATE CARRIES OVER ONCE (`people[].carry`), through the real
  * installer and the whole server, on SQLite, Postgres and MySQL.
@@ -44,7 +44,7 @@ function app(version: Version): Record<string, unknown> {
     name: 'Box office',
     version,
     publisher: { id: 'adminium', name: 'Adminium' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'd', fallback: 'A box office.' },
     categories: ['crm'],
     compatibility: { minAdminiumVersion: declared ? '0.3.38' : '0.3.28', engines: ['postgres', 'mysql', 'sqlite'] },

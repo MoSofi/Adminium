@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The desk's clock carries its own copy of the wall-clock sums, so an app can
  * vendor it with no server code. The copy must agree with the server's chat

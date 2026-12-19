@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /** A person's lots of one type with what each has left today, as the close and its notices read them. */
 import { leaveCore as core } from '@adminium/manifest';
 

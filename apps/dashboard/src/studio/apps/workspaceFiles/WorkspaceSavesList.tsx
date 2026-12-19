@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The workspace files saved here, for the "Saved from here" card: one row per
  * file in that card's own row anatomy (`Save As App.dc.html`, Y-A1) — the

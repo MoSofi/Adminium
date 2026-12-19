@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The `db` helper project code gets: reads, writes through the write service
  * with an audit row naming who is behind them, and the refusals.

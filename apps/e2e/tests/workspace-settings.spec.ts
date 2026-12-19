@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `/studio/settings` end-to-end — the screen where three sections ride ONE
  * Save button and one review modal, each writing its own section-put.

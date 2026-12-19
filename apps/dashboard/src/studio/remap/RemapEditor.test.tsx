@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Remap editor integration: tree rendering from a schema fixture (labels,
  * type chips, badges), the label-edit → diff bar → save → PUT-exact-document

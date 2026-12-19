@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Add-ons made here travel with a FULL archive: a shop's own
  * skin package has no catalogue to come back from. The archive carries its

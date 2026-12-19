@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE MEMBERSHIPS SWEEP: what a webhook that never came would have said about
  * a subscription. One job per service and mode (`memberships-sweep:<key>:<mode>`).

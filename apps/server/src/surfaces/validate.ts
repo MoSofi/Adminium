@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Validation for the two surface maps an operator edits — hosts and
  * instances — shared by the instance-wide Surfaces screen and one app's own

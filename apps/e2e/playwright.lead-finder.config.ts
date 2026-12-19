@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Playwright config for the Lead finder spec alone: the real add-on (from the add-ons checkout)
  * with its sources answered by the server's demo seam. The spec composes its own

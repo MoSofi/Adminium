@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The real send path and the real inbound channel, wired as the server wires
  * them, on every engine. Only the provider is a stub, written from its public

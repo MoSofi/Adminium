@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The built-in demo calendar exists only on a server that says it is a
  * developer's or a test's. Anywhere else its route is not there and no demo

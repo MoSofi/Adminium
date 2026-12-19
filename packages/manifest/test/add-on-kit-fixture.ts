@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 import { ADD_ON_INSTALL_FLOOR } from '../src/index.js';
 
 /** A stock add-on with one table that carries rules, a generated page, a code page and a role. */

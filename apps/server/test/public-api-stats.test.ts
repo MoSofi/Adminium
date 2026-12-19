@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Requests · 24h": the accumulator, the additive flush on every meta
  * dialect, the minute schedule, the retention purge, and the tile's number

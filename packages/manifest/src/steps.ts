@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHAT A MANIFEST CAN CHECK OF AN ADD-ON'S STEPS (`addOn.steps`).
  *

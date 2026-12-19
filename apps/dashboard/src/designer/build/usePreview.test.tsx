@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Where each side of the preview is: what the page believes of a side that
  * says so, the page every opening carries, going to a typed page on each of

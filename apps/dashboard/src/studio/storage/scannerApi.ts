@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The malware scanner's data layer over `/api/v1/storage/scanner`
  * (`apps/server/src/routes/storage/scanner.ts`). Shapes mirror the server's

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A PERSON'S COPY REACHED THROUGH ITS ROW'S PARENTS (`via: ["order_id",
  * "customer_id"]`), against the whole server on SQLite, Postgres and MySQL:
@@ -45,7 +45,7 @@ function shop(): Record<string, unknown> {
     name: 'Shop',
     version: '0.1.0',
     publisher: { id: 'adminium', name: 'Adminium', url: 'https://adminium.dev' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'mft.shop.desc', fallback: 'A shop.' },
     categories: ['commerce'],
     compatibility: { minAdminiumVersion: '0.3.83', engines: ['postgres', 'mysql', 'sqlite'] },

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A DESK'S QUEUE. One statement, with the server's own now: each open ticket
  * the reader reaches gets its band from the instants its clocks stamped on it

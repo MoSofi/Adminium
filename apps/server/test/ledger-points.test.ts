@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHEN A POSTING FIRES — the points of a rule, judged on a row as it was and
  * as it is. A point is crossed, never merely held; a line answers for its own

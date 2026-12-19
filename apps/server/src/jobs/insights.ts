@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The nightly Insights job: which of a board's figures
  * moved most, for its Insights card.

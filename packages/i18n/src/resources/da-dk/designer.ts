@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * GENERATED MIRROR of ../../../locales/da-DK/designer.json — do not edit by hand.
  * The JSON file is the canonical hand-authored bundle;
@@ -644,7 +644,7 @@ export default {
     "buildTitle": "Denne app bygger sine skærme med sine egne kommandoer",
     "buildLine": "De kører på denne maskine, i appens mappe, hver gang appen bygges. Læs dem, før du siger ja.",
     "approve": "Disse kommandoer må køre",
-    "licence": "Appens kildekode er licenseret under AGPL-3.0, og din kopi beholder den licens. Hvis andre bruger din kopi over et netværk (dine kunder, på dit websted), beder licensen dig om at tilbyde dem kildekoden til din version, inklusive ændringer.",
+    "licence": "Appens kildekode er under MIT-licensen: du må ændre din kopi, hoste den og sælge den. Behold ophavsrets- og licensteksten i den.",
     "needsModel": "Tilføj først en model: Designeren åbner på din kopi.",
     "startFailed": "Kopien kunne ikke startes.",
     "cancel": "Annuller",

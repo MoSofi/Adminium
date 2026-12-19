@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `system` family config schemas + deterministic demo generators (annex) —
  * PURE module (zod + system-lib only; no React, no @adminium/ui, no lucide).

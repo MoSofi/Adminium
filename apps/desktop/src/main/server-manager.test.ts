@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The handshake and the restart policy, driven with a fake child and a fake
  * clock. No Electron, no fork, no socket.

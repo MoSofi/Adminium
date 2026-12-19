@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Customer surfaces, as pure answers: which surface a host serves, which host
  * a surface's mail links use, what an audience lets through, and what the

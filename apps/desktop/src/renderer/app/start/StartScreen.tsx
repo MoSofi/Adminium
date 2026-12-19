@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Start: what the app opens on. Four things a person can do, and under them
  * the projects they were last in.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * EVERY VERB ANSWERS TO THE CARD, on SQLite, Postgres and MySQL. For each
  * state a request can be moved from, each role reads its card, and every verb

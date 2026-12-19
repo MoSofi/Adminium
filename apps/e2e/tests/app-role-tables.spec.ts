@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What an app's roles will hold of an add-on's tables, on the install check.
  *
@@ -40,7 +40,7 @@ const ADD_ON_MANIFEST = {
   name: 'E2E Stock',
   version: VERSION,
   publisher: { id: 'adminium', name: 'Adminium', url: 'https://adminium.dev' },
-  license: 'AGPL-3.0-only',
+  license: 'MIT',
   description: { key: 'addon.e2e-stock.line', fallback: 'Keeps a stock list and its suppliers.' },
   categories: ['data'],
   // The release that reads `appGrants`.
@@ -64,7 +64,7 @@ const APP_MANIFEST = {
   name: 'E2E Roles',
   version: VERSION,
   publisher: { id: 'adminium', name: 'Adminium' },
-  license: 'AGPL-3.0-only',
+  license: 'MIT',
   description: { key: 'mft.e2e-roles.desc', fallback: 'A sales desk that reads the stock list.' },
   categories: ['operations'],
   compatibility: { minAdminiumVersion: '0.3.18' },

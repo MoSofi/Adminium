@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * personLinksRepo — adminium_person_links: which account is which person row
  * of an app. One row per person row, ever: a rehire reuses it.

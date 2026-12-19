@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /** The mail channel of the inbound core (`channel.ts`): sources join it, the reader acts on what they store. */
 export {
   MAIL_CATCH_UP_CRON,

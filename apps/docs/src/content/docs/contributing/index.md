@@ -3,7 +3,7 @@ title: Contributing
 description: Monorepo setup, the checks CI runs, and the conventions that are enforced rather than suggested.
 ---
 
-Adminium is AGPL-3.0 and developed in the open at
+Adminium is MIT-licensed and developed in the open at
 [github.com/MoSofi/Adminium](https://github.com/MoSofi/Adminium).
 
 ## Start in three commands

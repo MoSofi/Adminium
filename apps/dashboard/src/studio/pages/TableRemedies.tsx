@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Everything the page screens offer about the TABLE a page is built from,
  * in one place, so the create screen and the edit screen cannot drift:

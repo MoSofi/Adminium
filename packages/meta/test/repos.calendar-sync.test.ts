@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The calendar sync's store (wave 0102), on every available dialect: one state
  * and one event per account and row, a mark that a running job cannot clear

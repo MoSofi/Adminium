@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The People switch's refusal as data: one entry per stable code, a missing
  * purpose naming every language it is missing in (sorted), each with its

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The install's table check, and the three screens that follow the Install
  * press — ported from `Installed Apps.dc.html`'s install view.

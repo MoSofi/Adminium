@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `domain` family public surface (annex) — the two M7 exit-criteria widgets
  * (`org-chart`, `gantt-chart`) plus their registry metadata and pure geometry.

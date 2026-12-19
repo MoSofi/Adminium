@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHICH SENDER A MAIL GOES AS: the server's, or a workspace's.
  *

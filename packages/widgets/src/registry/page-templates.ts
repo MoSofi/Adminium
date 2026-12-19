@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Page-template registry — the single source of truth for which page templates
  * `@adminium/widgets` can render. The LLM allow-lists (`llm-allowlist.ts`)

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHERE A BUTTON OR A LINK GOES: a page of this site, a row (inside data
  * only), a form, a web address, or an e-mail address or a phone number a

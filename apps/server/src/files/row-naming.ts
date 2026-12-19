@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE ONE ROW THAT NAMES A FILE in a column that holds files, read from the
  * owner's own database: what a recovery pass asks of a file a write held and

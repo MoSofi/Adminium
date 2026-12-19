@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The `project` message namespace is DEFERRED (`DEFERRED_NAMESPACES`): what
  * the dashboard says about a project's own code loads with the first project

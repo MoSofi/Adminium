@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What an app writes to keep an order's legal texts, cap a producer's mail
  * per day, and keep the legal lines in an edited mail: `rules.legalVersion`
@@ -24,7 +24,7 @@ function shop(over: { version?: Doc; accepted?: Doc; assumed?: Doc; entry?: Doc 
     name: 'Shop',
     version: '1.0.0',
     publisher: { id: 'adminium', name: 'Adminium' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'd', fallback: 'A shop.' },
     categories: ['commerce'],
     compatibility: { minAdminiumVersion: over.floor ?? LEGAL_FLOOR, engines: ['postgres', 'mysql', 'sqlite'] },

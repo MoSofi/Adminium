@@ -1,7 +1,7 @@
 {
   "name": "adminium-monorepo",
   "private": true,
-  "license": "AGPL-3.0-only",
+  "license": "MIT",
   "packageManager": "pnpm@10.28.1",
   "engines": {
     "node": "^22.14.0 || >=23.6.0"

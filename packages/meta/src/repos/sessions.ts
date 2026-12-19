@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * sessionsRepo — adminium_sessions. Cookie tokens are
  * opaque; only their SHA-256 hex is stored (hashing in

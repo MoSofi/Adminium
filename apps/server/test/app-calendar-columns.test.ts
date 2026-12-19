@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A CALENDAR PAGE PLOTS BY THE COLUMNS ITS APP NAMES — OR BY ITS BOOKINGS.
  *
@@ -45,7 +45,7 @@ const MANIFEST = {
   name: 'Clinic',
   version: '1.0.0',
   publisher: { id: 'adminium', name: 'Adminium' },
-  license: 'AGPL-3.0-only',
+  license: 'MIT',
   description: { key: 'd', fallback: 'A clinic.' },
   categories: ['operations'],
   compatibility: { minAdminiumVersion: '0.1.0' },

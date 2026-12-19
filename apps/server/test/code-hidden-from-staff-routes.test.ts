@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A code no desk hands out (`code.hiddenFromStaff`) stays out of what the
  * data routes answer, against the whole server on every engine: a list, one

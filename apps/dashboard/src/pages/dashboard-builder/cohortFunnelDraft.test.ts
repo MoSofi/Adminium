@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The cohort and funnel forms' pure half: which widgets are offered them, the
  * descriptor each writes (the one the server's `cohortOf` / `funnelOf`

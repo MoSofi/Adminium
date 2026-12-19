@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `system:translations:manage`, on every meta engine: the Super Admin and the Admin hold it, no other built-in role
  * does, the roles screen lists it, a role that opens the dashboard may be given it, a screens-only role may not, and
@@ -23,7 +23,7 @@ const app = (): Record<string, unknown> => ({
   name: 'Worded',
   version: '1.0.0',
   publisher: { id: 'local', name: 'Made here' },
-  license: 'AGPL-3.0-only',
+  license: 'MIT',
   description: { key: 'd', fallback: 'Worded.' },
   categories: ['operations'],
   compatibility: { minAdminiumVersion: '0.3.0' },

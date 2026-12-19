@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The executor — one function per step kind, `(step, ctx) → CompiledQuery[]`.
  *

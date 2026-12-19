@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A DESK'S STAFF VERBS: `/api/v1/desk/:connectionId/:table/…`, for a person
  * who reaches the ticket: its table's read, and its row by their row limits.

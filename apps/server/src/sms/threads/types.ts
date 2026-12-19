@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The words of a conversation: what a thread and its messages hold, and every
  * reason a reply or a text from a record does not go. Each reason is safe to

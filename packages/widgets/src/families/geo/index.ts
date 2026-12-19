@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `geo` family public surface (annex) — the bubble map and the region-coded
  * tilegram, plus the TRACK COMM-GEO registry metadata. Component code is also

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The filters a page offers: what a column can be filtered with, what a
  * table gets for free, and what a stored block may say.

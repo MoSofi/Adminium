@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Wave 0023 (schema authoring): `adminium_schema_changes` lands with its
  * ledger semantics, and `can_ddl` / `diagram_layout` land on

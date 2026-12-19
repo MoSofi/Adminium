@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The export builder's reads: sources, views and the preview, against the
  * invoices fixture, under three principals — the admin who may do

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A signed media link made through a staff-bound key (a kiosk's). The gate
  * lets a kiosk key's request through only beside the sign-in of a staff
@@ -34,7 +34,7 @@ const manifest = {
   name: 'Clinic',
   version: '1.0.0',
   publisher: { id: 'local', name: 'Made here' },
-  license: 'AGPL-3.0-only',
+  license: 'MIT',
   description: { key: 'd', fallback: 'A clinic.' },
   categories: ['operations'],
   compatibility: { minAdminiumVersion: WORD_FLOORS['roles.secondFactor'] },

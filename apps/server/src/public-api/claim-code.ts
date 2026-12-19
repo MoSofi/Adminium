@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The emailed code that raises a found session to `verified`, and the pieces
  * around it: the code itself, its keyed hash, the person it is counted

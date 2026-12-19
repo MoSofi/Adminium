@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The Audit log under workspaces:
  *  - a server with none asks and draws exactly what it always did;

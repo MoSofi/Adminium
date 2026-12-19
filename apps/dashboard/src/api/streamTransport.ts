@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The app's realtime stream transport. A single multiplexed WS connection (SSE
  * fallback) shared by every live stream widget, exposed as the `StreamTransport`

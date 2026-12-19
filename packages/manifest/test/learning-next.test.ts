@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Plan 92's next asks, as the manifest reads them: a link Adminium fills by
  * matching columns (LA38, progress to its enrolment), the enrol door (LA36),

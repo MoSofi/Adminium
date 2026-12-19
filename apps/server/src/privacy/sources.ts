@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A PERSON'S DATA, FOUND BY THEIR ADDRESS: everything the install keeps
  * about one e-mail address, source by source.

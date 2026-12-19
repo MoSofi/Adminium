@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * An add-on may work with another when it is there: it suggests it, never
  * needs it. A document the other draws is made when that add-on arrives, an

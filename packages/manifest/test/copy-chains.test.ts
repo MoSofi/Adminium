@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A copy through a link another copy fills is valid (a ticket's show, copied
  * from its type, then the show's doors through it); a loop of copies is not.

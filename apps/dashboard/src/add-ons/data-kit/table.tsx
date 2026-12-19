@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The data kit's table: the project kit's — the dashboard's own grid — which
  * below a width the page names (`cardsBelow`) draws each row as a card

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A RECORD PAGE'S OWN BUTTONS, PRESSED.
  *
@@ -31,7 +31,7 @@ const MANIFEST = {
   name: 'E2E Shop',
   version: VERSION,
   publisher: { id: 'adminium', name: 'Adminium' },
-  license: 'AGPL-3.0-only',
+  license: 'MIT',
   description: { key: 'mft.e2e-shop.desc', fallback: 'A shop whose orders have buttons.' },
   categories: ['crm'],
   compatibility: { minAdminiumVersion: '0.3.18' },

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `pageSeen` and `deleteMyHistory`: a screen is said only
  * where the page's own `/x/choice` counts app screens and the browser said

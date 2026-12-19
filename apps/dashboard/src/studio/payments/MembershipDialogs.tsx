@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The Memberships tab's sheets: switching memberships on (the rule first, no
  * preset; then ready), switching them off while members still pay (refused

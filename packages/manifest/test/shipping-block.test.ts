@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * An app's `shipping` block: where its orders keep what a carrier needs. It is
  * optional (a released app has none), strict, and checked against the app's own
@@ -21,7 +21,7 @@ function app(shipping?: unknown): Doc {
     name: 'Shop',
     version: '1.0.0',
     publisher: { id: 'adminium', name: 'Adminium' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'd', fallback: 'A shop.' },
     categories: ['operations'],
     compatibility: { minAdminiumVersion: '0.3.72', engines: ['postgres', 'mysql', 'sqlite'] },

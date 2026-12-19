@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * RECORDS RUNNING OUT, TOLD AS A NUMBER (`table.expiryNotice`), on SQLite,
  * Postgres and MySQL source databases, then on each meta store.

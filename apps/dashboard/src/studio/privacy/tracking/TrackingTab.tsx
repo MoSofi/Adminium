@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Studio › Privacy › Tracking (comp `Tracking and Asking.dc.html`, frames 1a–8 and 13a): what is counted about the
  * strangers who open this server's public places, and how they are asked.

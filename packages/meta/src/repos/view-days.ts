@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * viewDaysRepo — adminium_view_days (0096): how many times strangers saw a
  * page or a form on one of the business's days.

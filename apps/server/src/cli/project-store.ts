@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Opening a project's own meta store from a command other than `start`:
  * `pull` reads it, and `new` over an existing instance adopts it.

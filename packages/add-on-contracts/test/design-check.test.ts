@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `design-check@1`: the shape of an answer, the check Adminium makes of it
  * against the question, the features matched to what a line pays for, and

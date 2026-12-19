@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The rules an invoicing app asks for reach the store whole, on every
  * engine: a formula, a column's decimal places, a prefixed number from a

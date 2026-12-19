@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `chart-forecast` primitive (research/widget-registry.md): history line +
  * dashed forecast + widening confidence polygon + "now" divider + projected

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE REACH CARD: one card, two pages. "Can customers reach this server?"
  * on Payments and "Can visitors reach your public pages?" on Privacy & public

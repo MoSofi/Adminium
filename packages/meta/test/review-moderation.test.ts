@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What Adminium keeps beside a reviews add-on's reviews: why each waits
  * (codes only, one line per review, written again by a later take), and a

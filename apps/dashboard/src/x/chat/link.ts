@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A chat window drawn in the website loader's frame (`/x/embed.js` with
  * `data-adminium-chat`), talking to it by `postMessage`.

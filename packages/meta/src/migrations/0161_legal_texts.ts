@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Wave 0161 — the legal texts an app's customers read: the legal notice, the
  * privacy notice, the terms and the withdrawal information, written in Studio

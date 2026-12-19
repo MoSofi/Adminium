@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A record's pay link, mounted on an app's own screen: "Copy pay link" copies
  * the record's current link when there is one — never retiring the link a

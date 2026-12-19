@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * notificationsRepo — adminium_notifications: one row per in-app notification.
  * Write-once rows read later, so `kind` is the stable, translatable key and

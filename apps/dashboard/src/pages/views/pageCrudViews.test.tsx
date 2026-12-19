@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Saved views on page-crud: saving the current grid captures the live toolbar
  * state, and applying a saved view round-trips that state back into the CrudApi

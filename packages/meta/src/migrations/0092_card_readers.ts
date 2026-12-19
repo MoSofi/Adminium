@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Wave 0092 — payments taken on a card reader at the counter (`card-terminal@1`).
  *

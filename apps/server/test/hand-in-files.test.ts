@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A LEARNER'S FILES ON A HAND-IN, on SQLite, Postgres and MySQL, through the
  * whole server. A signed-in learner uploads files for their work on an

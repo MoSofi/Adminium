@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What a chat window keeps while the visitor moves round the website: the
  * conversation's token, the last message read, the name and e-mail they

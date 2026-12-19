@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The data kit's shim: what a page bundle's build aliases
  * `@adminium/add-on-data` to (see `./index.ts`), so the page lays itself out

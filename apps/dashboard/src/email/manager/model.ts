@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The manager's view-model helpers: a document's derived status,
  * the language facts behind the lang pill, the comp's search and grouping

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `POST /api/v1/payments/links/:id/email` — the Payment panel's "Email pay
  * link": the record's current pay link, sent to the customer address the

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /** What a person is granted: the worked cases of the sample's figures and the critique (F7, F8, LV15, LV16). */
 import { describe, expect, it } from 'vitest';
 

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Icon — thin wrapper over lucide-react (research/design-system.md): Lucide
  * exclusively, `stroke-width: 2`, inline sizes 12–18px (12/13/14/15 common) and

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A companies table's `lead` word (the columns a company's number, website,
  * phone, address, activity, about and owner go in), as the app declares it

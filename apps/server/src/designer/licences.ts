@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What a picture's licence asks of the person: four badges for what a search
  * finds, and four for pictures that came from elsewhere.

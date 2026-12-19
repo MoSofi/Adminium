@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A document prints what its author mapped, whoever asks. So a document that
  * prints a column masked as personal data opens only to a session that reads

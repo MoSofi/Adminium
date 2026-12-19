@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What a file made on an Adminium carries beyond a catalog app: rules that
  * call out (with no address in them), documents with their options, trigger

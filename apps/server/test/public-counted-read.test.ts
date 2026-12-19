@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A LOOK AT ONE ROW COUNTED (`publicAccess.counted`), over the wire, on every source engine this run can
  * reach: a read of one row of a counted entry, from the app's own customer side (`Sec-Fetch-Site: same-origin`) on a

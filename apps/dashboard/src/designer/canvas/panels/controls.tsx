@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE RIGHT PANEL'S CONTROLS: a section that opens and closes, a property
  * with its "Differs from Desktop" mark and "Reset to Desktop", a row of

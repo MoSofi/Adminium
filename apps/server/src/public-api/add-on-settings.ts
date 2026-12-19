@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The settings of an add-on a signed-in person may read through an app's own
  * key — its `publicSettings` (the payment instructions, a letterhead), with

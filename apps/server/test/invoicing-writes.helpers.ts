@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The invoicing app of `invoicing-install.helpers.ts`, with what the write
  * path's tests need beside it: lines and payments that carry their document's

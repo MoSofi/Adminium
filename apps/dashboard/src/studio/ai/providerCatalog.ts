@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Provider catalog for Settings → AI (provider matrix, provider cards). Pure
  * presentation metadata for the four self-host direct-API providers —

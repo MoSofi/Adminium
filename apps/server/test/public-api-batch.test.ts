@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `POST /public/records/:ref/batch` on SQLite, Postgres and MySQL
  * (insert rows, update rows by key).

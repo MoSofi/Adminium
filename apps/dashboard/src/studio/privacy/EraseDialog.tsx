@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Erase everything about this person?" (comp 7b): what goes, what stays,
  * what is left as it is, and the address typed again to confirm.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A SITE'S FORM (`/x/sites/api/<app>/forms/<element>`), on SQLite, Postgres
  * and MySQL: an installed shop's published site holds a form element that

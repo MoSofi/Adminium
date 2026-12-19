@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A `booking-occupancy` binding: how much of each person's working time was
  * booked, over the days the binding names, on a table with a booking rule.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A day's different visitors (wave 0169). With no store: the sketch estimates within its error,
  * merges two halves into their union (a visitor in both is one), reads back only a sketch it wrote, and holds no

@@ -1,3 +1,3 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 export { Slider } from './Slider.js';
 export type { SliderProps } from './Slider.js';

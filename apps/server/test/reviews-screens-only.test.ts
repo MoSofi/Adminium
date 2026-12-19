@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * AN APP'S REVIEWS SCREEN FROM ITS OWN STAFF ADDRESS. A screens-only account (a front desk that opens only its app's
  * screens) reads why a review waits, and reaches Delete, on a connection of their apps, and on no other.

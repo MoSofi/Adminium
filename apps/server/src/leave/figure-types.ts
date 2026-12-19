@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /** What the leave figures answer, as types and nothing else (`figures.ts` works them out). */
 import type { LeaveClosing } from './periods/api.js';
 

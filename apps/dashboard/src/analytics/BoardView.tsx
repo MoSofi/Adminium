@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A board opened in the Analytics place: "Boards › its name", the place's period control and "Compare with" (its
  * figures that follow a period read them), Edit for who may change it, and its menu; then the board itself, drawn as

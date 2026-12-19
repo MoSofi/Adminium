@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A SHOPPER'S LIST — what a list anyone reads (a catalogue entry a manifest
  * declares) lets a visitor ask, on top of what the entry shows.

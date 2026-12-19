@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 import { AlertTriangle, CheckCircle2, Info, XCircle } from 'lucide-react';
 import type { ComponentPropsWithRef, ReactNode } from 'react';
 

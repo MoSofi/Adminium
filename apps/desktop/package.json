@@ -2,7 +2,7 @@
   "name": "@adminium/desktop",
   "version": "0.4.0",
   "private": true,
-  "license": "AGPL-3.0-only",
+  "license": "MIT",
   "type": "module",
   "description": "Electron offline desktop app: @adminium/server in a utilityProcess + the dashboard build on loopback",
   "homepage": "https://adminium.dev",

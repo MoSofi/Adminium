@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A create with its child rows under writers that race: twin retries of one
  * order made once, a quote that never holds a save back, the one transaction

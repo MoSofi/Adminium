@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /** `adminium workspace list`: this server's workspaces and their databases. */
 import { workspacesRepo } from '@adminium/meta';
 

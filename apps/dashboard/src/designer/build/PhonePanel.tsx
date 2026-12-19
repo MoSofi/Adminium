@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The Phone side of the preview: the app's phone app, built for the web by
  * Expo and shown in a phone's frame; what stands in for it while there is

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The server's import doors, for the import part on an app's own screen: the
  * same seven calls the dashboard's page makes (`ImportClient`), made here

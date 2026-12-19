@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Living design-tokens reference — the exemplar port of the UI Kit "Design
  * tokens" section (Adminium UI Kit.dc.html). Semantic color values are read

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHAT ACTUALLY GETS WRITTEN — caller values, the scope's defaults, and the
  * claim, resolved into one row.

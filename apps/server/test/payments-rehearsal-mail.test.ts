@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A REHEARSAL'S MAIL, on SQLite, Postgres and MySQL.
  *
@@ -47,7 +47,7 @@ function shop(): Record<string, unknown> {
     name: 'Counter',
     version: '0.1.0',
     publisher: { id: 'adminium', name: 'Adminium', url: 'https://adminium.dev' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'mft.counter.desc', fallback: 'A counter.' },
     categories: ['commerce'],
     compatibility: { minAdminiumVersion: '0.3.62', engines: ['postgres', 'mysql', 'sqlite'] },

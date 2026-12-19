@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The same phone number written two ways: the digits, a leading 0 or a
  * country code aside, and never a number that only shares a few digits.

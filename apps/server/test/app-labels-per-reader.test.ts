@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * An installed app's words for a choice column's values, read in each
  * reader's language wherever a page reads them — on every engine.
@@ -73,7 +73,7 @@ function manifest(version: string, extraColumns: Record<string, unknown>[] = [])
     name: 'Front desk',
     version,
     publisher: { id: 'adminium', name: 'Adminium' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'd', fallback: 'A front desk.' },
     categories: ['operations'],
     compatibility: { minAdminiumVersion: '0.1.0' },

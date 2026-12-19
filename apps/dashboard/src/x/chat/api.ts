@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The calls a live chat's window makes to its own host, the chat door
  * (`/x/chat/api/<addOn>/…`). Never a cookie: a visitor answers nobody's

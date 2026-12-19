@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The few HTTPS calls a Microsoft or Google mailbox needs: bounded in time and
  * in size, redirects refused, and every failure a stable code.

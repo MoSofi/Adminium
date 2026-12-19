@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `breadcrumb` (annex) — ancestor chain from parent pointers, clickable,
  * separator glyph, RTL-aware. Evidence: File Manager.

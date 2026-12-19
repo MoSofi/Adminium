@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * One exchange of a conversation: what was asked, what ran, what came back,
  * and what stands under it. Drawn the same in the window a document page

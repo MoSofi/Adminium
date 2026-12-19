@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What each provider's answer means. Every reply here is a stub written from
  * the provider's documentation: these tests prove this layer's reading of the

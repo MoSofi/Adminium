@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * An installed app's documents: the profiles its install makes and its
  * uninstall takes back, and whether one of them can be drawn right now.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The built-in demo calendar: a `calendar-provider@1` that talks to a backend
  * held in this process. The sync's gate, the conformance suite, an app's sync

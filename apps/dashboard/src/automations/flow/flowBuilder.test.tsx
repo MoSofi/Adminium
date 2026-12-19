@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A flow that is only shown — a rule that came with an app or an add-on —
  * offers no place to add a step; one that is the owner's offers them all.

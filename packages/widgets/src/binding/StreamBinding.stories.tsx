@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `stream` binding demo. Drives the existing `log-table` shell as a LIVE tail
  * from `useWidgetStream` + the deterministic demo transport — the same

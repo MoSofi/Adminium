@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * ThemeProvider — runtime for the four theming axes (theme/accent/density/locale→dir).
  *

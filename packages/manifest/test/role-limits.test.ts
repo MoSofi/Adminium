@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A role's `limits`: what its update on one of the app's tables may write.
  * One valid manifest, then each test breaks one reference and reads the
@@ -18,7 +18,7 @@ function manifest(roles: unknown[], floor = '0.1.0') {
     name: 'Front Desk',
     version: '1.0.0',
     publisher: { id: 'adminium', name: 'Adminium' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'd', fallback: 'A front desk.' },
     categories: ['operations'],
     compatibility: { minAdminiumVersion: floor },

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A PARCEL GOING ABROAD on the real server, on SQLite, Postgres and MySQL, with
  * a fake carrier in-process (no network), real orders and real people:
@@ -76,7 +76,7 @@ function shopDoc(key: string, customs: boolean): Record<string, unknown> {
     name: key,
     version: '1.0.0',
     publisher: { id: 'adminium', name: 'Adminium' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'd', fallback: 'A shop.' },
     categories: ['operations'],
     compatibility: { minAdminiumVersion: customs ? '0.3.74' : '0.3.72', engines: ['postgres', 'mysql', 'sqlite'] },

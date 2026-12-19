@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The generator's icon vocabulary, held against lucide's REAL catalogue.
  *

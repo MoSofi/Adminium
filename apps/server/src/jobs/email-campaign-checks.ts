@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A campaign run's marketing checks, at each batch: what the send ledger's
  * seams ask (`email-campaign-run.ts`).

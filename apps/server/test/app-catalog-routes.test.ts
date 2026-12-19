@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The app catalog routes and the update route (b G8-D2, D3, D5, D6).
  *
@@ -113,7 +113,7 @@ function manifestFor(key: string, version: string, tables: Table[] = [CLINICIANS
     name: 'Sample Desk',
     version,
     publisher: { id: 'adminium', name: 'Adminium', url: 'https://adminium.dev' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'mft.sample.desc', fallback: 'A sample desk.' },
     categories: ['operations'],
     compatibility: { minAdminiumVersion: '0.2.8', engines: ['postgres', 'mysql', 'sqlite'] },

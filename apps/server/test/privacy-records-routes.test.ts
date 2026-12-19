@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Record keeping's routes, on the whole server and every engine: who may open
  * what, a period changed and put back, a hold placed and lifted, the log read
@@ -24,7 +24,7 @@ const app = (): Record<string, unknown> => ({
   name: 'Staff',
   version: '1.0.0',
   publisher: { id: 'local', name: 'Made here' },
-  license: 'AGPL-3.0-only',
+  license: 'MIT',
   description: { key: 'd', fallback: 'Staff.' },
   categories: ['operations'],
   compatibility: { minAdminiumVersion: WORD_FLOORS['app.recordClasses'] },

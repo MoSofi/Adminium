@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /** The leave feed's tests' company: type names, days off written as the save keeps them, the feed's settings and calls. */
 import { settingsRepo } from '@adminium/meta';
 import { expect } from 'vitest';

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The one door a picture service is called through: the host's checked
  * `fetch` for the address (`outboundFetch`), no redirect followed, a

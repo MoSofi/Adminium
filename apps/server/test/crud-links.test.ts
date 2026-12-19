@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `crud/links.ts` — which table, which columns, which way round, and whether
  * this relation may be a field at all.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The wizard: one section per step, with the comp's rail above them
  * (comp 362–412, 660–667).

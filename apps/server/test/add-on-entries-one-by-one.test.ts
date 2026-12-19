@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * AN ADD-ON ENTRY AN APP'S KEY CANNOT REACH IS LEFT OUT ON ITS OWN.
  *

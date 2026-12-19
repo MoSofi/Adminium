@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The record page's Payment panel, on every engine, over an invoicing app
  * installed for real: its invoices payable into their own payments table (a

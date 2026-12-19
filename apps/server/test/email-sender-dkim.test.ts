@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Adminium's DKIM signature: a key made, the record the screen shows, and a
  * real nodemailer send (stream transport, nothing leaves the process) whose

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The menu under workspaces, through the real shell:
  *  - a server with no workspace draws the rail it always drew, byte for byte

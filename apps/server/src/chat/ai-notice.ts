@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Who a website chat's automatic answerer sends a visitor's words to, named by
  * the server from the connection it would use, never guessed by a page (the

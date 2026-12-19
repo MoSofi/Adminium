@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A retention delete that keeps what a hold names. Which rows those are is
  * decided here in code, a batch at a time in id order, because a hold's keys

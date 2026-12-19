@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Who may make a pay link, at its edges: a record whose row limits cannot be
  * worked out is refused rather than read whole, and a link is refused while

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Wave 0155: a public tick waiting for its confirmation, on every available
  * dialect. A store from before the wave upgrades with no rows; a row keeps the

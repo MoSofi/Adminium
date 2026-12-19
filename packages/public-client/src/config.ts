@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE CUSTOMER SIDE'S CONFIG, written once (`@adminiumjs/public-client/config`):
  * where a customer page finds its server and its browser key.

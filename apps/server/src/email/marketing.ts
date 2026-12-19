@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * MARKETING MAIL ON THE SENDING SIDE — what stops it, what refuses it, and
  * what every copy carries. The app outbox, a rule's e-mail step and a

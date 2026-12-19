@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Wall time in a zone, and the real instant it names. The desk counts real
  * instants, so a day the clocks change is 23 or 25 hours long, as it is on the

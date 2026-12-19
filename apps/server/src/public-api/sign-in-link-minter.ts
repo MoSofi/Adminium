@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The sign-in link an app's own email carries (`{{signInLink}}` in an outbox
  * template): minted by the sender at the moment it sends, for the one person

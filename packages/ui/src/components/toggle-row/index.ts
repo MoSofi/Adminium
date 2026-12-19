@@ -1,3 +1,3 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 export { ToggleRow } from './ToggleRow.js';
 export type { ToggleRowProps } from './ToggleRow.js';

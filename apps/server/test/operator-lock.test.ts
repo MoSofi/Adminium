@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Set by the operator": a setting the environment decides
  * travels in its reply with `{ allowed: false, reason }`, reads as the value

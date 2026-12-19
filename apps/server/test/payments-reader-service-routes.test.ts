@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Studio → Payments, setting up a card reader service with no pay page (an
  * add-on providing `card-terminal@1` alone, such as Card readers for Square):
@@ -31,7 +31,7 @@ const MANIFEST = {
   name: 'Card readers',
   version: '1.0.28',
   publisher: { id: 'adminium', name: 'Adminium', url: 'https://adminium.dev' },
-  license: 'AGPL-3.0-only',
+  license: 'MIT',
   description: { key: 'addon.payments-square.line', fallback: 'Connects to Square.' },
   categories: ['payments'],
   compatibility: { minAdminiumVersion: '0.3.60', requires: ['outbound-http'] },

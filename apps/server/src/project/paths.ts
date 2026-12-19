@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Where a project keeps its pages, its schema customizations and its option
  * lists, and how a path names what it holds. Paths are always written with `/`, whatever the

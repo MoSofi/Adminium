@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The flow builder's edit operations, one case per rule the comp states
  * (Automation Rules 405-449).

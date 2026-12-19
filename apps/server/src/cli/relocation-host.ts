@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Restarting the server against a meta store that has just moved
  * (`meta/relocate.ts`).

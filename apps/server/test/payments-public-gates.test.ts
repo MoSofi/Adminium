@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHAT A PUBLIC CALLER CAN MAKE WHILE PAYMENTS ARE ON OR OFF, through the
  * public door, on SQLite, Postgres and MySQL.

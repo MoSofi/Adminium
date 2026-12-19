@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * One copy's update, reviewed before it runs: `Install Your Own App.dc.html`
  * part 4 ("Update Fernhill Ops to v1.1.0") and `Apps Per Database.dc.html`

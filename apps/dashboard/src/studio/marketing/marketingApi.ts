@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The marketing mail settings' API client: the senders' DKIM keys and DNS
  * checks, the reply and postal addresses, the bounce card's notice addresses,

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The kit's larger parts, as a page written in a project would use them: a
  * text area, a board, the import wizard for one table, and a map.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A POLICY'S DAYS A YEAR ARE THE ALLOWANCE, NEVER BELOW THE COUNTRY'S FLOOR,
  * on SQLite, Postgres and MySQL. England and Wales and Germany read the

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What a picture anyone may see is cleaned of before it is served: the place
  * a photo was taken, comments, XMP — and nothing else (the pixels, the colour

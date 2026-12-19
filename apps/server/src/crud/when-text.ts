@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * TEXT THAT IS NO DAY AND NO TIME, as the write path refuses it before it
  * reaches a database (`unstorableText` in `crud/column-rules.ts`).

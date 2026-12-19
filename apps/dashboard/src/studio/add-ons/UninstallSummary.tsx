@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What removing an add-on takes with it, said BEFORE anybody confirms — and
  * the one deliberate extra: deleting the tables it made.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A small hotel's app with the released hotel's own prices: room types
  * priced by the night (a weekend and August on top), extras that follow

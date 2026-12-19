@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A moment's time of day kept on the row itself (`time: {column}`), on every
  * engine, the clock fixed, on a venue in London (run it again in a process on

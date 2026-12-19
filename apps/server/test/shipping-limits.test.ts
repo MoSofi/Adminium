@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What someone who does not manage shipping may spend, the grammar of the
  * rights on an app's labels, the words a carrier may put on a screen, and the

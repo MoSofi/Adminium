@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A quiz's key and each attempt's copy (plan 92, LA4), on every engine: one
  * key per form, written over; one copy per attempt, never a second; a form

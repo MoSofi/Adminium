@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A ROW TAKES A RESOURCE FOR A TIME (`occupies` on a table): what the
  * manifest check accepts and what it refuses, and the release an app that

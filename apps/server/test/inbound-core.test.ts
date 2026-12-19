@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The shared inbound core, on every engine, through a made-up channel that is
  * deliberately not SMS: if the core assumed texts, these would not run.

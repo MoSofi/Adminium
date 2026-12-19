@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Import-time type coercion: CSV cells are strings; the effective schema's
  * `logicalType` says what the column wants. Coercion is strict — a cell

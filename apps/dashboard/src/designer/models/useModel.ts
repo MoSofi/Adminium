@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The model a new turn calls: the one the person picked here last, else the
  * one the server selects (`ADMINIUM_AI_MODEL`, or the saved setting). And

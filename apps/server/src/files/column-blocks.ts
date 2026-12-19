@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The per-table file configuration a stored page carries — which columns hold
  * files, and whether the table takes sidecar attachments.

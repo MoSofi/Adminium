@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Have a code?": a printed code however it was typed leads into the redeem
  * flow, and a wrong, used or expired one comes back with one answer.

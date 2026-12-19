@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /** Request and reply shapes of the workspaces routes. Every reply field is declared: the serializer strips the rest. */
 import { z } from 'zod';
 

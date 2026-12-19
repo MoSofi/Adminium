@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A site session's typed tools, one by one: each does what it says, and
  * refuses what it can't take with words the model can act on, writing

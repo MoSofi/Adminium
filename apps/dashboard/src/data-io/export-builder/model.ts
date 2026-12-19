@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The Export Builder's DRAFT — the ordered column list, the measures the
  * folds and counts are, the calculated fields, the format and row-scope

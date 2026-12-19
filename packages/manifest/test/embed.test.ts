@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /** `frontends[].embed`: which screens of a customer side a listed website may frame. */
 import { describe, expect, it } from 'vitest';
 

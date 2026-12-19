@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `analytics.tracking`: the measures and presets, the setting's schema and caps, a newer server's value
  * read as Off, and the one write at boot on every engine: a fresh install starts on Counts, an updated one counts

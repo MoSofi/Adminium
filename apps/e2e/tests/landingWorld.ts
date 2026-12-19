@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * LANDING PAGES ON A REAL SERVER, for the landing page's spec: the built
  * server serving the built `/x/` bundle, composed in this process (as

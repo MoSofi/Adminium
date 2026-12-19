@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A key that answers "is this pickup time free?" and also shows a signed-in
  * diner their orders, each order's lines and each line's options: the

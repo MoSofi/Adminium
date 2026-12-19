@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Who opened what" (comp lines 264–309, export dialog 506–515). It shows that
  * something was opened, never the value. A confidential title reads "A

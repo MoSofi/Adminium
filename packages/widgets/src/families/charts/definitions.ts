@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `charts` family definitions (annex slice: `chart-line-area`,
  * `chart-bar`, `chart-donut`, `chart-sparkline` — the remaining ~33 ids

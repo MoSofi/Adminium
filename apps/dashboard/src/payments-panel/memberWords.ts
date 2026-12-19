@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Words the member panel and its test panel share: a membership's chip
  * and a refused action in the reader's words, by the server's reason.

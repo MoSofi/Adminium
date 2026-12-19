@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Adminium's own DKIM signature on marketing mail: the key, the DNS record
  * the owner publishes, and the options nodemailer signs with.

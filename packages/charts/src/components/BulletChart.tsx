@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `chart-bullet` primitive (research/widget-registry.md): rows of qualitative
  * bands + a measure bar + a target tick, with an inline-start label gutter and

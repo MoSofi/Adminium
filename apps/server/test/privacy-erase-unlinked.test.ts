@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * ERASING A PERSON WHOSE COPIES HAVE NO LINK BACK, on SQLite, Postgres and
  * MySQL, through a point-of-sale-shaped app installed by the real installer:
@@ -41,7 +41,7 @@ function pos(): Record<string, unknown> {
     name: 'Point of Sale',
     version: '0.1.0',
     publisher: { id: 'adminium', name: 'Adminium', url: 'https://adminium.dev' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'mft.pos.desc', fallback: 'A till.' },
     categories: ['hospitality'],
     compatibility: { minAdminiumVersion: '0.3.38', engines: ['postgres', 'mysql', 'sqlite'] },

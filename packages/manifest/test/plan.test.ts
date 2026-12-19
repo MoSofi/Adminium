@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `planInstall` — against the REAL shipped manifests, not fixtures.
  *
@@ -28,7 +28,7 @@ function addOn(key: string, requiredSchema?: unknown): AddOnManifest {
     name: key,
     version: '1.0.0',
     publisher: { id: 'adminium', name: 'Adminium', url: 'https://adminium.dev' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: `addon.${key}.line`, fallback: 'x' },
     categories: ['data'],
     // Below the floor that holds an add-on's foreign keys to its own tables: these add-ons point at the host's.

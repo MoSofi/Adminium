@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A STORED ORDER SAYS WHICH REDUCTIONS IT TOOK — through the whole server. A
  * guest who opens their order again is told what its save told them, from the

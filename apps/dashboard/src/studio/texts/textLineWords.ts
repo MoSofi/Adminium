@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The opt-out line a text ends with, in the text's own language: the
  * catalogue's `email:texts.optOut`, exactly as the server reads it.

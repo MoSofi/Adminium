@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The Workspaces card of Data connections and its dialogs, in the states the
  * comp draws and the ones built from notes: the empty card, the card with

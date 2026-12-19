@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A STAMP OF WHETHER THE PERSON WAS PROVED: a yes or no column, set from a
  * link of the same row (an order's customer), read by a review's `proved`.

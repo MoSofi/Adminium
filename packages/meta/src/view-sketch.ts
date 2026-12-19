@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A DAY'S DIFFERENT VISITORS AS A SKETCH: a HyperLogLog of {@link SKETCH_REGISTERS} registers.
  *

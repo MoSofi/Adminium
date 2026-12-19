@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * App-lifetime stream transport singleton for the live-tail templates
  * (page-log-viewer's WS tail).

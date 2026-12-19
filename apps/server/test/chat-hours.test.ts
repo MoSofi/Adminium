@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A chat's hours (`chat/hours.ts`), pure: in hours or not, when it closes,
  * when it opens next and how the window names that day; across a change to

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /** The booking dialog's time grid (342–346, 653–658). */
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';

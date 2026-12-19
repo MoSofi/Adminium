@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A reminder before a moment, on the venue's clock, whatever zone the server
  * runs in: to the hour (three hours before a show), and "the day before at

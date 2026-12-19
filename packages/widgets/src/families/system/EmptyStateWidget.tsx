@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `empty-state` (annex) — centred card content: 56px tone-soft icon tile, bold
  * title, muted body ≤36ch, primary/secondary actions. Variants: plain, CTA,

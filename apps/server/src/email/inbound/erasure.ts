@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What erasing a person does to the mail they sent in: every stored event
  * under their address (`mailto:`, by the core's keyed hash) keeps only the mark

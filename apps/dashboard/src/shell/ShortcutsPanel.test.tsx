@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Shortcuts panel. Its one substantive rule is in the module header: it
  * renders the LIVE registration set from the shortcut manager, never a

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The shapes the assistant's server half is built from: what a tool is given,
  * what a tool answers, and what a host page has to provide to be a context.

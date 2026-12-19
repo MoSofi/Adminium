@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The whole server over a real database, with one app installed through its
  * routes and people who hold its roles signed in: what a test of a rule, a

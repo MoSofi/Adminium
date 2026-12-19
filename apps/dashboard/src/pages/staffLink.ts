@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `@staff` — AN APP'S OWN STAFF SCREENS AS A LINK TARGET.
  *

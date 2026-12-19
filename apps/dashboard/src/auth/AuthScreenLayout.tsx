@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Shared AuthLayout composition for every `/login`-group screen: brand panel
  * copy per Login.dc.html, theme-toggle corner, and the ui screen as
@@ -109,7 +109,7 @@ export function AuthScreenLayout({ documentTitle, children }: AuthScreenLayoutPr
           'auth.description',
           'Connect PostgreSQL and Adminium generates a themeable, permission-aware admin app — no code required.',
         )}
-        trustBadges={<span>{t('auth.trust', 'AGPL core · Self-hosted · Your data stays yours')}</span>}
+        trustBadges={<span>{t('auth.trust', 'Open source · Self-hosted · Your data stays yours')}</span>}
         corner={<ThemeToggleButton />}
       >
         {children}

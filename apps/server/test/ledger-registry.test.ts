@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * IS THIS POSTING LIVE? — every answer the registry gives, over the test
  * ledger's own manifest: not installed and not connected read as not there;

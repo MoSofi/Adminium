@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE TWO MAILS AFTER A VISIT, as an app's own outbox times them, on every
  * engine: a request the morning after at 10:00 on the venue's clock, and one

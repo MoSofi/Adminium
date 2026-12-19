@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Renderer security posture + navigation lockdown assertions (and the
  * acceptance criterion "Renderer security: contextIsolation on, sandbox on,

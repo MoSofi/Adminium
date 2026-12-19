@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Wave 0174: every role that could change the settings when it runs keeps
  * changing the words, now that doing so is a grant of its own; Super Admin,

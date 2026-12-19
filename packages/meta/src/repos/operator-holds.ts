@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * operatorHoldsRepo — adminium_operator_holds (0088): what the server's
  * operator holds back on this instance, by name, with the reason given.

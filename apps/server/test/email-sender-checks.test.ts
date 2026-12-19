@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The sender checks: the free-mail list, the TXT lookup (time limit, cache,
  * "nothing there" against "could not ask"), DKIM found in DNS, DMARC's policy

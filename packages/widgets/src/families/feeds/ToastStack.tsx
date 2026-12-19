@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `toast-stack` (annex; cross-listed as `undo-toast`) — the overlay toast
  * HOST: max-4 toasts with an icon, a message and an optional Undo, 2.6s

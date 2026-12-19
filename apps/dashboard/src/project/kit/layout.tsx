@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The UI kit's layout pieces: `Page`, `Card`, `Stack` and `Grid`. Thin on
  * purpose: the design system's own components with the few props a project

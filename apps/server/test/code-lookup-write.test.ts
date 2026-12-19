@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A CODE A PERSON TYPES FINDS THE ONE CODE IT MEANS — on every engine this run
  * can reach, through an app installed by the real installer.

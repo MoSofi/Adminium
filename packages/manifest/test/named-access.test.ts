@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `access: 'named'` and `readLog`: a table only a role naming it reaches, and
  * one whose every open is logged. One valid manifest, then each test breaks
@@ -26,7 +26,7 @@ function manifest(tables: Doc[] = [people, letters], over: Doc = {}): Doc {
     name: 'Staff',
     version: '1.0.0',
     publisher: { id: 'adminium', name: 'Adminium' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'd', fallback: 'Staff.' },
     categories: ['operations'],
     compatibility: { minAdminiumVersion: WORD_FLOORS['table.readLog'] },

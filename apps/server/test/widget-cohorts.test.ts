@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Cohorts over rows (`widget-data/cohorts.ts`) on every engine:
  * customers by the month (or week) they joined, and the share of each seen

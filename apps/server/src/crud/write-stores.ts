@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What the write service reads from the meta store, for a service built over
  * one: the counters a running number claims from, the connection's time zone

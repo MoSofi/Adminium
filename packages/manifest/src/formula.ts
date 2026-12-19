@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `rules.formula` — a column Adminium works out from the other columns of the
  * same row, on every write: a line's amount, a document's tax and total.

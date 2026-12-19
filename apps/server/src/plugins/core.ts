@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `core` plugin: cookie support (signed with ADMINIUM_SECRET), the same-origin
  * CORS default — no CORS headers are emitted unless ADMINIUM_CORS_ORIGINS opts

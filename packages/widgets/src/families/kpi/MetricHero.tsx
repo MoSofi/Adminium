@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `metric-hero` (annex) — the oversized single metric: a
  * `requestAnimationFrame` count-up to the bound value, a delta pill, a spark

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * MOVING A LANDING PAGES INSTALL'S STORED PAGES TO THE SITE FORMAT, and back.
  *

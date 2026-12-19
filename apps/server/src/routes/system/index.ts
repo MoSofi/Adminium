@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * System routes: `GET /healthz`, `GET /readyz` and `GET /system/info` (mounted
  * under /api/v1).

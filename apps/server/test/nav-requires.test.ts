@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A staff side's sidebar row that asks for one of the app's rights
  * (`surface.json` nav `requires`): the right is read on the install's own

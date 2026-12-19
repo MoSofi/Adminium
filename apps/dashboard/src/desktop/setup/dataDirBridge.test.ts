@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The three bridge calls. The module's own rule is what is tested: every
  * function answers `null` with no bridge rather than throwing, because this

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Looking for words in the Code tab: the field both searches are typed in,
  * the bar that looks through the open file, and the list of every place the

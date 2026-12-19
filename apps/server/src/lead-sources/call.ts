@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * ONE CALL TO ONE SOURCE of a lead source add-on, and everything that holds
  * around it.

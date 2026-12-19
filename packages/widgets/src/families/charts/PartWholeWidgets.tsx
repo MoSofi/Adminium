@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `charts` family — part-to-whole & hierarchy wrappers: map stored instance
  * config + envelopes onto the @adminium/charts primitives. Loaded lazily

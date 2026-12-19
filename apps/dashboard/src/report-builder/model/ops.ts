@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The pure edits over a report body (the comp's `patchBlock` 534, `addBlock`
  * 535, `moveBlock` 537, `delBlock` 538, `reorderBlock` 539,

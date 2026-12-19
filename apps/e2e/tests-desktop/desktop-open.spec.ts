@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Open a folder" in the desktop app, for folders that are not ready to start
  * as they are: one with no data, one whose key is gone, one a terminal has,

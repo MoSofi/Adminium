@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Window management: BrowserWindow creation, the security posture, the
  * navigation lockdown, window-state persistence, and the two static

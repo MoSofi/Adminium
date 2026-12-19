@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What an add-on tells the assistant (`addOn.assistant`): a line on what each
  * of its tables is, and questions for its pages. Text, about its own things

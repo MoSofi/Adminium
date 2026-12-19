@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The shared phone module: the exact number or a stated reason, for real
  * numbers as people type them and for values nobody should have typed. Both

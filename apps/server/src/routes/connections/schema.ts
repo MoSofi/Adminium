@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Zod request/response schemas for `routes/connections/`.
  * DSNs never appear in replies — `dsnMasked` only.

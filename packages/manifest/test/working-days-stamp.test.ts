@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `addWorkingDays` as the manifest can see it: a print job's ready-by, so
  * many working days after it comes in, its week and cut-off the app's own

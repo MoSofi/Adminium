@@ -1,7 +1,7 @@
 ---
 name: editorial
 description: Paper white, ink and thin rules, like a magazine. For studios, architects, photographers and writers.
-license: AGPL-3.0-only
+license: MIT
 metadata:
   title: Editorial
   suits: studio, architect, architecture, photographer, photography, portfolio, writer, author, gallery, artist, magazine, interior, design studio, illustrator

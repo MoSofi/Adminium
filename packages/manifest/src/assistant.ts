@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHAT A MANIFEST CAN CHECK OF `addOn.assistant`: that every table and column
  * it describes, and every page a question is for, is the add-on's own. A line

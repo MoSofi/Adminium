@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * ACCOUNT CHANGES ARE HELD TO WHAT THE CALLER HOLDS.
  *

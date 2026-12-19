@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The SMS channel on the inbound core: signatures, the STOP parser, delivery
  * status, the catch-up after downtime, and whether this server can hear a STOP.

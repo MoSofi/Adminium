@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The variables a project folder never decides when a host opens it: the desktop app, and any server in trial or
  * hosted mode (`project/boot.ts`). Kept here, apart from `cli/start-project.ts` which re-exports it, so the project

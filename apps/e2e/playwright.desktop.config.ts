@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Playwright config for the DESKTOP `_electron` suite (+ acceptance
  * criteria, task).

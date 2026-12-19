@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The money law against the shared fixture, on the SERVER's copy of
  * `money.ts`: the same JSON table the dashboard's `money.test.ts` asserts.

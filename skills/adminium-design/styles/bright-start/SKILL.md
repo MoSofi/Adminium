@@ -1,7 +1,7 @@
 ---
 name: bright-start
 description: Warm white, navy and a sunny yellow with round friendly type. For schools, nurseries, clubs and community groups.
-license: AGPL-3.0-only
+license: MIT
 metadata:
   title: Bright start
   suits: school, nursery, kindergarten, preschool, daycare, kids, children, tutoring, club, community, camp, scouts, charity, library, playgroup, after-school

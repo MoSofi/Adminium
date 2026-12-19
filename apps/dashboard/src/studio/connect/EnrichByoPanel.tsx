@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * BYO round-trip panel. For each prompt chunk: a read-only virtualized prompt
  * viewer with a token-estimate chip, Copy-prompt and Download-.md, then a paste

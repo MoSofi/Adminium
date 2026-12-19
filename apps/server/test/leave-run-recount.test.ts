@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE RECOUNT through its routes, on SQLite, Postgres and MySQL: a calendar
  * or pattern changed after days were booked, previewed per person, applied as

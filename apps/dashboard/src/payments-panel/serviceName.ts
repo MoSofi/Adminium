@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 import { t } from '../i18n/t.js';
 
 /** The service's name, as its own mark (never translated). */

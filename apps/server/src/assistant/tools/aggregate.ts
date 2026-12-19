@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The aggregate tool: a total, a breakdown or a series, computed by the source
  * database.

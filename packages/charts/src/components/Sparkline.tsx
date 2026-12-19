@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `chart-sparkline` primitive (research/widget-registry.md): inline 6–12
  * point micro-chart, bar|line variant, last point emphasized. No axes, no

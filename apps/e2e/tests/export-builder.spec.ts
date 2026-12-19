@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The Export Builder end to end (acceptance 1, 4, 5, 6, 8): choose
  * Northwind's `orders`, add the suggested customer company name (a linked

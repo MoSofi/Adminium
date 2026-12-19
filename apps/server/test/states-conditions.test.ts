@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Moves that wait for things, on a venue app installed for real on every
  * engine, on a fixed clock: a ticket let in once (the second scan is told

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE SCHEMA EDITOR ADDS A COLUMN STAMPED WITH THE CURRENT TIME, ON EVERY ENGINE.
  *

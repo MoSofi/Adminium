@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Wave 0225 (`public_devices`, plan 92 LA13) and its repo, on every available
  * dialect: a device's token is replaced on each use; the one it replaced,

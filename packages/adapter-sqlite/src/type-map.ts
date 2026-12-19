@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * SQLite declared type → affinity → portable LogicalType mapping —
  * ("SQLite (declared → affinity)").

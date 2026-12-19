@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * /welcome — the first-run workspace-onboarding surface (ports
  * Onboarding.dc.html + Workspace Onboarding.dc.html). Keepers: the REACTIVE

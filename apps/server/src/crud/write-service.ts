@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE ONE WAY A ROW IN A SOURCE DATABASE IS WRITTEN.
  *

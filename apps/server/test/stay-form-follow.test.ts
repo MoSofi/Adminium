@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The desk's "edit a stay" form: the stay's own change (its guests, its
  * dates) saved with its extras in one PATCH. The save is judged as a change

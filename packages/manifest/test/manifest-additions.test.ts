@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The optional fields an app manifest can now carry: prefixed tables, shared
  * shapes, capacity, column rules, its sidebar headings, public access, sample

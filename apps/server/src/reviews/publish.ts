@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * HOW A REVIEW GOES OUT: the app's `review.publish` word, read when a review
  * is taken, when one is published, and when the public reads reviews.

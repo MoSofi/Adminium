@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A TEST MEMBERSHIP IS SAMPLE DATA, AND A DESK PAYMENT IS WRITTEN IN THE
  * APP'S OWN WORDS, through the whole server over a studio app on SQLite,

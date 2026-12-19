@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * STEPS FROM ADD-ONS, AS THE BUILDER READS THEM (comp `Milo Automations`, 05).
  *

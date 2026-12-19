@@ -1,2 +1,2 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 export { SlotGrid, slotsBetween, type Slot, type SlotGridProps } from './SlotGrid.js';

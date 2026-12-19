@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * FORMS & SURVEYS, WALKED IN A BROWSER, as the people it is for.
  *

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A TEACHER LINKS THE QUIZ THEY JUST MADE (plan 92, LA34), on the real server
  * over a forms add-on and a school, each engine.

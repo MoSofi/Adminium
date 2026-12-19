@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The updater, driven through injected ports — no Electron, no electron-updater,
  * no real timers. What these pin is exactly what the module header calls

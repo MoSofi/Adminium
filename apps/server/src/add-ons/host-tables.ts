@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE TABLES OF AN OWNER'S DATABASE THAT HAND ROWS TO AN ADD-ON.
  *

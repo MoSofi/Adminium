@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `charts` family public surface (annex) — metadata only. Component code for
  * every chart widget loads through each definition's `lazy()` ref (one Vite

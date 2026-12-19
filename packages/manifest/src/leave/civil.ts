@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Calendar days, written `YYYY-MM-DD`, with no time and no zone. Two of them
  * compare as text. The one place a zone comes in is `dayInZone`: which day it

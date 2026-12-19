@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * One word of the editor: its part and key, the English (struck old English
  * above it when the English changed under an edit), the word in the language

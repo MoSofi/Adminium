@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The parts of Resend's API that receiving mail needs, and nothing else:
  * list what the account received, read one received mail, download its raw

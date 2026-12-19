@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The five field groups about people and paperwork (comp 389-397, 417): the
  * signature pair, the terms toggle + label, the attachment repeater, the

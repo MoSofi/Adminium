@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "TEAM" JUDGED BY THE PARENT'S OWNER, against the whole server on every
  * engine: a reach of a child table that names its parent (`via`) and a

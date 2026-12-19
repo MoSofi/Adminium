@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Plan 92's mail asks, as the manifest reads them: `each` on a reminder and on
  * a producer by the clock (LA41), a message to staff through the app's own

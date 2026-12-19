@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE CUSTOMISER, AS IT IS BUILT, ANSWERING THE DESIGN QUESTION INSIDE AN ORDER.
  *

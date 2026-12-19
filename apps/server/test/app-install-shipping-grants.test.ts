@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A FIRST INSTALL ASKS BEFORE IT GIVES A RIGHT ON THE APP'S LABELS, on SQLite,
  * Postgres and MySQL.

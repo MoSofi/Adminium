@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * DECIDE — the values Adminium writes because of what a write DOES, decided
  * from the row as stored, after RESOLVE and before the hooks and CHECK.

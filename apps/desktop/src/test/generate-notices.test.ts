@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `scripts/generate-notices.mjs` — the third-party-notices gate.
  *
@@ -101,13 +101,13 @@ describe('generate-notices — produces a notices file', () => {
     const out = join(ws, 'NOTICES.txt');
     const licenseOut = join(ws, 'LICENSE');
     const licenseSrc = join(ws, 'repo-LICENSE');
-    writeFileSync(licenseSrc, 'GNU AFFERO GENERAL PUBLIC LICENSE', 'utf8');
+    writeFileSync(licenseSrc, 'MIT License', 'utf8');
 
     const result = run(['--package', licensed, '--out', out, '--license-out', licenseOut, '--license-src', licenseSrc]);
 
     expect(result.status).toBe(0);
     expect(existsSync(licenseOut)).toBe(true);
-    expect(readFileSync(licenseOut, 'utf8')).toContain('GNU AFFERO GENERAL PUBLIC LICENSE');
+    expect(readFileSync(licenseOut, 'utf8')).toContain('MIT License');
   });
 });
 

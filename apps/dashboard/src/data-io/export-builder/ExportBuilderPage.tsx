@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The Export Builder (comp): three steps — Source, Columns, Preview & export —
  * behind the Data Exports page's "New export", plus the no-access state, the

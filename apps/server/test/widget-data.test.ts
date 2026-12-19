@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Live widget-data API suite against real PostgreSQL + the real postgres
  * adapter, seeded with the Northwind fixture. Skips (green) when psql, the

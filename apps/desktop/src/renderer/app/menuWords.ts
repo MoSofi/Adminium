@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The menu bar's words, and those of the About box and the menu's update check,
  * in the language of the app's own pages.

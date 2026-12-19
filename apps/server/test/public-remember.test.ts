@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Keep me signed in on this device" (plan 92 LA13, Q20), over the public API
  * of an app installed by the real installer, on every engine, and as an

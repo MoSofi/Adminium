@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What an app's own screens learn about its add-ons, and what the dashboard's
  * sidebar does with a page whose add-on is not there.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHERE ADMINIUM ITSELF KEEPS A PERSON: the meta store's own copies, found by
  * the person's address and by the rows of theirs the app tables gave.

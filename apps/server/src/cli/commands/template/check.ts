@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `adminium template check [folder] [--catalog]`: the review a template
  * folder gets at its pack, at every remix and from the catalog's reviewer,

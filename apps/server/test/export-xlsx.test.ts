@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The Excel writer (`export/xlsx.ts`): a workbook of one sheet,
  * zipped as it is written. Read back here with a reader of its own (fflate's

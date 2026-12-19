@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHO IS TOLD WHAT A PAYMENT LEFT BEHIND — through the real door. A save in
  * which Adminium decided an amount answers what it took and what is still due

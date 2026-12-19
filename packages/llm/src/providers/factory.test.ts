@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Provider dispatcher tests: each supported ProviderId maps to the right
  * client id; `adminium-managed` is a config error in this build.

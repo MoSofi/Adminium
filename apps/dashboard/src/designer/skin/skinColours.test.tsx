@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The skin's colours in the panel: swatches by group with a mark where a pair
  * misses, an editor that measures the pairs again as the person types, "Fix

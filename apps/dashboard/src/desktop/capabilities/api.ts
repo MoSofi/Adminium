@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The capability grant table + device descriptors, as the dashboard reaches
  * them. Two feeds, one per side of the process boundary — the same split

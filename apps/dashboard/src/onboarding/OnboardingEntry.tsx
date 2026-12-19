@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Onboarding entry: the proactive surfacing of the setup checklist for
  * admins. Mounted by StudioSettingsPage (/studio/settings) only — not

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Out-of-request SnapshotView loading: the export/import jobs and routes
  * need the same snapshot-allowlisted identifier resolution the data routes

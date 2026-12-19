@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * SEATS, through the public door, on SQLite, Postgres and MySQL. A buyer
  * hands out the seats they bought, by address, while the purchase is open and

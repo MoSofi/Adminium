@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Connect Supabase" at the top of a connect wizard's source step, as the
  * trial mode design draws it.

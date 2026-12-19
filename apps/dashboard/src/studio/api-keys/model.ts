@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The keys page's rules, pure: what the sheet's selection means, what its
  * bulk actions touch, the sentences it prints, and how the builder edits a

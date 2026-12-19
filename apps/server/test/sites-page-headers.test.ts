@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A site's page through the whole server: the headers it is sent with, live,
  * unpublished and while its address is coming soon, on the dashboard's own

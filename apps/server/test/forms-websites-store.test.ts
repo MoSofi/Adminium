@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Your websites" as the meta store keeps it, on SQLite, Postgres and MySQL:
  *

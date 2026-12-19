@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What a file looks like, where the browser can show it: the grid's tile
  * thumbnail and the drawer's preview.

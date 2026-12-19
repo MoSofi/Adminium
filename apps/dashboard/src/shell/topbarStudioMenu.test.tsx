@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The Studio section of the avatar menu (Studio "shares the shell; a
  * 'Studio' section appears in the user menu and via `G` then `S`").

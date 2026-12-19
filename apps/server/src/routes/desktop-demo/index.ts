@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `POST /api/v1/desktop/demo-database` — card 4 ("Explore the demo
  * database"), task.

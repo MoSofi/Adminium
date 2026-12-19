@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Telemetry client. OPT-IN: `telemetry.enabled` defaults to `false` in the
  * settings registry, so a fresh install reports nothing until someone answers

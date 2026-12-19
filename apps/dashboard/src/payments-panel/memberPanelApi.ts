@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The member panel's transport (`routes/payments/memberships.ts`), typed by
  * hand after the route's zod shapes until the generated client carries them.

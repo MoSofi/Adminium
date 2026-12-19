@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Notification settings › the two cards of when a person is told: "Quiet
  * hours" and "Summaries" (comp: Console Additions, section 3).

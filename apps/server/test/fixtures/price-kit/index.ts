@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The test price add-on, as a package: its manifest, the file that decides
  * (`dist/server.js`, a classic script exactly as an add-on ships one), and the
@@ -309,7 +309,7 @@ export function marketManifest(over: Doc = {}, adjust: Doc | null = MARKET_ADJUS
     name: 'Market',
     version: '1.0.0',
     publisher: { id: 'adminium', name: 'Adminium', url: 'https://adminium.dev' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'mft.market.desc', fallback: 'A shop.' },
     categories: ['operations'],
     compatibility: { minAdminiumVersion: '0.3.18', engines: ['postgres', 'mysql', 'sqlite'] },

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A date's bounds (`column.bounds`): said in words, and kept — with its
  * column — through a Studio save, which rewrites every row.

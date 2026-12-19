@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Anomaly-detection geometry (`chart-anomaly`, research/widget-registry.md): a
  * centered moving-average "expected" line, a symmetric expected-range band from

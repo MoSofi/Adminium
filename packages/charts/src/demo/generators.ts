@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Deterministic demo-data generators. Same seed → identical payload, across
  * processes and reloads: the time base is a fixed epoch, never `Date.now()`.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Apply to the other languages?" (comp 244-259, 1325-1338; Appendix A §E4;
  * D1): after a structural edit on a document with live sibling variations,

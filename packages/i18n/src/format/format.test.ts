@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Formatter layer tests: per-locale separators, the numeral policy (latn
  * digits in data context everywhere incl. ar_EG; Arabic-Indic digits in

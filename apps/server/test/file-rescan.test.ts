@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Files kept "not scanned" while the owner's scanner was down, sent to it
  * again once it answers, on every engine, against a stand-in clamd:

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `publicAccess` — what the app's public screens may do with one table, and
  * `publicKeys`, the browser keys beyond the one every app gets.

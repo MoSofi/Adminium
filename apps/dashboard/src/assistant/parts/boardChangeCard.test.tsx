@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Milo's change to a board, under its answer: the sentence, Undo for a day, "Undone" once it is; a refused Undo
  * says the board changed since and links to its History; the newest answer's board is read again.

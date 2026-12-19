@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Studio → Settings → Project: what a super admin sees about the project a
  * server runs, the states around it, and the way in from the settings hub.

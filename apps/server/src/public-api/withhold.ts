@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * COLUMNS WITHHELD FROM ROWS READ THROUGH A PARENT (`withhold`) — and on
  * every other public read of the same table.

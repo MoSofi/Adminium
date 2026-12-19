@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The template plan as the server checks it: the person's answer against the card it is for, what the
  * approved plan lets strangers and roles do, the short section the prompt carries, and the check before

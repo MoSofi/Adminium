@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Places and routes (`/api/v1/geo/*`), for anybody signed in or holding an
  * API key. No table is read: the place list is a public gazetteer that ships

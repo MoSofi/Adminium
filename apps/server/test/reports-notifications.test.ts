@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * M7 reports/notifications track: croner schedule math, the /me notification
  * routes (keyset + unread + read transitions + the prefs matrix), the

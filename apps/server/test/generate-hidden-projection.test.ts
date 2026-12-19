@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `nav.hidden` → row projection (follow-up): a generated cascade-owned
  * child's envelope carries `nav.hidden: true`, and the page ROW it persists

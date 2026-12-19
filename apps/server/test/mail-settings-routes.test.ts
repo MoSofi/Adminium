@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The marketing mail settings' routes, on every engine's meta store, as the
  * people they are for: the owner (Super Admin), a marketer holding the

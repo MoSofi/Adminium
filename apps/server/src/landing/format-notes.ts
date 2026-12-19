@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHAT STILL READS OR WRITES LANDING PAGES IN VERSION 1, on a server with
  * sites: what Studio and the canvas's landing mode name, so a person knows

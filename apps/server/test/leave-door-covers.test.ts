@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /** Who covers for whom (DC-5), on SQLite, Postgres and MySQL: judged when it is set, under both people's locks. */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 

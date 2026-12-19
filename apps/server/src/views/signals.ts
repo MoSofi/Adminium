@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHETHER ONE MEASURE COUNTS FOR ONE REQUEST: {@link decide}, over the setting `analytics.tracking` (the registry and
  * its presets are `@adminium/meta`'s `analytics-tracking.ts`).

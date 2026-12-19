@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A conversation's turns, as the thread draws them, and what is read off a
  * refusal.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A `pages/*.tsx` page and a `widgets/*.tsx` cell render inside the dashboard
  * with one React instance, and a broken bundle shows the error state while the

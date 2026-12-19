@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Another service": any mail service, or the owner's own script, that can
  * call an address with a small JSON body.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The deferred `assistant` namespace's contract (`invoicesNamespace.test.ts`'s
  * shape, the eighth of these):

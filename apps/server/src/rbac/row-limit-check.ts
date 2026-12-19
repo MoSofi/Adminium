@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHETHER A ROW LIMIT CAN HOLD ON A TABLE, asked before one is stored and
  * before a figure is worked out under one.

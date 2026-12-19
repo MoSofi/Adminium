@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A `DATE` reads as its `YYYY-MM-DD` text, whatever zone this process runs
  * in — as SQLite and Postgres hand it back — against a real server.

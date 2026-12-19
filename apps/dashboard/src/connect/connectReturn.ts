@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The browser coming back from an operator's connect service ("Connect
  * Supabase"): `<origin>/connect/supabase/return?state=…&code=…`.

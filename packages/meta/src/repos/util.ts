@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Shared repo helpers: dialect-portable JSON/bool round-tripping
  * (repos serialize/parse JSON and coerce booleans).

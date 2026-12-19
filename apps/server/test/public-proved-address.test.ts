@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The one address a public session proved it reads mail at
  * (`public-api/proved-address.ts`): the signed-in row's address, for a

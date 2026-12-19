@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Model and picture-source keys that a HOST keeps, instead of the project's
  * `.env`. The desktop app keeps a person's keys in its own

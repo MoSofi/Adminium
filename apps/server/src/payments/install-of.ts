@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE INSTALL A PAYABLE BELONGS TO: the app that keeps its table, on the
  * payable's own database. What the pay page and the payment mails name the

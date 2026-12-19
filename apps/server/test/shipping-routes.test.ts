@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * AN APP'S SHIPPING ON THE REAL SERVER, on SQLite, Postgres and MySQL: fake
  * carriers in-process (no network), a real app with real orders, real people
@@ -129,7 +129,7 @@ function shopDoc(key: string, shipping: boolean): Record<string, unknown> {
     name: key,
     version: '1.0.0',
     publisher: { id: 'adminium', name: 'Adminium' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'd', fallback: 'A shop.' },
     categories: ['operations'],
     compatibility: { minAdminiumVersion: shipping ? '0.3.72' : '0.3.70', engines: ['postgres', 'mysql', 'sqlite'] },

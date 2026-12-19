@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Stored formulas on an installed invoicing app, on every engine: a line's
  * amount, a document's subtotal, tax, total and balance, worked out by the

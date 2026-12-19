@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Shared string-scanning primitives for the hand-rolled parsers. Everything
  * here is dependency-free by design (no ANTLR, no runtime `typescript`

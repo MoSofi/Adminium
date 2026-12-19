@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Wave 0039: the per-install table record, app roles and `managed_by`, on
  * every available dialect.

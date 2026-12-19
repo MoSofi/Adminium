@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * DOUBLE OPT-IN FOR MARKETING TEXTS: a marketing yes, in a country that
  * expects it confirmed (Germany to start, `DOUBLE_OPT_IN_COUNTRIES`), counts

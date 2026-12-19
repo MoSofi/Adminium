@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A SMALL SCHOOL WHOSE STUDENTS TAKE QUIZZES (plan 92, LA4): the tables the
  * Learning Platform keeps for a quiz, as small as they go, and the forms

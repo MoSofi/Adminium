@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Export everything" from Studio: the instance archive's export variant
  * (`archive/create.ts`, kind `export`), made on this server and downloaded ONCE.

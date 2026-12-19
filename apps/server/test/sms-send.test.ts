@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The text send path on every engine: a text never goes twice, a STOP is
  * obeyed up to the last moment, the daily limit holds under concurrency, and

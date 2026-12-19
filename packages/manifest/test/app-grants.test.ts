@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `appGrants`: what an app's role may be given of an add-on's table. The
  * add-on says it of its own tables; an app's grant is cut to it, named, and

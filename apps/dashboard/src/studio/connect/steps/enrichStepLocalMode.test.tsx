@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The connect wizard's Enrich step LLM row: on desktop "The LLM-assist step
  * defaults to the BYO copy/paste round-trip"; the API-credential mode stays

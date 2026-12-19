@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE PEOPLE LISTED ON THE ROW, as somebody a step tells.
  *

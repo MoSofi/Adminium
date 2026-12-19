@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The assistant's door, by itself: a ticket is for one request, one route and
  * one person, and an address is built only from what cannot change it.

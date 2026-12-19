@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "ASK THEM TO CONFIRM": a person on the staff asks a ticket's customer to
  * prove the address on it, when nothing has proved it yet (a chat's typed

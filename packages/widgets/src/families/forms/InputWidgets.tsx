@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The `forms` family's INPUT widgets (annex) — `otp-input`, `chip-input`,
  * `segmented-control`, `password-strength-meter`. Each is a thin registry

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The page a stranger sees for a form (`/x/forms/<slug>`) through axe: the
  * form, its files picked (one refused), its marks after Send, a survey, every ending, Arabic, a phone's width

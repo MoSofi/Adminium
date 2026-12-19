@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Settings → Storage → File scanning: where the owner's ClamAV listens
  * (`files/clamav.ts`), what it last answered, and a Test. Under the storage

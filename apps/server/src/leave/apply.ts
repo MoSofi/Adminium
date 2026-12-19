@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What a replay's answer does to the kept rows, inside the save's transaction
  * under the person's lock: only the rows that differ are written, each post is

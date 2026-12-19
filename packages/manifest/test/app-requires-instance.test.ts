@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Two words only a self-made app carries: the other apps it needs on its
  * database (`apps.requires`, matched by publisher AND key), and the part that
@@ -26,7 +26,7 @@ function dashboard(over: Doc = {}): Doc {
     name: 'Shop desk',
     version: '1.0.0',
     publisher: { id: 'local', name: 'Made here' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'd', fallback: 'A desk over the shop.' },
     categories: ['operations'],
     compatibility: { minAdminiumVersion: '0.3.49' },

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The words plan 78's T06 adds: a booking's calendar entry, a mail's calendar
  * part and review link, a public box that says no, the refund of a studio's

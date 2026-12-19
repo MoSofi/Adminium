@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Zod schemas for `routes/connect/`: the operator hand-off ("Connect
  * Supabase"). No reply carries a connection string or a password.

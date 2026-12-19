@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A REPLY THAT GOES TO THE REP (`replyTo: {staff}` on an outbox producer and
  * on a rule's email step): what the manifest check accepts and what it
@@ -23,7 +23,7 @@ function crm(floor = '0.3.28') {
     name: 'CRM',
     version: '0.1.0',
     publisher: { id: 'adminium', name: 'Adminium' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'd', fallback: 'A CRM.' },
     categories: ['crm'],
     compatibility: { minAdminiumVersion: floor },

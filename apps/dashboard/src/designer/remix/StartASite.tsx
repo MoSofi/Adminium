@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Make a site" on the Designer's home, only where the server makes sites:
  * start blank (one page, a theme, and a Messages table its contact form writes

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * PAYING FROM AN APP'S OWN SCREENS (`payments/public-pay.ts`).
  *

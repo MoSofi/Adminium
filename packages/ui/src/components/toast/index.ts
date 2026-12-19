@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 export { Toast, ToastStack, ToastViewport } from './Toast.js';
 export { TOAST_DEFAULT_DURATIONS } from './toastDurations.js';
 export type { ToastActionSpec, ToastItem, ToastProps, ToastStackProps, ToastVariant } from './Toast.js';

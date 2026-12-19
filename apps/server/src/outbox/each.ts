@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * ONE MESSAGE TO EACH OF MANY (`outbox.producers[].each`): the people a
  * producer's message goes to, read from the row it is about through one to

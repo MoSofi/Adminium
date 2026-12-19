@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * An installed app whose manifest declares rules the server does not run yet:
  * the tables carrying one take no creates or changes (501 `RULE_NOT_BUILT`),

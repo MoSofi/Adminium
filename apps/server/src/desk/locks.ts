@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The names a desk's writers queue on. Every write to a ticket's thread, its
  * state or its clocks holds its ticket's name, so two of them (a reply and the

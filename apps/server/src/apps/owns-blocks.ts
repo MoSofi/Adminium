@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Whether a manifest is installed with its own tables, rules, pages, roles and
  * emails: an app, or an add-on that installs like one. The one question every

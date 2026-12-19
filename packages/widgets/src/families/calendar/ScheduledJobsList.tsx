@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 import { useMaybeT } from '../../lib/i18n.js';
 import { Avatar, AvatarStack, EmptyState, IconTile, MonoText, Switch, Tag } from '@adminium/ui';
 import { CalendarClock } from 'lucide-react';

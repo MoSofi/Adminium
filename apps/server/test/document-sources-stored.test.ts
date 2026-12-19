@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A document slot fed by several sources — a price's nights and child rows —
  * and a column listing names one level below a line, as the install stores

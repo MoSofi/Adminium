@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Seeing the page: what a preview sends is held to the shapes the server
  * knows (it is the word of a page a model wrote), the newest of a session is

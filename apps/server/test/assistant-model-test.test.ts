@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Test the assistant with this model": the small turn that finds, when a
  * model is chosen, whether it can run the assistant at all.

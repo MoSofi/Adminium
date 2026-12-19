@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Permission catalog: the vocabulary a role editor may offer, served because
  * the dashboard CANNOT read it at the source — `apps/dashboard` has no

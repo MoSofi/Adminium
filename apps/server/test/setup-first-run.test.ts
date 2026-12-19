@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * First-run super-admin bootstrap — the whole attack surface of a self-hosted
  * first boot, so this suite is written against the ATTACK, not just the happy

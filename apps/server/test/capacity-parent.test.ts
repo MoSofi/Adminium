@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A limit held on the row a row points at — tickets of a type, within the
  * room's cap across the show's types — with holds that end on the clock, on

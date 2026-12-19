@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The four column RULES an admin can write (plan 50 phase C), from the override
  * row to the refusal.

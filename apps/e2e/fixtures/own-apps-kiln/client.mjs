@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A tiny Adminium API client for the Kiln Street fixture: cookies kept by hand,
  * the CSRF token read once from `/bootstrap`, `Origin` set to the server's own.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Limits on the night the venue's clocks go back (Sunday 25 October 2026,
  * Europe/London), with the server itself in another zone: each wall time of

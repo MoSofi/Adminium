@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `visitor-tiles`: four figures of what strangers did over the page's period, in one card. Views, visitors,
  * forms sent and product views, each with its change against the period held against when the page compares.

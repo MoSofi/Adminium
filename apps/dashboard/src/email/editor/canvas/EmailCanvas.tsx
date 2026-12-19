@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The canvas (comp 498-586, Appendix A §E2): the live-preview row with the
  * device segment, the paper, and the mail shell — client chrome, subject and

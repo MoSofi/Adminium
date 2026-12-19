@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A site's page on its app's customer side: a site app is one whose folder
  * holds `site/`, and only on a server that has sites; its page is the

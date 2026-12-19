@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * React-query keys for both automation surfaces (42-automations-and-workflow-
  * logs.md). Everything hangs off `['automations']` so one invalidation after

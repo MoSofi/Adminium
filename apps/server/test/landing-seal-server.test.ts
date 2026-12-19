@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE PUBLISH SEAL OF A LANDING PAGE, ON THE REAL SERVER: a landing pages
  * add-on installed beside the dashboard, its pages written by a person who

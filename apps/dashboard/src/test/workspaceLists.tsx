@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What the Library list tests share for workspaces: a server with two
  * workspaces and one database in none, the tab's choice, and a topbar that

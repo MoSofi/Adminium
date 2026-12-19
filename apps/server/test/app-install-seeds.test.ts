@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * AN APP'S STARTING ROWS ARE WRITTEN BY ITS INSTALL.
  *

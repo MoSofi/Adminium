@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `rules.band` as the manifest can see it: a link filled with the band a
  * number of the row falls in. A shop's lines pick their product's quantity

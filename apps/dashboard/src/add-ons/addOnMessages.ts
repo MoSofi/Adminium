@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The `addOns` namespace's readiness, the shape `studio` and `email` already
  * use (`i18n/deferredMessages.ts`).

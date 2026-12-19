@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE CLASS SWEEP: what an app said it keeps for a period, dealt with when the
  * period is over.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `page-wizard` template (archetype 12) — the stepped-flow shell the Import
  * Wizard (and future guided flows) mounts in: a numbered step rail, the

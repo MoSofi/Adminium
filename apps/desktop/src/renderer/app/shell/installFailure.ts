@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Why getting a project's packages failed, told apart from the installer's own
  * last lines: the four things a person can do something about, each in its own

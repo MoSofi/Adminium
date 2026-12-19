@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Playwright config for the live chat add-on's staff spec alone. The spec
  * composes its own server (`tests/liveChatStaffWorld.ts`) on `E2E_PORT`

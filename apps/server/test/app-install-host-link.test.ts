@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * AN APP LINKS TO A TABLE THE DATABASE ALREADY HAS.
  *
@@ -27,7 +27,7 @@ const MANIFEST = {
   name: 'Loyalty',
   version: '0.1.0',
   publisher: { id: 'adminium', name: 'Adminium' },
-  license: 'AGPL-3.0-only',
+  license: 'MIT',
   description: { key: 'd', fallback: 'Points per customer.' },
   categories: ['operations'],
   compatibility: { minAdminiumVersion: '0.1.0' },

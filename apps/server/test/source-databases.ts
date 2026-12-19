@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A throwaway SOURCE database on each engine (not the meta store: see
  * `meta-dialects.ts` for that), for suites whose claim is about the SQL a

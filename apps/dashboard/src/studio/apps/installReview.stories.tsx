@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The review of an app file before it is installed, card by card, and the
  * upload's choice when the app is installed already (drawn from notes). Nothing

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A small sales firm on a real database of each engine, for the row-limit
  * tests: the whole server, its tables made in SQL (so the tests do not wait

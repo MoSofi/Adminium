@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Distribution & correlation charts group: registry wrappers mapping stored
  * instance config + envelopes onto the @adminium/charts primitives

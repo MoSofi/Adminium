@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `{{reviewLink}}` — the link a review mail carries, made when the mail goes
  * and only then (`reviews/link.ts`), for a kind the outbox names

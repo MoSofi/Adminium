@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `llm.label` in the effective schema: an accepted LLM label bundle is a
  * real override row (`op: 'llm.label'`, origin 'llm', localized value) —

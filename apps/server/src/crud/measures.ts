@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Measures — folds over the rows of a table whose FK points AT the row being
  * listed. The compiler behind BOTH projection families: `agg=`'s row counts

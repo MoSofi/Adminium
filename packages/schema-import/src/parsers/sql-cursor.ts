@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Tiny token cursor over a single SQL statement (comments already stripped).
  * Understands quoted identifiers ("x", `x`, [x]), string literals ('x' with

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The dashboard's copy of the built-in nav groups, held equal to the canonical
  * list in `@adminium/add-on-contracts` (51a).

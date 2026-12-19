@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What the save tests share: a database's tables made by hand on the install
  * harness, the source a save reads, and the file it writes as the harness

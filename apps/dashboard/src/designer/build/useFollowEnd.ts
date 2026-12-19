@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The chat follows its end while the Designer writes, unless the person
  * scrolled up to read.

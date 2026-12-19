@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Wave 0046 (`public_sessions_ended`) and the repo around it, on every
  * available dialect: a session made before the wave is live and not ended;

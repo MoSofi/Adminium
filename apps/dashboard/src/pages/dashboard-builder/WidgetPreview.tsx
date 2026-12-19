@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Deterministic demo-data preview of a registry widget: renders the widget
  * through `WidgetHost` fed by its own seeded `demoData`, framed at a compact

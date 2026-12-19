@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The pages a stranger sees at `/x/`, as built: run as the last step of
  * `pnpm build`.

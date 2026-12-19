@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Everything a turn needs before the first provider call: who it runs as, what
  * it may read, what the model is told, and the one function that executes a

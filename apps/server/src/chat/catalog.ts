@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * FINDING A CHAT: which installed live chat add-on a visitor's address names
  * (`/x/chat/<add-on>`), with its tables and its settings.

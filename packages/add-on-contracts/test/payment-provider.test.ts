@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `payment-provider@1`: the demo provider against the conformance suite, and
  * the money helpers every provider converts with.

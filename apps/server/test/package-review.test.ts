@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * PACKAGES THE SERVER'S OPERATOR CHECKS BEFORE THEY ARE SERVED
  * (`add-ons/package-review.ts`), each rule both ways: under trial mode and the

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The `/email-templates` search contract: a link a new campaign starts with
  * is an `https://` address of at most 2048 characters, and anything else

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `dropColumns` — the narrow door for one column going from a table that
  * stays, run against a real database on every engine this machine has.

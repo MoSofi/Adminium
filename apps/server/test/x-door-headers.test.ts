@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The `/x/` doors' shared headers (`routes/x-door/headers.ts`): a second door,
  * registered as its own plugin beside the forms door, gets the forms door's

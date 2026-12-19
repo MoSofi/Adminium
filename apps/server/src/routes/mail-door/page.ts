@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The mail door's pages, drawn here in one pass as whole documents: the
  * unsubscribe page and its endings, and "This page isn't available".

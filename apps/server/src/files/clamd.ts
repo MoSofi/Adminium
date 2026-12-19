@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A CLIENT FOR CLAMAV'S DAEMON (clamd), as its own manual describes the
  * protocol: one command per connection, each sent as `z<COMMAND>\0` and

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 export { ThemeProvider } from './ThemeProvider.js';
 export type { ThemeProviderProps, ThemePrefChangeHandler } from './ThemeProvider.js';
 export { useTheme, useThemePrefs } from './useTheme.js';

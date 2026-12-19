@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * AN OWNER'S RULES ON A TABLE — stored, replaced, taken away, and judged.
  *

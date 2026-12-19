@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * MARKETING TEXTS on every engine this run can reach: the text consent log,
  * the stop list, the deliveries and the runs on a meta store of that engine,

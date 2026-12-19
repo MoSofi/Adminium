@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /** A skin session's folder as its preview stages it: what the page sends as the draft, and what its mark is taken of. */
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';

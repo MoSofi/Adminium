@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `settings.includedTables` consumption in the generation pipeline:
  * the model is restricted to the persisted selection before `generatePages`,

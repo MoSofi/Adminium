@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `chunker.ts` — huge-schema map-reduce (acceptance criterion 7): "A 300-table
  * synthetic schema chunks into ≥ 2 prompts each ≤ 45k estimated tokens;

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE APP'S MIRROR OF A MEMBERSHIP. The engine's record (`adminium_memberships`
  * and its periods) is the truth the gate reads; the app's member row and its

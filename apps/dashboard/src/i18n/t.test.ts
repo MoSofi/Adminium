@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The app translator keeps the stub's `t(key, fallback)` contract
  * (M8 assignment): before init it returns the fallback verbatim (unit

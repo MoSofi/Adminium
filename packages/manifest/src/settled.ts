@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A COLUMN A TOTAL MOVES AFTER THE SAVE, AND WHETHER ANYTHING HEARS IT.
  *

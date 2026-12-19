@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A yes/no in an app's settings row that switches part of its public side off
  * — online booking, new patients online, the kiosk — read from the source

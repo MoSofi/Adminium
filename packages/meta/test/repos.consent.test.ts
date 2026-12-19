@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The consent log, the address keys (wave 0065) and the stop list (0066), on
  * every available dialect: the log only grows (its one delete is a person's

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A rule's e-mail to the record's own address says its kind of mail and, for
  * marketing mail, why it writes ("Why you're writing"): the purpose is one of

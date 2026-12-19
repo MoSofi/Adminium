@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /** Making pictures with AI: the makers, their checks, and a fake. */
 export * from './types.js';
 export * from './bytes.js';

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `POST /public/uploads?ref=<ref>&column=<column>&name=<file name>` — A
  * GUEST'S FILE FOR AN APP'S FILE COLUMN (a customer's logo, a print job's

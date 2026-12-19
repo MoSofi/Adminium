@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A signed media link while its address is coming soon. The public gate
  * refuses every door of a coming-soon address asked from another host, but

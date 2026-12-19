@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * An app's own staff roles, signed in against the whole server on every
  * engine: a reception role that may see patients' personal columns and
@@ -62,7 +62,7 @@ const MANIFEST = {
   name: 'Front Desk',
   version: '1.0.0',
   publisher: { id: 'adminium', name: 'Adminium' },
-  license: 'AGPL-3.0-only',
+  license: 'MIT',
   description: { key: 'd', fallback: 'A front desk.' },
   categories: ['operations'],
   // The release that reads a limit's `writableFrom`.

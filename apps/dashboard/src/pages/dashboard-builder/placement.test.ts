@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Builder placement helpers: first-fit placement, insert/duplicate/ remove
  * with top-gravity compaction, config edit, and locked-path extraction.

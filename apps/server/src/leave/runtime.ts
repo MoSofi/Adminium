@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /** The leave rules, joined to what they read from the meta store. Built once, by `compose.ts`. */
 import { createServerI18n } from '@adminium/i18n/server';
 import { appTablesRepo, manifestsRepo, overridesRepo, permissionsRepo, rolesRepo, usersRepo, type AppTableRecord, type MetaDb } from '@adminium/meta';

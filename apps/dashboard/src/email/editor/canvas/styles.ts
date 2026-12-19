@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The eight style axes as canvas classes (the comp's `wrapOf`, 1407-1419).
  * The mail body is ALWAYS LIGHT, so the greys are the comp's

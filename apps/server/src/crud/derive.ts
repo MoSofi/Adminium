@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Derived fields on the CRUD read endpoints — the `compute=` param's
  * arithmetic half.

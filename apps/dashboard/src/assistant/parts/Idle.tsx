@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What the modal says before anybody has asked anything: what it can see on
  * this page, what it will do with that, and three things worth trying.

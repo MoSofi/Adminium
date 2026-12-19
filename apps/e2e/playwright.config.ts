@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Playwright config for the 3-engine e2e matrix: drives the BUILT server
  * serving the BUILT dashboard, seeded with the Northwind demo data by

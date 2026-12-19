@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The module an app's screens share: where a side is mounted, the config
  * Adminium serves beside it, and a staff side's reads and writes.

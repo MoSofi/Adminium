@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "ALREADY HERE": WHETHER A FOUND COMPANY IS A ROW OF THE COMPANIES TABLE.
  *

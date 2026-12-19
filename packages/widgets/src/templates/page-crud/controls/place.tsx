@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A place and an area in a record: the two controls a column gets when its
  * rule says it holds a position on the map (`place`) or a shape (`area`).

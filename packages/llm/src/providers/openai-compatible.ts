@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * OpenAI-compatible client: same Chat Completions wire format as OpenAI against
  * a user-supplied `baseUrl` (Groq, Together, vLLM, LM Studio, …). The Bearer key

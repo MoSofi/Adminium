@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * SETTLING A MEMBERSHIP against the demo service, on every meta store. The
  * app's tables are a small in-memory stand-in (the door and the write path

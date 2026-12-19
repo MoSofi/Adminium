@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The desktop capability grant table over REST — the route's gates, its
  * persistence, and its idempotency.

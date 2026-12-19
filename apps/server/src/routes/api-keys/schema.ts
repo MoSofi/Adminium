@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Zod schemas for the api-keys resource. The full secret appears exactly
  * once — in `apiKeyCreateReply.key` ("Copy it now — you won't be able to

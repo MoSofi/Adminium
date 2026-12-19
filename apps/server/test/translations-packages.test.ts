@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The installed packages' words held against their own English each night:
  * keys a package dropped are marked unused, keys it has again unmarked, a

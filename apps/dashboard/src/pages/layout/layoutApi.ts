@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Dashboard layout-persistence client — typed wrappers over the two write
  * surfaces the builder saves through:

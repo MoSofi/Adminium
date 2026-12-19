@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Sequelize parser — attribute and option shapes the Northwind models do not
  * use: the Model.init class form, camelCase timestamps, model-name references,

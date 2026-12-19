@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A row's files through the writes nobody made by hand: a rule's step, a
  * timed move, a row another row's move moved. None can judge a file it names

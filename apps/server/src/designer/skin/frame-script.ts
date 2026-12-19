@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE FRAMED SKIN PREVIEW'S HELPER: the first script of a shop's page when
  * the Designer shows a skin session's draft on the preview's own address

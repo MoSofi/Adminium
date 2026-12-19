@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `subscription-provider@1`: the demo provider against the conformance suite
  * in both of its styles, and what the demo does beyond it — retries and giving

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The public surface's shared runtime: the schema-view cache, the key
  * resolver, and the throttle on the two `touch` writes.

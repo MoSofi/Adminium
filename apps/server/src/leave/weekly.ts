@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE WEEKLY TEAM NOTE. Once an hour the schedule enqueues one job per
  * connection with a leave word, on the two days of the UTC week on which some

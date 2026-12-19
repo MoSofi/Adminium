@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The box of the "Sample data is loaded" banner, shared by the banner
  * (`SampleData.tsx`) and the slot an app's page keeps for it while the banner's

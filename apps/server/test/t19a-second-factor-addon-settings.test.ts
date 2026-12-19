@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * T19a proof (plan 92 T19, engine attacker review): an add-on's settings are
  * saved without a second factor (LA23). `addOnSettingsGrantHeld`

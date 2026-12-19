@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Why visitors can't reach this server, in the site card's words: the
  * reason line and where to go about it. The Studio's site card and the

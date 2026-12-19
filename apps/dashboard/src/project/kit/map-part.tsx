@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The kit's `MapView`, as code of its own: the dashboard's map, with a pin
  * for each point and a list beside it (under it, on a narrow screen), areas,

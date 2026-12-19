@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE MARKETING TEXT CONFIRM PAGE: where a person confirms, from the link in
  * the mail that asked them (`sms/marketing/confirm.ts`), that a business may

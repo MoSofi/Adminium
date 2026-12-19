@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Zod schemas for the first-run setup resource (naming:
  * `<resource><Action><Part>` consts, `z.infer` PascalCase types).

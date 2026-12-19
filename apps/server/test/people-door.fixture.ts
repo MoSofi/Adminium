@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /** An app with a table of people, the roles its door gives, and the kinds of account the door must tell apart. */
 
 import { LEAVE_MIN } from '@adminium/manifest';
@@ -16,7 +16,7 @@ export function peopleApp(key = 'hr'): Record<string, unknown> {
     name: 'People',
     version: '0.1.0',
     publisher: { id: 'adminium', name: 'Adminium', url: 'https://adminium.dev' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'mft.hr.desc', fallback: 'People.' },
     categories: ['operations'],
     compatibility: { minAdminiumVersion: LEAVE_MIN, engines: ['postgres', 'mysql', 'sqlite'] },

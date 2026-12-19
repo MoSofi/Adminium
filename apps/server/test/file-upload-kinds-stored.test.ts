@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A file column's guest upload may name every upload word the manifest knows,
  * and the stored rule takes all of them: an app that names nine or more kinds

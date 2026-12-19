@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /** `decidersOf`: the ladder of who decides a request, with a cover's rules and the repairs when nobody else is there. */
 import { describe, expect, it } from 'vitest';
 

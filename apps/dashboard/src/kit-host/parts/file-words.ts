@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /** A refused upload, in the reader's words: the kit's file parts share them. */
 import type { FileRefusal } from '../file-client.js';
 

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE ONLY FILE WITH STATEMENTS ON THE KEPT LEAVE TABLES. Each is written on
  * the caller's transaction, under the person's lock, with every value bound the

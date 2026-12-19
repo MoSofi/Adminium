@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Take the comments out of Adminium's own built JavaScript, for the Docker
  * image only.
@@ -21,7 +21,7 @@
  *     edited one and stop the boot;
  *   - licence comments, wherever they stand: those starting `/*!` and those
  *     naming `SPDX-` or `@license` (`// SPDX-License-Identifier: …` heads every
- *     file; the code is AGPL-3.0);
+ *     file; the code is MIT);
  *   - everything that is not an `@adminium/*` package's `dist/`.
  *
  * Source maps no longer match the stripped files, so they are deleted beside

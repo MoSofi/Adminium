@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE NAME AUTOMATIC TEXTS GIVE THE BUSINESS BY: the "not read" answer, a
  * STOP's confirmation, a country's opt-out line "through the business".

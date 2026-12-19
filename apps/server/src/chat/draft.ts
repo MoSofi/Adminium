@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "DRAFT WITH MILO" IN A WEBSITE CHAT: one model call that writes a reply
  * for a staff member to read, change and send themselves. It never sends.

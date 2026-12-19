@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Step 4 — "Generate": "Introspection + generation, identical to Studio
  * M5."

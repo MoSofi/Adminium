@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The data kit the dashboard publishes as `host.data`: the parts an add-on's
  * page is built from and the hooks it reads and writes its tables with. Its

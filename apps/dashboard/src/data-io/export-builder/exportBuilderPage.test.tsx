@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The Export Builder page through the real router at `/exports/new`: the
  * table list with its locked row, the step gating and its hints, the

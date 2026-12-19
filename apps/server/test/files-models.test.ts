@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A shop's models and fonts, told by their whole bytes: a GLB only when it
  * is self-contained glTF 2, an STL by its own form (never by "starts with

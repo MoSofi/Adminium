@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Config schemas for the `charts` family M4 base group (annex):
  * `chart-line-area`, `chart-bar`, `chart-donut`, `chart-sparkline`. PURE

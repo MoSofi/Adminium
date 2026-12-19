@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Mail on a trial (`email/trial-relay.ts`): all of it on, only through the
  * operator's relay, each rule shown both ways (on a trial, and as an ordinary

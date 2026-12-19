@@ -820,5 +820,5 @@ An honest anatomy includes the absences.
   model's reply before trusting any of it.
 - [Monorepo setup](/contributing/) — if you want to build this from source.
 
-Adminium is AGPL-3.0-only. If you plan to host it for other people, read the
+Adminium is MIT. If you plan to host it for other people, read the
 license before you plan anything else.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * sourceDaysRepo — adminium_source_days (0099): the calls each source of a
  * lead source add-on was asked on a UTC day, per spender (a staff member's

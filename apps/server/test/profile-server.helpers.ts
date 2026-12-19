@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A whole composed server under a profile (trial, hosted or none), for the
  * sweeps that prove each switch on the routes themselves.

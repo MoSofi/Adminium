@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Installing a project's packages whole: what is run, on a terminal and in the
  * desktop app, and that the mark is there only after a success.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Ledgers and postings as one manifest can check them: the declaration, the
  * receipt table, a posting's points and mappings, the fit of a posting with

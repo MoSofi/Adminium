@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A page (.html) or a stylesheet (.css) of an HTML site, as text a model reads.
  *

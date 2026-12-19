@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 import { PageRecord } from './PageRecord.js';
 import type { PageRecordRelated, RecordActivityFeed } from './PageRecord.js';
 import type { CrudApi, CrudReferenceCount, CrudRow } from '../page-crud/crud-api.js';

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A DESK'S MAIL, on SQLite, Postgres and MySQL: a received mail finds its
  * ticket (or is held, or dropped) by keyed digests alone; a reply's fate is

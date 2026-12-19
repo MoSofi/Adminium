@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `GET /apps/:key/records-statement`: what an app records, who can read it
  * and for how long, worked out when it is asked (`privacy/records-statement.ts`).

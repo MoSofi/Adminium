@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The words a stranger's page reads from this server: the ones people
  * changed for its language (approved ones only), and the server's languages

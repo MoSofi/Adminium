@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The install check's "Add-ons" card (`Installed Apps.dc.html`, the O3
  * additions): the add-ons the app names, one row each — ticked, what it is

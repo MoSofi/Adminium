@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The deferred `email` namespace's contract (39-email-templates-and-
  * campaigns.md; the `studio` gate's twin,

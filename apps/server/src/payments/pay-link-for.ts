@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A record's live pay link, for a printed document (an invoice's "Or pay
  * online" line and its code to scan).

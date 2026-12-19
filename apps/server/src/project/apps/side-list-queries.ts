@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A customer screen's search, sort and filter on a public list, judged against
  * what that list's entry in `manifest/access.json` declares.

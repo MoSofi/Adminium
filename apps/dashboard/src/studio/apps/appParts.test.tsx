@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The parts of an app in the dashboard: the settings page's Parts card with
  * the question each switch asks first, and the install check's ticks.

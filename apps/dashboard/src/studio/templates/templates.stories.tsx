@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Studio › Templates' cards, for the VRT: where the Designer runs (its Remix), and where it doesn't ("Remix needs
  * Adminium Designer" with the command). A card without a picture or a demo is among them. The server's facts are

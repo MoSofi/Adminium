@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A held row on an outbox with nowhere to write its wait: left out of each
  * batch until the wait is up, then sent like any other.

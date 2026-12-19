@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A shop that finds its guests by the address they type — an order's own
  * link, a guest's sign-in by an emailed link, "delete my details", bank

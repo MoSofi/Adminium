@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Helpers for the mail services' notice tests: the fixtures, a request and an
  * endpoint, and a self-signed certificate standing in for Amazon SNS's.

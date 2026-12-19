@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The frames: Desktop, Tablet and Phone, each the site drawn by
  * the same renderer visitors get, at its own width. The frame's width is the

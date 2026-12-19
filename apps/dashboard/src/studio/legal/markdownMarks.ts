@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The editor toolbar's marks: only what the legal texts' small Markdown
  * reads (`@adminium/legal-kit`'s `parse`): a heading, a bulleted list, a

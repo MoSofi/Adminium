@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Whose deciding code this server may run, as it is kept: the packages the
  * build bundles (`bundled-pins.ts`), the ones recorded when the bundled seed

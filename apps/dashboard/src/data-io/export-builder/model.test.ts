@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The Export Builder's draft rules: the comp's header casing, the three
  * add outcomes (731-737), the per-family budgets, duplicate

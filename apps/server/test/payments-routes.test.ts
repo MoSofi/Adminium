@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Studio → Payments, setting up a service: who may read and change it, a
  * wrong paste refused before anything is saved, a key saved into the
@@ -49,7 +49,7 @@ const MANIFEST = {
   name: 'Card payments',
   version: '1.0.12',
   publisher: { id: 'adminium', name: 'Adminium', url: 'https://adminium.dev' },
-  license: 'AGPL-3.0-only',
+  license: 'MIT',
   description: { key: 'addon.payments-stripe.line', fallback: 'Connects to Stripe.' },
   categories: ['payments'],
   compatibility: { minAdminiumVersion: '0.3.30', requires: ['outbound-http'] },

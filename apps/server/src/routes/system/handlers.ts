@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /** Handlers for the system resource (route-module layout). */
 import { settingsRepo, type MetaDb } from '@adminium/meta';
 import { sql } from 'kysely';

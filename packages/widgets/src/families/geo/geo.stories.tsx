@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * TRACK COMM-GEO `geo` family stories (annex): the MapLibre bubble map and the
  * region-coded tilegram, the four WidgetFrame states through WidgetHost

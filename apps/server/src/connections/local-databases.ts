@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Allow databases on this server": whether a production server's source
  * connections may reach any database on its own loopback.

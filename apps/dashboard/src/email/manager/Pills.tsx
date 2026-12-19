@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The two pills every card and row carries (comp 1384-1386): the language
  * code — warn-tinted while the variation still needs translation — and the

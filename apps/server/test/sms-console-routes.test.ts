@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Studio → Texts beside the provider card: the limit and hours, Activity and
  * settling an unknown, the do-not-text list, and text templates. Under the

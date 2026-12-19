@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The editor's draft (`model/doc.ts`): the four things a save carries — name,
  * category, status and the envelope — as one value, so history snapshots and

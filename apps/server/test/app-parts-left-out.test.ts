@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A PART OF AN APP BUILT ON AN ADD-ON IT ONLY SUGGESTS. Installed without the
  * add-on, the part is left out — its tables are not made, and what names them

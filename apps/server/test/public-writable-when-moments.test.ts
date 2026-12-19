@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A public change allowed only inside a window read from moments — a refund
  * until seven days before the event, a change until two days before arrival

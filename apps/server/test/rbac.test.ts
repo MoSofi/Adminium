@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * RBAC enforcement integration tests: the permission matrix over real
  * routes, denied-audit rows, role lifecycle, hard-locked built-ins,

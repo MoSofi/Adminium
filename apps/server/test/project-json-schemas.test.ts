@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The JSON Schemas shipped in `schemas/` are the ones the file schemas
  * generate. `project-schemas:check` runs the same comparison against the

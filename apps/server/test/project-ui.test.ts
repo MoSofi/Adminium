@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `@adminiumjs/adminium/ui` (`src/ui/index.ts`): the define helpers, and the
  * kit it hands out from the host runtime, or refuses outside a dashboard.

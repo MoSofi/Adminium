@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Pure-geometry tests for the distribution & correlation charts:
  * deterministic path strings (Node-vs-golden, no DOM), RTL mirroring of the

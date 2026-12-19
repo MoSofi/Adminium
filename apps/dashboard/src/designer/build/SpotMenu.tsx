@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What a click on a picture spot meant, asked while pointing: change its
  * picture (the picture dialog, on that spot), or point at it as at any other

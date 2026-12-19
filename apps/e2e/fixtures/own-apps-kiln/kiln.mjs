@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Kiln Street Pottery, as data: the tables a person makes in Studio, the rows
  * they type in, and the setup around them. Plain values only; `build.mjs`

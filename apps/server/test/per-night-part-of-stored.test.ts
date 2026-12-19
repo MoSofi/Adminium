@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A credit priced as its stay was charged (`perNight.of`), on every engine: a
  * stay priced at 100 a night, then the room's rate raised to 150. A credit for

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The work bar's levels and the page's one view or two, driven with numbers:
  * the unit tests' DOM lays nothing out, so the rule is one pure function and

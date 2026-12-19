@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Driver error → typed `AdapterError` mapping. mysql2 errors carry a symbolic
  * `code` (`ER_ACCESS_DENIED_ERROR`, …) plus `errno`/`sqlState`; socket-level

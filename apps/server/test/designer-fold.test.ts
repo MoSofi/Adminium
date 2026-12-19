@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What a turn no longer needs is cut before each call to the model.
  * The cuts are a view: same messages, same calls, same order; and nothing the

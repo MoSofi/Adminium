@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The two ends of relation inference that live in the SERVER, not the
  * engine — both of which were open.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A STAFF PERSON'S ROWS, FOUND BY THE ACCOUNT THEY ARE: every row of an
  * installed app whose `identity` column names it (the erasure and the download

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * BLANK TEXT IS NO DATE, on SQLite, Postgres and MySQL. Postgres and MySQL
  * refuse `""` for a day or a time; SQLite kept it, so a required date held

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `page-master-detail` binding: projects the page envelope onto the
  * `PageMasterDetail` template from `@adminium/widgets`.

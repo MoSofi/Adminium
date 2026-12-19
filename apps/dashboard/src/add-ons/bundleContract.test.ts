@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Does an add-on page bundle, BUILT THE WAY A REAL ONE IS BUILT, actually reach
  * the host through the shims? (51d)

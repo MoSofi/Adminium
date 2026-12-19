@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The owner's own copy of an installed app, on its page (`Maker Shop Look and
  * Legal.dc.html`, P5 E1–E2):

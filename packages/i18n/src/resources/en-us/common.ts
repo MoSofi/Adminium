@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * GENERATED MIRROR of ../../../locales/en-US/common.json — do not edit by hand.
  * The JSON file is the canonical hand-authored bundle;
@@ -26,7 +26,7 @@ export default {
   "auth": {
     "headline": "Turn any database into a dashboard.",
     "description": "Connect PostgreSQL and Adminium generates a themeable, permission-aware admin app — no code required.",
-    "trust": "AGPL core · Self-hosted · Your data stays yours",
+    "trust": "Open source · Self-hosted · Your data stays yours",
     "signIn": {
       "title": "Welcome back",
       "subtitle": "Sign in to your Adminium server.",

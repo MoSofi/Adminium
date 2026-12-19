@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * rowSurfacesRepo — adminium_row_surfaces (0158): the customer surface a row
  * was made through, read when the mail about it builds its links.

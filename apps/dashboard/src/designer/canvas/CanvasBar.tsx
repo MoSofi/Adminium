@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The canvas bar: All frames / Desktop / Tablet / Phone, the zoom
  * (out, the real scale, in, Fit), Undo and Redo, and the status line at the

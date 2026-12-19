@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A Library list's "Shown in" cut: in One at a time it follows the tab's
  * workspace; in All in one menu it is the list's own Workspace filter, which

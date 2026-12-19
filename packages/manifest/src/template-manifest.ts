@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHAT A SITE OR A TEMPLATE MAY HOLD: an allow-list, not a deny-list.
  *

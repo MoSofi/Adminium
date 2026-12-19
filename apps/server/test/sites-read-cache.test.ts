@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What the site door keeps (`sites/read-cache.ts`): an answer for its time,
  * dropped at once by a write to its table (and only its table), and no more

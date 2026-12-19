@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Loaded-render probe shared by the four-state and config-fuzz harnesses.
  * Renders a widget's (lazy) component directly inside a Suspense +

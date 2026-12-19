@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The seven money-shaped blocks (comp 328, 330-334, 338): late fees,
  * multi-currency, recurring, discount codes, tax breakdown, payment history

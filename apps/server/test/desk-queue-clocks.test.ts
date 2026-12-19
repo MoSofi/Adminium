@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A DESK'S CLOCKS AND QUEUE, on SQLite, Postgres and MySQL: rounds kept and
  * stamped on the ticket, a stopped round never written again, an edit to the

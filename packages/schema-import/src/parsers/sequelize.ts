@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Sequelize model parser, tokenizer level: `sequelize.define('name', {attrs},
  * {options})` and `class X extends Model {}` + `X.init({attrs}, {options})`

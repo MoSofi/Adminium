@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /** The gates' inputs, what they need, and what they answer (see `index.ts`). */
 import type { AppManifest } from '@adminium/manifest';
 

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * MILO'S DRAFTS THROUGH A REAL PROVIDER CLIENT: a live chat reply and a
  * landing page, asked of the `@adminium/llm` client itself (only `fetch` is

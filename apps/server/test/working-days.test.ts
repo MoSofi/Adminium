@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The count `addWorkingDays` makes, on its own: the received day (a working
  * day, before the cut-off), the days after it, the closures skipped, and how

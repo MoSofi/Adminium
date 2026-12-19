@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The Designer's turn: a person's message, the model and its tools in a loop,
  * then the engine's verdict.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Where strangers came from, per door and day (wave 0165), on every available dialect: a store from
  * before the wave upgrades with nothing in it, and a run stopped between its steps is finished by the next; an add

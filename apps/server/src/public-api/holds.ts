@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE HOLDS GATE: an entry open only to a person who holds something. A
  * read or a create through an entry with `holds` is refused as

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A condition an app's rule writes that asks an add-on's words ("is the
  * variant this request names back in stock?"): the builder shows it as a

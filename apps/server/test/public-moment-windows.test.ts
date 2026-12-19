@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A guest's change open only inside a window read from moments, and a guest's
  * move judged against the clock, through the whole public API on an installed

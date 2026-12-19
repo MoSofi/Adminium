@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A RELEASED-SHAPE ADD-ON, INSTALLED FOR REAL.
  *

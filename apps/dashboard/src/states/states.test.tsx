@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * System states: the map covers all 12 ids with the comp copy, and
  * StateHero renders code/glyph/copy/CTAs/diagnostics.

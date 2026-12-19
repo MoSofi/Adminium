@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `adminium try` makes and keeps its own secret: the quickstart's
  * `npx @adminiumjs/adminium try` stopped at once without ADMINIUM_SECRET.

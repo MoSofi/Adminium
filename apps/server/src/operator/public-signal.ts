@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "What strangers are served may have changed": said by whatever rewrites
  * served files in place (a build of the project's apps, which the Designer

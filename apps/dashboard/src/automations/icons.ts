@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The automation surfaces' private icon vocabulary, resolved through a LOCAL
  * map of static imports (the rule `gen-icon-core.mjs` documents, and the

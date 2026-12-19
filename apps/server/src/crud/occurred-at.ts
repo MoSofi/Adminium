@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHEN IT REALLY HAPPENED — a staff device's own time for a write it sends
  * late: a door scan made without signal and sent when the phone is back

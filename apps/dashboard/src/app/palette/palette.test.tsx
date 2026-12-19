@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * ⌘K palette: fixed group order Actions → Navigate → Recent → Records,
  * client-side nav filtering, the DEBOUNCED async Records group from `GET

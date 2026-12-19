@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE CHECKS A MODEL'S WORD PASSES BEFORE IT IS WRITTEN.
  *

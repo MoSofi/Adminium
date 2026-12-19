@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A designer invoice's Payment panel, as the add-on host publishes it: the
  * record page's panel read for the document, its code fetched the first time

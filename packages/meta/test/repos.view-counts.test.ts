@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Strangers' views counted per day (wave 0096) and the visitors who said yes
  * to "Per visitor" with the pages they saw (wave 0097), on every available

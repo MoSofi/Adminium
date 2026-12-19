@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Moves that wait for things, moves the clock makes, deadline stamps and a
  * public change allowed inside a window reach the store whole, on every

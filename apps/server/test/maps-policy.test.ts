@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Whether maps are on, and what follows from it: the content security
  * policy names the map server only while they are, the bootstrap hands a

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHAT IS INSTALLED, ASKED ON EVERY WRITE: `recent()` reads the store's stamp
  * at most once a second, on each meta engine.

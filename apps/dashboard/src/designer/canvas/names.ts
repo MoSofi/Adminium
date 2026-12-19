@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The canvas's names for what it draws: a frame's name, a node's kind and the
  * chip over a selected node. Their own module so the frames, the text editor

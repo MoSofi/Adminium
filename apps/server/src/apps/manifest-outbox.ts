@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The emails an app sends, as its manifest declares them: the outbox (which
  * table is the log, who a row goes to, what queues one) and the templates

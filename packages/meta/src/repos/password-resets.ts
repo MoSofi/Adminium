@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * passwordResetsRepo — adminium_password_resets. Carries both reset and
  * invite-activation tokens; single-use.

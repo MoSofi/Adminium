@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * AN ADD-ON'S ROWS LET GO WHEN THEY EXPIRE (`expire` on a table of its own).
  *

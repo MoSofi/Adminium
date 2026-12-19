@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A DATE SO MANY WORKING DAYS ON (`addWorkingDays`, a stamp) — a print job's
  * ready-by, a made-to-order item's dispatch day — on the venue's clock.

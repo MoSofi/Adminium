@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE RULES THAT HAND ROWS TO A LEDGER — read, drawn, switched, taken away.
  *

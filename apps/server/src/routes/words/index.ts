@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `GET /words/:addOn/:wordsId?table=<stored name>&ids=<id,id,…>[&date=][&connectionId=]` —
  * WHAT STAFF ARE TOLD of the rows a screen shows, in an add-on's stock words.

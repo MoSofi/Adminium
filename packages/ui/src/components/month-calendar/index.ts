@@ -1,2 +1,2 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 export { MonthCalendar, type MonthCalendarProps } from './MonthCalendar.js';

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Wave 0173: the words store takes every package's words, on every available
  * dialect. A core word there before the upgrade reads as a person's word for

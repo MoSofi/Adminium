@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A site template to remix in a test: a blank site with a menu the site shows,
  * a picture its author took (`own`), made-up sample rows that add a picture,

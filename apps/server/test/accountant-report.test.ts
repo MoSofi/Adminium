@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE ACCOUNTANT'S REPORT, on SQLite, Postgres and MySQL: fixed columns, figures
  * from `leaveState`, one reader, 24 hours, and every download logged first.

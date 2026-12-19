@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The project's databases on a real instance: a real SQLite source, a real
  * meta store and the real adapters, as a project boot runs them.

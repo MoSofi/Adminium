@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * FORMS: THE ADD-ON BLOCK'S `forms` WORD.
  *

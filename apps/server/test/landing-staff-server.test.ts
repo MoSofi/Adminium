@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHAT A LANDING PAGES ADD-ON'S SCREENS ASK THE ENGINE, ON THE REAL SERVER: a
  * forms add-on and a landing pages add-on installed beside the dashboard, on

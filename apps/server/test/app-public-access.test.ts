@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The endpoints an app's `publicAccess` becomes, before any table exists:
  * each named after its real table, a claim kept apart from a public read of

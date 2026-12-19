@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The nonce of a person's private calendar link (wave 0101), on every available
  * dialect: made once however many ask at once, replaced by a renew, one

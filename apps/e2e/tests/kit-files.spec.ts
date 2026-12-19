@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The signature pad and the photo field on an app's own screen: a crew's
  * phone signing a job off.
@@ -40,7 +40,7 @@ const MANIFEST = {
   name: 'E2E Kit Files',
   version: VERSION,
   publisher: { id: 'adminium', name: 'Adminium' },
-  license: 'AGPL-3.0-only',
+  license: 'MIT',
   description: { key: 'mft.e2e-kit-files.desc', fallback: 'A crew phone that signs a job off.' },
   categories: ['operations'],
   compatibility: { minAdminiumVersion: '0.3.26' },

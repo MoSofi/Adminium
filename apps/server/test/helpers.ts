@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /** Shared test helpers (not collected by vitest — no .test suffix). */
 import type { InjectOptions } from 'fastify';
 

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE MEMBERSHIPS TAB'S SWITCHES AND COUNTS, through the staff routes, on
  * every meta store.

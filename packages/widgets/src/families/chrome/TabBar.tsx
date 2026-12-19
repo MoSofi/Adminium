@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `tab-bar` (annex) — icon+label underline or pill tabs driving panel
  * visibility; supports count pills in labels and cross-page link tabs. Evidence:

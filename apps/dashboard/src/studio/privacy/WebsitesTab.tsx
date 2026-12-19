@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Your websites" (comp `Privacy And Public Pages.dc.html`, board 5): the
  * websites that may show a form or the chat in a frame.

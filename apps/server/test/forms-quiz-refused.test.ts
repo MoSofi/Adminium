@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * D44 (plan 92): A QUIZ IS NEVER SERVED BY A FORMS DOOR, on the real server
  * over a forms add-on, its tables on each engine.
@@ -49,7 +49,7 @@ function school(): Record<string, unknown> {
     name: 'School',
     version: '1.0.0',
     publisher: { id: 'adminium', name: 'Adminium' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'd', fallback: 'A small school.' },
     categories: ['crm'],
     compatibility: { minAdminiumVersion: '0.3.40', engines: ['postgres', 'mysql', 'sqlite'] },

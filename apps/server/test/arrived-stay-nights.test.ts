@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A stay whose guest has arrived (a night rule's `arrived` states) is judged
  * from the venue's today on, on every engine, the clock fixed: moved to a

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * An email that lists rows (an order's tickets, each with its QR code) and a
  * QR code in an image, in the manifest: what a template may say, and what

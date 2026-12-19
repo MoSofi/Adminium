@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A released app's slot limit (no hours, closures, pauses or notice) judges a
  * change exactly as it always did, on every engine, at a fixed time: a party

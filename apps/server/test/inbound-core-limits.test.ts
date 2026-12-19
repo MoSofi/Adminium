@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What keeps one bad event, or one bad hour, from hurting the whole server:
  * a process-killing event ends, an outage waits, parse jobs yield to everything

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Connected accounts (wave 0100), on every available dialect: one account per
  * install and target, a link per target that a new one retires, a flow used

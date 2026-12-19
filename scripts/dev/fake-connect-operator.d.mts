@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /** Types for `fake-connect-operator.mjs`, for the tests that start it. */
 
 export declare const SCENARIOS: readonly string[];

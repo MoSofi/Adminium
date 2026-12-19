@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * SAMPLE DATA REMOVED AND ADDED AGAIN AROUND A ROW THE OPERATOR'S RECORD LOCKS.
  *

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Where a sign-in lands someone who opens only an app's own screens (a till's
  * cashier): straight on those screens, not through the dashboard.

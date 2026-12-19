@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 import type { Dialect } from '@adminium/engine';
 
 import type { ResolvedColumn } from './identifiers.js';

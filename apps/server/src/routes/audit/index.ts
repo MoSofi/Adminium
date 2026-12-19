@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Audit query routes: `GET /audit` with category/actor/date-range/resource
  * filters and keyset pagination on `(created_at, id)` descending (both

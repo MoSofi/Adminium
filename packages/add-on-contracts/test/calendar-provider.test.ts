@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `calendar-provider@1`: the conformance suite against the built-in demo, and
  * the guard every real provider is called through.

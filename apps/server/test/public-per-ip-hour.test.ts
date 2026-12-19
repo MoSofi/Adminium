@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * An entry's own hourly cap per visitor (`anonymous.perIpHour`), through the
  * real installer and the public route, on every engine: the eleventh create

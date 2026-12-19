@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A SHOP'S PRODUCT ASSETS ANY VISITOR'S BROWSER MAY LOAD, through the whole
  * server, on every engine this run can reach, from an app installed by the

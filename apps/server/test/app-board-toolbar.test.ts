@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A board's toolbar and cards (`config.board.toolbar`, `card.secondAmount`,
  * `card.daysSince.label`), on every engine, through the whole server: a sales
@@ -66,7 +66,7 @@ const MANIFEST = {
   name: 'Sales',
   version: '1.0.0',
   publisher: { id: 'adminium', name: 'Adminium' },
-  license: 'AGPL-3.0-only',
+  license: 'MIT',
   description: { key: 'd', fallback: 'A sales desk.' },
   categories: ['operations'],
   compatibility: { minAdminiumVersion: '0.3.35' },

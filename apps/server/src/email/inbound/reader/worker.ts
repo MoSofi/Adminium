@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE PARSE, IN A WORKER THREAD OF ITS OWN: the one place a raw mail's MIME
  * structure is walked. This file is both sides of it:

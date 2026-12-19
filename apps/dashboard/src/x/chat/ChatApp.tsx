@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A LIVE CHAT'S PAGE (`/x/chat/<addOn>`), loaded as a chunk of its own so a
  * form's page never pays for it.

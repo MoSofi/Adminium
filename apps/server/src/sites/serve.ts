@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A SITE'S PAGE, on its app's customer side (the mount, a copy, a mapped
  * host): the stranger's bundle (`/x/`), told in its head which site it draws

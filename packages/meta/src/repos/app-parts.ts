@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * appPartsRepo — adminium_app_parts (0077): the rows an install made of the
  * parts its file carries (a report document, an invoice layout, a scheduled

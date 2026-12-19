@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A SKIN STARTED AS A COPY OF ONE OF THE APP'S BUILT-IN LOOKS, in the Designer.
  *

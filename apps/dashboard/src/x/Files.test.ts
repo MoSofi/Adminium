@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A file sent from a landing page's form block goes by the block's own form:
  * its human check and its upload both carry `on=<page key>` (the door binds

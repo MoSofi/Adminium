@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A held message's days read from an add-on's setting: the value the operator
  * saved, else the default the add-on declares. A fresh install whose ladder

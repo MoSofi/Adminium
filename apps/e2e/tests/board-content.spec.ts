@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What a board page says beyond its columns, and a card that is the whole
  * team's, as a browser draws them.

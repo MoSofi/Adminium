@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Customer surfaces in the meta store (0157): the members of a surface's
  * group, and the surface a public session or sign-in link is on.

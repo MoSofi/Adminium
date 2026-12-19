@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What the canvas shows, apart from the document: which frames, which one is
  * edited, the zoom, the selection and the hover, the toasts and the line the

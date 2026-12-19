@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE "ABOUT" PRICE OF A FILL: a provider's list price for the few models it
  * is shown for, with the day the list was read.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A formula over personal data, into a column the app marks personal, on every
  * engine: a hotel's `guest_name` joined from a guest's first and last names,

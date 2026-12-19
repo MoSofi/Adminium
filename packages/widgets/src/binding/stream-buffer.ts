@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Bounded, newest-first stream buffer. Pure and immutable so the fold is
  * unit-testable without a socket or the DOM:

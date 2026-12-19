@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Presence (`presence.ts`): one request a minute while the tab is visible and
  * the person did something in the last five minutes; nothing from a hidden tab

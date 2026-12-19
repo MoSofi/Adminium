@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * VISIT COUNTING, drawn: its own chunk, loaded by `./VisitCountingSlot.tsx` only when there is something to draw.
  * Every word is the server's (`@adminium/legal-kit`'s banner words, in the page's language); none is in a bundle.

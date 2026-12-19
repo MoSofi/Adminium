@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * EVERY PART OF A PERSON BROUGHT IN FROM A FILE, FILLED OR EMPTY: a
  * person whose line gives no private detail still gets their one row of

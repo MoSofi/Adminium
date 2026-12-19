@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The Designer's skin sessions: a session of its own kind, with
  * its own prompt and tools, writing only `skins/<folder>/`.

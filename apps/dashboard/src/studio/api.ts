@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Studio API client — thin typed wrappers over the connect flow endpoints. Shapes
  * mirror the server Zod reply schemas

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * AN APP REUSES A TABLE WHOSE KEY IT NUMBERS, AND A NEW TABLE LINKS TO IT.
  *
@@ -32,7 +32,7 @@ const MANIFEST = {
   name: 'Shop',
   version: '1.0.0',
   publisher: { id: 'adminium', name: 'Adminium' },
-  license: 'AGPL-3.0-only',
+  license: 'MIT',
   description: { key: 'd', fallback: 'A shop.' },
   categories: ['operations'],
   compatibility: { minAdminiumVersion: '0.1.0' },

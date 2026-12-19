@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * CLI exit codes. The `apply-llm-response` triple is a published contract
  * ("Exit codes: `0` applied, `2` validation failed, `3` nothing accepted")

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The three modules every parser shares: the native-type map, the
  * CHECK-constraint reader and the string-scanning primitives. They are unit

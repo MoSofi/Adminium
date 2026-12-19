@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "SEND A SURVEY", THE ADD-ON'S OWN STEP, on SQLite, Postgres and MySQL, the
  * way an owner meets it: a rule on the CRM's jobs, saved by a Super Admin

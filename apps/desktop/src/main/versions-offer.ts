@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The offer to keep versions, for a project opened on a computer with no git
  * what the page is told, and what its buttons do.

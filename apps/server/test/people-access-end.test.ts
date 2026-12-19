@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * ONE END-OF-ACCESS RULE. From the moment an account's date passes it reads as
  * suspended at every door, before the leaving run has been and after it. The

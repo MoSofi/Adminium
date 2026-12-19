@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * One-call wiring for jobs + realtime: builds the hub, handler registry (with
  * the demo `noop-progress` handler), polling worker and croner scheduler,

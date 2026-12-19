@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Add-on data layer over `/api/v1/add-ons`
  * (`apps/server/src/routes/add-ons/`).

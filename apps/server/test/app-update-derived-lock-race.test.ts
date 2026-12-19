@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * AN UPDATE'S DERIVED-COLUMNS FILL THAT LOSES A LOCK RACE IS RUN AGAIN.
  *
@@ -41,7 +41,7 @@ function shop(version: '0.1.0' | '0.1.1'): Record<string, unknown> {
     name: 'Shop',
     version,
     publisher: { id: 'adminium', name: 'Adminium', url: 'https://adminium.dev' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'mft.shop.desc', fallback: 'A shop.' },
     categories: ['crm'],
     compatibility: { minAdminiumVersion: '0.3.28', engines: ['postgres', 'mysql', 'sqlite'] },

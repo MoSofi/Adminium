@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The dashboard's data routes over an invoicing app installed by the real
  * installer (`installInvoicing`): a second Adminium, with the full data API,

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * An app's entry under the reserved key `site`, which opens a table to what
  * the app's site shows and to nothing else: it only reads, names what it

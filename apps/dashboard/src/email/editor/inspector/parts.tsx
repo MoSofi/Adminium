@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The inspector's small shared parts: the panel eyebrow (the comp's 11 px
  * uppercase label), the option button (the comp's `optBtn`, 1516), the

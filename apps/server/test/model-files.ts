@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Models and fonts made byte by byte for tests: a GLB, an STL in both its
  * forms, a 3MF package, a WOFF2 header, each well made unless told to lie.

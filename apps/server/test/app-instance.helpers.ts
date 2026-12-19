@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A server dressed the way a person dresses theirs (a name, a colour, a logo,
  * two languages, changed words, an edited password-reset email, plain and

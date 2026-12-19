@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A PROOF IS OF AN ADDRESS. A guardian link reaches a student on proofs made
  * by people through the address they sign in with (`public-api/guardians.ts`):

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A rule an add-on's shape set: the inspector says whose it is, and switching
  * it off asks first, naming what stops being guaranteed. A rule nobody's

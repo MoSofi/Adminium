@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `GET /api/v1/analytics/visitors` — what strangers saw, for the Analytics
  * place's Visitors tab: every install's counts at once.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `export-run` job handler: drains one adminium_exports request through
  * the crud list pipeline and lands the artifact in file storage.

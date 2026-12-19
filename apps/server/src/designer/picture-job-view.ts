@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What a page is told about a picture make: plain types with no imports, so
  * the events a session sends can name them without importing the job runner.

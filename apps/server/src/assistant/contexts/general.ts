@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Everywhere else: a page with no context of its own (Home, the settings
  * screens, an app's framed staff side). The assistant answers questions about

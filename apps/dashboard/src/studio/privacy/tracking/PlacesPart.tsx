@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Tracking › Places (frame 4): where visitors arrive (landing pages, forms, each app's site and customer side). Each
  * place follows the server unless it is given values of its own; a site or app added later follows the server.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The `adminium dev` supervisor: start, restart on a change, rebuild hooks,
  * actions, pages and widgets without one, survive a bad build or a crash, and

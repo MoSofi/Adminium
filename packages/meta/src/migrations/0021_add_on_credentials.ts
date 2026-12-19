@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Wave 0021 — `adminium_add_on_credentials`: the secret a connected add-on was
  * given, and nothing else.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A phone side from the terminal: `adminium app new --mobile` and
  * `adminium app approve-build`.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE PEOPLE DOOR'S WORK, apart from its routes: reads a person's row as the
  * caller may read it, and says where their account stands.

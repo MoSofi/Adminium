@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE DESK'S INTAKE, on SQLite, Postgres and MySQL: a received mail opens a
  * ticket (its customer, its code, its route, its next person, its clocks),

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A link that may name only some rows (`column.linkable`), for people who
  * reach only some of the rows it names: a quote names only an open deal.

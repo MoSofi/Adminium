@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A record's history also lists what a rule wrote to it, against the whole
  * server on every engine: under the rule's name, cut to the reader's columns

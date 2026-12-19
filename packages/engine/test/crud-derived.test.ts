@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The derived-column vocabulary reaches the SERVER through
  * `@adminium/engine/config` and nowhere else.

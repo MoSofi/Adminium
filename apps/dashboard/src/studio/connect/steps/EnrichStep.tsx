@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Step — "Enrich with AI". Three option cards ("Use my AI provider" / "Copy a
  * prompt to my own AI tool" / "Skip — use heuristics only"), a shared options

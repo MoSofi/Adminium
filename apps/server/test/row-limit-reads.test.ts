@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A role whose rows are limited, held to it where a person reads a table and
  * where they name one row by its key, against the whole server on every

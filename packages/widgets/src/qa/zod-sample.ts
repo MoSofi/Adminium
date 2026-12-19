@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Deterministic "valid config" sampler for the config-schema fuzz harness
  * (#4/#17 spirit, (3)): generate N random *valid* configs from a widget's

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Swimlane timeline geometry (`chart-timeline-lanes`,
  * research/widget-registry.md): stacked horizontal lanes with events positioned

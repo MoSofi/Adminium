@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Numbers, changes and days in the reader's own language: its digits (Arabic
  * in ar-EG), its separators, and a day as "3 Dec" or its equivalent.

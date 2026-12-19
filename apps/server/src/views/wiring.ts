@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Visitor counting as the server composes it: one counter, one visitor door
  * and one keeper of arrivals (where visitors came from, `arrival.ts`) per process, the minute flush, the daily sweep, and when counting

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * How every Adminium connection to MySQL/MariaDB spells time: a session in UTC,
  * `TIMESTAMP` values read back as UTC, and a `DATE` as its `YYYY-MM-DD` text.

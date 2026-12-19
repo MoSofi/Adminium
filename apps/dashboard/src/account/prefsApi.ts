@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Per-user preference API client: `GET /api/v1/me/prefs` → raw nullable
  * overrides + server-resolved axes; `PATCH /api/v1/me/prefs` with

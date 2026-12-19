@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What a named board says of its headings, its cards and itself beyond its
  * columns (an app's `config.board`: `columnsFrom.badge`, `card`, `note`).

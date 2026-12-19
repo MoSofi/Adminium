@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE MAILS A DESK SENDS A CUSTOMER BY ITSELF, on SQLite, Postgres and MySQL:
  * a guest's form is refused while the server has no sender that works or the

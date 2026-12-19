@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE ROWS AN ADD-ON STARTS WITH are written once, by its install, into
  * tables that are empty: in the installing person's language, with the

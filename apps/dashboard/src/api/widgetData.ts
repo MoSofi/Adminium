@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Widget-data binding: one `POST /api/v1/widget-data/batch` round trip per
  * dashboard page mount — `{ requests: [{ instanceId, descriptor }], params

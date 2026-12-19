@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * OPENING BALANCES. What a company brings over from its previous records when
  * it starts: each person's annual leave left on the go-live day, and leave

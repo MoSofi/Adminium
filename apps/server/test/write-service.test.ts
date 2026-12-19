@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The write service: the order a write runs in, what hooks may change, and
  * that a server with no hooks sends exactly the statements it always sent.

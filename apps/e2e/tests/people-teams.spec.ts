@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The console's people screens and the two cards of notification settings,
  * as a browser draws them (plan 67, T30 and T33).

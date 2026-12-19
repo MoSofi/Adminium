@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Relations tab: declared FKs read-only, inferred relations with confidence
  * and accept/suppress (relation.add / relation.remove ops, accept →

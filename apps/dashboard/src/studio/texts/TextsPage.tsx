@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `/studio/texts`: Workspace settings → Texts (comps `Texts Setup`, `Text
  * Templates`, `Texts Activity`; no comp is drawn yet, so the design prompts

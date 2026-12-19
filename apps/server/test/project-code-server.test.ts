@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A project's hooks and actions inside a composed server: a hook's rejection
  * on a single edit, a bulk edit, a delete, the public API and a CSV import;

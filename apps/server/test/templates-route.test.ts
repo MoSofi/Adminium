@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `GET /api/v1/templates/catalog/:key/:version`: what a door asks of the live
  * templates list before it offers a remix. Held by `designer:use`, absent on a

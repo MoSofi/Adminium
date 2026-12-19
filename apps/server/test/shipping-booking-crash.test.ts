@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * BUYING A LABEL ONCE, with the booking table itself on SQLite, Postgres and
  * MySQL and a carrier that counts every purchase. Each crash point leaves a

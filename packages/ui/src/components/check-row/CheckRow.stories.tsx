@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The two shapes the comp draws (402–407, 494–500): label + detail, and label +
  * a trailing mono scope. Dark, RTL, density and accent come from the Storybook

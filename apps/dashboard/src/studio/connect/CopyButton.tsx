@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Copy-to-clipboard button used across the BYO enrichment screens: "Copy
  * prompt" and "Copy errors for your AI tool". Flips to a check + announces the

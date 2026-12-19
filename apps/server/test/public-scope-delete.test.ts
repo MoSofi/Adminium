@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `DELETE /api/v1/public-scopes/:id` against the keys under the scope.
  *

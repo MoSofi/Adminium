@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Sample rows removed: a test membership whose member row went with them is
  * ended here too, at its service and in meta, so it holds no slot and points

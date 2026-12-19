@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A message sent to an address the producing row holds: a text column of
  * that row (and, optionally, its name column), beside the setting form.

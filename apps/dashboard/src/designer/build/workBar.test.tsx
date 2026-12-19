@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The work bar: what it draws at each level, what "More" holds, the states
  * nobody drew (before the first build, a live server, an app with one side),

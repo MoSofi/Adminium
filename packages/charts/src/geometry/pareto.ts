@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Pure Pareto layout (`chart-pareto`, research/widget-registry.md): sorted bars
  * + a cumulative-% line, with an optional cutline (default 80%). DOM-free.

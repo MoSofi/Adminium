@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The price step on its own: built over the test shop with the statements a
  * write service gives it, and run on a transaction a test opens — so what it

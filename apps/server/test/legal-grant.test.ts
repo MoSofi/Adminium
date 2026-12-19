@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `legal:<grantKey>:edit`: one install's legal texts and business, and
  * nothing else. A staff grant never opens it, a wildcard never reaches it,

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Builds the country table the server ships:
  * `apps/server/assets/geo/country-table.bin` and its part of the README beside it.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Free-mail domains: addresses anyone can sign up for, at a domain the sender
  * does not own.

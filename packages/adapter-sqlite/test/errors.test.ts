@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Driver failure → typed `AdapterError` mapping. The mapped `code` is the
  * whole UX for failure states (the Studio wizard and the

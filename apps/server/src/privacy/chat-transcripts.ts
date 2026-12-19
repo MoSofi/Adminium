@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A PERSON'S WEBSITE CHATS: the part of a person's data a chat add-on keeps
  * (`sources.ts` finds, `export.ts` downloads, `erase.ts` erases).

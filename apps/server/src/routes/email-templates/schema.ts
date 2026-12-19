@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Zod schemas for the email-documents resource (39-email-templates-and-
  * campaigns.md). SYNC NOTE: the client-side mirror of these shapes is

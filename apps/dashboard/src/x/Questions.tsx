@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * One question of a form, drawn by its kind: its label (with Required or
  * Optional beside it), its help, its control and, after a Send, its error.

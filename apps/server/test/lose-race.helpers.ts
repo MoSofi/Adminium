@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The engine giving a write up in a lock race, on demand: the next statement
  * that matches a pattern fails as each driver fails one (Postgres 40P01,

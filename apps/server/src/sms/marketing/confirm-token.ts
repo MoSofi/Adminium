@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE MARKETING TEXT CONFIRM TOKEN: what the confirmation mail's link carries
  * (`/m/t/<token>`).

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `scripts/bundle-skills.mjs` — copies the repo's `skills/` into the package at `prepack` and in the release's
  * publish script.

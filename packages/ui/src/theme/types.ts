@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Theming axis types for ThemeProvider. Axis value unions come from
  * `@adminium/tokens` so the DOM attributes, Storybook toolbar and provider

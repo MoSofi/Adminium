@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Monthly totals kept forever (wave 0170) on every available dialect: a day rolls into its month with the
  * mark moved from the day before in the same transaction, so two processes rolling at once roll it once and a day out

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A campaign's audience when it is the people of a table (`email/audience-
  * table.ts`): what the send dialog reads and the two things it changes.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `page-chat` template stories: the demo-mode composition (inbox + thread +
  * attachments rail), a bound conversation+message pair with email→name

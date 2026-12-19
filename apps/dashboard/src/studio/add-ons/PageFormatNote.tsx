@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Landing pages in the new format": on a server with sites, what still reads
  * or writes landing pages in version 1, named so a person knows what to do.

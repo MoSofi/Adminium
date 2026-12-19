@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Apps that need add-ons, against a real database per engine: a meta store,
  * one connection, the app AND add-on routes over the same stores, and the
@@ -77,7 +77,7 @@ export function addOnManifest(key: string, over: Record<string, unknown> = {}): 
     name: `${key[0]!.toUpperCase()}${key.slice(1)}`,
     version: '1.0.0',
     publisher: { id: 'adminium', name: 'Adminium', url: 'https://adminium.dev' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: `addon.${key}.line`, fallback: 'x' },
     categories: ['data'],
     compatibility: { minAdminiumVersion: '0.2.6', requires: [] },
@@ -100,7 +100,7 @@ export function appManifest(key: string, over: Record<string, unknown> = {}): Re
     name: 'Studio',
     version: '0.2.0',
     publisher: { id: 'adminium', name: 'Adminium', url: 'https://adminium.dev' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: `mft.${key}.desc`, fallback: 'A studio.' },
     categories: ['operations'],
     compatibility: { minAdminiumVersion: '0.1.0', engines: ['postgres', 'mysql', 'sqlite'] },

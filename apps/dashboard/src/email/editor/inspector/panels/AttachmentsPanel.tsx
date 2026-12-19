@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The Attachments panel (comp 666-702, Appendix A §E3; D8): what is attached
  * to every send — a library file (name + size · type, or *File missing*) or

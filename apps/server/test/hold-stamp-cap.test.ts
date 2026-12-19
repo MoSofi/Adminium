@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A hold's end stamped so many hours from now, never later than a moment
  * (`addMinutes.notAfter`), on every engine, the clock fixed: a waitlist offer

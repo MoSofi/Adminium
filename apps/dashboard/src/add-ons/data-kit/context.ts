@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHOSE PAGE THIS IS. The host sets the add-on's key around a page of its
  * code (and around a slot fill of an add-on built on the data kit); the

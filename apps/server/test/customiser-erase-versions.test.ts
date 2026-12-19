@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A CUSTOMER'S DESIGN VERSIONS, ERASED WITH THEM, IN THE CUSTOMISER AS BUILT.
  *

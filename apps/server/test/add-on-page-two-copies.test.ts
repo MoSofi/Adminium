@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * AN ADD-ON PAGE WHEN TWO APPS EACH HOLD A COPY OF THE ADD-ON.
  *

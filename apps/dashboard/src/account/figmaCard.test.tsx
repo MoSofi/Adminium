@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The Figma card on a person's Security page: it says whose token is kept, changes it in a field of
  * its own, disconnects after asking, says

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A campaign sent by the marketer it is for: a role holding the campaigns'
  * grant (`settings.manage`) and not the Admin, invited and signed in once.

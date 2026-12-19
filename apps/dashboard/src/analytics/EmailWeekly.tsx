@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A board's Share › "Email this weekly": the day and time (Monday 08:00 in the business's zone unless changed), the
  * period it covers (the 7 or 30 days before the send, or the month before: what each figure that follows the board's

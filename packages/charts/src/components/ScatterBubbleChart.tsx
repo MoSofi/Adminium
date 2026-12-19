@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `chart-scatter-bubble` primitive (research/widget-registry.md): SVG scatter
  * with an optional bubble-radius dimension, gridlines, a dashed least-squares

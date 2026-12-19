@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Audit coverage: every state-changing route either writes an audit
  * row or says, in the source, why it does not.

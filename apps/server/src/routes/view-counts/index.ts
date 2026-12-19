@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `GET /api/v1/views` — how many times strangers saw some things of one
  * add-on install, per day (`views/counter.ts` counts them).

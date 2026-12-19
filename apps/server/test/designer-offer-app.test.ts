@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A published app offered before one is built: what the model is shown, what
  * the card says, and that nothing is offered where it must not be.

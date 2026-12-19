@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `addUniques` — a rule that no two rows hold the same values in several
  * columns together, added to an existing table by its own name: over columns

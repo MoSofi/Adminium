@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Runtime-translations routes, mounted under `/api/v1/i18n`.
  *

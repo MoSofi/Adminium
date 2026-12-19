@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The work bar's end while the Code tab shows: where the open file is, whether
  * anything is unsaved, and the two things to do about it. "Save" keeps every

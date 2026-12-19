@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * An effect of a changed link (`states.effects` with `on.change`), on every
  * engine, the clock fixed: a guest moved to another room while in house

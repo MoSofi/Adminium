@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `chart-parallel-coordinates` primitive (research/widget-registry.md): evenly
  * spaced vertical axes with one colored polyline per record. Axis order

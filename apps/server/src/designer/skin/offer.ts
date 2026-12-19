@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * SKINS OFFERED BEFORE ONE IS MADE: a new look costs time and tokens, and a
  * skin that already fits may be what the person wants.

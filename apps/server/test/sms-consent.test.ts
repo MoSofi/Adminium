@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Text consent over a meta store on every engine: what refuses a text, what a
  * STOP and a START do, a person known only by phone, their erasure, and what

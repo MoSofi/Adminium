@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Model catalog (matrix): static fallback lists plus the live `listModels()`
  * fetchers each client delegates to. Fetchers hit the provider's model-list

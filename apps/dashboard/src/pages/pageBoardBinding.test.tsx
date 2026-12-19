@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `PageBoardBinding` over a board whose columns are the rows of a table,
  * through the real router and the real query client.

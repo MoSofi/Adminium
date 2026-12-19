@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A door package (forms, chat) keeps serving across a redeploy that empties
  * the data directory.

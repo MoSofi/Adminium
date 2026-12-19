@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The country a local phone number is read in, when the SMS account has not
  * chosen one: the `phone.defaultCountry` setting. A stored value the phone

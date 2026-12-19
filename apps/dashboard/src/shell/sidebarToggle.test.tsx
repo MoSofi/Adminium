@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The sidebar's switch: the rail beside a wide page (remembered), a drawer over
  * a narrow one (closed again by Esc, by navigating, and by the window growing),

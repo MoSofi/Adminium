@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE ANSWER IS CHECKED BEFORE IT IS WRITTEN — each thing Adminium holds an
  * add-on's answer to, one at a time: an answer that passes, then the same

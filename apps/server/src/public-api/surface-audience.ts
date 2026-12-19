@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The customer surface a public API request is on, and whether its audience
  * lets the request through — asked on EVERY request, on the customer's

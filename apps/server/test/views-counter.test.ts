@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The view counter (`views/counter.ts`) and its bot list (`views/bots.ts`):
  * known bots, link previews, monitors, headless browsers and scripts count

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A DISCOUNT CODE, BEFORE IT IS SAVED — and the one start no code may have.
  *

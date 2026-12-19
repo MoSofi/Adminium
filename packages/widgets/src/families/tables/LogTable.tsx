@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 import { latnDataTag } from '@adminium/i18n';
 import { useMaybeT } from '../../lib/i18n.js';
 import { Avatar, Badge, IconButton, MonoText, StatusPill } from '@adminium/ui';

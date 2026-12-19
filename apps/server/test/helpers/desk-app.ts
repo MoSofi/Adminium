@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /** The smallest app a whole server installs, for a test about the server's own settings. */
 const idColumn = { ref: 'id', type: 'int', role: 'pk' };
 export function deskApp(): Record<string, unknown> {
@@ -10,7 +10,7 @@ export function deskApp(): Record<string, unknown> {
     name: 'Desk',
     version: '0.1.0',
     publisher: { id: 'adminium', name: 'Adminium', url: 'https://adminium.dev' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'mft.desk.desc', fallback: 'A desk.' },
     categories: ['operations'],
     compatibility: { minAdminiumVersion: '0.3.38', engines: ['postgres', 'mysql', 'sqlite'] },

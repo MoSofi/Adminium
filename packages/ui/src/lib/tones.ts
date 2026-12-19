@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * lib/tones.ts — the canonical home of the semantic tone vocabulary and the
  * status→tone registry.

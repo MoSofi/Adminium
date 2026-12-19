@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Dashboard i18n boot: build the shared i18next instance BEFORE the first
  * render, from the pre-hydration locale cache (`STORAGE_KEYS.locale`), with

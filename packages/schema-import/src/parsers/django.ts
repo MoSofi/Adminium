@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Django `models.py` parser. Pure
  * line grammar per `class X(models.Model):` block. Field map per the

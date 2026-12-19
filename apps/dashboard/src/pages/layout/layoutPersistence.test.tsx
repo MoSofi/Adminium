@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Dashboard layout-persistence client: the typed wrappers hit the documented
  * endpoints, the shared/personal save hooks debounce a burst of layouts into a

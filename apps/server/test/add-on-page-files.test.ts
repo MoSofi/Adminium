@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A FILE SHIPPED BESIDE AN ADD-ON PAGE'S CODE — a starter font, a picture,
  * their licence — is fetched by the page from its own folder, behind the

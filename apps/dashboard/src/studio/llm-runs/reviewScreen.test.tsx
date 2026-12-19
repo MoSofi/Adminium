@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Review-diff screen tests (acceptance 11/12/14): category grouping + header
  * counts, the default check state, the bulk "Accept all" never selecting

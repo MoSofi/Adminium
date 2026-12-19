@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Which mail service a send goes through, read from the SMTP host the owner
  * set (`email.smtp.host`), and the headers that switch that service's

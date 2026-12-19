@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A credit's nights kept inside its stay, on every engine: the first night is
  * never before the arrival — and, for a guest who left early, never the

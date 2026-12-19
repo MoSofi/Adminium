@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Zod schemas for the per-user dashboard layout override routes: `PUT`/`DELETE
  * /api/v1/me/views/:pageId/layout`. The body is a full `pageLayout` document —

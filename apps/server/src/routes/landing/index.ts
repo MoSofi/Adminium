@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A LANDING PAGES ADD-ON, FOR STAFF: what its editor asks the engine about
  * its pages, under the person's own grants on the add-on's pages table.

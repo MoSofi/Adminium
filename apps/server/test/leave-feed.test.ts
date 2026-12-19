@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A PERSON'S LEAVE FEED, on SQLite, Postgres and MySQL: their own days as a
  * colleague is told of them, each "Away", and nobody else's; whole days; a link

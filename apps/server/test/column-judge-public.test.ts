@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE FILE COLUMN'S JUDGE ON A PUBLIC WRITE, on every meta engine: a public
  * write names only a guest's upload it holds, in the very table and column it

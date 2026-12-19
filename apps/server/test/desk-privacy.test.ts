@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A DESK'S CUSTOMER, FOUND, EXPORTED AND ERASED FROM ITS OWN SCREENS, on
  * SQLite, Postgres and MySQL. A screens-only desk admin whose role carries

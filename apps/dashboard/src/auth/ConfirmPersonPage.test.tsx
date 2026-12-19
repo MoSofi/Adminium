@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Is this your staff record?": nothing happens on opening the link, it names
  * nobody, and an expired, used or somebody else's link all read the same.

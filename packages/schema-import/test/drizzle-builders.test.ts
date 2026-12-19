@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Drizzle parser — builder chains and extras the Northwind schema does not
  * use: mysqlEnum, identity/generated modifiers, sql`` defaults, the app-level

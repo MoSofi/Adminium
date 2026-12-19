@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Wave 0050: an install that was there before 0.3.16 keeps its catalogue
  * switches as they were, on every available dialect.

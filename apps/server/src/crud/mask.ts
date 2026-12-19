@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Field-level PII read masking: callers without the unmask permission
  * receive masked columns as `null` plus a `_masked` sibling marker so the

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The preview: which sides it offers, the one-use ticket it opens each side
  * with, a width change that must not reload (a reload spends a new ticket),

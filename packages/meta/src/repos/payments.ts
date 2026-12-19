@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The payments repos (migration 0062): attempts, events, the payments
  * Adminium keeps itself, and refunds — the rows money depends on.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What an app newly lets strangers do, or its pages reach, compared with what it allowed at the
  * last apply: asked of the person in a session that holds words from outside. Only what grows is

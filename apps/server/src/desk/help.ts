@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE HELP CENTRE'S SEARCH, ITS MISSES AND ITS POPULAR ARTICLES: the desk's
  * reads of the tables its word names under `help`.

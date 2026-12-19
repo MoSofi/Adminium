@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Lazy loaders for every locale/namespace pair that is not bundled. Each
  * entry is a LITERAL dynamic import so bundlers (Vite, Electron packaging)

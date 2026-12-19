@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A PATH OF A REVIEW WORD, FOLLOWED: from a row, its links row by row (plain
  * reads), then the last column, or the row the links reach. Taking a review,

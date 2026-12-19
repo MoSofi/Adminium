@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A SAMPLE'S PDF GOES IN AS AN UPLOAD OF IT WOULD. A help article's manual
  * ships in the app's `seeds/` and a sample row gives it to the article's one

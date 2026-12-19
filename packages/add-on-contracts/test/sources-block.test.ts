@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The add-on block's `sources`: each source reaches only hosts the add-on
  * declares, has a key of its own, gives something; at most eight, each id

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The public side's later vocabulary, each rule broken once on a manifest
  * that otherwise validates and read back as the sentence it gives.

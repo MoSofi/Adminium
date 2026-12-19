@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The app's tables another app installed on the same database uses too (a
  * menu the till and the online shop share), for the staff screens' config:

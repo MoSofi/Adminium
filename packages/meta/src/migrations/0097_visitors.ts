@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Wave 0097 — "Per visitor": the visitors who said yes, and the pages each
  * of them saw.

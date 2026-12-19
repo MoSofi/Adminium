@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A DELIVERY REPORT: the mail a server sends back when a mail it was handed
  * could not be delivered (RFC 3464), or a feedback report (RFC 5965, "marked

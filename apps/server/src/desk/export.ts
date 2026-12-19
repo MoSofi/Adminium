@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A PERSON'S SUPPORT REQUESTS IN THEIR DOWNLOAD. On every desk of an app in
  * scope, their tickets (`person.ts`) go into the privacy export's zip:

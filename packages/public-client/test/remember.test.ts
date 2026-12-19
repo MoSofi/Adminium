@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Keep me signed in on this device" (LA13), as a page uses it: the device
  * token is kept the moment it comes back and read fresh before every

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Direct-API enrichment progress screen. Runs the `llm-run` job and narrates its
  * realtime progress through the introspection LogConsole pattern: "Building

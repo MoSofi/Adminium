@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Wave 0156: package reviews, on every available dialect. A store from before
  * the wave upgrades with no rows; a row holds the longest key, version and

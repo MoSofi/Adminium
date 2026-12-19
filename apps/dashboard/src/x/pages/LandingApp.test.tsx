@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A landing page as a stranger sees it, against a pretend pages door and
  * forms door: every block drawn with one `h1`, the real form in a Form block

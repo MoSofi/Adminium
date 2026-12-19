@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A ticket handed to a friend never shows its new code to the one who sent
  * it — not through a door that is not a read of the entry that withholds it:

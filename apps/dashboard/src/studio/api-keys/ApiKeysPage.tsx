@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `/studio/public-api` — API keys & tokens, built to the API Keys design
  * comp, mapped line by line.

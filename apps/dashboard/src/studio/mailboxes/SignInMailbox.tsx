@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Sign in with Microsoft or Google: register your own app (once), paste its
  * ids, sign in, connected. Also "Sign in again" for a mailbox whose sign-in

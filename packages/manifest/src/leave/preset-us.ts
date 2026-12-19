@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The United States: a starting point, to check with your adviser. No federal
  * minimum exists, so the days a year are the policy's own: 15 is a default

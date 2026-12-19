@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHAT AN ORDER USED IS RECORDED ONCE, WHERE THE ORDER POSTS — through a real
  * write service, the price add-on's real deciding file answering both which

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The {@link WidgetRuntimeEnv} this SPA hands the widget registry — the input to
  * offline asset policy ("the widget registry resolves `map-*` widgets to

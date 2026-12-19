@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHICH TABLES AN INSTALLED ADD-ON HOLDS A WRITE TO, as the write service
  * asks it ({@link WriteServiceOptions}): a forms add-on's answers and files,

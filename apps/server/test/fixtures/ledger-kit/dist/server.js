@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /*
  * The test ledger's deciding code: one classic script, as an add-on ships it.
  * It answers which rows a posting into the `units` ledger makes.

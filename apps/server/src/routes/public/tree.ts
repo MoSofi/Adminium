@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The public door's half of a create with its child rows: what it checks of
  * the request before anything is read, how it names a refused row, the retry

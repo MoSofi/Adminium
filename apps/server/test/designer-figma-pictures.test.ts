@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A Figma design's own pictures: an import brings them (one Tier 2 call for their addresses, never a
  * counted read, and a download each), kept by the person and the file's version; `add_spots` starts a

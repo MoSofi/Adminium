@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `page-record` binding (WS-C): mounts the record detail page for
  * `/p/$slug/r/$recordId` — the envelope's `config.detail.template` resolved

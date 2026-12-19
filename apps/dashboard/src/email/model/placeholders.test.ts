@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The editor's reading of a placeholder. The first block is the SAME cases the
  * manifest package's `placeholders.test.ts` holds for the server's reading:

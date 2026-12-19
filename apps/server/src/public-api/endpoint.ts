@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The ENDPOINT definition: one route of the public API, shared by every key
  * that is granted it.

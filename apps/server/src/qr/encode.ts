@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A QR code of a short text — a ticket's code, a share token — as the grid of
  * its modules, drawn by the `qr` package (pinned exactly: a change of its

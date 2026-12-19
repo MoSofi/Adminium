@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Schema files: a database's schema customizations as
  * `schema/<database>.json`, and back.

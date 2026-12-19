@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHAT A SITE MAY READ: the tables an installed site app opens to its site
  * (its entries under the reserved key `site`, `siteEntriesOf`), each compiled

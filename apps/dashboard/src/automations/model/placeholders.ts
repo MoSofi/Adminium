@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHAT FILLS EACH PLACEHOLDER OF AN EMAIL STEP'S TEMPLATE — the client's copy.
  *

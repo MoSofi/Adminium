@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The Designer's tools, one by one, against a real project with a starter
  * app in it. A bad input must come back as an answer the model can act on,

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What a list page is showing, in the list route's own spellings (`q`,
  * `order`, `where` as JSON text): the form the assistant is told "the rows on

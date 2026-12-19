@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The school's people on top of its courses (`courses-fixture.ts`): guardians
  * who follow a student while a proved link says so, the student's own rows a

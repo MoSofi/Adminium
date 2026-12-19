@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * RECORD KEEPING (`/privacy/records/*`): what this server keeps and for how
  * long, who is on hold, and who opened whose record.

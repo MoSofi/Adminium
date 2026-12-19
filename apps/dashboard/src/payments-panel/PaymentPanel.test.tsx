@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The record page's Payment panel and its Record-a-payment dialog, state by
  * state against a pretend server: what each state says, which actions each

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A workspace's mail sender, over `/api/v1/workspaces/sender-domains` and
  * `/api/v1/workspaces/:id/sender` (`apps/server/src/routes/workspaces/`).

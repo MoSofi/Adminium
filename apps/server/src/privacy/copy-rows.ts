@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A PERSON'S COPIES ON OTHER TABLES, ROW BY ROW: which rows of a copy table
  * are theirs, and which columns of each row. The search (`sources.ts`) finds

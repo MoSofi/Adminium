@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * SAVE AS APP: the quick save — one dialog, the quick install's pattern
  * (`HostedAppsPage`'s quick install).

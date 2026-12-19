@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Undo/redo over the unsaved document (E5; the comp's
  * `pushHist`/`undo`/`redo`, 522, 527-528): a stack of SNAPSHOTS, sixty deep,

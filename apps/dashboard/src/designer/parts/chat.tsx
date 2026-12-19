@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The Designer's chat, piece by piece: the person's message, the Designer's
  * answer with its steps, the cards that wait for the person, and the lines

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * manifestsRepo — `adminium_manifests`, its attachments and its
  * credentials.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Remix" for a site template where Studio lists one: where this server runs
  * Adminium Designer, a remix opens in it on its own card; elsewhere, a card

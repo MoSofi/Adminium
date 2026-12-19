@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Read-only, virtualized monospace viewer for a BYO enrichment prompt. The
  * flattened prompt (`=== SYSTEM ===` / `=== USER ===`) can run to thousands

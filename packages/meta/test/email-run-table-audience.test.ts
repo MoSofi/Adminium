@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A campaign run to the people of a table (wave 0069), on every available
  * dialect: the table audience reads back as it was written at the full width

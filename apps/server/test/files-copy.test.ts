@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Choosing a picture a record or the Files page already has: `POST
  * /files/:id/copy` makes the record its OWN copy, an upload the caller made

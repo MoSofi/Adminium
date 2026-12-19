@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Publish as template" in a site session (`designer/site/publish-template.ts`): what Describe starts from, the
  * check over the working copy, the pack, and `templates.json`, so the next one says "New version of".

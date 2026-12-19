@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A RULE THAT ASKS AN ADD-ON'S WORDS, on SQLite, Postgres and MySQL.
  *

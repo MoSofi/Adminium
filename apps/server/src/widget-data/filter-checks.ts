@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What makes a card's filters readable, judged the same way where a card is
  * read (the widget compiler) and where an app's Overview is installed (the

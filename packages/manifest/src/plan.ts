@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `planInstall` — what installing an add-on would DO to a connected database,
  * decided before anything is done.

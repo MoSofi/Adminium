@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The way between stops. Out of the box: straight legs, marked estimates,
  * and NOTHING leaves the server (asserted with the recorder the telemetry

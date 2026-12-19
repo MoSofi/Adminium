@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The payments calls the kit's refund and pay-link parts make on an app's
  * own screen: the dashboard's own routes, same-origin, with the person's

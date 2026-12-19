@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The Architecture tab: how the app fits together, read only, drawn from
  * what the engine applied. Changes in the folder that are not applied yet are

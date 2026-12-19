@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE FILTERS A PAGE OFFERS — `config.filters`, and the ones derived from the
  * table when a page defines none.

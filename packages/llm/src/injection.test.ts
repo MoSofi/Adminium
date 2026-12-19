@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * ADVERSARIAL MODEL OUTPUT — the first security fixtures in this repo.
  *

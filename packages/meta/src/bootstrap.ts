@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * First-run bootstrap: migrations + built-in role and permission seeds +
  * `system.*` settings, plus the guarded creation of the first super admin.

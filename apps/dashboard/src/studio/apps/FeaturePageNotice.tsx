@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The address of an app's page whose feature waits on an add-on (bootstrap's
  * `featurePages`): the page is not in the sidebar, and a bookmark to it lands

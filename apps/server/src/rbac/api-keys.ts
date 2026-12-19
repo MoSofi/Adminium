@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * API-key secret handling: `adm_sk_` + 40 base62 chars, shown exactly once
  * at create time; only the SHA-256 hex hash and a short display/lookup

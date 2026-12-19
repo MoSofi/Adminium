@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Filter and window columns one link away — `order_id.status` on an order's
  * lines: the status of the order each line belongs to.

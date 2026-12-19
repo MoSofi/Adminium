@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The consent panel as the dashboard draws it: the house's own controls
  * (`Button`, `SegmentedControl`, `ChoiceChips`, `Textarea`) and its dialogs

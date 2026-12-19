@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A row written by the dashboard's own data routes, as the person behind a
  * request: the same session (or key), so every grant, column limit, row

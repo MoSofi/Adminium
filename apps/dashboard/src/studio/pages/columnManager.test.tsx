@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Column manager: drag handles instead of arrow buttons, and the unified `+`
  * column browser — re-adding a removed schema column (the "deleted a column

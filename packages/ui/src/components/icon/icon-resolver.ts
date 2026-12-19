@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Resolving a lucide icon from a RUNTIME NAME, without shipping all 1,611.
  *

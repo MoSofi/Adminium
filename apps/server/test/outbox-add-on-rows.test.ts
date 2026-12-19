@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * AN ADD-ON'S ROWS FOR AN ORDER, LISTED IN ITS MAIL AND ON ITS RECEIPT.
  *

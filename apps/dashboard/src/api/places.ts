@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The server's list of towns, for a record's place field
  * (`GET /api/v1/geo/places`): names by the start of what was typed, in the

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What one change to a board did, as a kind and the figure it names: shared by History's rows (in the Analytics
  * place's words, `./boardWords.ts`) and Milo's change cards (in the assistant's own words). No words here, so the

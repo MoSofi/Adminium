@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Studio › Privacy › Tracking, part by part, with the comp's sample (Marrow Lane): the strip, Presets after an update
  * and as Custom, What is counted editable and read-only, Places with one opened, Asking and regions with the EU line

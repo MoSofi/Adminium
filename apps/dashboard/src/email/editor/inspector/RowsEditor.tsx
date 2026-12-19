@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The rows editor (comp 715-731, 1495-1513; Appendix A §E3): one row per
  * entry with a grip (native drag to reorder), Duplicate and Remove, and the

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What bounds the calls to one source of a lead source add-on, so a click or
  * a rule never spends more of the owner's account than they said.

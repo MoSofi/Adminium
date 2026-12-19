@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The trigger inspector's two table pickers (42-automations-and-workflow-
  * logs.md D25, D4, D5): both are searchable `Combobox`es; the record one

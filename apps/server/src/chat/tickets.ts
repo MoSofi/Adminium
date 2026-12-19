@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A WEBSITE CHAT AND THE APPS THAT TAKE IT: which app a chat becomes a row
  * of, and a chat made into a desk's ticket or added to one.

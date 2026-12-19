@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Put back the catalog apps and add-ons whose files are not on this server,
  * without a person: `POST /api/v1/operator/reinstall` (`operator/endpoint.ts`).

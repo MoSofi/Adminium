@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A minimal but VALID `data` payload per email block kind — shared by the
  * vocabulary and document suites (not collected: no .test suffix).

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * ONE-CALL WIRING for the rule engine. `compose.ts` calls this once;
  * everything else reaches the engine through `app.automations` or through

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A form, read whole: its definition and its settings, each parsed, and the
  * rules that need both. What the builder previews with, what the engine

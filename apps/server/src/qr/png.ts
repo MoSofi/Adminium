@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A QR code as a PNG for email: Gmail and Outlook strip `data:` images and
  * inline SVG, and show an attached image a message points at by its

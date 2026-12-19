@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What a list tells the assistant it is showing, in the list route's own
  * spellings: the server reads "the rows on screen" with exactly these.

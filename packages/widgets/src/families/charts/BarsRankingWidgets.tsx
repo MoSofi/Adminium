@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `charts` family "bars & ranking" widgets (annex): registry wrappers mapping
  * stored instance config + envelopes onto the @adminium/charts primitives.

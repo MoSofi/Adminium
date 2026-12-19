@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * AN ANSWER, CHECKED: what a visitor sent, held to the form it answers.
  *

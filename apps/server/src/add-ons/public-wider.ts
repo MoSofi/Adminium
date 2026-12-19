@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * AN UPDATE THAT WOULD WIDEN A PUBLIC ENDPOINT A KEY ALREADY USES — show a
  * column visitors did not see, take a method, let more rows through — asks

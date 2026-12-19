@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The inspector's two shapes, in a leaf module: a labelled field, and the
  * Condition card's panel (117-136).

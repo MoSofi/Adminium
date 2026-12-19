@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * TRACKING THROUGH A REAL SERVER, on all three databases: the webhook with no
  * session, the staff routes with real roles, and a sweep of every reply, log
@@ -64,7 +64,7 @@ const shopDoc = (key: string): Record<string, unknown> => ({
   name: key,
   version: '1.0.0',
   publisher: { id: 'adminium', name: 'Adminium' },
-  license: 'AGPL-3.0-only',
+  license: 'MIT',
   description: { key: 'd', fallback: 'A shop.' },
   categories: ['operations'],
   compatibility: { minAdminiumVersion: '0.3.72', engines: ['postgres', 'mysql', 'sqlite'] },

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The words of Settings → Mailboxes that more than one screen says: the mail
  * hosts a person can pick, the steps of a connect, what each failure means and

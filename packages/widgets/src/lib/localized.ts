@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A page's words in the reader's language: a string and its translations,
  * keyed by language tag (`de-DE`), picked by the page's locale — the exact

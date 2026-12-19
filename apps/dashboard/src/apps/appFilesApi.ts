@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * An app of the project folder as a file (`/api/v1/project/apps/:key/pack`),
  * for Hosted apps and the Designer's Home alike.

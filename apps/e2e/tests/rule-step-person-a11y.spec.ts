@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A RULE'S STEP ABOUT A PERSON, in the rule editor: whose row it is (the
  * person the record's link names), a record list held to some rows and named
@@ -44,7 +44,7 @@ const MANIFEST = {
   name: 'E2E Surveys',
   version: VERSION,
   publisher: { id: 'adminium', name: 'Adminium', url: 'https://adminium.dev' },
-  license: 'AGPL-3.0-only',
+  license: 'MIT',
   description: { key: 'addon.e2e-surveys.line', fallback: 'Sends a survey from a rule.' },
   categories: ['data'],
   compatibility: { minAdminiumVersion: '0.3.22' },

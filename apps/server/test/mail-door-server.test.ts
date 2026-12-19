@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The mail door on the real server (`composeServer`): registered on every
  * install with the public API closed, its form parser kept to itself (the

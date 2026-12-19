@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The judge of an HTML site: one set of rules whichever reader hands it the entries. What
  * refuses the whole template (with the sentence the person reads), what is left out with its reason,

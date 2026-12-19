@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The block that lists rows, and QR codes, as the renderer draws them: each
  * row's own variables over the message's, escaped; a QR code by `cid:` on

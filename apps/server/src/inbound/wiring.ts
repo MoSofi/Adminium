@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The inbound core, put together once for `compose.ts`, with no channel of its
  * own. Each channel adds itself before the routes are registered.

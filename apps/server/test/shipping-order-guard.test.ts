@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * An order with a paid label cannot quietly go backwards: which moves count,
  * who may keep the label, and what each person is told.

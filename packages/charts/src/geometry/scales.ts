@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Scale constructors encoding the RTL policy:
  *   - horizontal CATEGORICAL scales mirror in RTL (range flipped);

@@ -1,7 +1,7 @@
 ---
 name: adminium-add-ons
 description: Build an Adminium app on an add-on instead of reinventing what it does — require the add-on, build tables on its shapes (Invoices & Receipts), use its ledgers (stock from Inventory; discounts, codes and gift cards from Offers), and try the app with the add-on's package. Use when a request mentions invoices, quotes, receipts, numbering, printed documents, stock, supplies, inventory, discounts, vouchers, gift cards, labels or holidays, or asks which add-ons exist.
-license: AGPL-3.0-only
+license: MIT
 ---
 
 # Building on an add-on

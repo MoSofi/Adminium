@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 // GENERATED — pnpm gen:barrel
 // Do not edit by hand: scripts/gen-barrel.mjs rewrites this file on every build.
 // Add exports via a local index.ts in your component directory instead.

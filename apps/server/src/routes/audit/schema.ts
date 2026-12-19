@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Zod schemas for the audit resource. The API returns structured rows —
  * the verb + bold-resource sentence anatomy is a client concern (`Audit

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A site template offered before an app is built: the card's words are the
  * server's, a yes builds nothing, a session is offered one thing (an app or a

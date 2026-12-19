@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The menu parts few menus draw: the choice-list radio item and the menu inside a menu. A module of their own so an
  * app's first paint, which draws plain menus, does not carry them (a bundler keeps a module whole in one chunk).

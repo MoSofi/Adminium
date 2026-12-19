@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A PLANNED ROW IS ADMINIUM'S OWN WRITE — it passes no door, and it is held
  * to every rule of its table.

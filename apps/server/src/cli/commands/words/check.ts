@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `adminium words check [folder]`: the server's own reading of a package's
  * `translations/` folder, run where the package is written. A server uses a

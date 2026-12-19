@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The part files of an app built on an add-on's shape, written from the
  * add-on's own manifest.

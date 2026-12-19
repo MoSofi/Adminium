@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * SENDING A PARCEL ABROAD: the shop's set-up, and an order's customs form.
  *

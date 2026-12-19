@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * BOOKING PEOPLE — a row takes a person (a clinician) for its own length, and
  * two counted rows of one person never overlap.

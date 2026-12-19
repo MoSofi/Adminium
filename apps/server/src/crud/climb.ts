@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * TOTALS THAT CLIMB — a line's options into the line, the line into the
  * order, the order into the customer's lifetime total: the words.

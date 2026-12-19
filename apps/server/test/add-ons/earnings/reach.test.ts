@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHO SEES WHICH EARNINGS (plan 92, O6), ON EVERY ENGINE.
  *

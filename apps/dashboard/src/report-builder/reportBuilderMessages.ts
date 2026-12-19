@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The `reportBuilder` message namespace is DEFERRED (`DEFERRED_NAMESPACES`):
  * the manager and the editor render only after it is in the store, so a

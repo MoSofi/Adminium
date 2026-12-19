@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * One gallery card (comp 369-402): the mini preview, name + meta, the two
  * pills and the action row — Edit · Duplicate · Rename · Delete, sliding in

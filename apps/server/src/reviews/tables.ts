@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * REVIEWS: WHAT THE ENGINE HOLDS OF A REVIEWS ADD-ON'S TWO TABLES.
  *

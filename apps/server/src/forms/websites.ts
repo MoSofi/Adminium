@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE WEBSITES THAT MAY SHOW A FORM IN A FRAME ("Your websites").
  *

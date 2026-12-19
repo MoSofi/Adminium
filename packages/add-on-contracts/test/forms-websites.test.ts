@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Your websites": the one check every line of the add box is held to, by
  * the Privacy page as it is typed and by the server on save. Its order, its

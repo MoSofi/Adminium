@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A ROW ISSUED WHEN A TOTAL MOVES IT, through the whole server on every
  * engine. A learner's progress is saved; the enrolment counts its lessons
@@ -29,7 +29,7 @@ function app(announce = true): Doc {
     name: 'School',
     version: '1.0.0',
     publisher: { id: 'local', name: 'Made here' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'd', fallback: 'School.' },
     categories: ['operations'],
     compatibility: { minAdminiumVersion: WORD_FLOORS['issues'] },

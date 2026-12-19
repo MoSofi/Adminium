@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * GUARDIAN REACH: a verified guardian session reads a linked student's own
  * rows, read-only, while the link between them is active — and writes for the

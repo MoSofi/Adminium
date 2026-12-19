@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The report manager, rendered through the real router and shell so
  * the topbar's published actions, the toasts and the navigation are the

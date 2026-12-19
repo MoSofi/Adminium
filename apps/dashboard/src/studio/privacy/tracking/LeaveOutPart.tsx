@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Tracking › Leave out (frame 6): visits that are never counted, of which nothing is held, not even for a moment.
  *

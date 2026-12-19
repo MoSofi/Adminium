@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The mailboxes this server reads, kept in `adminium_mailboxes`.
  *

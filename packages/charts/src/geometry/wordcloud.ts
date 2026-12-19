@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Pure word-cloud geometry (`chart-wordcloud`, research/widget-registry.md):
  * terms sized by frequency and flowed into wrapped rows within a fixed width.

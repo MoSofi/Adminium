@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Zip-import service — the other half of (acceptance: "Zip export from version
  * N imports into version N+1 with all config documents upgraded to the current

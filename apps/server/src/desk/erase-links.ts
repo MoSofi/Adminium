@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * AN ERASED PERSON'S TICKET LINKS END FOR GOOD. Their tickets lose their
  * address and name in the erase; the links mailed to that address must open

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * An app's role on an add-on's table may read its personal columns
  * (`read_pii`, beside `read`) and remove rows (`delete`), and hold up to
@@ -32,7 +32,7 @@ function app(tables: unknown[], floor = '0.3.47'): Doc {
     name: 'Front Desk',
     version: '1.0.0',
     publisher: { id: 'adminium', name: 'Adminium' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'd', fallback: 'A front desk.' },
     categories: ['operations'],
     compatibility: { minAdminiumVersion: floor },

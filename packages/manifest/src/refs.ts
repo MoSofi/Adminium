@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The small shapes every block of a manifest reuses: a snake_case name, a
  * label in several languages, a number that may come from the app's settings

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Storybook launchpad — the design-system exemplar port of Home.dc.html. The
  * comp's surface index becomes a nav-card grid over the Storybook areas; the

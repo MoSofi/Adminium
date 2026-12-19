@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * @adminium/adapter-sqlite — the `better-sqlite3` implementation of the
  * `DatabaseAdapter` contract (M9/).

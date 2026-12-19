@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * PLAN 92'S NEXT ASKS through the public door, on SQLite, Postgres and MySQL,
  * each write made as the learner who makes it and each refusal met as the

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Send as" on the template editor's Branding panel: by the record, the
  * server, a workspace with its own sender, one with none yet, and one this

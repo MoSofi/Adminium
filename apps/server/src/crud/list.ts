@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * List pipeline for `GET /data/:connectionId/:table`: select
  * allowlisting, filter DSL, `q=` quick search, ≤ 3 sort keys with a PK

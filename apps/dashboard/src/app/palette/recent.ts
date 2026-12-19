@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * ⌘K Recent tracking: a mixed-entity recency list in
  * `localStorage['adminium-recent:<userId>']` — max 8 entries of `{ type:

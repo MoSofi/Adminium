@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `page-log-viewer` template — the component the dashboard PageRenderer mounts
  * for `template: 'page-log-viewer'` envelopes, plus the pure log field-mapping

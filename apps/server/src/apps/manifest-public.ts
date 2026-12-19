@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What an app's guests may do through the public API, as its manifest asks
  * (`publicAccess`) — made into endpoints and ONE browser key at install, both

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHAT A PAYMENT TOOK, AND WHAT IS STILL TO PAY — the reply of a save in
  * which Adminium decided an amount (an account, or a gift card, paying what

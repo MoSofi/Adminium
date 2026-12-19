@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Ordered, append-only migration list. Up-only: a
  * mistake ships as a new compensating migration; an applied migration is never

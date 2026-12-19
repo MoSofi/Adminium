@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A statement is built from its SOURCE tables as much as from its row: a
  * client's statement lists that client's invoices and payments. So every

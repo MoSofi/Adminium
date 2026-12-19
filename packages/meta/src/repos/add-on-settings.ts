@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * addOnSettingsRepo — adminium_add_on_settings (wave 0031). Closes 0.2 item
  * 10 for every add-on with a settings panel.

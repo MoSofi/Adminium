@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * CODES TYPED AT ONCE — a visitor's five misses a minute hold however the
  * guesses arrive: thirty wrong codes sent together, over real sockets, look

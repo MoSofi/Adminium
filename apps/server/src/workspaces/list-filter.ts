@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `?workspaceId=` on a list: the list as it is, cut to one workspace's
  * databases. It only ever NARROWS. The route keeps every check it has (who may

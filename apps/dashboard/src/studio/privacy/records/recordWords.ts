@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /** What Record keeping says of periods, days and an app's own words, in the reader's language. */
 import { tagForLocale, type LocaleId } from '@adminium/i18n';
 

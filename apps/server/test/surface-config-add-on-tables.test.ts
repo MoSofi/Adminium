@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHAT AN APP'S SCREENS LEARN OF AN ADD-ON'S TABLES AND LINK KEY.
  *

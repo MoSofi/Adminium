@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What a formula column keeps of the value worked out: its `normalize` rule,
  * then, for a join, its longest. The server stores a formula's value through

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * An availability entry answers free or full per slot and never a row, so it
  * is never the parent a child entry is read with: a key that asks both "is

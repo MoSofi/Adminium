@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `memberships` — the word that lets an app sell a membership: a plan, paid
  * every period until it ends.

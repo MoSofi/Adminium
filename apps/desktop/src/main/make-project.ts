@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Making a new project from the app: the engine's own `new`, run as the
  * terminal runs it.

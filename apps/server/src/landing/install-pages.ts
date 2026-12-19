@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * AN INSTALL'S OWN LANDING PAGES, FOR ITS STAFF (from 0.3.91): every page of
  * each landing pages add-on attached to one install of an app, whatever its

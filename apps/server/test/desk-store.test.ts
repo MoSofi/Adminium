@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The desk word as an installed app keeps it, on SQLite, Postgres and MySQL:
  * every table it names is the real table, read back on the model, and it

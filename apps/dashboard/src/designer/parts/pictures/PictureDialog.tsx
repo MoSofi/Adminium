@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE PICTURE DIALOG: where the person fills the app's picture spots, and
  * the sample rows of its tables, with no turn.

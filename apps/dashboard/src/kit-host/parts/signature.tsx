@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The signature pad, mounted on an app's own screen (a crew's phone signing
  * a job off).

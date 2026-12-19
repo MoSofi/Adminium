@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE MAIL READER'S LIMITS, in one place, because a mail is whatever any
  * stranger on the internet chose to send.

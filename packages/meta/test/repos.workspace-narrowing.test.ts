@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A list narrowed to a workspace's databases is narrowed IN ITS QUERY, before
  * the page is cut: a page of one workspace is full of that workspace's rows,

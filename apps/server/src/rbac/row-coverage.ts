@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Row-limit coverage: every route, and every job, says how it treats a
  * person who is held to some rows of a table — or says, in writing, that it

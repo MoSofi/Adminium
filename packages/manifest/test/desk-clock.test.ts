@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The desk's working-time clock: counts of real instants across a change of
  * the clocks, a calendar with no working time that answers at once, closed

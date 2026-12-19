@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The UI kit's larger parts: `TextArea`, and three that are code of their
  * own — `Board`, `ImportWizard` and `MapView`.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `map-bubble` as the registry places it: the widget's config and data turned
  * into the map's props, and a picked place turned into the page's event.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A column an app first made a plain number and then declares a link, given
  * its foreign key by the update — on every engine this run can reach.

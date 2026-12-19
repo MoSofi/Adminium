@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A stranger's file and the owner's malware scanner, on every engine, against
  * a stand-in clamd: what it finds is refused and nothing of it kept; what it

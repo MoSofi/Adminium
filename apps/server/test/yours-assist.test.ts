@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Build box W4: the schema assistant's one run on the user's own database (`llm/yours-assist.ts`), the notes it
  * reads (`config/your-database.ts` `cleanNotes`, `POST /llm/runs` `notes`), and the key-based guard that keeps

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The style picker of a new app, "Add your own" and removing a style of the
  * project's own, over the Designer's routes.

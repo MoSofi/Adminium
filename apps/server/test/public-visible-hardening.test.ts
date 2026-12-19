@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Rows visible with their parent, under the attacks a review found — on
  * every engine this run can reach where the engine matters.

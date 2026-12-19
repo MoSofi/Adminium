@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `stepper` (annex) — progress stepper, horizontal or vertical: numbered /
  * spinner / check circles, connector lines filling accent on completion,

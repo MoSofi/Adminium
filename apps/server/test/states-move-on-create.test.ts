@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A NEW CHILD ROW MOVES ITS PARENT (`states.children.<table>.moveOnCreate`),
  * against the whole server on SQLite, Postgres and MySQL.
@@ -44,7 +44,7 @@ function crm(): Record<string, unknown> {
     name: 'CRM',
     version: '0.1.0',
     publisher: { id: 'adminium', name: 'Adminium', url: 'https://adminium.dev' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'mft.crm.desc', fallback: 'A CRM.' },
     categories: ['crm'],
     compatibility: { minAdminiumVersion: '0.3.30', engines: ['postgres', 'mysql', 'sqlite'] },

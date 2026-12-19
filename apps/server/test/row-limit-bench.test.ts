@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What a row limit costs a list: the 14-deal list and
  * a 50,000-row one, read through the whole server as somebody nothing limits

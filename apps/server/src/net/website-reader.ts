@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The engine's website reader: one page of a company's own site, read on a person's click, for its company
  * facts only.

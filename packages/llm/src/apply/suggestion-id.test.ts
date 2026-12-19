@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Stable suggestion-id scheme. Locks: each constructor emits the exact string;
  * ids are deterministic (stable across calls); the dispatcher matches the

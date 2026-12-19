@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * DashboardGrid — the `pageLayoutSchema` renderer. 12 fluid columns, 40 px
  * half-row units, 14 px gap. Below `lg` the grid reflows to one stacked column

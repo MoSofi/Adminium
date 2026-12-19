@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHICH ROWS A LIMITED UPDATE REACHES (`writableFrom`), judged on the stored
  * row alone: the pure half. The doors that call it are tested through the

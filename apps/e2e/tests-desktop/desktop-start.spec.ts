@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The app's own first screens: Start, New app, the question before a folder
  * is opened, and the recent list.

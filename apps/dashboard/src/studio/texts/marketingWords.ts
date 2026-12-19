@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The words of Texts → Marketing: why a run can't go at all, why a person is
  * left out, what a run is doing, and what came of a consent action. Every

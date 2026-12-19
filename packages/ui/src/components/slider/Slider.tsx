@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 import * as SliderPrimitive from '@radix-ui/react-slider';
 import type * as React from 'react';
 

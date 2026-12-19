@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * An entry that adds or changes rows and leaves a browser nothing to set.
  * Found on a trial: `{ table: order_requests, methods: [POST], select: [id] }`

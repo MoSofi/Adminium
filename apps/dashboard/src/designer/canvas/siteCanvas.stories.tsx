@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The site canvas's shell, for the VRT: the top bar with the publish toolbar, the left panel, the frames
  * (Desktop edited, Tablet and Phone beside it), the right panel and the status line, over the sample site;

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The deferred `apiDocs` namespace's contract (`DEFERRED_NAMESPACES`; the
  * `files` gate's twin, `filesNamespace.test.ts`):

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * COUNTING A POOL — which rows count, what each takes, and how big the pool is.
  *

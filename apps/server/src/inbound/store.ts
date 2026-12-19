@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Where inbound events are kept: `adminium_inbound_events`, one row per
  * `(channel, account, provider_id)`.

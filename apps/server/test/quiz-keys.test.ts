@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A QUIZ'S KEY AND WHAT AN ATTEMPT HOLDS (plan 92, LA4), on the real server
  * over a forms add-on, its tables on each engine.
@@ -43,7 +43,7 @@ function school(): Record<string, unknown> {
     name: 'School',
     version: '1.0.0',
     publisher: { id: 'adminium', name: 'Adminium' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'd', fallback: 'A small school.' },
     categories: ['crm'],
     compatibility: { minAdminiumVersion: '0.3.40', engines: ['postgres', 'mysql', 'sqlite'] },

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The edit form of a table's row, as both pages that edit one build it: the
  * list (`PageCrud`) and the record page (`PageRecord`). One builder, so the

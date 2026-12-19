@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A QUIZ'S KEY, KEPT APART (plan 92, LA4).
  *

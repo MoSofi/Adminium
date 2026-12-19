@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A SITE FORM'S ENTRY: the `forms` entry a site's form, or booking request,
  * writes a new row through, made for a table of the site's app the one way

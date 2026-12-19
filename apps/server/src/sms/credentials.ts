@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A business's SMS provider keys: read from a paste, sealed, opened, and kept
  * out of everything else.

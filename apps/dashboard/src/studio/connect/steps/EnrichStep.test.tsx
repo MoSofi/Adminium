@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Enrich-with-AI step tests — happy-dom, fetch mocked like the sibling wizard
  * tests: the three-intent state machine (provider / BYO / skip), the

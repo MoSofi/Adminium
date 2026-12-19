@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The packed desktop app, started as a person starts it and walked through the
  * one road everything else stands on: Start → "Build an app" → the project is

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The SMS settings routes, under the real `sms.manage` grant: as a role that
  * holds it, and as one that does not. Provider replies are stubs; no real

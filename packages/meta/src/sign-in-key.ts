@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A PERSON WITH NO MAILBOX signs in with a name. It is stored in the account's
  * one address column as `name@no-mailbox.invalid`, so the column stays required

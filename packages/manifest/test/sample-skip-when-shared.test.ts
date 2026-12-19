@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Sample data kept off a table shared with another app when that table
  * already holds real rows: the rule names the app's own tables, and the

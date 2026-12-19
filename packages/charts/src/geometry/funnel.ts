@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Pure funnel geometry (`chart-funnel`, research/widget-registry.md):
  * ordered shrinking stages with two layouts

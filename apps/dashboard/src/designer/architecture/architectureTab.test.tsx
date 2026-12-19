@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The Architecture tab over the architecture route: not applied yet; the
  * waiting changes and the node a change selects; the list form and its

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The Phone side's panel: what stands where the phone would be in each state
  * of the phone app (not added, not approved, no packages, working, failed, a

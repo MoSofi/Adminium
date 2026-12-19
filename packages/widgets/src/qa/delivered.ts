@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The aggregated set of Wave-1 widget definitions the QA harness runs against
  * — determinism, config-fuzz, four-state, story, and parity checks all iterate

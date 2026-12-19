@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A person's child rows are only as visible as their parent — over the wire,
  * through an app installed by the real installer, on every engine this run

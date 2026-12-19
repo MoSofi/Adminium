@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Alert me" on a figure (its ⋯ menu), opened over the board: one sentence — tell me when <figure> is above / below /
  * changes by % <line> — how often it is checked, how the person is told (a notice in Adminium, an email to their own

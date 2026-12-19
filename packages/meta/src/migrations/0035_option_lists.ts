@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Wave 0035 — `adminium_option_lists`: the answers a column accepts, named once
  * and used from anywhere.

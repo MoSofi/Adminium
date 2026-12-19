@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Publish as template, for the VRT: the dialog at Check (a finding to fix, two to look at, the note), at
  * Describe (a new version of a template packed before), at Pack (Submit closed: "Fix 1 thing first"), and the

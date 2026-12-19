@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A sample row recorded before its SQLite column was marked a yes/no still
  * measures as unchanged.

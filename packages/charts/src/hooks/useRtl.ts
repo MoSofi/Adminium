@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Chart direction context. Wave B widget wrappers bridge the i18n `dir` into
  * this context (or pass `dir` straight to a chart); inside the charts package

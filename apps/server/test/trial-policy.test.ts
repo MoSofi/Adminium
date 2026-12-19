@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `trialPolicy`: every question a trial and a hosted installation answer, answered for an ordinary server, a trial and a hosted
  * installation. The table below IS the plan's: a change to an answer is a

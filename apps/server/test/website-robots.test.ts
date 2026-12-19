@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A site's robots.txt, read as RFC 9309 says, for the website reader: which group is this reader's, which rule
  * wins, and how long a host's rules are kept.

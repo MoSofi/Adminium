@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What a shape's part says of its rows to a price rule on the same table:
  * one word, naming a column of the part.

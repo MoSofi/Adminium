@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The provider registry and the module loader.
  *
@@ -82,7 +82,7 @@ function manifestFor(
     name: key,
     version: '1.0.0',
     publisher: { id: 'adminium', name: 'Adminium', url: 'https://adminium.dev' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: `addon.${key}.line`, fallback: 'x' },
     categories: ['delivery'],
     compatibility: { minAdminiumVersion: '1.0.0', requires: [] },

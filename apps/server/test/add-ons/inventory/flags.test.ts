@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * LOW, TO REORDER AND STATE — the three figures a list filters by and a rule
  * hears. Each is a whole number on every database, worked out from yes/no

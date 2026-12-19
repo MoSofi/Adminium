@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A child of a list anyone reads (plan 92 LA24): a published course's
  * modules and lesson titles, visible with the course list anyone reads. Read
@@ -20,7 +20,7 @@ function school(children: Doc[] = []): Doc {
     name: 'School',
     version: '1.0.0',
     publisher: { id: 'adminium', name: 'Adminium' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'd', fallback: 'School.' },
     categories: ['operations'],
     compatibility: { minAdminiumVersion: WORD_FLOORS['publicAccess.visibleWith.open'] },

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Wave 0023 — schema authoring: the applied-change ledger, and two columns on
  * the connection.

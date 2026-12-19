@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A plain address whose copy is gone, while other copies of the app stay
  * (the first install was uninstalled; later ones keep their own addresses).

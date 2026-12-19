@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A shop's product assets in the manifest: a file column may take a cleaned
  * SVG, a 3D model or a web font (from the release that reads them whole), and
@@ -21,7 +21,7 @@ function shop(entry: Doc = {}, floor = '0.3.43'): Doc {
     name: 'Nooks',
     version: '0.1.0',
     publisher: { id: 'adminium', name: 'Adminium', url: 'https://adminium.dev' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'mft.nooks.desc', fallback: 'Nooks.' },
     categories: ['commerce'],
     compatibility: { minAdminiumVersion: floor, engines: ['postgres', 'mysql', 'sqlite'] },

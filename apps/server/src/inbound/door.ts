@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `POST /api/v1/inbound/<channel>/:source/:token`: where a provider hands this
  * server something a customer sent, or a report about something it sent.

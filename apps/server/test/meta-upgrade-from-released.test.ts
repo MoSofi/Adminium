@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Upgrade path from the RELEASED build (M15: "no test opens a meta store from
  * an older released build"). The fixture is an untouched sqlite meta store

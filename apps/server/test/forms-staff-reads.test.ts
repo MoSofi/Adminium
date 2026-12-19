@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHAT A FORMS BUILDER READS FOR ITS STAFF, on SQLite, Postgres and MySQL,
  * over the real server, each read as the person it is for:

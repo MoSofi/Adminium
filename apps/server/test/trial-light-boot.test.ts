@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A trial's start costs a start and nothing more: it sleeps and wakes many
  * times a day, so the start does not ask adminium.dev for its lists (the daily

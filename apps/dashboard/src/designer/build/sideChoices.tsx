@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The sides of an app as a menu offers them: one row each, with its icon and
  * a tick on the one being shown. Used by the side's own menu button and by

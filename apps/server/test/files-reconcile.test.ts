@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The lifecycle hook that keeps `adminium_files` honest about what a
  * customer's own columns say, and the daily sweep that collects what nothing

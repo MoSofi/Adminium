@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * HONEST REVIEWS THE FILTER MUST NOT HOLD, per language: ordinary praise and
  * complaint, with the words, numbers and shapes that look like a reason and

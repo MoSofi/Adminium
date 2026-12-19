@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The phone side's preview on this machine: `/apps/<key>/mobile/`.
  *

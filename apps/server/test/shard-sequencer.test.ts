@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * CI's server shards: each file runs on exactly one shard, the deal does not
  * depend on the order the files arrive in, and the heavy files are spread.

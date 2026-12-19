@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * OHLC candlestick geometry (`chart-candlestick`,
  * research/widget-registry.md). Pure + DOM-free. The price axis is a fixed

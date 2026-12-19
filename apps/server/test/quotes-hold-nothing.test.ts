@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A quote — a dry run of a create with its child rows, or of a change —
  * holds no row it did not write and takes no named lock, so it never waits on

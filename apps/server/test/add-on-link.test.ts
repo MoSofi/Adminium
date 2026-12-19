@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A COLUMN THAT LINKS A ROW TO AN ADD-ON'S ROW — an order line's stock item.
  *

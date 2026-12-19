@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The page assistant against the BUILT stack, driven by the scripted provider
  * (`scripts/fake-llm.mjs`).

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Connect Supabase" (`ProviderConnect.tsx`, `connectReturn.ts`): every state
  * of the card the three connect front doors share, and the card in each door.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /** Shared bootstrap + page-envelope fixtures mirroring the server reply shapes. */
 import type { PageEnvelope } from '@adminium/engine/config';
 

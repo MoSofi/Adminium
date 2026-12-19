@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * SOMEBODY LEAVING. One line for one person and their last day:
  *  - nothing is earned after it: each year from the last day's on that has been

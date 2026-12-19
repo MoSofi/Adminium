@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The offer to keep versions, inside the desktop app on a computer with no git:
  * the card above Home's heading, the button that brings it back after "Not

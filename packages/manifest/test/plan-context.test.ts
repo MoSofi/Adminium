@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `planInstall` with a context: prefixes, the table record, other apps, and
  * the operator's answers for taken names.

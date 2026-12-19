@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 import { Slot } from '@radix-ui/react-slot';
 import { CircleAlert } from 'lucide-react';
 import { createContext, useContext, useId } from 'react';

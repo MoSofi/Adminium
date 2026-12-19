@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A row shared by link: an unguessable code in one of its columns (a
  * 16-character `code`, 80 bits) opens that one row, and what the key declares

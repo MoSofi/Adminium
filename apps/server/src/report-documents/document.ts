@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The report document envelope on the server — what one
  * `adminium_report_documents` row's `body` MEANS (the comp's `blk()` /

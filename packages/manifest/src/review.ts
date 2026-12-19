@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * REVIEWS: A CUSTOMER'S WORD ON WHAT THEY BOUGHT, KEPT BY AN ADD-ON.
  *

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A site app's card in Studio: what anyone can see and where its forms go
  * from the server's compiled entries, the visitor switch (held off while the

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A workspace file arriving: read, checked whole, and its apps staged one at
  * a time.

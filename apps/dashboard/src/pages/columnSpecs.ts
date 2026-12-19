@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `config.columns[]` → validated `GridColumnSpec[]` — shared by the crud and
  * record bindings (WS-C), which render the same stored body from two routes.

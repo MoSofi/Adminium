@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Marketing mail on the sending side, on SQLite, PostgreSQL and MySQL: the
  * one verdict every send path asks (the do-not-email list, the consent log,

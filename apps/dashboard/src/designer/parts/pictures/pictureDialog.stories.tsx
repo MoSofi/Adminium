@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The picture dialog in the states the server's view decides, with no picture to load: search off on
  * this server (with the ways that are left), an app made before spots, the same with some made, and

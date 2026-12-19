@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Send log" (comp `Email To Contacts.dc.html` 439-504, 1146-1179,
  * 1326-1336): who a campaign's send reached and who it did not, from

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `GET /api/v1/desktop/lan-share` — what share panel needs from the side of the
  * boundary that holds the data.

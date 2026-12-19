@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Which installed app a row's table belongs to, for text consent's scope: a
  * yes given on a row of one app's tables counts for that app's texts alone.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Whether a project's server runs as `adminium dev` or as a server is what
  * the PROCESS was started as. A project's `.env` is deployed with the folder,

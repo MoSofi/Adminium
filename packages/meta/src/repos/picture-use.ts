@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * pictureUseRepo — pictures made with AI, held to a day's allowance per
  * person and for everybody.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Saved-views query + mutations for one page-crud page. Kept separate from the
  * switcher UI so the binding can auto-apply a default view on load and the

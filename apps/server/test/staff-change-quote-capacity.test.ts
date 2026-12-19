@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The desk's quote of a change to a stay, in a house whose rooms are sold by
  * the night, on every engine at a fixed time:

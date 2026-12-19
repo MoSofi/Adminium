@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A SIDE SENDS ITS OWN INSTALL ON EVERY CALL, add-on routes included.
  *

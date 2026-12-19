@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * AN OFFICE'S FILES AND INVITATIONS, on SQLite, Postgres and MySQL. A
  * file of what each student owns names the student by their e-mail and the

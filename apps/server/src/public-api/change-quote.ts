@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE ROWS BELOW A CHANGED ROW, AS A QUOTE OF THE CHANGE WOULD LEAVE THEM.
  *

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE WORDS THE SERVER ITSELF PUTS IN A TEXT, in the eight languages: the
  * opt-out line, the one confirmation of a STOP, the "this number is not read"

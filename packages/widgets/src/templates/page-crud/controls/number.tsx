@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The number family (Appendix C, comp 243–244, 249, 348–354, 433–437).
  *

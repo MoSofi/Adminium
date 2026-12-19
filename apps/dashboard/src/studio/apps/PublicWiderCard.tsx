@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * An update's "Shows visitors more" card: the public endpoints the new
  * version would widen for the visitors who already use them — a column a

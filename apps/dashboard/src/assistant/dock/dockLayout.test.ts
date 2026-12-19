@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 import { describe, expect, it } from 'vitest';
 
 import { DOCK_HYSTERESIS, DOCK_WIDTH, PAGE_MIN_WIDTH, SHEET_BELOW, dockLayout } from './dockLayout.js';

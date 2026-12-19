@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The connect page against a pretend door: the token leaves the address at
  * once, every outcome has its own page, and nothing is handed in twice.

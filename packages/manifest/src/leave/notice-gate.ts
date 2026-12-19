@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE GATE: days lapse only on all four of these. A notice proved to have
  * reached the person, sent in good time, with no sickness or protected leave

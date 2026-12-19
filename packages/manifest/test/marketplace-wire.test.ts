@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The marketplace API's wire format as a server reads it: the item lenient,
  * the release strict, one verdict per item.

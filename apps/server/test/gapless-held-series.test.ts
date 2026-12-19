@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * MySQL: a writer that holds a series by name takes its number without also
  * holding the series' first row. Held as well, that row stood in the way of a

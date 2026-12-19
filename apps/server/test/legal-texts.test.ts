@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * LEGAL TEXTS PER INSTALL, on SQLite, Postgres and MySQL app databases.
  *

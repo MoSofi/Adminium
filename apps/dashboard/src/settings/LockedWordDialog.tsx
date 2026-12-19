@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The locked-word dialog: a locked word written in a language its package does
  * not ship it in.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What the mail door does, apart from drawing pages and answering HTTP: is
  * the door open, what a link says, who the business is, which language a

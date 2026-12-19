@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE CONNECT PAGE: where one person connects their own calendar, from a link,
  * with no account here. Drawn from `Calendars and Embeds`, part 3.

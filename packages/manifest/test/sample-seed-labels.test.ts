@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A sample row may point at a row the manifest's own starting rows wrote
  * (`seeds`), by that row's label: the unit an install seeded is there before

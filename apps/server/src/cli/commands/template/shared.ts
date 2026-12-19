@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /** What the template commands share: finding the folder, reading it, and saying what a review found. */
 
 import { existsSync } from 'node:fs';

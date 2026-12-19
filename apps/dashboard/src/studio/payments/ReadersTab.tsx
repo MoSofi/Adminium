@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Payments → Card readers: the readers paired for the tills. Someone who
  * manages payments pairs one (a name, then the code the reader shows typed in

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * An outbox mail's `Message-ID` names the job that carries it, so a mail
  * service's notice can find the row, and the relay taking it is told once.

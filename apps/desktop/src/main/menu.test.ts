@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The menu suite.
  *
@@ -333,7 +333,7 @@ describe('the Help menu', () => {
 
   it('never uses Electron\'s built-in about panel', () => {
     // `role: 'about'` opens Electron's default panel; ours is specified (app +
-    // server + migration + Electron versions, data dir, AGPL notice, third-party
+    // server + migration + Electron versions, data dir, licence notice, third-party
     // notices), so About must be a click handler on every platform.
     for (const platform of PLATFORMS) {
       expect(collectRoles(template({ platform }))).not.toContain('about');

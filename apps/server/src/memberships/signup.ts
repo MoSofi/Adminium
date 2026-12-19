@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * STARTING A MEMBERSHIP, for a person who proved their mailbox on an app's
  * page. The route has checked the session, the proof and the plan's entry;

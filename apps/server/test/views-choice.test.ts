@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What a visitor said (`views/choice.ts`), with no store: the signed `adm_choice` cookie round-trips and
  * a value this server did not make (changed by a byte, signed under another key, too long, of another shape) says

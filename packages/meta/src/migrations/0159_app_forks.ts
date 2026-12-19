@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Wave 0159 — `fork` on an install: the owner's own copy of an app, or of
  * its customer screens. Null while the install follows its publisher. The

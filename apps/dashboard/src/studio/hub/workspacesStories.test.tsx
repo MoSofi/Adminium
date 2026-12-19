@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Every story of the Workspaces card renders without a server, and a story
  * that presses a row's button opens that row's own dialog: a story that throws

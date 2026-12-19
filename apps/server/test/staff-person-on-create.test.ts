@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A ROW STAFF MAKE FOR SOMEBODY NEW, on every engine: an app entry whose
  * identity says `staff` lets the dashboard's own create of its table make the

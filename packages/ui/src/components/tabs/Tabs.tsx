@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 import * as TabsPrimitive from '@radix-ui/react-tabs';
 import { createContext, useContext, type ComponentPropsWithRef } from 'react';
 

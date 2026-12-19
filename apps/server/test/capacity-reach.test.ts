@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A row whose count reads another row, and the writes that change the other:
  * an order moved while its first line is written, two ticket types sharing a

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A choice column's words for its values, from the server, laid onto the
  * columns a page or a card stores.

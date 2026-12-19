@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A REHIRE BRINGS THE LEAVER'S ADDRESS WITH THEM. In an app that holds each
  * work address once, HR adds the returner's new row with no address and names

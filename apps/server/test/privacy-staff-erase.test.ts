@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * ERASING A PERSON WHO HAS A STAFF ACCOUNT, by the account, over HTTP.
  *

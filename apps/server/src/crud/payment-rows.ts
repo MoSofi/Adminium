@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Which tables hold payments taken online, for the write service's guard
  * ({@link WriteServiceOptions.paymentRows}).

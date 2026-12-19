@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A CHANGE OF TERMS through the routes, on SQLite, Postgres and MySQL: an
  * open year takes the difference itself, a closed year never reopens and the

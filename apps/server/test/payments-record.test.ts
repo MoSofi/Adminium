@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Recording a payment, exactly once across two databases, on every engine:
  * an invoicing app installed for real, its invoices marked payable into their

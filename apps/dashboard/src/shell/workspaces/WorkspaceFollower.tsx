@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The link rule: a page opened by its address (a link, a bookmark, the
  * palette, the back button) keeps the tab's workspace when that workspace

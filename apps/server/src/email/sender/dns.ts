@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * DNS checks for a sender: is the DKIM key published, and what does the
  * domain's DMARC record say.

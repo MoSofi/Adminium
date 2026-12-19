@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Texts → Marketing: a marketing text run, who it reaches and why the rest
  * are left out, its schedule, its results, and a person's marketing yes.

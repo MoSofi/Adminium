@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `adminium design` for the pictures e2e (`tests/designer-pictures.spec.ts`): the same start as the
  * command (`startProject`, design mode, in the project folder this runs in), with Openverse and the

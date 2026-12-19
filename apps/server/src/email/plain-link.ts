@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * AN ADDRESS DRAWN INTO AN `href` OR A `src` AS IT IS.
  *

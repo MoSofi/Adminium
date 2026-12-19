@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE VIEW COUNTER: how many times strangers saw a landing page or a form,
  * per day, and (at "Per visitor", after a "yes") which pages one visitor saw.

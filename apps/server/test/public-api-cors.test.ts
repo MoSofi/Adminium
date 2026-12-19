@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What a cross-origin BROWSER needs from `/api/v1/public/*`, beyond
  * `Access-Control-Allow-Origin`.

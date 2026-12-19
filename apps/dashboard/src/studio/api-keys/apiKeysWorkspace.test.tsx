@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * API keys and endpoints under workspaces. Keys and endpoints are one
  * database's, picked by the page's database select; the workspace says which

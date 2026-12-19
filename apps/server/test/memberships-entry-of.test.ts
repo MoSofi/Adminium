@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE MAPPING AN INSTALL KEEPS READS BACK WHOLE. The install stores the
  * memberships word with its tables made real (`main.members`), a plan's

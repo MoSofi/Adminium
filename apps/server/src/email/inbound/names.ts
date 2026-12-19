@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The mail channel's names, with nothing imported: the request log's scrubber
  * reads them, and it sits below everything else.

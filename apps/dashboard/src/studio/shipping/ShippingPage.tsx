@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `/studio/shipping`: Workspace settings → Shipping (comp `Shipping Setup`).
  *

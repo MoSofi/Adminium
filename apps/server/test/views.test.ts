@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Saved-views CRUD routes: create/list/rename/default/delete, per-user
  * ownership (a private view is invisible to other users), the

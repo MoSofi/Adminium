@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Who a withhold's `when` holds for, by the key a reader reads through: a
  * key's own rules; for a reader of no key (an address no link goes to, a

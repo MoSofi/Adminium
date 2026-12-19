@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Drizzle schema parser, at the tokenizer level (no TypeScript compiler):
  * `pgTable/mysqlTable/sqliteTable` calls are located by regex, their

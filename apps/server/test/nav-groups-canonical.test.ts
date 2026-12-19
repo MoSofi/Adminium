@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The built-in nav groups have ONE canonical list (51a), and this holds this
  * end's copy equal to it.

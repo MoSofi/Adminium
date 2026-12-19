@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What a saved app carried, read back with its schema: a record that is not
  * one (a damaged value) reads as `'unknown'` and never throws, so one bad

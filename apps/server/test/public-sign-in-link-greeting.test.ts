@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The Continue page a sign-in link opens greets its person by first name —
  * from the name the app declares, on every engine this run can reach.

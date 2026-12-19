@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `/a/$appKey/$` — a hosted app's screens, inside this
  * dashboard.

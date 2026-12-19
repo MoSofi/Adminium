@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A removal's reason and a removed row's history (`table.removal`), and a
  * column whose earlier values only the audit log keeps (`column.history:

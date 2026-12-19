@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHERE A NEW TICKET GOES, read from the desk's own rows: its routing rules
  * (`deskCore.routeTicket`) and, when they ask for it, the team's next person

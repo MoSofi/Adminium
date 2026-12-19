@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Which connection is the reverse proxy — Fastify's `trustProxy`, as
  * `ADMINIUM_TRUST_PROXY` and `ADMINIUM_TRUSTED_PROXIES` configure

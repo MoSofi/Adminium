@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * COMING SOON: a customer address its owner has not opened
  * yet. Each customer address (an install's customer side, or one of its

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What of a visitor's words the chat's automatic answerer never sends to the
  * AI service: e-mail addresses and phone numbers, each replaced by a

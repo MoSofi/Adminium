@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What a staff preview may wear in place of an address's own skin: a stored
  * package (`key@version`, read from the add-on store, so Studio's "Preview on

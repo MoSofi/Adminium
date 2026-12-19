@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The text send path: the text step, the `sms.send` job, the hand-over marker,
  * send windows, the daily limit and the delivery record.

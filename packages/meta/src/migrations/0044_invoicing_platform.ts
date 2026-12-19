@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Wave 0044 — what an invoicing app needs the store to remember: which of an
  * app's tables are built on an add-on's shape, sign-in links, document

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Build the Kiln Street Pottery instance from nothing, over the API of a
  * running Adminium server. See README.md for what it makes and why.

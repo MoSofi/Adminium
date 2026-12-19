@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Wave 0054: a workspace that was there before keeps what its assistant
  * did (it could save its drafts as new documents), on every available dialect.

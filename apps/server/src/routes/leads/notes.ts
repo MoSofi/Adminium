@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHERE EACH FILLED FIELD OF A COMPANY CAME FROM: `GET /leads/:key/notes`.
  *

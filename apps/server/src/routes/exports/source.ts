@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What an export READS, resolved before any grant check — shared by
  * `POST /exports` and `POST /exports/preview`, so a saved view resolves to

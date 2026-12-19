@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE PERSON A PUBLIC WRITE IS FOR, FOUND BY ADDRESS OR MADE.
  *

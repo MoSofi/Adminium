@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The Analytics place's Overview, on the whole server over each meta engine:
  *
@@ -31,7 +31,7 @@ const shop = (): Doc => ({
   name: 'Shop',
   version: '1.0.0',
   publisher: { id: 'local', name: 'Made here' },
-  license: 'AGPL-3.0-only',
+  license: 'MIT',
   description: { key: 'd', fallback: 'A shop.' },
   categories: ['commerce'],
   compatibility: { minAdminiumVersion: '0.3.47' },

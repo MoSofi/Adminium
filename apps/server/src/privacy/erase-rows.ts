@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A PERSON'S ROWS IN THE APPS' OWN DATABASES, ERASED IN PLACE: what the
  * erasure finds and writes there (`erase.ts` runs it; `erase-meta.ts` does

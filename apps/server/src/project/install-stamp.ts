@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `node_modules/.adminium-install.json` — the mark that a project's packages
  * were installed, whole, for this machine.

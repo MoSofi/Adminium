@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Moves that wait for things, through the dashboard's data routes on every
  * engine: a door scan made offline and sent later carries the time it was

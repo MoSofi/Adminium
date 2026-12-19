@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A model added in the desktop app is kept by the app, not by the project: the
  * Designer's own "Add a model" saves it through the app (which seals it with

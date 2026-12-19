@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * CALL WEBHOOK, and the Slack preset over it (42-automations-and-workflow-
  * logs.md D19, D10).

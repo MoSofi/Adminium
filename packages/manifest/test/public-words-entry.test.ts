@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Stock words: the question an add-on's ledger answers without writing —
  * in, low or out — and the public availability entry answered by them.

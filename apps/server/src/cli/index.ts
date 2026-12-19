@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `adminium` — the CLI entry point (`bin` in package.json,: "one `npx
  * @adminiumjs/adminium` is a complete install").

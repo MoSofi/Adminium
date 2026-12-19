@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 // @vitest-environment happy-dom
 /**
  * RULES THAT CAME WITH AN APP OR AN ADD-ON sit apart from the owner's own:

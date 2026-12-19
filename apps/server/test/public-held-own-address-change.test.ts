@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A PERSON WHO CHANGES THEIR OWN ADDRESS, confirmed by a code at the new one,
  * keeps what they hold: a pack held by their key goes with them, so the next

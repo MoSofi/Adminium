@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A guest's file for an app's column (binding kind `column`), on every
  * available dialect: a hold is all or nothing (another column, an expired or

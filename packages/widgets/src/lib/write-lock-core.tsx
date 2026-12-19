@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The write locks' state and the locked look, without the Tooltip: what the
  * widget families import (a board's "+", a calendar's "New event", a

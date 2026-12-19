@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Three app manifests shaped like the apps that sell to guests — a pickup
  * kitchen (an order, its lines, each line's options), a box office (an order

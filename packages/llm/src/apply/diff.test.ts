@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The heuristic-baseline diff engine and the "Accept all ≥ 0.8" bulk
  * semantics (acceptance criterion 12).

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Clipboard + download side-effects for the BYO enrichment screens. Kept
  * tiny and DOM-guarded so the pure `enrichState.ts` stays

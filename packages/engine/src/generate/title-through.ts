@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Remedy 2 — a calendar on the RELATED table, titled through the foreign key.
  *

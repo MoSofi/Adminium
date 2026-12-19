@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A BOOKING AS A CALENDAR ENTRY, on SQLite, Postgres and MySQL: the revision
  * Adminium keeps, the invitation and its cancellation on the mail, what they

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The "Pages & records" rows of the Roles matrix: the only screen that grants
  * a role access to pages and tables. Before them, a built-in role's data

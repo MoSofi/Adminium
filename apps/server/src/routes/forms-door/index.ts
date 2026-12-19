@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE FORMS DOOR — the pages a stranger sees at `/x/`, served like the pay
  * page: always registered, on every host a customer one included, and gated

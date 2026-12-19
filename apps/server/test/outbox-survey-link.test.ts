@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A SURVEY'S INVITATIONS, MAILED BY THE FORMS ADD-ON'S OUTBOX, on SQLite,
  * Postgres and MySQL, through the real installer and the real sender:

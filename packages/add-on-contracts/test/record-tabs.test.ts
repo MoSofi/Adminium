@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A tab that lists an add-on's rows on another table's record page: what its
  * declaration may say, checked against the add-on's own tables.

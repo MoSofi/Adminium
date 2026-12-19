@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A list of what a check found: errors first, then warnings, then notices,
  * each with its count.

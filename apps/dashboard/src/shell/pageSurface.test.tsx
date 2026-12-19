@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The page gutter: `PageSurface` is the only thing in the app allowed to set
  * the inner main section's padding, so these pin the three shared choices, the

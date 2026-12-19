@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Password forgot/reset: the forgot endpoint always answers 200 (no user
  * enumeration), tokens are single-use and expire, and a successful reset

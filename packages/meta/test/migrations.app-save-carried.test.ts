@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Wave 0087: what a saved app carried, on every available dialect. A save from
  * before the wave upgrades with none (only its saver downloads it again); a new

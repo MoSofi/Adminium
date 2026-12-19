@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE CUSTOMER CONFIG (`@adminiumjs/public-client/config`): the order is the
  * contract. Baked wins outright; only a hosted customer build fetches, from

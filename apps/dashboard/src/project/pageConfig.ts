@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A page config as a project file holds it, turned into the document the page
  * renderer takes: the browser half of `apps/server/src/project/page-files.ts`.

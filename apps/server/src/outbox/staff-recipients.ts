@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A MESSAGE TO STAFF (`outbox.producers[].staff`, plan 92 LA42): the people
  * who sign in here that the app's own staff rows name, reached from the row

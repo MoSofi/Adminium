@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Introspection pipeline: adapter `introspect()` → column/table
  * classification (`@adminium/engine`) → canonical checksum → snapshot row →

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * GET/PUT /api/v1/settings/defaults: defaults + adoption counts,
  * full-object write with audit (category `settings`) and the

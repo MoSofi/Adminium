@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Wave 0019 (`disabled_at`): the pause flag lands on `adminium_connections`,
  * rows that predate the wave come back enabled (NULL = serving, no backfill),

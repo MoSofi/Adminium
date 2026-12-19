@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Provider-contract helpers: the config guards and `stripTrailingSlash`, which
  * every base-URL-taking client funnels through and which had no direct coverage

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The timed moves when a row is not as a writer would leave it, on every
  * engine: a move the database itself refuses (a value kept unique) leaves

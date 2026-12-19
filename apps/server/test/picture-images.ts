@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Small pictures built byte by byte, each carrying what a camera or an editor
  * writes beside the image (a place, a comment, XMP), for the tests of what a

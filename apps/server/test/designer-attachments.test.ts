@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Files a person attaches to a Designer message: what is taken, what
  * is refused, and where it is kept. The whole-server path (the upload route,

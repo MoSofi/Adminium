@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE DATA KIT'S HOOKS. An add-on's page reads and writes its add-on's
  * tables through the same `/api/v1/data` routes as a generated page, as the

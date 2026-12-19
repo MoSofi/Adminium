@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHO A DESK'S AUTOMATIC MAIL IS FROM, AND WHERE ITS LINKS GO.
  *

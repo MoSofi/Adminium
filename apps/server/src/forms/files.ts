@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A FORM'S FILES: what the upload store (`public-uploads/store.ts`) is to a
  * forms add-on.

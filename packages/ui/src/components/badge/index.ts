@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 export { Badge, badgeVariants } from './Badge.js';
 export type { BadgeProps } from './Badge.js';
 // NB: the `Tone` union is intentionally NOT re-exported here — consumers get

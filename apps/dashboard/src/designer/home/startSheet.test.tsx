@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The "Start with an app" sheet.
  *
@@ -102,7 +102,7 @@ describe('the sheet', () => {
     await userEvent.click(screen.getByRole('radio', { name: /Make it yours/ }));
     expect((screen.getByLabelText('Key') as HTMLInputElement).value).toBe('my-online-ordering');
     expect(await screen.findByText(/node_modules\/\.bin\/vite build --base=\/apps\/my-online-ordering\/staff\//)).toBeTruthy();
-    expect(screen.getByText(/the licence asks you to offer them the source of your version/)).toBeTruthy();
+    expect(screen.getByText(/This app’s source is under the MIT License/)).toBeTruthy();
     const start = screen.getByRole('button', { name: 'Start' }) as HTMLButtonElement;
     expect(start.disabled).toBe(true);
     await userEvent.click(screen.getByRole('checkbox', { name: 'These commands may run' }));

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A small add-on that answers a price question, and an app whose orders ask
  * it: what the price rule's checks are run against.

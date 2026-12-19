@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The host a link in an outbound email points at (`system.publicOrigin`), and
  * the two ways the server learns it.

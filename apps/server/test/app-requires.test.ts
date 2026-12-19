@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A SELF-MADE APP THAT REQUIRES ANOTHER APP (`apps.requires`), AND `instance`.
  *
@@ -38,7 +38,7 @@ function pos(version = '1.2.0', publisher = { id: 'adminium', name: 'Adminium' }
     name: 'Point of Sale',
     version,
     publisher,
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'd', fallback: 'A till.' },
     categories: ['operations'],
     compatibility: { minAdminiumVersion: '0.1.0' },
@@ -62,7 +62,7 @@ function desk(over: Doc = {}): Doc {
     name: 'Shop desk',
     version: '1.0.0',
     publisher: { id: 'local', name: 'Made here' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'd', fallback: 'A desk over the till.' },
     categories: ['operations'],
     compatibility: { minAdminiumVersion: '0.3.49' },

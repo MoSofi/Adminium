@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * outboxDayCountsRepo — adminium_outbox_day_counts (0161): how many messages
  * of a capped producer (`dailyCap`) one install let go on one day.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 import { lazy } from 'react';
 
 import { demoCustomerColumns, demoCustomerRows, demoRecordList } from './demo-data.js';

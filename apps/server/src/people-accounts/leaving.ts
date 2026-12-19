@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * When a leaver's access ends, set from the leave run: the app's people door
  * is found by the connection and table the run is on, and the end is set by

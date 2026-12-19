@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A step's line in the page's language, from the tool and the facts the
  * event carries. A tool this page does not know shows the server's English

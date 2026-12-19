@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * RECORD KEEPING ON EVERY META ENGINE. `wholeServer`'s usual legs change the
  * source and keep the meta store on SQLite, so this suite does the reverse:
@@ -31,7 +31,7 @@ const manifest = (): Record<string, unknown> => ({
   name: 'Staff',
   version: '1.0.0',
   publisher: { id: 'local', name: 'Made here' },
-  license: 'AGPL-3.0-only',
+  license: 'MIT',
   description: { key: 'd', fallback: 'Staff.' },
   categories: ['operations'],
   compatibility: { minAdminiumVersion: WORD_FLOORS['app.recordClasses'] },

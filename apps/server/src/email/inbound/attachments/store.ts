@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE FILES THAT COME WITH A MAIL: kept as they arrive, waiting for the app
  * that reads the mail to take them, removed with the mail when none does.

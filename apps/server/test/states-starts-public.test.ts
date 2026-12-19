@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A CHECKOUT THAT MAKES AN ORDER ALREADY WAITING FOR ITS PAYMENT, on SQLite, Postgres and MySQL.
  *

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE LEAD DOOR ON THE REAL SERVER: a company finder add-on (the contract's
  * demo source behind it) attached to a CRM whose companies declare where a
@@ -99,7 +99,7 @@ function crm(): Doc {
     name: 'CRM',
     version: '1.0.0',
     publisher: { id: 'adminium', name: 'Adminium' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'd', fallback: 'A small CRM.' },
     categories: ['crm'],
     compatibility: { minAdminiumVersion: '0.3.66', engines: ['postgres', 'mysql', 'sqlite'] },

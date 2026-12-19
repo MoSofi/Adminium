@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 import { getFormatters, latnDataTag } from '@adminium/i18n';
 
 import { formatAbsoluteTime, formatRelativeTime } from '../tables/column-spec.js';

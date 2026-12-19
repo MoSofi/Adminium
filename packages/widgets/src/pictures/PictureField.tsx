@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A PICTURE column's field: the picture, and three buttons that say what they
  * do, "Upload" · "Choose existing…" · "Remove".

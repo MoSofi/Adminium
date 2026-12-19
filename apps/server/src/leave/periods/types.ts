@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /** The one shape of a leave run: preview to lines, apply per person, undo newest first. Types only. */
 import type { leaveCore as core } from '@adminium/manifest';
 

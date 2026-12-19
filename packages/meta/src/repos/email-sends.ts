@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * emailSendsRepo — adminium_email_sends, the campaign send ledger (wave 0067),
  * and emailSendCountersRepo, the hourly count every run shares.

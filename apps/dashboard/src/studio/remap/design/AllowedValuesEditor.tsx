@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The Allowed values editor (D23, plan 50 F3) — the control that made type
  * `enum` reachable.

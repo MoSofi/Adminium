@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHAT REALLY HAPPENED TO A REPLY. One function moves a desk message's
  * `delivery`, whoever learnt it: the mail queue handing it on, the relay

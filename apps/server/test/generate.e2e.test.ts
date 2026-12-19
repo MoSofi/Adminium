@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * End-to-end: live-PG Northwind → create connection → POST
  * /connections/:id/generate (introspects on demand) → adminium_pages rows

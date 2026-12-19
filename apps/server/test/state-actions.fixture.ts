@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A small shop whose orders have buttons, installed for real: every form a
  * record page's action takes (a move with a time it sets and a value it asks
@@ -28,7 +28,7 @@ export function shopManifest(change?: (doc: { requiredSchema: { tables: Doc[] };
     name: 'Shop',
     version: '0.1.0',
     publisher: { id: 'adminium', name: 'Adminium' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'd', fallback: 'A shop.' },
     categories: ['crm'],
     compatibility: { minAdminiumVersion: '0.3.18' },

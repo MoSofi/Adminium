@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The SMS account: keys sealed and never shown, a key saved only when the
  * provider accepts it, who may be texted, and the test text. Provider replies

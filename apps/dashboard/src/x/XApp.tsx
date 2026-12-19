@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The page a stranger sees for a form or a survey, drawn from what the
  * server says of it (`/x/forms/api/<slug>`), in the page's language.

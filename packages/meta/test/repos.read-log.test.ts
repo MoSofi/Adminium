@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The read log's store (wave 0150), on every available dialect: one statement
  * for a page, a repeat in its bucket adds no row, keys are clamped, and a

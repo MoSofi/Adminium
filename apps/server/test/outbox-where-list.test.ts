@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /** A producer's `where`: one condition, or a list that must all hold. */
 import { describe, expect, it } from 'vitest';
 

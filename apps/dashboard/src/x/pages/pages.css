@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: AGPL-3.0-only */
+/* SPDX-License-Identifier: MIT */
 /*
  * A landing page's host, around the renderer's own styles (`landing.css`):
  * loaded with the landing page's chunk only. Plain CSS on the tokens the

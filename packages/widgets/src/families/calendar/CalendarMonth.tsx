@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 import { useMaybeT } from '../../lib/i18n.js';
 import { LockedControl } from '../../lib/write-lock-core.js';
 import { EmptyState } from '@adminium/ui';

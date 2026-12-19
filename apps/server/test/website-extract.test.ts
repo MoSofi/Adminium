@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The company facts the website reader takes from one page, and what it never takes: a person's name, a named
  * address, a mobile, anything inside a script or a `javascript:` link, the page's own prose as "About".

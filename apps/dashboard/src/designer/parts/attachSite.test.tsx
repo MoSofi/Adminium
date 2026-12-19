@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A page or a stylesheet of an HTML site, attached to a Designer message: its chip says what
  * it is after its name, a sent one says so too, and one too large is refused naming the file.

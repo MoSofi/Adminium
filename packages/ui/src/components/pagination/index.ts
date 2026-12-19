@@ -1,3 +1,3 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 export { Pagination, paginationRange } from './Pagination.js';
 export type { PaginationProps } from './Pagination.js';

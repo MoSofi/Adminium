@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE API KEYS OF SOMEBODY WHO IS STOPPED ARE REVOKED, ALL OF THEM.
  *

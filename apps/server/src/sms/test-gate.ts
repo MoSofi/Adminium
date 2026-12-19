@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHAT A TEST TEXT MAY COST: `POST /sms/test` sends one fixed text to a number
  * the signed-in person types, with no consent asked. That is only safe while

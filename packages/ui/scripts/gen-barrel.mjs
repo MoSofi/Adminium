@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * gen-barrel — regenerates src/index.ts from the package's local barrels.
  *
@@ -40,7 +40,7 @@ if (existsSync(componentsDir)) {
 // reverted by an ordinary `pnpm turbo run typecheck` and the licence gate would
 // go red on a file nobody touched.
 const banner =
-  '// SPDX-License-Identifier: AGPL-3.0-only\n' +
+  '// SPDX-License-Identifier: MIT\n' +
   '// GENERATED — pnpm gen:barrel\n' +
   '// Do not edit by hand: scripts/gen-barrel.mjs rewrites this file on every build.\n' +
   '// Add exports via a local index.ts in your component directory instead.\n';

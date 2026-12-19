@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A project whose packages are not on this computer (one copied from another
  * computer, or whose `node_modules` was deleted): the offer to get them, the

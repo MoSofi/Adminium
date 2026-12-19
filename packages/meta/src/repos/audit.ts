@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * auditRepo — adminium_audit_log. Append-only; actor label denormalized so
  * entries survive principal deletion; `changes` capped at 16 KB serialized

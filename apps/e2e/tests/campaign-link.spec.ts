@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A CAMPAIGN THAT STARTS WITH A LINK: a form's "Send by e-mail" opens
  * `/email-templates?kind=campaign&link=<https address>`.

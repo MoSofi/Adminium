@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `chart-ranking-bars` primitive (research/widget-registry.md): label +
  * proportional horizontal bar (leader at full accent, the rest dimmed) + mono

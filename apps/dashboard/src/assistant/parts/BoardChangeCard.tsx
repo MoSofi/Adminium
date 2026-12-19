@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A change the assistant made to a board, under its answer: what it did, in words, with Undo for a day. An Undo the
  * board refuses (someone changed it since, or the day is over) says why, with the way to the board's History. The

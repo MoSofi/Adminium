@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What the G4 sandbox walks found, each held by a test against a payment
  * service whose every answer the test sets:

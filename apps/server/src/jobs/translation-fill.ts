@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `translations.fill`: one batch of a Fill with AI run, by the run's head job
  * (`translations/fill/service.ts`). Internal: only the fill routes queue it,

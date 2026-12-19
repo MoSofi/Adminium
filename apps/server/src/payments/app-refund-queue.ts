@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The job that asks the money back for one of an app's refund rows, and
  * stamps the row (`app-refunds.ts`). Apart from it, so the refund's own moves

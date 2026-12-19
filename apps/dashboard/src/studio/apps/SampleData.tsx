@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * An app's sample data, ported from `Installed Apps.dc.html`: the install
  * step's checkbox, the settings page's card, the Add and Remove dialogs, and

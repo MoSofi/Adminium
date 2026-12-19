@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHICH SERVICE MEMBERSHIPS ARE PAID THROUGH. A live sign-up goes to the
  * payment add-on switched live whose package also offers the recurring half;

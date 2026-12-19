@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `visitChoice`, `answerVisitChoice` and `dontMeasureMyVisits`: the visit
  * banner's read and answers on the page's own host, with its cookies; a clear

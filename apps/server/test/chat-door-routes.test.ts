@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The chat door's own routes, over a catalog and a door a test hands in:
  *  - while the outside cannot reach this server (each state the forms door's

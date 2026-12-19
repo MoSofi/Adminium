@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /** A small landing page for the canvas's tests and stories, through the version 1 converter as an opened v1 row is. */
 import { siteFromV1, type SiteDocument, type V1Page } from '@adminium/site';
 

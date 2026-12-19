@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `GET` / `PUT /api/v1/settings/local-databases` — "Allow databases on this
  * server" (`connections/local-databases.ts`).

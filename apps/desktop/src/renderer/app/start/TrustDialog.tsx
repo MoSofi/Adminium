@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Open this folder?": asked before anything of a folder is run on this
  * computer. Cancel is first and holds the focus, so a stray Return opens

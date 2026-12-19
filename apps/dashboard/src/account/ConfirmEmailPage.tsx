@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `/account/confirm-email/$token`: where the link mailed to a new sign-in
  * address lands. It sits inside the signed-in shell, so somebody who is not

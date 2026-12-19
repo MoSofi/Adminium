@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * PAY-LINK MEMBERS: the periods the engine bills itself. Nobody charges a
  * pay link, so the engine writes each period and reads each payment:

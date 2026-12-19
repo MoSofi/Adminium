@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The member-by-member reader a workspace file is read with: the same
  * members as the whole-archive reader, the same refusals, a member handed out

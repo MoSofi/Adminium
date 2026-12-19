@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A public tick that counts only once it is confirmed (`publicAccess[].consent.confirm`):
  * `true` or `"by-country"`, never on a box that says no, never for a person with no

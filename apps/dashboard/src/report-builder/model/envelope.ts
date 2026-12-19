@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The report document envelope in the dashboard (the comp's `blk()` /
  * `newBlockContent()` / `fromStarter()`, 474, 536, 494).

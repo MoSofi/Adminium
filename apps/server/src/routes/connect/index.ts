@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Connect Supabase": the instance's side of the operator hand-off
  * (`connect/handoff.ts` has the flow and why it is safe).

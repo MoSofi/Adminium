@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `table.desk` — the word on an app's ticket table that makes it a help desk:
  * which of the app's tables are the desk's settings and lists, and which are

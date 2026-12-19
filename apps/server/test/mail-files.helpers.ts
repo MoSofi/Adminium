@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Mails with files, for the mail files suites: built as a client sends them
  * (a multipart mail, the HTML's own pictures beside it by Content-ID), read

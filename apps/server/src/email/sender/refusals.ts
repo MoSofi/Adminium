@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * When a marketing send is refused because of its sender or this server's
  * setup. Each refusal is a code the screens put in words (the send dialog's

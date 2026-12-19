@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHICH DATABASE AN ADD-ON'S TABLES GO IN, and what an install would make
  * there before anything is written. Never a guess: where there is a choice

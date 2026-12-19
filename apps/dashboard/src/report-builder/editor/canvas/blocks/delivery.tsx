@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The delivery timeline (comp 339): a hairline rail behind evenly spaced 22 px
  * dots — a done step is a filled accent circle with a check, the current one a

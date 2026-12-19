@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Distribution & correlation group — metadata + data layer. Verifies the pieces
  * that don't need the family component chunk: envelope narrowing,

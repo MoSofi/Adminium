@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The project UI kit object the dashboard publishes as `ui` on the host
  * runtime global. Its names and shapes are `@adminiumjs/adminium/ui`'s

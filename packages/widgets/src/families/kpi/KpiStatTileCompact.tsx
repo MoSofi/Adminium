@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `kpi-stat-tile-compact` (annex) — the slim tile variant of the workhorse card,
  * for dense "power" rows of 4–6: uppercase micro-label, mono value, a tiny delta

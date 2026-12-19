@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * NO NEW QUOTE ON A CLOSED DEAL — a table built on an add-on's shape holds
  * its create to a condition on a column the app added, on SQLite, Postgres

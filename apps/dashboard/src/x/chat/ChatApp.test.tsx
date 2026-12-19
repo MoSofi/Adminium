@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A live chat's window, against a pretend door: every state the visitor's
  * comp draws, by its words and roles.

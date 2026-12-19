@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * England and Wales: a starting point, to check with your adviser. Not for
  * irregular-hours workers.

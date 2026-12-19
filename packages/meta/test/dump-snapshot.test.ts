@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `withMetaSnapshot`: a dump of a store in use reads every table at ONE point
  * in time, on every dialect the machine can run.

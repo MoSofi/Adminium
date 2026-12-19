@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A person's text records, for "Download everything": what an access request
  * owes them about the texts, found by every number on their rows (and by the

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Send as" on an email template, over `GET /api/v1/email-templates/send-as-options`
  * and `PUT /api/v1/email-templates/:id/send-as` (`routes/email-templates/`).

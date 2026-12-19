@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * AN APP'S PAYMENT, WRITTEN DOWN AS THE APP SAYS, on SQLite, Postgres and MySQL.
  *
@@ -39,7 +39,7 @@ function counter(moves: Record<string, unknown>): Record<string, unknown> {
     name: 'Counter',
     version: '0.1.0',
     publisher: { id: 'adminium', name: 'Adminium', url: 'https://adminium.dev' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'mft.counter.desc', fallback: 'A counter.' },
     categories: ['commerce'],
     compatibility: { minAdminiumVersion: '0.3.60', engines: ['postgres', 'mysql', 'sqlite'] },

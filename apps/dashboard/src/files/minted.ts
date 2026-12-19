@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What this tab uploaded or copied for a column. Its own module: every save
  * asks it (`api/crud.ts`, on the first paint), and the files transport around

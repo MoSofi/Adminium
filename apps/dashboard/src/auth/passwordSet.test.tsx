@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * V28: an invited helper chose a password on a page that said "at least 8"
  * (the policy is 10 by default) and then met "Welcome back".

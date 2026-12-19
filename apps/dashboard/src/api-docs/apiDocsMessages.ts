@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The `apiDocs` namespace is DEFERRED (`DEFERRED_NAMESPACES`): everything the
  * public API explorer says, for a page most visitors of a deployment never

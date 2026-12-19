@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A stay changed by many writers at once — its dates, its room type, its
  * guests — while extras are added to it: every write goes through or loses

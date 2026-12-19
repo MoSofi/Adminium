@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /** An add-on's framed page: what it may name, the policy it is served with, and the page itself. */
 import { describe, expect, it } from 'vitest';
 

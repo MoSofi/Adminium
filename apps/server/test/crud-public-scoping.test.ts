@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `runList`'s public-surface options: the mandatory predicate and the
  * column-reach fixes.

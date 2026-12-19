@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Data-contract shapes for the `feeds` family (annex). Types only — erased at
  * compile time, so both the pure `feeds-config` module (which the registry's

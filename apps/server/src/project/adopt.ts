@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Making an existing instance a project's: `adminium new` in a folder whose
  * `data/` already holds one, or `adminium new --import <folder>`.

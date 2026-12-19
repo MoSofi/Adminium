@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What an add-on card and an app card share about a catalogue row: its tile,
  * and when it last changed.

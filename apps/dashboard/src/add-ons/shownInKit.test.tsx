@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "SHOWN IN" AS AN ADD-ON'S PAGE GETS IT, through the host's `app` namespace.
  *

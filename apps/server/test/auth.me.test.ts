@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * /me profile + preference axes: profile view/patch (email change
  * re-authenticates), prefs GET/PATCH round-trip including explicit `null` =

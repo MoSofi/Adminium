@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A link's narrowing on the templates that read their rows through layout
  * queries — the inbox and the master-detail list here, through the real

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The `onboarding` message namespace is DEFERRED (`DEFERRED_NAMESPACES`): 107
  * messages, 2.5 KiB gzipped, for the one screen an instance shows once in its

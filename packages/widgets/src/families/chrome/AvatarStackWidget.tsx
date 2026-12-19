@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `avatar-stack` (annex) — overlapping gradient-initials avatars with a
  * "+N" overflow bubble; presence variant adds online dots + an online-count

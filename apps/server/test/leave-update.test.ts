@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A MOVE OF A LEAVE REQUEST, on SQLite, Postgres and MySQL. Only the door's own
  * write reaches it: under the person's lock, with the row held, its work done

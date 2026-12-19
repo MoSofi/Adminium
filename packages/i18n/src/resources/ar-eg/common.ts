@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * GENERATED MIRROR of ../../../locales/ar-EG/common.json — do not edit by hand.
  * The JSON file is the canonical hand-authored bundle;
@@ -26,7 +26,7 @@ export default {
   "auth": {
     "headline": "حوِّل أي قاعدة بيانات إلى لوحة معلومات.",
     "description": "اربط PostgreSQL ليولّد Adminium تطبيق إدارة قابلًا للتنسيق ومدركًا للصلاحيات — دون كتابة أي كود.",
-    "trust": "نواة AGPL · استضافة ذاتية · بياناتك تبقى ملكك",
+    "trust": "مفتوح المصدر · استضافة ذاتية · بياناتك تبقى ملكك",
     "signIn": {
       "title": "مرحبًا بعودتك",
       "subtitle": "سجِّل الدخول إلى خادم Adminium الخاص بك.",
@@ -1134,7 +1134,7 @@ export default {
     },
     "licenseCard": {
       "title": "حر ومفتوح المصدر",
-      "body": "يخضع Adminium لرخصة جنو أفيرو العمومية العامة الإصدار 3.0. لك حرية تشغيله ودراسته وتعديله ومشاركته. وإذا قدَّمت نسخة معدَّلة للآخرين عبر شبكة، فإن رخصة AGPL تطالبك بأن تقدِّم لهم شفرتها المصدرية أيضًا."
+      "body": "Adminium مفتوح المصدر بموجب رخصة MIT. لك حرية استخدامه ودراسته وتعديله ومشاركته وبيعه أو استضافته للآخرين، على أن يبقى إشعار حقوق النشر والترخيص مع الشفرة."
     },
     "viewLicense": "قراءة الترخيص",
     "viewSource": "الحصول على الشفرة المصدرية",
@@ -1199,9 +1199,9 @@ export default {
       },
       "legal": {
         "title": "التراخيص",
-        "agpl": "Adminium Desktop برنامج حر بموجب رخصة GNU Affero General Public License v3.0.",
+        "agpl": "Adminium Desktop مفتوح المصدر بموجب رخصة MIT.",
         "viewLicense": "عرض الترخيص",
-        "licenseTitle": "GNU Affero General Public License v3.0",
+        "licenseTitle": "رخصة MIT",
         "licenseUnavailable": "ملف الترخيص المُضمَّن غير متوفر في هذه النسخة.",
         "viewNotices": "تراخيص الأطراف الثالثة",
         "noticesTitle": "إشعارات الأطراف الثالثة",

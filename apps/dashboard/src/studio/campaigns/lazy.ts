@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The campaign screens, loaded when the editor first draws one: the editor
  * renders these inside a `<Suspense>`, never the screens themselves, so

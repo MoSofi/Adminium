@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Wave 0088: what the server's operator holds back, on every available
  * dialect. A store from before the wave upgrades with nothing held; setting a

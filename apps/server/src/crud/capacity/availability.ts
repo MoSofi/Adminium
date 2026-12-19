@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHAT A GUEST MAY ASK OF A LIMIT — is there room, per kind, counted exactly
  * as the write path counts it, with no lock and no write.

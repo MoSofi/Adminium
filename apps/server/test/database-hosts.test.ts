@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `ADMINIUM_DATABASE_HOSTS`: the database hosts the operator lets a production
  * server reach, its own loopback included.

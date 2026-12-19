@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE OTHER APPS A SELF-MADE APP NEEDS ON ITS DATABASE (`apps.requires`).
  *

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The chat window's own words (`xChat`), added to the `/x/` page's
  * instance by the chat's chunk itself: a form's page, whose first load

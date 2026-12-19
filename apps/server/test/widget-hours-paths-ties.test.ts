@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Three things an ordering venue's overview asks of its cards, on every
  * engine, at a fixed time, in a venue that is not on UTC (Los Angeles):

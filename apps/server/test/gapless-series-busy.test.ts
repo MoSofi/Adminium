@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A NUMBER TAKEN WHILE ANOTHER WRITER HOLDS ITS SERIES waits as long as any
  * named lock waits, then is told `NUMBER_BUSY` — never parked, with a pooled

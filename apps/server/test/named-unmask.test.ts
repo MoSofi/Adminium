@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A named table's personal columns: shown by its own `read_pii` and nothing
  * else. `system:connections:manage`, which shows every other table's, shows

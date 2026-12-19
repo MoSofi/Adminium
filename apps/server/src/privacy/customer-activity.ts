@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHAT A SIGNED-IN CUSTOMER LOOKED AT, as part of their data
  * (`sources.ts` finds, `export.ts` downloads, `erase.ts` erases).

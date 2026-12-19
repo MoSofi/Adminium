@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * BUILD_ON_SHAPE, THE SECOND WAY — a shape that is added to tables the app
  * already has (an order that takes discounts, a payment a gift card makes),

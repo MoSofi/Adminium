@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE DEMO SOURCE SEAM, for end-to-end tests of a lead source add-on on a
  * running server: `ADMINIUM_LEAD_SOURCE_DEMO` names add-on keys (comma

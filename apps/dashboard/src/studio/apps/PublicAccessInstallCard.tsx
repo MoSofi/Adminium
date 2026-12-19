@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The install check's "Public access" card: what the app's customer screens
  * will be able to do through the public API, one line per thing, and the

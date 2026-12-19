@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Your skins" on Designer Home: each app installed here
  * whose shop takes a skin, the skin sessions made for it, and "Make a skin".

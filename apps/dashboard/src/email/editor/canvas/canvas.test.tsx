@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The canvas: every kind's default data draws its family; *Add* above a
  * block opens the picker with the where-line; the device segment narrows the

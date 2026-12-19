@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Override document model + dirty-state buffer for the schema remap editor
  * (overrides).

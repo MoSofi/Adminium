@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The explorer's code samples: the comp's three tabs, written against
  * the contract this deployment actually has.

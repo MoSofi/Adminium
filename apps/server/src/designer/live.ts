@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The live Designer's switch: whether Adminium Designer may be used on a
  * server that people reach over a network.

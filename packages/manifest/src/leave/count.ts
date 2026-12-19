@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * How many days a request takes: the days of THAT PERSON'S pattern AT THAT
  * DATE, minus their location's holidays, per half day. A year nobody has

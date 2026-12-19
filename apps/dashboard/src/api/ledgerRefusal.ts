@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A LEDGER'S REFUSAL, IN THE READER'S OWN LANGUAGE.
  *

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `/desktop/setup` and the -item-4 CSRF token, on the path the straight-line
  * walk does not cover: a RESUME.

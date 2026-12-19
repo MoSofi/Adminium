@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The core's words, finished: budgets measured from what ships and held on
  * every write that adds words, the export that says whose words it holds, a

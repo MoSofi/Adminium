@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE DRY-RUN OF A LEAVE REQUEST, on SQLite, Postgres and MySQL: what the form
  * shows while a person picks days. It writes nothing and waits on nothing, and

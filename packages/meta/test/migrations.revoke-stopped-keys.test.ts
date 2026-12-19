@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE KEYS OF PEOPLE SUSPENDED BEFORE THE RULE EXISTED. From this release,
  * stopping a person revokes every API key they made. An upgrade does the same

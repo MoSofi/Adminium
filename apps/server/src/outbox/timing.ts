@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHEN A MESSAGE IS DUE, AND WHEN IT IS NO LONGER WANTED.
  *

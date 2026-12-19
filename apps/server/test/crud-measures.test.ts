@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Measures on the CRUD read endpoints — the `compute=` param's fold half
  * (WS-B).

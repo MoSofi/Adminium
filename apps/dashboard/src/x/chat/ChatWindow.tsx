@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE CHAT WINDOW a visitor sees on the owner's website: the launcher, and
  * the panel it opens.

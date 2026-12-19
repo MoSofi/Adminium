@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The columns a stranger's create holds to plain text (`anonymous.plainText`),
  * on each table of one connection, wherever the create was declared: an

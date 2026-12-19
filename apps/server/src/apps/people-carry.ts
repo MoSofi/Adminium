@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHAT AN APP UPDATE CARRIES OVER ONCE, from what the app kept before the
  * consent log and the do-not-email list (`people[].carry`).

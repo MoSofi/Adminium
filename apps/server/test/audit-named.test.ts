@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The activity log and named tables. An entry holds a row's images, so one
  * about a named table shows only to a reader holding that table's very `read`

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * AN OWNER DRAWS A RULE ON A TABLE, AND THE SERVER KEEPS IT — through the
  * routes a rules page calls, on the server as it is composed: the rule is

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Push the native menu's localized labels to the Electron shell ("All labels
  * localized via @adminium/i18n bundles … menu rebuilds on locale change").

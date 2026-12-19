@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The catalogue fetch is memoized, and the interesting case is the one where
  * it FAILS: a rejected promise left in the cache is re-returned to every later

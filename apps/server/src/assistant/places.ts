@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The dashboard's own places: the screens that are not a page of the
  * workspace's data — Studio, Settings, the account screens.

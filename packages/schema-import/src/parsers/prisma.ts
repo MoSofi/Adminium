@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Prisma schema parser. Hand-rolled block parser (the grammar is small and
  * stable): `datasource` provider → dialect, `model` / `enum` blocks, field

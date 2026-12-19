@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A LEAVE RUN. Six kinds share this one shape. A preview writes the run and its
  * lines and touches nobody's leave. Each line is applied alone, under its

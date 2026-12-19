@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Why the engine did not ask a carrier, or what the carrier said no to. Each
  * has a stable `code` and the fields a screen needs to say what to do next, so

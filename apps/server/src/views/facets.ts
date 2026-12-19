@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHAT A COUNTED VIEW SAYS ABOUT ITS BROWSER: closed lists for the device type, the browser,
  * the system and the language, read from headers every browser sends anyway.

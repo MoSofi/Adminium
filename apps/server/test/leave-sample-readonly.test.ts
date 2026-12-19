@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A SAMPLE PERSON IS READ-ONLY, on SQLite, Postgres and MySQL. Every verb of
  * the leave door answers `LEAVE_SAMPLE_PERSON` for them, whoever asks, and

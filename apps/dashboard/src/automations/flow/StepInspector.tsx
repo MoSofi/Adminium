@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The step inspector (105-157, 572-595; FILL F3, FILL F5).
  *

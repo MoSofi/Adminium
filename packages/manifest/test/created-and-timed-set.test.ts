@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What a new row must meet to be created (`states.create`), the fixed values a
  * timed move writes with its move (`timed[].set`), and what an effect's move

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHAT A WEBSITE CHAT'S SETTINGS PAGE READS ABOUT ITS AUTOMATIC ANSWERS, on
  * SQLite, Postgres and MySQL, each asked as the person it is for:

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHAT A STRANGER IS SHOWN OF A FORM: the published definition in one of its
  * languages, and who the business is.

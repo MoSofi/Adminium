@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /** Bounds every mailbox reader shares, IMAP or a provider's API. */
 
 /** The largest message read whole. A larger one is stored as its header block. */

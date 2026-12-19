@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What the list of mailboxes and one mailbox's page share: the app that reads
  * a mailbox, by name; the last test's sentence; and the dialogs both open

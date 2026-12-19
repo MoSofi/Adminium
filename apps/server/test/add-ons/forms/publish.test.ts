@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A FORM BUILT, PUBLISHED AND ANSWERED, with the add-on as it is built, on
  * SQLite, Postgres and MySQL: every write made as the add-on's manager makes

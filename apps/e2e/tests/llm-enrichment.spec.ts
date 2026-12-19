@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * T15 golden e2e (acceptance #1/#3/#9): the FULL BYO round-trip
  * through the real UI against the seeded sqlite Northwind app.

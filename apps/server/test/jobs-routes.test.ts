@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * routes/jobs via fastify.inject on the bare-app harness: enqueue
  * (permission-gated, owner-stamped), status + progress reads (owner or

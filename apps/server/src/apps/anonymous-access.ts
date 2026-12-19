@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What an app's public access may not hand to anyone at all, decided across
  * its entries. Kept apart from the install's planning so the folder check

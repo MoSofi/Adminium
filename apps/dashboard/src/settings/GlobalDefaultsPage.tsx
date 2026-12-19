@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * /settings/defaults — the Global Defaults admin page (a comp gap: no
  * design file exists). Four axis pickers for the workspace defaults,

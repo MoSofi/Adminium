@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE PAGE, when nothing is selected: its title and description (words, in
  * the language being edited; a shared link shows them), its address, the

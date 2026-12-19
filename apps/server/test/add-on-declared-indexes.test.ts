@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * AN INDEX A TABLE DECLARES over a set of columns is made with the table, and
  * added by an update to a table that already holds rows — over the whole set,

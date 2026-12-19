@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHERE A NEW TICKET GOES: the desk's routing rules, and the "next person"
  * of a team. Facts in, a decision out; the door reads the rows and writes

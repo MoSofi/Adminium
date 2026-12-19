@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * An endpoint whose row opens only with its own code (`unlock_by.self`): the
  * stored text keeps `self` and `length`, and the endpoint names its own table

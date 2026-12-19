@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What a new row must meet to be created and the fixed values a timed move
  * writes, through a real install on every engine: stored exactly as the

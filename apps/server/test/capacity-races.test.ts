@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Many writers for the last places of a pool, at once, over real HTTP and the
  * write service: exactly as many win as there are places, whatever the

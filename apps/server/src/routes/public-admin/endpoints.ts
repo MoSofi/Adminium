@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Managing public ENDPOINTS: the list the keys page and its
  * sheet read, the builder's check and save, rename and delete.

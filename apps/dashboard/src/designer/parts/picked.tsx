@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The element a person pointed at in the preview, as a chip: its tag, the
  * words it shows and the page it is on. Above the prompt box while it waits

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A data page: any page bound to a table. The assistant answers questions
  * about what the page shows, in words, with the figures. It drafts nothing,

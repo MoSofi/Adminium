@@ -1,7 +1,7 @@
 ---
 name: adminium-project
 description: Work in an Adminium project folder — the code-first way to run Adminium — beyond an app's own files. Use for adminium.config.ts and databases, page and schema files, custom dashboard pages and widgets written in React, hooks that run before or after a record is saved, actions that add a button running your code, pulling Studio changes into files, checking and deploying a project.
-license: AGPL-3.0-only
+license: MIT
 ---
 
 # The project around the app

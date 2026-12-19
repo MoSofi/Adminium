@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHAT A PLAN'S TERMS ASK OF THE ENGINE BEYOND BILLING: a yearly renewal is
  * told a month ahead at least, whatever lead the admin chose; and a minimum

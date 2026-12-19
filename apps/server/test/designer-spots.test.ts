@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Picture spots as the server reads and writes them, and the licences a
  * picture's badge is decided from.

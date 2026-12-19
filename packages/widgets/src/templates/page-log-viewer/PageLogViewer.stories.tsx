@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `page-log-viewer` template stories: the demo-mode composition (KPI pair +
  * log-table + trace timeline), a bound run over audit-shaped rows with the

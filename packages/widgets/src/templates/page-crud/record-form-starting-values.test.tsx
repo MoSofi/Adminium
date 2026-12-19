@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 // @vitest-environment happy-dom
 /**
  * A NEW RECORD'S STARTING VALUES, AND THE SWITCH NOBODY TOUCHED.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE READ-ONLY SOURCE STILL TAKES ATTACHMENTS
  * (criterion 3).

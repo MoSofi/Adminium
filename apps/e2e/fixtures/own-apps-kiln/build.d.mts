@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /** Types for `buildKiln`, as the specs import it. */
 import type { Client } from './client.mjs';
 

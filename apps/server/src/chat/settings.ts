@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A CHAT'S SETTINGS: the add-on's one settings row, read into what the door
  * and the answerer need, with the defaults a row not made yet (or a column

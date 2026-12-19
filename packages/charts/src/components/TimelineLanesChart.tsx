@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `chart-timeline-lanes` primitive (research/widget-registry.md): horizontal
  * swimlanes with positioned pill events on a shared time axis (Deploys /

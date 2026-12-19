@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * AN APP WHOSE ROWS ARE KEYED BY A UUID, AND A TILL'S CASHIER WHO OPENS ONLY
  * THE APP'S SCREENS, on SQLite, Postgres and MySQL, with Point of Sale's own
@@ -55,7 +55,7 @@ function till(): Record<string, unknown> {
     name: 'Till',
     version: '0.1.0',
     publisher: { id: 'adminium', name: 'Adminium', url: 'https://adminium.dev' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'mft.till.desc', fallback: 'A till.' },
     categories: ['commerce'],
     compatibility: { minAdminiumVersion: '0.3.61', engines: ['postgres', 'mysql', 'sqlite'] },

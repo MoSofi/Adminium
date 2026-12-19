@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The rule payloads the store keeps for a count, a copy that follows its row
  * and a price by the night: every key given comes back, and a total that both

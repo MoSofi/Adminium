@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Project mode in the server child (plan 66, spec 05): the environment main
  * gives it, the messages, and the entry itself with the server package's

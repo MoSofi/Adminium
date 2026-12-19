@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The daily files sweep (`compose.ts` FILES_RETENTION_SCHEDULE_NAME), pass by
  * pass, on every meta engine this run can reach: a pass that cannot finish a

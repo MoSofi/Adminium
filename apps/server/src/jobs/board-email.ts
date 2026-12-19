@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The board email: a scheduled report of `kind: 'board'`
  * mails a board's number cards to staff.

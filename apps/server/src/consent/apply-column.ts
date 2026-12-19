@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE COLUMN DOOR — a consent-log event mirrored into the yes/no column an
  * app declares for one purpose (the CRM's `may_email`), with that column's

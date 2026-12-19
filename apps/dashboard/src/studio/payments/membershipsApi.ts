@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Studio → Payments → Memberships: the member tables, their switches and
  * counts, the bulk actions (`routes/payments/memberships.ts`). Typed by hand

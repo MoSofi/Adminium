@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Consent and the do-not-email list, for staff (no screens yet; the comps'
  * do-not-email list and the record page's "E-mail consent" panel read these).

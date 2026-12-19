@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `merge.ts` — deterministic chunk reduce + the `PROMPT_MERGE_V1` orchestration
  * (acceptance criterion 7).

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * llmOverridesRepo — the LLM-sourced slice of
  * `adminium_schema_overrides`.

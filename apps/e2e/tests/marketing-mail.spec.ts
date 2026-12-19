@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The marketing mail settings and the do-not-email list, walked by the
  * marketer they are for: a role holding the e-mail screens' grant

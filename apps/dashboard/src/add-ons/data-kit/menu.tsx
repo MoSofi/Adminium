@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The data kit's menu: a button that opens a short list of things to do
  * (a row's "more", a page's second actions). The dashboard's own dropdown,

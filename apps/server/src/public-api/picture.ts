@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A PICTURE ANYONE MAY SEE — a dish's photo, a show's poster — made safe to
  * hand to every visitor, once, and kept.

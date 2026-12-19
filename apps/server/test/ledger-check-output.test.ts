@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHAT AN ADD-ON'S PLAN MAY WRITE — the four checks, each with a plan that
  * passes and the plans that must not: a table or column outside what the

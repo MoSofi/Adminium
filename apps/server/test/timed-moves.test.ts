@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The moves Adminium makes by itself once a moment has passed, on a venue app
  * installed for real on every engine, the clock fixed: a held order expires

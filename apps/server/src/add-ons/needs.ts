@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Which installed apps need an add-on, and how — read from the APPS' own
  * manifests (`addOns.requires / suggests / features`).

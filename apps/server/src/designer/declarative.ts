@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The Designer, declarative only: what each of its tools may do to this
  * server, and the one refusal a tool gives when the operator turned that off

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A refusal the operator's switches cause (403 `OFF_BY_OPERATOR`) and the
  * installation's connection-test budget (429 `RATE_LIMITED`, scope

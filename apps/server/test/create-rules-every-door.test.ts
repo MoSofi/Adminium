@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A TABLE'S CREATE RULES HEAR EVERY ROW MADE IN IT, WHICHEVER DOOR WRITES IT.
  *

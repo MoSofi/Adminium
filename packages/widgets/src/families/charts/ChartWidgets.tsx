@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `charts` family M4 widgets (annex): registry wrappers that map stored
  * instance config + envelopes onto the @adminium/charts primitives.

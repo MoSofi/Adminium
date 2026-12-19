@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Publishing the dashboard's React, and the project UI kit, on the host
  * runtime global (`@adminium/add-on-contracts/runtime`), before any project

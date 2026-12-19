@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The memberships tables on every engine: one live membership per customer
  * of a member table, taken in the insert and let go when it ends; moves that

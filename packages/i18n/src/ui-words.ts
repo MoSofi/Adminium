@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The words en-US does not ship in its eager bundles (`DEFERRED_GROUPS`,
  * ./resources/namespaces.ts): the widget and page-template words of `ui`, and

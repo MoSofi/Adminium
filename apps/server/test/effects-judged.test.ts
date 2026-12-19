@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The row a move moves too (`states.effects`) is judged as the app's declared
  * move of that row — by its limits, the totals it climbs into and its own

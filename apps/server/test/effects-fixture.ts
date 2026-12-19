@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Two box offices whose moves move a row of another table (`states.effects`)
  * that a limit or a total reads: door sales, where the money taken at the

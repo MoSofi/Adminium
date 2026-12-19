@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Project paths are keys: always `/`, whatever the operating system, and only
  * `pages/*.json` and `schema/*.json` count.

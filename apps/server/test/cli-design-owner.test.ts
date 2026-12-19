@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `adminium design` and `adminium owner set` from the command line, and the
  * plain flow's new first choice.

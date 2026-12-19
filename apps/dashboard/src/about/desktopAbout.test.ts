@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The desktop-only half of the About screen, unit-level.
  *
@@ -44,7 +44,7 @@ function installBridge(overrides: Partial<AdminiumDesktopApi> = {}) {
     getRuntimeInfo: vi.fn().mockResolvedValue({ dataDir: '/data', secretStorage: 'safeStorage' }),
     showItemInFolder: vi.fn().mockResolvedValue(undefined),
     showLogs: vi.fn().mockResolvedValue(undefined),
-    readBundledText: vi.fn().mockResolvedValue('AGPL-3.0-only …'),
+    readBundledText: vi.fn().mockResolvedValue('MIT …'),
     checkForUpdates: vi.fn().mockResolvedValue({ status: 'none' }),
     getDiagnostics: vi.fn().mockResolvedValue({ dataDirBytes: 4096 }),
     ...overrides,
@@ -98,7 +98,7 @@ describe('with the bridge present', () => {
 
   it('passes the licence kind through to the bundled-text reader', async () => {
     const bridge = installBridge();
-    expect(await readBundledText('third-party-notices')).toBe('AGPL-3.0-only …');
+    expect(await readBundledText('third-party-notices')).toBe('MIT …');
     expect(bridge['readBundledText']).toHaveBeenCalledWith('third-party-notices');
   });
 

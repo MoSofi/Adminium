@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The entry of the pages a stranger sees at `/x/`: which page this is, which
  * language and theme, then the page (a form's, a live chat's window, or a

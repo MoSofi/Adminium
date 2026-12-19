@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The model button in a Designer prompt box: the model a new turn calls.
  * With no model it is "Add a model", in the accent, and opens the dialog;

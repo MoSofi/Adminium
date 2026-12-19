@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The `parseSchemaFile` entry point and the shared finalize pass in
  * ModelBuilder: what happens to references and constraints that do not

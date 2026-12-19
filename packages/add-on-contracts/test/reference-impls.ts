@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Reference implementations of the three wave-4 contracts, and the fixtures
  * that drive them.

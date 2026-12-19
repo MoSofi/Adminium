@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Share", from the Designer inside the desktop app: the steps before a
  * project is put on the network. First how the owner signs in from other

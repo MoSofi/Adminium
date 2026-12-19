@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * An add-on's Sources, through its routes, on every engine this run can
  * reach, as the people the rules are about (never only as an admin).
@@ -241,7 +241,7 @@ describe.each(META_ENGINES)("an add-on's Sources — $name", (engine) => {
         name: 'Card payments',
         version: '1.0.12',
         publisher: { id: 'adminium', name: 'Adminium', url: 'https://adminium.dev' },
-        license: 'AGPL-3.0-only',
+        license: 'MIT',
         description: { key: 'addon.payments-stripe.line', fallback: 'Connects to Stripe.' },
         categories: ['payments'],
         compatibility: { minAdminiumVersion: '0.3.30', requires: ['outbound-http'] },

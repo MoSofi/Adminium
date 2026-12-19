@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A least-privilege Postgres role — SELECT on every table, writes on some —
  * connected as the data role (live PG, Northwind).

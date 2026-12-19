@@ -655,9 +655,8 @@ what the code it runs may do: that code is the config and what the config import
 those wait for your yes. A copy is taken only from the repositories of publishers Adminium vouches
 for.
 
-**The licence.** The apps are AGPL-3.0, and a copy keeps that licence. If people use your copy over
-a network (your customers, on your site), the licence asks you to offer them the source of your
-version, changes included.
+**The licence.** The apps are open source under the MIT License: you may change your copy, host it
+and sell it. Keep the copyright and licence notice in it.
 
 ## Look at it
 

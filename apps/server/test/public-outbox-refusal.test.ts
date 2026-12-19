@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A write an app's outbox refuses (a message made already sent, say) is the
  * public surface's one opaque refusal: the desk's message names the column

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The names a leave write holds: one per person, and one per limit group its
  * days fall in. A busy lock answers 409 `WRITE_CONFLICT` with `retry: true`.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * People who open an app's own screens and never the dashboard — a till's
  * cashier: every role they hold is screens-only.

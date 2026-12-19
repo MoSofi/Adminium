@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHAT A STRANGER'S PAGE IS TOLD OF THIS SERVER'S WORDS: the words people
  * changed in the page's own namespaces, in the language it is drawn in, and

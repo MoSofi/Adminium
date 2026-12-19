@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Sales CRM's "Send a text", on the whole server over SQLite, Postgres and
  * MySQL source databases: a text to the number on a contact, as a person whose
@@ -40,7 +40,7 @@ function crm(): Record<string, unknown> {
     name: 'Sales',
     version: '1.0.0',
     publisher: { id: 'adminium', name: 'Adminium' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'd', fallback: 'Sales.' },
     categories: ['crm'],
     compatibility: { minAdminiumVersion: SMS_WORDS_FLOOR, engines: ['postgres', 'mysql', 'sqlite'] },

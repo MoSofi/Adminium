@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A child read by its parent's link, with the link written on ANOTHER key of
  * the same connection.

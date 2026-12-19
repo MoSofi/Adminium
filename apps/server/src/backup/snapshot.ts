@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * SQLite snapshotting for the backup, and the discovery of what there is to
  * snapshot.

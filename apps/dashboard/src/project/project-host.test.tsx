@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The dashboard side of a project's browser code: the loader (runtime first,
  * integrity-checked preloads, a retry after a failure), the `project-page`

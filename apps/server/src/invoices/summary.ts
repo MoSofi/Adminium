@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The card facts: what the manager's card and row read without decoding the
  * body, written by the server on every save so the list never opens 70

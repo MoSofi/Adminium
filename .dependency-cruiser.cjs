@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * dependency-cruiser rules enforcing the import matrix of
  * (task).
@@ -77,7 +77,7 @@ module.exports = {
     {
       name: 'app-kit-imports-nothing',
       comment:
-        '@adminium/app-kit is MIT, for every app to build on, closed-source apps included: its shipped code imports no workspace package, so an app never takes the AGPL engine or a second copy of the validator through it (the app passes the validator in).',
+        '@adminium/app-kit is MIT, for every app to build on, closed-source apps included: its shipped code imports no workspace package, so an app never takes the engine or a second copy of the validator through it (the app passes the validator in).',
       severity: 'error',
       from: { path: '^packages/app-kit/src/' },
       to: { path: ANY_WORKSPACE, pathNot: ['^packages/app-kit/'] },
@@ -85,7 +85,7 @@ module.exports = {
     {
       name: 'site-imports-nothing',
       comment:
-        '@adminium/site is MIT, for apps, skins and templates to build on: its shipped code imports no workspace package, so the AGPL engine and the MIT kit can both read one format.',
+        '@adminium/site is MIT, for apps, skins and templates to build on: its shipped code imports no workspace package, so the engine and the kit can both read one format.',
       severity: 'error',
       from: { path: '^packages/site/src/' },
       to: { path: ANY_WORKSPACE, pathNot: ['^packages/site/'] },

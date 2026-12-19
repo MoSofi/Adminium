@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Wave 0049 — `adminium_project_apps`, one row per app a project folder
  * carries: the manifest last applied, why the newest was not, and a removal

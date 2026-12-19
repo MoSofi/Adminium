@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A TABLE OPENED TO A CHAT IS NOT OPENED TO THE PUBLIC API.
  *

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A COMPANY'S PAGE AS DRAWN, ON THE REAL SERVER: an add-on's action beside
  * Edit on a declared companies table, and "From {source} · {date}" under the
@@ -70,7 +70,7 @@ function crm(): Doc {
     name: 'CRM',
     version: '1.0.0',
     publisher: { id: 'adminium', name: 'Adminium' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'd', fallback: 'A small CRM.' },
     categories: ['crm'],
     compatibility: { minAdminiumVersion: '0.3.66', engines: ['postgres', 'mysql', 'sqlite'] },

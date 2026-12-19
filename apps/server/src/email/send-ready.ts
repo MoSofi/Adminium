@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHETHER THIS SERVER HAS A SENDER THAT WORKS NOW: what a mail that must
  * reach a stranger asks before anything is written on its account (a guest's

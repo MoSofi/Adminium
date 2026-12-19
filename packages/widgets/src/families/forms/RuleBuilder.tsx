@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `rule-builder` (annex) — condition rows (field, operator, accent value)
  * joined by ALL/ANY pill dividers, removable, with a dashed add button; feeds

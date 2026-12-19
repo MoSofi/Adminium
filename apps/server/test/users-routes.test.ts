@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * User-directory routes: the list page and its filters, the invite →
  * activation-token → `POST /auth/password/reset` round trip (this build has

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The capability vocabulary and status logic, as the SPA sees it. Pure — no
  * React, no bridge — so the one contract that MUST hold on every runtime is

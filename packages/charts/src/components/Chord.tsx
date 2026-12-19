@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `chart-chord` primitive (research/widget-registry.md): nodes on a ring
  * sized by total pairwise volume, connected by quadratic-bezier ribbons whose

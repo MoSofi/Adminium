@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Payments → Apps: each installed app that says which of its records a
  * customer pays, with one switch per app. An app's payments arrive switched

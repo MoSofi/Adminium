@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The codes shared links open rows with on one connection, wherever a link is
  * declared: an endpoint's `identity: { strategy: 'token' }` (every app's

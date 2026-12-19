@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * calendarFeedsRepo — adminium_calendar_feeds (0101): the nonce each person's
  * private calendar link carries. Replacing it ends the old link.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A ROW A LEDGER'S ANSWER ADDS, UNDER ITS OWN CODE AND WHERE IT ALREADY STANDS.
  *

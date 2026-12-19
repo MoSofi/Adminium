@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHEN THE ADD-ON CANNOT BE ASKED — its file is gone, nobody vouches for it,
  * it is half way through an update.

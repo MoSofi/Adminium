@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A PICTURE FROM A ROW'S FILE COLUMN IN AN APP'S EMAIL: `email.image` with
  * `fileId: "{{job.photo}}"` shows the photo the job's own `photo` column holds.

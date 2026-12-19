@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A public entry that lets a browser write a row's key is refused when its
  * endpoint is made ("is the primary key and cannot be writable"), which is

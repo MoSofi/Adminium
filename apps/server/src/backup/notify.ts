@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The completion notification ("Completion raises an
  * `adminium_notifications` entry with 'Show in folder'").

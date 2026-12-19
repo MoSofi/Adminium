@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The `react/compiler-runtime` shim (see `./index.ts`). Libraries compiled
  * with the React Compiler import its `c` helper, which React 19 publishes as

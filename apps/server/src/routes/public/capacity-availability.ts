@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `GET /public/availability/:ref` FOR A LIMIT OF ANY KIND — the question the
  * entry answers, asked as its kind asks it, and nothing a guest may not see.

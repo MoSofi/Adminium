@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A COMPANY CLOSURE. The days a location's calendar marks as the company's
  * own days off come out of each person's annual leave: one approved day row

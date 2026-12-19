@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The inspector's field labels, row labels, nouns and cell placeholders
  * (Appendix C, the comp's `blockSchema`), as literal `t()` calls keyed by

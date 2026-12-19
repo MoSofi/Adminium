@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `/account/notifications` — the ACCOUNT-group Notification Settings surface
  * (comp: Notification Settings.dc.html).

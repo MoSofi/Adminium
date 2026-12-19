@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The `memberships` word, on Bookings' own shapes: the mapping it will ship,
  * which validates whole, then each refusal one break at a time — tables and

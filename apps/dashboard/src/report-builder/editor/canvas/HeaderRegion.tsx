@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The document header on the sheet (comp 292-298, `headerSel` 689;
  * C2): three borderless inputs — the kicker (11 px / 700, uppercase.06em, in

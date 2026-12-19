@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A guest's file into a file column (`rules.file.upload`, an entry's
  * `uploads`), as the manifest check reads it: the upload's kinds are kinds

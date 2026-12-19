@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Make a scrollable container keyboard-reachable — but ONLY when it is actually
  * scrollable.

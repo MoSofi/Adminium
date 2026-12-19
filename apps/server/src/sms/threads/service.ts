@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * TWO-WAY TEXT CONVERSATIONS: the replies customers send, and the answers.
  *

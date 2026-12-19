@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Table-label channel through generation (provenance user > llm >
  * heuristic): a `TableModel.label` overlaid by the server (apps/server

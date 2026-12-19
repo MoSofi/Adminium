@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A folio drawn from a stay: one list read from several sources in order —
  * the stay's nights (worked out when drawn, never stored), its extras with

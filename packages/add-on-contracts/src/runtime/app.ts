@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The `@adminium/add-on-sdk` shim: the DASHBOARD's own helpers (51d, O7).
  *

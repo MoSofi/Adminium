@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Static presentation metadata for the onboarding steps. The server owns each
  * step's `done` (reactive derivation); this owns its icon, copy keys and CTA

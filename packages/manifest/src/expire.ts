@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A TABLE WHOSE ROWS ARE LET GO SOME DAYS AFTER A MOMENT OF THEIRS (`expire`).
  *

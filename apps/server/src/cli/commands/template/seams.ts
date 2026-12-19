@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What the template commands take from elsewhere in the server: the remix
  * (`template new --from`) and the templates catalog (`template list`). Each is

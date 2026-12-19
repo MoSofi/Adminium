@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A known address and an unknown one, as the database and the clock see
  * them — the two ways a stranger could tell whether an address is a

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * apiKeysRepo — adminium_api_keys. Stripe-style `adm_live_…`: the secret is
  * shown once by the server; only the SHA-256 hash lands here. The key acts

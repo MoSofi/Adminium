@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * One block card on the sheet (comp 304-314, `cardStyle` 616-621, `wrapStyle`
  * 613; C3–C5, D17): a 13 px-radius card whose head row is grip · the kind's

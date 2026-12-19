@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The install check's word on the app's roles that may find, download and
  * erase a person's data (`privacy:@:people`). That right reaches everything

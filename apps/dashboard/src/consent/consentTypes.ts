@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A record's e-mail consent, as the server answers it (`POST /consent/panel`),
  * and the four calls the panel makes (`ConsentClient`).

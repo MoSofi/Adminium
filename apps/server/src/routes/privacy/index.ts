@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Privacy: the privacy notice, the sender's postal address, and one person's
  * data by their address (no screens yet; the privacy page reads these).

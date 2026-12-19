@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The public API end to end: the two switches, an endpoint made in the builder, a
  * key made in the sheet, every method on the wire, a revoke, and the public

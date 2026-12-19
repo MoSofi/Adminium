@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `addOn.landing`: the add-on block names a landing pages add-on's pages and
  * funnels tables. Only the refs are typed here; the manifest package checks

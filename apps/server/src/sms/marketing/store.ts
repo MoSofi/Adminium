@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Where marketing texts are kept: `adminium_text_runs`,
  * `adminium_text_run_recipients` and `adminium_text_confirmations`.

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `adminium design` for the Figma e2e (`tests/designer-figma.spec.ts`): the same start as the
  * command (`startProject`, design mode, in the project folder this runs in), with Figma answered by

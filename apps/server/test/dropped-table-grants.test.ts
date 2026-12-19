@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A TABLE THAT IS DROPPED TAKES ITS GRANTS ALONG. A table's id is its schema
  * and name, so a grant left on a dropped one would open the table a later

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Studio → Settings → Project: what `GET /project/overview` says about the
  * project folder this server runs.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The editor shell: explicit save with its chip and history, the
  * discard guard, and the language menu. Rendered through the real

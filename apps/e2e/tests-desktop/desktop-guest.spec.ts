@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Connect to another Adminium": the other Adminium's pages open in a window
  * of their own with NONE of the app's bridge. A page that is somebody else's

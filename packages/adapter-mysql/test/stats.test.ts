@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Offline unit tests for the MySQL statistics collector. No `mysql2` driver: a
  * mock executor routes information_schema/scan/sampling SQL by shape so the

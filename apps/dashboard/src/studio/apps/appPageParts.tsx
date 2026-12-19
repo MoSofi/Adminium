@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The pieces every card of an app's page is drawn with (`Installed Apps.dc.html`
  * and the own-app page comp): the card frame, its title row, a database's tag

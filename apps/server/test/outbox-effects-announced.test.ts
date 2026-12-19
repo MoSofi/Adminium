@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The change a sent message makes (`onSent`) is a move like anyone's: the row
  * its move moves too (`states.effects`) is told as a change of its own — its

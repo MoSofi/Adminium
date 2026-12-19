@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `POST /x/m`'s readers: each measure a bucket of a closed
  * list, a send read as JSON or as JSON text, fields it does not know left,

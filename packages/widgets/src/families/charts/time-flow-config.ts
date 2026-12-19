@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Config Zod schemas for the M7 "time, forecast & flow" charts family group
  * (annex per-widget `Config` lists). Pure module — no chart primitives, no

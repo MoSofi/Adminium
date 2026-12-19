@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A STAFF REPLY, MAILED TO A VISITOR WHO LEFT: the one mail that ever goes
  * to an address typed in a website chat.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The typed sentence (frame 7): asking less than a measure starts with is confirmed by typing the server's sentence,
  * one lowering at a time. Confirm stays off until the typed words match (case, spaces and a last full stop aside);

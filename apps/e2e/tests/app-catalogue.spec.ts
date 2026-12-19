@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The online app catalogue in Studio (b G8-D7), with nothing fetched.
  *

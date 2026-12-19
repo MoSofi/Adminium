@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A `capacity-counts` binding: a table limit's counts as a widget reads them —
  * the desk's route (`GET /data/:conn/:table/capacity-counts`) answered for a

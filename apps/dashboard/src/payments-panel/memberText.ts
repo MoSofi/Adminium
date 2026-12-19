@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The membership screens' small rules, shared by the Studio tab and the member
  * panel: how a day reads, a period's span, the earliest day a date picker

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `chart-candlestick` primitive (research/widget-registry.md): OHLC candles
  * colored pos/danger, a dashed last-price line and an optional "live" pill.

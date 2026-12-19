@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * progress-log-console — mono introspection log with the comps'
  * storytelling lines; tones per line kind. The comp left several template

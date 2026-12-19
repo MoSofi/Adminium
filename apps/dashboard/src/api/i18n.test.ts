@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `/api/v1/i18n` client. Everything here is a URL, and every one of them
  * addresses a row identified by a locale id and a dotted key — values that go

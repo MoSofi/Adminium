@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A move's last day (`requires.notPast`), a column a public write is asked for
  * only with a choice (`requiresWhen`), and a share link's key that goes with

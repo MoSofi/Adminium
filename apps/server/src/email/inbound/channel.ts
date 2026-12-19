@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE MAIL CHANNEL of the inbound core: what a customer's mail is, from the
  * moment a door or a mailbox hands it over until the reader acts on it.

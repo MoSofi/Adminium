@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /** The box office a buyer holds tickets in: orders held for a while, tickets counted against their type's places. */
 import { invoicingManifest } from './invoicing-install.helpers.js';
 

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The twelve starters behind the New modal and the blank document — the
  * comp's `starterDefs()` (475-493), `fromStarter` (494) and `createBlank`

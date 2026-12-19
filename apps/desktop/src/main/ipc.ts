@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Typed `ipcMain` handlers — the main-process half of the preload bridge.
  *
@@ -261,7 +261,7 @@ const stopWordsSchema = z.strictObject({
 
 /**
  * `readBundledText(kind)`. A closed enum, not a path: the renderer names
- * WHICH document (the AGPL licence or the third-party notices), never a file —
+ * WHICH document (the licence or the third-party notices), never a file —
  * the two paths live on the trusted side (see
  * {@link RegisterIpcHandlersOptions.readBundledText}), so the untrusted side
  * cannot turn this into an arbitrary-file read.

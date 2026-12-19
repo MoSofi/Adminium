@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 import { ArrowLeft, KeyRound, Mail, MailCheck, User } from 'lucide-react';
 import { useState } from 'react';
 import type { ComponentPropsWithRef, FormEvent, ReactNode } from 'react';

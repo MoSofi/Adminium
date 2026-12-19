@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A TICKET'S CLOCKS: one round of a first-reply, next-reply or resolution
  * clock, how far it has run, and the instants it reaches at risk and missed.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The words of Texts → Conversations: why an answer can't go, what became of
  * one that was sent, and how a text in a thread stands. Every label is a

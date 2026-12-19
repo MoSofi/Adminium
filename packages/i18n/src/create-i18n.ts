@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The dashboard's i18next instance: the core (`create-i18n-core.ts`) started
  * with the EAGER namespaces. en-US's ship synchronously (they are the fallback

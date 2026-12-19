@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE "SEND TEXT" STEP, walked by the real runner over the real send path, the
  * real consent and delivery stores and a stubbed provider, on SQLite, Postgres
@@ -490,7 +490,7 @@ function salon(): Record<string, unknown> {
     name: 'Salon',
     version: '0.1.0',
     publisher: { id: 'adminium', name: 'Adminium', url: 'https://adminium.dev' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'mft.salon.desc', fallback: 'A salon.' },
     categories: ['operations'],
     compatibility: { minAdminiumVersion: '0.3.28', engines: ['postgres', 'mysql', 'sqlite'] },

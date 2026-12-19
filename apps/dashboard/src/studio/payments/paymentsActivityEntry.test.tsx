@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * How a person reaches Activity on the Payments page: the tab carries the
  * same count of rows that still need a look as the hub, and the hub's link

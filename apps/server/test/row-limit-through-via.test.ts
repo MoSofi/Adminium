@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A ROW THAT IS WHOEVER'S A LISTING'S OWN LINK IS, installed on every engine:
  * a person is a teacher's while they hold a place in a class of the
@@ -28,7 +28,7 @@ function manifest(): Record<string, unknown> {
     name: 'School',
     version: '1.0.0',
     publisher: { id: 'adminium', name: 'Adminium' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'd', fallback: 'School.' },
     categories: ['operations'],
     compatibility: { minAdminiumVersion: '0.4.0-rc.19' },

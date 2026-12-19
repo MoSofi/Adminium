@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A COUNT, AND THE SALES MADE WHILE IT IS UNDER WAY.
  *

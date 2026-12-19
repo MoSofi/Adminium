@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The palette (comp 273-284; P1–P2): a 216 px left column with an *ADD BLOCK*
  * eyebrow and the 25 kinds in `palDefs` order (608), each an accent-soft 30

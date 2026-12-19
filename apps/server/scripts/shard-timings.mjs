@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Write test/shard-timings.json from a vitest JSON report: each test file's
  * duration in milliseconds, keyed by its path from apps/server. The CI shards

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The publish seal of a landing page, by itself (`landing/seal.ts`): which
  * writes publish, what each must leave, when the engine says the page was

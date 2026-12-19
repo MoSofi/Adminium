@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Sticky translucent topbar (ia-mapping color-mix + blur keeper): the page
  * title over an optional subtitle line, the desktop runtime chip,

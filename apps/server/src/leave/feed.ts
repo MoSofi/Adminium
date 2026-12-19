@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A PERSON'S LEAVE FEED: their own days away, as a colleague is told of them,
  * as whole days for a calendar service to fetch (`feed-lines.ts` says what).

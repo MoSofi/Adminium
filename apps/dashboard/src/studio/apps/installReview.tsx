@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The review of an app file before it is installed or updated, ported from
  * `Install Your Own App.dc.html` (Y-A2) and the install parts of

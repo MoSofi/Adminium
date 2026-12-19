@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * GENERATED MIRROR of ../../../locales/de-DE/common.json — do not edit by hand.
  * The JSON file is the canonical hand-authored bundle;
@@ -26,7 +26,7 @@ export default {
   "auth": {
     "headline": "Machen Sie aus jeder Datenbank ein Dashboard.",
     "description": "Verbinden Sie PostgreSQL, und Adminium erzeugt eine gestaltbare, rechtebewusste Admin-App — ganz ohne Code.",
-    "trust": "AGPL-Kern · Selbst gehostet · Ihre Daten bleiben Ihre",
+    "trust": "Open Source · Selbst gehostet · Ihre Daten bleiben Ihre",
     "signIn": {
       "title": "Willkommen zurück",
       "subtitle": "Melden Sie sich bei Ihrem Adminium-Server an.",
@@ -1134,7 +1134,7 @@ export default {
     },
     "licenseCard": {
       "title": "Frei und quelloffen",
-      "body": "Adminium steht unter der GNU Affero General Public License v3.0. Sie dürfen es ausführen, untersuchen, verändern und weitergeben. Wenn Sie eine veränderte Fassung anderen über ein Netzwerk anbieten, verlangt die AGPL, dass Sie ihnen auch deren Quellcode anbieten."
+      "body": "Adminium ist Open Source unter der MIT-Lizenz. Sie dürfen es frei nutzen, untersuchen, verändern und weitergeben, verkaufen oder für andere hosten; der Urheberrechts- und Lizenzhinweis bleibt dabei im Code."
     },
     "viewLicense": "Lizenz lesen",
     "viewSource": "Quellcode herunterladen",
@@ -1199,9 +1199,9 @@ export default {
       },
       "legal": {
         "title": "Lizenzen",
-        "agpl": "Adminium Desktop ist freie Software unter der GNU Affero General Public License v3.0.",
+        "agpl": "Adminium Desktop ist Open Source unter der MIT-Lizenz.",
         "viewLicense": "Lizenz anzeigen",
-        "licenseTitle": "GNU Affero General Public License v3.0",
+        "licenseTitle": "MIT-Lizenz",
         "licenseUnavailable": "Die mitgelieferte Lizenzdatei ist in diesem Build nicht verfügbar.",
         "viewNotices": "Drittanbieter-Lizenzen",
         "noticesTitle": "Drittanbieter-Hinweise",

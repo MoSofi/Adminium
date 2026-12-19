@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Local-bridge resource: `GET /api/v1/bridge/hello`, `POST /api/v1/bridge/handoff`,
  * `GET /api/v1/bridge/seed/:ticket`.

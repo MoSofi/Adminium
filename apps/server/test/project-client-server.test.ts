@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A project's pages and widgets inside a composed server: the page rows a
  * build gets, the bootstrap payload that lists the files, the route that

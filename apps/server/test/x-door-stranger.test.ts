@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A stranger's door never acts as the signed-in person (`routes/x-door/stranger.ts`):
  * with the owner's session (and a key) arriving, every request of a door's

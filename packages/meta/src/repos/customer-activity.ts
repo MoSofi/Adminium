@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * customerActivityRepo — adminium_customer_activity (0171): what a signed-in
  * customer looked at.

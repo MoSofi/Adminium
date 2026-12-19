@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * AN ADD-ON WITH A COPY ON EACH OF TWO DATABASES IS UPDATED COPY BY COPY.
  *

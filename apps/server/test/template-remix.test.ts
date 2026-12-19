@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A REMIX, READ AND WRITTEN: a template asked of the catalog at that moment,
  * read through the archive reader, reviewed here, shown on its card in the

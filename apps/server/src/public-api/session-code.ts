@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A SESSION CODE: a create through an entry with `sessionCode` (an
  * attendance mark) is taken only with the code of the session it names, typed

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * DSN encryption closures: AES-256-GCM with an HKDF key derived from
  * `ADMINIUM_SECRET`, purpose-scoped so DSN, TOTP, and session keys never

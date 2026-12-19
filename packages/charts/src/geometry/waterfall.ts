@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Pure waterfall / bridge layout (`chart-waterfall`,
  * research/widget-registry.md): floating bars for signed steps plus total

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * AN APP'S MARKETING MAIL, on the outbox's side: whose consent a message is
  * judged by, and whether the "existing customers" basis carries them.

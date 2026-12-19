@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A live chat add-on with its four tables and its settings table, as the
  * engine reads them: what the manifest's own checks start from.

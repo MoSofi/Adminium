@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `/report-builder/$id` — the editor's route. Reads the document once and
  * hands it to the editor, keyed by id so opening another document mounts a

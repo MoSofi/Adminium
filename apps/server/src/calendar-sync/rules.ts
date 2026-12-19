@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The sync's small decisions, with no database and no provider: what a name
  * becomes in someone's calendar, which busy times count, and what a clash is.

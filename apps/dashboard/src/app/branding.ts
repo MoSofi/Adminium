@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Workspace branding client — the white-label chrome (name, logo, version
  * chip) that every shell surface paints itself with.

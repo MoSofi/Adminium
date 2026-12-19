@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Name normalization for classifier rules: "Name matching operates on a
  * normalized token form: lowercase, camelCase split to snake_case." Every

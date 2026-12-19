@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE THEME: the site's own look, never the Designer's. Its colours by token
  * in Light and Dark (each token opens its editor: a hex value, a colour

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Free pictures for an app: the sources as they answer, what is kept of an
  * answer, the copy into the app, and the shelf a card's small copies are

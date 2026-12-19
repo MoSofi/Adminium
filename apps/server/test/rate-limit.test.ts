@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The rate limiter + -item-5 security headers, both registered by
  * `plugins/core.ts`:

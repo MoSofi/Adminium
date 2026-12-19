@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * shippingBookingsRepo — adminium_shipping_bookings (0109): every label a shop
  * has tried to buy, and how each attempt stands.

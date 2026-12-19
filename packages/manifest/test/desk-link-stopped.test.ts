@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A ticket's personal link, as an app's public key declares it: it ends on
  * its date and is stopped by its bool (an address change, a merge, an erase

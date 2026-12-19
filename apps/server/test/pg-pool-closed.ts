@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WAIT FOR A PG POOL'S SOCKETS TO CLOSE before a test drops its database WITH (FORCE).
  *

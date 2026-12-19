@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHAT A PERSON MAY DO TO A MESSAGE — the moves of an outbox row's status.
  *

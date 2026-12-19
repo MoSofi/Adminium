@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The unit suite: the posture, the navigation lockdown, the
  * window-state clamp, and the two static pages' offline

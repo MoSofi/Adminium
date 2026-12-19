@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `connection-status` (annex) — spinner→success banner (pos-soft, check
  * circle) for connect/test flows, with an optional per-row Test action that

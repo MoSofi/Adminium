@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The mail shell's fixed parts (comp 509-527, 562-581): the client chrome
  * (avatar, from name, from email, *now*), the brand banner, the footer, the

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A picture's address, for an `<img>`: built from the config the key serves
  * and the column's value, or null for anything that is not a picture Adminium

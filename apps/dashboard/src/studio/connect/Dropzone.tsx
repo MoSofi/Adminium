@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Upload dropzone for the schema-file source mode (mode c) — local to
  * Studio until a shared `upload-dropzone` lands in @adminium/ui. Drag or

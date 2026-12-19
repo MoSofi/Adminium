@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE DEPLOYMENT-WIDE PART OF A SELF-MADE APP, APPLIED AND UNDONE.
  *

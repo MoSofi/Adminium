@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The wrong pastes a shop owner makes most, each refused with its own reason
  * before anything is saved.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `price-adjust@1`: the shape of an answer, the check Adminium makes of it
  * against the question, and the conformance suite run against an adjuster

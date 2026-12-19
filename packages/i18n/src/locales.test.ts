@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Locale registry tests: the 8 BRIEF locales with native names, derived
  * direction, tags, and the tag → id inverse mapping.

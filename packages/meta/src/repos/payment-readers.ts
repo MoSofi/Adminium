@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The card readers paired with a service (0092), for the tills: the
  * service's own id for each, the name staff gave it, its location, and when

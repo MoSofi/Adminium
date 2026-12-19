@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `chart-choropleth-grid` primitive (research/widget-registry.md): a US tilegram
  * (49 state tiles) or compact region grid, tinted by the active metric, label

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `adminium template list`: the project's templates (its `templates/`
  * folders, and what the Designer published as templates), then the

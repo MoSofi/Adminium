@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `card-terminal@1` against its demo reader: every answer passes the
  * contract's own schemas; pairing runs in two steps; a charge sent twice with

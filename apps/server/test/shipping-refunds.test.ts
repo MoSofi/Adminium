@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A refund on a label, on all three databases: written before the call, a
  * repeat asks nothing, and each of the three endings does what it must.

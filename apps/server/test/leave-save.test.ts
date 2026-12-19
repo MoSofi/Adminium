@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE SAVE OF A LEAVE REQUEST, on SQLite, Postgres and MySQL: what is decided
  * under the person's lock, whatever a client sent for it, and every refusal.

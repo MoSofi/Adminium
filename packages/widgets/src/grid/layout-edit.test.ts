@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Property + unit tests for the edit-mode layout math: applyMove/applyResize
  * compose with the reused `compactVertical` to a layout that never overlaps,

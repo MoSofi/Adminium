@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * PROMPT_V1 verbatim pin (acceptance criterion 2).
  *

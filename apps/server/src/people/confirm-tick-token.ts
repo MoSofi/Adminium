@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE TICK CONFIRM TOKEN: what the mail that asks a person to confirm a
  * public tick carries (`/m/s/<token>`).

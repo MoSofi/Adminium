@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The card's thumbnail — a miniature of the sheet (M10; comp 181-187, props
  * 584-591): a 34 × 5 accent kicker bar, the report title at 11 px / 800, up

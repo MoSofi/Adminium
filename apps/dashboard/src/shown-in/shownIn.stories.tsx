@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Shown in", as the Workspaces comp draws it (`s8`, `s5-mail`), in the
  * states the product reaches:

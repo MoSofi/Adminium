@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The video players a customer page may embed, and what a customer page's
  * policy says about media (plan 92, LA3).

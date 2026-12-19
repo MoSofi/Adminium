@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Moves that wait for another row, under writers at once, on Postgres and
  * MySQL (SQLite writes one transaction at a time): a ticket whose order link

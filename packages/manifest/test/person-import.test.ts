@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `personImport`: one valid manifest, shaped as the HR app's tables are, then
  * each test breaks one thing and reads the sentence naming it.
@@ -75,7 +75,7 @@ function manifest(over: { tables?: Doc[]; personImport?: Doc; staffAccounts?: Do
     name: 'People',
     version: '1.0.0',
     publisher: { id: 'adminium', name: 'Adminium' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'd', fallback: 'People.' },
     categories: ['operations'],
     compatibility: { minAdminiumVersion: LEAVE_MIN },

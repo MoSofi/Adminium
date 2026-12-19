@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A picture of a landing page, inside the frame the renderer draws for it:
  * the page's own copy (an address the pages door gave), described for people

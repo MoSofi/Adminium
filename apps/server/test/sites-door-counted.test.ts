@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A SITE'S PAGES COUNTED (`routes/sites-door/index.ts`): the live document's read counts the page its
  * `?at=` address shows, as kind `site-page` at the site's own door; a preview, a HEAD, an address no page has and a

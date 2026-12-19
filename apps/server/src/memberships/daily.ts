@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE MEMBERSHIPS DAILY JOB: the moves time makes. Once an hour the schedule
  * queues one job per connection with memberships, as the leave morning does;

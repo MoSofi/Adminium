@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The emailed sign-in link, under the attacks a review found — over the wire,
  * on every engine this run can reach.

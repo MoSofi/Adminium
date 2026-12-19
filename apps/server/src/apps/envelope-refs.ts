@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * EVERY PLACE A PAGE NAMES A TABLE, AND ONE WALK OVER THEM.
  *

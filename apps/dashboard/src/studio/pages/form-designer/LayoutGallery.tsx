@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The layout gallery: one card per preset, as the comp's catalog page draws
  * them.

@@ -1,9 +1,9 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * About resource: `GET /api/v1/about` + `GET /api/v1/about/update-check`.
  *
- * Covers the exit criterion "the About screen shows version/license", the AGPL
- * source offer, the meta-store engine, and the update notice's gating on
+ * Covers the exit criterion "the About screen shows version/license", the licence
+ * and source links, the meta-store engine, and the update notice's gating on
  * `updates.checkEnabled`.
  */
 
@@ -33,7 +33,7 @@ describe('GET /api/v1/about', () => {
   const getAbout = (headers: Record<string, string> = { cookie }) =>
     t.app.inject({ method: 'GET', url: '/api/v1/about', headers });
 
-  it('reports version, AGPL-3.0 + a link to the LICENSE, the source offer, and the meta engine', async () => {
+  it('reports version, MIT + a link to the LICENSE, the source offer, and the meta engine', async () => {
     const res = await getAbout();
     expect(res.statusCode, res.body).toBe(200);
 
@@ -50,8 +50,8 @@ describe('GET /api/v1/about', () => {
     };
 
     expect(data.version).toBe(APP_VERSION);
-    expect(data.license).toBe('AGPL-3.0-only');
-    // AGPL: the instance links to the corresponding source + full licence.
+    expect(data.license).toBe('MIT');
+    // The instance links to its source + full licence.
     expect(data.sourceUrl).toBe('https://github.com/MoSofi/Adminium');
     expect(data.licenseUrl).toContain('/LICENSE');
     // The harness runs on the SQLite meta store — reported, not hardcoded null.

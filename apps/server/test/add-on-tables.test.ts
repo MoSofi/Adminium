@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Where a link into an add-on's table points, and when it points nowhere: the
  * add-on not installed here, half installed, in another database, the table

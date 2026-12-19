@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE STRANGERS' UPLOAD STORE'S TWO POOLS AND ITS DAILY BYTES, on every meta
  * engine, over the engine's real file store on disk.

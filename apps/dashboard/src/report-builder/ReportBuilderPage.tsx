@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `/report-builder` — the manager. The route's search carries what a link
  * can ask for: `kind` picks the tab (templates by default, the comp's

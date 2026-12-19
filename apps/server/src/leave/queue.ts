@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHAT WAITS FOR ME. There is no second copy of who decides: an over-wide page
  * of open requests, then `decidersOf` on each, until the page is full or 1,000

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The architecture as a diagram: three bands — the people, what they use,
  * and Adminium — with the app's tables laid out by dagre inside the last, its

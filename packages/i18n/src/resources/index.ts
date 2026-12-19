@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The complete en-US catalogue, for the surfaces that need every namespace at
  * once: the key index behind the Translations editor (../keys.ts), the

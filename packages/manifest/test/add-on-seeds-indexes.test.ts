@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What an add-on's tables start with and how they are indexed: seed rows,
  * declared indexes, and the one-row settings table.

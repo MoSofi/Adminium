@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Ollama client — mocked-fetch wire tests: default localhost baseUrl, no auth,
  * POST /api/chat with temperature in `options`, and GET /api/tags → model list

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A document may carry a picture: an outline slot of type `picture`, whose
  * value the host makes from a file a column of the document's own row holds

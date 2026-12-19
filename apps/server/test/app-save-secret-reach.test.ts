@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHAT COUNTS AS A SECRET, AND WHERE A SECRET IS LOOKED FOR.
  *

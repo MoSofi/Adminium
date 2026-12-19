@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Wave 0095 — the answerer's notes on a network address: three hours, and
  * never with a conversation.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Save workspace: a refusal of the whole workspace file, in words, from the
  * reason it carries. Save as app's own words (`saveAppWords.tsx`) ask here

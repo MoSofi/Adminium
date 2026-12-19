@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Intl formatting layer. All numbers, dates, currencies, relative times,
  * and lists render through here — never through hand-rolled helpers or

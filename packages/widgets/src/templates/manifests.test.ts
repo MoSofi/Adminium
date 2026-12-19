@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Shipped-manifest CI gate — #16, second half: "all shipped template manifests
  * validate against `pageTemplateSchema` in CI".

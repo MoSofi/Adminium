@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A QUOTE SAYS WHAT A SAVE WOULD BE TOLD — and writes nothing.
  *

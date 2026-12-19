@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `@adminium/add-on-contracts/forms` — the forms vocabulary: a form's
  * definition and settings, the check an answer is held to, which questions

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Manifest spec v1, frozen at `manifestVersion: 1` for all of Adminium 1.x.
  * Pure Zod v4 + types — no `node:` imports — so the storefront and the
@@ -181,7 +181,7 @@ export const identityShape = {
   name: z.string().min(1).max(80),
   version: semver,
   publisher: publisherSchema,
-  // SPDX id — the FRONTEND's license (informational; core is AGPL-3.0).
+  // SPDX id — the FRONTEND's license (informational; core is MIT).
   license: z.string().min(1).max(80),
   description: i18nMessageSchema,
 };

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * One source, one writer: `writeTracking` is the only code that sets `analytics.tracking` and its
  * mirror, the mirror's level row moves only when the level it reads as moves, a measure turned on is dated, and turning

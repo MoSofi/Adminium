@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * StateHero — the `page-system-state` hero, composed per System
  * States.dc.html: giant mono status code behind a 64px tone-soft glyph

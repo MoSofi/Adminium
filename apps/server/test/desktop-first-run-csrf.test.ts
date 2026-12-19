@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The desktop first-run wizard's REQUEST SEQUENCE, against the composed server
  * in the desktop topology.

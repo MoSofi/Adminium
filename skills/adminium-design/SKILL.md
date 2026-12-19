@@ -1,7 +1,7 @@
 ---
 name: adminium-design
 description: Design the screens of an Adminium app so they look made for the business — the public customer side and the staff side. Covers the first screen, hierarchy, type, spacing, colour, pictures, icons, the logo, real words and the access basics, and carries a set of ready styles (`styles/`). Use whenever a screen people see is written or restyled, and when someone brings a design to keep (an HTML template or a static site, "make this site work"). Not for dashboard pages, which are Adminium's own.
-license: AGPL-3.0-only
+license: MIT
 ---
 
 # Designing an app's screens

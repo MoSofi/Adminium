@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE SECTION LIBRARY: sections as small documents (a section and its words
  * by language), inserted with fresh ids and fresh word keys. The built-in

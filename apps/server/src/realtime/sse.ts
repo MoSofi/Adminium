@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * SSE fallback `GET /api/v1/events?channels=a,b` for proxies/environments
  * without WebSocket. Same channel model and subscribe-time authorization as

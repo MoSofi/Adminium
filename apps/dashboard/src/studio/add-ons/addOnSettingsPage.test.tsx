@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * ONE ADD-ON'S SETTINGS SCREEN, FOR THE COPY CHOSEN.
  *

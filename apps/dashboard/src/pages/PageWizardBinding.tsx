@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `page-wizard` binding: resolves the seeded Import-wizard page (template
  * `page-wizard`) to the real Import Wizard flow — killing the "Unknown

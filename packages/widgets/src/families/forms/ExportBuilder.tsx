@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `export-builder` (annex) — a config form (format segmented PDF/CSV/XLSX,
  * date range, include-charts switch) driving an idle → running(%) → done

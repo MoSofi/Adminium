@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What the assistant said, with the little Markdown a model writes whatever
  * it is told: `**bold**`, `` `code` `` and `[a place](/its/path)`.

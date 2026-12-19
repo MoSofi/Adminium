@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Settings → Storage → File scanning, through the whole server: set up,
  * tested, removed and audited on an ordinary server; refused on a trial, where

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The DSN grammar behind `connection-string-field` (annex) — PURE module
  * (zod-free, React-free, JSX-free, and deliberately free of user-visible

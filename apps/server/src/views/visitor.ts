@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "PER VISITOR": the visitor's cookie, its keyed hash, the banner's words and
  * what a stranger's page is told about it.

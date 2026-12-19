@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * An operator project: a trial run as a project whose
  * config is the environment's, and the user's own database connected as

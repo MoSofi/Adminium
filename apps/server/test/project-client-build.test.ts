@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Building a project's pages and widgets (`project/client-build.ts`): which
  * files count, how their settings are read, what the browser build must never

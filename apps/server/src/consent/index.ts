@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The consent door: the consent log and the stop list, reached only through
  * `createConsentService`. Its words are in `types.ts`; the keys behind the

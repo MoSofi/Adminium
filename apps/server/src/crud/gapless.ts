@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * NUMBERS WITHOUT GAPS — `column.sequence { gapless }` and the text written
  * from it (`column.format`, `INV-0042`).

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A WRITE THE PERSON A COLUMN NAMES MAY NOT MAKE, on every door: a change on
  * a page (PATCH), a bulk edit, a file brought in, a record's button.

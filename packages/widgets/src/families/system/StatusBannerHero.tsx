@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `status-banner-hero` (annex) — state-driven hero whose bg/border/icon/
  * title derive from the WORST child state (up/degraded/down), with an inline

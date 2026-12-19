@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * How long a film is, read from its own index: the `mvhd` box of an MP4 (and
  * a QuickTime or M4A file, which share the format). A signed media link lasts

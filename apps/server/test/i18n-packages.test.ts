@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Every package's words, as Studio › Translations reads and writes them: the
  * matrix, a package's page, its words in one language for one install, and

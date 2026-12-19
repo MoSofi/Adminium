@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * ROLES THAT FOLLOW THE DATA. Manager is whoever the column names, and nobody
  * else, however they got it. Starter moves to Employee on the first day and

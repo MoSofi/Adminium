@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A token in a door's path is a credential, so the request log must not keep
  * it. For the "other" mail service with no password, the notice address's

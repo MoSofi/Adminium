@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * FORMS & SURVEYS, INSTALLED, with the add-on as it is built, beside a CRM,
  * on SQLite, Postgres and MySQL.

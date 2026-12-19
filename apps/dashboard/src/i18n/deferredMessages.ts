@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Loading a DEFERRED message namespace before its surface renders
  * (`DEFERRED_NAMESPACES`). `studio` was the first; `email` the second — the

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The e-mail consent panel on the dashboard's record page: the shared panel
  * (`ConsentPanel.tsx`) over the dashboard's own session, its toasts, and the

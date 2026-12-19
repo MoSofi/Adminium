@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * After `build`: the dashboard's page AND the assistant's two files for an
  * app's staff address are in `dist`, and the second build left the first

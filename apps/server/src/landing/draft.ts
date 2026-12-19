@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "DRAFT IT WITH MILO" FOR A LANDING PAGE: one model call (and at most one
  * more) that writes a page's draft document for staff to look at, change and

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A box office whose guests type codes: a discount off the order (a share,
  * or an amount off one type of ticket), a code with so many uses, and a

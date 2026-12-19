@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The picture dialog's routes, on a whole server over a real project: a
  * search of one source at a time, a pick kept for the session, and Apply.

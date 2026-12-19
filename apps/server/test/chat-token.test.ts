@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The conversation token (`chat/token.ts`) and what the door cuts a visitor's
  * words to (`chat/door.ts`): a token reads only on the server and the chat

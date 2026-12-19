@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A row's files through the writes that take a value back or take rows away,
  * and through the daily sweep. Each is read from the file rows themselves, on

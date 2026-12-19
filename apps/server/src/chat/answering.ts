@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * HOW THE DOOR ASKS THE AUTOMATIC ANSWERER, and what it does with the choice.
  *

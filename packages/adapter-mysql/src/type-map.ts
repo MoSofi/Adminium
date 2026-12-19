@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * MySQL/MariaDB COLUMN_TYPE → portable LogicalType mapping —
  * ("canonical table — extend, never fork"), MySQL/MariaDB column, plus the

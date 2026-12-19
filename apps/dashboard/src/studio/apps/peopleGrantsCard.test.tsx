@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Who may invite and stop an app's staff is said before anyone installs it, and
  * an update that newly gives it says so and is what sends `roleGrants`.

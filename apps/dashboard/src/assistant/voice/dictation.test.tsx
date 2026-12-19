@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Speaking to the assistant: the composer's microphone in each state the comp
  * draws, and the hook behind it against a recorder and a browser speech

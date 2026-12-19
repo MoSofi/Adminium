@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The capability flags as a component reads them (`useCapabilities`), and the gates built on them: email sends and
  * the LLM. Their rule and the flags' source are in `capabilities.ts`; these are apart from it because the screens

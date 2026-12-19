@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A PAYABLE IN A PART THAT IS LEFT OUT. An app whose quotes are paid online
  * keeps the quotes, and the table their payments land in, in a part built on

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The tables a manifest keeps to ONE row (`oneRowTables`): its settings table,
  * an add-on's settings table, and every table standing alone that one of its

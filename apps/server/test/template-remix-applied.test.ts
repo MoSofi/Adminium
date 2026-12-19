@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A REMIX APPLIED, on SQLite, Postgres and MySQL: the copy written from a
  * template installs as any folder app does, its made-up sample rows are added

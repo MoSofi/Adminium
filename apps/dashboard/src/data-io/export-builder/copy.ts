@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Every string the Export Builder shows, as literal `t()` keys under
  * `dataio.builder.*`. Literal keys and exhaustive maps rather than assembled

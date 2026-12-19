@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 import { describe, expect, it, vi } from 'vitest';
 
 import { aboutDetail, createAboutDialogs, fill, type AskOptions, type AboutDialogsDeps } from './about.js';
@@ -47,7 +47,7 @@ describe('the About box', () => {
     const detail = aboutDetail(t, VERSIONS);
     expect(detail).toContain('Version 0.3.31');
     expect(detail).toContain('Electron 44.4.5');
-    expect(detail).toContain('AGPL-3.0');
+    expect(detail).toContain('MIT License');
   });
 
   it('offers Check for Updates only when a check exists, and runs it', async () => {

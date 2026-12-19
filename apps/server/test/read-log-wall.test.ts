@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE WALL. A read-logged table reads as empty, for everybody and everything,
  * Super Admin and jobs included, unless the read comes through a door that

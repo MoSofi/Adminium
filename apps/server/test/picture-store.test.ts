@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A picture cleaned once is kept beside its file, under a key worked out
  * from the file's id and the cleaning's version alone (on this server's

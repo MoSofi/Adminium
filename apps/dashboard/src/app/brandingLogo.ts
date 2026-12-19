@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Changing the app's logo: the upload and the removal, used by Studio's settings alone. Apart from `branding.ts`,
  * whose query the first paint reads (the brand mark).

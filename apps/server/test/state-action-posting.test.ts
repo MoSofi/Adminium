@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A MOVE MADE THROUGH A RECORD'S ACTION POSTS LIKE A SINGLE SAVE.
  *

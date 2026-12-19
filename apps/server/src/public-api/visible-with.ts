@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Rows only as visible as their parent: a resource that says `visibleWith`
  * reaches a row only where its PARENT resource, in the same scope and for the

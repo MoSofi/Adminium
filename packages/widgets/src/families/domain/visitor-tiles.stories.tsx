@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `visitor-tiles` in its card: a week of visits held against the week before, the day nobody has come yet, and a
  * reader who sees some product views left out. Light, dark, narrow and right to left come from the globals.

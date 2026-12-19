@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHAT THE SNIPPET MAKER MAY OFFER: each installed app whose customer side
  * declares screens for a website (`frontends[].embed`), each screen's words,

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `/studio/connect` — the connect wizard: page-wizard pattern — `Stepper`
  * header, one step body, sticky footer with Back/Continue. State persists

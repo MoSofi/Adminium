@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE LEGAL TEXTS AN ORDER WAS PLACED UNDER, on SQLite, Postgres and MySQL
  * app databases.

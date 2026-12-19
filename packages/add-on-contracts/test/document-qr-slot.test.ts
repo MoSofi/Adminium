@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A document may carry a QR code: an outline slot of type `qr`, whose value
  * the host makes (the text, its modules, a PNG) so a provider draws it with

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A skin session's work area: the shop wearing the skin as
  * it is now, and the skin's panel beside it.

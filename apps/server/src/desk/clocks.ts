@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A DESK'S CLOCKS, KEPT. Each round of a ticket's first reply, next reply and
  * resolution is one row of its clocks table, worked by the pure clock in

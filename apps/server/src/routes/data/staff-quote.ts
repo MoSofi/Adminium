@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The desk's price check and retry key: what a staff form's save is held to
  * when it sends the price it showed (`expect`) or a key to find its own

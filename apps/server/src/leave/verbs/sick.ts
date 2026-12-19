@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * An open sick report runs to today and is extended a day at a time, so nobody
  * says in advance when somebody will be well. Ending it gives later slots back

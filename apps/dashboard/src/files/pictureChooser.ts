@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The dashboard's half of "Choose existing…" on a picture column: the lists
  * the picker shows and the copy every choice makes, over the files routes.

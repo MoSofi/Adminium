@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The rail offers a platform surface only to a session holding the `system:`
  * key that surface's routes check.

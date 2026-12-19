@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `adminium archive create/restore` and the export variant (security review
  * S15): a round trip on each engine and across engines, what never travels,

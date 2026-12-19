@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A TICKET'S LINKS, AND THE PROOF OF ITS ADDRESS.
  *

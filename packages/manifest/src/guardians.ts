@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * GUARDIANS — A PERSON WHO FOLLOWS ANOTHER, READ-ONLY, WHILE A LINK SAYS SO.
  *

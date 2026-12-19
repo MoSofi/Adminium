@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A LEGACY INSTANCE MADE AN INSTALL OF ITS OWN, in one reviewed step.
  *
@@ -26,7 +26,7 @@ function desk(): Record<string, unknown> {
     name: 'Front Desk',
     version: '1.0.0',
     publisher: { id: 'adminium', name: 'Adminium' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'd', fallback: 'A desk.' },
     categories: ['operations'],
     compatibility: { minAdminiumVersion: '0.1.0' },

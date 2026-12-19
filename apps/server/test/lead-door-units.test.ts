@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The lead door's pure parts: how a found company is compared with a row
  * ("already here"), how its facts meet a companies table's columns, what may

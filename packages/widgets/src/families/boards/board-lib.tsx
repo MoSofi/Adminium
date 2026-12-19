@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 import { getInitials } from '@adminium/ui';
 import type { Tone } from '@adminium/ui';
 import { mulberry32 } from '@adminium/charts';

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE LEAVE FIGURES, on SQLite, Postgres and MySQL: the Overview's figures
  * through the widget door, worked out on the server for the whole company and

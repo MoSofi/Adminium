@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The native About box and the update check started from the menu.
  *
@@ -61,7 +61,7 @@ export function aboutDetail(t: MenuTranslate, versions: AboutDialogsDeps['versio
     fill(t('dialog.version'), { version: versions.app }),
     '',
     `Electron ${versions.electron} · Chromium ${versions.chrome} · Node ${versions.node}`,
-    'adminium.dev · AGPL-3.0',
+    'adminium.dev · MIT License',
   ].join('\n');
 }
 

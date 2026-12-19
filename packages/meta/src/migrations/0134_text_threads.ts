@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Wave 0134 — two-way text conversations: one thread per customer number and
  * app, and the messages in it.

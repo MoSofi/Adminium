@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Connect to another Adminium": an address is typed, the app asks whether an
  * Adminium answers there, and opens it in a window of its own. An address that

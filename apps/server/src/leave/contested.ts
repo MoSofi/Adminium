@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * CONTESTED DAYS: more people asking than a limit has places. Each person sees
  * the requests they decide. A manager with a split group is told how many more

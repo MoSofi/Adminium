@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * StatePage — renders a system state by id (route `/state/$stateId`) and
  * wires each state's primary/secondary CTA to its real recovery action

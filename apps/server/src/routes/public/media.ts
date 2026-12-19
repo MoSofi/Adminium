@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Gated media: a lesson's film played by the people the course is open to
  * (plan 92, LA3).

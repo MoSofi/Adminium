@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * An app's own screens as a file, both ways, through the real routes.
  *
@@ -41,7 +41,7 @@ function shopManifest(version = '1.0.0', publisher = { id: 'local', name: 'Fernh
     name: 'Fernhill Shop',
     version,
     publisher,
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'd', fallback: 'The shop.' },
     categories: ['operations'],
     compatibility: { minAdminiumVersion: '0.1.0' },

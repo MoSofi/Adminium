@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A SUMMARY OF EVERY ROW ITS READER REACHES (`reach: "readable"`), on a real
  * database of each engine. An office is told each morning how many deals are

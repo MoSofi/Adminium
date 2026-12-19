@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A QUOTE'S LAST DAY, AND WHO DECIDED IT — on a table built on an add-on's
  * shape, for every writer, on SQLite, Postgres and MySQL.

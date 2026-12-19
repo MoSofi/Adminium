@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A calendar page's columns: `config.calendar` on a `page-calendar` page.
  *

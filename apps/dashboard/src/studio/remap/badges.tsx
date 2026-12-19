@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * SchemaBadges vocabulary (UI Kit schema explorer): PK accent · FK info ·
  * UNIQUE neutral · PII warn (+ Masked warn), with the mono type chip

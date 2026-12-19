@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE REVIEW LINK ONLY A REVIEW MAIL CARRIES (cQ23's re-ruling), on SQLite,
  * Postgres and MySQL.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A price by the night, worked out: each night the base plus every
  * adjustment that applies to it, rounded once per night, and the nights added

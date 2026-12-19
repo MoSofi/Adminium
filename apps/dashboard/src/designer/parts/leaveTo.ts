@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Leave the Designer for another page of this server, by a full load: Studio
  * reads where it was opened (`/studio/apps#app=<key>`) as it starts. On its

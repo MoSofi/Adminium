@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A LANDING PAGE, AS A STRANGER SEES IT (`/x/pages/<slug>`): a chunk of its
  * own, loaded only for a landing page, with the renderer and its styles

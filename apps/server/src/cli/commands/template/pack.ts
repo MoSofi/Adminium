@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `adminium template pack [folder] [--catalog]`: a template folder as a
  * file. Its pictures are cleaned first (what a camera wrote beside them taken

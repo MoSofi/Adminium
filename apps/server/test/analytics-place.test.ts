@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The Analytics place, on the whole server over each meta engine:
  *
@@ -21,7 +21,7 @@ const app = (): Record<string, unknown> => ({
   name: 'Boards',
   version: '1.0.0',
   publisher: { id: 'local', name: 'Made here' },
-  license: 'AGPL-3.0-only',
+  license: 'MIT',
   description: { key: 'd', fallback: 'Boards.' },
   categories: ['operations'],
   compatibility: { minAdminiumVersion: '0.3.0' },

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Keeping installed packages somewhere that survives a redeploy, and bringing
  * them back.

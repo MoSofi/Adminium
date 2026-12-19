@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * What is installed where, as a save asks it: answers held in memory, loaded
  * again only when the store says something moved — in this process or another.

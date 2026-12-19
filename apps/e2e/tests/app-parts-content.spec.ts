@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The Parts card's content, as a browser draws it: in the install check, and
  * on an installed app's own page.

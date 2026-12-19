@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The payments repos (0061) on all three engines: the open slot, the
  * compare-and-set moves, insert-first recording, exact sums, the refund cap,

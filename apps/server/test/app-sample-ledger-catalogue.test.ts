@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * AN APP'S SAMPLE ROWS THAT LINK ITS ROWS TO AN ADD-ON'S — "this visit type
  * offers the flu kit". The add-on's ledger may write such a row itself (its

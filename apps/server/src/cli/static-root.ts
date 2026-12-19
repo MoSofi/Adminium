@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Locating the dashboard build (the published package "bundles the server, the
  * dashboard `dist/`, and the meta migrations").

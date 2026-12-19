@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE LEAVE DOOR: `/api/v1/leave/:connectionId/…`. A person's way to their own
  * leave from the app's screens, and, as the verbs land, every move of a

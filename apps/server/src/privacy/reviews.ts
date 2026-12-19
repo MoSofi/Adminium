@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A PERSON'S REVIEWS, IN THEIR DATA: the reviews a reviews add-on keeps that
  * one of their people rows left (`sources.ts` finds them, `export.ts`

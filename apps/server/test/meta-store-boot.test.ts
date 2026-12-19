@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The composed server booted against a real POSTGRES and MYSQL meta store
  * (topology cell: "a MySQL meta store never boots a server").

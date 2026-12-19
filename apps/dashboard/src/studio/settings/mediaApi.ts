@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Settings → Video players, on the wire: `GET|PUT /api/v1/settings/media` —
  * mirrors `settingsMediaReply` in `apps/server/src/routes/settings/schema.ts`

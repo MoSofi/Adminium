@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The `/report-builder` surfaces under axe: the manager in gallery and list,
  * its New and Delete modals; the editor with ALL 25 block kinds on one sheet;

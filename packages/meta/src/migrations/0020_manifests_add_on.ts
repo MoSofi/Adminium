@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Wave 0020 — the add-on half of `adminium_manifests`, plus the attachment
  * table an add-on needs and an app does not

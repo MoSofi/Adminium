@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A yes/no as a rule reads one, whatever spelled it: a database's own `true`
  * or `1`, a rule's `'true'`, `'yes'` or `1`. Null for anything that is

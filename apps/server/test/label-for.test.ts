@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A package's labels for a reader, with the words people changed here: an
  * install's own edit over the edit for every install over the package's word,

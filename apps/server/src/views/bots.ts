@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * KNOWN BOTS AND PREFETCHES: the requests the view counter leaves out.
  *

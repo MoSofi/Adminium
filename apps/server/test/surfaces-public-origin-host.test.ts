@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The host of this server's public address (`system.publicOrigin`) is never
  * given to the add-on pages, on every engine: the mail links and staff's own

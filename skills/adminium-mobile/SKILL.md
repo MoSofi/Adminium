@@ -1,7 +1,7 @@
 ---
 name: adminium-mobile
 description: Build the phone app of an Adminium app — a React Native (Expo) app for customers that uses the public API with the app's own key. Use when someone wants a phone app, a mobile app, an iOS or Android app for an Adminium app. Open `adminium` and `adminium-app` first; the phone app sits on the app's manifest and its public access.
-license: AGPL-3.0-only
+license: MIT
 ---
 
 # A phone app for an Adminium app

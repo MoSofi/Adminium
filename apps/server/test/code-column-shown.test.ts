@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A CODE ADMINIUM MAKES IS SHOWN TO STAFF — a studio's handover link, on
  * every engine this run can reach, through an app installed by the real

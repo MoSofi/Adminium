@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Kysely `MetaDB` interface — one table interface per adminium_* table
  * (BRIEF: 32 names, 31 physical tables + the `adminium_migrations` ledger;

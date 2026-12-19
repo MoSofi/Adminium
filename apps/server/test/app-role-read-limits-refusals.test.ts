@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A role that reads a table only in part is told nothing of the rest when a
  * write is refused, checked or matched — on every engine, against the whole
@@ -53,7 +53,7 @@ const MANIFEST = {
   name: 'Lodge',
   version: '1.0.0',
   publisher: { id: 'adminium', name: 'Adminium' },
-  license: 'AGPL-3.0-only',
+  license: 'MIT',
   description: { key: 'd', fallback: 'A guest house.' },
   categories: ['operations'],
   compatibility: { minAdminiumVersion: '0.1.0' },

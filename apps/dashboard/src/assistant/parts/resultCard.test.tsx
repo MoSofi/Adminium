@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "What I left out, and why": a row of the draft's card, under the preview.
  * On a page where a draft that quietly does less would be taken for one that

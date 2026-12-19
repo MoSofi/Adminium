@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * For a page with its own small vocabulary and nothing of the dashboard's
  * (the customer's pay page): an instance started with ONE namespace, whose

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `chart-line-area` primitive (research/widget-registry.md): SVG line with
  * gradient area fill, optional dashed prior-period comparison series, time or

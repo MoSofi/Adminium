@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * emailDkimKeysRepo — adminium_email_dkim_keys (0068).
  *

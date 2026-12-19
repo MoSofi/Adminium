@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Page-archetype selection — the **Auto-trigger** column of
  * research/widget-registry.md, and the H2 cap that closes it: "1 page

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * One finished text: the template filled, its opt-out line in place, and its
  * length counted on the result. Pure.

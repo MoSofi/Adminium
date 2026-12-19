@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * assistantUseRepo — what each person has used of the assistant, a UTC day at
  * a time (migration `0053_assistant_use`).

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The panel's idle state: the page's own three things to try, and after them
  * the questions an installed add-on offers on its page, under the add-on's

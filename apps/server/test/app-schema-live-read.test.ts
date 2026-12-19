@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `readLiveTables` — the install check reads the database as it is NOW, not
  * the last snapshot.

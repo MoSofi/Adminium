@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Data Exports: request an export (table + format) and watch the artifact
  * list — an optimistic `processing` row lands immediately, progress rides

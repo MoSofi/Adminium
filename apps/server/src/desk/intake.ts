@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE DESK'S INTAKE: the one verb a request comes in by, from a mail, the web
  * form or a chat. What a mail may do was decided before it gets here

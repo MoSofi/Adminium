@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A SHARE LINK'S KEY THAT BELONGS TO A PART. An app's quotes are a part built
  * on an add-on it only suggests, and the customer's link to a quote is served

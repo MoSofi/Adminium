@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `adminium eject`: the page of code it writes, the command, and what happens
  * to the page's row once the folder changed: the page keeps its id, grants,

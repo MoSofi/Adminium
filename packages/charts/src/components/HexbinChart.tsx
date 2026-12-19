@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `chart-hexbin` primitive (research/widget-registry.md): hex-grid density
  * tiles, alpha by count, sparse (null/0) cells omitted. The grid mirrors in RTL

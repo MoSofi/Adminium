@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `/login` — SignInForm wired to POST /api/v1/auth/login (route map): 200 →
  * into the app (honoring `?returnTo`), 202 → stash the challenge token and

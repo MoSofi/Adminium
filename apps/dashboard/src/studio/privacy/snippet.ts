@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The two lines the snippet maker prints for an app's screen: the loader and
  * the element it fills (`apps/dashboard/x/embed.js` is the contract).

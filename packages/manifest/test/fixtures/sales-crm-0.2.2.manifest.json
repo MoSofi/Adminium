@@ -8,7 +8,7 @@
     "id": "adminium",
     "name": "Adminium"
   },
-  "license": "AGPL-3.0-only",
+  "license": "MIT",
   "description": {
     "key": "mft.crm.desc",
     "fallback": "A sales app for a team that sells: deals on a board, quotes a customer accepts from a link, companies and contacts, the team's targets, cover and one-to-ones, an inbox of enquiries, and stock for a deal from the Inventory add-on. For any business, in its own currency."

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Theme hooks. `useTheme` → resolved values for rendering; `useThemePrefs`
  * → raw prefs + `setPref` for the appearance settings UI.

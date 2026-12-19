@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A rule's e-mail steps as kinds of mail: what the step's inspector shows and
  * what the canvas says under each step.

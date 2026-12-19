@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE KEY A LEDGER'S RECEIPT TABLE IS KEPT BY, and the indexes its rows are
  * read by, are made by Adminium from the ledger's declaration: on the tables

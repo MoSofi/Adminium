@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * AN EFFECT AN APP ADDS TO A TABLE BUILT ON AN ADD-ON'S SHAPE, through a link
  * the app itself added.

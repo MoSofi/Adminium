@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `me` handlers: profile view/patch and per-user preference axes with the
  * server-side resolution. Prefs writes go through `userPrefsRepo`; `null`

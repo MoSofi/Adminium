@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A LEAVER'S STATEMENT COUNTS EVERY LOT they can still spend on their last
  * day, whatever its year, through the routes on SQLite, Postgres and MySQL.

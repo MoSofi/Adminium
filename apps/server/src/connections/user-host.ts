@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The one database host of the user's own that a trial or hosted installation
  * may reach besides the operator's list, and the addresses it may never be.

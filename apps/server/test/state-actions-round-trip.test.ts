@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A RECORD PAGE'S BUTTONS SURVIVE THE TRIP from a manifest to what a page
  * reads: stored with every key they were written with, a child table by its

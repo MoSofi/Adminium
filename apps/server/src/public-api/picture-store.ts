@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A PICTURE, CLEANED ONCE AND KEPT — beside the file it was cleaned from, in
  * the same destination, so a restart, a second instance or a busy minute

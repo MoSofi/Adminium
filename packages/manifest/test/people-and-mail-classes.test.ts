@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The words e-mail to contacts reads: each mail's class (marketing or
  * service), the app's people tables, a table the law keeps, and room for more
@@ -29,7 +29,7 @@ function crm(floor = '0.3.36') {
     name: 'CRM',
     version: '0.1.0',
     publisher: { id: 'adminium', name: 'Adminium' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: 'd', fallback: 'A CRM.' },
     categories: ['crm'],
     compatibility: { minAdminiumVersion: floor },

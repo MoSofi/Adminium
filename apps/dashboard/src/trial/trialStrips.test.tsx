@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Trial mode on screen: the two strips with days left (and on the last day),
  * the one strip once the trial has ended (from the end date, never a count of

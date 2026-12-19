@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Save as app, one part: `requiredSchema` (tables, columns, types, keys,
  * uniques, indexes, foreign keys and links without a constraint, table

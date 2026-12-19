@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Dashboard layout-persistence hooks — the save surface the builder (Batch
  * 2) consumes. Three write paths plus the resolved-layout read:

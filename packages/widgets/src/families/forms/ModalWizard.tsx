@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `modal-wizard` (annex) — the two-state modal (form → success confirmation):
  * backdrop/Escape close, submit harvests values and persists, the success step

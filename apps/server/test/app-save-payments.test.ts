@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * SAVING A DATABASE'S PAYMENTS SET-UP, AND INSTALLING IT.
  *

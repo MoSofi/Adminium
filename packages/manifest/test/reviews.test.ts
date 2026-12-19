@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Reviews: the host's `review` word on the table of the rows reviewed, the
  * add-on's `addOn.reviews` block and its two tables, and `appGrants.appColumn`

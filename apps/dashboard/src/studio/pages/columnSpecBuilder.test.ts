@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The column-spec composition behind the manager's Add affordances: schema
  * DTO → composer inputs, lookup aliasing/labeling, and the projection

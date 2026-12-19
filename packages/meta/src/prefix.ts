@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Table-name prefix guard. All DDL and the migration runner go through {@link
  * metaTable}, which asserts the final physical name carries the `adminium_`
