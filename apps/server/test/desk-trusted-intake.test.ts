@@ -293,6 +293,21 @@ for (const [dialect, available] of LEGS) {
       expect((await send('intake', guest())).statusCode).toBe(201);
     });
 
+    it('counts an event once, however often it is sent and however many at once', async () => {
+      const first = signedIn({ email: 'sol@lumen.example' });
+      for (let n = 0; n < 5; n += 1) expect((await send('intake', first)).statusCode).toBe(n === 0 ? 201 : 200);
+      const second = signedIn({ email: 'sol@lumen.example' });
+      const twice = await Promise.all([send('intake', second), send('intake', second)]);
+      expect(twice.map((one) => one.statusCode).sort()).toEqual([200, 201]);
+      // Two events counted of three: a third is taken, a fourth is past the day's number.
+      expect((await send('intake', signedIn({ email: 'sol@lumen.example' }))).statusCode).toBe(201);
+      const fourth = signedIn({ email: 'sol@lumen.example' });
+      expect(said(await send('intake', fourth))).toBe('429 DESK_INTAKE_REFUSED');
+      // A refused event is refused again when it is sent again: its refusal left no mark it could slip past.
+      expect(said(await send('intake', fourth))).toBe('429 DESK_INTAKE_REFUSED');
+      expect(await rows('tickets', `email = 'sol@lumen.example'`)).toHaveLength(3);
+    });
+
     it("an erase of the person takes their facts with their words: no account id is left on the ticket", async () => {
       const reply = await send('intake', signedIn({ email: 'bram@example.net', name: 'Bram de Vries', facts: { account: 'acc_ERASEME01', plan: 'Team', deployments: 12 } }));
       expect(reply.statusCode, reply.body).toBe(201);

@@ -192,6 +192,12 @@ export interface DeskTrustedRequest {
   digest: string;
   /** The facts, as the engine wrote them, for a note of the requester's own; null for none. */
   facts: string | null;
+  /**
+   * The day's counts, under the retry key's name and after a repeat was looked
+   * for: a request is counted once, and only one that is about to be written.
+   * What it throws writes nothing.
+   */
+  count?: (() => Promise<void>) | undefined;
 }
 
 /** A customer's reply typed on their request's page: signed in, or by its personal link. */
@@ -899,6 +905,7 @@ export function createDeskIntake(deps: DeskIntakeDeps): DeskIntakeVerb {
         const rows = deskDoorRows(place);
         const again = await pressedBefore(rows, request.retryKey);
         if (again !== null) return { ...again, created: false };
+        await trusted?.count?.();
         const unconfirmedDays = wholeOf(settings?.['unconfirmed_days'], UNCONFIRMED_DAYS);
         // A person the trusted caller signed in: their customer, found by the address's digest or made, confirmed now.
         const customerId =

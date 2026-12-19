@@ -607,7 +607,7 @@ export function createDeskCustomerDoor(deps: DeskCustomerDoorDeps): DeskCustomer
       if (keyId === null) return { ok: false, reason: 'mail' };
       if (!proven && (confirmMail === null || !(await deps.mailReady(target)))) return { ok: false, reason: 'mail' };
       const at = now();
-      await deps.links.countTrusted({ keyId, apiKeyId: who.apiKeyId, address: proven ? email : null, at });
+      const count = () => deps.links.countTrusted({ keyId, apiKeyId: who.apiKeyId, address: proven ? email : null, retryKey, at });
 
       const made = await deps.intake.form(target, {
         subject: input.subject,
@@ -618,7 +618,7 @@ export function createDeskCustomerDoor(deps: DeskCustomerDoorDeps): DeskCustomer
         language: input.language,
         customerId: null,
         retryKey,
-        trusted: { proven, apiKeyId: who.apiKeyId, label: who.label, proof: input.proof, digest, facts: facts === null ? null : trustedFactsNote(who.label, facts) },
+        trusted: { proven, apiKeyId: who.apiKeyId, label: who.label, proof: input.proof, digest, facts: facts === null ? null : trustedFactsNote(who.label, facts), count },
       });
       const landed = await trustedLanded(rows, retryKey);
       if (landed === null) throw new Error('A trusted request was written and is not there.');
