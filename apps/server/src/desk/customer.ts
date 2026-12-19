@@ -273,23 +273,34 @@ export function createDeskCustomerDoor(deps: DeskCustomerDoorDeps): DeskCustomer
   let confirmMail: DeskConfirmMail | null = null;
   const customerKey = deps.customerKey ?? ((target: DeskTarget) => deskCustomerKeyOf(deps.meta, target));
 
-  /**
-   * Where a trusted request with this retry key landed, and what was sent the
-   * first time: the ticket as it stands, and the digest its history keeps.
-   */
-  async function trustedLanded(rows: DeskDoorRows, retryKey: string): Promise<{ ticket: Row; digest: string | null } | null> {
-    const [message] = await rows.where('messages', { retry_key: retryKey }, 1);
-    if (message === undefined) return null;
-    const ticketId = String(message['ticket_id']);
-    const ticket = await rows.byId('tickets', ticketId);
-    if (ticket === null) return null;
-    const [created] = await rows.where('events', { ticket_id: ticketId, kind: 'created' }, 1);
-    const data = eventData(created?.['data']);
-    return { ticket, digest: data['via'] === 'intake' && typeof data['digest'] === 'string' ? data['digest'] : null };
+  /** Where a trusted request with this retry key landed, and what was sent the first time. */
+  interface TrustedLanded {
+    /** The request it opened, by the first message's own record of it, wherever a merge took the message since. */
+    openedId: string;
+    /** That request as it stands; null when it is gone. */
+    ticket: Row | null;
+    /** Merged into another, or gone: its code is not this caller's to be told any more. */
+    moved: boolean;
+    /** The digest its first history line keeps; null once an erase emptied it, or the line is gone. */
+    digest: string | null;
   }
 
-  /** The answer of a trusted request, from the ticket as it stands: its code only once it no longer waits for its press. */
-  function trustedAnswer(ticket: Row, created: boolean): DeskTrustedOutcome {
+  async function trustedLanded(rows: DeskDoorRows, retryKey: string): Promise<TrustedLanded | null> {
+    const [message] = await rows.where('messages', { retry_key: retryKey }, 1);
+    if (message === undefined) return null;
+    // A merge moves the message and keeps where it came from (`merged_from`): the request it opened is that one.
+    const openedId = textOf(message['merged_from']) ?? String(message['ticket_id']);
+    const ticket = await rows.byId('tickets', openedId);
+    const [created] = await rows.where('events', { ticket_id: openedId, kind: 'created' }, 1);
+    const data = eventData(created?.['data']);
+    const moved = ticket === null || textOf(ticket['merged_into']) !== null || String(message['ticket_id']) !== openedId;
+    return { openedId, ticket, moved, digest: data['via'] === 'intake' && typeof data['digest'] === 'string' ? data['digest'] : null };
+  }
+
+  /** The answer of a trusted request, from the ticket as it stands: its code only once it no longer waits for its press, and never once it moved. */
+  function trustedAnswer(landed: TrustedLanded, created: boolean): DeskTrustedOutcome {
+    const { ticket } = landed;
+    if (ticket === null || landed.moved) return { ok: true, created, waitsForConfirm: false, code: null, ticketId: landed.openedId };
     const waits = ticket['address_state'] === 'pending';
     return { ok: true, created, waitsForConfirm: waits, code: waits ? null : textOf(ticket['code']), ticketId: String(ticket['id']) };
   }
@@ -604,11 +615,13 @@ export function createDeskCustomerDoor(deps: DeskCustomerDoorDeps): DeskCustomer
       const keyId = await customerKey(target);
 
       /** A repeat of an event: the first answer, when it carried the same words; a guest's confirm mail again when asked. */
-      const repeated = async (landed: { ticket: Row; digest: string | null }): Promise<DeskTrustedOutcome> => {
+      const repeated = async (landed: TrustedLanded): Promise<DeskTrustedOutcome> => {
+        // A request merged away or gone is answered as written, with no code: what it carried may since be another's.
+        if (landed.moved && (landed.digest === null || landed.digest === digest)) return trustedAnswer(landed, false);
         if (landed.digest !== digest) return { ok: false, reason: 'event' };
         const { ticket } = landed;
-        if (input.resend && ticket['address_state'] === 'pending' && ticket['state'] === 'new' && keyId !== null) await sendConfirm(target, String(ticket['id']), keyId);
-        return trustedAnswer(ticket, false);
+        if (input.resend && ticket !== null && ticket['address_state'] === 'pending' && ticket['state'] === 'new' && keyId !== null) await sendConfirm(target, String(ticket['id']), keyId);
+        return trustedAnswer(landed, false);
       };
       const before = await trustedLanded(rows, retryKey);
       if (before !== null) return repeated(before);
@@ -637,11 +650,11 @@ export function createDeskCustomerDoor(deps: DeskCustomerDoorDeps): DeskCustomer
         trusted: { proven, apiKeyId: who.apiKeyId, label: who.label, proof: input.proof, digest, facts: facts === null ? null : trustedFactsNote(who.label, facts), count },
       });
       const landed = await trustedLanded(rows, retryKey);
-      if (landed === null) throw new Error('A trusted request was written and is not there.');
-      // Another call with the same event wrote it first: answered as a repeat is.
+      // Another call with the same event wrote it first: answered as a repeat is. Gone since: written, and no code.
+      if (landed === null) return { ok: true, created: made.created, waitsForConfirm: false, code: null, ticketId: made.ticketId };
       if (!made.created) return repeated(landed);
       if (!proven) await sendConfirm(target, made.ticketId, keyId);
-      return trustedAnswer(landed.ticket, true);
+      return trustedAnswer(landed, true);
     },
   };
 

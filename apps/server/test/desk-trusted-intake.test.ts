@@ -320,6 +320,30 @@ for (const [dialect, available] of LEGS) {
       }
     });
 
+    it('answers an honest retry after its request was merged away or is gone: written, with no code', async () => {
+      const first = signedIn({ email: 'moved@lumen.example' });
+      const second = signedIn({ email: 'moved@lumen.example' });
+      const a = await ticketOf(answer(await send('intake', first)).code!);
+      const b = await ticketOf(answer(await send('intake', second)).code!);
+      // One after them, so a key SQLite would hand out again is never B's.
+      expect((await send('intake', signedIn({ email: 'after@lumen.example' }))).statusCode).toBe(201);
+      // A merges into B, as the desk's merge moves rows: the message goes, and keeps where it came from.
+      await db.updateTable(real('ticket_messages') as never).set({ ticket_id: String(b['id']), merged_from: String(a['id']) } as never).where('ticket_id' as never, '=', String(a['id']) as never).execute();
+      await db.updateTable(real('tickets') as never).set({ merged_into: String(b['id']) } as never).where('id' as never, '=', a['id'] as never).execute();
+      const merged = await send('intake', first);
+      expect(merged.statusCode, merged.body).toBe(200);
+      expect(answer(merged)).toEqual({ created: false, waitsForConfirm: false, code: null });
+      // B's own retry still answers B.
+      expect(answer(await send('intake', second))).toEqual({ created: false, waitsForConfirm: false, code: b['code'] });
+      // B gone: its retry is answered all the same, never with an error.
+      await db.deleteFrom(real('tickets') as never).where('id' as never, '=', b['id'] as never).execute();
+      for (const sent of [first, second]) {
+        const gone = await send('intake', sent);
+        expect(gone.statusCode, gone.body).toBe(200);
+        expect(answer(gone)).toEqual({ created: false, waitsForConfirm: false, code: null });
+      }
+    });
+
     it("an erase of the person takes their facts with their words: no account id is left on the ticket", async () => {
       const sent = signedIn({ email: 'bram@example.net', name: 'Bram de Vries', facts: { account: 'acc_ERASEME01', plan: 'Team', deployments: 12 } });
       const reply = await send('intake', sent);
