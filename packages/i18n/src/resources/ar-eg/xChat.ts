@@ -59,7 +59,8 @@ export default {
   "hide": "إخفاء المحادثة",
   "hours": {
     "openUntil": "مفتوح اليوم حتى {time}",
-    "opens": "{day, select, today {يفتح اليوم الساعة {time}} tomorrow {يفتح غدًا الساعة {time}} date {يفتح في {date} الساعة {time}} other {يفتح يوم {weekday} الساعة {time}}}"
+    "opens": "{day, select, today {يفتح اليوم الساعة {time}} tomorrow {يفتح غدًا الساعة {time}} date {يفتح في {date} الساعة {time}} other {يفتح يوم {weekday} الساعة {time}}}",
+    "nobody": "لا يوجد أحد متاح الآن. سيرد عليك أحدنا فور وصوله."
   },
   "hoursEnded": {
     "next": "{day, select, today {انتهت ساعات عمل {business} الساعة {closing}. قد يرد شخص مع ذلك؛ وإلا فسنرد اليوم بعد الساعة {time}.} tomorrow {انتهت ساعات عمل {business} الساعة {closing}. قد يرد شخص مع ذلك؛ وإلا فسنرد غدًا بعد الساعة {time}.} date {انتهت ساعات عمل {business} الساعة {closing}. قد يرد شخص مع ذلك؛ وإلا فسنرد في {date} بعد الساعة {time}.} other {انتهت ساعات عمل {business} الساعة {closing}. قد يرد شخص مع ذلك؛ وإلا فسنرد يوم {weekday} بعد الساعة {time}.}}",

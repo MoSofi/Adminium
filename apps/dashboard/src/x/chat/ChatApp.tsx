@@ -31,7 +31,7 @@ import { ChatWindow } from './ChatWindow.js';
 import { readKept } from './keep.js';
 import { addChatWords } from './words.js';
 import { linkChatToLoader, type ChatLink, type HostView } from './link.js';
-import { useChatSession } from './session.js';
+import { hoursOf, useChatSession } from './session.js';
 import './chat.css';
 
 /** The accents an install may have: anything else is the default. */
@@ -116,7 +116,7 @@ function ChatLive(props: { route: ChatRoute; door: ChatDoorClient; config: ChatC
   const chat = useChatSession({
     addOn: route.addOn,
     door: props.door,
-    hours: { open: config.open, closesAt: config.closesAt, nextOpen: config.nextOpen },
+    hours: hoursOf(config),
     language: tag,
     preview: route.preview === true,
     page: () => link.current?.page() ?? null,
@@ -205,7 +205,7 @@ function ChatLive(props: { route: ChatRoute; door: ChatDoorClient; config: ChatC
         onLanguage={(next) => void language(next)}
         onToggle={chat.setOpen}
         onInHours={() => {
-          void props.onReload().then((read) => chat.setHours({ open: read.open, closesAt: read.closesAt, nextOpen: read.nextOpen }));
+          void props.onReload().then((read) => chat.setHours(hoursOf(read)));
         }}
         draft={draft}
         setDraft={setDraft}

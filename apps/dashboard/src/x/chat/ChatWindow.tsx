@@ -10,7 +10,9 @@
  * sheet over the whole page, closed from its own header, with no launcher.
  *
  * THE PANEL. The business's logo (or its initials), name, and under it the
- * business's welcome line, else today's hours;
+ * business's welcome line, else today's hours; in hours with nobody there
+ * (only when the chat says who is there: `needs_someone`), that nobody is
+ * available now and someone answers once they are in;
  * the language button when the chat speaks more than one; the log; the box.
  * The log starts with the first line, which says who answers here and
  * whether an AI service reads the messages, as it really is now (automatic
@@ -164,9 +166,11 @@ export function ChatWindow(props: ChatWindowProps): ReactNode {
     );
   }
 
-  // The line under the name: the business's own welcome when it wrote one (in this language, else its default), else the hours.
+  // The line under the name: in hours with nobody there, that plainly; else the business's own welcome when it wrote
+  // one (in this language, else its default), else the hours.
   const welcome = config.welcome?.trim() ?? '';
-  const headerLine = welcome === '' ? hoursLine : welcome;
+  const nobodyHere = hoursOpen && session.hours.here === false;
+  const headerLine = nobodyHere ? t('xChat:hours.nobody', 'Nobody is available right now. Someone will answer as soon as they’re in.') : welcome === '' ? hoursLine : welcome;
 
   const offered = xLanguages().filter((one) => config.languages.includes(one.tag));
   const current = offered.find((one) => one.tag === tag) ?? languageOfTag(tag);

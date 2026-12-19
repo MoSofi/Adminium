@@ -49,7 +49,8 @@
   "hide": "Skjul chat",
   "hours": {
     "openUntil": "Åbent i dag til kl. {time}",
-    "opens": "{day, select, today {Åbner i dag kl. {time}} tomorrow {Åbner i morgen kl. {time}} date {Åbner den {date} kl. {time}} other {Åbner {weekday} kl. {time}}}"
+    "opens": "{day, select, today {Åbner i dag kl. {time}} tomorrow {Åbner i morgen kl. {time}} date {Åbner den {date} kl. {time}} other {Åbner {weekday} kl. {time}}}",
+    "nobody": "Der er ingen til stede lige nu. Vi svarer, så snart nogen er her."
   },
   "hoursEnded": {
     "next": "{day, select, today {Åbningstiden hos {business} sluttede kl. {closing}. En person svarer måske stadig; ellers svarer vi i dag efter kl. {time}.} tomorrow {Åbningstiden hos {business} sluttede kl. {closing}. En person svarer måske stadig; ellers svarer vi i morgen efter kl. {time}.} date {Åbningstiden hos {business} sluttede kl. {closing}. En person svarer måske stadig; ellers svarer vi den {date} efter kl. {time}.} other {Åbningstiden hos {business} sluttede kl. {closing}. En person svarer måske stadig; ellers svarer vi på {weekday} efter kl. {time}.}}",

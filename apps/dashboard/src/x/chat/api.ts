@@ -44,6 +44,8 @@ export interface ChatHours {
   closesAt: string | null;
   /** While closed: when it opens next; null when it never does. */
   nextOpen: NextOpen | null;
+  /** Only while the chat asks for it (`needs_someone`): someone is there to answer now. Absent: not said. */
+  here?: boolean;
 }
 
 export interface ChatConfig extends ChatHours {

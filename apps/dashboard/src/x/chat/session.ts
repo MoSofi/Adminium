@@ -132,6 +132,11 @@ export function pollEvery(session: Pick<Session, 'token' | 'state' | 'open' | 'o
 
 const counted = (message: ChatMessage): boolean => message.kind === 'staff' || message.kind === 'automatic';
 
+/** The hours an answer carries, with whether someone is there when the door says it. */
+export function hoursOf(reply: ChatHours): ChatHours {
+  return { open: reply.open, closesAt: reply.closesAt, nextOpen: reply.nextOpen, ...(typeof reply.here === 'boolean' ? { here: reply.here } : {}) };
+}
+
 export function useChatSession(deps: SessionDeps) {
   const { addOn, door, preview } = deps;
   const now = deps.now ?? Date.now;
@@ -250,7 +255,7 @@ export function useChatSession(deps: SessionDeps) {
         if (!isRefusal(reply)) {
           failures.current = 0;
           update((prev) => ({ ...prev, pending: prev.pending.filter((one) => one.key !== key), lost: false, offline: false, rate: null }));
-          takeIn({ messages: reply.messages, state: reply.conversation.state, cursor: reply.cursor, token: reply.token, hours: { open: reply.open, closesAt: reply.closesAt, nextOpen: reply.nextOpen } });
+          takeIn({ messages: reply.messages, state: reply.conversation.state, cursor: reply.cursor, token: reply.token, hours: hoursOf(reply) });
           return;
         }
         if (reply.state === 'proof') setPending(key, 'fail');
@@ -320,7 +325,7 @@ export function useChatSession(deps: SessionDeps) {
       const wasOffline = ref.current!.offline;
       failures.current = 0;
       if (wasOffline) update((prev) => ({ ...prev, offline: false }));
-      takeIn({ messages: reply.messages, state: reply.state, cursor: reply.cursor, hours: { open: reply.open, closesAt: reply.closesAt, nextOpen: reply.nextOpen } });
+      takeIn({ messages: reply.messages, state: reply.state, cursor: reply.cursor, hours: hoursOf(reply) });
       if (wasOffline) void flush();
     } catch (error) {
       if (error instanceof ChatOffline) offline();
@@ -373,7 +378,7 @@ export function useChatSession(deps: SessionDeps) {
             return;
           }
           update((prev) => ({ ...prev, resumedAt: reply.messages[0]?.sentAt ?? null, cursor: '0' }));
-          takeIn({ messages: reply.messages, state: reply.state, cursor: reply.cursor, hours: { open: reply.open, closesAt: reply.closesAt, nextOpen: reply.nextOpen } }, { counted: false });
+          takeIn({ messages: reply.messages, state: reply.state, cursor: reply.cursor, hours: hoursOf(reply) }, { counted: false });
         } catch (error) {
           if (error instanceof ChatOffline) offline();
         } finally {

@@ -59,7 +59,8 @@ export default {
   "hide": "隱藏對話",
   "hours": {
     "openUntil": "今天營業至 {time}",
-    "opens": "{day, select, today {今天 {time} 開始營業} tomorrow {明天 {time} 開始營業} date {{date} {time} 開始營業} other {{weekday} {time} 開始營業}}"
+    "opens": "{day, select, today {今天 {time} 開始營業} tomorrow {明天 {time} 開始營業} date {{date} {time} 開始營業} other {{weekday} {time} 開始營業}}",
+    "nobody": "現在沒有工作人員。有人到班後會盡快回覆您。"
   },
   "hoursEnded": {
     "next": "{day, select, today {{business} 的營業時間已於 {closing} 結束。仍可能有人回覆；否則我們會在今天 {time} 之後回覆。} tomorrow {{business} 的營業時間已於 {closing} 結束。仍可能有人回覆；否則我們會在明天 {time} 之後回覆。} date {{business} 的營業時間已於 {closing} 結束。仍可能有人回覆；否則我們會在 {date} {time} 之後回覆。} other {{business} 的營業時間已於 {closing} 結束。仍可能有人回覆；否則我們會在{weekday} {time} 之後回覆。}}",
