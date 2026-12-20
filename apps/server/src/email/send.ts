@@ -224,6 +224,13 @@ export const MEMBERSHIP_CANCEL_RECEIVED_TEMPLATE_KEY = 'membership-cancel-receiv
 /** The UK end-of-contract notice and the reminder before a trial's first charge (`memberships/uk.ts`). */
 export const MEMBERSHIP_ENDING_TEMPLATE_KEY = 'membership-ending';
 export const MEMBERSHIP_TRIAL_REMINDER_TEMPLATE_KEY = 'membership-trial-reminder';
+/** The UK renewal reminder and cooling-off notice, the serious-reason decision, the cancel page's last warning, and the price mails (`memberships/`). */
+export const MEMBERSHIP_RENEWAL_REMINDER_TEMPLATE_KEY = 'membership-renewal-reminder';
+export const MEMBERSHIP_COOLING_OFF_TEMPLATE_KEY = 'membership-cooling-off';
+export const MEMBERSHIP_CANCEL_DECISION_TEMPLATE_KEY = 'membership-cancel-decision';
+export const MEMBERSHIP_FORM_ENDING_TEMPLATE_KEY = 'membership-form-ending';
+export const MEMBERSHIP_PRICE_OFFER_TEMPLATE_KEY = 'membership-price-offer';
+export const MEMBERSHIP_PRICE_NOTICE_TEMPLATE_KEY = 'membership-price-notice';
 /** The mail that asks a person to confirm marketing texts (`sms/marketing/confirm.ts`). */
 export const TEXT_MARKETING_CONFIRM_TEMPLATE_KEY = 'text-marketing-confirm';
 /** A staff member's reply in a website chat, to the address the visitor left (`chat/reply-mail.ts`). */

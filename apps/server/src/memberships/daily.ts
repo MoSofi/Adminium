@@ -14,8 +14,14 @@
  *     the rule in force, and ends once its grace (or, under lock, the 30 days a
  *     late payment may still come in) has passed;
  *   - a pay-link sign-up nobody paid ends after two days;
- *   - under the UK rules, a cancelled membership's end-of-contract notice and
- *     the reminder before a trial's first charge go out (`uk.ts`);
+ *   - under the UK rules, a cancelled membership's end-of-contract notice,
+ *     the reminders before a trial's first charge and before a renewal, and
+ *     the renewal cooling-off notice go out (`uk.ts`);
+ *   - a membership cancelled on the cancel page is told three days before it
+ *     ends that signing in keeps it, and an accepted serious-reason cancel
+ *     ends on the day asked (`requests.ts`);
+ *   - where US notices are on, a moved price's second notice goes 7 to 30
+ *     days before it is charged (`price-consent.ts`);
  *   - every membership held at a payment service whose moment passed (a trial
  *     or a cancelling end, a grace end, a booked pause's start, a sign-up gone
  *     stale) is settled now:
@@ -39,6 +45,9 @@ import { mirrorMember, mirrorPeriodState } from './mirror.js';
 import { entryOf, ServiceAway, settleMembership, type SettleDeps } from './settle.js';
 import { DAY_MS, PROVIDER_RULE_CAP_MS, ruleOnPastDue } from './states.js';
 import { ukCovers, ukNoticesOf, type UkNoticeDeps } from './uk.js';
+import { sendUsPriceNotice } from './price-consent.js';
+import { carryOutRequests, sendFormEnding } from './requests.js';
+import type { RefundFn } from './staff.js';
 
 export const MEMBERSHIPS_DAILY_JOB = 'memberships.daily';
 export const MEMBERSHIPS_DAILY_SCHEDULE = 'memberships-daily';
@@ -48,7 +57,11 @@ export const STALE_PENDING_MS = 2 * DAY_MS;
 /** Memberships read per page. */
 const PAGE = 200;
 
-export type MembershipsDailyDeps = SettleDeps & Pick<UkNoticeDeps, 'contact' | 'logger'>;
+export type MembershipsDailyDeps = SettleDeps &
+  Pick<UkNoticeDeps, 'contact' | 'logger'> & {
+    /** A refund an owner pre-filled when accepting a serious reason for a later day, given when that day comes. */
+    refund?: RefundFn | undefined;
+  };
 
 export interface MembershipsDailyTally {
   ended: number;
@@ -62,8 +75,10 @@ export interface MembershipsDailyTally {
   settled: number;
   /** Held at a service that could not be asked: left as they were. */
   away: number;
-  /** Notices the UK rules ask for, sent (`uk.ts`). */
+  /** Notices the law asks for, sent (`uk.ts`, `requests.ts`, `price-consent.ts`). */
   notices: number;
+  /** Accepted serious-reason cancels carried out on the day asked. */
+  decided: number;
   failed: number;
 }
 
@@ -148,17 +163,22 @@ export async function runMembershipsDaily(deps: MembershipsDailyDeps, connection
       } catch {
         tally.failed += 1;
       }
-      // The notices the UK rules ask for, read after time moved it: a cancel's end, a trial's first charge.
-      if (ukCovers(membership)) {
-        try {
-          const now = (await repo.get(membership.id)) ?? membership;
-          tally.notices += await ukNoticesOf(deps, kept.entry, kept.settings, now, at);
-        } catch {
-          tally.failed += 1;
-        }
+      // The notices the law asks for, read after time moved it.
+      try {
+        const now = (await repo.get(membership.id)) ?? membership;
+        if (ukCovers(now)) tally.notices += await ukNoticesOf(deps, kept.entry, kept.settings, now, at);
+        if ((await sendFormEnding(deps, kept.entry, now, at)) === 'sent') tally.notices += 1;
+        if ((await sendUsPriceNotice(deps, kept.entry, kept.settings, now, at)) === 'sent') tally.notices += 1;
+      } catch {
+        tally.failed += 1;
       }
     }
     if (page.length < PAGE) break;
+  }
+  try {
+    tally.decided += await carryOutRequests(deps, connectionId, now());
+  } catch {
+    tally.failed += 1;
   }
   return tally;
 }
@@ -200,7 +220,7 @@ export async function stepOne(deps: MembershipsDailyDeps, settings: MembershipSe
 }
 
 /** An empty tally. */
-export const noTally = (): MembershipsDailyTally => ({ ended: 0, renewed: 0, paused: 0, priced: 0, pastDue: 0, settled: 0, away: 0, notices: 0, failed: 0 });
+export const noTally = (): MembershipsDailyTally => ({ ended: 0, renewed: 0, paused: 0, priced: 0, pastDue: 0, settled: 0, away: 0, notices: 0, decided: 0, failed: 0 });
 
 const payloadSchema = z.object({ connectionId: z.string().min(1).max(64) }).strict();
 

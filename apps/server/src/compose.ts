@@ -3002,7 +3002,12 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   registerMembershipsSettleHandler(jobs.registry, membershipDeps);
   registerMembershipsStrayHandler(jobs.registry, membershipDeps);
   // The moves time makes: trials and cancellings ending, pay links falling due, stale sign-ups (`memberships/daily.ts`).
-  registerMembershipsDailyJob(jobs.registry, membershipDeps);
+  registerMembershipsDailyJob(jobs.registry, {
+    ...membershipDeps,
+    // An owner's refund, pre-filled when they accepted a serious reason for a later day, given when that day comes.
+    refund: async (attemptId: string, amount: string, key: string) =>
+      await membershipRefund(paymentRefundDeps, { attemptId, amount, key, note: 'A serious reason accepted: the unused part of a membership ended on the day asked.', requestedBy: null, byMember: false }),
+  });
   registerPeriodPaidJob(jobs.registry, membershipDeps);
   registerEndEveryJob(jobs.registry, membershipDeps);
   jobs.scheduler.registerSchedule(MEMBERSHIPS_DAILY_SCHEDULE, MEMBERSHIPS_DAILY_CRON, async () => {
@@ -4001,6 +4006,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           actions: membershipDeps,
           refund: async (request, attemptId, amount, key) =>
             await membershipRefund(paymentRefundDeps, { attemptId, amount, key, note: 'The unused part of a membership ended now.', requestedBy: (request as unknown as { user?: { id?: string } }).user?.id ?? null, byMember: false }),
+          // A serious reason and the address it came from are sealed with the cancel page's key.
+          crypto: dsnCryptoFromSecret(env.ADMINIUM_SECRET),
           policy: policyOf(app),
           app,
           demo: subscriptionDemo,
