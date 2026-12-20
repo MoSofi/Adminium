@@ -236,7 +236,7 @@ async function buildApp(meta: MetaDb, manager: ConnectionManager, dataDir: strin
       installed,
       credentialCrypto: { encrypt: (v) => v, decrypt: (v) => v },
       directoryKeys: () => [],
-      serverVersion: '0.4.0',
+      serverVersion: APP_VERSION,
       schemaTarget: createAppSchemaTarget({ meta, manager, crypto: dsnCryptoFromSecret(TEST_SECRET) }),
       sampleData: sampleDeps(meta, manager, store),
       publicAccess: {
