@@ -39,10 +39,10 @@ import { pkLabel } from '../crud/records.js';
 import { createWriteService } from '../crud/write-service.js';
 import { writeStores } from '../crud/write-stores.js';
 import type { JobRegistry } from '../jobs/registry.js';
-import { HAND_REFERENCE_PREFIX } from '../crud/write-service.js';
 import { conditionHolds, exactAmount, fromMinorUnits, pkOfRowKey, rowKeyOf } from './payables.js';
 import { PAYMENTS_APP_REFUND_JOB, enqueueAppRefund } from './app-refund-queue.js';
 import { requestRefund, type RefundDeps } from './refunds.js';
+import { onlineAttemptOf } from './taken-online.js';
 
 export { PAYMENTS_APP_REFUND_JOB, enqueueAppRefund } from './app-refund-queue.js';
 
@@ -69,11 +69,11 @@ export async function refundTableOf(
   meta: MetaDb,
   connectionId: string,
   tableId: string,
-): Promise<{ rows: RefundRowsMapping; payments: Extract<PayableMapping['payments'], { kind: 'table' }> } | null> {
+): Promise<{ rows: RefundRowsMapping; payments: Extract<PayableMapping['payments'], { kind: 'table' }>; payable: string } | null> {
   for (const profile of await payableProfilesRepo(meta).list(connectionId)) {
     const refunds = profile.mapping?.refunds;
     const payments = profile.mapping?.payments;
-    if (refunds?.model === 'rows' && refunds.table === tableId && payments?.kind === 'table') return { rows: refunds, payments };
+    if (refunds?.model === 'rows' && refunds.table === tableId && payments?.kind === 'table') return { rows: refunds, payments, payable: profile.tableName };
   }
   return null;
 }
@@ -143,11 +143,17 @@ export async function askAppRefund(deps: RefundDeps, row: AppRefundRow, requeste
   const refund = await deps.sources.readRow(row.connectionId, row.table, row.rowKey);
   if (refund === null || !rows.when.every((condition) => conditionHolds(condition, refund))) return 'skipped';
 
-  // The payment it refunds: taken online, by the attempt its reference names.
+  // The payment it refunds: taken online, by the attempt recorded into it.
   const paymentKey = refund[rows.payment];
   const payment = paymentKey === null || paymentKey === undefined ? null : await deps.sources.readRow(row.connectionId, payments.table, String(paymentKey));
+  // Online by the attempt recorded into that payment row, never by what its reference holds: a typed one that reads
+  // like another payment's attempt sends nothing back on that payment.
   const reference = payment?.[payments.reference];
-  const attempt = typeof reference === 'string' && reference !== '' && !reference.startsWith(HAND_REFERENCE_PREFIX) ? await paymentAttemptsRepo(deps.meta).byId(reference) : null;
+  const paymentsTable = payment === null ? null : await deps.sources.table(row.connectionId, payments.table);
+  const link = payment?.[payments.link];
+  const payable = link === null || link === undefined ? null : { kind: 'profile' as const, connectionId: row.connectionId, tableName: mapping.payable, rowKey: String(link) };
+  const attempt =
+    payment === null || paymentsTable === null ? null : await onlineAttemptOf(deps.meta, { connectionId: row.connectionId, table: payments.table, payable, rowKey: rowKeyOf(paymentsTable.table, payment), reference });
   const refuse = async (message: string): Promise<AppRefundOutcome> => {
     await keepRefused(deps, row, attempt, refund[rows.amount], message, requestedBy, source);
     await stamp(deps, rows, row, null, 'not-sent');

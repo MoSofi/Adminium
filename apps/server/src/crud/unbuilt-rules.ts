@@ -739,6 +739,11 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'issues.per',
   'issues.monthOf',
   'rollup.within',
+  // An add-on's ledger action an app's sample rows post into once the app's rows for it are in
+  // (apps/sample-data.ts postSampleRows).
+  'ledger.sample',
+  // The enrol door's way in by a membership whose plan opens the course (routes/public/index.ts, the enrol door).
+  'publicAccess.enrol.membership',
 ];
 
 /**

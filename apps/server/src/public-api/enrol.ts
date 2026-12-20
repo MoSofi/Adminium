@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MIT
 /**
  * THE ENROL DOOR (`publicAccess.enrol`, plan 92 LA36): a signed-in person
- * enrols free, or by a credit of their own membership; Adminium writes the
- * rows a course's gate reads, with its own values, never a browser's.
+ * enrols free, by a credit of their own membership, or by a membership whose
+ * plan opens the course; Adminium writes the rows a course's gate reads, with
+ * its own values, never a browser's.
  *
  * Every rule is read from the rows now, inside the request:
  *
@@ -20,6 +21,12 @@
  *  - a credit is not spent on a course one of the person's credits opens
  *    already (any month's, while its membership is current: the gate reads
  *    them so);
+ *  - by a membership: one of the person's own, current and live (a test one
+ *    only while they rehearse), whose plan holds the plan's conditions and
+ *    opens the course — every course (`everything`), or one its plan's link
+ *    table names (`cover`). The enrolment names that membership, and the gate
+ *    opens on it only while it is current. One the person already holds by a
+ *    membership that has since ended is tied to the current one again;
  *  - an enrolment already there is answered as it is, never written again.
  */
 import type { Dialect } from '@adminium/engine';
@@ -59,6 +66,17 @@ export const enrolWireSchema = z
       })
       .strict()
       .optional(),
+    membership: z
+      .object({
+        where: conditions(6).optional(),
+        membership: z.object({ table: ref, column }).strict(),
+        plan: z.object({ table: ref, where: conditions(4).optional() }).strict(),
+        cover: z.object({ table: ref, plan: column, column }).strict().optional(),
+        everything: z.object({ column, in: z.array(scalar).min(1).max(8) }).strict().optional(),
+        values: values.optional(),
+      })
+      .strict()
+      .optional(),
   })
   .strict();
 export type EnrolSpec = z.infer<typeof enrolWireSchema>;
@@ -66,6 +84,12 @@ export type EnrolCondition = z.infer<typeof condition>;
 
 /** Why the door refuses a way: the course is not open by it, the person may not, no membership, its plan gives no credits for it, none left, an enrolment the school ended. */
 export type EnrolRefusal = 'way' | 'person' | 'membership' | 'plan' | 'credits' | 'exists';
+
+/** The membership way's own words for the two refusals it shares with the credit way. */
+export const MEMBERSHIP_REFUSALS: Readonly<Record<'membership' | 'plan', string>> = {
+  membership: 'You have no current membership that opens courses.',
+  plan: 'Your membership does not open this course.',
+};
 
 export const ENROL_REFUSALS: Readonly<Record<EnrolRefusal, string>> = {
   way: 'This course is not open that way.',

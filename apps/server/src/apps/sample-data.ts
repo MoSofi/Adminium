@@ -1761,6 +1761,85 @@ export function createSampleDataService(deps: SampleDataDeps) {
     return counts;
   }
 
+  /**
+   * AN APP'S SAMPLE ROWS POSTED INTO AN ADD-ON'S LEDGER. A sample row is
+   * written as history, so it hands nothing to a ledger: a sample payment
+   * would stand in the add-on's books with none of the rows a real one makes
+   * (a payee's share of it), and a check that compares the two finds a
+   * difference that is not there. Where the add-on lets sample rows post into
+   * an action (`sample` on the action), the app's own sample rows that a rule
+   * of theirs hands to it are posted once the app's rows for that add-on are
+   * in: the rule's `post` phase, run for the row as it stands, through the
+   * write service every save goes through — so the add-on's own code works
+   * the rows out, and every lock and check of a real save holds.
+   *
+   * Only a rule that posts on the row's create is run (the sample row was
+   * made, and nothing since moved it), and only for a row of the app's own
+   * table, as its source. What the ledger wrote is listed as the app's
+   * sample, after the rows that caused it, so it leaves with them and with
+   * the add-on's rows; a phase the round has already seen writes nothing, so
+   * nothing is posted twice. A posting that is refused takes out what was
+   * posted and the add-on's rows of this file, and says so.
+   */
+  async function postSampleRows(input: Parameters<typeof makeMoves>[0]): Promise<Record<string, number>> {
+    const { app, section, wrote, connectionId, handle, view, names, opts } = input;
+    const addOn = await liveAddOn(app, connectionId, section);
+    if (addOn === null || addOn.manifest.kind !== 'add-on') return {};
+    const open = new Set<string>();
+    for (const ledger of ledgersOf(addOn.manifest as never)) {
+      for (const [name, action] of Object.entries(ledger.actions)) if ((action as { sample?: true }).sample === true) open.add(`${ledger.id}\u0000${name}`);
+    }
+    if (open.size === 0) return {};
+    if (deps.writes === undefined) {
+      deps.warn?.({ app: app.key, addOn: section, connectionId }, 'sample data: this instance makes no postings, so the sample rows were not posted');
+      return {};
+    }
+    const full = deps.writes();
+    const db = asDb(handle.db);
+    const ledgerTable = await ensureLedger(app, connectionId, handle);
+    const entries = (await ledgerRows(handle, ledgerTable)).filter(isSampleRow).sort((a, b) => a.seq - b.seq);
+    const firstSeq = Math.min(...wrote.map((row) => row.seq), entries.reduce((max, entry) => Math.max(max, entry.seq), 0) + 1);
+    const context: WriteContext = { origin: 'import', hops: 0, actor: { kind: 'user', id: opts.userId, label: opts.userLabel }, request: null };
+    const sources: { ref: string; label: string | null; table: ResolvedTable; key: Row; seq: number }[] = [];
+    try {
+      for (const entry of entries) {
+        // The app's own rows: the add-on's rows (`<addOn>:<ref>`) are no source of the app's rules.
+        if (entry.table_ref.includes(':')) continue;
+        const table = safeTable(view, names[entry.table_ref] ?? '');
+        const key = table === null ? null : entryKey(entry);
+        if (table === null || key === null) continue;
+        const postings = (tableRulesFor({ view, table })?.postings ?? []).filter((posting) => {
+          const on = posting.post?.on as { create?: true } | undefined;
+          return posting.via === undefined && posting.into.addOn === section && open.has(`${posting.into.ledger}\u0000${posting.into.action}`) && on?.create === true;
+        });
+        if (postings.length === 0) continue;
+        if ((await fetchByPk(db, table, key)) === undefined) continue;
+        for (const posting of postings) {
+          await full.post({
+            target: { connectionId, view, table, db, dialect: handle.dialect, timezone: input.timeZone },
+            pk: key,
+            posting: posting.id,
+            phase: 'post',
+            context,
+            announce: async () => undefined,
+          });
+        }
+        sources.push({ ref: entry.table_ref, label: entry.label, table, key, seq: entry.seq });
+      }
+      return sources.length === 0 ? {} : await listPosted({ ...input, wrote: sources });
+    } catch (error) {
+      // Nothing of a file whose posting was refused stays: what was posted so far is listed first, so it leaves with the rows.
+      await listPosted({ ...input, wrote: sources }).catch(() => undefined);
+      await removeRows(app, { keepChanged: false, userId: opts.userId, userLabel: opts.userLabel }, (row) => row.seq >= firstSeq).catch(() => undefined);
+      const cause = error instanceof Error ? error.message : String(error);
+      throw new ValidationFailedError(`The sample rows of "${app.key}" for "${section}" were not added: a posting of the sample's rows was refused. ${cause}`, {
+        reason: 'SAMPLE_POST_REFUSED',
+        cause,
+        details: (error as { details?: unknown }).details,
+      });
+    }
+  }
+
   async function addPass(app: SampleApp, pass: AddPass, opts: AddOptions): Promise<{ counts: Record<string, number>; files: number }> {
     const connectionId = await connectionOf(app);
     const bundle = pass.bundle;
@@ -2381,7 +2460,8 @@ export function createSampleDataService(deps: SampleDataDeps) {
               .execute();
             counts[table.ref] = (counts[table.ref] ?? 0) + 1;
             // A move names a row this add wrote; so does a sample quiz's key (its form).
-            if (moves.length > 0 || quizKeysFile !== undefined) wrote.push({ ref: table.ref, label, table: resolved, key, seq });
+            // A section's rows are kept by number too: a posting refused after them takes them out again.
+            if (moves.length > 0 || quizKeysFile !== undefined || pass.section !== undefined) wrote.push({ ref: table.ref, label, table: resolved, key, seq });
             added.push({ table: resolved, key });
             done += 1;
             if (done % 25 === 0) opts.progress?.(20 + Math.round((done / total) * 70), `Wrote ${String(done)} of ${String(total)}`);
@@ -2518,6 +2598,10 @@ export function createSampleDataService(deps: SampleDataDeps) {
       }
       if (moves.length > 0 && pass.section !== undefined) {
         const posted = await makeMoves({ app, section: pass.section, moves, wrote, connectionId, handle, view, names, timeZone, refOf: (tableId) => storedTableRef(refIndex, tableId), opts, now });
+        for (const [ref, n] of Object.entries(posted)) counts[ref] = (counts[ref] ?? 0) + n;
+      }
+      if (pass.section !== undefined && !unused) {
+        const posted = await postSampleRows({ app, section: pass.section, moves, wrote, connectionId, handle, view, names, timeZone, refOf: (tableId) => storedTableRef(refIndex, tableId), opts, now });
         for (const [ref, n] of Object.entries(posted)) counts[ref] = (counts[ref] ?? 0) + n;
       }
 

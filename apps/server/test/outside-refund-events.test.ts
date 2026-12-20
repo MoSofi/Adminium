@@ -10,10 +10,12 @@
  * partial refunds never come to more than the payment, also when asked at
  * once; an online payment is refunded through its service, never here.
  */
-import { payableProfilesRepo, rolesRepo, usersRepo } from '@adminium/meta';
+import { payableProfilesRepo, paymentAttemptsRepo, rolesRepo, usersRepo } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { paymentRowsOf } from '../src/crud/payment-rows.js';
 import { createPayableSources } from '../src/payments/payables.js';
+import { onlineAttemptOf } from '../src/payments/taken-online.js';
 import { OutsideRefundRefused, recordOutsideRefund } from '../src/payments/money-events.js';
 import { ADMIN_PASSWORD, adminPasswordHash, sessionCookie } from './auth-helpers.js';
 import { LEGS } from './invoicing-install.helpers.js';
@@ -28,6 +30,8 @@ describe.each(LEGS)('a refund given outside, as a money event — %s', (dialect,
   let w: LedgerWorld;
   let deps: Parameters<typeof recordOutsideRefund>[0];
   let purchasesId = '';
+  let elsewhere = '';
+  let paymentsId = '';
   const refOf = (purchase: number) => ({ kind: 'profile' as const, connectionId: w.h.connectionId, tableName: purchasesId, rowKey: String(purchase) });
   const refund = (purchase: number, payment: number, amount: string, day = '2026-03-03') =>
     recordOutsideRefund(deps, { ref: refOf(purchase), paymentKey: `row:${String(payment)}`, amount, at: Date.parse(`${day}T12:00:00Z`), actor: ACTOR });
@@ -63,6 +67,7 @@ describe.each(LEGS)('a refund given outside, as a money event — %s', (dialect,
       undefined,
       async (h, idOf) => {
         purchasesId = idOf('purchases');
+        paymentsId = idOf('payments');
         const made = await payableProfilesRepo(h.meta).create({
           connectionId: h.connectionId,
           tableName: idOf('purchases'),
@@ -97,13 +102,27 @@ describe.each(LEGS)('a refund given outside, as a money event — %s', (dialect,
       },
     );
     deps = { meta: w.h.meta, sources: createPayableSources({ meta: w.h.meta, manager: w.h.manager }), writes: w.writes };
-    await w.h.rows(`INSERT INTO purchases (id, total, balance) VALUES (1, 40.00, 0.00), (2, 40.00, 0.00), (3, 40.00, 0.00), (4, 40.00, 0.00), (5, 40.00, 0.00)`);
-    // By bank, by hand (Payments' own reference), by hand with none, at the same moment, and one taken online.
+    await w.h.rows(`INSERT INTO purchases (id, total, balance) VALUES (1, 40.00, 0.00), (2, 40.00, 0.00), (3, 40.00, 0.00), (4, 40.00, 0.00), (5, 40.00, 0.00), (6, 40.00, 0.00), (7, 40.00, 0.00), (8, 40.00, 0.00), (9, 40.00, 0.00)`);
+    // Taken by a payment service: an attempt recorded into a payment row, the service's charge named.
+    const attempts = paymentAttemptsRepo(w.h.meta);
+    const tookOnline = async (purchase: number, row: number): Promise<string> => {
+      const made = (await attempts.create({ provider: 'stripe', mode: 'live', accountId: null, payable: refOf(purchase), payableLabel: `Purchase ${String(purchase)}`, amount: '40.00', currency: 'EUR', linkId: null, nonce: `n-${String(purchase)}-${String(row)}`, createdBy: null }))!;
+      for (const [to, patch] of [['open', {}], ['succeeded', { paymentRef: `pi_${made.id}` }], ['recording', {}], ['recorded', { recordedKey: `row:${paymentsId}:${String(row)}` }]] as const) expect(await attempts.move(made.id, to, patch)).toBe(true);
+      return made.id;
+    };
+    const online = await tookOnline(4, 4);
+    // Another purchase's, recorded into a payment row that is not here: its id is what a forged reference copies.
+    elsewhere = await tookOnline(9, 99);
+    const reverse = await tookOnline(8, 8);
+    expect(reverse).not.toBe(online);
+    // By bank, by hand (Payments' own reference), by hand with none, at the same moment, one taken online; a bank
+    // transfer recorded at the desk under the bank's own reference; one at the desk whose typed reference reads like
+    // another payment's attempt; and one taken online whose reference column says it was by hand.
     await w.h.rows(
-      `INSERT INTO payments (id, purchase_id, amount, method, payment_ref, paid_on, refunded) VALUES (1, 1, 40.00, 'bank', 'hand_0123456789abcdef', '2026-02-01', 0), (2, 2, 40.00, 'cash', NULL, '2026-02-01', 0), (3, 3, 40.00, 'bank', 'hand_fedcba9876543210', '2026-02-01', 0), (4, 4, 40.00, 'online', 'att_live_payment_0001', '2026-02-01', 0), (5, 5, 40.00, 'cash', NULL, '2026-02-01', 0)`,
+      `INSERT INTO payments (id, purchase_id, amount, method, payment_ref, paid_on, refunded) VALUES (1, 1, 40.00, 'bank', 'hand_0123456789abcdef', '2026-02-01', 0), (2, 2, 40.00, 'cash', NULL, '2026-02-01', 0), (3, 3, 40.00, 'bank', 'hand_fedcba9876543210', '2026-02-01', 0), (4, 4, 40.00, 'online', '${online}', '2026-02-01', 0), (5, 5, 40.00, 'cash', NULL, '2026-02-01', 0), (6, 6, 40.00, 'bank', 'SEPA-2026-0042', '2026-02-01', 0), (7, 7, 40.00, 'bank', '${elsewhere}', '2026-02-01', 0), (8, 8, 40.00, 'online', 'hand_forged000000000', '2026-02-01', 0)`,
     );
     // The ledger's accounts the postings count on: one a payment.
-    for (const id of [1, 2, 3, 4, 5]) await w.h.rows(`INSERT INTO ledger_kit_accounts (id, name, opening, taken, balance, allow_below, reorder_at) VALUES (${String(id)}, 'Payment ${String(id)}', 100, 0, 100, ${w.flag(true)}, 0)`);
+    for (const id of [1, 2, 3, 4, 5, 6, 7, 8]) await w.h.rows(`INSERT INTO ledger_kit_accounts (id, name, opening, taken, balance, allow_below, reorder_at) VALUES (${String(id)}, 'Payment ${String(id)}', 100, 0, 100, ${w.flag(true)}, 0)`);
   }, 240_000);
   afterAll(async () => {
     if (available) await w.close();
@@ -142,6 +161,41 @@ describe.each(LEGS)('a refund given outside, as a money event — %s', (dialect,
     expect(await events(4)).toEqual([]);
     expect(await refusal(refund(2, 1, '1.00'))).toBe('NO_PAYMENT');
     expect(await refusal(refund(3, 3, '0'))).toBe('AMOUNT');
+  });
+
+  it.skipIf(!available)('takes a bank transfer recorded at the desk under the bank\'s own reference: online is how it was taken, not what it says', async () => {
+    const made = await refund(6, 6, '15.00');
+    expect(made.ref).toBe('outside-refund:6:1');
+    expect(await events(6)).toEqual([{ ref: 'outside-refund:6:1', kind: 'refund', amount: 15, source: 'staff', currency: 'EUR' }]);
+    expect(await refunded(6)).toBe(15);
+  });
+
+  it.skipIf(!available)('is never fooled by a reference: one that reads like an attempt makes no desk payment online, nor one that reads by hand an online one', async () => {
+    expect(elsewhere).not.toBe('');
+    expect((await refund(7, 7, '5.00')).ref).toBe('outside-refund:7:1');
+    expect(await refusal(refund(8, 8, '5.00'))).toBe('ONLINE');
+    expect(await events(8)).toEqual([]);
+    // The app's refund rows ask the service by the same test: a typed reference sends nothing back on the payment it copies.
+    const asked = (connectionId: string, table: string, rowKey: string) => onlineAttemptOf(w.h.meta, { connectionId, table, payable: null, rowKey, reference: elsewhere });
+    expect(await asked(w.h.connectionId, paymentsId, '7')).toBeNull();
+    expect(await asked(w.h.connectionId, paymentsId, '99')).not.toBeNull();
+    // Another table's row of that key, and another connection's attempt, are never this payment.
+    expect(await asked(w.h.connectionId, purchasesId, '99')).toBeNull();
+    expect(await asked('other', paymentsId, '99')).toBeNull();
+  });
+
+  it.skipIf(!available)('lets staff change a payment taken at the desk, whatever its reference, and keeps one a service took as it was', async () => {
+    const guarded = w.service(null, { paymentRows: paymentRowsOf(w.h.meta) });
+    const staff = { origin: 'dashboard' as const, hops: 0, actor: ACTOR, request: null };
+    for (const id of [6, 7]) await w.update('payments', id, { paid_on: '2026-02-02' }, staff, guarded);
+    expect((await w.h.rows('SELECT id FROM payments WHERE id IN (6, 7) ORDER BY id')).length).toBe(2);
+    for (const id of [4, 8]) {
+      const said = await w.update('payments', id, { paid_on: '2026-02-02' }, staff, guarded).then(
+        () => 'saved',
+        (error: unknown) => (error as { details?: { reason?: string } }).details?.reason ?? String(error),
+      );
+      expect(said).toBe('online-payment');
+    }
   });
 
   it.skipIf(!available)('is asked by a person on the record\'s payments, through the whole server', async () => {

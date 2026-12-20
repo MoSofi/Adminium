@@ -5423,7 +5423,7 @@ the update's check, which sends `"publicAccess": true` to `POST /api/v1/apps/{ke
 | `claimedBy` | no | `{ "table", "column", "optional"? }`. The entry reaches only the rows of the person its key's identity claimed. |
 | `visibleWith` | no | `{ "table", "via", "entry"? }`. The entry reaches a row only where the entry on `table` (on the same key) reaches the row it belongs to: an invoice's lines are exactly as visible as the invoice. `entry` names the parent by its `name` when two entries read `table`. See [Rows visible with their parent](#rows-visible-with-their-parent). |
 | `name` | no | The entry's own name, a lower-case letter then up to 39 lower-case letters, digits and `_`, unique on its key: what a child's `visibleWith.entry` and a held row's `holds.via.entry` name when two entries of the key read one table (the catalogue anyone reads, and the courses a person holds). A handle only: the endpoint keeps the address Adminium gives it. Needs Adminium 0.4.0-rc.19. |
-| `enrol` | no | A person enrols themself free, or by a credit of their own membership, through Adminium's door on their own read of their enrolments: `{ "target", "person"?, "values"?, "at"?, "free"?, "credit"? }`. See [The enrol door](#the-enrol-door). Needs Adminium 0.4.0-rc.19. |
+| `enrol` | no | A person enrols themself free, by a credit of their own membership, or by a membership whose plan opens the course, through Adminium's door on their own read of their enrolments: `{ "target", "person"?, "values"?, "at"?, "free"?, "credit"?, "membership"? }`. See [The enrol door](#the-enrol-door). Needs Adminium 0.4.0-rc.19. |
 | `level` | no | `lookup` (the default) or `verified`: the session the entry needs. Only with `claimedBy` or `visibleWith`. |
 | `files` | no | 1–8 `text` columns holding a file, which a signed-in person may download: the file the row names, never one by its id. From Adminium 0.4.0-rc.20 (`publicAccess.files.list`) also a `json` column holding a list of files (a learner's on a hand-in): `GET /public/files/<entry>/<row>/<column>?file=<id>` serves the one asked for, among those the row holds, and nothing else. Each is in `select`. Needs a `claim`, `claimedBy` or `visibleWith`. |
 | `uploads` | no | 1–8 `writable` file columns a guest may upload into, each with a `file.upload` rule ([Guests' uploads](#guests-uploads)). Also on each level of `children`. A column in both `uploads` and `files` may be written and read back. Needs Adminium 0.3.43. |
@@ -6095,8 +6095,9 @@ cache, and the audit keeps the counts, never the rows. Needs Adminium 0.4.0-rc.1
 ### The enrol door
 
 `enrol` on a person's own read of their enrolments (`claimedBy`, level `verified`, `GET`) opens
-`POST /api/v1/public/enrol/<ref>/<target key>` with `{ "way": "free" }` or `{ "way": "credit",
-"membership"?: "<member row key>" }` (`enrol(ref, id, input)` in the public client). Adminium
+`POST /api/v1/public/enrol/<ref>/<target key>` with `{ "way": "free" }`, `{ "way": "credit",
+"membership"?: "<member row key>" }` or `{ "way": "membership", "membership"?: "<member row key>" }`
+(`enrol(ref, id, input)` in the public client). Adminium
 writes the rows a course's gate reads, with its own values; a browser names the course and the way
 and nothing else.
 
@@ -6108,11 +6109,16 @@ and nothing else.
 | `at` | A moment or date column of the enrolment stamped now. |
 | `free` | `{ "where", "values"? }`: the target row's conditions for a free enrolment, and its values. |
 | `credit` | `{ "where", "membership": { "table" }, "plan": { "table", "credits", "where"? }, "unlocks": { "table", "by", "target", "membership", "period", "where"? }, "cover"?: { "table", "plan", "column" }, "values"? }`. A credit of a membership of the person's own, current and live (a test one while they rehearse), of the app's member table, whose plan holds `plan.where` and (with `cover`) names the target, with fewer of this month's `unlocks` (`period` `YYYY-MM` on the venue's clock, holding `unlocks.where`) than the plan's `credits`. The credit row is written, then the enrolment if there is none; a credit already opening the target spends nothing; of two racing for the last credit, the later is taken back. |
+| `membership` | `{ "where"?, "membership": { "table", "column" }, "plan": { "table", "where"? }, "cover"?: { "table", "plan", "column" }, "everything"?: { "column", "in" }, "values"? }`, with `cover`, `everything` or both. A membership of the person's own, current and live (a test one while they rehearse), of the app's member table, whose plan holds `plan.where` and opens the target: every target when the plan row's `everything.column` holds one of `everything.in` (`"covers": "all"`), or the targets the plans' link table `cover` names for it (a collection). The enrolment is written with `values` and names that membership's member row in `membership.column` (a link to the member table, which no value fills). One already held by an ended membership is tied to the current one; one held another way is answered as it is. A plan that opens nothing this way (one that gives credits, left out by `plan.where`) is `plan`; no current membership of the person's own (a key of somebody else's is none) is `membership`. Needs Adminium 0.4.2 (the word `publicAccess.enrol.membership`). |
 
 Conditions are `{ "column", "in": [...] }` or `{ "column", "empty": true/false }`. The person and
 the target are `unique` together on the table. A gate source on the table that would open on the
 credit way's enrolment by itself (with no membership behind it) is refused at install: the credit
-row opens the course, and only while its membership is current. The entry's `requireSetting` and
+row opens the course, and only while its membership is current. A gate source that would open on
+the membership way's enrolment by its values alone is refused too: it opens on one only through a
+`member` condition on the column that names the membership (`{ "column": "membership_id", "member":
+{ "table": "memberships" } }`), so a member who stops paying loses the course at once, the enrolment
+and their progress kept. The entry's `requireSetting` and
 `requirePayments` hold for the door (`403 PUBLIC_SWITCHED_OFF`). An enrolment already there is answered (`200`,
 `created: false`). A refusal is `409 PUBLIC_ENROL_REFUSED` with `params.reason` `way`, `person`,
 `membership`, `plan`, `credits` or `exists`. See [Course gates](/guides/apps/course-gates/#enrolling-from-the-page-the-enrol-door).
@@ -7387,15 +7393,19 @@ payment fills (`provider`, `approvalCode`, `last4`). `ways` and `payPage` stay a
 
 What Adminium guards in the payments table, whoever writes (staff, an API key, the app's own code):
 
-- **A row taken online** (its reference holds the payment's attempt id) is the payment's whole: only the
+- **A row taken online** (a payment service took it: Adminium's attempt for it was recorded into this
+  row and names the service's charge) is the payment's whole: only the
   payment makes it and only a refund changes it. Nobody edits any of its columns — its amount, service,
   approval code, last four — nor voids or deletes it (`403 TABLE_FORBIDDEN`, `reason: online-payment`).
 - **The reference**, **`refundedElsewhere`**, **`country`** and **`fee`** are filled by Adminium alone,
   on any row (`reason: payment-column`); so are a refund table's `providerRef` and `state` stamps.
 - **A dated money events table** (`events`, below) is Adminium's whole: nobody else makes, changes or
   deletes a row of it.
-- **A row recorded by hand** (no reference, or the `hand_…` one Payments gives a hand payment) stays its
-  person's: made, corrected and removed as before — its approval code and last four included, which a
+- **A row recorded by hand** (no service took it, whatever its reference holds: none, the `hand_…` one
+  Payments gives a hand payment, or a bank transfer's reference typed at the desk) stays its person's.
+  From Adminium 0.4.2 a reference decides nothing: one that reads like an attempt's id makes no row
+  online, and a row a service took stays online whatever its reference column says. A row recorded by
+  hand is made, corrected and removed as before — its approval code and last four included, which a
   card paid on the counter's own terminal is written with. The same goes for `provider` and `paidAt`.
 - **A refund given outside** (by bank or in cash) of a row recorded by hand is written down through
   Payments (`POST /api/v1/payments/record-refund`, a person with the right to refund payments), from
@@ -7747,6 +7757,7 @@ An **action**:
 | `holds` | `true`: `reserve` writes something that ends. A posting into it says until when. |
 | `decides` | `{ "input", "min": "0", "max": { "input" } \| { "read", "column" } }` entries: an amount Adminium writes to the posting row itself, between the bounds it reads. Two entries for one input are two ceilings. |
 | `unavailable` | `{ "allow": { "read", "column" } }`: while the code cannot be asked, a save may still go through when every row of that read has the yes/no column on. It leaves a receipt to be worked out later. |
+| `sample` | `true`: an app's [sample rows](#sample-data) post into this action as real rows would. A sample row is written as history and hands nothing to a ledger, so without it a sample sale has none of the rows a real one makes (a payee's share) and a check that compares the two finds a difference that is not there. Once the app's rows for the add-on (`sampleData.addOns`) are in, each of the app's own sample rows that a rule of its table posts into this action on the row's create (`"post": { "on": { "create": true } }`, no `via`) has that rule's `post` phase run, by the write service: the add-on's own code works out what it writes, and every lock, cap and check of a real save holds. What the ledger wrote is listed as the app's sample and leaves with it; adding again posts nothing twice. A posting the add-on refuses takes out what was posted and the app's rows for the add-on, and says so (`SAMPLE_POST_REFUSED`). An app's rows for the add-on still bring none of the ledger's own tables or receipts. Never on an action that `holds` or `decides`, and only on one with a `post` phase. Needs Adminium 0.4.2. |
 
 Three rules of the add-on's own tables are for ledgers:
 

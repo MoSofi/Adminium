@@ -2213,6 +2213,11 @@ export interface PaymentRowRule {
   /** The columns only Adminium fills, on any row: the reference, the service the payment was taken by, a refund's stamps. */
   engineOnly: readonly string[];
   /**
+   * Whether a stored row was taken online: by a payment service's attempt recorded into it (`payments/taken-online.ts`).
+   * Absent: a filled reference that is not Payments' own `hand_…` says so.
+   */
+  takenOnline?: ((stored: Row) => Promise<boolean>) | undefined;
+  /**
    * A table where the app keeps refunds as rows: a row that sends money
    * back (`sendsMoney`, the mapping's `when`) is made only by someone who may
    * refund (`mayRefund`), so a cashier who may write the table cannot move
@@ -2754,7 +2759,8 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       const stored = await row.stored();
       // A payment recorded by hand in Payments carries a reference too (`hand_<key>`, its retry key): it stays a person's.
       const reference = stored === null ? null : stored[rule.reference!];
-      if (filledValue(reference) && !String(reference).startsWith(HAND_REFERENCE_PREFIX)) {
+      const online = stored === null ? false : rule.takenOnline !== undefined ? await rule.takenOnline(stored) : filledValue(reference) && !String(reference).startsWith(HAND_REFERENCE_PREFIX);
+      if (online) {
         throw new ForbiddenError('This payment was taken online. Only a refund changes it.', 'TABLE_FORBIDDEN', { table: target.table.id, reason: 'online-payment' });
       }
     }

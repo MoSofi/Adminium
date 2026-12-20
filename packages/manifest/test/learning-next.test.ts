@@ -115,7 +115,7 @@ describe('the enrol door (LA36)', () => {
     expect(said(withEntries(base(), enrolments({ credit: { ...enrol.credit, membership: { table: 'courses' } } })))).toContain('"courses" is not a member table of the app\'s memberships');
     expect(said(withEntries(base(), enrolments({ credit: { ...enrol.credit, plan: { table: 'courses', credits: 'id' } } })))).toContain('"memberships" sells the plans of "membership_plans"');
     expect(said(withEntries(base(), enrolments({ credit: { ...enrol.credit, unlocks: { ...enrol.credit.unlocks, period: 'recalled_at' } } })))).toContain('text holding a month');
-    expect(said(withEntries(base(), enrolments({ free: undefined, credit: undefined })))).toContain('an enrol door opens free, by a credit, or both');
+    expect(said(withEntries(base(), enrolments({ free: undefined, credit: undefined })))).toContain('an enrol door opens free, by a credit, by a membership, or several of them');
   });
 });
 

@@ -273477,7 +273477,8 @@
                     "type": "string",
                     "enum": [
                       "free",
-                      "credit"
+                      "credit",
+                      "membership"
                     ]
                   },
                   "membership": {
@@ -273538,7 +273539,8 @@
                           "type": "string",
                           "enum": [
                             "free",
-                            "credit"
+                            "credit",
+                            "membership"
                           ]
                         },
                         "created": {
@@ -273582,7 +273584,8 @@
                           "type": "string",
                           "enum": [
                             "free",
-                            "credit"
+                            "credit",
+                            "membership"
                           ]
                         },
                         "created": {
