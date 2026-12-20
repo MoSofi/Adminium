@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Zod schemas for `routes/ai-studio/`. What Studio answers is passed on as it
  * came (`studio-api@1`), so the replies are open objects: the fields named here

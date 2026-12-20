@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * ADMINIUM STUDIO, FORWARDED: an add-on page's presets, credits and runs, sent on to Studio on
  * adminium.app as the signed-in person. Mounted under `/api/v1`:

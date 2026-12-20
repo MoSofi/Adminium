@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * "Made with AI", beside a stored file AI made (a picture Adminium Studio
  * made): in a grid's file cell, a form's file field and its picture field.

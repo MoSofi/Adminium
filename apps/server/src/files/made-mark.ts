@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE "MADE WITH AI" MARK — written into a picture AI made, as it is served.
  *

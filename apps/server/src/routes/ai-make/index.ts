@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * OWN-KEY AI FOR AN ADD-ON'S PAGE: words and pictures made with this install's own AI, as the
  * signed-in person. Mounted under `/api/v1`:

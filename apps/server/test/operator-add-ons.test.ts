@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The host's own add-ons (`ADMINIUM_OPERATOR_ADD_ONS`, `add-ons/operator.ts`), on a meta store of
  * each engine: seeded from their folder with the operator's trust and installed on the first boot,
@@ -75,7 +75,7 @@ function pageAddOn(key: string, version: string, requiredSchema?: unknown) {
     name: `Host ${key}`,
     version,
     publisher: { id: 'adminium', name: 'Adminium', url: 'https://adminium.dev' },
-    license: 'AGPL-3.0-only',
+    license: 'MIT',
     description: { key: `addon.${key}.line`, fallback: 'The host’s own add-on.' },
     categories: ['data'],
     compatibility: { minAdminiumVersion: '0.2.11' },

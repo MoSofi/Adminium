@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Adminium Studio's API (`studio-api@1` on adminium.app), as this server calls
  * it: four calls, each with the install's key, each answered as a JSON object

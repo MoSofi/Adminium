@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * studioRunsRepo — adminium_studio_runs (0233): the Adminium Studio runs this
  * server started, so a long job is polled by its own person alone, after a

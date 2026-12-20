@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Adminium Studio, forwarded: an add-on page's presets, credits and runs go to Studio on
  * adminium.app as the signed-in person, behind `ai.make`. Against a fake Studio served in this

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /** Zod schemas for `routes/ai-make/`: an add-on page's own-key text and pictures. */
 import { z } from 'zod';
 

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * STRUCTURED OUTPUT FOR AN ADD-ON PAGE'S OWN-KEY TEXT, as a prompt contract.
  *

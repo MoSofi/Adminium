@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Adminium Studio end to end: this server's forwarder against Studio's OWN service, from a checkout
  * of adminium.app (`STUDIO_APP_DIR`, else `~/Work/lanes/w9-app`), run as a child process with fake

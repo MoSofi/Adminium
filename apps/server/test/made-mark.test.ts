@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The "made with AI" mark (`files/made-mark.ts`): a picture AI made leaves
  * with ONE XMP packet of Adminium's written in — IPTC's digital source type,

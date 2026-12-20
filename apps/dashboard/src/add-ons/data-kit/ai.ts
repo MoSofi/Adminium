@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * `host.data.ai`: own-key AI for an add-on's page. Each call is the signed-in
  * person's, through `/api/v1/ai/make/*`, which asks `ai.make` and spends the

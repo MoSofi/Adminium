@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE OPERATOR'S OWN ADD-ONS (`ADMINIUM_OPERATOR_ADD_ONS`): a folder the host mounts beside the
  * image's bundled set, whose add-ons every server it runs has installed, at the folder's newest

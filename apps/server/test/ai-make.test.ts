@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Own-key AI for an add-on's page (`routes/ai-make`): words and pictures made with this install's
  * own AI, as the signed-in person, behind `ai.make`. Against a fake model and a fake picture maker,

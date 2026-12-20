@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Adminium Studio's own API (`studio-api@1`) from a checkout of adminium.app, served on the
  * loopback with fake providers, for `test/ai-studio-e2e.test.ts`.

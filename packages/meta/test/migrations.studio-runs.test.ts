@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Wave 0233 (`studio_runs`) and its repo, on every available dialect: a run
  * is recorded once; one poll of two takes the claim to keep its results; a

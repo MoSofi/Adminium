@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * Whether an add-on's page may offer Adminium Studio to this session: Studio
  * is on for this server and the person holds `ai.make` (bootstrap's
