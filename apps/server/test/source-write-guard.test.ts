@@ -20,6 +20,8 @@ const SRC = join(import.meta.dirname, '..', 'src');
 
 const ALLOWED: Record<string, string> = {
   'crud/write-service.ts': 'the write service itself',
+  'crud/second-factor.ts':
+    "whether a staff member has a second factor, a yes or no only Adminium keeps (`rules.secondFactor`): set on every row naming the person when they set one up or take it off. No writer's value is ever kept for it, no rule moves on it, and a write of the row through the write service works it out again",
   'email/inbound/attachments/repo.ts':
     "a received mail's files, one row each in Adminium's own meta table `adminium_mail_files` (named through a constant, so this guard cannot tell it from a source table): never a person's record, and no hook, rule or live frame is owed for it. The row a file is kept on is written by the desk door through the write service",
   'reviews/take.ts':
