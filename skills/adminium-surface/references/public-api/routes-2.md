@@ -18,6 +18,7 @@ that a route exists and what it answers.
 | `GET` | `/api/v1/public/records/{ref}/{id}/quiz/attempts/{n}/result` |  | 200, 400, 401, 403, 404, 409, 429, 503 |
 | `GET` | `/api/v1/public/records/{ref}/{id}/review` |  | 200, 401, 403, 404, 429, 503 |
 | `POST` | `/api/v1/public/records/{ref}/{id}/review` |  | 201, 400, 401, 403, 404, 409, 429, 503 |
+| `POST` | `/api/v1/public/records/{ref}/{id}/withdraw` |  | 201, 401, 403, 404, 409, 422, 429, 503 |
 | `POST` | `/api/v1/public/review-link` |  | 200, 401, 403, 404, 429, 503 |
 | `POST` | `/api/v1/public/review-link/take` |  | 201, 400, 401, 403, 404, 409, 429, 503 |
 | `POST` | `/api/v1/public/seats/{ref}/{id}/remove` |  | 200, 400, 401, 403, 404, 409, 429, 503 |
