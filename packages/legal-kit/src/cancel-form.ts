@@ -40,12 +40,11 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/;
 export function cancelFieldProblem(field: CancelField, value: string | null | undefined, required: boolean): FieldProblem | null {
   const text = (value ?? '').trim();
   if (text === '') return required ? 'missing' : null;
-  const rule: FieldRule = CANCEL_FIELDS[field];
-  if (text.length > rule.max) return 'too-long';
+  if (text.length > CANCEL_FIELDS[field].max) return 'too-long';
   // The same plain-text and address rules as the withdrawal form's, with this field's limits.
   if (field === 'email') return isEmailAddress(text) ? null : 'email';
   if (!isPlain(text)) return 'plain';
-  return (text.match(/\p{Nd}/gu)?.length ?? 0) > (rule.digits ?? Infinity) ? 'digits' : null;
+  return (text.match(/\p{Nd}/gu)?.length ?? 0) > CANCEL_FIELDS[field].digits ? 'digits' : null;
 }
 
 /** Every problem of the page, for its check before sending; `endsOn` refused unless a day. */
