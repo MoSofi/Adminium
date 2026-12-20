@@ -175,6 +175,33 @@ export const BUILTIN_EMAIL_TEMPLATE_KEYS = [
   'membership-ending',
   'membership-trial-reminder',
   /*
+   * The UK reminder before a statutory renewal (each six months, every
+   * renewal of a longer plan, and an earlier one for a yearly plan), and the
+   * renewal cooling-off notice after a yearly renewal or a trial's first
+   * charge. Service mail, always sent.
+   */
+  'membership-renewal-reminder',
+  'membership-cooling-off',
+  /*
+   * The owner's decision on a cancellation for a serious reason: accepted
+   * (the end, any refund) or refused (why, and the ordinary end that stands).
+   * The only words staff typed are a refusal's reason.
+   */
+  'membership-cancel-decision',
+  /*
+   * Three days before a membership cancelled through the cancel page (signed
+   * in or not) ends: the day, the day the cancellation arrived, and that
+   * signing in keeps it. Service mail.
+   */
+  'membership-form-ending',
+  /*
+   * A dearer price offered where it needs the member's yes, and the second
+   * price notice a few US states ask for 7 to 30 days before a new price is
+   * charged. Service mail.
+   */
+  'membership-price-offer',
+  'membership-price-notice',
+  /*
    * A staff member's reply in a website chat, mailed to the address the
    * visitor left once they left the page. Service mail with the business's
    * name and the reply alone: never a word the visitor typed, never the
@@ -284,6 +311,13 @@ export const BUILTIN_EMAIL_TEMPLATE_VARS: Readonly<
   // Whole sentences filled per send (`ukEndingLines`, `ukTrialReminderLines`); `refundLine` and `nextLine` may be empty.
   'membership-ending': ['appName', 'endsOn', 'endsLine', 'refundLine'],
   'membership-trial-reminder': ['appName', 'chargeOn', 'amount', 'cancelBy', 'page', 'continuesLine', 'chargeLine', 'previousLine', 'afterLine', 'minimumLine', 'nextLine', 'howLine', 'contactLine'],
+  // Whole sentences filled per send (`ukRenewalReminderLines`, `ukCoolingOffLines`, `cancelDecisionLines`, `formEndingLines`, `priceOfferLines`, `priceNoticeLines`).
+  'membership-renewal-reminder': ['appName', 'renewOn', 'amount', 'cancelBy', 'page', 'continuesLine', 'chargeLine', 'previousLine', 'afterLine', 'minimumLine', 'nextLine', 'howLine', 'contactLine'],
+  'membership-cooling-off': ['appName', 'until', 'page', 'startLine', 'rightLine', 'refundLine', 'howLine', 'contactLine'],
+  'membership-cancel-decision': ['appName', 'receivedAt', 'decisionLine', 'endsLine', 'refundLine', 'noteLine'],
+  'membership-form-ending': ['appName', 'endsOn', 'receivedAt', 'page', 'endsLine', 'keepLine'],
+  'membership-price-offer': ['appName', 'amount', 'previous', 'from', 'page', 'offerLine', 'acceptLine', 'keepLine', 'contactLine'],
+  'membership-price-notice': ['appName', 'amount', 'previous', 'from', 'page', 'changeLine', 'howLine', 'contactLine'],
   /*
    * `reply` is what the staff member wrote, as they wrote it; `postal` is the
    * sender's postal address, else the business's name. Nothing of the visitor.
@@ -428,6 +462,17 @@ const VAR = {
   minimumLine: '{{minimumLine}}',
   nextLine: '{{nextLine}}',
   howLine: '{{howLine}}',
+  renewOn: '{{renewOn}}',
+  until: '{{until}}',
+  startLine: '{{startLine}}',
+  rightLine: '{{rightLine}}',
+  decisionLine: '{{decisionLine}}',
+  noteLine: '{{noteLine}}',
+  keepLine: '{{keepLine}}',
+  previous: '{{previous}}',
+  offerLine: '{{offerLine}}',
+  acceptLine: '{{acceptLine}}',
+  changeLine: '{{changeLine}}',
 } as const;
 
 function heading(text: string): EmailTemplateBlock {
@@ -1185,6 +1230,268 @@ export function ukTrialReminderLines(
   };
 }
 
+/** How a member ends it, and the business's contact details (Sch 23 para 39): the lines every UK notice ends with. */
+function endItLines(t: Translate, input: { cancelBy: string; page: string; reply: boolean; phone: string | null }): { howLine: string; contactLine: string } {
+  return {
+    howLine:
+      input.page === ''
+        ? t('email:membershipTrialReminder.howReply', { cancelBy: input.cancelBy, defaultValue: 'To end it, cancel by {cancelBy} in your account with us.' })
+        : t('email:membershipTrialReminder.how', { cancelBy: input.cancelBy, page: input.page, defaultValue: 'To end it, cancel by {cancelBy} on {page}.' }),
+    contactLine: input.reply
+      ? t('email:membershipTrialReminder.contactReply', { defaultValue: 'You can also reply to this email to end it.' })
+      : input.phone === null
+        ? ''
+        : t('email:membershipTrialReminder.contactPhone', { phone: input.phone, defaultValue: 'You can also call us on {phone} to end it.' }),
+  };
+}
+
+/**
+ * The reminder before a renewal the UK rules name (s.258 and Sch 23 Pt 3
+ * DMCCA): that it renews unless ended; the renewal's date and amount; the
+ * previous amount and any increase; what is paid after it and how often; the
+ * minimum paid by doing nothing; the next payment's date; how to end it and
+ * by when.
+ */
+export function ukRenewalReminderLines(
+  t: Translate,
+  input: { renewOn: string; amount: string; previous: string; difference: string | null; lower: boolean; each: string; period: string; periods: number; minimum: string; nextOn: string | null; cancelBy: string; page: string; reply: boolean; phone: string | null },
+): Record<'renewOn' | 'amount' | 'cancelBy' | 'page' | 'continuesLine' | 'chargeLine' | 'previousLine' | 'afterLine' | 'minimumLine' | 'nextLine' | 'howLine' | 'contactLine', string> {
+  return {
+    renewOn: input.renewOn,
+    amount: input.amount,
+    cancelBy: input.cancelBy,
+    page: input.page,
+    continuesLine: t('email:membershipRenewalReminder.continues', { defaultValue: 'Your membership renews automatically unless you end it.' }),
+    chargeLine: t('email:membershipRenewalReminder.charge', { renewOn: input.renewOn, amount: input.amount, defaultValue: 'On {renewOn} you will be charged {amount}.' }),
+    previousLine:
+      input.difference !== null
+        ? t('email:membershipRenewalReminder.previousMore', { previous: input.previous, difference: input.difference, defaultValue: 'Your last payment was {previous}: this one is {difference} more.' })
+        : input.lower
+          ? t('email:membershipRenewalReminder.previousLess', { previous: input.previous, defaultValue: 'Your last payment was {previous}.' })
+          : t('email:membershipRenewalReminder.previousSame', { previous: input.previous, defaultValue: 'Your last payment was {previous}, the same as this one.' }),
+    afterLine: t('email:membershipTrialReminder.after', { each: input.each, every: everyText(t, input.period, input.periods), defaultValue: 'After that you pay {each} {every} until you end it.' }),
+    minimumLine: t('email:membershipRenewalReminder.minimum', { minimum: input.minimum, defaultValue: 'If you do nothing, you will pay at least {minimum} from this renewal on.' }),
+    nextLine: input.nextOn === null ? '' : t('email:membershipTrialReminder.next', { nextOn: input.nextOn, defaultValue: 'The payment after that is on {nextOn}.' }),
+    ...endItLines(t, input),
+  };
+}
+
+/**
+ * The renewal cooling-off notice (s.265 and reg 36 DMCCA): on the first day
+ * after a yearly renewal or a trial's first charge, apart from anything else:
+ * the right to cancel for 14 days, until when, and what comes back.
+ */
+export function ukCoolingOffLines(
+  t: Translate,
+  input: { startedOn: string; until: string; afterTrial: boolean; page: string; reply: boolean; phone: string | null },
+): Record<'until' | 'page' | 'startLine' | 'rightLine' | 'refundLine' | 'howLine' | 'contactLine', string> {
+  return {
+    until: input.until,
+    page: input.page,
+    startLine: input.afterTrial
+      ? t('email:membershipCoolingOff.startTrial', { startedOn: input.startedOn, defaultValue: 'Your free trial ended and your paid membership started on {startedOn}.' })
+      : t('email:membershipCoolingOff.startRenewal', { startedOn: input.startedOn, defaultValue: 'Your membership renewed on {startedOn}.' }),
+    rightLine: t('email:membershipCoolingOff.right', { until: input.until, defaultValue: 'You have 14 days to change your mind and cancel it: until {until}.' }),
+    refundLine: t('email:membershipCoolingOff.refund', { defaultValue: 'If you do, we give back what you paid for the days after you cancel.' }),
+    howLine:
+      input.page === ''
+        ? t('email:membershipCoolingOff.howAccount', { until: input.until, defaultValue: 'To cancel, choose Withdraw in your account with us by {until}.' })
+        : t('email:membershipCoolingOff.how', { until: input.until, page: input.page, defaultValue: 'To cancel, choose Withdraw on {page} by {until}.' }),
+    contactLine: endItLines(t, { cancelBy: input.until, page: input.page, reply: input.reply, phone: input.phone }).contactLine,
+  };
+}
+
+/** The owner's decision on a cancellation for a serious reason: accepted with its end and any refund, or refused with why and the ordinary end. */
+export function cancelDecisionLines(
+  t: Translate,
+  input: { accepted: boolean; receivedAt: string; endsOn: string | null; endedNow: boolean; refund: string | null; note: string | null },
+): Record<'receivedAt' | 'decisionLine' | 'endsLine' | 'refundLine' | 'noteLine', string> {
+  if (input.accepted) {
+    return {
+      receivedAt: input.receivedAt,
+      decisionLine: t('email:membershipCancelDecision.accepted', { receivedAt: input.receivedAt, defaultValue: 'We accept the serious reason you gave when you cancelled on {receivedAt}.' }),
+      endsLine:
+        input.endsOn === null
+          ? ''
+          : input.endedNow
+            ? t('email:membershipCancelDecision.endedNow', { endsOn: input.endsOn, defaultValue: 'Your membership has ended today, {endsOn}. Nothing more is charged.' })
+            : t('email:membershipCancelDecision.endsOn', { endsOn: input.endsOn, defaultValue: 'Your membership ends on {endsOn}. Nothing more is charged after that.' }),
+      refundLine: input.refund === null ? '' : t('email:membershipEnding.refund', { refund: input.refund, defaultValue: 'We refund {refund} to you, to the way you paid.' }),
+      noteLine: '',
+    };
+  }
+  return {
+    receivedAt: input.receivedAt,
+    decisionLine: t('email:membershipCancelDecision.refused', { receivedAt: input.receivedAt, defaultValue: 'We could not accept the serious reason you gave when you cancelled on {receivedAt}.' }),
+    endsLine:
+      input.endsOn === null
+        ? ''
+        : t('email:membershipCancelDecision.ordinary', { endsOn: input.endsOn, defaultValue: 'Your cancellation stands as an ordinary one: your membership ends on {endsOn}.' }),
+    refundLine: '',
+    noteLine: input.note === null || input.note === '' ? '' : t('email:membershipCancelDecision.note', { note: input.note, defaultValue: 'Why: {note}' }),
+  };
+}
+
+/** Three days before a membership cancelled through the cancel page ends: when, why, and that signing in keeps it. */
+export function formEndingLines(t: Translate, input: { endsOn: string; receivedAt: string; page: string }): Record<'endsOn' | 'receivedAt' | 'page' | 'endsLine' | 'keepLine', string> {
+  return {
+    endsOn: input.endsOn,
+    receivedAt: input.receivedAt,
+    page: input.page,
+    endsLine: t('email:membershipFormEnding.ends', { endsOn: input.endsOn, receivedAt: input.receivedAt, defaultValue: 'Your membership ends on {endsOn} because of a cancellation we received on {receivedAt}.' }),
+    keepLine:
+      input.page === ''
+        ? t('email:membershipFormEnding.keepAccount', { defaultValue: 'Not you? Sign in to your account with us before then to keep it.' })
+        : t('email:membershipFormEnding.keep', { page: input.page, defaultValue: 'Not you? Sign in on {page} before then to keep it.' }),
+  };
+}
+
+/** A dearer price offered, which changes only with the member's yes. */
+export function priceOfferLines(
+  t: Translate,
+  input: { amount: string; previous: string; from: string; page: string; reply: boolean; phone: string | null },
+): Record<'amount' | 'previous' | 'from' | 'page' | 'offerLine' | 'acceptLine' | 'keepLine' | 'contactLine', string> {
+  return {
+    amount: input.amount,
+    previous: input.previous,
+    from: input.from,
+    page: input.page,
+    offerLine: t('email:membershipPriceOffer.offer', { previous: input.previous, amount: input.amount, from: input.from, defaultValue: 'We would like to change the price of your membership from {previous} to {amount}, charged from {from}.' }),
+    acceptLine:
+      input.page === ''
+        ? t('email:membershipPriceOffer.acceptAccount', { defaultValue: 'The price changes only if you agree. To agree, sign in to your account with us and accept the new price.' })
+        : t('email:membershipPriceOffer.accept', { page: input.page, defaultValue: 'The price changes only if you agree. To agree, sign in on {page} and accept the new price.' }),
+    keepLine: t('email:membershipPriceOffer.keep', { previous: input.previous, defaultValue: 'If you do not agree, you go on paying {previous}.' }),
+    contactLine: input.reply ? t('email:membershipPriceOffer.contactReply', { defaultValue: 'Questions? Reply to this email.' }) : '',
+  };
+}
+
+/** The second notice of a new price, 7 to 30 days before it is charged, with how to cancel first. */
+export function priceNoticeLines(
+  t: Translate,
+  input: { amount: string; previous: string; from: string; cancelBy: string; page: string; reply: boolean; phone: string | null },
+): Record<'amount' | 'previous' | 'from' | 'page' | 'changeLine' | 'howLine' | 'contactLine', string> {
+  return {
+    amount: input.amount,
+    previous: input.previous,
+    from: input.from,
+    page: input.page,
+    changeLine: t('email:membershipPriceNotice.change', { previous: input.previous, amount: input.amount, from: input.from, defaultValue: 'The price of your membership changes from {previous} to {amount}, charged from {from}.' }),
+    ...endItLines(t, { cancelBy: input.cancelBy, page: input.page, reply: input.reply, phone: input.phone }),
+  };
+}
+
+function membershipRenewalReminderTemplate(t: Translate): BuiltinEmailTemplate {
+  return {
+    key: 'membership-renewal-reminder',
+    name: t('email:membershipRenewalReminder.name', { defaultValue: 'Renewal reminder' }),
+    subject: t('email:membershipRenewalReminder.subject', { renewOn: VAR.renewOn, appName: VAR.appName, defaultValue: 'Reminder: your membership renews on {renewOn} — {appName}' }),
+    preheader: t('email:membershipRenewalReminder.preheader', { amount: VAR.amount, renewOn: VAR.renewOn, defaultValue: '{amount} on {renewOn} unless you cancel.' }),
+    category: 'transactional',
+    blocks: [
+      heading(t('email:membershipRenewalReminder.heading', { amount: VAR.amount, renewOn: VAR.renewOn, cancelBy: VAR.cancelBy, defaultValue: 'You pay {amount} on {renewOn} unless you cancel by {cancelBy}' })),
+      paragraph('continues', VAR.continuesLine),
+      paragraph('charge', VAR.chargeLine),
+      paragraph('previous', VAR.previousLine),
+      paragraph('after', VAR.afterLine),
+      paragraph('minimum', VAR.minimumLine),
+      paragraph('next', VAR.nextLine),
+      paragraph('how', VAR.howLine),
+      paragraph('contact', VAR.contactLine),
+    ],
+    footer: t('email:membershipRenewalReminder.footer', { appName: VAR.appName, defaultValue: '{appName}' }),
+  };
+}
+
+function membershipCoolingOffTemplate(t: Translate): BuiltinEmailTemplate {
+  return {
+    key: 'membership-cooling-off',
+    name: t('email:membershipCoolingOff.name', { defaultValue: 'Cooling-off after a renewal' }),
+    subject: t('email:membershipCoolingOff.subject', { until: VAR.until, appName: VAR.appName, defaultValue: 'You can still cancel until {until} — {appName}' }),
+    preheader: t('email:membershipCoolingOff.preheader', { until: VAR.until, defaultValue: 'Your right to cancel runs until {until}.' }),
+    category: 'transactional',
+    blocks: [
+      heading(t('email:membershipCoolingOff.heading', { until: VAR.until, defaultValue: 'You may cancel until {until}' })),
+      paragraph('start', VAR.startLine),
+      paragraph('right', VAR.rightLine),
+      paragraph('refund', VAR.refundLine),
+      paragraph('how', VAR.howLine),
+      paragraph('contact', VAR.contactLine),
+    ],
+    footer: t('email:membershipCoolingOff.footer', { appName: VAR.appName, defaultValue: '{appName}' }),
+  };
+}
+
+function membershipCancelDecisionTemplate(t: Translate): BuiltinEmailTemplate {
+  return {
+    key: 'membership-cancel-decision',
+    name: t('email:membershipCancelDecision.name', { defaultValue: 'Decision on a cancellation' }),
+    subject: t('email:membershipCancelDecision.subject', { appName: VAR.appName, defaultValue: 'Our decision on your cancellation — {appName}' }),
+    preheader: t('email:membershipCancelDecision.preheader', { receivedAt: VAR.receivedAt, defaultValue: 'About your cancellation of {receivedAt}.' }),
+    category: 'transactional',
+    blocks: [
+      heading(t('email:membershipCancelDecision.heading', { defaultValue: 'Our decision on your cancellation' })),
+      paragraph('decision', VAR.decisionLine),
+      paragraph('note', VAR.noteLine),
+      paragraph('ends', VAR.endsLine),
+      paragraph('refund', VAR.refundLine),
+      paragraph('notice', t('email:membershipEnding.notice', { defaultValue: 'Keep this email for your records.' })),
+    ],
+    footer: t('email:membershipCancelDecision.footer', { appName: VAR.appName, defaultValue: '{appName}' }),
+  };
+}
+
+function membershipFormEndingTemplate(t: Translate): BuiltinEmailTemplate {
+  return {
+    key: 'membership-form-ending',
+    name: t('email:membershipFormEnding.name', { defaultValue: 'Membership ends soon' }),
+    subject: t('email:membershipFormEnding.subject', { endsOn: VAR.endsOn, appName: VAR.appName, defaultValue: 'Your membership ends on {endsOn} — {appName}' }),
+    preheader: t('email:membershipFormEnding.preheader', { defaultValue: 'Not you? Sign in to keep it.' }),
+    category: 'transactional',
+    blocks: [
+      heading(t('email:membershipFormEnding.heading', { endsOn: VAR.endsOn, defaultValue: 'Your membership ends on {endsOn}' })),
+      paragraph('ends', VAR.endsLine),
+      paragraph('keep', VAR.keepLine),
+    ],
+    footer: t('email:membershipFormEnding.footer', { appName: VAR.appName, defaultValue: '{appName}' }),
+  };
+}
+
+function membershipPriceOfferTemplate(t: Translate): BuiltinEmailTemplate {
+  return {
+    key: 'membership-price-offer',
+    name: t('email:membershipPriceOffer.name', { defaultValue: 'New price to accept' }),
+    subject: t('email:membershipPriceOffer.subject', { appName: VAR.appName, defaultValue: 'A new price for your membership: do you agree? — {appName}' }),
+    preheader: t('email:membershipPriceOffer.preheader', { amount: VAR.amount, from: VAR.from, defaultValue: '{amount} from {from}, only if you agree.' }),
+    category: 'transactional',
+    blocks: [
+      heading(t('email:membershipPriceOffer.heading', { amount: VAR.amount, from: VAR.from, defaultValue: 'Do you agree to pay {amount} from {from}?' })),
+      paragraph('offer', VAR.offerLine),
+      paragraph('accept', VAR.acceptLine),
+      paragraph('keep', VAR.keepLine),
+      paragraph('contact', VAR.contactLine),
+    ],
+    footer: t('email:membershipPriceOffer.footer', { appName: VAR.appName, defaultValue: '{appName}' }),
+  };
+}
+
+function membershipPriceNoticeTemplate(t: Translate): BuiltinEmailTemplate {
+  return {
+    key: 'membership-price-notice',
+    name: t('email:membershipPriceNotice.name', { defaultValue: 'New price reminder' }),
+    subject: t('email:membershipPriceNotice.subject', { from: VAR.from, appName: VAR.appName, defaultValue: 'Your membership price changes on {from} — {appName}' }),
+    preheader: t('email:membershipPriceNotice.preheader', { amount: VAR.amount, from: VAR.from, defaultValue: '{amount} from {from}.' }),
+    category: 'transactional',
+    blocks: [
+      heading(t('email:membershipPriceNotice.heading', { amount: VAR.amount, from: VAR.from, defaultValue: 'From {from} you pay {amount}' })),
+      paragraph('change', VAR.changeLine),
+      paragraph('how', VAR.howLine),
+      paragraph('contact', VAR.contactLine),
+    ],
+    footer: t('email:membershipPriceNotice.footer', { appName: VAR.appName, defaultValue: '{appName}' }),
+  };
+}
+
 /** The UK end-of-contract notice: the end first and largest, then any refund. Service mail. */
 function membershipEndingTemplate(t: Translate): BuiltinEmailTemplate {
   return {
@@ -1729,6 +2036,12 @@ export function builtinEmailTemplates(t: Translate): BuiltinEmailTemplate[] {
     membershipCancelReceivedTemplate(t),
     membershipEndingTemplate(t),
     membershipTrialReminderTemplate(t),
+    membershipRenewalReminderTemplate(t),
+    membershipCoolingOffTemplate(t),
+    membershipCancelDecisionTemplate(t),
+    membershipFormEndingTemplate(t),
+    membershipPriceOfferTemplate(t),
+    membershipPriceNoticeTemplate(t),
     chatReplyTemplate(t),
     connectLinkTemplate(t),
     accountConnectedTemplate(t),

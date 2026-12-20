@@ -1500,5 +1500,74 @@ export default {
     "footer": "{appName}",
     "contactReply": "Sie können auch auf diese E-Mail antworten, um sie zu beenden.",
     "contactPhone": "Sie können uns auch unter {phone} anrufen, um sie zu beenden."
+  },
+  "membershipRenewalReminder": {
+    "name": "Erinnerung an die Verlängerung",
+    "subject": "Erinnerung: Ihre Mitgliedschaft verlängert sich am {renewOn} — {appName}",
+    "preheader": "{amount} am {renewOn}, wenn Sie nicht kündigen.",
+    "heading": "Sie zahlen am {renewOn} {amount}, wenn Sie nicht bis {cancelBy} kündigen",
+    "continues": "Ihre Mitgliedschaft verlängert sich automatisch, wenn Sie sie nicht beenden.",
+    "charge": "Am {renewOn} werden Ihnen {amount} berechnet.",
+    "previousMore": "Ihre letzte Zahlung betrug {previous}: Diese ist {difference} höher.",
+    "previousLess": "Ihre letzte Zahlung betrug {previous}.",
+    "previousSame": "Ihre letzte Zahlung betrug {previous}, genauso viel wie diese.",
+    "minimum": "Wenn Sie nichts tun, zahlen Sie ab dieser Verlängerung mindestens {minimum}.",
+    "footer": "{appName}"
+  },
+  "membershipCoolingOff": {
+    "name": "Widerrufsfrist nach einer Verlängerung",
+    "subject": "Sie können noch bis {until} kündigen — {appName}",
+    "preheader": "Ihr Recht zu kündigen gilt bis {until}.",
+    "heading": "Sie können bis {until} kündigen",
+    "startTrial": "Ihre kostenlose Probezeit ist beendet, und Ihre bezahlte Mitgliedschaft hat am {startedOn} begonnen.",
+    "startRenewal": "Ihre Mitgliedschaft hat sich am {startedOn} verlängert.",
+    "right": "Sie haben 14 Tage, um es sich anders zu überlegen und zu kündigen: bis {until}.",
+    "refund": "Wenn Sie kündigen, erstatten wir, was Sie für die Tage nach der Kündigung gezahlt haben.",
+    "howAccount": "Zum Kündigen wählen Sie bis {until} in Ihrem Konto bei uns „Widerrufen“.",
+    "how": "Zum Kündigen wählen Sie bis {until} unter {page} „Widerrufen“.",
+    "footer": "{appName}"
+  },
+  "membershipCancelDecision": {
+    "name": "Entscheidung über eine Kündigung",
+    "subject": "Unsere Entscheidung über Ihre Kündigung — {appName}",
+    "preheader": "Zu Ihrer Kündigung vom {receivedAt}.",
+    "heading": "Unsere Entscheidung über Ihre Kündigung",
+    "accepted": "Wir erkennen den wichtigen Grund an, den Sie bei Ihrer Kündigung vom {receivedAt} genannt haben.",
+    "endedNow": "Ihre Mitgliedschaft endet heute, am {endsOn}. Es wird nichts mehr berechnet.",
+    "endsOn": "Ihre Mitgliedschaft endet am {endsOn}. Danach wird nichts mehr berechnet.",
+    "refused": "Wir können den wichtigen Grund, den Sie bei Ihrer Kündigung vom {receivedAt} genannt haben, nicht anerkennen.",
+    "ordinary": "Ihre Kündigung gilt als ordentliche Kündigung: Ihre Mitgliedschaft endet am {endsOn}.",
+    "note": "Begründung: {note}",
+    "footer": "{appName}"
+  },
+  "membershipFormEnding": {
+    "name": "Mitgliedschaft endet bald",
+    "subject": "Ihre Mitgliedschaft endet am {endsOn} — {appName}",
+    "preheader": "Nicht Sie? Melden Sie sich an, um sie zu behalten.",
+    "heading": "Ihre Mitgliedschaft endet am {endsOn}",
+    "ends": "Ihre Mitgliedschaft endet am {endsOn} aufgrund einer Kündigung, die uns am {receivedAt} erreicht hat.",
+    "keepAccount": "Nicht Sie? Melden Sie sich vorher in Ihrem Konto bei uns an, um sie zu behalten.",
+    "keep": "Nicht Sie? Melden Sie sich vorher unter {page} an, um sie zu behalten.",
+    "footer": "{appName}"
+  },
+  "membershipPriceOffer": {
+    "name": "Neuer Preis zur Zustimmung",
+    "subject": "Ein neuer Preis für Ihre Mitgliedschaft: Stimmen Sie zu? — {appName}",
+    "preheader": "{amount} ab {from}, nur wenn Sie zustimmen.",
+    "heading": "Stimmen Sie zu, ab {from} {amount} zu zahlen?",
+    "offer": "Wir möchten den Preis Ihrer Mitgliedschaft von {previous} auf {amount} ändern, berechnet ab {from}.",
+    "acceptAccount": "Der Preis ändert sich nur, wenn Sie zustimmen. Melden Sie sich dazu in Ihrem Konto bei uns an und nehmen Sie den neuen Preis an.",
+    "accept": "Der Preis ändert sich nur, wenn Sie zustimmen. Melden Sie sich dazu unter {page} an und nehmen Sie den neuen Preis an.",
+    "keep": "Wenn Sie nicht zustimmen, zahlen Sie weiterhin {previous}.",
+    "contactReply": "Fragen? Antworten Sie auf diese E-Mail.",
+    "footer": "{appName}"
+  },
+  "membershipPriceNotice": {
+    "name": "Erinnerung an den neuen Preis",
+    "subject": "Der Preis Ihrer Mitgliedschaft ändert sich am {from} — {appName}",
+    "preheader": "{amount} ab {from}.",
+    "heading": "Ab {from} zahlen Sie {amount}",
+    "change": "Der Preis Ihrer Mitgliedschaft ändert sich von {previous} auf {amount}, berechnet ab {from}.",
+    "footer": "{appName}"
   }
 } as const;

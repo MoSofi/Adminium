@@ -1490,5 +1490,74 @@
     "footer": "{appName}",
     "contactReply": "Můžete také odpovědět na tento e-mail a členství ukončit.",
     "contactPhone": "Můžete nám také zavolat na {phone} a členství ukončit."
+  },
+  "membershipRenewalReminder": {
+    "name": "Připomenutí obnovení",
+    "subject": "Připomenutí: vaše členství se obnoví {renewOn} — {appName}",
+    "preheader": "{amount} dne {renewOn}, pokud nezrušíte.",
+    "heading": "Dne {renewOn} zaplatíte {amount}, pokud nezrušíte do {cancelBy}",
+    "continues": "Vaše členství se automaticky obnoví, pokud ho neukončíte.",
+    "charge": "Dne {renewOn} vám bude účtováno {amount}.",
+    "previousMore": "Vaše poslední platba byla {previous}: tato je o {difference} vyšší.",
+    "previousLess": "Vaše poslední platba byla {previous}.",
+    "previousSame": "Vaše poslední platba byla {previous}, stejně jako tato.",
+    "minimum": "Pokud nic neuděláte, zaplatíte od tohoto obnovení nejméně {minimum}.",
+    "footer": "{appName}"
+  },
+  "membershipCoolingOff": {
+    "name": "Lhůta na rozmyšlenou po obnovení",
+    "subject": "Ještě můžete zrušit do {until} — {appName}",
+    "preheader": "Vaše právo zrušit trvá do {until}.",
+    "heading": "Můžete zrušit do {until}",
+    "startTrial": "Vaše bezplatná zkušební doba skončila a placené členství začalo {startedOn}.",
+    "startRenewal": "Vaše členství se obnovilo {startedOn}.",
+    "right": "Máte 14 dní na to, abyste si to rozmysleli a zrušili: do {until}.",
+    "refund": "Pokud tak učiníte, vrátíme vám, co jste zaplatili za dny po zrušení.",
+    "howAccount": "Chcete-li zrušit, zvolte do {until} ve svém účtu u nás Odstoupit.",
+    "how": "Chcete-li zrušit, zvolte do {until} na {page} Odstoupit.",
+    "footer": "{appName}"
+  },
+  "membershipCancelDecision": {
+    "name": "Rozhodnutí o výpovědi",
+    "subject": "Naše rozhodnutí o vaší výpovědi — {appName}",
+    "preheader": "K vaší výpovědi ze dne {receivedAt}.",
+    "heading": "Naše rozhodnutí o vaší výpovědi",
+    "accepted": "Přijímáme závažný důvod, který jste uvedli ve výpovědi ze dne {receivedAt}.",
+    "endedNow": "Vaše členství dnes, {endsOn}, skončilo. Nic dalšího se neúčtuje.",
+    "endsOn": "Vaše členství končí {endsOn}. Poté se nic dalšího neúčtuje.",
+    "refused": "Závažný důvod, který jste uvedli ve výpovědi ze dne {receivedAt}, jsme nemohli přijmout.",
+    "ordinary": "Vaše výpověď platí jako řádná: vaše členství končí {endsOn}.",
+    "note": "Důvod: {note}",
+    "footer": "{appName}"
+  },
+  "membershipFormEnding": {
+    "name": "Členství brzy končí",
+    "subject": "Vaše členství končí {endsOn} — {appName}",
+    "preheader": "Nebyli jste to vy? Přihlaste se a ponechte si ho.",
+    "heading": "Vaše členství končí {endsOn}",
+    "ends": "Vaše členství končí {endsOn} kvůli výpovědi, kterou jsme obdrželi {receivedAt}.",
+    "keepAccount": "Nebyli jste to vy? Přihlaste se do té doby ke svému účtu u nás a ponechte si ho.",
+    "keep": "Nebyli jste to vy? Přihlaste se do té doby na {page} a ponechte si ho.",
+    "footer": "{appName}"
+  },
+  "membershipPriceOffer": {
+    "name": "Nová cena ke schválení",
+    "subject": "Nová cena vašeho členství: souhlasíte? — {appName}",
+    "preheader": "{amount} od {from}, pouze pokud souhlasíte.",
+    "heading": "Souhlasíte s placením {amount} od {from}?",
+    "offer": "Rádi bychom změnili cenu vašeho členství z {previous} na {amount}, účtovanou od {from}.",
+    "acceptAccount": "Cena se změní, pouze pokud souhlasíte. Pro souhlas se přihlaste ke svému účtu u nás a novou cenu přijměte.",
+    "accept": "Cena se změní, pouze pokud souhlasíte. Pro souhlas se přihlaste na {page} a novou cenu přijměte.",
+    "keep": "Pokud nesouhlasíte, budete nadále platit {previous}.",
+    "contactReply": "Máte dotazy? Odpovězte na tento e-mail.",
+    "footer": "{appName}"
+  },
+  "membershipPriceNotice": {
+    "name": "Připomenutí nové ceny",
+    "subject": "Cena vašeho členství se mění {from} — {appName}",
+    "preheader": "{amount} od {from}.",
+    "heading": "Od {from} platíte {amount}",
+    "change": "Cena vašeho členství se mění z {previous} na {amount}, účtovaná od {from}.",
+    "footer": "{appName}"
   }
 }

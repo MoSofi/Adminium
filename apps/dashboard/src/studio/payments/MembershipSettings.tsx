@@ -66,6 +66,8 @@ interface Draft {
   renewDaysBefore: string;
   ways: MembershipWay[];
   ukRules: 'auto' | 'on' | 'off';
+  priceConsent: 'auto' | 'on' | 'off';
+  usNotices: 'auto' | 'on' | 'off';
 }
 
 const draftOf = (settings: MembershipSettingsView): Draft => ({
@@ -79,6 +81,8 @@ const draftOf = (settings: MembershipSettingsView): Draft => ({
   renewDaysBefore: settings.renewDaysBefore === null ? '' : String(settings.renewDaysBefore),
   ways: settings.ways,
   ukRules: settings.ukRules ?? 'auto',
+  priceConsent: settings.priceConsent ?? 'auto',
+  usNotices: settings.usNotices ?? 'auto',
 });
 
 export interface DraftCheck {
@@ -106,6 +110,10 @@ export function checkDraft(settings: MembershipSettingsView, draft: Draft): Draf
   else if (renew !== settings.renewDaysBefore) change.renewDaysBefore = renew;
   const uk = draft.ukRules === 'auto' ? null : draft.ukRules;
   if (uk !== settings.ukRules) change.ukRules = uk;
+  const consent = draft.priceConsent === 'auto' ? null : draft.priceConsent;
+  if (consent !== (settings.priceConsent ?? null)) change.priceConsent = consent;
+  const us = draft.usNotices === 'auto' ? null : draft.usNotices;
+  if (us !== (settings.usNotices ?? null)) change.usNotices = us;
   if (draft.ways.length === 0) missing ??= 'ways';
   else if (draft.ways.length !== settings.ways.length || draft.ways.some((way) => !settings.ways.includes(way))) change.ways = draft.ways;
   return { change, missing };
@@ -277,6 +285,38 @@ export function SettingsForm({ settings, trialCredits }: { settings: MembershipS
           <Radio value="auto" label={t('studio:payments.memberships.ukAuto', 'When your shop is in the United Kingdom')} description={t('studio:payments.memberships.ukAutoHint', 'Read from the shop country of your pay page.')} data-testid="memberships-uk-auto" />
           <Radio value="on" label={t('studio:payments.memberships.ukOn', 'Always')} description={t('studio:payments.memberships.ukOnHint', 'You sell to members in the United Kingdom from elsewhere.')} data-testid="memberships-uk-on" />
           <Radio value="off" label={t('studio:payments.memberships.ukOff', 'Never')} data-testid="memberships-uk-off" />
+        </RadioGroup>
+      </fieldset>
+      <fieldset className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
+        <legend className="mb-0.5 text-[13.5px] font-bold">{t('studio:payments.memberships.priceConsent', 'A dearer price needs the member’s yes')}</legend>
+        <span className="text-[12.5px] text-fg-muted">
+          {t('studio:payments.memberships.priceConsentHelp', 'German courts do not count silence as agreeing to a higher price. With this on, a new dearer price is offered by e-mail and applies only to members who accept it; the others keep their price. A cheaper price needs no yes.')}
+        </span>
+        <RadioGroup
+          aria-label={t('studio:payments.memberships.priceConsent', 'A dearer price needs the member’s yes')}
+          value={draft.priceConsent}
+          onValueChange={(next) => (next === 'auto' || next === 'on' || next === 'off' ? set('priceConsent', next) : undefined)}
+          className="flex flex-col gap-2"
+        >
+          <Radio value="auto" label={t('studio:payments.memberships.consentAuto', 'When your shop is in Germany')} description={t('studio:payments.memberships.ukAutoHint', 'Read from the shop country of your pay page.')} data-testid="memberships-consent-auto" />
+          <Radio value="on" label={t('studio:payments.memberships.ukOn', 'Always')} data-testid="memberships-consent-on" />
+          <Radio value="off" label={t('studio:payments.memberships.ukOff', 'Never')} data-testid="memberships-consent-off" />
+        </RadioGroup>
+      </fieldset>
+      <fieldset className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
+        <legend className="mb-0.5 text-[13.5px] font-bold">{t('studio:payments.memberships.usNotices', 'US price notices')}</legend>
+        <span className="text-[12.5px] text-fg-muted">
+          {t('studio:payments.memberships.usNoticesHelp', 'California and other states ask for a second notice of a new price 7 to 30 days before it is charged. Adminium cannot tell a member’s state, so every member of this app gets it.')}
+        </span>
+        <RadioGroup
+          aria-label={t('studio:payments.memberships.usNotices', 'US price notices')}
+          value={draft.usNotices}
+          onValueChange={(next) => (next === 'auto' || next === 'on' || next === 'off' ? set('usNotices', next) : undefined)}
+          className="flex flex-col gap-2"
+        >
+          <Radio value="auto" label={t('studio:payments.memberships.usAuto', 'When your shop is in the United States')} description={t('studio:payments.memberships.ukAutoHint', 'Read from the shop country of your pay page.')} data-testid="memberships-us-auto" />
+          <Radio value="on" label={t('studio:payments.memberships.ukOn', 'Always')} data-testid="memberships-us-on" />
+          <Radio value="off" label={t('studio:payments.memberships.ukOff', 'Never')} data-testid="memberships-us-off" />
         </RadioGroup>
       </fieldset>
       <fieldset className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">

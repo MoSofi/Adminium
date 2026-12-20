@@ -11,6 +11,11 @@
  * address that is nobody's, cancels nothing: the address is told someone
  * will look, and the payment managers are told whom to look up. Three
  * receipts a day per address, the fourth held.
+ *
+ * A cancel made here is marked as the cancel page's, with the moment it
+ * arrived; a serious reason waits in the owner's list, sealed. A parent's
+ * address on two children's memberships of one plan matches both, and the
+ * member's first name tells them apart.
  */
 import { validateManifest, type AppManifest } from '@adminium/manifest';
 import { membershipsRepo, notificationsRepo, permissionsRepo, rolesRepo, snapshotsRepo, usersRepo } from '@adminium/meta';
@@ -140,7 +145,8 @@ describe.each(LEGS)('the public cancel form — %s', (dialect, available) => {
     expect(res.json()).toEqual({ data: { sentTo: 'm•••@e•••.com', receivedAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/), kind: 'ordinary', endsOn: null, plan: null } });
     expect(await drainForms()).toBe(1);
     const after = (await membershipsRepo(h.meta).get(mia.id))!;
-    expect(after).toMatchObject({ status: 'cancelling', cancelAtPeriodEnd: true });
+    expect(after).toMatchObject({ status: 'cancelling', cancelAtPeriodEnd: true, cancelledBy: 'form' });
+    expect(Date.parse((res.json() as { data: { receivedAt: string } }).data.receivedAt)).toBe(after.cancelReceivedAt);
     const sent = await receipts('Mia@Example.com');
     expect(sent).toHaveLength(1);
     expect(sent[0]!.text).toContain('received your cancellation on');
@@ -199,6 +205,36 @@ describe.each(LEGS)('the public cancel form — %s', (dialect, available) => {
     const theirs = (await notificationsRepo(h.meta).listForUser(rafa, { limit: 50 })).filter((one) => one.kind === 'payments.needs-look');
     expect(JSON.stringify(theirs)).toContain('waiting for the owner’s decision');
     expect(JSON.stringify(theirs)).not.toContain('A long illness');
+    // Waiting in the owner's list, the reason and the address sealed, the ordinary end set as the fallback.
+    const [request] = await membershipsRepo(h.meta).cancelRequestsFor(noor.id);
+    expect(request).toMatchObject({ source: 'form', state: 'open', wishedOn: null, fallbackAt: noor.paidThrough });
+    expect(request!.reason).not.toContain('illness');
+    expect(request!.address).not.toContain('noor@');
+  });
+
+  it.skipIf(!available)('matches the memberships a parent’s address is on, told apart by the member’s first name', async () => {
+    await h.rows(`insert into customers (id, name, email) values (8, 'Gina Gast', 'gina@example.com'), (5, 'Lena Gast', 'lena.gast@example.com'), (6, 'Tom Gast', 'tom.gast@example.com')`);
+    await h.rows(`insert into memberships (id, customer_id, email, plan_id, status, way) values (501, 5, 'gina@example.com', 7, 'active', 'link'), (502, 6, 'gina@example.com', 7, 'active', 'link')`);
+    const child = async (customerKey: string, memberKey: string) => {
+      const one = await member(customerKey);
+      return (await membershipsRepo(h.meta).move(one.id, one.version, { memberKey }, Date.now()))!;
+    };
+    const lena = await child('5', '501');
+    const tom = await child('6', '502');
+    // Two of one plan, and nothing to tell them apart: not guessed at.
+    await g.request('POST', '/memberships/cancel-form', { payload: { name: 'Gina Gast', email: 'gina@example.com', plan: '7' }, proof: 'claim' });
+    await drainForms();
+    expect((await membershipsRepo(h.meta).get(lena.id))!.cancelAtPeriodEnd).toBe(false);
+    expect((await receipts('gina@example.com')).at(-1)!.text).toContain('Someone will look at it');
+    // The member's first name: the one of them.
+    const named = await g.request('POST', '/memberships/cancel-form', { payload: { name: 'Gina Gast', email: 'gina@example.com', plan: '7', member: 'Tom' }, proof: 'claim' });
+    expect(named.statusCode, named.body).toBe(202);
+    await drainForms();
+    expect((await membershipsRepo(h.meta).get(tom.id))!).toMatchObject({ status: 'cancelling', cancelledBy: 'form' });
+    expect((await membershipsRepo(h.meta).get(lena.id))!.cancelAtPeriodEnd).toBe(false);
+    expect((await receipts('gina@example.com')).at(-1)!.text).toContain('Your membership ends on');
+    const digits = await g.request('POST', '/memberships/cancel-form', { payload: { name: 'Gina Gast', email: 'gina@example.com', member: 'Tom 2' }, proof: 'claim' });
+    expect(digits.statusCode, digits.body).toBe(400);
   });
 
   it.skipIf(!available)('keeps a pay link running to the later day asked, and says that day', async () => {

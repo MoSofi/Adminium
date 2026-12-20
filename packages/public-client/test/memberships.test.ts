@@ -75,9 +75,10 @@ describe('what a person holds, and what they do with it', () => {
     await c.memberships.pay('mbr_1');
     await c.memberships.join('mbr_1');
     await c.memberships.withdraw('mbr_1');
-    expect(away(calls).slice(1)).toEqual(['manage', 'cancel', 'undo-cancel', 'change', 'pay', 'join', 'withdraw'].map((path) => ['POST', `/api/v1/public/memberships/${path}`]));
+    await c.memberships.acceptPrice('mbr_1');
+    expect(away(calls).slice(1)).toEqual(['manage', 'cancel', 'undo-cancel', 'change', 'pay', 'join', 'withdraw', 'accept-price'].map((path) => ['POST', `/api/v1/public/memberships/${path}`]));
     const sent = calls.filter((call) => call.init?.method === 'POST').map((call) => body(call.init));
-    expect(sent).toEqual([{ id: 'mbr_1', locale: 'de-DE' }, { id: 'mbr_1' }, { id: 'mbr_1' }, { id: 'mbr_1', plan: '8', when: 'renewal' }, { id: 'mbr_1' }, { id: 'mbr_1' }, { id: 'mbr_1' }]);
+    expect(sent).toEqual([{ id: 'mbr_1', locale: 'de-DE' }, { id: 'mbr_1' }, { id: 'mbr_1' }, { id: 'mbr_1', plan: '8', when: 'renewal' }, { id: 'mbr_1' }, { id: 'mbr_1' }, { id: 'mbr_1' }, { id: 'mbr_1' }]);
     // None of these owes a proof: the proved session is the person.
     expect(calls.some((call) => call.url.includes('/challenge'))).toBe(false);
   });

@@ -622,6 +622,11 @@ export interface PublicCancelFormInput {
   name: string;
   email: string;
   plan?: string;
+  /**
+   * The member's first name, where the person cancelling pays for several of one plan (a parent for two children;
+   * Adminium 0.4.4). Ask it as free text next to the plan; never list members' names on the page.
+   */
+  member?: string;
   endsOn?: string;
   locale?: string;
 }
@@ -656,7 +661,7 @@ export interface PublicMembershipWays {
 
 export type PublicMembershipStatus = 'pending' | 'trialing' | 'active' | 'past_due' | 'lapsed' | 'paused' | 'cancelling' | 'ended';
 /** What a person may do with one membership now. `upgrade`: change plan at once (see `memberships.preview`). */
-export type PublicMembershipAction = 'pay' | 'cancel' | 'undo-cancel' | 'manage' | 'change' | 'upgrade' | 'join' | 'withdraw';
+export type PublicMembershipAction = 'pay' | 'cancel' | 'undo-cancel' | 'manage' | 'change' | 'upgrade' | 'join' | 'withdraw' | 'accept-price';
 
 /** One membership the signed-in person holds, as `memberships.mine` answers it. Moments are ISO instants. */
 export interface PublicMembership {
@@ -685,6 +690,14 @@ export interface PublicMembership {
   pausesAt: string | null;
   /** When a cancel asked now would take effect: the end of what was paid, or of the minimum term; null when it cannot be cancelled. */
   cancelTakesAt: string | null;
+  /**
+   * A dearer price offered that changes only with the member's yes (Adminium 0.4.4): the price per period now and
+   * offered, its currency, and the renewal it would be charged from. Show both prices and `accept-price`
+   * (`memberships.acceptPrice`); whoever never accepts keeps `previous`. Null when none waits. Absent before 0.4.4.
+   */
+  priceOffer?: { amount: string; previous: string; currency: string; from: string } | null;
+  /** Until when `withdraw` stands for a UK renewal cooling-off (14 days after a yearly renewal or a trial's first charge); null outside one. Absent before 0.4.4. */
+  coolingOffUntil?: string | null;
   actions: PublicMembershipAction[];
 }
 
@@ -739,6 +752,8 @@ export interface PublicMemberships {
   preview(id: string, plan: string): Promise<PublicMembershipPreview>;
   join(id: string, options?: { locale?: string }): Promise<{ url: string | null }>;
   withdraw(id: string): Promise<{ url: string | null }>;
+  /** A dearer price offered, accepted (Adminium 0.4.4): it is charged from the renewal `priceOffer.from` names, or the next one after now. */
+  acceptPrice(id: string): Promise<{ url: string | null }>;
   cancelForm(input: PublicCancelFormInput): Promise<PublicCancelFormReceipt>;
 }
 
@@ -3107,6 +3122,7 @@ export function createPublicClient(
         },
         join: (id, options) => act('join', { id, ...(options?.locale === undefined ? {} : { locale: options.locale }) }),
         withdraw: (id) => act('withdraw', { id }),
+        acceptPrice: (id) => act('accept-price', { id }),
         async cancelForm(input) {
           return (await withProof('claim', null, (proof) => request<{ data: PublicCancelFormReceipt }>(`${base}/cancel-form`, post(input), proof))).data;
         },

@@ -205,8 +205,9 @@ export default {
       "silent": "Medlemskaber blev fornyet hos {provider}, men der kom ingen besked. Fornyelser findes nu ved at spørge, langsommere.",
       "putRight": "Medlemsrækker i {app}, der ikke længere svarede til deres medlemskaber, nu rettet: {n}.",
       "cancelForm": "En opsigelse via opsigelsesformularen i {app} passede ikke af sig selv til noget medlemskab. Slå {name} ({address}) op, og tjek med medlemmet på den registrerede adresse, før du handler.",
-      "cancelFormSerious": "{name} ({address}) har opsagt sit medlemskab af {app} af en væsentlig grund: “{reason}”. Det slutter {ends}, medmindre du godtager grunden og afslutter det før. Tjek med medlemmet på den registrerede adresse, og skriv så din afgørelse.",
-      "cancelFormSeriousWaiting": "En opsigelse af {app} af en væsentlig grund venter på ejerens afgørelse."
+      "cancelFormSerious": "{name} ({address}) har opsagt sit medlemskab af {app} af væsentlig grund: “{reason}”. Det ophører den {ends}, medmindre du accepterer grunden og afslutter det før. Tjek med medlemmet på den registrerede adresse, og afgør det så under Betalinger → Medlemskaber: medlemmet får din afgørelse pr. e-mail.",
+      "cancelFormSeriousWaiting": "En opsigelse af {app} af en væsentlig grund venter på ejerens afgørelse.",
+      "cancelLetterSerious": "En opsigelse af {app} af væsentlig grund, modtaget pr. brev eller e-mail, venter på din afgørelse under Betalinger → Medlemskaber."
     }
   },
   "refund": {
@@ -255,7 +256,8 @@ export default {
       "resume": "Genoptag",
       "undoCancel": "Fortryd opsigelsen",
       "undoPause": "Fortryd pausen",
-      "upgrade": "Opgrader nu"
+      "upgrade": "Opgrader nu",
+      "recordCancel": "Registrér en opsigelse pr. brev eller e-mail"
     },
     "back": "Tilbage",
     "cancel": {
@@ -359,14 +361,18 @@ export default {
       "body": "Den nye pris gælder fra medlemmets første fornyelse mindst 30 dage efter dagens e-mail.",
       "done": "Medlemmet flyttes til planens nye pris.",
       "note": "Medlemmet får i dag en e-mail med et link til at opsige. Hos PayPal godkender de det hos PayPal; indtil da beholder de deres pris.",
-      "submit": "Flyt til den nye pris"
+      "submit": "Flyt til den nye pris",
+      "offered": "Den nye pris er tilbudt. Den gælder først, når medlemmet accepterer.",
+      "bodyConsent": "En højere pris tilbydes: den starter ved medlemmets første fornyelse mindst 30 dage efter dagens e-mail, og kun hvis medlemmet accepterer. En lavere kræver intet ja.",
+      "noteConsent": "Medlemmet får en e-mail i dag og accepterer, når det er logget ind. Den, der aldrig accepterer, beholder sin pris."
     },
     "nextPlan": "{plan} fra {date}, booket",
     "nextPlanPlain": "{plan} fra næste fornyelse, booket",
     "noPeriods": "Ingen perioder endnu.",
     "notice": {
       "signup": "En tilmeldingsside er åben. Der opkræves intet, før medlemmet gør den færdig.",
-      "signupUntil": "En tilmeldingsside er åben til {date}. Der opkræves intet, før medlemmet gør den færdig."
+      "signupUntil": "En tilmeldingsside er åben til {date}. Der opkræves intet, før medlemmet gør den færdig.",
+      "request": "En opsigelse af væsentlig grund venter på en ejers afgørelse under Betalinger → Medlemskaber. Den almindelige afslutning gælder indtil da."
     },
     "paidThrough": "Betalt til {date}",
     "pastDue": "Fornyelsen {date} mislykkedes. Reglen for mislykkede fornyelser afgør, hvor længe medlemmet har adgang.",
@@ -486,6 +492,33 @@ export default {
       "then": "Derefter hver periode",
       "note": "Det, der forfalder nu, er en periode for sig, betalt i skranken eller via betalingslink. Medlemmet skifter til den nye plan, når den er betalt.",
       "done": "Opgraderingen til {plan} er lavet. Medlemmet skifter, når det forfaldne er betalt."
+    },
+    "letter": {
+      "title": "Registrér en opsigelse pr. brev eller e-mail",
+      "day": "Modtaget den",
+      "late": "Den kan ikke være modtaget senere end nu.",
+      "time": "Kl.",
+      "kind": "Type af opsigelse",
+      "ordinary": "Almindelig",
+      "ordinaryHint": "Ved udgangen af den periode, der løb, da den blev modtaget, eller af bindingsperioden.",
+      "extraordinary": "Af væsentlig grund",
+      "extraordinaryHint": "Den almindelige afslutning sættes med det samme; en ejer afgør grunden.",
+      "reason": "Grunden, som medlemmet angav den",
+      "reasonHelp": "Kun ejerne læser den. Skriv aldrig en sygdom, medlemmet ikke selv har nævnt.",
+      "reasonMissing": "Angiv grunden.",
+      "endsOn": "Ønsket ophør",
+      "endsOnHelp": "Lad stå tomt for det tidligst mulige.",
+      "mail": "Medlemmet får en kvittering pr. e-mail med tidspunktet for modtagelsen og hvornår medlemskabet ophører.",
+      "submit": "Registrér opsigelsen",
+      "doneSerious": "Registreret. Den almindelige afslutning er sat, og en ejer afgør den væsentlige grund.",
+      "donePlain": "Opsigelsen er registreret.",
+      "done": "Opsigelsen er registreret: medlemskabet ophører {date}."
+    },
+    "cancelledForm": "Opsagt via opsigelsessiden uden at logge ind den {date}. Medlemmet får en e-mail 3 dage før ophør.",
+    "cancelledLetter": "Opsagt pr. brev eller e-mail modtaget den {date}.",
+    "offer": {
+      "waiting": "Ny pris {amount} tilbudt fra {date}: medlemmet har ikke accepteret endnu og beholder {previous} indtil da.",
+      "accepted": "Medlemmet accepterede den nye pris {amount} den {date}."
     }
   }
 } as const;

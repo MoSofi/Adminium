@@ -1500,5 +1500,74 @@ export default {
     "footer": "{appName}",
     "contactReply": "Du kan også svare på denne e-mail for at afslutte det.",
     "contactPhone": "Du kan også ringe til os på {phone} for at afslutte det."
+  },
+  "membershipRenewalReminder": {
+    "name": "Påmindelse om fornyelse",
+    "subject": "Påmindelse: dit medlemskab fornyes den {renewOn} — {appName}",
+    "preheader": "{amount} den {renewOn}, medmindre du opsiger.",
+    "heading": "Du betaler {amount} den {renewOn}, medmindre du opsiger senest {cancelBy}",
+    "continues": "Dit medlemskab fornyes automatisk, medmindre du opsiger det.",
+    "charge": "Den {renewOn} bliver du opkrævet {amount}.",
+    "previousMore": "Din seneste betaling var {previous}: denne er {difference} højere.",
+    "previousLess": "Din seneste betaling var {previous}.",
+    "previousSame": "Din seneste betaling var {previous}, det samme som denne.",
+    "minimum": "Hvis du ikke gør noget, betaler du mindst {minimum} fra denne fornyelse.",
+    "footer": "{appName}"
+  },
+  "membershipCoolingOff": {
+    "name": "Fortrydelsesfrist efter en fornyelse",
+    "subject": "Du kan stadig opsige indtil {until} — {appName}",
+    "preheader": "Din ret til at opsige gælder indtil {until}.",
+    "heading": "Du kan opsige indtil {until}",
+    "startTrial": "Din gratis prøveperiode er slut, og dit betalte medlemskab startede den {startedOn}.",
+    "startRenewal": "Dit medlemskab blev fornyet den {startedOn}.",
+    "right": "Du har 14 dage til at fortryde og opsige: indtil {until}.",
+    "refund": "Hvis du gør det, betaler vi det tilbage, du har betalt for dagene efter opsigelsen.",
+    "howAccount": "For at opsige skal du vælge Fortryd på din konto hos os senest {until}.",
+    "how": "For at opsige skal du vælge Fortryd på {page} senest {until}.",
+    "footer": "{appName}"
+  },
+  "membershipCancelDecision": {
+    "name": "Afgørelse om en opsigelse",
+    "subject": "Vores afgørelse om din opsigelse — {appName}",
+    "preheader": "Om din opsigelse af {receivedAt}.",
+    "heading": "Vores afgørelse om din opsigelse",
+    "accepted": "Vi accepterer den væsentlige grund, du angav, da du opsagde den {receivedAt}.",
+    "endedNow": "Dit medlemskab er ophørt i dag, {endsOn}. Der opkræves ikke mere.",
+    "endsOn": "Dit medlemskab ophører den {endsOn}. Derefter opkræves der ikke mere.",
+    "refused": "Vi kunne ikke acceptere den væsentlige grund, du angav, da du opsagde den {receivedAt}.",
+    "ordinary": "Din opsigelse gælder som en almindelig opsigelse: dit medlemskab ophører den {endsOn}.",
+    "note": "Begrundelse: {note}",
+    "footer": "{appName}"
+  },
+  "membershipFormEnding": {
+    "name": "Medlemskab ophører snart",
+    "subject": "Dit medlemskab ophører den {endsOn} — {appName}",
+    "preheader": "Var det ikke dig? Log ind for at beholde det.",
+    "heading": "Dit medlemskab ophører den {endsOn}",
+    "ends": "Dit medlemskab ophører den {endsOn} på grund af en opsigelse, vi modtog den {receivedAt}.",
+    "keepAccount": "Var det ikke dig? Log ind på din konto hos os inden da for at beholde det.",
+    "keep": "Var det ikke dig? Log ind på {page} inden da for at beholde det.",
+    "footer": "{appName}"
+  },
+  "membershipPriceOffer": {
+    "name": "Ny pris til godkendelse",
+    "subject": "En ny pris for dit medlemskab: accepterer du? — {appName}",
+    "preheader": "{amount} fra {from}, kun hvis du accepterer.",
+    "heading": "Accepterer du at betale {amount} fra {from}?",
+    "offer": "Vi vil gerne ændre prisen på dit medlemskab fra {previous} til {amount}, opkrævet fra {from}.",
+    "acceptAccount": "Prisen ændres kun, hvis du accepterer. For at acceptere skal du logge ind på din konto hos os og godkende den nye pris.",
+    "accept": "Prisen ændres kun, hvis du accepterer. For at acceptere skal du logge ind på {page} og godkende den nye pris.",
+    "keep": "Hvis du ikke accepterer, fortsætter du med at betale {previous}.",
+    "contactReply": "Spørgsmål? Svar på denne e-mail.",
+    "footer": "{appName}"
+  },
+  "membershipPriceNotice": {
+    "name": "Påmindelse om ny pris",
+    "subject": "Prisen på dit medlemskab ændres den {from} — {appName}",
+    "preheader": "{amount} fra {from}.",
+    "heading": "Fra {from} betaler du {amount}",
+    "change": "Prisen på dit medlemskab ændres fra {previous} til {amount}, opkrævet fra {from}.",
+    "footer": "{appName}"
   }
 } as const;

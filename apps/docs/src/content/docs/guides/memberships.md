@@ -443,11 +443,22 @@ Draw a button for each entry of `actions`, and nothing else:
 | `change` | Active or in a trial, not cancelled. |
 | `upgrade` | The same, while the business allows upgrades at once. Call `preview`, then `change(id, plan, 'now')`. |
 | `join` | A no-card trial, while the business takes payments through a service. |
-| `withdraw` | Within 14 days of joining. |
+| `withdraw` | Within 14 days of joining, or of a UK renewal cooling-off (`coolingOffUntil`). |
+| `accept-price` | A dearer price is offered and needs the member's yes (`priceOffer`, below). Adminium 0.4.4. |
 
 A member who pays through PayPal can be shown `upgrade`, but PayPal changes what a member pays only
 from the next period: `change(id, plan, 'now')` is then refused `not-an-upgrade`. Offer the change
 at the renewal when it is.
+
+**A new price that needs a yes** (Adminium 0.4.4). Where a dearer price needs the member's consent
+(the Memberships setting, by default on for a shop in Germany: German courts do not read silence
+as a yes), moving a member to the plan's new price only offers it. `mine()` then answers
+`priceOffer: { amount, previous, currency, from }` (per period, before the quantity) and the
+`accept-price` action. Show both prices and an "Accept the new price" button that calls
+`acceptPrice(id)`: the price is charged from the renewal `from` names, or the next one after now
+if that has passed. Whoever never accepts keeps `previous`; the business may end their membership
+by its own notice after the minimum term. A cheaper price needs no yes. If the plan's price has
+moved again since, `acceptPrice` is refused `not-now`: the business offers it again.
 
 ### Withdrawal
 
@@ -480,6 +491,7 @@ that asks for these fields and nothing else, then a "jetzt kündigen" button:
 | `reason` | The serious reason; required for an extraordinary one. Plain text, at most 500 characters. |
 | `name`, `email` | Who cancels, and where the receipt goes. |
 | `plan` | Which plan, where a person may hold two. |
+| `member` | The member's first name, where the person pays for several of one plan (a parent for two children). Free text; never list members' names on the page. Adminium 0.4.4. |
 | `endsOn` | The day it should end (`YYYY-MM-DD`); left out, the earliest possible. |
 
 No pause, offer or feedback field belongs on that page (BGH I ZR 200/25); an offer may sit before the
@@ -491,11 +503,31 @@ Adminium answers at once with the address masked, whatever the address is. It th
 up as a sign-in would: one live membership whose person's name agrees is cancelled at the end of its
 period (or minimum term), or at the first period's end on or after `endsOn` when that is later (a
 pay-link membership renews until then). The address gets a receipt at once with the moment it was
-received, what was sent and the day it ends. An extraordinary cancellation is cancelled the same
-way at its earliest end, and the payment managers are told the reason to decide on: they may end it
-sooner with "Cancel now". Anything else (no such person, a name that does not agree, two
-memberships and no `plan`) is not guessed at: the address is told someone will look, and the
-payment managers are told whom to look up. An address gets at most three receipts a day.
+received, what was sent and the day it ends. A membership whose member row holds the address is
+matched too (a parent's address on a child's membership, the child the customer); `plan` and
+`member` tell two of them apart. Anything else (no such person, a name that does not agree, two
+memberships the form does not tell apart) is not guessed at: the address is told someone will look,
+and the payment managers are told whom to look up. An address gets at most three receipts a day.
+
+A membership cancelled on the cancel page is marked so on the member panel ("cancelled through the
+cancel page, without signing in", with the moment it arrived). Three days before it ends, the
+member is mailed at the address on file that it ends then, because of a cancellation received
+then, and that signing in keeps it: anyone who knows an address and a first name can use the page.
+
+**A serious reason** (extraordinary cancellation). Adminium never decides it: the membership is
+cancelled at its earliest end all the same, as the member's fallback, and a request waits in
+Studio → Payments → Memberships → "Serious-reason cancellations". A serious reason is often a
+medical one, so only the owners (Super Admins) read it and decide; the other payment managers see
+that one waits. The owner accepts it, ending the membership now (the unused part of the period
+refunded, pre-filled) or on the day the member asked, or refuses it, saying why: the ordinary end
+then stands. The member is mailed the decision, in the language they wrote in, at the address the
+cancellation came from. The receipt asks for no doctor's note and no illness by e-mail.
+
+**A letter or an e-mail.** A cancellation that reaches the business another way is recorded on the
+member panel ("Record a cancellation by letter or e-mail", the front desk may) with the moment it
+arrived. That moment sets the end: the end of the period that ran then, or of the minimum term. One
+whose end passed while it waited ends now, what was paid for the days after that end given back.
+The member is mailed the cancel page's receipt, and a serious reason goes to the owners' list.
 
 ### The UK subscription rules
 
@@ -507,12 +539,35 @@ app's own mails say:
 - the end-of-contract notice when a membership is cancelled or withdrawn from: the day it ends and
   any refund;
 - a reminder before a trial with a card turns into its first charge: the amount, the minimum the
-  member pays by doing nothing, and how and by when to cancel.
+  member pays by doing nothing, and how and by when to cancel;
+- a reminder before each renewal the rules name (Adminium 0.4.4): the one that ends each six months
+  of the contract (counted from its start, or from a trial's first charge) for a plan of six months
+  or less, every renewal of a longer plan, and an extra one 60 days ahead of a yearly renewal. It
+  says the renewal's date and amount, the previous amount and any increase, how often and how much
+  after it, the minimum paid by doing nothing, the next payment's date, and how and by when to end
+  it. The window is the reminder days the join page states (`reminderDays`);
+- the renewal cooling-off notice (Adminium 0.4.4) on the first day after a yearly renewal, or after
+  a trial's first charge: 14 days to cancel, until when, and that the days after the cancel are
+  given back. `withdraw` opens for those 14 days (`coolingOffUntil` says until when), ending the
+  membership now and refunding the renewed period's unused part, day by day.
+
+While the rules apply to a membership, your app's own mails these replace are held for it, so the
+member gets one mail, not two (Adminium 0.4.4): its renewal reminder (the `memberships: 'renewal'`
+lead) before a renewal Adminium reminds of, and its member mails on a move to ending, and to ended
+after a cancel or a withdrawal. A lapse, a trial's end and the other renewals keep your app's mails.
 
 `available()` answers `ukRules: true` then, and each plan's `minimumTotal` and `reminderDays`: show
 the key information right above the join button (that it continues until ended, any minimum term,
 the trial's end and first charge, how often and how much, the minimum total, how to end it, and when
 the reminders go).
+
+### Price notices in the United States
+
+California and a few other states ask for a second notice of a new price 7 to 30 days before it is
+charged, with how to cancel. Adminium cannot know a member's state, so with US notices on (the
+Memberships setting, by default on for a shop in the United States) every member of the table whose
+price moves up gets it, once, from 14 days before the new price is charged (Adminium 0.4.4). Your
+app's own mail on `priceMovesAt` stays the first notice.
 
 ### Refusals
 
@@ -544,8 +599,10 @@ Your app's own outbox sends the member's mails, keyed on what Adminium writes:
 - a trial's end (`before` on `trialEndsAt`), a booked pause (`pausesAt`), a new price
   (`priceMovesAt`), a change booked (`nextPlan`).
 
-The receipt for each period is the payable's (`receipt`). The cancel page's receipt and the UK
-notices are Adminium's own.
+The receipt for each period is the payable's (`receipt`). Adminium sends these itself, as service
+mail that cannot be switched off: the cancel page's receipt, the decision on a serious reason, the
+cancel page's last word three days before the end, the UK notices, a price that needs a yes, and
+the US second price notice.
 Bookings' outbox has fourteen member mails; read them in its `outbox.ts` for a full set.
 
 ## Staff screens and their rights
@@ -556,9 +613,10 @@ person may take. Your app adds nothing for it. Two rights decide the actions:
 
 | Right | Who | What it allows |
 |---|---|---|
-| `memberships:@:manage` (in an app role) | The front desk | The panel of a member whose row they can read, under their own row limits. Pause, resume, cancel at the end of the period and undo it, change the plan at the renewal, take a desk payment for a period due. |
+| `memberships:@:manage` (in an app role) | The front desk | The panel of a member whose row they can read, under their own row limits. Pause, resume, cancel at the end of the period and undo it, change the plan at the renewal, take a desk payment for a period due, record a cancellation by letter or e-mail. |
 | `payments.manage` (**Set up payments**) | Whoever manages payments | Everything above, and: switching memberships on and off and every setting, cancel now with a refund of the unused part, an upgrade at once for a pay-link member (Adminium 0.4.0-rc.14), moving a member to the plan's new price, ending a trial early, ending every no-card trial early, ending every membership, the test panel. |
 | `payments.view` (**See payment activity**) | | Reads Studio's Memberships tab. |
+| Super Admin | The owners | Reads a serious reason and decides it (accept now or on the day asked, or refuse). |
 | Give refunds (`payments:@:refund` in an app role) | | Refunds a period, through the refund flow. |
 
 Every action is a signed-in person's, never an API key's, and is audited. Bookings gives its owner

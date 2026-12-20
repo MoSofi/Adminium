@@ -195,8 +195,9 @@
       "silent": "Memberships renewed at {provider} and no news came. Renewals are found by asking, more slowly.",
       "putRight": "Member rows of {app} that no longer said what their memberships do, now put right: {n}.",
       "cancelForm": "A cancellation through the cancel form of {app} matched no membership by itself. Look up {name} ({address}), and check with the member at the address on file before acting.",
-      "cancelFormSerious": "{name} ({address}) cancelled their membership of {app} for a serious reason: “{reason}”. It ends on {ends} unless you accept the reason and end it sooner. Check with the member at the address on file, then write to them with your decision.",
-      "cancelFormSeriousWaiting": "A cancellation of {app} for a serious reason is waiting for the owner’s decision."
+      "cancelFormSerious": "{name} ({address}) cancelled their membership of {app} for a serious reason: “{reason}”. It ends on {ends} unless you accept the reason and end it sooner. Check with the member at the address on file, then decide it under Payments → Memberships: the member is mailed your decision.",
+      "cancelFormSeriousWaiting": "A cancellation of {app} for a serious reason is waiting for the owner’s decision.",
+      "cancelLetterSerious": "A cancellation of {app} for a serious reason, received by letter or e-mail, waits for your decision under Payments → Memberships."
     }
   },
   "refund": {
@@ -245,7 +246,8 @@
       "resume": "Resume",
       "undoCancel": "Undo the cancel",
       "undoPause": "Undo the pause",
-      "upgrade": "Upgrade now"
+      "upgrade": "Upgrade now",
+      "recordCancel": "Record a cancellation by letter or e-mail"
     },
     "back": "Back",
     "cancel": {
@@ -349,14 +351,18 @@
       "body": "The new price starts at the member's first renewal at least 30 days after today's e-mail.",
       "done": "The member moves to the plan's new price.",
       "note": "The member gets an e-mail today with a link to cancel. On PayPal they approve it at PayPal; until they do they keep their price.",
-      "submit": "Move to the new price"
+      "submit": "Move to the new price",
+      "offered": "The new price is offered. It applies only once the member agrees.",
+      "bodyConsent": "A dearer price is offered: it starts at the member's first renewal at least 30 days after today's e-mail, and only once they agree. A cheaper one needs no yes.",
+      "noteConsent": "The member gets an e-mail today and agrees signed in. Whoever never agrees keeps their price."
     },
     "nextPlan": "{plan} from {date}, booked",
     "nextPlanPlain": "{plan} from the next renewal, booked",
     "noPeriods": "No periods yet.",
     "notice": {
       "signup": "A sign-up page is open. Nothing is charged until the member finishes it.",
-      "signupUntil": "A sign-up page is open until {date}. Nothing is charged until the member finishes it."
+      "signupUntil": "A sign-up page is open until {date}. Nothing is charged until the member finishes it.",
+      "request": "A cancellation for a serious reason waits for an owner’s decision under Payments → Memberships. The ordinary end stands meanwhile."
     },
     "paidThrough": "Paid through {date}",
     "pastDue": "The {date} renewal failed. The failure rule decides how long the member keeps access.",
@@ -476,6 +482,33 @@
       "then": "Then each period",
       "note": "What is due now is a period of its own, taken at the desk or by pay link. The member moves to the new plan once it is paid.",
       "done": "The upgrade to {plan} is made. The member moves to it once what is due is paid."
+    },
+    "letter": {
+      "title": "Record a cancellation by letter or e-mail",
+      "day": "Arrived on",
+      "late": "It cannot have arrived later than now.",
+      "time": "At",
+      "kind": "Type of cancellation",
+      "ordinary": "Ordinary",
+      "ordinaryHint": "At the end of the period that ran when it arrived, or of the minimum term.",
+      "extraordinary": "For a serious reason",
+      "extraordinaryHint": "The ordinary end is set at once; an owner decides the reason.",
+      "reason": "The reason, as the member gave it",
+      "reasonHelp": "Only the owners read it. Never type an illness the member did not name.",
+      "reasonMissing": "Say the reason.",
+      "endsOn": "End asked for",
+      "endsOnHelp": "Leave empty for the earliest possible.",
+      "mail": "The member is mailed a receipt with the moment it arrived and when the membership ends.",
+      "submit": "Record the cancellation",
+      "doneSerious": "Recorded. The ordinary end is set, and an owner decides the serious reason.",
+      "donePlain": "The cancellation is recorded.",
+      "done": "The cancellation is recorded: the membership ends {date}."
+    },
+    "cancelledForm": "Cancelled through the cancel page, without signing in, on {date}. The member is mailed 3 days before the end.",
+    "cancelledLetter": "Cancelled by a letter or e-mail that arrived on {date}.",
+    "offer": {
+      "waiting": "New price {amount} offered from {date}: the member has not agreed yet and keeps {previous} until they do.",
+      "accepted": "The member agreed to the new price {amount} on {date}."
     }
   }
 }

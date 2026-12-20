@@ -1500,5 +1500,74 @@ export default {
     "footer": "{appName}",
     "contactReply": "您也可以回覆本郵件來終止。",
     "contactPhone": "您也可以致電 {phone} 來終止。"
+  },
+  "membershipRenewalReminder": {
+    "name": "續訂提醒",
+    "subject": "提醒：您的會員資格將於 {renewOn} 續訂 — {appName}",
+    "preheader": "除非您取消，否則將於 {renewOn} 收取 {amount}。",
+    "heading": "除非您在 {cancelBy} 前取消，否則將於 {renewOn} 支付 {amount}",
+    "continues": "除非您終止，否則您的會員資格將自動續訂。",
+    "charge": "{renewOn} 將向您收取 {amount}。",
+    "previousMore": "您上次支付了 {previous}：這次多 {difference}。",
+    "previousLess": "您上次支付了 {previous}。",
+    "previousSame": "您上次支付了 {previous}，與這次相同。",
+    "minimum": "如果您不採取任何行動，從這次續訂起您將至少支付 {minimum}。",
+    "footer": "{appName}"
+  },
+  "membershipCoolingOff": {
+    "name": "續訂後的冷靜期",
+    "subject": "您仍可在 {until} 前取消 — {appName}",
+    "preheader": "您的取消權利有效期至 {until}。",
+    "heading": "您可以在 {until} 前取消",
+    "startTrial": "您的免費試用已結束，付費會員資格已於 {startedOn} 開始。",
+    "startRenewal": "您的會員資格已於 {startedOn} 續訂。",
+    "right": "您有 14 天時間改變主意並取消：截至 {until}。",
+    "refund": "如果您取消，我們將退還您為取消後的天數所支付的費用。",
+    "howAccount": "如需取消，請在 {until} 前在您的帳戶中選擇「撤回」。",
+    "how": "如需取消，請在 {until} 前在 {page} 選擇「撤回」。",
+    "footer": "{appName}"
+  },
+  "membershipCancelDecision": {
+    "name": "關於取消的決定",
+    "subject": "我們對您的取消的決定 — {appName}",
+    "preheader": "關於您於 {receivedAt} 提交的取消。",
+    "heading": "我們對您的取消的決定",
+    "accepted": "我們接受您在 {receivedAt} 取消時提出的重大理由。",
+    "endedNow": "您的會員資格已於今天（{endsOn}）終止，不再收取任何費用。",
+    "endsOn": "您的會員資格將於 {endsOn} 終止，此後不再收取任何費用。",
+    "refused": "我們無法接受您在 {receivedAt} 取消時提出的重大理由。",
+    "ordinary": "您的取消按一般取消處理：您的會員資格將於 {endsOn} 終止。",
+    "note": "原因：{note}",
+    "footer": "{appName}"
+  },
+  "membershipFormEnding": {
+    "name": "會員資格即將終止",
+    "subject": "您的會員資格將於 {endsOn} 終止 — {appName}",
+    "preheader": "不是您本人？登入即可保留。",
+    "heading": "您的會員資格將於 {endsOn} 終止",
+    "ends": "由於我們在 {receivedAt} 收到了取消請求，您的會員資格將於 {endsOn} 終止。",
+    "keepAccount": "不是您本人？請在此之前登入您的帳戶以保留。",
+    "keep": "不是您本人？請在此之前登入 {page} 以保留。",
+    "footer": "{appName}"
+  },
+  "membershipPriceOffer": {
+    "name": "待接受的新價格",
+    "subject": "您的會員資格新價格：您同意嗎？— {appName}",
+    "preheader": "自 {from} 起 {amount}，僅在您同意時生效。",
+    "heading": "您同意自 {from} 起支付 {amount} 嗎？",
+    "offer": "我們希望將您的會員價格從 {previous} 調整為 {amount}，自 {from} 起收取。",
+    "acceptAccount": "只有在您同意時價格才會變更。如需同意，請登入您的帳戶並接受新價格。",
+    "accept": "只有在您同意時價格才會變更。如需同意，請登入 {page} 並接受新價格。",
+    "keep": "如果您不同意，您將繼續支付 {previous}。",
+    "contactReply": "有疑問？請回覆此郵件。",
+    "footer": "{appName}"
+  },
+  "membershipPriceNotice": {
+    "name": "新價格提醒",
+    "subject": "您的會員價格將於 {from} 變更 — {appName}",
+    "preheader": "自 {from} 起 {amount}。",
+    "heading": "自 {from} 起您將支付 {amount}",
+    "change": "您的會員價格將從 {previous} 調整為 {amount}，自 {from} 起收取。",
+    "footer": "{appName}"
   }
 } as const;

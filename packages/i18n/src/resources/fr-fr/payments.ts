@@ -205,8 +205,9 @@ export default {
       "silent": "Des adhésions ont été renouvelées chez {provider} sans qu’aucune nouvelle n’arrive. Les renouvellements sont retrouvés en interrogeant le service, plus lentement.",
       "putRight": "Lignes de membres de {app} qui ne correspondaient plus à leurs adhésions, désormais corrigées : {n}.",
       "cancelForm": "Une résiliation via le formulaire de {app} ne correspondait d’elle-même à aucun abonnement. Recherchez {name} ({address}) et vérifiez auprès du membre à l’adresse enregistrée avant d’agir.",
-      "cancelFormSerious": "{name} ({address}) a résilié son abonnement à {app} pour motif grave : « {reason} ». Il prend fin le {ends}, sauf si vous acceptez le motif et y mettez fin plus tôt. Vérifiez auprès du membre à l’adresse enregistrée, puis écrivez-lui votre décision.",
-      "cancelFormSeriousWaiting": "Une résiliation de {app} pour motif grave attend la décision du propriétaire."
+      "cancelFormSerious": "{name} ({address}) a résilié son abonnement à {app} pour un motif grave : « {reason} ». Il prend fin le {ends}, sauf si vous acceptez le motif et y mettez fin plus tôt. Vérifiez auprès du membre à l’adresse enregistrée, puis décidez dans Paiements → Abonnements : le membre reçoit votre décision par e-mail.",
+      "cancelFormSeriousWaiting": "Une résiliation de {app} pour motif grave attend la décision du propriétaire.",
+      "cancelLetterSerious": "Une résiliation de {app} pour motif grave, reçue par courrier ou par e-mail, attend votre décision dans Paiements → Abonnements."
     }
   },
   "refund": {
@@ -255,7 +256,8 @@ export default {
       "resume": "Reprendre",
       "undoCancel": "Annuler la résiliation",
       "undoPause": "Annuler la pause",
-      "upgrade": "Monter en gamme maintenant"
+      "upgrade": "Monter en gamme maintenant",
+      "recordCancel": "Enregistrer une résiliation reçue par courrier ou e-mail"
     },
     "back": "Retour",
     "cancel": {
@@ -359,14 +361,18 @@ export default {
       "body": "Le nouveau prix s’applique au premier renouvellement du membre au moins 30 jours après l’e-mail d’aujourd’hui.",
       "done": "Le membre passe au nouveau prix de la formule.",
       "note": "Le membre reçoit aujourd’hui un e-mail avec un lien pour résilier. Sur PayPal, il l’approuve chez PayPal ; d’ici là, il garde son prix.",
-      "submit": "Passer au nouveau prix"
+      "submit": "Passer au nouveau prix",
+      "offered": "Le nouveau prix est proposé. Il ne s’applique qu’une fois que le membre l’accepte.",
+      "bodyConsent": "Un prix plus élevé est proposé : il s’applique au premier renouvellement au moins 30 jours après l’e-mail d’aujourd’hui, et seulement si le membre accepte. Un prix plus bas n’a pas besoin d’accord.",
+      "noteConsent": "Le membre reçoit un e-mail aujourd’hui et accepte une fois connecté. Celui qui n’accepte jamais garde son prix."
     },
     "nextPlan": "{plan} à partir du {date}, réservé",
     "nextPlanPlain": "{plan} à partir du prochain renouvellement, réservé",
     "noPeriods": "Aucune période pour l’instant.",
     "notice": {
       "signup": "Une page d’inscription est ouverte. Rien n’est facturé tant que le membre ne l’a pas terminée.",
-      "signupUntil": "Une page d’inscription est ouverte jusqu’au {date}. Rien n’est facturé tant que le membre ne l’a pas terminée."
+      "signupUntil": "Une page d’inscription est ouverte jusqu’au {date}. Rien n’est facturé tant que le membre ne l’a pas terminée.",
+      "request": "Une résiliation pour motif grave attend la décision d’un propriétaire dans Paiements → Abonnements. La fin ordinaire s’applique d’ici là."
     },
     "paidThrough": "Payée jusqu’au {date}",
     "pastDue": "Le renouvellement du {date} a échoué. La règle en cas d’échec décide combien de temps le membre garde l’accès.",
@@ -486,6 +492,33 @@ export default {
       "then": "Puis à chaque période",
       "note": "Ce qui est dû maintenant est une période à part, réglée à l’accueil ou par lien de paiement. Le membre passe à la nouvelle formule une fois qu’elle est payée.",
       "done": "La montée en gamme vers {plan} est faite. Le membre y passe une fois le montant dû payé."
+    },
+    "letter": {
+      "title": "Enregistrer une résiliation reçue par courrier ou e-mail",
+      "day": "Reçue le",
+      "late": "Elle ne peut pas être arrivée plus tard que maintenant.",
+      "time": "À",
+      "kind": "Type de résiliation",
+      "ordinary": "Ordinaire",
+      "ordinaryHint": "À la fin de la période en cours à sa réception, ou de la durée minimale.",
+      "extraordinary": "Pour motif grave",
+      "extraordinaryHint": "La fin ordinaire est fixée tout de suite ; un propriétaire statue sur le motif.",
+      "reason": "Le motif, tel que le membre l’a donné",
+      "reasonHelp": "Seuls les propriétaires le lisent. N’indiquez jamais une maladie que le membre n’a pas nommée.",
+      "reasonMissing": "Indiquez le motif.",
+      "endsOn": "Fin demandée",
+      "endsOnHelp": "Laissez vide pour la date la plus proche possible.",
+      "mail": "Le membre reçoit par e-mail un accusé avec le moment de réception et la date de fin de l’abonnement.",
+      "submit": "Enregistrer la résiliation",
+      "doneSerious": "Enregistrée. La fin ordinaire est fixée, et un propriétaire statue sur le motif grave.",
+      "donePlain": "La résiliation est enregistrée.",
+      "done": "La résiliation est enregistrée : l’abonnement prend fin le {date}."
+    },
+    "cancelledForm": "Résilié via la page de résiliation, sans connexion, le {date}. Le membre reçoit un e-mail 3 jours avant la fin.",
+    "cancelledLetter": "Résilié par un courrier ou e-mail reçu le {date}.",
+    "offer": {
+      "waiting": "Nouveau prix {amount} proposé à partir du {date} : le membre n’a pas encore accepté et garde {previous} d’ici là.",
+      "accepted": "Le membre a accepté le nouveau prix {amount} le {date}."
     }
   }
 } as const;

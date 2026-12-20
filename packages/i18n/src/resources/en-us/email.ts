@@ -1500,5 +1500,74 @@ export default {
     "footer": "{appName}",
     "contactReply": "You can also reply to this email to end it.",
     "contactPhone": "You can also call us on {phone} to end it."
+  },
+  "membershipRenewalReminder": {
+    "name": "Renewal reminder",
+    "subject": "Reminder: your membership renews on {renewOn} — {appName}",
+    "preheader": "{amount} on {renewOn} unless you cancel.",
+    "heading": "You pay {amount} on {renewOn} unless you cancel by {cancelBy}",
+    "continues": "Your membership renews automatically unless you end it.",
+    "charge": "On {renewOn} you will be charged {amount}.",
+    "previousMore": "Your last payment was {previous}: this one is {difference} more.",
+    "previousLess": "Your last payment was {previous}.",
+    "previousSame": "Your last payment was {previous}, the same as this one.",
+    "minimum": "If you do nothing, you will pay at least {minimum} from this renewal on.",
+    "footer": "{appName}"
+  },
+  "membershipCoolingOff": {
+    "name": "Cooling-off after a renewal",
+    "subject": "You can still cancel until {until} — {appName}",
+    "preheader": "Your right to cancel runs until {until}.",
+    "heading": "You may cancel until {until}",
+    "startTrial": "Your free trial ended and your paid membership started on {startedOn}.",
+    "startRenewal": "Your membership renewed on {startedOn}.",
+    "right": "You have 14 days to change your mind and cancel it: until {until}.",
+    "refund": "If you do, we give back what you paid for the days after you cancel.",
+    "howAccount": "To cancel, choose Withdraw in your account with us by {until}.",
+    "how": "To cancel, choose Withdraw on {page} by {until}.",
+    "footer": "{appName}"
+  },
+  "membershipCancelDecision": {
+    "name": "Decision on a cancellation",
+    "subject": "Our decision on your cancellation — {appName}",
+    "preheader": "About your cancellation of {receivedAt}.",
+    "heading": "Our decision on your cancellation",
+    "accepted": "We accept the serious reason you gave when you cancelled on {receivedAt}.",
+    "endedNow": "Your membership has ended today, {endsOn}. Nothing more is charged.",
+    "endsOn": "Your membership ends on {endsOn}. Nothing more is charged after that.",
+    "refused": "We could not accept the serious reason you gave when you cancelled on {receivedAt}.",
+    "ordinary": "Your cancellation stands as an ordinary one: your membership ends on {endsOn}.",
+    "note": "Why: {note}",
+    "footer": "{appName}"
+  },
+  "membershipFormEnding": {
+    "name": "Membership ends soon",
+    "subject": "Your membership ends on {endsOn} — {appName}",
+    "preheader": "Not you? Sign in to keep it.",
+    "heading": "Your membership ends on {endsOn}",
+    "ends": "Your membership ends on {endsOn} because of a cancellation we received on {receivedAt}.",
+    "keepAccount": "Not you? Sign in to your account with us before then to keep it.",
+    "keep": "Not you? Sign in on {page} before then to keep it.",
+    "footer": "{appName}"
+  },
+  "membershipPriceOffer": {
+    "name": "New price to accept",
+    "subject": "A new price for your membership: do you agree? — {appName}",
+    "preheader": "{amount} from {from}, only if you agree.",
+    "heading": "Do you agree to pay {amount} from {from}?",
+    "offer": "We would like to change the price of your membership from {previous} to {amount}, charged from {from}.",
+    "acceptAccount": "The price changes only if you agree. To agree, sign in to your account with us and accept the new price.",
+    "accept": "The price changes only if you agree. To agree, sign in on {page} and accept the new price.",
+    "keep": "If you do not agree, you go on paying {previous}.",
+    "contactReply": "Questions? Reply to this email.",
+    "footer": "{appName}"
+  },
+  "membershipPriceNotice": {
+    "name": "New price reminder",
+    "subject": "Your membership price changes on {from} — {appName}",
+    "preheader": "{amount} from {from}.",
+    "heading": "From {from} you pay {amount}",
+    "change": "The price of your membership changes from {previous} to {amount}, charged from {from}.",
+    "footer": "{appName}"
   }
 } as const;

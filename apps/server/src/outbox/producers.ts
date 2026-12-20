@@ -113,6 +113,8 @@ import { outboxContext } from './context.js';
 import { notDropped } from './dropped.js';
 import { entryOf, periodOf, renewalNoticeDays } from '../memberships/plans.js';
 import { RENEW_DAYS_DEFAULT } from '../memberships/states.js';
+import { ukHoldsAppMail } from '../memberships/uk-hold.js';
+import { rowKeyOf } from '../payments/payables.js';
 import { producedLanguage } from './language.js';
 import { expiringLinksOf, releasedLinksOf, withLinks, type ReleasedLink } from './release.js';
 import { repeatKeyOf } from './repeat-key.js';
@@ -742,6 +744,27 @@ export function createOutboxProducers(deps: OutboxDeps): OutboxProducers {
     }
   }
 
+  /**
+   * Whether an app's own mail to a member is held for a membership the UK
+   * rules reach: the engine sends the notice it stands for (`memberships/uk.ts`).
+   * `about` reads a status move by the member table's own status words.
+   */
+  async function heldForUk(box: LiveOutbox, table: ResolvedTable, row: Row, about: { renewal: { interval: string; intervalCount: number } | null } | { column: string; before: Row | null }): Promise<boolean> {
+    const name = { connectionId: box.connectionId, appKey: box.appKey, membersTable: table.id };
+    const settings = await membershipsRepo(deps.meta).settingsFor(name).catch(() => null);
+    const entry = settings === null ? null : await entryOf(settings);
+    if (entry === null || table.primaryKey.length === 0) return false;
+    if ('renewal' in about) return ukHoldsAppMail(deps.meta, name, rowKeyOf(table, row), 'renewal', null, about.renewal as never);
+    const status = entry.member.status;
+    if (about.column !== status.column) return false;
+    const statusOf = (value: unknown) => (Object.entries(status.values).find(([, word]) => word === String(value))?.[0] ?? null) as string | null;
+    const to = statusOf(row[status.column]);
+    if (to !== 'cancelling' && to !== 'ended') return false;
+    const left = statusOf(about.before?.[status.column]);
+    const before = left === 'pastDue' ? 'past_due' : left;
+    return ukHoldsAppMail(deps.meta, name, rowKeyOf(table, row), to === 'cancelling' ? 'ending' : 'ended', before as never);
+  }
+
   async function onRecordEvent(event: RecordWriteEvent): Promise<void> {
     if (event.action === 'delete') return onRemoved(event);
     if (event.after === null) return;
@@ -778,6 +801,8 @@ export function createOutboxProducers(deps: OutboxDeps): OutboxProducers {
               const to = Array.isArray(change.to) ? change.to : [change.to];
               const value = event.after[change.column];
               if (!to.some((candidate) => sameValue(candidate, value)) || sameValue(event.before[change.column], value)) continue;
+              // A member's own mail on a cancel or its end: the engine's UK notice goes instead.
+              if (producer.staff === undefined && (await heldForUk(box, event.table, event.after, { column: change.column, before: event.before }))) continue;
             }
           } else continue;
           if (event.cause === 'undo' && 'onCreate' in producer) continue;
@@ -842,7 +867,12 @@ export function createOutboxProducers(deps: OutboxDeps): OutboxProducers {
       for (const row of rows) {
         if (!holds(before.where, row)) continue;
         let hours: number;
-        if ('memberships' in lead) hours = renewalNoticeDays(renewalDays!, await periodOfPlan(memberEntry === null ? null : row[memberEntry.member.plan])) * 24;
+        if ('memberships' in lead) {
+          // A renewal the UK rules remind of: the engine's reminder goes instead.
+          const period = await periodOfPlan(memberEntry === null ? null : row[memberEntry.member.plan]);
+          if (producer.staff === undefined && (await heldForUk(box, source, row, { renewal: period }))) continue;
+          hours = renewalNoticeDays(renewalDays!, period) * 24;
+        }
         else {
           const person = await rowOf(db, view, lead.table, row[lead.via]);
           const chosen = person?.[lead.column];

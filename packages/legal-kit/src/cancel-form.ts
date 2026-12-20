@@ -3,8 +3,9 @@
  * The cancel page's fields (§ 312k BGB) and the rules each is held to: the
  * type of cancellation and, for an extraordinary one, the reason (Abs. 2
  * S. 3 Nr. 1 a); the name and address that identify the person (b, e); the
- * plan that identifies the contract (c); the end (d, the earliest possible
- * when none is given). Adminium holds what it is sent to the same rules and
+ * plan that identifies the contract (c), with the member's first name where
+ * one person pays for several on one plan (a parent for two children); the
+ * end (d, the earliest possible when none is given). Adminium holds what it is sent to the same rules and
  * remains the judge.
  *
  * What is typed is quoted back in the receipt sent to the address typed, so
@@ -20,6 +21,8 @@ export type CancelKind = (typeof CANCEL_KINDS)[number];
 /** The typed fields and their limits. */
 export const CANCEL_FIELDS = {
   name: { max: 120, digits: 0 },
+  /** The member's first name, where the person cancelling pays for several on one plan; never a list of names on the page. */
+  member: { max: 60, digits: 0 },
   reason: { max: 500, digits: 12 },
   email: { max: 254 },
 } as const satisfies Record<string, FieldRule>;
@@ -29,6 +32,7 @@ export type CancelField = keyof typeof CANCEL_FIELDS;
 export interface CancelValues {
   kind?: CancelKind | null;
   name?: string | null;
+  member?: string | null;
   reason?: string | null;
   email?: string | null;
   endsOn?: string | null;
@@ -54,6 +58,8 @@ export function checkCancellation(values: CancelValues): Partial<Record<CancelFi
   if (name !== null) out.name = name;
   const email = cancelFieldProblem('email', values.email, true);
   if (email !== null) out.email = email;
+  const member = cancelFieldProblem('member', values.member, false);
+  if (member !== null) out.member = member;
   const reason = cancelFieldProblem('reason', values.reason, values.kind === 'extraordinary');
   if (reason !== null) out.reason = reason;
   const day = (values.endsOn ?? '').trim();

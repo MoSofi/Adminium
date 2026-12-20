@@ -20,7 +20,7 @@
  */
 import { addInterval, isProviderError } from '@adminium/add-on-contracts';
 import type { MembershipEntry } from '@adminium/manifest';
-import { membershipsRepo, type Membership, type MembershipPeriod } from '@adminium/meta';
+import { membershipsRepo, type Membership, type MembershipPeriod, type MembershipSettings } from '@adminium/meta';
 
 import type { ConnectionManager } from '../connections/manager.js';
 import type { PayableSources } from '../payments/payables.js';
@@ -31,7 +31,8 @@ import type { MembershipPlan } from './plans.js';
 import { settleMembership } from './settle.js';
 import { DAY_MS } from './states.js';
 import { TRIAL_END_NOTICE_MS } from './trials.js';
-import { sendEndingNotice } from './uk.js';
+import { offerPrice, priceConsentOn } from './price-consent.js';
+import { sendEndingNotice, type UkNoticeDeps } from './uk.js';
 
 /** The least notice of a dearer price. */
 export const PRICE_NOTICE_MS = 30 * DAY_MS;
@@ -183,8 +184,19 @@ export function priceMovesAt(membership: Pick<Membership, 'paidThrough' | 'renew
   return renewal;
 }
 
-/** Moves a member to the plan's price now: charged from the first renewal 30 or more days away; a cheaper price at the next one. */
-export async function movePrice(deps: ActionDeps, entry: MembershipEntry, membership: Membership, plan: MembershipPlan): Promise<ActionAnswer> {
+/**
+ * Moves a member to the plan's price now: charged from the first renewal 30
+ * or more days away; a cheaper price at the next one. Where a dearer price
+ * needs the member's yes (`price-consent.ts`), it is offered instead, and
+ * moves only once they accept. Answers `offered` when it was offered.
+ */
+export async function movePrice(
+  deps: ActionDeps & Pick<UkNoticeDeps, 'contact'>,
+  entry: MembershipEntry,
+  membership: Membership,
+  plan: MembershipPlan,
+  options: { settings?: Pick<MembershipSettings, 'priceConsent'> | null; by?: string | null } = {},
+): Promise<ActionAnswer & { offered?: boolean }> {
   const at = (deps.now ?? Date.now)();
   if (!['active', 'past_due', 'paused', 'trialing'].includes(membership.status) || membership.cancelAtPeriodEnd) return refused('NOT_NOW', 'This membership is ending.');
   if (plan.key !== membership.planKey || plan.currency !== membership.currency) return refused('NOT_NOW', "This is not the member's plan.");
@@ -192,6 +204,13 @@ export async function movePrice(deps: ActionDeps, entry: MembershipEntry, member
   const dearer = Number(plan.amount) > Number(membership.priceAmount);
   const from = dearer ? priceMovesAt(membership, plan, at) : (membership.renewsOn ?? membership.paidThrough);
   if (from === null) return refused('NOT_NOW', 'This membership has no renewal to move.');
+  const settings = options.settings === undefined ? await membershipsRepo(deps.meta).settingsFor(membership) : options.settings;
+  if (dearer && (await priceConsentOn(deps.meta, settings))) {
+    const offered = await offerPrice(deps, entry, membership, plan, from, options.by ?? null);
+    return offered.ok ? { ok: true, offered: true } : offered;
+  }
+  // A move made by staff overtakes an offer still waiting for an answer.
+  await membershipsRepo(deps.meta).closeOffers(membership.id, at);
   const after = await moved(deps, entry, membership, { priceMoveFrom: from }, at);
   return after === null ? refused('NOT_NOW', CHANGED) : { ok: true };
 }

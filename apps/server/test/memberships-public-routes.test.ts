@@ -10,7 +10,8 @@
  * mailbox; a plan the key does not read is the 404 a missing one is; with
  * no service it is refused `service-away`, and nothing is left. `mine`
  * answers only to a proved session, and says plainly when the person holds
- * nothing. An action on a membership that is not theirs is the one 404.
+ * nothing. An action on a membership that is not theirs is the one 404. A
+ * dearer price offered is shown with its yes, and accepted signed in.
  * Nothing of a payment service is ever in an answer.
  */
 import { validateManifest, type AppManifest } from '@adminium/manifest';
@@ -127,7 +128,7 @@ describe.each(LEGS)('the public membership routes — %s', (dialect, available) 
     const repo = membershipsRepo(h.meta);
     const started = await repo.start({ connectionId: h.connectionId, appKey: 'studio', membersTable: tableId('memberships'), customerKey: '2', way: 'trial', provider: null, mode: 'live', planKey: '7', priceAmount: '30.00', currency: 'EUR', quantity: 1, status: 'trialing', trialEndsAt: Date.now() + 86_400_000 });
     if (!started.ok) throw new Error('slot taken');
-    for (const path of ['cancel', 'undo-cancel', 'manage', 'join', 'withdraw']) {
+    for (const path of ['cancel', 'undo-cancel', 'manage', 'join', 'withdraw', 'accept-price']) {
       const res = await g.request('POST', `/memberships/${path}`, { payload: { id: started.membership.id }, session: mia });
       expect(res.statusCode, `${path}: ${res.body}`).toBe(404);
     }
@@ -168,6 +169,28 @@ describe.each(LEGS)('the public membership routes — %s', (dialect, available) 
     await repo.move(started.membership.id, started.membership.version, { status: 'ended' });
     const now = (await repo.settingsOfApp(h.connectionId, 'studio'))[0]!;
     await repo.changeSettings(now.id, now.version, { upgradesAtOnce: false }, null);
+  });
+
+  it.skipIf(!available)('shows a dearer price offered with its yes, and moves it once the member accepts', async () => {
+    const repo = membershipsRepo(h.meta);
+    const day = 86_400_000;
+    const started = await repo.start({ connectionId: h.connectionId, appKey: 'studio', membersTable: tableId('memberships'), customerKey: '1', way: 'link', provider: null, mode: 'live', planKey: '7', priceAmount: '25.00', currency: 'EUR', quantity: 1, status: 'active' });
+    if (!started.ok) throw new Error('slot taken');
+    const renewal = Date.now() + 40 * day;
+    const held = (await repo.move(started.membership.id, started.membership.version, { paidThrough: renewal, renewsOn: renewal }))!;
+    await repo.offerPrice({ membershipId: held.id, amount: '30.00', previous: '25.00', currency: 'EUR', movesFrom: renewal, offeredBy: null });
+    const mine = await g.request('GET', '/memberships/mine', { session: mia });
+    const line = (mine.json() as { data: { memberships: { id: string; actions: string[]; priceOffer: unknown; coolingOffUntil: unknown }[] } }).data.memberships.find((one) => one.id === held.id)!;
+    expect(line).toMatchObject({ priceOffer: { amount: '30.00', previous: '25.00', currency: 'EUR', from: new Date(renewal).toISOString() }, coolingOffUntil: null });
+    expect(line.actions).toContain('accept-price');
+    const yes = await g.request('POST', '/memberships/accept-price', { payload: { id: held.id }, session: mia });
+    expect(yes.statusCode, yes.body).toBe(200);
+    expect((await repo.get(held.id))!.priceMoveFrom).toBe(renewal);
+    const again = await g.request('POST', '/memberships/accept-price', { payload: { id: held.id }, session: mia });
+    expect(again.statusCode, again.body).toBe(409);
+    const after = (await g.request('GET', '/memberships/mine', { session: mia })).json() as { data: { memberships: { id: string; actions: string[]; priceOffer: unknown }[] } };
+    expect(after.data.memberships.find((one) => one.id === held.id)).toMatchObject({ priceOffer: null });
+    await repo.move(held.id, (await repo.get(held.id))!.version, { status: 'ended' });
   });
 
   it.skipIf(!available)("starts no sign-up while the app's payments are switched off, a no-card trial neither", async () => {

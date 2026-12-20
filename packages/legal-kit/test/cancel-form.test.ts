@@ -24,4 +24,10 @@ describe('the cancel page (§ 312k BGB)', () => {
     expect(checkCancellation({ name: 'Mia', email: 'mia@example.com', endsOn: 'soon' })).toEqual({ endsOn: 'plain' });
     expect(checkCancellation({ name: 'Mia 2', email: 'nope' })).toEqual({ name: 'digits', email: 'email' });
   });
+
+  it('takes the member’s first name to tell two memberships of one payer apart, as plain text', () => {
+    expect(checkCancellation({ name: 'Mia Weber', email: 'mia@example.com', member: 'Lena' })).toEqual({});
+    expect(checkCancellation({ name: 'Mia Weber', email: 'mia@example.com', member: 'Lena 2' })).toEqual({ member: 'digits' });
+    expect(checkCancellation({ name: 'Mia Weber', email: 'mia@example.com', member: 'x'.repeat(61) })).toEqual({ member: 'too-long' });
+  });
 });

@@ -11,6 +11,8 @@
  *   POST  /payments/memberships/trials-early    end every no-card trial on a date, or take that back
  *   POST  /payments/memberships/end-every       end every membership at its period's end, or take that back
  *   POST  /payments/memberships/rehearse        walk a test membership through a renewal, a failure, a cancel
+ *   GET   /payments/memberships/requests        one table's cancellations for a serious reason, open or decided
+ *   POST  /payments/memberships/request         the owner's decision on one: accept (now, or on the day asked) or refuse
  *
  * ─── WHO MAY DO WHAT ─────────────────────────────────────────────────
  *
@@ -23,6 +25,11 @@
  * refund flow's own (`/payments/refunds`), by the period's payment. Every
  * change is a signed-in person's, never an API key's, and audited.
  *
+ * A cancellation that came by letter or e-mail is recorded by the front desk
+ * too (`record-cancel`), with the moment it arrived. A serious reason is read
+ * and decided by the owners (Super Admins) only: the other payment managers
+ * see that a request waits, never its reason.
+ *
  * Switching memberships on is refused while the operator has payments off,
  * and before the rule for a failed renewal is chosen; switching on switches
  * on the app's periods table for payments, so a period can be paid online.
@@ -31,7 +38,8 @@
  */
 import { PAYMENT_MODES, PORTAL_WARNINGS, type DemoSubscriptionBackend } from '@adminium/add-on-contracts';
 import type { MembershipEntry } from '@adminium/manifest';
-import { keptPaymentsRepo, MEMBERSHIP_STATUSES, MEMBERSHIP_WAYS, membershipsRepo, payableProfilesRepo, type Membership, type MembershipSettings, type MembershipSettingsChange, type MetaDb } from '@adminium/meta';
+import { keptPaymentsRepo, MEMBERSHIP_CANCELLED_BY, MEMBERSHIP_REQUEST_STATES, MEMBERSHIP_STATUSES, MEMBERSHIP_WAYS, membershipsRepo, payableProfilesRepo, type DsnCrypto, type Membership, type MembershipCancelRequest, type MembershipSettings, type MembershipSettingsChange, type MetaDb } from '@adminium/meta';
+import { CANCEL_FIELDS, CANCEL_KINDS } from '@adminium/legal-kit';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
@@ -48,6 +56,11 @@ import { readPlan } from '../../memberships/link.js';
 import { longTermPlans, planOf, type MembershipPlan } from '../../memberships/plans.js';
 import { entryOf } from '../../memberships/settle.js';
 import { cancelNow, deskPaid, endTrialEarly, movePrice, pauseMembership, resumeMembership, runningPeriod, unusedPart, type RefundFn } from '../../memberships/staff.js';
+import { decideRequest, recordLetter, DECISION_NOTE_MAX } from '../../memberships/requests.js';
+import { endingOf } from '../../memberships/uk.js';
+import { priceConsentOn } from '../../memberships/price-consent.js';
+import { recipientLocale } from '../../i18n/server-i18n.js';
+import { LOCALES } from '@adminium/i18n';
 import { END_EVERY_UNDO_MS, endEveryJob, endEveryState } from '../../memberships/end-every.js';
 import { rehearse, rehearseStepsOf, REHEARSE_STEPS } from '../../memberships/rehearse.js';
 import { endTrialsEarly, trialsEarlyState, undoEndTrialsEarly } from '../../memberships/trials.js';
@@ -78,6 +91,8 @@ export interface MembershipStaffDeps {
   reachesRow?: (request: FastifyRequest, connectionId: string, table: string, key: string) => Promise<boolean>;
   /** The payment services with a recurring half loaded, by key: whose card page warnings Studio shows. None when not given. */
   subscriptionServices?: () => readonly string[];
+  /** What seals a serious reason and the address it came from (the cancel page's own); without it, none is read or recorded. */
+  crypto?: DsnCrypto;
 }
 
 const planLine = z.object({ key: z.string(), name: z.string(), amount: z.string(), currency: z.string(), interval: z.string(), intervalCount: z.number().int(), active: z.boolean() });
@@ -101,6 +116,10 @@ const settingsView = z.object({
   ways: z.array(z.enum(MEMBERSHIP_WAYS)),
   /** The UK subscription rules set by hand, or null: as the business's country says. */
   ukRules: z.enum(['on', 'off']).nullable(),
+  /** Whether a dearer price waits for the member's yes, set by hand; null: as the business's country says (Germany). */
+  priceConsent: z.enum(['on', 'off']).nullable(),
+  /** Whether the US second price notice goes out, set by hand; null: as the business's country says (the United States). */
+  usNotices: z.enum(['on', 'off']).nullable(),
 });
 const countsView = z.object({
   current: z.number().int(),
@@ -113,6 +132,8 @@ const countsView = z.object({
   signupsOpen: z.number().int(),
   needsLook: z.number().int(),
   ended: z.number().int(),
+  /** Cancellations for a serious reason waiting for the owner's decision. */
+  requests: z.number().int(),
 });
 const endEveryView = z.object({ at: z.string(), count: z.number().int(), undone: z.boolean(), undoUntil: z.string().nullable(), atOnce: z.number().int() }).nullable();
 /** An active plan whose minimum term binds members longer than 24 months, warned of on the card. */
@@ -154,7 +175,42 @@ const memberView = z.object({
   graceEndsAt: z.string().nullable(),
   createdAt: z.string(),
   endedAt: z.string().nullable(),
+  /** How the cancel that stands arrived: the cancel page (signed in or not) or a letter staff recorded; null for one made signed in, or none. */
+  cancelledBy: z.enum(MEMBERSHIP_CANCELLED_BY).nullable(),
+  /** When that cancel arrived. */
+  cancelReceivedAt: z.string().nullable(),
 });
+/** A dearer price offered where it needs the member's yes, and whether they gave it. */
+const offerView = z.object({ amount: z.string(), previous: z.string(), currency: z.string(), movesFrom: z.string(), offeredAt: z.string(), acceptedAt: z.string().nullable() }).nullable();
+/** A cancellation for a serious reason. `reason` only for the owners; `null` with `reasonHidden` for everyone else. */
+const requestView = z.object({
+  id: z.string(),
+  membershipId: z.string(),
+  memberKey: z.string().nullable(),
+  planKey: z.string().nullable(),
+  source: z.enum(MEMBERSHIP_CANCELLED_BY),
+  state: z.enum(MEMBERSHIP_REQUEST_STATES),
+  receivedAt: z.string(),
+  wishedOn: z.string().nullable(),
+  fallbackAt: z.string().nullable(),
+  endsAt: z.string().nullable(),
+  refund: z.string().nullable(),
+  note: z.string().nullable(),
+  decidedAt: z.string().nullable(),
+  reason: z.string().nullable(),
+  reasonHidden: z.boolean(),
+  /** What ending it now would give back of the period running now, pre-filled; null when nothing was paid online for it. */
+  unused: z.string().nullable(),
+  /** What ending it on the day asked would give back of the period running then, pre-filled; null as above, or with no day asked. */
+  unusedAsked: z.string().nullable(),
+  currency: z.string().nullable(),
+});
+const requestsReply = z.object({ data: z.object({ requests: z.array(requestView), mayDecide: z.boolean() }) });
+const decisionBody = z.discriminatedUnion('decision', [
+  z.object({ id, decision: z.literal('accept'), end: z.enum(['now', 'asked']), refund: z.string().regex(/^\d{1,12}(\.\d{1,4})?$/).nullable() }).strict(),
+  z.object({ id, decision: z.literal('refuse'), note: z.string().trim().min(1).max(DECISION_NOTE_MAX) }).strict(),
+]);
+const decisionReply = z.object({ data: z.object({ request: requestView, refunded: z.boolean().nullable() }) });
 const periodView = z.object({
   id: z.string(),
   kind: z.enum(['period', 'difference', 'fee', 'trial']),
@@ -173,8 +229,8 @@ const periodView = z.object({
   /** When the member's bank opened a dispute on it. */
   disputedAt: z.string().nullable(),
 });
-const STAFF_ACTIONS = ['pause', 'resume', 'cancel', 'undo-cancel', 'change', 'upgrade', 'desk-payment', 'cancel-now', 'move-price', 'end-trial'] as const;
-const DESK_ACTIONS: readonly (typeof STAFF_ACTIONS)[number][] = ['pause', 'resume', 'cancel', 'undo-cancel', 'change', 'desk-payment'];
+const STAFF_ACTIONS = ['pause', 'resume', 'cancel', 'undo-cancel', 'change', 'upgrade', 'desk-payment', 'cancel-now', 'move-price', 'end-trial', 'record-cancel'] as const;
+const DESK_ACTIONS: readonly (typeof STAFF_ACTIONS)[number][] = ['pause', 'resume', 'cancel', 'undo-cancel', 'change', 'desk-payment', 'record-cancel'];
 const memberReply = z.object({
   data: z.object({
     membership: memberView,
@@ -190,6 +246,12 @@ const memberReply = z.object({
     plans: z.array(planLine),
     /** Whether this person may give a period's payment back (the refund flow's right). */
     mayRefund: z.boolean(),
+    /** The newest price offered that needs the member's yes, and their answer; null when none. */
+    priceOffer: offerView,
+    /** Whether a dearer price waits for the member's yes on this table (the switch, or a German shop). */
+    priceConsent: z.boolean(),
+    /** Cancellations of it for a serious reason, newest first (the reason only for the owners). */
+    requests: z.array(requestView),
   }),
 });
 /** A record page's question: the membership of this record, or null when it has none this person may see. */
@@ -203,8 +265,30 @@ const actionBody = z.discriminatedUnion('action', [
   z.object({ id, action: z.literal('desk-payment'), periodId: id, way: z.enum(['card', 'cash', 'bank-transfer']), reference: z.string().max(64).nullable(), key: z.string().regex(/^[A-Za-z0-9_-]{8,40}$/) }).strict(),
   z.object({ id, action: z.literal('cancel-now'), refund: z.string().regex(/^\d{1,12}(\.\d{1,4})?$/).nullable() }).strict(),
   z.object({ id, action: z.literal('end-trial'), endsAt: z.string().datetime() }).strict(),
+  /** A cancellation that arrived by letter or e-mail, with the moment it arrived: that moment sets the end. */
+  z
+    .object({
+      id,
+      action: z.literal('record-cancel'),
+      receivedAt: z.string().datetime(),
+      kind: z.enum(CANCEL_KINDS),
+      reason: z.string().trim().max(CANCEL_FIELDS.reason.max).nullable(),
+      endsOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable(),
+      locale: z.enum(LOCALES.map((one) => one.tag) as [string, ...string[]]).optional(),
+    })
+    .strict(),
 ]);
-const actionReply = z.object({ data: z.object({ done: z.literal(true), refunded: z.boolean().nullable() }) });
+const actionReply = z.object({
+  data: z.object({
+    done: z.literal(true),
+    refunded: z.boolean().nullable(),
+    /** A dearer price that needs the member's yes was offered, not moved. */
+    offered: z.boolean().optional(),
+    /** When a recorded cancellation ends it, and whether a serious reason waits for the owner. */
+    endsAt: z.string().nullable().optional(),
+    request: z.boolean().optional(),
+  }),
+});
 const previewBody = z.object({ id, plan: z.string().min(1).max(255) }).strict();
 /** What an upgrade at once makes due now, then each period's price after it. */
 const previewReply = z.object({ data: z.object({ amount: z.string(), currency: z.string(), until: z.string().nullable(), then: z.string() }) });
@@ -227,6 +311,8 @@ const settingsBody = z
         renewDaysBefore: z.number().int().min(1).max(60).nullable(),
         ways: z.array(z.enum(MEMBERSHIP_WAYS)).min(1).max(3),
         ukRules: z.enum(['on', 'off']).nullable(),
+        priceConsent: z.enum(['on', 'off']).nullable(),
+        usNotices: z.enum(['on', 'off']).nullable(),
       })
       .partial()
       .strict(),
@@ -274,12 +360,15 @@ export function viewOfMembership(one: Membership, at: number): z.infer<typeof me
     graceEndsAt: one.status === 'past_due' ? iso(one.graceEndsAt) : null,
     createdAt: new Date(one.createdAt).toISOString(),
     endedAt: iso(one.endedAt),
+    // Shown while the cancel stands: one taken back at the service leaves no mark to read.
+    cancelledBy: endingOf(one) === null ? null : one.cancelledBy,
+    cancelReceivedAt: endingOf(one) === null ? null : iso(one.cancelReceivedAt),
   };
 }
 
 function settingsViewOf(settings: MembershipSettings): z.infer<typeof settingsView> {
-  const { id: settingsId, version, connectionId, appKey, membersTable, enabled, upgradesAtOnce, trialsOn, trialsNeedCard, trialCredits, failedRule, graceDays, linkGraceDays, renewDaysBefore, ways, ukRules } = settings;
-  return { id: settingsId, version, connectionId, appKey, membersTable, enabled, upgradesAtOnce, trialsOn, trialsNeedCard, trialCredits, failedRule, graceDays, linkGraceDays, renewDaysBefore, ways, ukRules };
+  const { id: settingsId, version, connectionId, appKey, membersTable, enabled, upgradesAtOnce, trialsOn, trialsNeedCard, trialCredits, failedRule, graceDays, linkGraceDays, renewDaysBefore, ways, ukRules, priceConsent, usNotices } = settings;
+  return { id: settingsId, version, connectionId, appKey, membersTable, enabled, upgradesAtOnce, trialsOn, trialsNeedCard, trialCredits, failedRule, graceDays, linkGraceDays, renewDaysBefore, ways, ukRules, priceConsent, usNotices };
 }
 
 /** What each staff action asks for beyond the panel: a payment manager's right, or the front desk's. */
@@ -299,6 +388,8 @@ export function staffActionsOf(membership: Membership, rights: { manage: boolean
   if (membership.status !== 'ended') out.push('cancel-now');
   if (running && !membership.cancelAtPeriodEnd && membership.way !== 'trial') out.push('move-price');
   if (membership.way === 'trial' && membership.status === 'trialing') out.push('end-trial');
+  // A cancellation by letter or e-mail: while it runs, even one ending already (a serious reason may still come by post).
+  if (running || membership.status === 'cancelling') out.push('record-cancel');
   return out.filter((action) => rights.manage || (rights.desk && DESK_ACTIONS.includes(action)));
 }
 
@@ -351,6 +442,44 @@ export function membershipStaffRoutes(deps: MembershipStaffDeps): FastifyPluginA
     return { membership, settings, entry };
   }
 
+  /** Whether this person reads and decides a serious reason: an owner (Super Admin). */
+  const isOwner = async (request: FastifyRequest): Promise<boolean> => (await deps.app.rbac.resolve(request)).superAdmin === true;
+
+  /** A request as staff see it: the reason only for an owner, the refunds pre-filled. */
+  async function requestViewOf(one: MembershipCancelRequest, owner: boolean, at: number): Promise<z.infer<typeof requestView>> {
+    const membership = await repo.get(one.membershipId);
+    let reason: string | null = null;
+    if (owner && deps.crypto !== undefined) {
+      try {
+        reason = deps.crypto.decrypt(one.reason);
+      } catch {
+        reason = null;
+      }
+    }
+    const running = membership === null || one.state !== 'open' ? null : await runningPeriod({ meta }, membership, at);
+    const then = membership === null || one.state !== 'open' || one.wishedOn === null || one.wishedOn <= at ? null : await runningPeriod({ meta }, membership, one.wishedOn);
+    return {
+      id: one.id,
+      membershipId: one.membershipId,
+      memberKey: membership?.memberKey ?? null,
+      planKey: membership?.planKey ?? null,
+      source: one.source,
+      state: one.state,
+      receivedAt: new Date(one.receivedAt).toISOString(),
+      wishedOn: iso(one.wishedOn),
+      fallbackAt: iso(one.fallbackAt),
+      endsAt: iso(one.endsAt),
+      refund: one.refund,
+      note: one.note,
+      decidedAt: iso(one.decidedAt),
+      reason,
+      reasonHidden: !owner,
+      unused: running === null || running.attemptId === null ? null : unusedPart(running, at),
+      unusedAsked: then === null || then.attemptId === null ? null : unusedPart(then, one.wishedOn!),
+      currency: membership?.currency ?? null,
+    };
+  }
+
   const refusal = (answer: Extract<ActionAnswer, { ok: false }>): never => {
     throw new ValidationFailedError(answer.message, { reason: answer.code.toLowerCase().replaceAll('_', '-') });
   };
@@ -379,7 +508,19 @@ export function membershipStaffRoutes(deps: MembershipStaffDeps): FastifyPluginA
             trialsEarly: early === null ? null : { endsAt: new Date(early.endsAt).toISOString(), count: early.count },
             endEvery: ending === null ? null : { at: new Date(ending.at).toISOString(), count: ending.ended.length, undone: ending.undone, undoUntil: ending.undoUntil === null ? null : new Date(ending.undoUntil).toISOString(), atOnce: ending.atOnce.length },
             settings: settingsViewOf(settings),
-            counts: { current: by('active'), trial: by('trialing'), pastDue: by('past_due'), ending: by('cancelling') + counts.ending, lapsed: by('lapsed'), paused: by('paused'), pausing: counts.pausing, signupsOpen: counts.signupsOpen, needsLook: counts.needsLook, ended: by('ended') },
+            counts: {
+              current: by('active'),
+              trial: by('trialing'),
+              pastDue: by('past_due'),
+              ending: by('cancelling') + counts.ending,
+              lapsed: by('lapsed'),
+              paused: by('paused'),
+              pausing: counts.pausing,
+              signupsOpen: counts.signupsOpen,
+              needsLook: counts.needsLook,
+              ended: by('ended'),
+              requests: await repo.countOpenRequests(settings),
+            },
           });
         }
       }
@@ -521,6 +662,17 @@ export function membershipStaffRoutes(deps: MembershipStaffDeps): FastifyPluginA
             plan: plan === null ? null : lineOf(plan),
             plans,
             mayRefund: (await request.can(PERMISSIONS.paymentsRefund)) || rights.manage,
+            priceConsent: await priceConsentOn(meta, await repo.settingsFor(membership)),
+            priceOffer: await (async () => {
+              const offer = await repo.latestOffer(membership.id);
+              return offer === null ? null : { amount: offer.amount, previous: offer.previous, currency: offer.currency, movesFrom: new Date(offer.movesFrom).toISOString(), offeredAt: new Date(offer.offeredAt).toISOString(), acceptedAt: iso(offer.acceptedAt) };
+            })(),
+            requests: await (async () => {
+              const owner = await isOwner(request);
+              const out: z.infer<typeof requestView>[] = [];
+              for (const one of await repo.cancelRequestsFor(membership.id)) out.push(await requestViewOf(one, owner, at));
+              return out;
+            })(),
           },
         };
       },
@@ -556,7 +708,8 @@ export function membershipStaffRoutes(deps: MembershipStaffDeps): FastifyPluginA
       const actions = deps.actions;
       const refund: RefundFn = (attemptId, amount, key) => deps.refund(request, attemptId, amount, key);
       const plan = async (key: string) => readPlan(actions, entry, membership, key);
-      let answer: ActionAnswer & { refunded?: boolean };
+      let answer: ActionAnswer & { refunded?: boolean; offered?: boolean };
+      let recorded: { endsAt: number | null; request: boolean } | null = null;
       switch (body.action) {
         case 'pause':
           answer = await pauseMembership(actions, entry, membership);
@@ -585,7 +738,7 @@ export function membershipStaffRoutes(deps: MembershipStaffDeps): FastifyPluginA
         case 'move-price': {
           const current = await plan(membership.planKey);
           if (current === null) throw new ValidationFailedError("The member's plan cannot be read now.", { reason: 'plan' });
-          answer = await movePrice(actions, entry, membership, current);
+          answer = await movePrice(actions, entry, membership, current, { settings, by: person.id });
           break;
         }
         case 'end-trial':
@@ -597,10 +750,33 @@ export function membershipStaffRoutes(deps: MembershipStaffDeps): FastifyPluginA
         case 'desk-payment':
           answer = await deskPayment(request, person, membership, entry, body);
           break;
+        case 'record-cancel': {
+          if (deps.crypto === undefined) throw new ValidationFailedError('Cancellations cannot be recorded here now.', { reason: 'not-now' });
+          const receivedAt = Date.parse(body.receivedAt);
+          // The member's mail in the language they wrote in, else the install's own.
+          const locale = body.locale ?? (await recipientLocale(meta, null).catch(() => 'en_US'));
+          const done = await recordLetter({ ...actions, refund, crypto: deps.crypto }, entry, membership, { receivedAt, kind: body.kind, reason: body.reason, endsOn: body.endsOn, locale });
+          if (!done.ok) refusal(done);
+          else recorded = { endsAt: done.endsAt, request: done.request };
+          answer = { ok: true };
+          break;
+        }
       }
       if (!answer.ok) refusal(answer);
-      await deps.app.rbac.audit(request, { category: 'payments', action: `payments.membership.${body.action}`, changes: { after: { membership: membership.id, ...('periodId' in body ? { period: body.periodId } : {}), ...('refund' in body ? { refund: body.refund } : {}) } } });
-      return { data: { done: true as const, refunded: answer.ok && answer.refunded !== undefined ? answer.refunded : null } };
+      // Never a serious reason in the audit: the owners read it in the list alone.
+      await deps.app.rbac.audit(request, {
+        category: 'payments',
+        action: `payments.membership.${body.action}`,
+        changes: { after: { membership: membership.id, ...('periodId' in body ? { period: body.periodId } : {}), ...('refund' in body ? { refund: body.refund } : {}), ...('receivedAt' in body ? { receivedAt: body.receivedAt, kind: body.kind, endsOn: body.endsOn } : {}), ...(answer.ok && answer.offered === true ? { offered: true } : {}) } },
+      });
+      return {
+        data: {
+          done: true as const,
+          refunded: answer.ok && answer.refunded !== undefined ? answer.refunded : null,
+          ...(answer.ok && answer.offered === true ? { offered: true } : {}),
+          ...(recorded === null ? {} : { endsAt: iso(recorded.endsAt), request: recorded.request }),
+        },
+      };
     });
 
     /** A due period paid at the desk: the payment row the app keeps, as the manual payment writes it, then the period paid. */
@@ -687,6 +863,43 @@ export function membershipStaffRoutes(deps: MembershipStaffDeps): FastifyPluginA
         return { data: { queued: true as const } };
       },
     );
+
+    app.get(
+      '/payments/memberships/requests',
+      {
+        config: { audit: auditExempt('Reads one member table’s cancellations for a serious reason; writes nothing. The reason is read by the owners alone.') },
+        schema: { querystring: z.object({ settingsId: id, decided: z.enum(['1']).optional() }).strict(), response: { 200: requestsReply } },
+      },
+      async (request) => {
+        if (!(await canRead(request))) throw new ForbiddenError('Seeing memberships needs payments.manage or payments.view.');
+        const settings = await settingsById(request.query.settingsId);
+        if (settings === null) throw new NotFoundError('No such member table.');
+        const owner = await isOwner(request);
+        const at = now();
+        const out: z.infer<typeof requestView>[] = [];
+        for (const one of await repo.cancelRequestsOf(settings, { open: request.query.decided !== '1', limit: 50 })) out.push(await requestViewOf(one, owner, at));
+        return { data: { requests: out, mayDecide: owner } };
+      },
+    );
+
+    app.post('/payments/memberships/request', { config: { audit: audited('rbac') }, schema: { body: decisionBody, response: { 200: decisionReply } } }, async (request) => {
+      const person = signedIn(request);
+      if (!(await isOwner(request))) throw new ForbiddenError('A serious reason is decided by an owner (Super Admin).', 'FORBIDDEN', { reason: 'NOT_SUPER_ADMIN' });
+      if (deps.crypto === undefined) throw new ValidationFailedError('Requests cannot be decided here now.', { reason: 'not-now' });
+      const body = request.body;
+      const one = await repo.cancelRequest(body.id);
+      if (one === null) throw new NotFoundError('No such request.');
+      const refund: RefundFn = (attemptId, amount, key) => deps.refund(request, attemptId, amount, key);
+      const decided = await decideRequest(
+        { ...deps.actions, refund, crypto: deps.crypto },
+        one,
+        body.decision === 'accept' ? { accept: true, end: body.end, refund: body.refund } : { accept: false, note: body.note },
+        person.id,
+      );
+      if (!decided.ok) return refusal(decided);
+      await deps.app.rbac.audit(request, { category: 'payments', action: `payments.membership.request-${body.decision === 'accept' ? 'accepted' : 'refused'}`, changes: { after: { request: one.id, membership: one.membershipId, ...(body.decision === 'accept' ? { end: body.end, refund: body.refund } : {}) } } });
+      return { data: { request: await requestViewOf(decided.request, true, now()), refunded: decided.refunded } };
+    });
 
     app.post('/payments/memberships/rehearse', { config: { audit: audited('rbac') }, schema: { body: z.object({ id, step: z.enum(REHEARSE_STEPS) }).strict(), response: { 200: actionReply } } }, async (request) => {
       signedIn(request);

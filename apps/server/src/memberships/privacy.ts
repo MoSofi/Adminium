@@ -34,8 +34,8 @@ export interface MembershipPrivacyDeps extends ActionDeps {
   membersOf?: (connectionId: string, table: string, emailColumn: string, address: string) => Promise<string[]>;
 }
 
-/** The member rows holding an address, read from the app's database. */
-async function membersInDatabase(deps: MembershipPrivacyDeps, connectionId: string, table: string, emailColumn: string, address: string): Promise<string[]> {
+/** The member rows holding an address (lower case), read from the app's database. */
+export async function membersInDatabase(deps: Pick<MembershipPrivacyDeps, 'sources' | 'manager'>, connectionId: string, table: string, emailColumn: string, address: string): Promise<string[]> {
   const found = await deps.sources.table(connectionId, table);
   if (found === null || found.table.primaryKey.length !== 1) return [];
   const { db } = await deps.manager.data(connectionId);

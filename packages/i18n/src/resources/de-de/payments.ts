@@ -205,8 +205,9 @@ export default {
       "silent": "Bei {provider} wurden Mitgliedschaften verlängert, aber es kam keine Nachricht. Verlängerungen werden nun langsamer durch Nachfragen gefunden.",
       "putRight": "Mitgliederzeilen von {app}, die nicht mehr zu ihren Mitgliedschaften passten und korrigiert wurden: {n}.",
       "cancelForm": "Eine Kündigung über das Kündigungsformular von {app} passte von selbst zu keiner Mitgliedschaft. Suchen Sie {name} ({address}) und fragen Sie unter der hinterlegten Adresse beim Mitglied nach, bevor Sie handeln.",
-      "cancelFormSerious": "{name} ({address}) hat die Mitgliedschaft bei {app} aus wichtigem Grund gekündigt: „{reason}“. Sie endet am {ends}, wenn Sie den Grund nicht annehmen und sie früher beenden. Fragen Sie unter der hinterlegten Adresse beim Mitglied nach und schreiben Sie dann Ihre Entscheidung.",
-      "cancelFormSeriousWaiting": "Eine Kündigung bei {app} aus wichtigem Grund wartet auf die Entscheidung der Inhaberin oder des Inhabers."
+      "cancelFormSerious": "{name} ({address}) hat die Mitgliedschaft bei {app} aus wichtigem Grund gekündigt: „{reason}“. Sie endet am {ends}, wenn Sie den Grund nicht anerkennen und sie früher beenden. Klären Sie es mit dem Mitglied über die hinterlegte Adresse und entscheiden Sie dann unter Zahlungen → Mitgliedschaften: Das Mitglied erhält Ihre Entscheidung per E-Mail.",
+      "cancelFormSeriousWaiting": "Eine Kündigung bei {app} aus wichtigem Grund wartet auf die Entscheidung der Inhaberin oder des Inhabers.",
+      "cancelLetterSerious": "Eine Kündigung von {app} aus wichtigem Grund, die per Brief oder E-Mail einging, wartet unter Zahlungen → Mitgliedschaften auf Ihre Entscheidung."
     }
   },
   "refund": {
@@ -255,7 +256,8 @@ export default {
       "resume": "Fortsetzen",
       "undoCancel": "Kündigung zurücknehmen",
       "undoPause": "Pause zurücknehmen",
-      "upgrade": "Jetzt upgraden"
+      "upgrade": "Jetzt upgraden",
+      "recordCancel": "Kündigung per Brief oder E-Mail erfassen"
     },
     "back": "Zurück",
     "cancel": {
@@ -359,14 +361,18 @@ export default {
       "body": "Der neue Preis gilt ab der ersten Verlängerung des Mitglieds, die mindestens 30 Tage nach der heutigen E-Mail liegt.",
       "done": "Das Mitglied wechselt auf den neuen Tarifpreis.",
       "note": "Das Mitglied bekommt heute eine E-Mail mit einem Link zum Kündigen. Bei PayPal stimmt es bei PayPal zu; bis dahin behält es seinen Preis.",
-      "submit": "Auf den neuen Preis umstellen"
+      "submit": "Auf den neuen Preis umstellen",
+      "offered": "Der neue Preis ist angeboten. Er gilt erst, wenn das Mitglied zustimmt.",
+      "bodyConsent": "Ein höherer Preis wird angeboten: Er beginnt mit der ersten Verlängerung mindestens 30 Tage nach der heutigen E-Mail, und nur wenn das Mitglied zustimmt. Ein niedrigerer braucht keine Zustimmung.",
+      "noteConsent": "Das Mitglied erhält heute eine E-Mail und stimmt angemeldet zu. Wer nie zustimmt, behält seinen Preis."
     },
     "nextPlan": "{plan} ab {date}, gebucht",
     "nextPlanPlain": "{plan} ab der nächsten Verlängerung, gebucht",
     "noPeriods": "Noch keine Zeiträume.",
     "notice": {
       "signup": "Eine Anmeldeseite ist offen. Es wird nichts berechnet, bis das Mitglied sie abschließt.",
-      "signupUntil": "Eine Anmeldeseite ist bis {date} offen. Es wird nichts berechnet, bis das Mitglied sie abschließt."
+      "signupUntil": "Eine Anmeldeseite ist bis {date} offen. Es wird nichts berechnet, bis das Mitglied sie abschließt.",
+      "request": "Eine Kündigung aus wichtigem Grund wartet unter Zahlungen → Mitgliedschaften auf die Entscheidung eines Inhabers. Bis dahin gilt das ordentliche Ende."
     },
     "paidThrough": "Bezahlt bis {date}",
     "pastDue": "Die Verlängerung vom {date} ist fehlgeschlagen. Die Regel für fehlgeschlagene Zahlungen entscheidet, wie lange das Mitglied Zugang behält.",
@@ -486,6 +492,33 @@ export default {
       "then": "Danach je Zeitraum",
       "note": "Was jetzt fällig ist, ist ein eigener Zeitraum, am Empfang oder per Zahlungslink bezahlt. Das Mitglied wechselt in den neuen Tarif, sobald er bezahlt ist.",
       "done": "Das Upgrade auf {plan} ist erfolgt. Das Mitglied wechselt, sobald der fällige Betrag bezahlt ist."
+    },
+    "letter": {
+      "title": "Kündigung per Brief oder E-Mail erfassen",
+      "day": "Eingegangen am",
+      "late": "Sie kann nicht später als jetzt eingegangen sein.",
+      "time": "Um",
+      "kind": "Art der Kündigung",
+      "ordinary": "Ordentlich",
+      "ordinaryHint": "Zum Ende des Zeitraums, der bei Eingang lief, oder der Mindestlaufzeit.",
+      "extraordinary": "Aus wichtigem Grund",
+      "extraordinaryHint": "Das ordentliche Ende wird sofort gesetzt; ein Inhaber entscheidet über den Grund.",
+      "reason": "Der Grund, wie das Mitglied ihn genannt hat",
+      "reasonHelp": "Nur die Inhaber lesen ihn. Tragen Sie nie eine Krankheit ein, die das Mitglied nicht genannt hat.",
+      "reasonMissing": "Nennen Sie den Grund.",
+      "endsOn": "Gewünschtes Ende",
+      "endsOnHelp": "Leer lassen für den frühestmöglichen Zeitpunkt.",
+      "mail": "Das Mitglied erhält eine Bestätigung per E-Mail mit dem Eingangszeitpunkt und dem Ende der Mitgliedschaft.",
+      "submit": "Kündigung erfassen",
+      "doneSerious": "Erfasst. Das ordentliche Ende ist gesetzt, und ein Inhaber entscheidet über den wichtigen Grund.",
+      "donePlain": "Die Kündigung ist erfasst.",
+      "done": "Die Kündigung ist erfasst: Die Mitgliedschaft endet {date}."
+    },
+    "cancelledForm": "Über die Kündigungsseite ohne Anmeldung gekündigt am {date}. Das Mitglied erhält 3 Tage vor dem Ende eine E-Mail.",
+    "cancelledLetter": "Gekündigt per Brief oder E-Mail, eingegangen am {date}.",
+    "offer": {
+      "waiting": "Neuer Preis {amount} ab {date} angeboten: Das Mitglied hat noch nicht zugestimmt und zahlt bis dahin {previous}.",
+      "accepted": "Das Mitglied hat dem neuen Preis {amount} am {date} zugestimmt."
     }
   }
 } as const;

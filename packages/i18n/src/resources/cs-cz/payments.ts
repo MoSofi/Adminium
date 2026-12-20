@@ -205,8 +205,9 @@ export default {
       "silent": "U {provider} se obnovila členství, ale nepřišla žádná zpráva. Obnovení se nyní zjišťují dotazováním, pomaleji.",
       "putRight": "Počet řádků členů aplikace {app}, které už neodpovídaly jejich členstvím a byly opraveny: {n}.",
       "cancelForm": "Výpověď přes formulář {app} sama nepasovala k žádnému členství. Vyhledejte {name} ({address}) a před dalším krokem si to ověřte u člena na uložené adrese.",
-      "cancelFormSerious": "{name} ({address}) vypověděl(a) členství v {app} ze závažného důvodu: „{reason}“. Skončí {ends}, pokud důvod nepřijmete a neukončíte ho dříve. Ověřte si to u člena na uložené adrese a pak mu napište své rozhodnutí.",
-      "cancelFormSeriousWaiting": "Výpověď v {app} ze závažného důvodu čeká na rozhodnutí majitele."
+      "cancelFormSerious": "{name} ({address}) vypověděl(a) členství v {app} ze závažného důvodu: „{reason}“. Skončí {ends}, pokud důvod nepřijmete a neukončíte ho dříve. Ověřte to u člena na uložené adrese a pak rozhodněte v Platby → Členství: člen obdrží vaše rozhodnutí e-mailem.",
+      "cancelFormSeriousWaiting": "Výpověď v {app} ze závažného důvodu čeká na rozhodnutí majitele.",
+      "cancelLetterSerious": "Výpověď {app} ze závažného důvodu, doručená dopisem nebo e-mailem, čeká na vaše rozhodnutí v Platby → Členství."
     }
   },
   "refund": {
@@ -255,7 +256,8 @@ export default {
       "resume": "Obnovit",
       "undoCancel": "Vzít zrušení zpět",
       "undoPause": "Vzít pozastavení zpět",
-      "upgrade": "Přejít na vyšší tarif hned"
+      "upgrade": "Přejít na vyšší tarif hned",
+      "recordCancel": "Zaznamenat výpověď dopisem nebo e-mailem"
     },
     "back": "Zpět",
     "cancel": {
@@ -359,14 +361,18 @@ export default {
       "body": "Nová cena platí od prvního obnovení člena, které je nejméně 30 dní po dnešním e-mailu.",
       "done": "Člen přechází na novou cenu tarifu.",
       "note": "Člen dostane dnes e-mail s odkazem na zrušení. U PayPalu ji schvaluje v PayPalu; do té doby si drží svou cenu.",
-      "submit": "Převést na novou cenu"
+      "submit": "Převést na novou cenu",
+      "offered": "Nová cena je nabídnuta. Platí až poté, co člen souhlasí.",
+      "bodyConsent": "Vyšší cena se nabídne: začne při prvním obnovení alespoň 30 dní po dnešním e-mailu, a jen pokud člen souhlasí. Nižší cena souhlas nepotřebuje.",
+      "noteConsent": "Člen dnes dostane e-mail a souhlasí po přihlášení. Kdo nikdy nesouhlasí, ponechá si svou cenu."
     },
     "nextPlan": "{plan} od {date}, zarezervováno",
     "nextPlanPlain": "{plan} od příštího obnovení, zarezervováno",
     "noPeriods": "Zatím žádná období.",
     "notice": {
       "signup": "Stránka s přihláškou je otevřená. Nic se neúčtuje, dokud ji člen nedokončí.",
-      "signupUntil": "Stránka s přihláškou je otevřená do {date}. Nic se neúčtuje, dokud ji člen nedokončí."
+      "signupUntil": "Stránka s přihláškou je otevřená do {date}. Nic se neúčtuje, dokud ji člen nedokončí.",
+      "request": "Výpověď ze závažného důvodu čeká v Platby → Členství na rozhodnutí vlastníka. Do té doby platí řádný konec."
     },
     "paidThrough": "Zaplaceno do {date}",
     "pastDue": "Obnovení z {date} se nepovedlo. Pravidlo pro nezdařená obnovení určuje, jak dlouho člen přístup má.",
@@ -486,6 +492,33 @@ export default {
       "then": "Pak za každé období",
       "note": "To, co je splatné hned, je samostatné období, zaplacené na recepci nebo platebním odkazem. Člen přejde na nový tarif, jakmile je zaplaceno.",
       "done": "Přechod na {plan} je hotový. Člen na něj přejde, jakmile zaplatí, co je splatné."
+    },
+    "letter": {
+      "title": "Zaznamenat výpověď dopisem nebo e-mailem",
+      "day": "Doručeno dne",
+      "late": "Nemohla být doručena později než teď.",
+      "time": "V",
+      "kind": "Druh výpovědi",
+      "ordinary": "Řádná",
+      "ordinaryHint": "Ke konci období, které běželo při doručení, nebo minimální doby.",
+      "extraordinary": "Ze závažného důvodu",
+      "extraordinaryHint": "Řádný konec se nastaví hned; o důvodu rozhodne vlastník.",
+      "reason": "Důvod, jak ho člen uvedl",
+      "reasonHelp": "Čtou ho jen vlastníci. Nikdy nezapisujte nemoc, kterou člen neuvedl.",
+      "reasonMissing": "Uveďte důvod.",
+      "endsOn": "Požadovaný konec",
+      "endsOnHelp": "Nechte prázdné pro nejbližší možný termín.",
+      "mail": "Člen dostane e-mailem potvrzení s okamžikem doručení a koncem členství.",
+      "submit": "Zaznamenat výpověď",
+      "doneSerious": "Zaznamenáno. Řádný konec je nastaven a o závažném důvodu rozhodne vlastník.",
+      "donePlain": "Výpověď je zaznamenána.",
+      "done": "Výpověď je zaznamenána: členství končí {date}."
+    },
+    "cancelledForm": "Vypovězeno přes stránku výpovědi bez přihlášení dne {date}. Člen dostane e-mail 3 dny před koncem.",
+    "cancelledLetter": "Vypovězeno dopisem nebo e-mailem doručeným {date}.",
+    "offer": {
+      "waiting": "Nová cena {amount} nabídnuta od {date}: člen zatím nesouhlasil a do té doby platí {previous}.",
+      "accepted": "Člen souhlasil s novou cenou {amount} dne {date}."
     }
   }
 } as const;

@@ -5,7 +5,7 @@
  * after the route's zod shapes until the generated client carries them.
  */
 import { api } from '../../app/api.js';
-import type { MembershipStatus, MembershipWay, MemberView } from '../../payments-panel/memberPanelApi.js';
+import type { CancelRequestView, MembershipStatus, MembershipWay, MemberView } from '../../payments-panel/memberPanelApi.js';
 
 export type FailedRule = 'lock' | 'grace' | 'provider';
 
@@ -27,8 +27,12 @@ export interface MembershipSettingsView {
   linkGraceDays: number | null;
   renewDaysBefore: number | null;
   ways: MembershipWay[];
-  /** The UK subscription rules set by hand, or null: as the shop's country says (plan 96). */
+  /** The UK subscription rules set by hand, or null: as the shop's country says. */
   ukRules: 'on' | 'off' | null;
+  /** Whether a dearer price waits for the member's yes, set by hand; null: as the shop's country says (Germany). Absent from older servers. */
+  priceConsent?: 'on' | 'off' | null;
+  /** Whether the US second price notice goes out, set by hand; null: as the shop's country says (the United States). Absent from older servers. */
+  usNotices?: 'on' | 'off' | null;
 }
 
 export interface MembershipCounts {
@@ -42,6 +46,8 @@ export interface MembershipCounts {
   signupsOpen: number;
   needsLook: number;
   ended: number;
+  /** Cancellations for a serious reason waiting for an owner. Absent from older servers. */
+  requests?: number;
 }
 
 /** Ending every membership at its period's end: when it was asked, how many it ended, whether it was taken back, and until when it may be. */
@@ -102,6 +108,8 @@ export type MembershipSettingsChange = Partial<{
   renewDaysBefore: number | null;
   ways: MembershipWay[];
   ukRules: 'on' | 'off' | null;
+  priceConsent: 'on' | 'off' | null;
+  usNotices: 'on' | 'off' | null;
 }>;
 
 export const MEMBERSHIPS_QUERY_KEY = ['payments', 'memberships'] as const;
@@ -151,4 +159,21 @@ export async function endTrialsEarly(settingsId: string, endsAt: string): Promis
 
 export async function undoTrialsEarly(settingsId: string): Promise<number> {
   return (await api.post<{ data: { moved: number } }>('/api/v1/payments/memberships/trials-early', { settingsId, undo: true })).data.moved;
+}
+
+/** One table's cancellations for a serious reason: the open ones, or those decided. `mayDecide`: this person is an owner. */
+export function requestsQuery(settingsId: string, decided: boolean) {
+  const query = new URLSearchParams({ settingsId });
+  if (decided) query.set('decided', '1');
+  return {
+    queryKey: [...MEMBERSHIPS_QUERY_KEY, 'requests', settingsId, decided] as const,
+    queryFn: async (): Promise<{ requests: CancelRequestView[]; mayDecide: boolean }> => (await api.get<{ data: { requests: CancelRequestView[]; mayDecide: boolean } }>(`/api/v1/payments/memberships/requests?${query.toString()}`)).data,
+  };
+}
+
+export type RequestDecision = { id: string; decision: 'accept'; end: 'now' | 'asked'; refund: string | null } | { id: string; decision: 'refuse'; note: string };
+
+/** An owner's decision on one request; the member is mailed it. */
+export async function decideRequest(input: RequestDecision): Promise<{ request: CancelRequestView; refunded: boolean | null }> {
+  return (await api.post<{ data: { request: CancelRequestView; refunded: boolean | null } }>('/api/v1/payments/memberships/request', input)).data;
 }

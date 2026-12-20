@@ -15,11 +15,11 @@ export type MembershipWay = (typeof MEMBERSHIP_WAYS)[number];
 export const MEMBERSHIP_STATUSES = ['pending', 'trialing', 'active', 'past_due', 'lapsed', 'paused', 'cancelling', 'ended'] as const;
 export type MembershipStatus = (typeof MEMBERSHIP_STATUSES)[number];
 
-export const STAFF_ACTIONS = ['pause', 'resume', 'cancel', 'undo-cancel', 'change', 'upgrade', 'desk-payment', 'cancel-now', 'move-price', 'end-trial'] as const;
+export const STAFF_ACTIONS = ['pause', 'resume', 'cancel', 'undo-cancel', 'change', 'upgrade', 'desk-payment', 'cancel-now', 'move-price', 'end-trial', 'record-cancel'] as const;
 export type StaffAction = (typeof STAFF_ACTIONS)[number];
 
 /** The front desk's own actions; the rest are a payment manager's. */
-export const DESK_ACTIONS: readonly StaffAction[] = ['pause', 'resume', 'cancel', 'undo-cancel', 'change', 'desk-payment'];
+export const DESK_ACTIONS: readonly StaffAction[] = ['pause', 'resume', 'cancel', 'undo-cancel', 'change', 'desk-payment', 'record-cancel'];
 
 export const REHEARSE_STEPS = ['next-renewal', 'renewal-fails', 'service-gives-up', 'pay-outstanding', 'member-cancels', 'dispute'] as const;
 export type RehearseStep = (typeof REHEARSE_STEPS)[number];
@@ -53,6 +53,44 @@ export interface MemberView {
   graceEndsAt: string | null;
   createdAt: string;
   endedAt: string | null;
+  /** How the cancel that stands arrived: the cancel page (no sign-in) or a letter staff recorded; null for one made signed in, or none. Absent from older servers. */
+  cancelledBy?: 'form' | 'letter' | null;
+  /** When that cancel arrived. */
+  cancelReceivedAt?: string | null;
+}
+
+/** A dearer price offered where it needs the member's yes, and whether they gave it. */
+export interface PriceOfferView {
+  amount: string;
+  previous: string;
+  currency: string;
+  movesFrom: string;
+  offeredAt: string;
+  acceptedAt: string | null;
+}
+
+/** A cancellation for a serious reason (`requestView`): `reason` only for the owners, else null with `reasonHidden`. */
+export interface CancelRequestView {
+  id: string;
+  membershipId: string;
+  memberKey: string | null;
+  planKey: string | null;
+  source: 'form' | 'letter';
+  state: 'open' | 'accepted' | 'refused';
+  receivedAt: string;
+  wishedOn: string | null;
+  fallbackAt: string | null;
+  endsAt: string | null;
+  refund: string | null;
+  note: string | null;
+  decidedAt: string | null;
+  reason: string | null;
+  reasonHidden: boolean;
+  /** Pre-filled: what ending it now gives back of the period running now; null when nothing was paid online for it. */
+  unused: string | null;
+  /** Pre-filled: what ending it on the day asked gives back of the period running then. */
+  unusedAsked: string | null;
+  currency: string | null;
 }
 
 /** `trial`: a no-card trial's credits, paid and worth nothing. */
@@ -107,6 +145,12 @@ export interface MemberPanelView {
   plans: PlanLine[];
   /** Whether this person may give a period's payment back. */
   mayRefund: boolean;
+  /** Whether a dearer price waits for the member's yes on this table. Absent from older servers. */
+  priceConsent?: boolean;
+  /** The newest price offered that needs the member's yes; null when none. Absent from older servers. */
+  priceOffer?: PriceOfferView | null;
+  /** Its cancellations for a serious reason, newest first. Absent from older servers. */
+  requests?: CancelRequestView[];
 }
 
 /** A member's record: the members table's row, by its key. */
@@ -121,7 +165,17 @@ export type MemberActionInput =
   | { id: string; action: 'change' | 'upgrade'; plan: string }
   | { id: string; action: 'desk-payment'; periodId: string; way: 'card' | 'cash' | 'bank-transfer'; reference: string | null; key: string }
   | { id: string; action: 'cancel-now'; refund: string | null }
-  | { id: string; action: 'end-trial'; endsAt: string };
+  | { id: string; action: 'end-trial'; endsAt: string }
+  | { id: string; action: 'record-cancel'; receivedAt: string; kind: 'ordinary' | 'extraordinary'; reason: string | null; endsOn: string | null; locale?: string };
+
+/** An action's answer: `offered` when a dearer price waits for the member's yes; `endsAt` and `request` for a recorded cancellation. */
+export interface MemberActionAnswer {
+  done: true;
+  refunded: boolean | null;
+  offered?: boolean;
+  endsAt?: string | null;
+  request?: boolean;
+}
 
 /** Every member panel query hangs off this key; one invalidate refreshes them. */
 export const memberPanelKey = ['member-panel'] as const;
@@ -151,8 +205,8 @@ export async function fetchMemberById(id: string): Promise<MemberPanelView> {
   return (await api.get<{ data: MemberPanelView }>(`/api/v1/payments/memberships/member?${new URLSearchParams({ id }).toString()}`)).data;
 }
 
-export async function memberAction(input: MemberActionInput): Promise<{ done: true; refunded: boolean | null }> {
-  return (await api.post<{ data: { done: true; refunded: boolean | null } }>('/api/v1/payments/memberships/action', input)).data;
+export async function memberAction(input: MemberActionInput): Promise<MemberActionAnswer> {
+  return (await api.post<{ data: MemberActionAnswer }>('/api/v1/payments/memberships/action', input)).data;
 }
 
 /** What an upgrade at once makes due now (`until` the paid period's end; null with none running), then each period's price. */

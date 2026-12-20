@@ -1500,5 +1500,74 @@ export default {
     "footer": "{appName}",
     "contactReply": "يمكنك أيضًا الرد على هذه الرسالة لإنهائها.",
     "contactPhone": "يمكنك أيضًا الاتصال بنا على {phone} لإنهائها."
+  },
+  "membershipRenewalReminder": {
+    "name": "تذكير بالتجديد",
+    "subject": "تذكير: تتجدد عضويتك في {renewOn} — {appName}",
+    "preheader": "{amount} في {renewOn} ما لم تُلغِ.",
+    "heading": "ستدفع {amount} في {renewOn} ما لم تُلغِ قبل {cancelBy}",
+    "continues": "تتجدد عضويتك تلقائيًا ما لم تُنهها.",
+    "charge": "في {renewOn} سيُخصم منك {amount}.",
+    "previousMore": "كانت دفعتك الأخيرة {previous}: هذه أكثر بمقدار {difference}.",
+    "previousLess": "كانت دفعتك الأخيرة {previous}.",
+    "previousSame": "كانت دفعتك الأخيرة {previous}، مثل هذه تمامًا.",
+    "minimum": "إذا لم تفعل شيئًا، فستدفع {minimum} على الأقل بدءًا من هذا التجديد.",
+    "footer": "{appName}"
+  },
+  "membershipCoolingOff": {
+    "name": "فترة التراجع بعد التجديد",
+    "subject": "لا يزال بإمكانك الإلغاء حتى {until} — {appName}",
+    "preheader": "يسري حقك في الإلغاء حتى {until}.",
+    "heading": "يمكنك الإلغاء حتى {until}",
+    "startTrial": "انتهت تجربتك المجانية وبدأت عضويتك المدفوعة في {startedOn}.",
+    "startRenewal": "تجددت عضويتك في {startedOn}.",
+    "right": "لديك 14 يومًا لتغيير رأيك والإلغاء: حتى {until}.",
+    "refund": "إذا ألغيت، نردّ لك ما دفعته عن الأيام التي تلي الإلغاء.",
+    "howAccount": "للإلغاء، اختر الانسحاب في حسابك لدينا قبل {until}.",
+    "how": "للإلغاء، اختر الانسحاب على {page} قبل {until}.",
+    "footer": "{appName}"
+  },
+  "membershipCancelDecision": {
+    "name": "قرار بشأن إلغاء",
+    "subject": "قرارنا بشأن إلغائك — {appName}",
+    "preheader": "بخصوص إلغائك بتاريخ {receivedAt}.",
+    "heading": "قرارنا بشأن إلغائك",
+    "accepted": "نقبل السبب الجدي الذي ذكرته عند الإلغاء في {receivedAt}.",
+    "endedNow": "انتهت عضويتك اليوم، {endsOn}. لن يُخصم أي مبلغ آخر.",
+    "endsOn": "تنتهي عضويتك في {endsOn}. لن يُخصم أي مبلغ بعد ذلك.",
+    "refused": "لم نتمكن من قبول السبب الجدي الذي ذكرته عند الإلغاء في {receivedAt}.",
+    "ordinary": "يبقى إلغاؤك إلغاءً عاديًا: تنتهي عضويتك في {endsOn}.",
+    "note": "السبب: {note}",
+    "footer": "{appName}"
+  },
+  "membershipFormEnding": {
+    "name": "العضوية تنتهي قريبًا",
+    "subject": "تنتهي عضويتك في {endsOn} — {appName}",
+    "preheader": "لست أنت؟ سجّل الدخول للاحتفاظ بها.",
+    "heading": "تنتهي عضويتك في {endsOn}",
+    "ends": "تنتهي عضويتك في {endsOn} بسبب طلب إلغاء تلقيناه في {receivedAt}.",
+    "keepAccount": "لست أنت؟ سجّل الدخول إلى حسابك لدينا قبل ذلك للاحتفاظ بها.",
+    "keep": "لست أنت؟ سجّل الدخول على {page} قبل ذلك للاحتفاظ بها.",
+    "footer": "{appName}"
+  },
+  "membershipPriceOffer": {
+    "name": "سعر جديد بانتظار موافقتك",
+    "subject": "سعر جديد لعضويتك: هل توافق؟ — {appName}",
+    "preheader": "{amount} اعتبارًا من {from}، فقط إذا وافقت.",
+    "heading": "هل توافق على دفع {amount} اعتبارًا من {from}؟",
+    "offer": "نرغب في تغيير سعر عضويتك من {previous} إلى {amount}، يُخصم اعتبارًا من {from}.",
+    "acceptAccount": "لا يتغير السعر إلا إذا وافقت. للموافقة، سجّل الدخول إلى حسابك لدينا واقبل السعر الجديد.",
+    "accept": "لا يتغير السعر إلا إذا وافقت. للموافقة، سجّل الدخول على {page} واقبل السعر الجديد.",
+    "keep": "إذا لم توافق، تستمر في دفع {previous}.",
+    "contactReply": "لديك أسئلة؟ رُدّ على هذا البريد.",
+    "footer": "{appName}"
+  },
+  "membershipPriceNotice": {
+    "name": "تذكير بالسعر الجديد",
+    "subject": "يتغير سعر عضويتك في {from} — {appName}",
+    "preheader": "{amount} اعتبارًا من {from}.",
+    "heading": "اعتبارًا من {from} تدفع {amount}",
+    "change": "يتغير سعر عضويتك من {previous} إلى {amount}، يُخصم اعتبارًا من {from}.",
+    "footer": "{appName}"
   }
 } as const;

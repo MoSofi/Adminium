@@ -21,28 +21,40 @@
  *     trial with a card is a concessionary period; its member is told what the
  *     first payment is, when, the minimum they pay if they do nothing, and how
  *     and by when to end it, inside the window the join page states.
- * The six-monthly reminders, the extra yearly one and the renewal
- * cooling-off follow later.
+ *   - THE RENEWAL REMINDER (ss.258–259, reg 34): before the renewal that
+ *     ends each six months of the contract (counted from its start, or from
+ *     a trial's first charge), before every renewal of a plan longer than
+ *     six months, and once more 60 days ahead of a yearly one; inside the
+ *     same window as the trial's.
+ *   - THE RENEWAL COOLING-OFF NOTICE (ss.265–266, reg 36): on the first day
+ *     after a yearly renewal, or after a trial's first charge: 14 days to
+ *     cancel, the days after the cancel given back. Withdraw opens for those
+ *     14 days (`actions.ts`).
+ *
+ * ── ONE MAIL, NOT TWO ──────────────────────────────────────────────────────
+ * While the rules apply to a membership, the app's own mails these replace
+ * are held for it (`ukHoldsAppMail`, read by the outbox): its renewal
+ * reminders, and its mail on a move to cancelling or (after a cancel or a
+ * withdrawal) to ended.
  *
  * Product research, not legal advice.
  */
 import { addInterval } from '@adminium/add-on-contracts';
 import type { MembershipEntry } from '@adminium/manifest';
-import { connectionTenantConfig, membershipsRepo, type Membership, type MembershipSettings, type MetaDb } from '@adminium/meta';
+import { connectionTenantConfig, membershipsRepo, type Membership, type MembershipNoticeKind, type MembershipPeriod, type MembershipSettings } from '@adminium/meta';
 
-import { translatorForLocale, ukEndingLines, ukTrialReminderLines } from '../email/builtins.js';
-import { MEMBERSHIP_ENDING_TEMPLATE_KEY, MEMBERSHIP_TRIAL_REMINDER_TEMPLATE_KEY, enqueueEmail } from '../email/send.js';
-import { businessCountry } from '../privacy/business.js';
+import { translatorForLocale, ukCoolingOffLines, ukEndingLines, ukRenewalReminderLines, ukTrialReminderLines } from '../email/builtins.js';
+import { MEMBERSHIP_COOLING_OFF_TEMPLATE_KEY, MEMBERSHIP_ENDING_TEMPLATE_KEY, MEMBERSHIP_RENEWAL_REMINDER_TEMPLATE_KEY, MEMBERSHIP_TRIAL_REMINDER_TEMPLATE_KEY, enqueueEmail } from '../email/send.js';
+import { contractBase, remindsBefore, ukCovers, ukRulesOn, WALK_CAP } from './uk-hold.js';
 import { recipientLocale } from '../i18n/server-i18n.js';
 import { guestBaseOn } from '../public-api/guest-base.js';
 import { readPlan } from './link.js';
 import { dayText } from './moments.js';
 import type { MirrorDeps } from './mirror.js';
-import { quantityTimes, renewalNoticeDays, type MembershipPlan } from './plans.js';
+import { isYearly, quantityTimes, renewalNoticeDays, type MembershipPlan } from './plans.js';
 import { DAY_MS, RENEW_DAYS_DEFAULT } from './states.js';
 
-/** The first moment the UK rules reach: a membership made before it never does (s.275(3)). */
-export const UK_RULES_FROM = Date.UTC(2027, 0, 1);
+export { remindsBefore, UK_RULES_FROM, ukCovers, ukHoldsAppMail, ukRulesOn } from './uk-hold.js';
 
 export type UkNoticeDeps = MirrorDeps & {
   /** How the app speaks for itself: its name, where a reply goes, its phone (`outbox/sender.ts` `appContact`). */
@@ -51,20 +63,9 @@ export type UkNoticeDeps = MirrorDeps & {
   now?: () => number;
 };
 
-/** Whether the UK rules apply to this member table: its own setting, else the business's country. */
-export async function ukRulesOn(meta: MetaDb, settings: Pick<MembershipSettings, 'ukRules'> | null): Promise<boolean> {
-  if (settings?.ukRules === 'on') return true;
-  if (settings?.ukRules === 'off') return false;
-  return (await businessCountry(meta).catch(() => null)) === 'GB';
-}
-
-/** Whether a membership is one the UK rules reach: made on or after 1 January 2027 (a rehearsal's too, so it can be walked). */
-export function ukCovers(membership: Pick<Membership, 'createdAt'>): boolean {
-  return membership.createdAt >= UK_RULES_FROM;
-}
 
 /** The member's address, as the member row keeps it; null when it keeps none. */
-async function memberAddress(deps: MirrorDeps, entry: MembershipEntry, membership: Membership): Promise<string | null> {
+export async function memberAddress(deps: MirrorDeps, entry: MembershipEntry, membership: Membership): Promise<string | null> {
   if (membership.memberKey === null) return null;
   const row = await deps.sources.readRow(membership.connectionId, entry.members, membership.memberKey).catch(() => null);
   const value = row?.[entry.member.email];
@@ -72,7 +73,7 @@ async function memberAddress(deps: MirrorDeps, entry: MembershipEntry, membershi
 }
 
 /** A sum in its currency, as a person reads it in their language. */
-function moneyText(amount: string, currency: string, locale: string): string {
+export function moneyText(amount: string, currency: string, locale: string): string {
   try {
     return new Intl.NumberFormat(`${locale.replace('_', '-')}-u-nu-latn`, { style: 'currency', currency }).format(Number(amount));
   } catch {
@@ -81,7 +82,7 @@ function moneyText(amount: string, currency: string, locale: string): string {
 }
 
 /** What the mail needs of the app: its name, its clock and the member's page. */
-async function appOf(deps: UkNoticeDeps, entry: MembershipEntry, membership: Membership): Promise<{ appName: string; zone: string; page: string; replyTo: string | null; phone: string | null }> {
+export async function appOf(deps: UkNoticeDeps, entry: MembershipEntry, membership: Membership): Promise<{ appName: string; zone: string; page: string; replyTo: string | null; phone: string | null }> {
   const contact = deps.contact === undefined ? null : await deps.contact(membership.connectionId, membership.appKey).catch(() => null);
   const appName = contact?.name ?? membership.appKey;
   const zone = (await connectionTenantConfig(deps.meta, membership.connectionId).catch(() => null))?.timezone ?? 'UTC';
@@ -90,19 +91,20 @@ async function appOf(deps: UkNoticeDeps, entry: MembershipEntry, membership: Mem
 }
 
 /** Sends a notice once; the notice given back when no mail could be queued, so the next run tries again. */
-async function sendOnce(
+export async function sendOnce(
   deps: UkNoticeDeps,
   membership: Membership,
-  kind: 'ending' | 'reminder',
+  kind: MembershipNoticeKind,
   about: number,
   build: (locale: string) => Promise<{ templateKey: string; vars: Record<string, string> }>,
   to: string,
   replyTo: string | null,
+  asked: string | null = null,
 ): Promise<'sent' | 'skip'> {
   const repo = membershipsRepo(deps.meta);
   if (!(await repo.takeNotice(membership.id, kind, about, (deps.now ?? Date.now)()))) return 'skip';
-  // The member's language is the app's to know; the notice is sent in the install's own.
-  const locale = await recipientLocale(deps.meta, null).catch(() => 'en_US');
+  // The member's language is the app's to know; the notice is sent in the install's own (or the one the member wrote in).
+  const locale = asked ?? (await recipientLocale(deps.meta, null).catch(() => 'en_US'));
   const sent = await enqueueEmail({ meta: deps.meta }, { to, always: true, locale, ...(replyTo === null ? {} : { replyTo }), ...(await build(locale)) }).catch(() => null);
   if (sent === null) {
     await repo.giveBackNotice(membership.id, kind, about);
@@ -220,12 +222,173 @@ export async function sendTrialReminder(
   }, to, app.replyTo);
 }
 
-/** One membership's notices in the hourly run: the end of one cancelled, the reminder before a trial's charge. */
+/** The days ahead of a yearly renewal the extra, earlier reminder goes (s.259(3)). */
+export const EARLY_REMINDER_DAYS = 60;
+/** The renewal cooling-off period (s.265). */
+export const COOLING_OFF_DAYS = 14;
+
+/** How many renewals from `renewal` on fall inside the minimum term: what doing nothing commits the member to (one at least). */
+function periodsLeft(membership: Pick<Membership, 'createdAt'>, plan: Pick<MembershipPlan, 'interval' | 'intervalCount' | 'minimumPeriods'>, renewal: number): number {
+  if (plan.minimumPeriods === null) return 1;
+  const end = addInterval(membership.createdAt, plan.interval, plan.intervalCount * plan.minimumPeriods);
+  let count = 0;
+  for (let at = renewal; at < end && count < WALK_CAP; at = addInterval(at, plan.interval, plan.intervalCount)) count += 1;
+  return Math.max(1, count);
+}
+
+/** A sum less another in one currency's decimals, or null when it is not more. */
+function moreBy(a: string, b: string): string | null {
+  const scale = Math.max(a.split('.')[1]?.length ?? 0, b.split('.')[1]?.length ?? 0);
+  const minor = (text: string) => {
+    const [w = '0', f = ''] = text.split('.');
+    return BigInt(w + f.padEnd(scale, '0'));
+  };
+  const diff = minor(a) - minor(b);
+  if (diff <= 0n) return null;
+  const text = diff.toString().padStart(scale + 1, '0');
+  return scale === 0 ? text : `${text.slice(0, -scale)}.${text.slice(-scale)}`;
+}
+
+/** A sum times a count, exactly. */
+function times(amount: string, count: number): string {
+  return minimumTotal({ amount, minimumPeriods: count, maxPeriods: null }, 1, null);
+}
+
+/**
+ * The reminder before a statutory renewal (s.258, Sch 23 Pt 3): a running
+ * membership not cancelled or pausing, its next renewal one the rules name,
+ * inside the reminder window (or, for a yearly plan, the 60 days before it
+ * for the extra one). Once per renewal and kind.
+ */
+export async function sendRenewalReminder(
+  deps: UkNoticeDeps,
+  entry: MembershipEntry,
+  settings: Pick<MembershipSettings, 'ukRules' | 'renewDaysBefore'> | null,
+  membership: Membership,
+  now: number,
+): Promise<'sent' | 'skip'> {
+  if (membership.status !== 'active' || membership.way === 'trial' || membership.cancelAtPeriodEnd || membership.endsOn !== null || membership.pauseFrom !== null) return 'skip';
+  const renewal = membership.renewsOn ?? membership.paidThrough;
+  if (renewal === null || renewal <= now || !ukCovers(membership)) return 'skip';
+  // Far from any window: nothing to read.
+  if (now < renewal - EARLY_REMINDER_DAYS * DAY_MS) return 'skip';
+  const plan = await readPlan(deps, entry, membership, membership.planKey).catch(() => null);
+  if (plan === null) return 'skip';
+  const days = renewalNoticeDays(settings?.renewDaysBefore ?? RENEW_DAYS_DEFAULT, plan);
+  const inWindow = now >= renewal - days * DAY_MS;
+  const kind: 'reminder' | 'early-reminder' | null = inWindow ? 'reminder' : isYearly(plan) && days < EARLY_REMINDER_DAYS ? 'early-reminder' : null;
+  if (kind === null) return 'skip';
+  const base = contractBase(membership);
+  if (!remindsBefore(base, renewal, plan)) return 'skip';
+  // A plan of a fixed number of periods ends instead of renewing past them.
+  if (plan.maxPeriods !== null) {
+    let paid = 0;
+    for (let at = base; at < renewal && paid < WALK_CAP; at = addInterval(at, plan.interval, plan.intervalCount)) paid += 1;
+    if (paid >= plan.maxPeriods) return 'skip';
+  }
+  if (!(await ukRulesOn(deps.meta, settings))) return 'skip';
+  if (await membershipsRepo(deps.meta).noticeSent(membership.id, kind, renewal)) return 'skip';
+  const to = await memberAddress(deps, entry, membership);
+  if (to === null) return 'skip';
+  const app = await appOf(deps, entry, membership);
+  // What the renewal charges: a plan booked for the renewal, the moved price once it applies, else the price paid now.
+  const booked = membership.nextPlanKey === null ? null : await readPlan(deps, entry, membership, membership.nextPlanKey).catch(() => null);
+  const moving = membership.priceMoveFrom !== null && renewal >= membership.priceMoveFrom - DAY_MS;
+  const price = booked?.amount ?? (moving ? plan.amount : membership.priceAmount);
+  const terms = booked ?? plan;
+  const amount = quantityTimes(price, membership.quantity);
+  const previous = quantityTimes(membership.priceAmount, membership.quantity);
+  const next = addInterval(renewal, terms.interval, terms.intervalCount);
+  return await sendOnce(deps, membership, kind, renewal, async (locale) => {
+    const { t } = await translatorForLocale(deps.meta, locale);
+    const money = (sum: string) => moneyText(sum, membership.currency, locale);
+    const more = moreBy(amount, previous);
+    return {
+      templateKey: MEMBERSHIP_RENEWAL_REMINDER_TEMPLATE_KEY,
+      vars: {
+        appName: app.appName,
+        ...ukRenewalReminderLines(t, {
+          renewOn: dayText(renewal, locale, app.zone),
+          amount: money(amount),
+          previous: money(previous),
+          difference: more === null ? null : money(more),
+          lower: more === null && moreBy(previous, amount) !== null,
+          each: money(amount),
+          period: terms.interval,
+          periods: terms.intervalCount,
+          minimum: money(times(amount, periodsLeft(membership, plan, renewal))),
+          nextOn: dayText(next, locale, app.zone),
+          cancelBy: dayText(renewal - 1, locale, app.zone),
+          page: app.page,
+          reply: app.replyTo !== null,
+          phone: app.phone,
+        }),
+      },
+    };
+  }, to, app.replyTo);
+}
+
+/**
+ * The paid period a renewal cooling-off runs for (s.265): the period paid
+ * at a yearly plan's renewal, or the first paid after a trial, whose 14 days
+ * run now. Null for any other, and where the rules do not apply.
+ */
+export async function coolingOffPeriod(
+  deps: Pick<UkNoticeDeps, 'meta' | 'sources'>,
+  entry: MembershipEntry,
+  settings: Pick<MembershipSettings, 'ukRules'> | null | undefined,
+  membership: Membership,
+  now: number,
+): Promise<{ period: MembershipPeriod; afterTrial: boolean } | null> {
+  if (membership.status === 'ended' || membership.way === 'trial' || !ukCovers(membership)) return null;
+  const repo = membershipsRepo(deps.meta);
+  const periods = (await repo.periodsOf(membership.id)).filter((one) => one.kind === 'period' && one.state === 'paid' && one.startsAt <= now && now < one.startsAt + COOLING_OFF_DAYS * DAY_MS);
+  if (periods.length === 0) return null;
+  const period = periods.sort((a, b) => b.startsAt - a.startsAt)[0]!;
+  const afterTrial = membership.trialEndsAt !== null && Math.abs(period.startsAt - membership.trialEndsAt) < DAY_MS;
+  // The first period of a membership with no trial is the sign-up's own withdrawal period, not a renewal.
+  const renewed = period.startsAt > membership.createdAt + DAY_MS;
+  if (!afterTrial) {
+    if (!renewed) return null;
+    const plan = await readPlan(deps as never, entry, membership, membership.planKey).catch(() => null);
+    if (plan === null || !isYearly(plan)) return null;
+  }
+  const own = settings === undefined ? await repo.settingsFor(membership).catch(() => null) : settings;
+  if (!(await ukRulesOn(deps.meta, own))) return null;
+  return { period, afterTrial };
+}
+
+/** The renewal cooling-off notice, on the first day of its 14 (or as soon as the hourly run comes). Once per period. */
+export async function sendCoolingOff(deps: UkNoticeDeps, entry: MembershipEntry, settings: Pick<MembershipSettings, 'ukRules'> | null, membership: Membership, now: number): Promise<'sent' | 'skip'> {
+  if (membership.status !== 'active' || membership.cancelAtPeriodEnd) return 'skip';
+  const found = await coolingOffPeriod(deps, entry, settings, membership, now);
+  if (found === null) return 'skip';
+  const repo = membershipsRepo(deps.meta);
+  if (await repo.noticeSent(membership.id, 'cooling-off', found.period.startsAt)) return 'skip';
+  const to = await memberAddress(deps, entry, membership);
+  if (to === null) return 'skip';
+  const app = await appOf(deps, entry, membership);
+  const until = found.period.startsAt + COOLING_OFF_DAYS * DAY_MS;
+  return await sendOnce(deps, membership, 'cooling-off', found.period.startsAt, async (locale) => {
+    const { t } = await translatorForLocale(deps.meta, locale);
+    return {
+      templateKey: MEMBERSHIP_COOLING_OFF_TEMPLATE_KEY,
+      vars: {
+        appName: app.appName,
+        ...ukCoolingOffLines(t, { startedOn: dayText(found.period.startsAt, locale, app.zone), until: dayText(until, locale, app.zone), afterTrial: found.afterTrial, page: app.page, reply: app.replyTo !== null, phone: app.phone }),
+      },
+    };
+  }, to, app.replyTo);
+}
+
+/** One membership's notices in the hourly run: the end of one cancelled, the reminders before a trial's charge and a renewal, the cooling-off. */
 export async function ukNoticesOf(deps: UkNoticeDeps, entry: MembershipEntry, settings: MembershipSettings, membership: Membership, now: number): Promise<number> {
   if (!ukCovers(membership)) return 0;
   let sent = 0;
   const end = endingOf(membership);
   if (end !== null && (await sendEndingNotice(deps, entry, settings, membership, { endsAt: end })) === 'sent') sent += 1;
   if ((await sendTrialReminder(deps, entry, settings, membership, now)) === 'sent') sent += 1;
+  if ((await sendRenewalReminder(deps, entry, settings, membership, now)) === 'sent') sent += 1;
+  if ((await sendCoolingOff(deps, entry, settings, membership, now)) === 'sent') sent += 1;
   return sent;
 }
