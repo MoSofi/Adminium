@@ -67,6 +67,19 @@ export type Release = z.infer<typeof releaseSchema>;
 /** Newest first — the page renders in array order. */
 const RAW: unknown = [
   {
+    version: '0.4.2',
+    date: '2026-12-20',
+    title: 'A member opens what their plan covers',
+    summary:
+      'A member opens the courses their plan covers through an app’s enrol door, and loses them the moment the membership ends. A payment recorded at the desk stays outside whatever reference it carries, and an app’s sample can post into an add-on’s ledger.',
+    changes: [
+      { tag: 'New', text: 'An enrol door may open by membership (`publicAccess.enrol.membership`): a person with a current membership of their own opens what its plan covers, a collection, everything, or both. A page that opens on such an enrolment must tie it to a current membership, so access ends with the membership and progress is kept.' },
+      { tag: 'New', text: 'An add-on’s ledger action may let an app’s sample post into it (`ledger.sample`), through the add-on’s own rules, kept with the sample and removed with it.' },
+      { tag: 'Fixed', text: 'A payment counts as taken online only when a payment service took it, never because of its reference: a bank transfer recorded at the desk with its reference is refunded and corrected as an outside payment.' },
+      { tag: 'Security', text: 'A refund never goes back to a payment other than the one refunded, whatever reference was typed on it; a page that opened on a membership enrolment no longer opens once the membership has ended.' },
+    ],
+  },
+  {
     version: '0.4.1',
     date: '2026-12-19',
     title: 'MIT, and money an add-on keeps for the people around a sale',
