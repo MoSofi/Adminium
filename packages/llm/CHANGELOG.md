@@ -1,5 +1,12 @@
 # @adminium/llm
 
+## 0.4.3
+
+### Patch Changes
+
+- @adminium/widgets@0.4.3
+  - @adminium/engine@0.4.3
+
 ## 0.4.2
 
 ### Patch Changes
