@@ -141,9 +141,10 @@ for (const dialect of TEST_DIALECTS) {
         // group's wording snapshot (0168), a day's visitors sketch (0169), and a received mail's file pointer and
         // sealed head (0176), a mailbox's sealed password (0177), and a mailbox's place, its owner's sealed app secret, a
         // sign-in's sealed verifier and the sealed tokens mail goes out with (0178), and the Resend account's sealed key,
-        // webhook secret and Gmail code (0181), and a quiz's key, an attempt's copy, its answers and its grades (0200),
+        // webhook secret and Gmail code (0181), a quiz's key, an attempt's copy, its answers and its grades (0200), and
+        // a membership's cancel request's sealed reason, its sealed address and a refusal's words (0235),
         // made `longtext` from the start.
-        expect(columns).toHaveLength(90);
+        expect(columns).toHaveLength(93);
         expect(columns.filter((c) => c.type !== 'longtext')).toEqual([]);
       }
     });
@@ -187,7 +188,7 @@ for (const dialect of TEST_DIALECTS) {
         const after = await textColumns(m);
         // 0061's Figma token and 0064's removed rows are columns of their own, `longtext` from the start.
         const consent = ['adminium_address_keys', 'adminium_consent_log', 'adminium_stop_list'];
-        const own = ['adminium_view_ledger', 'adminium_view_visitors', 'adminium_legal_drafts', 'adminium_legal_texts', 'adminium_holds', 'adminium_record_periods', 'adminium_shipping_bookings', 'adminium_shipping_parcels', 'adminium_text_templates', 'adminium_sms_accounts', 'adminium_text_stop_list', 'adminium_text_consent_log', 'adminium_inbound_events', 'adminium_mailboxes', 'adminium_mailbox_apps', 'adminium_mailbox_sign_ins', 'adminium_mail_send_grants', 'adminium_mail_files', 'adminium_resend_accounts', 'adminium_text_deliveries', 'adminium_text_threads', 'adminium_text_thread_messages', 'adminium_text_runs', 'adminium_connected_accounts', 'adminium_oauth_flows', 'adminium_calendar_sync', 'adminium_calendar_channels', 'adminium_removed_rows', ...consent, 'adminium_email_notice_endpoints', 'adminium_email_dkim_keys', 'adminium_workspaces', 'adminium_workspace_saves', 'adminium_workspace_installs', 'adminium_package_reviews', 'adminium_landing_v1', 'adminium_quiz_keys', 'adminium_quiz_draws'];
+        const own = ['adminium_view_ledger', 'adminium_view_visitors', 'adminium_legal_drafts', 'adminium_legal_texts', 'adminium_holds', 'adminium_record_periods', 'adminium_shipping_bookings', 'adminium_shipping_parcels', 'adminium_text_templates', 'adminium_sms_accounts', 'adminium_text_stop_list', 'adminium_text_consent_log', 'adminium_inbound_events', 'adminium_mailboxes', 'adminium_mailbox_apps', 'adminium_mailbox_sign_ins', 'adminium_mail_send_grants', 'adminium_mail_files', 'adminium_resend_accounts', 'adminium_text_deliveries', 'adminium_text_threads', 'adminium_text_thread_messages', 'adminium_text_runs', 'adminium_connected_accounts', 'adminium_oauth_flows', 'adminium_calendar_sync', 'adminium_calendar_channels', 'adminium_removed_rows', ...consent, 'adminium_email_notice_endpoints', 'adminium_email_dkim_keys', 'adminium_workspaces', 'adminium_workspace_saves', 'adminium_workspace_installs', 'adminium_package_reviews', 'adminium_landing_v1', 'adminium_quiz_keys', 'adminium_quiz_draws', 'adminium_membership_cancel_requests'];
         expect(after.filter((c) => !(c.table === 'adminium_users' && c.column === 'figma_token_encrypted') && !own.includes(c.table))).toEqual(before.map((c) => ({ ...c, type: 'longtext' })));
         expect(after.filter((c) => consent.includes(c.table)).map((c) => `${c.table}.${c.column}:${c.type}`).sort()).toEqual([
           'adminium_address_keys.key_encrypted:longtext',
