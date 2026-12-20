@@ -260,6 +260,9 @@ export const ID_PREFIXES = {
   trh: 'adminium_trial_history',
   // wave 0232 — a notice the law asks for, sent once.
   mbn: 'adminium_membership_notices',
+  // wave 0235 — a serious-reason cancel waiting for a decision, and a dearer price offered.
+  mcq: 'adminium_membership_cancel_requests',
+  mpf: 'adminium_membership_price_offers',
   // wave 0200 — a quiz's key, and each attempt's copy (plan 92, LA4).
   qzk: 'adminium_quiz_keys',
   qzd: 'adminium_quiz_draws',

@@ -2571,6 +2571,10 @@ export interface AdminiumMembershipsTable {
   firstAccessAt: ColumnType<number | null, number | null | undefined, number | null>;
   /** The later end the member asked for on the cancel page (wave 0232); null for the earliest. */
   endsOn: ColumnType<number | null, number | null | undefined, number | null>;
+  /** How a cancel that stands arrived (wave 0235): `form`, `letter`, or null. */
+  cancelledBy: ColumnType<string | null, string | null | undefined, string | null>;
+  /** When that cancel arrived (wave 0235). */
+  cancelReceivedAt: ColumnType<number | null, number | null | undefined, number | null>;
   needsLook: BoolColumn;
   needsLookReason: string | null;
   /** Unique while live; null once ended. */
@@ -2658,6 +2662,10 @@ export interface AdminiumMembershipSettingsTable {
   ways: string;
   /** Whether the UK subscription rules apply (wave 0232): `on`, `off`, or null for the business's country. */
   ukRules: ColumnType<string | null, string | null | undefined, string | null>;
+  /** Whether a dearer price waits for the member's yes (wave 0235): `on`, `off`, or null for the business's country. */
+  priceConsent: ColumnType<string | null, string | null | undefined, string | null>;
+  /** Whether the US second price notice goes out (wave 0235): `on`, `off`, or null for the business's country. */
+  usNotices: ColumnType<string | null, string | null | undefined, string | null>;
   version: number;
   updatedBy: Id | null;
   createdAt: Ts;
@@ -2673,6 +2681,57 @@ export interface AdminiumMembershipNoticesTable {
   /** The moment it is about: the end, or the renewal. */
   about: number;
   sentAt: Ts;
+}
+
+/** Wave 0235 — an extraordinary cancel waiting for the owner's decision. */
+export interface AdminiumMembershipCancelRequestsTable {
+  id: Id;
+  membershipId: Id;
+  connectionId: Id;
+  appKey: string;
+  membersTable: string;
+  /** `form` (the cancel page) or `letter` (recorded by staff). */
+  source: string;
+  /** The serious reason, sealed. */
+  reason: string;
+  /** The address it came from, sealed; null for one recorded by staff (the member's address on file). */
+  address: string | null;
+  locale: string;
+  receivedAt: Ts;
+  /** The day the member asked it to end, as its last moment; null for the earliest. */
+  wishedOn: Ts | null;
+  /** The ordinary end set at once as the member's fallback. */
+  fallbackAt: Ts | null;
+  /** `open`, `accepted`, `refused`. */
+  state: string;
+  /** The end the owner accepted: now, or the day asked. */
+  endsAt: Ts | null;
+  refund: string | null;
+  /** The refusal's reason, as staff wrote it. */
+  note: string | null;
+  decidedBy: Id | null;
+  decidedAt: Ts | null;
+  /** When an accepted end was carried out. */
+  doneAt: Ts | null;
+  version: number;
+  createdAt: Ts;
+  updatedAt: Ts;
+}
+
+/** Wave 0235 — a dearer price offered to a member, and their yes. */
+export interface AdminiumMembershipPriceOffersTable {
+  id: Id;
+  membershipId: Id;
+  amount: string;
+  previous: string;
+  currency: string;
+  /** The first renewal the price would be charged at. */
+  movesFrom: Ts;
+  offeredBy: Id | null;
+  offeredAt: Ts;
+  acceptedAt: Ts | null;
+  /** Taken back, or overtaken by another offer. */
+  closedAt: Ts | null;
 }
 
 /** Wave 0186 — who had a trial of an app, as a keyed hash of the address. */
@@ -3966,6 +4025,8 @@ export interface MetaDB {
   adminium_membership_events: AdminiumMembershipEventsTable;
   adminium_membership_settings: AdminiumMembershipSettingsTable;
   adminium_membership_notices: AdminiumMembershipNoticesTable;
+  adminium_membership_cancel_requests: AdminiumMembershipCancelRequestsTable;
+  adminium_membership_price_offers: AdminiumMembershipPriceOffersTable;
   adminium_trial_history: AdminiumTrialHistoryTable;
   adminium_quiz_keys: AdminiumQuizKeysTable;
   adminium_quiz_draws: AdminiumQuizDrawsTable;
@@ -4214,6 +4275,8 @@ export const META_TABLE_NAMES = [
   'adminium_membership_events',
   'adminium_membership_settings',
   'adminium_membership_notices',
+  'adminium_membership_cancel_requests',
+  'adminium_membership_price_offers',
   'adminium_trial_history',
   'adminium_quiz_keys',
   'adminium_quiz_draws',

@@ -23,7 +23,12 @@ export const MEMBERSHIP_WAYS = ['provider', 'link', 'trial'] as const;
 export const MEMBERSHIP_UK_RULES = ['on', 'off'] as const;
 export type MembershipUkRules = (typeof MEMBERSHIP_UK_RULES)[number];
 /** The notices the law asks for, each sent once per membership and moment (wave 0232). */
-export const MEMBERSHIP_NOTICE_KINDS = ['ending', 'reminder', 'cooling-off'] as const;
+export const MEMBERSHIP_NOTICE_KINDS = ['ending', 'reminder', 'cooling-off', 'early-reminder', 'form-ending', 'us-price', 'price-offer'] as const;
+/** How a cancel that stands arrived (wave 0235): the public cancel page, or a letter or an e-mail staff recorded. */
+export const MEMBERSHIP_CANCELLED_BY = ['form', 'letter'] as const;
+export type MembershipCancelledBy = (typeof MEMBERSHIP_CANCELLED_BY)[number];
+export const MEMBERSHIP_REQUEST_STATES = ['open', 'accepted', 'refused'] as const;
+export type MembershipRequestState = (typeof MEMBERSHIP_REQUEST_STATES)[number];
 export type MembershipNoticeKind = (typeof MEMBERSHIP_NOTICE_KINDS)[number];
 export type MembershipWay = (typeof MEMBERSHIP_WAYS)[number];
 
@@ -89,6 +94,10 @@ export interface Membership extends MemberTableName {
   firstAccessAt: number | null;
   /** The later end the member asked for on the cancel page (wave 0232); null for the earliest. */
   endsOn: number | null;
+  /** How a cancel that stands arrived (wave 0235): the cancel page or a letter; null for one made signed in. */
+  cancelledBy: MembershipCancelledBy | null;
+  /** When that cancel arrived (wave 0235). */
+  cancelReceivedAt: number | null;
   needsLook: boolean;
   needsLookReason: string | null;
   /** Whether it holds its customer's live slot: every membership but an ended one. */
@@ -156,6 +165,8 @@ export type MembershipMove = Partial<
     | 'legalAcceptedAt'
     | 'earlyStart'
     | 'endsOn'
+    | 'cancelledBy'
+    | 'cancelReceivedAt'
     | 'needsLook'
     | 'needsLookReason'
   >
@@ -235,6 +246,10 @@ export interface MembershipSettings extends MemberTableName {
   ways: MembershipWay[];
   /** Whether the UK subscription rules apply (wave 0232): on, off, or null for the business's country. */
   ukRules: MembershipUkRules | null;
+  /** Whether a dearer price waits for the member's yes (wave 0235): on, off, or null for the business's country. */
+  priceConsent: MembershipUkRules | null;
+  /** Whether the US second price notice goes out (wave 0235): on, off, or null for the business's country. */
+  usNotices: MembershipUkRules | null;
   version: number;
   updatedBy: string | null;
   createdAt: number;
@@ -243,8 +258,45 @@ export interface MembershipSettings extends MemberTableName {
 
 /** What a person may change of the settings. */
 export type MembershipSettingsChange = Partial<
-  Pick<MembershipSettings, 'enabled' | 'upgradesAtOnce' | 'trialsOn' | 'trialsNeedCard' | 'trialCredits' | 'failedRule' | 'graceDays' | 'linkGraceDays' | 'renewDaysBefore' | 'ways' | 'ukRules'>
+  Pick<MembershipSettings, 'enabled' | 'upgradesAtOnce' | 'trialsOn' | 'trialsNeedCard' | 'trialCredits' | 'failedRule' | 'graceDays' | 'linkGraceDays' | 'renewDaysBefore' | 'ways' | 'ukRules' | 'priceConsent' | 'usNotices'>
 >;
+
+/** An extraordinary cancel waiting for the owner's decision (wave 0235). The reason and address stay sealed here. */
+export interface MembershipCancelRequest extends MemberTableName {
+  id: string;
+  membershipId: string;
+  source: MembershipCancelledBy;
+  reason: string;
+  address: string | null;
+  locale: string;
+  receivedAt: number;
+  wishedOn: number | null;
+  fallbackAt: number | null;
+  state: MembershipRequestState;
+  endsAt: number | null;
+  refund: string | null;
+  note: string | null;
+  decidedBy: string | null;
+  decidedAt: number | null;
+  doneAt: number | null;
+  version: number;
+  createdAt: number;
+  updatedAt: number;
+}
+
+/** A dearer price offered to a member, and their yes (wave 0235). */
+export interface MembershipPriceOffer {
+  id: string;
+  membershipId: string;
+  amount: string;
+  previous: string;
+  currency: string;
+  movesFrom: number;
+  offeredBy: string | null;
+  offeredAt: number;
+  acceptedAt: number | null;
+  closedAt: number | null;
+}
 
 /** A start refused: the customer holds a live membership of this table already. */
 export interface SlotTaken {
@@ -314,6 +366,8 @@ function membershipOf(row: Record<string, unknown>): Membership {
     earlyStart: readBool(row['earlyStart']),
     firstAccessAt: numOrNull(row['firstAccessAt']),
     endsOn: numOrNull(row['endsOn']),
+    cancelledBy: row['cancelledBy'] === null || row['cancelledBy'] === undefined ? null : oneOf(MEMBERSHIP_CANCELLED_BY, row['cancelledBy'], 'form'),
+    cancelReceivedAt: numOrNull(row['cancelReceivedAt']),
     needsLook: readBool(row['needsLook']),
     needsLookReason: (row['needsLookReason'] as string | null) ?? null,
     live: row['liveSlot'] !== null && row['liveSlot'] !== undefined,
@@ -404,10 +458,54 @@ function settingsOf(row: Record<string, unknown>): MembershipSettings {
     renewDaysBefore: numOrNull(row['renewDaysBefore']),
     ways,
     ukRules: row['ukRules'] === null || row['ukRules'] === undefined ? null : oneOf(MEMBERSHIP_UK_RULES, row['ukRules'], 'off'),
+    priceConsent: row['priceConsent'] === null || row['priceConsent'] === undefined ? null : oneOf(MEMBERSHIP_UK_RULES, row['priceConsent'], 'off'),
+    usNotices: row['usNotices'] === null || row['usNotices'] === undefined ? null : oneOf(MEMBERSHIP_UK_RULES, row['usNotices'], 'off'),
     version: Number(row['version']),
     updatedBy: (row['updatedBy'] as string | null) ?? null,
     createdAt: Number(row['createdAt']),
     updatedAt: Number(row['updatedAt']),
+  };
+}
+
+function requestOf(row: Record<string, unknown>): MembershipCancelRequest {
+  return {
+    id: String(row['id']),
+    membershipId: String(row['membershipId']),
+    connectionId: String(row['connectionId']),
+    appKey: String(row['appKey']),
+    membersTable: String(row['membersTable']),
+    source: oneOf(MEMBERSHIP_CANCELLED_BY, row['source'], 'form'),
+    reason: String(row['reason']),
+    address: (row['address'] as string | null) ?? null,
+    locale: String(row['locale']),
+    receivedAt: Number(row['receivedAt']),
+    wishedOn: numOrNull(row['wishedOn']),
+    fallbackAt: numOrNull(row['fallbackAt']),
+    state: oneOf(MEMBERSHIP_REQUEST_STATES, row['state'], 'open'),
+    endsAt: numOrNull(row['endsAt']),
+    refund: (row['refund'] as string | null) ?? null,
+    note: (row['note'] as string | null) ?? null,
+    decidedBy: (row['decidedBy'] as string | null) ?? null,
+    decidedAt: numOrNull(row['decidedAt']),
+    doneAt: numOrNull(row['doneAt']),
+    version: Number(row['version']),
+    createdAt: Number(row['createdAt']),
+    updatedAt: Number(row['updatedAt']),
+  };
+}
+
+function offerOf(row: Record<string, unknown>): MembershipPriceOffer {
+  return {
+    id: String(row['id']),
+    membershipId: String(row['membershipId']),
+    amount: String(row['amount']),
+    previous: String(row['previous']),
+    currency: String(row['currency']),
+    movesFrom: Number(row['movesFrom']),
+    offeredBy: (row['offeredBy'] as string | null) ?? null,
+    offeredAt: Number(row['offeredAt']),
+    acceptedAt: numOrNull(row['acceptedAt']),
+    closedAt: numOrNull(row['closedAt']),
   };
 }
 
@@ -1089,6 +1187,120 @@ export function membershipsRepo(meta: MetaDb) {
     /** A notice taken but not sent after all (no mail could be queued): given back, so the next run tries again. */
     async giveBackNotice(membershipId: string, kind: MembershipNoticeKind, about: number): Promise<void> {
       await db.deleteFrom('adminium_membership_notices').where('membershipId', '=', membershipId).where('kind', '=', kind).where('about', '=', about).execute();
+    },
+
+    // ─── Cancel requests for a serious reason (wave 0235) ────────────────────
+
+    /** An extraordinary cancel recorded, open until the owner decides. */
+    async addCancelRequest(
+      input: Pick<MembershipCancelRequest, 'membershipId' | 'connectionId' | 'appKey' | 'membersTable' | 'source' | 'reason' | 'address' | 'locale' | 'receivedAt' | 'wishedOn' | 'fallbackAt'>,
+      at: number = Date.now(),
+    ): Promise<MembershipCancelRequest> {
+      const id = newId('mcq');
+      await db
+        .insertInto('adminium_membership_cancel_requests')
+        .values({ id, ...input, state: 'open', endsAt: null, refund: null, note: null, decidedBy: null, decidedAt: null, doneAt: null, version: 1, createdAt: at, updatedAt: at })
+        .execute();
+      return (await repo.cancelRequest(id))!;
+    },
+
+    async cancelRequest(id: string): Promise<MembershipCancelRequest | null> {
+      const row = await db.selectFrom('adminium_membership_cancel_requests').selectAll().where('id', '=', id).executeTakeFirst();
+      return row === undefined ? null : requestOf(row as never);
+    },
+
+    /** A member table's requests, newest first: the open ones, or the decided ones. */
+    async cancelRequestsOf(name: MemberTableName, query: { open: boolean; limit?: number }): Promise<MembershipCancelRequest[]> {
+      let q = db.selectFrom('adminium_membership_cancel_requests').selectAll().where('connectionId', '=', name.connectionId).where('appKey', '=', name.appKey).where('membersTable', '=', name.membersTable);
+      q = query.open ? q.where('state', '=', 'open') : q.where('state', '<>', 'open');
+      const rows = await q.orderBy('receivedAt', 'desc').orderBy('id', 'desc').limit(query.limit ?? 50).execute();
+      return rows.map((row) => requestOf(row as never));
+    },
+
+    /** How many requests of a member table wait for a decision. */
+    async countOpenRequests(name: MemberTableName): Promise<number> {
+      const row = await db
+        .selectFrom('adminium_membership_cancel_requests')
+        .select((eb) => eb.fn.countAll().as('n'))
+        .where('connectionId', '=', name.connectionId)
+        .where('appKey', '=', name.appKey)
+        .where('membersTable', '=', name.membersTable)
+        .where('state', '=', 'open')
+        .executeTakeFirst();
+      return Number(row?.n ?? 0);
+    },
+
+    /** A membership's requests, newest first. */
+    async cancelRequestsFor(membershipId: string): Promise<MembershipCancelRequest[]> {
+      const rows = await db.selectFrom('adminium_membership_cancel_requests').selectAll().where('membershipId', '=', membershipId).orderBy('receivedAt', 'desc').orderBy('id', 'desc').limit(20).execute();
+      return rows.map((row) => requestOf(row as never));
+    },
+
+    /** The owner's decision, compare-and-set on the version: null when another decided first. */
+    async decideRequest(id: string, version: number, decision: Pick<MembershipCancelRequest, 'state' | 'endsAt' | 'refund' | 'note' | 'decidedBy'> & { doneAt?: number | null }, at: number = Date.now()): Promise<MembershipCancelRequest | null> {
+      const result = await db
+        .updateTable('adminium_membership_cancel_requests')
+        .set({ ...decision, decidedAt: at, version: version + 1, updatedAt: at })
+        .where('id', '=', id)
+        .where('version', '=', version)
+        .where('state', '=', 'open')
+        .executeTakeFirst();
+      if (affected(result.numUpdatedRows) === 0) return null;
+      return repo.cancelRequest(id);
+    },
+
+    /** Accepted ends whose day has come, on a connection: carried out by the hourly run. */
+    async requestsDue(connectionId: string, at: number, limit = 100): Promise<MembershipCancelRequest[]> {
+      const rows = await db
+        .selectFrom('adminium_membership_cancel_requests')
+        .selectAll()
+        .where('connectionId', '=', connectionId)
+        .where('state', '=', 'accepted')
+        .where('doneAt', 'is', null)
+        .where('endsAt', '<=', at)
+        .orderBy('endsAt')
+        .limit(limit)
+        .execute();
+      return rows.map((row) => requestOf(row as never));
+    },
+
+    /** An accepted end carried out: once. */
+    async requestDone(id: string, at: number = Date.now()): Promise<boolean> {
+      const result = await db.updateTable('adminium_membership_cancel_requests').set({ doneAt: at, updatedAt: at }).where('id', '=', id).where('doneAt', 'is', null).executeTakeFirst();
+      return affected(result.numUpdatedRows) > 0;
+    },
+
+    // ─── Price offers (wave 0235) ───────────────────────────────────────────
+
+    /** A dearer price offered: an offer still open on the membership is closed by it. */
+    async offerPrice(input: Pick<MembershipPriceOffer, 'membershipId' | 'amount' | 'previous' | 'currency' | 'movesFrom' | 'offeredBy'>, at: number = Date.now()): Promise<MembershipPriceOffer> {
+      await db.updateTable('adminium_membership_price_offers').set({ closedAt: at }).where('membershipId', '=', input.membershipId).where('closedAt', 'is', null).where('acceptedAt', 'is', null).execute();
+      const id = newId('mpf');
+      await db.insertInto('adminium_membership_price_offers').values({ id, ...input, offeredAt: at, acceptedAt: null, closedAt: null }).execute();
+      return (await repo.priceOffer(id))!;
+    },
+
+    async priceOffer(id: string): Promise<MembershipPriceOffer | null> {
+      const row = await db.selectFrom('adminium_membership_price_offers').selectAll().where('id', '=', id).executeTakeFirst();
+      return row === undefined ? null : offerOf(row as never);
+    },
+
+    /** A membership's newest offer not taken back: open, or accepted. */
+    async latestOffer(membershipId: string): Promise<MembershipPriceOffer | null> {
+      const row = await db.selectFrom('adminium_membership_price_offers').selectAll().where('membershipId', '=', membershipId).where('closedAt', 'is', null).orderBy('offeredAt', 'desc').orderBy('id', 'desc').limit(1).executeTakeFirst();
+      return row === undefined ? null : offerOf(row as never);
+    },
+
+    /** The member's yes: once, while the offer is open. */
+    async acceptOffer(id: string, at: number = Date.now()): Promise<boolean> {
+      const result = await db.updateTable('adminium_membership_price_offers').set({ acceptedAt: at }).where('id', '=', id).where('acceptedAt', 'is', null).where('closedAt', 'is', null).executeTakeFirst();
+      return affected(result.numUpdatedRows) > 0;
+    },
+
+    /** An offer taken back (staff moved the price again, or back). */
+    async closeOffers(membershipId: string, at: number = Date.now()): Promise<number> {
+      const result = await db.updateTable('adminium_membership_price_offers').set({ closedAt: at }).where('membershipId', '=', membershipId).where('closedAt', 'is', null).where('acceptedAt', 'is', null).executeTakeFirst();
+      return affected(result.numUpdatedRows);
     },
 
     /** The memberships that ended since `since` on a connection: the run's look at endings it did not make itself. */
