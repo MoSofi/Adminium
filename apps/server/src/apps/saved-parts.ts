@@ -397,6 +397,21 @@ function storedMapping(payable: SavedPayable, realId: (ref: string) => string | 
       ...(hours === undefined || on.before === undefined ? {} : { before: { column: on.before.column, hours, ...(on.before.binds === undefined ? {} : { binds: on.before.binds }) } }),
     };
   }
+  let withdraw: PayableMapping['withdraw'];
+  if (payable.withdraw !== undefined) {
+    const w = payable.withdraw;
+    const table = realId(w.table);
+    if (table === null) return { reason: `"${w.table}" is not a table the install made` };
+    withdraw = {
+      table,
+      link: w.link,
+      within: { days: w.within.days, from: w.within.from },
+      refund: w.refund,
+      ...(w.kept === undefined ? {} : { kept: w.kept }),
+      ...(w.noRight === undefined ? {} : { noRight: { column: w.noRight.column, filled: true as const } }),
+      state: { column: w.state.column, to: w.state.to },
+    };
+  }
   let currency: PayableMapping['currency'];
   if ('setting' in payable.currency) {
     const settings = realId(payable.currency.setting.table);
@@ -431,6 +446,7 @@ function storedMapping(payable: SavedPayable, realId: (ref: string) => string | 
     ...(payable.instantOnly === undefined ? {} : { instantOnly: payable.instantOnly === true ? true : { where: payable.instantOnly.where.map((condition) => ({ ...condition })) } }),
     ...(refunds === undefined ? {} : { refunds }),
     ...(refundOn === undefined ? {} : { refundOn }),
+    ...(withdraw === undefined ? {} : { withdraw }),
   };
 }
 

@@ -28,7 +28,7 @@ export interface StepTableShape {
 }
 
 /** The column rules through which Adminium fills a column itself: a step cannot write one. */
-const DECIDED_BY = ['copy', 'default', 'sequence', 'format', 'code', 'codeLast4', 'customerKey', 'rollup', 'formula', 'stamp', 'perNight'] as const;
+const DECIDED_BY = ['copy', 'default', 'sequence', 'format', 'code', 'codeLast4', 'customerKey', 'rollup', 'formula', 'stamp', 'perNight', 'secondFactor'] as const;
 /**
  * The column rules that only judge or tidy a value somebody gives. A column
  * that must hold a value and carries none but these has to be filled by the

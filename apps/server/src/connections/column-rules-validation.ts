@@ -116,7 +116,7 @@ export interface RelatedRules {
 }
 
 /** The rules through which Adminium fills a column itself: nobody is asked for it. */
-const FILLING_OPS: ReadonlySet<string> = new Set(['column.copy', 'column.sequence', 'column.code', 'column.rollup', 'column.stamp', 'column.format', 'column.formula', 'column.lookup', 'column.band', 'column.linkBy', 'column.perNight', 'column.customerKey', 'column.codeLast4']);
+const FILLING_OPS: ReadonlySet<string> = new Set(['column.copy', 'column.sequence', 'column.code', 'column.rollup', 'column.stamp', 'column.format', 'column.formula', 'column.lookup', 'column.band', 'column.linkBy', 'column.perNight', 'column.customerKey', 'column.codeLast4', 'column.secondFactor']);
 
 /** Whether a rule saved beside this one has Adminium fill the column. */
 function filledByRule(related: RelatedRules | undefined, column: string): boolean {
@@ -186,6 +186,7 @@ export function columnRuleIssue(
     | 'column.tableRef'
     | 'column.addOnLink'
     | 'column.codeLast4'
+    | 'column.secondFactor'
     | 'column.plainText'
     | 'column.customerKey'
     | 'column.staff'
@@ -692,6 +693,18 @@ export function columnRuleIssue(
 
     case 'column.plainText': {
       return TEXTUAL_TYPES.has(column.logicalType) ? null : `Plain text is a rule of a text column; ${name} is ${column.logicalType}.`;
+    }
+
+    case 'column.secondFactor': {
+      // SQLite keeps an app's yes/no as a number (as MySQL's tinyint(1) reads): such a column is one here.
+      const yesNo = column.logicalType === 'boolean' || (NUMERIC_TYPES.has(column.logicalType) && model.dialect !== 'postgres');
+      if (!yesNo) return `Whether a person has a second factor is kept in a yes/no column; ${name} is ${column.logicalType}.`;
+      const table = model.tables.find((candidate) => candidate.columns.includes(column));
+      const user = String(value['user']);
+      if (user === column.name || table?.columns.some((c) => c.name === user) !== true) return `${table?.name ?? 'The table'} has no column ${JSON.stringify(user)} naming a staff member.`;
+      const staff = (related?.rules ?? []).some((rule) => rule.op === 'column.staff' && rule.columnName === user);
+      if (related !== undefined && !staff) return `${JSON.stringify(user)} holds no staff member (a staff column), so there is nobody's second factor to say.`;
+      return null;
     }
 
     case 'column.customerKey': {

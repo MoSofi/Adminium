@@ -2,6 +2,16 @@
 
 # Manifest spec: requiredSchema — Column rules
 
+| Field | Rule |
+|---|---|
+| `set` | What is written; see the table below. |
+| `on` | When: `"create"`; `{ "column", "values" }`, another column of the table and 1–16 values it must change to; `{ "column", "filled": true }`, the moment another column, a nullable one, is first filled; `{ "columns": [...] }`, whenever one of 1–8 other columns changes (a create sets them all); or a list of 2–3 of these, any of which writes the stamp. |
+| `clearOnBack` | `true`: emptied again when a move marked [`undo`](https://docs.adminium.dev/reference/manifest/#undo-of-a-move) takes the row back out of a state the stamp watches (the time an order was marked ready, when the kitchen undoes the Ready). The column is nullable, the stamp watches the table's state column, and some `undo` move leaves one of the states it watches. |
+| `strict` | `true`: the value is always Adminium's, on every door and for every writer, Super Admin included: a value a create, a change, a bulk edit, a rule, the public API or an add-on sends for the column is dropped (the stamp writes it, or the row keeps what it holds), and a line of a brought file that carries one is refused, the column named, in the preview and in the run (a line that leaves it empty is stamped as its bringer). Who ticked "may be e-mailed" and when is never typed. Only history keeps its own: an app's sample data and an undo. Not with a `byOrigin` that leaves staff their own word. Needs Adminium 0.3.35. |
+| `notEarlier` | `true`: never earlier than the date the column holds. When the stamp fires, the column takes the later of the two: a job's ready-by told to the customer, stamped again on approval as so many working days from now, never comes forward. An empty column takes what the stamp gives. Each stamp of the column says it for itself. A `date` or `timestamptz` column only. Needs Adminium 0.3.53. |
+
+What a stamp writes:
+
 | `set` | Writes | Column |
 |---|---|---|
 | `"now"` | The moment. | `timestamptz` |
@@ -44,43 +54,3 @@ A public write stamps like any other write, except `user-name` and `user-id`: a 
 nobody, so they write nothing. What it knows of the person is their own signed-in row, which is
 what `claim` reads. For an automation, `user-name` is the rule's name. Sample data, an app's seed
 rows and undo stamp nothing, since a stamp of today's time over history would be false.
-
-A file somebody brings in is different: each line is their own create or their own change. A
-stamp is written into a column the line leaves out or leaves empty, as it would be for a save
-(`now` is the moment of the import, `user-id` and `user-name` are the person who brought the
-file, a `byOrigin` column gets its `staff` value). So a role that may not write `received_at`
-still brings a list of enquiries in, and each row says when it arrived. A value the line does
-carry is kept, where a save would lose it to the stamp: the day an old enquiry really came is
-the file's to say. Whether the person may say it is their role's create limit, which refuses a
-file that carries a column they may not give a new row. A line that changes a stored row (an
-import that updates the rows it matches) fires the stamps a change by hand would, against the
-row as stored: moving a status stamps its moment once, and the same file brought in again
-stamps nothing. A stamped column takes
-no `copy`, `default`, `sequence`, `format`, `code`, `rollup`, `formula`, `lookup`, `band` or `perNight` as
-well, and a stamp watches a column other than its own.
-
-A stamp that works out a moment again whenever what it reads changes: a stay may be cancelled
-free until 48 hours before 15:00 on its arrival day, and moving the arrival moves the deadline.
-
-```json
-{ "ref": "cancel_by", "type": "timestamptz", "nullable": true,
-  "rules": { "stamp": {
-    "set": { "moment": { "column": "arrive", "time": { "table": "settings", "column": "arrive_from" },
-                         "minus": { "hours": { "table": "settings", "column": "cancel_hours" } } } },
-    "on": { "columns": ["arrive"] } } } }
-```
-
-An offer that lasts as many hours as the settings row says, but never past the show's doors:
-
-```json
-{ "ref": "offer_until", "type": "timestamptz", "nullable": true,
-  "rules": { "stamp": {
-    "set": { "addMinutes": { "hours": { "table": "settings", "column": "offer_hours" },
-                             "notAfter": { "column": "doors_at", "via": "event_id" } } },
-    "on": { "column": "status", "values": ["offered"] } } } }
-```
-
-#### Working days
-
-`addWorkingDays` writes the date so many working days after an order comes in: the shop's working
-week and its daily cut-off kept as its own settings, its closures kept in a table.

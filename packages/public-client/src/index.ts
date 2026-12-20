@@ -128,6 +128,7 @@ export const PUBLIC_ERROR_CODES = [
   'PUBLIC_SEATS_REFUSED',
   /** An enrolment refused (409): `params.reason` is `way`, `person`, `membership`, `plan`, `credits` or `exists`. */
   'PUBLIC_ENROL_REFUSED',
+  'PUBLIC_WITHDRAW_REFUSED',
   /** A guardian invitation past its end (409): the school sends a new one. */
   'PUBLIC_GUARDIAN_INVITATION_ENDED',
   /**
@@ -562,6 +563,12 @@ export interface PublicPayments {
   available(signal?: AbortSignal): Promise<{ online: boolean; test?: true }>;
   start(ref: string, id: string): Promise<{ payUrl: string }>;
   state(ref: string, id: string, signal?: AbortSignal): Promise<PublicPaymentState>;
+  /**
+   * Withdraw from the signed-in buyer's own purchase, on an entry whose payable says `withdraw`: Adminium writes the
+   * withdrawal, moves the purchase, and starts a refund of what the app gives back (`refund`, decimal text, or null).
+   * Refused as `PUBLIC_WITHDRAW_REFUSED` with `params.reason`: `window`, `no-right`, `not-paid` or `already`.
+   */
+  withdraw(ref: string, id: string | number, input?: { legal?: { name?: string; email?: string; language?: string } }): Promise<{ withdrawal: Row; refund: string | null }>;
 }
 
 /**
@@ -3049,6 +3056,13 @@ export function createPublicClient(
         const query = new URLSearchParams({ ref, id }).toString();
         const out = await request<{ data: { state: PublicPaymentState['state']; test?: boolean } }>(`/api/v1/public/payments/state?${query}`, signal === undefined ? {} : { signal });
         return { state: out.data.state, ...(out.data.test === true ? { test: true as const } : {}) };
+      },
+      async withdraw(ref: string, id: string | number, input: { legal?: { name?: string; email?: string; language?: string } } = {}) {
+        const out = await request<{ data: { withdrawal: Row; refund: string | null } }>(`/api/v1/public/records/${encodeURIComponent(ref)}/${encodeURIComponent(String(id))}/withdraw`, {
+          method: 'POST',
+          body: JSON.stringify(input.legal === undefined ? {} : { legal: input.legal }),
+        });
+        return out.data;
       },
     },
 

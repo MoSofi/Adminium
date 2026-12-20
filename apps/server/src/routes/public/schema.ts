@@ -669,6 +669,8 @@ export const PUBLIC_ERROR_CODES = [
    */
   'PUBLIC_SEATS_REFUSED',
   'PUBLIC_ENROL_REFUSED',
+  /** A buyer's withdrawal from their purchase refused (409): `params.reason` is `window`, `no-right`, `not-paid` or `already`. */
+  'PUBLIC_WITHDRAW_REFUSED',
   'PUBLIC_GUARDIAN_INVITATION_ENDED',
   /**
    * A staff-bound key (a kiosk's) used without its staff member signed in on

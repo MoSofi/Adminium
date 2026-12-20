@@ -118,6 +118,7 @@ export type RuleOp =
   | 'column.tableRef'
   | 'column.addOnLink'
   | 'column.codeLast4'
+  | 'column.secondFactor'
   | 'column.plainText'
   | 'column.customerKey'
   | 'column.staff'
@@ -351,6 +352,7 @@ export function opsForRules(appKey: string, rules: ColumnRules): { op: RuleOp; v
   if (rules.tableRef === true) out.push({ op: 'column.tableRef', value: { tableRef: true } });
   if (rules.announce === true) out.push({ op: 'column.announce', value: { announce: true } });
   if (rules.codeLast4 !== undefined) out.push({ op: 'column.codeLast4', value: { ...rules.codeLast4 } });
+  if (rules.secondFactor !== undefined) out.push({ op: 'column.secondFactor', value: { ...rules.secondFactor } });
   if (rules.plainText !== undefined) out.push({ op: 'column.plainText', value: { plainText: rules.plainText === true ? true : { ...rules.plainText } } });
   if (rules.customerKey !== undefined) out.push({ op: 'column.customerKey', value: { ...rules.customerKey } });
   if (rules.staff === true) out.push({ op: 'column.staff', value: { staff: true } });

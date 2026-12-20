@@ -167,6 +167,8 @@ declare module 'fastify' {
     linkFills: { onRecordEvent(event: RecordWriteEvent): Promise<void> };
     /** A written row whose calendar event may be out of date is marked for the sync (`calendar-sync/`); decorated by compose. Never throws. */
     calendarRows: { onRecordEvent(event: RecordWriteEvent): Promise<void> };
+    /** A person set up a second factor or took it off: the staff rows naming them say so (`crud/second-factor.ts`). Never throws. */
+    secondFactors: { changed(userId: string, on: boolean): Promise<void> };
     /** A desk's hours, closed days or targets written: its running clocks are planned again (`desk/clocks.ts`); decorated by compose. Never throws. */
     deskClocks: { onRecordEvent(event: RecordWriteEvent): Promise<void> };
     /** A person's manager changed: whoever decides their open leave now is told (`leave/watch.ts`); decorated by compose. Never throws. */

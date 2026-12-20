@@ -285,6 +285,18 @@ async function tellAuto(deps: RefundDeps, attempt: PaymentAttempt, profile: Paya
 
 const autoRefundPayload = z.object({ attemptId: z.string().min(1).max(64) }).strict();
 
+/** A buyer's withdrawal made online (`payments.payables[].withdraw`): the refund of what the app gives back, started by a job. */
+export const PAYMENTS_WITHDRAW_REFUND_JOB = 'payments.withdraw-refund';
+
+const withdrawRefundPayload = z.object({ attemptId: z.string().min(1).max(64), amount: z.string().min(1).max(32), key: z.string().min(1).max(120) }).strict();
+
 export function registerAutoRefundHandler(registry: JobRegistry, deps: RefundDeps): void {
   registry.registerJobHandler(PAYMENTS_AUTO_REFUND_JOB, autoRefundPayload, async (payload) => ({ outcome: await giveAutoRefund(deps, payload.attemptId) }), { internal: true });
+  // Started as a member's own withdrawal is: the buyer's, recorded as such, in the app's own refund rows where it keeps them.
+  registry.registerJobHandler(
+    PAYMENTS_WITHDRAW_REFUND_JOB,
+    withdrawRefundPayload,
+    async (payload) => ({ asked: await membershipRefund(deps, { attemptId: payload.attemptId, amount: payload.amount, key: payload.key, note: 'Withdrawn within the legal period.', requestedBy: null, byMember: true }) }),
+    { internal: true },
+  );
 }

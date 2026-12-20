@@ -201,7 +201,7 @@ import { tableRulesFor, unstorableText } from '../../crud/column-rules.js';
 import { quoteNights } from '../../crud/per-night.js';
 import { loadAppParts, partsOfOwner, withOpenDoors } from '../../rbac/app-parts.js';
 import { heldRoles } from '../../rbac/held-roles.js';
-import { appOutboxesRepo, connectionTenantConfig, legalTextsRepo, payableProfilesRepo } from '@adminium/meta';
+import { appOutboxesRepo, connectionTenantConfig, legalTextsRepo, payableProfilesRepo, paymentAttemptsRepo, type PayableRef } from '@adminium/meta';
 import { needsStored } from '../../crud/decide.js';
 import { keptRow, type Row } from '../../crud/mask.js';
 import { reasonEntry } from '../../crud/removals.js';
@@ -266,6 +266,7 @@ import { PersonRaced, PersonRefused, PersonTableUnusable, checkPerson, personLoc
 import { sameValue } from '../../crud/write-values.js';
 import { privilegesOf } from '../../connections/privileges.js';
 import { emitRecordEvent, invalidateWidgetData } from '../../crud/after-record-write.js';
+import { PAYMENTS_WITHDRAW_REFUND_JOB } from '../../payments/refund-moves.js';
 import {
   GuardedBatchError,
   HookRejectedError,
@@ -8450,6 +8451,167 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
      * with the code. Two asks at once make one new link: the second finds the
      * code already changed and changes nothing.
      */
+    /* ---------------------------------------------------------- withdraw */
+
+    /**
+     * A BUYER WITHDRAWS FROM THEIR PURCHASE (`payments.payables[].withdraw`):
+     * on their own (claimed) read of the purchases, signed in. Adminium writes
+     * the withdrawal row with what the app's own formulas work out (the refund,
+     * what is kept), moves the purchase (its gate closes), and starts a refund
+     * of that amount on its online payment, as finance's own would be. The
+     * browser names the purchase and its legal declaration's words, nothing
+     * else: an amount it names is refused.
+     *
+     *   POST /public/records/:ref/:id/withdraw   { legal?: { name?, email?, language? } }
+     */
+    const withdrawLegal = z.object({ name: z.string().trim().min(1).max(200).optional(), email: z.string().trim().min(3).max(254).optional(), language: z.string().trim().min(2).max(16).optional() }).strict();
+    const withdrawReply = z.object({ data: z.object({ withdrawal: z.record(z.string(), z.unknown()), refund: z.string().nullable() }) });
+    const WITHDRAW_REFUSALS: Readonly<Record<string, string>> = {
+      'not-paid': 'This purchase is not paid, so there is nothing to withdraw from.',
+      window: 'The days to withdraw from this purchase have passed.',
+      'no-right': 'This purchase has no right of withdrawal.',
+      already: 'You withdrew from this purchase already.',
+    };
+    app.options('/public/records/:ref/:id/withdraw', { schema: { hide: true } }, preflight);
+    app.post(
+      '/public/records/:ref/:id/withdraw',
+      {
+        config: { rateLimitBucket: 'public', audit: audited('rbac') },
+        schema: {
+          params: publicRecordParams,
+          body: z.record(z.string(), z.unknown()).optional(),
+          response: { 201: withdrawReply, 401: publicErrorReply, 403: publicErrorReply, 404: publicErrorReply, 409: publicErrorReply, 422: publicErrorReply, 429: publicErrorReply, 503: publicErrorReply },
+        },
+      },
+      async (request, reply) => {
+        const ok = await gate(request, reply, 'public-write');
+        if (ok === null) return reply;
+        const person = await accountOf(request, reply, ok);
+        if (person === null) return reply;
+        // A guardian withdraws nobody: the buyer does, or the school.
+        if (person.session.guardian !== undefined || person.row === null || ok.key.managedBy === null) return fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such resource.');
+        // What it is withdrawn from is the purchase, and what is given back the app's to work out: the browser names nothing more.
+        const body = request.body ?? {};
+        const extra = Object.keys(body).filter((key) => key !== 'legal');
+        const legal = withdrawLegal.safeParse(body['legal'] ?? {});
+        if (extra.length > 0 || !legal.success) return fail(reply, 422, 'PUBLIC_WRITE_REFUSED', 'A withdrawal names the purchase and nothing else.', { fields: extra.length > 0 ? extra : ['legal'] });
+        const found = await resolveResource(request, reply, ok, request.params.ref, 'read');
+        if (found === null) return reply;
+        const profile = await payableProfilesRepo(meta).byTable(ok.key.connectionId, found.table.id);
+        // The right to withdraw is the buyer's whether or not the app takes payments online now: a refund starts only where one was taken.
+        const w = profile?.mapping?.withdraw;
+        const status = profile?.mapping?.status ?? null;
+        if (w === undefined || status === null || found.resource.claim === null) return fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such resource.');
+        let pk: Row;
+        try {
+          pk = parseRecordId(found.table, request.params.id);
+        } catch {
+          return fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such record.');
+        }
+        const predicate = found.predicate;
+        let read = found.db.selectFrom(found.table.id).selectAll();
+        for (const [column, value] of Object.entries(pk)) read = read.where(found.db.dynamic.ref(column), '=', value as never);
+        if (predicate !== null) read = read.where((eb) => compileFilter(eb as never, { view: found.view, table: found.table, canReadPii: false, dynamic: found.db.dynamic, dialect: found.dialect }, predicate) as never);
+        let row: Row | null;
+        try {
+          row = ((await read.executeTakeFirst()) as Row | undefined) ?? null;
+        } catch {
+          row = null;
+        }
+        // Somebody else's purchase and one that is not there are one answer.
+        if (row === null) return fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such record.');
+        const refuse = (reason: string) => fail(reply, 409, 'PUBLIC_WITHDRAW_REFUSED', WITHDRAW_REFUSALS[reason] ?? 'That withdrawal was refused.', { reason });
+        let withdrawals: ResolvedTable;
+        try {
+          withdrawals = found.view.table(w.table);
+        } catch {
+          return fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such resource.');
+        }
+        const key = row[found.table.primaryKey[0]!];
+        const store = { db: found.db as never, view: found.view, dialect: found.dialect };
+        // Withdrawn once: a second ask is told so, whatever the purchase says since.
+        if ((await rowsOf(store, withdrawals, [{ column: w.link, op: 'eq', value: key }], 1)).length > 0) return refuse('already');
+        if (String(row[status.column] ?? '') !== status.paid) return refuse('not-paid');
+        const given = w.noRight === undefined ? undefined : row[w.noRight.column];
+        if (given !== undefined && given !== null && given !== '' && given !== false && given !== 0 && given !== '0') return refuse('no-right');
+        const since = row[w.within.from];
+        const at = since instanceof Date ? since.getTime() : typeof since === 'string' ? Date.parse(since.includes('T') || since.length <= 10 ? since : `${since.replace(' ', 'T')}Z`) : NaN;
+        const now = Date.now();
+        if (!Number.isFinite(at) || now > at + w.within.days * 86_400_000) return refuse('window');
+        const context = await publicWriteContext(request, ok);
+        const targetOf = (one: ResolvedTable) => ({ connectionId: ok.key.connectionId, view: found.view, table: one, db: found.db, dialect: found.dialect, timezone: ok.key.scope.timezone });
+        // The withdrawal row: the purchase, what is given back and kept as the app works them out, and the declaration's words.
+        const has = (column: string) => withdrawals.columns.has(column);
+        const words = legal.data;
+        const own = person.row;
+        const values: Row = {
+          [w.link]: key,
+          ...(has(w.refund) ? { [w.refund]: row[w.refund] } : {}),
+          ...(w.kept !== undefined && has(w.kept) ? { [w.kept]: row[w.kept] } : {}),
+          ...(has('name') ? { name: words.name ?? own['name'] ?? '' } : {}),
+          ...(has('email') ? { email: words.email ?? own['email'] ?? '' } : {}),
+          ...(has('language') && words.language !== undefined ? { language: words.language } : {}),
+          ...(has('order_ref') ? { order_ref: String(key) } : {}),
+        };
+        let made: Row;
+        try {
+          const created = await createPublicRow({
+            app,
+            writes,
+            challenges,
+            capKey: capSecret,
+            target: targetOf(withdrawals),
+            values,
+            context,
+            caps: null,
+            charge: null,
+            mapError: (error?: unknown) => {
+              throw error;
+            },
+            recorded: async (_row, createdRef) => {
+              await auditWrite(request, ok, 'public.withdraw.made', { ref: request.params.ref, table: withdrawals.id }, createdRef);
+            },
+          });
+          if (!created.ok) throw new Error('the withdraw door wrote nothing');
+          made = created.row;
+        } catch (error) {
+          // Two at once: the second finds the first.
+          if ((await rowsOf(store, withdrawals, [{ column: w.link, op: 'eq', value: key }], 1)).length > 0) return refuse('already');
+          throw error;
+        }
+        // The purchase moves (its gate closes), audited with who and when, and told to the app's rules as any change.
+        const entity: RecordRef = { connectionId: ok.key.connectionId, table: found.table.id, pk, label: pkLabel(found.table, pk) };
+        await writes.update({
+          target: targetOf(found.table),
+          pk,
+          values: { [w.state.column]: w.state.to },
+          before: row,
+          context,
+          mapError: refuseWrite,
+          announce: async (outcome) => {
+            await auditWrite(request, ok, 'public.withdraw.moved', { ref: request.params.ref, to: w.state.to }, entity);
+            invalidateWidgetData(app, ok.key.connectionId, found.table.id);
+            await emitRecordEvent(app, { connectionId: ok.key.connectionId, table: found.table, action: 'update', entity, before: row, after: (outcome.after as Row | null | undefined) ?? { ...row, [w.state.column]: w.state.to }, origin: 'public' });
+          },
+        });
+        // The refund of what the app gives back, started on each online payment of the purchase, as far as each goes.
+        const amount = row[w.refund];
+        const refund = amount === null || amount === undefined ? null : String(amount);
+        if (refund !== null && Number(refund) > 0 && app.hasDecorator('jobs')) {
+          const ref: PayableRef = { kind: profile!.shape != null ? 'shape' : 'profile', connectionId: ok.key.connectionId, tableName: found.table.id, rowKey: rowKeyOf(found.table, row) };
+          const paid = (await paymentAttemptsRepo(meta).forPayable(ref, 50)).filter((attempt) => attempt.state === 'recorded' && attempt.paymentRef !== null);
+          const first = paid[0];
+          if (first !== undefined) {
+            await app.jobs.enqueue({ kind: PAYMENTS_WITHDRAW_REFUND_JOB, payload: { attemptId: first.id, amount: refund, key: `withdraw:${first.id}` }, dedupeKey: `${PAYMENTS_WITHDRAW_REFUND_JOB}:${first.id}`, maxAttempts: 20 });
+          }
+        }
+        const shown: Record<string, unknown> = {};
+        for (const column of ['id', w.link, w.refund, ...(w.kept === undefined ? [] : [w.kept]), 'number', 'received_at']) if (has(column)) shown[column] = made[column];
+        personal.add(request);
+        return reply.status(201).send({ data: { withdrawal: wallTimesAsInstants(shown, withdrawals.columns, found.dialect), refund } });
+      },
+    );
+
     app.options('/public/records/:ref/:id/new-link', { schema: { hide: true } }, preflight);
     app.post(
       '/public/records/:ref/:id/new-link',

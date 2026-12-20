@@ -425,6 +425,7 @@ change or delete is theirs from then on.
 | `place` | `true` | On a `json` column: a position on the map, kept as `{ "lat", "lng", "by" }` where `by` is `"town"` or `"exact"`. Every write is read and made alike; a value that is not a position is refused by the column. See [A place and an area](#a-place-and-an-area). Needs Adminium 0.3.28. |
 | `area` | `true` | On a `json` column: an area on the map, kept as a GeoJSON `Polygon` or `MultiPolygon`. See [A place and an area](#a-place-and-an-area). Needs Adminium 0.3.28. |
 | `customerKey` | `{ "of": "<address column>" }` | On a `text` column of 64 characters that may be empty: a keyed hash of the address in `of`, made by Adminium whenever that address is written and by nobody else (a value sent for it is dropped; a guest's entry may not list it). The same address gives the same key however it is spelled, and another key in another database. It says "the same customer" to whatever counts per customer, without keeping who. An empty address has no key. |
+| `secondFactor` | `{ "user": "<staff column>" }` | On a `bool` column with a default, of a table whose `user` column holds a staff member (`rules.staff`): whether that person has a second factor set up, yes or no, kept by Adminium — when the row is made or names another person, and on every row naming them when they set one up or take it off. Never its kind, when it was set, or a recovery state. It is read as any column is, under the reader's grant (the owner and the head who read the staff table). Nobody writes it, an import included: a value that would change it is refused (`422 ADMINIUM_DECIDES`); the value it already holds, sent back by a form, is dropped. A row naming nobody says no. Needs Adminium 0.4.4 (the word `column.secondFactor`). |
 | `codeLast4` | `{ "of": "<code column>" }` | On a `text` column that may be empty: the last four characters of the code in `of` (a column with `code`), cut by Adminium whenever that code is made — on a new row, when a collision makes it again, when a change of hands renews it. No writer's value is kept. It is what a list and a receipt show of a gift card; a code another column keeps the last four of is a **money code**, never shown in a list or a form. Never of a shared link's code, nor of a code no staff member reads (`hiddenFromStaff`). From Adminium 0.3.19. |
 | `perNight` | `{ "from", "to", "rate", "adjust"? }` | A price worked out night by night: a stay's room total. See [Prices by the night](#prices-by-the-night). |
 | `notAfter` | `"today"` or `{ "column", "via"?, "when"?, "strict"?, "days"? }` | A `date` column is never later than today, in the venue's time zone; or the column is never later than another column, read as `notBefore` reads it (a credit's nights end by its stay's `depart`; warm below stale). `days`, on a date: the other date moved by so many days (1–36600), so an end is at most so many days after a start (`"ends_on": { "notAfter": { "column": "starts_on", "days": 365 } }`: a cover lasts a year at most; an empty end stays allowed). A later value is refused (`out-of-range`). |
@@ -855,7 +856,8 @@ A condition is one of:
 
 | Condition | Holds when |
 |---|---|
-| `{ "eq": [column, value] }`, `{ "neq": [column, value] }` | The column equals, or does not equal, a string, number or boolean. The column may be of any type (an enum, a bool). `neq` does not hold for an empty column. |
+| `{ "eq": [column, value] }`, `{ "neq": [column, value] }` | The column equals, or does not equal, a string, number or boolean. The column may be of any type (an enum, a bool). `neq` does not hold for an empty column. The value is never read as a column: a value that names another column of the row, which the compared column can never hold (a number, a yes or no, a link, a choice it does not offer), is refused at install — compare two columns with `same`. |
+| `{ "same": [column, column] }` | Two different columns of the row hold the same value, both filled: two links naming one row (a referral the buyer made themself), two numbers by value (`5` and `5.00`), or the same text. Links may be compared, as no arithmetic may count with them. Needs Adminium 0.4.4 (the word `formula.same`). |
 | `{ "gt": [a, b] }`, `{ "gte": … }`, `{ "lt": … }`, `{ "lte": … }` | `a` is greater, greater or equal, less, or less or equal than `b`. A comparison with an empty side does not hold. |
 | `{ "isNull": column }` | The column is empty. |
 | `{ "and": [c, c, …] }`, `{ "or": [c, c, …] }` | All, or any, of 2–8 conditions. |
@@ -894,7 +896,7 @@ How a formula is worked out:
 
 A formula fills a `decimal`, `money`, `int` or `bigint` column, never a `float` (a
 [`join`](#joined-text) fills a `text` column). It reads only columns of its own table, and every
-column it counts with holds a number; `eq`, `neq` and `isNull` may name any column,
+column it counts with holds a number; `eq`, `neq`, `same` and `isNull` may name any column,
 `hoursBetween` names two different `timestamptz` columns and `daysBetween` two different `date`
 columns. It
 may not read itself, formulas may not read each other in a circle, and an expression nests at most
@@ -3899,7 +3901,11 @@ link to the add-on's table (`rules.addOnLink`), or, with `via`, to the add-on ta
 ```
 
 A forms add-on's quizzes, and the answers to them, are reached only this way (or by the Super
-Admin). Needs Adminium 0.4.0-rc.16 (`rows.host`). From 0.4.0-rc.18 the same reach also reaches a
+Admin), and for each action on its own: a role that reaches them through `host` for `read` alone
+reads and makes a quiz but changes none, whatever Forms role the person also holds (the add-on's
+own roles reach no quiz). To let a teacher publish and key the quiz they made, give the update the
+same reach (`"update": { "reach": "own", "host": { … } }`), as far as the add-on's `appGrants`
+let an app's role update its forms. Needs Adminium 0.4.0-rc.16 (`rows.host`). From 0.4.0-rc.18 the same reach also reaches a
 form no row of `host.table` links yet, for the person who made it. See [Quizzes](/guides/apps/quizzes/#who-reaches-a-quiz-through-the-apps-own-rows).
 
 The add-on may say how far an app's role goes on each of its tables
@@ -7434,11 +7440,33 @@ What Adminium guards in the payments table, whoever writes (staff, an API key, t
 
 | Field | Rule |
 |---|---|
-| `payables` | Up to 16 payable tables, each once: `table`; `amount: { "column", "unit"? }` (`units` or `minor`); `currency` as `{ "column" }`, `{ "fixed": "EUR" }` or `{ "connection": true }`; `due: { "column" }`; `payments` as `{ "kind": "kept" }` (Adminium keeps them) or the table's own payments table, column by column (then `due` is required); and optionally `label`, `status: { "column", "paid", "refunded"?, "from"?, "refundedFrom"?, "set"? }`, `customerEmail`, `customerCountry` and up to 50 `pageFields`. Every column is one of that table's. `currency` may also be `{ "setting": { "table", "column" } }`, a text column of the app's one-row settings table. The payments table may leave out `date` when it names `paidAt` (the moment), and names `provider`, `approvalCode`, `last4` and `currency` columns, which Adminium fills on a payment taken online (a payment recorded by hand fills them as its person writes them: what is guarded is listed above). `status.from` lists the states a payment moves a row to `paid` from (`["paying"]`); a row in any other state keeps its state. `status.set` (Adminium 0.3.62 and later) names up to 4 more columns of the record, with fixed values, that a payment made on the pay page writes in the same write as its move to `paid` — a ticket order's `{ "paid_method": "online" }`; a payment recorded by hand, or taken on a card reader, writes none of them. Only plain columns of the payable's own table: never the state column, the amount, the balance, the currency, a money column, a key or a link. Also: `payableWhen` (1–8 conditions on the row, the `requires` grammar: outside them there is no link and no checkout), `returnTo` (a path on the app's customer side, no query and no fragment), `receipt` (`app` or `engine`: who mails the receipt, never both), `onlyOnline` (the pay page offers no way to pay by hand) and `instantOnly` (`true`, or `{ "where": [...] }`: only ways that settle at once). An invoice built on the Invoices shape at version 2 or later is `{ "table", "shape": true }` with only `returnTo`, `receipt` and `onlyOnline`. |
+| `payables` | Up to 16 payable tables, each once: `table`; `amount: { "column", "unit"? }` (`units` or `minor`); `currency` as `{ "column" }`, `{ "fixed": "EUR" }` or `{ "connection": true }`; `due: { "column" }`; `payments` as `{ "kind": "kept" }` (Adminium keeps them) or the table's own payments table, column by column (then `due` is required); and optionally `label`, `status: { "column", "paid", "refunded"?, "from"?, "refundedFrom"?, "set"? }`, `customerEmail`, `customerCountry` and up to 50 `pageFields`. Every column is one of that table's. `currency` may also be `{ "setting": { "table", "column" } }`, a text column of the app's one-row settings table. The payments table may leave out `date` when it names `paidAt` (the moment), and names `provider`, `approvalCode`, `last4` and `currency` columns, which Adminium fills on a payment taken online (a payment recorded by hand fills them as its person writes them: what is guarded is listed above). `status.from` lists the states a payment moves a row to `paid` from (`["paying"]`); a row in any other state keeps its state. `status.set` (Adminium 0.3.62 and later) names up to 4 more columns of the record, with fixed values, that a payment made on the pay page writes in the same write as its move to `paid` — a ticket order's `{ "paid_method": "online" }`; a payment recorded by hand, or taken on a card reader, writes none of them. Only plain columns of the payable's own table: never the state column, the amount, the balance, the currency, a money column, a key or a link. Also: `payableWhen` (1–8 conditions on the row, the `requires` grammar: outside them there is no link and no checkout), `returnTo` (a path on the app's customer side, no query and no fragment), `receipt` (`app` or `engine`: who mails the receipt, never both), `onlyOnline` (the pay page offers no way to pay by hand) and `instantOnly` (`true`, or `{ "where": [...] }`: only ways that settle at once). And `withdraw` (Adminium 0.4.4, the word `payments.withdraw`): a buyer withdraws from their own purchase online, `{ "table", "link", "within": { "days", "from" }, "refund", "kept"?, "noRight"?: { "column", "filled": true }, "state": { "column", "to" } }` — see [A buyer's withdrawal](#a-buyers-withdrawal). An invoice built on the Invoices shape at version 2 or later is `{ "table", "shape": true }` with only `returnTo`, `receipt` and `onlyOnline`. |
 | `payments.country`, `payments.fee` | Adminium 0.4.0-rc.17 and later (plan 92 LA16). Columns of the payments table Adminium fills on a payment taken online with what the payment service says: `country`, the two-letter country it knows the payer by (a card's issuing country, a PayPal account's), a third party's word on where the buyer is for EU VAT, never typed by the buyer; `fee`, what the service kept, in the amount's unit, written when it is in the payment's currency. Either may stay empty: a service that does not say. |
 | `payments.events` | Adminium 0.4.0-rc.17 and later (plan 92 LA21). `{ "table", "payment", "ref", "kind", "amount", "at", "currency"?, "source"? }`: a table of the app's own where Adminium writes one row for each refund done (`refund`) or undone (`refund_undone`) and each dispute opened (`dispute_opened`), won (`dispute_won`) or lost (`dispute_lost`) on a payment taken online and recorded in the payments table. `payment` links to the payments table; `ref` is a unique text column (Adminium's key: each event is written once, however often a payment's record follows); `kind` holds the five kinds (an enum lists them all); `amount` is in the amount's unit; `at` is a `timestamptz`, when the money moved (a refund as the payment service dates it, else when its event was made, else when it succeeded; a dispute when it opened and when it closed); `source` says who sent a refund (`staff`, `member`, `app`, `auto`, `provider` for one made in the service's dashboard). A lost dispute's money is its own event, never a refund too. The rows are written as a payment's and told to the app's outbox, rules and postings as every write is, so an add-on's ledger posts dated lines from them. No public entry writes the table. A test payment writes none. |
 | `ways` | Up to 32 ways to pay, each `{ "source", "method" }` once: `manual` or a payment service's key, and the way to pay, with `enabled`, a `label` per language, `rules` (`countries`, `currencies`, `min`, `max`) and `position`. |
 | `payPage` | The pay page's plain settings: `shopName`, `shopCountry` (two letters) and `showLines`. Never a logo or a contact. |
+
+### A buyer's withdrawal
+
+A payable's `withdraw` opens `POST /api/v1/public/records/<ref>/<id>/withdraw` (`payments.withdraw(ref, id, { legal })`
+in the public client) on the buyer's own (claimed) read of the purchases, signed in. The body names nothing but the
+legal declaration's words (`{ "legal": { "name"?, "email"?, "language"? } }`, else the buyer's own row's name and
+address): one that names an amount, or anything else, is refused (`422`).
+
+| Field | Rule |
+|---|---|
+| `table`, `link` | The app's withdrawal table and its link to the purchase. One withdrawal a purchase. |
+| `within` | `{ "days", "from" }`: so many days (1–365) after the purchase's `from` moment or day. |
+| `refund`, `kept` | Columns of the purchase with what is given back and what is kept, worked out by the app's own formulas (a digital course not started gives back in full; a service keeps the sessions had). Copied into the withdrawal row where it has columns of those names. |
+| `noRight` | `{ "column", "filled": true }`: a purchase whose column is filled has no right to withdraw (the start-now box ticked). |
+| `state` | `{ "column", "to" }`: the purchase's paid status column (`status.column`) and the state it moves to, so a gate that reads the purchase closes. |
+
+Adminium writes the withdrawal row (a row the legal kit's `withdrawalsTable({ ref })` makes, with its declaration and
+receipt, works the same), moves the purchase with who and when in the audit log, and starts a refund of `refund` on
+its online payment, as a member's own withdrawal is (in the app's own refund rows where it keeps them). A purchase paid
+by hand starts no refund: finance gives it as before. A refusal is `409 PUBLIC_WITHDRAW_REFUSED` with `params.reason`
+`window` (past the days), `no-right`, `not-paid` or `already`; somebody else's purchase is not there (`404`). Needs
+Adminium 0.4.4.
 
 #### Paying from the app's own customer screens
 

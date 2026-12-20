@@ -46,7 +46,11 @@ link to the add-on's table (`rules.addOnLink`), or, with `via`, to the add-on ta
 ```
 
 A forms add-on's quizzes, and the answers to them, are reached only this way (or by the Super
-Admin). Needs Adminium 0.4.0-rc.16 (`rows.host`). From 0.4.0-rc.18 the same reach also reaches a
+Admin), and for each action on its own: a role that reaches them through `host` for `read` alone
+reads and makes a quiz but changes none, whatever Forms role the person also holds (the add-on's
+own roles reach no quiz). To let a teacher publish and key the quiz they made, give the update the
+same reach (`"update": { "reach": "own", "host": { … } }`), as far as the add-on's `appGrants`
+let an app's role update its forms. Needs Adminium 0.4.0-rc.16 (`rows.host`). From 0.4.0-rc.18 the same reach also reaches a
 form no row of `host.table` links yet, for the person who made it. See [Quizzes](https://docs.adminium.dev/guides/apps/quizzes/#who-reaches-a-quiz-through-the-apps-own-rows).
 
 The add-on may say how far an app's role goes on each of its tables

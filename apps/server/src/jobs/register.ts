@@ -48,7 +48,7 @@ import { EXPORT_RUN_KIND, registerExportRunHandler } from './export-run.js';
 import { LEAVE_REPORT_RUN_KIND, registerLeaveReportHandler } from './leave-report-run.js';
 import { FILES_MIGRATE_KIND, registerFilesMigrateHandler } from './files-migrate.js';
 import type { RecordWriteService } from '../crud/write-service.js';
-import { IMPORT_RUN_KIND, registerImportRunHandler } from './import-run.js';
+import { IMPORT_RUN_KIND, registerImportRunHandler, type ImportRunDeps } from './import-run.js';
 import type { WidgetDataCache } from '../widget-data/cache.js';
 import {
   ASSISTANT_TURN_KIND,
@@ -144,6 +144,8 @@ export interface JobsAndRealtimeOptions {
         writes?: RecordWriteService | undefined;
         /** The widget-data result cache an import drops its table from. */
         widgetCache?: WidgetDataCache | undefined;
+        /** The app outboxes an import tells of each row it makes (`jobs/import-run.ts`). */
+        outbox?: ImportRunDeps['outbox'];
       }
     | undefined;
   /**
@@ -280,6 +282,7 @@ export async function registerJobsAndRealtime(
         hub,
         writes: opts.dataIo.writes,
         widgetCache: opts.dataIo.widgetCache,
+        outbox: opts.dataIo.outbox,
       });
     }
     // report-run rides the SAME option: it drives the export-run handler

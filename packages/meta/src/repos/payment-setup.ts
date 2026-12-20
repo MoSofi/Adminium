@@ -363,6 +363,20 @@ export const refundOnSchema = z
   .strict();
 export type RefundOn = z.infer<typeof refundOnSchema>;
 
+/** A buyer's withdrawal made online (`withdraw`): the withdrawal table by its id, and the purchase's own columns. */
+export const withdrawMappingSchema = z
+  .object({
+    table: column,
+    link: column,
+    within: z.object({ days: z.number().int().min(1).max(365), from: column }).strict(),
+    refund: column,
+    kept: column.optional(),
+    noRight: z.object({ column, filled: z.literal(true) }).strict().optional(),
+    state: z.object({ column, to: stateValue }).strict(),
+  })
+  .strict();
+export type WithdrawMapping = z.infer<typeof withdrawMappingSchema>;
+
 export const payableMappingSchema = z
   .object({
     /** The column the record is known by on the pay page and in staff lists ("Order no."). */
@@ -408,6 +422,8 @@ export const payableMappingSchema = z
     refunds: z.union([z.object({ model: z.literal('column') }).strict(), refundRowsMappingSchema]).optional(),
     /** The moves after which the full refund starts by itself. */
     refundOn: refundOnSchema.optional(),
+    /** A buyer withdraws from the purchase online (`POST /public/records/:ref/:id/withdraw`). */
+    withdraw: withdrawMappingSchema.optional(),
   })
   .strict()
   // Payments written into the table's own payments table are not Adminium's to

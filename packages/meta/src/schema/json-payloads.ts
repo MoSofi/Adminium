@@ -1924,6 +1924,8 @@ export const overridePatchSchema = z.discriminatedUnion('op', [
   z.object({ op: z.literal('column.addOnLink'), value: addOnTable }),
   /* The last four characters of the code in `of`, written by Adminium. */
   z.object({ op: z.literal('column.codeLast4'), value: z.object({ of: ruleColumn }).strict() }),
+  /* Whether the staff member the `user` column names has a second factor, yes or no: written by Adminium. */
+  z.object({ op: z.literal('column.secondFactor'), value: z.object({ user: ruleColumn }).strict() }),
   /* Text that may hold no link and no address: a name (`true`), or how many digits and characters a note may hold. */
   z.object({
     op: z.literal('column.plainText'),

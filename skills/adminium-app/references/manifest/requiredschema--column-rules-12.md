@@ -2,6 +2,28 @@
 
 # Manifest spec: requiredSchema — Column rules
 
+| Field | Rule |
+|---|---|
+| `table` | The band table. The rule's own column is a nullable foreign key to it. |
+| `min` | The band table's number column holding each band's lower bound, inclusive. |
+| `max` | Optional: the band table's number column holding its upper bound, inclusive. An empty `max` is a band open above. |
+| `value` | This row's number column placed among the bands: one a write sets (typed, defaulted, copied), a [formula](https://docs.adminium.dev/reference/manifest/#formulas), or a [total](https://docs.adminium.dev/reference/manifest/#totals-and-balances) of child rows. |
+| `scope` | 1–2 `{ "column", "equals" }`: only band rows whose `column` holds what this row's `equals` column holds (this product's breaks). The two columns hold the same thing (the same type, the same table linked). |
+| `over` | What happens to a number past the `max` of its band: `"refuse"` (the default) refuses the write, `"empty"` leaves the link empty. |
+
+**The pick.** Of the band rows within the scope whose `min` is at most the number, the one with the
+greatest `min`. Coasters with breaks at 1, 4, 8 and 12: a quantity of 3 picks the 1-row, 4 the
+4-row, 11 the 8-row, 12 the 12-row. No row at or below the number (a product with no breaks, a
+line with no product yet, an empty number) leaves the link empty, and what is copied through it
+is emptied too: `coalesce` in the formula says what that means ("multiplier 1"). The number is
+compared exactly, as a formula counts, on every engine.
+
+**Past the top.** A picked band with a `max` the number is past is over it. With `"over": "refuse"`
+the write is refused `422` `VALIDATION_FAILED` with the code `out-of-range` on the number's column
+(through the public API, `PUBLIC_WRITE_REFUSED` with `reason: "out-of-range"` and the column). With
+`"over": "empty"` the link is left empty: an order over the top delivery band goes through with no
+delivery price, for the shop to quote by hand.
+
 ```json
 { "ref": "weight", "type": "decimal", "scale": 3, "nullable": true,
   "rules": { "rollup": { "from": "order_lines", "via": "order_id", "sum": "weight" } } },
@@ -88,13 +110,3 @@ values: the time a patient checked in, who took a payment.
 { "ref": "checked_in_at", "type": "timestamptz", "nullable": true,
   "rules": { "stamp": { "set": "now", "on": { "column": "status", "values": ["checked_in"] } } } }
 ```
-
-| Field | Rule |
-|---|---|
-| `set` | What is written; see the table below. |
-| `on` | When: `"create"`; `{ "column", "values" }`, another column of the table and 1–16 values it must change to; `{ "column", "filled": true }`, the moment another column, a nullable one, is first filled; `{ "columns": [...] }`, whenever one of 1–8 other columns changes (a create sets them all); or a list of 2–3 of these, any of which writes the stamp. |
-| `clearOnBack` | `true`: emptied again when a move marked [`undo`](https://docs.adminium.dev/reference/manifest/#undo-of-a-move) takes the row back out of a state the stamp watches (the time an order was marked ready, when the kitchen undoes the Ready). The column is nullable, the stamp watches the table's state column, and some `undo` move leaves one of the states it watches. |
-| `strict` | `true`: the value is always Adminium's, on every door and for every writer, Super Admin included: a value a create, a change, a bulk edit, a rule, the public API or an add-on sends for the column is dropped (the stamp writes it, or the row keeps what it holds), and a line of a brought file that carries one is refused, the column named, in the preview and in the run (a line that leaves it empty is stamped as its bringer). Who ticked "may be e-mailed" and when is never typed. Only history keeps its own: an app's sample data and an undo. Not with a `byOrigin` that leaves staff their own word. Needs Adminium 0.3.35. |
-| `notEarlier` | `true`: never earlier than the date the column holds. When the stamp fires, the column takes the later of the two: a job's ready-by told to the customer, stamped again on approval as so many working days from now, never comes forward. An empty column takes what the stamp gives. Each stamp of the column says it for itself. A `date` or `timestamptz` column only. Needs Adminium 0.3.53. |
-
-What a stamp writes:
