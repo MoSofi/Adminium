@@ -5699,7 +5699,14 @@
         "titleLive": "Le portail client par défaut de {service} permet plus qu’Adminium",
         "titleTest": "Le portail client par défaut de {service} permet plus qu’Adminium (mode test)",
         "fix": "Désactivez-les dans les réglages du portail client de {service}. Adminium envoie les membres vers son propre portail, qui n’en permet aucun."
-      }
+      },
+      "ukRules": "Règles britanniques des abonnements",
+      "ukRulesHelp": "Pour les abonnements souscrits à partir du 1er janvier 2027 : les membres reçoivent un rappel avant le début d’une période payante et un avis quand leur abonnement prend fin, sans possibilité de les désactiver.",
+      "ukAuto": "Quand votre boutique est au Royaume-Uni",
+      "ukAutoHint": "Lu dans le pays de la boutique de votre page de paiement.",
+      "ukOn": "Toujours",
+      "ukOnHint": "Vous vendez depuis ailleurs à des membres au Royaume-Uni.",
+      "ukOff": "Jamais"
     }
   },
   "appDocuments": {

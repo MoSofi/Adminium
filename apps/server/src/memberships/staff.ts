@@ -31,6 +31,7 @@ import type { MembershipPlan } from './plans.js';
 import { settleMembership } from './settle.js';
 import { DAY_MS } from './states.js';
 import { TRIAL_END_NOTICE_MS } from './trials.js';
+import { sendEndingNotice } from './uk.js';
 
 /** The least notice of a dearer price. */
 export const PRICE_NOTICE_MS = 30 * DAY_MS;
@@ -168,6 +169,9 @@ export async function cancelNow(deps: ActionDeps & { refund: RefundFn }, entry: 
   }
   let refunded: boolean | undefined;
   if (refund !== null && running !== null && running.attemptId !== null && Number(refund) > 0) refunded = await deps.refund(running.attemptId, refund, `mbn:${running.id}`.padEnd(20, 'x'));
+  // Under the UK rules the member is told it ended, and any refund (s.261 DMCCA): staff act on what the member asked.
+  const ended = await membershipsRepo(deps.meta).get(membership.id);
+  if (ended !== null && ended.status === 'ended') await sendEndingNotice(deps, entry, undefined, ended, { endsAt: at, refunded: refunded === true ? refund : null }).catch(() => 'skip');
   return { ok: true, ...(refunded === undefined ? {} : { refunded }) };
 }
 

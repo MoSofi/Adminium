@@ -258,6 +258,8 @@ export const ID_PREFIXES = {
   mbe: 'adminium_membership_events',
   mst: 'adminium_membership_settings',
   trh: 'adminium_trial_history',
+  // wave 0232 — a notice the law asks for, sent once.
+  mbn: 'adminium_membership_notices',
   // wave 0200 — a quiz's key, and each attempt's copy (plan 92, LA4).
   qzk: 'adminium_quiz_keys',
   qzd: 'adminium_quiz_draws',

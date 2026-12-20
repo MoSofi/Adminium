@@ -204,7 +204,9 @@ export default {
       "endedTalking": "Une adhésion a pris fin ici, mais son abonnement chez {provider} envoie encore des nouvelles. Vérifiez que {provider} ne le facture plus.",
       "silent": "Des adhésions ont été renouvelées chez {provider} sans qu’aucune nouvelle n’arrive. Les renouvellements sont retrouvés en interrogeant le service, plus lentement.",
       "putRight": "Lignes de membres de {app} qui ne correspondaient plus à leurs adhésions, désormais corrigées : {n}.",
-      "cancelForm": "Une résiliation envoyée par le formulaire de {app} ne correspondait d’elle-même à aucun abonnement. Recherchez {name} ({address}) et écrivez-lui."
+      "cancelForm": "Une résiliation via le formulaire de {app} ne correspondait d’elle-même à aucun abonnement. Recherchez {name} ({address}) et vérifiez auprès du membre à l’adresse enregistrée avant d’agir.",
+      "cancelFormSerious": "{name} ({address}) a résilié son abonnement à {app} pour motif grave : « {reason} ». Il prend fin le {ends}, sauf si vous acceptez le motif et y mettez fin plus tôt. Vérifiez auprès du membre à l’adresse enregistrée, puis écrivez-lui votre décision.",
+      "cancelFormSeriousWaiting": "Une résiliation de {app} pour motif grave attend la décision du propriétaire."
     }
   },
   "refund": {

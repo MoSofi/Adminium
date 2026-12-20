@@ -990,7 +990,17 @@ export default {
     "look": "Wir konnten sie nicht sofort einer Mitgliedschaft zuordnen. Jemand sieht sie sich an und schreibt Ihnen.",
     "undo": "Haben Sie das nicht gesendet oder es sich anders überlegt? Melden Sie sich bis dahin an und behalten Sie Ihre Mitgliedschaft.",
     "notice": "Bewahren Sie diese E-Mail für Ihre Unterlagen auf.",
-    "footer": "{appName}"
+    "footer": "{appName}",
+    "endsLatest": "Ihre Mitgliedschaft endet spätestens am {endsOn}. Bis dahin bleibt alles, wie es ist.",
+    "declared": "Was Sie gesendet haben:",
+    "kindOrdinary": "Art: ordentliche Kündigung",
+    "kindExtraordinary": "Art: außerordentliche Kündigung aus wichtigem Grund",
+    "reason": "Grund: {reason}",
+    "plan": "Mitgliedschaft: {plan}",
+    "wishEarliest": "Gewünschtes Ende: zum nächstmöglichen Zeitpunkt",
+    "wishOn": "Gewünschtes Ende: {day}",
+    "nameLine": "Name: {name}",
+    "proof": "Über den wichtigen Grund entscheiden wir und schreiben Ihnen. Bitte schicken Sie kein ärztliches Attest per E-Mail und nennen Sie keine Krankheit: Brauchen wir einen Nachweis, sagen wir Ihnen, wie Sie ihn senden."
   },
   "forms": {
     "answerTitle": "Neue Antwort: {form}",
@@ -1455,5 +1465,40 @@ export default {
       "next": "nächste Antwort",
       "resolution": "Lösung"
     }
+  },
+  "membershipEnding": {
+    "name": "Mitgliedschaft gekündigt",
+    "subject": "Ihre Mitgliedschaft endet am {endsOn} — {appName}",
+    "preheader": "Gekündigt: Sie endet am {endsOn}.",
+    "heading": "Ihre Mitgliedschaft endet am {endsOn}",
+    "ends": "Ihre Mitgliedschaft ist gekündigt. Sie endet am {endsOn}, danach wird nichts mehr berechnet.",
+    "refund": "Wir erstatten Ihnen {refund} auf dem Weg, auf dem Sie gezahlt haben.",
+    "notice": "Bewahren Sie diese E-Mail für Ihre Unterlagen auf.",
+    "footer": "{appName}"
+  },
+  "membershipTrialReminder": {
+    "name": "Erinnerung: Probezeit endet",
+    "subject": "Erinnerung: Ihre bezahlte Mitgliedschaft beginnt am {chargeOn} — {appName}",
+    "preheader": "{amount} am {chargeOn}, wenn Sie nicht kündigen.",
+    "heading": "Sie zahlen am {chargeOn} {amount}, wenn Sie nicht bis {cancelBy} kündigen",
+    "continues": "Ihre kostenlose Probezeit endet. Ihre Mitgliedschaft geht kostenpflichtig weiter, wenn Sie sie nicht beenden.",
+    "charge": "Am {chargeOn} werden Ihnen {amount} berechnet.",
+    "previous": "Bisher haben Sie nichts gezahlt: Das sind {amount} mehr als zuvor.",
+    "after": "Danach zahlen Sie {each} {every}, bis Sie kündigen.",
+    "minimum": "Wenn Sie nichts tun, zahlen Sie mindestens {minimum}.",
+    "next": "Die Zahlung danach ist am {nextOn}.",
+    "how": "Zum Beenden kündigen Sie bis {cancelBy} unter {page}.",
+    "howReply": "Zum Beenden kündigen Sie bis {cancelBy} in Ihrem Konto bei uns.",
+    "everyDay": "jeden Tag",
+    "everyDays": "alle {n} Tage",
+    "everyWeek": "jede Woche",
+    "everyWeeks": "alle {n} Wochen",
+    "everyMonth": "jeden Monat",
+    "everyMonths": "alle {n} Monate",
+    "everyYear": "jedes Jahr",
+    "everyYears": "alle {n} Jahre",
+    "footer": "{appName}",
+    "contactReply": "Sie können auch auf diese E-Mail antworten, um sie zu beenden.",
+    "contactPhone": "Sie können uns auch unter {phone} anrufen, um sie zu beenden."
   }
 } as const;

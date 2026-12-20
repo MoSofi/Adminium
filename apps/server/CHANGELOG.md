@@ -1,5 +1,27 @@
 # @adminium/server
 
+## 0.4.3
+
+### Patch Changes
+
+- c03ef71: Memberships meet two consumer laws. The public cancel page asks what § 312k BGB asks: the type of cancellation (ordinary, or extraordinary with its reason), the name and address, the plan, and the end day (the earliest possible unless a later day is named). `cancelForm` takes `kind`, `reason` and `endsOn`, and answers `receivedAt` and what was sent, so the page can show it to save; the receipt quotes it all back. A later day ends the membership at the first period's end on or after it (a pay link renews until then, `ends_on`); an extraordinary cancellation ends at its earliest end meanwhile; Super Admins are told the reason, and other payment managers only that a request waits for the owner. The receipt asks the member not to send a doctor's note or name an illness by e-mail. Legal-kit adds `CANCEL_PAGE_WORDS` ("Verträge hier kündigen", "jetzt kündigen") and `checkCancellation`. For memberships made from 1 January 2027 the UK subscription rules apply when the shop country is the United Kingdom, or as the Memberships settings say (`ukRules`): Adminium sends the end-of-contract notice on every cancel and withdrawal, and a reminder before a trial with a card is first charged; `available()` answers `ukRules`, and each plan's `minimumTotal` and `reminderDays` for the join page's key information. Meta wave 0232.
+- d254733: An app's outbox reaches an add-on that only a part of the app needs. A producer of a part whose feature needs the add-on (or one gated by such a feature) may read that add-on's settings — a reminder dated by Invoices' own ladder — while the app only suggests the add-on (`outbox.settingInPart`); any other producer is still refused one. The part's mail may carry the add-on's document through the outbox's link to a table of the part (`emailTemplates.attachInPart`): installed without the add-on, the part is left out with the link, and a template no kind sends any more drops its document and the lines said only beside it, while one a kind outside the part still sends keeps it, so that install is refused unless the document is optional. Needs Adminium 0.4.3.
+- Updated dependencies [c03ef71]
+- Updated dependencies [d254733]
+  - @adminium/meta@0.4.3
+  - @adminium/legal-kit@0.4.3
+  - @adminium/manifest@0.4.3
+  - @adminium/adapter-mysql@0.4.3
+  - @adminium/adapter-postgres@0.4.3
+  - @adminium/adapter-sqlite@0.4.3
+  - @adminium/add-on-contracts@0.4.3
+  - @adminium/engine@0.4.3
+  - @adminium/i18n@0.4.3
+  - @adminium/llm@0.4.3
+  - @adminium/schema-import@0.4.3
+  - @adminium/site@0.4.3
+  - @adminium/skin-kit@0.4.3
+
 ## 0.4.2
 
 ### Patch Changes

@@ -2892,7 +2892,8 @@ export function createOutboxSender(deps: OutboxSenderDeps): OutboxSender {
  * How an app's own notices speak for it, from its settings row: `name` is what
  * its emails are signed with (a sign-in code sent through the app's own key
  * too), `phone` the number a person is told to ring (the notice to an old
- * address after a change of email). Each is null when the app's outbox
+ * address after a change of email), `replyTo` where a reply to the business
+ * goes (one plain address). Each is null when the app's outbox
  * declares no such column, the row holds nothing there, or on any doubt —
  * and the caller then says what it said before.
  */
@@ -2901,13 +2902,13 @@ export async function appContact(
   manager: ConnectionManager,
   appKey: string,
   connectionId: string,
-): Promise<{ name: string | null; phone: string | null }> {
-  const none = { name: null, phone: null };
+): Promise<{ name: string | null; phone: string | null; replyTo: string | null }> {
+  const none = { name: null, phone: null, replyTo: null };
   try {
     const stored = await appOutboxesRepo(meta).findOnConnection(appKey, connectionId);
     if (stored === null) return none;
     const settings = (JSON.parse(stored.definition) as LiveOutbox['definition']).settings;
-    if (settings === undefined || (settings.name === undefined && settings.phone === undefined)) return none;
+    if (settings === undefined || (settings.name === undefined && settings.phone === undefined && settings.replyTo === undefined)) return none;
     const { db } = await manager.data(connectionId);
     const row = await settingsRow(db, settings.table);
     // One line of text each: a stray line break would split the sentence it sits in.
@@ -2916,7 +2917,8 @@ export async function appContact(
       const line = typeof value === 'string' ? value.replaceAll(/\s+/g, ' ').trim() : '';
       return line === '' ? null : line;
     };
-    return { name: text(settings.name), phone: text(settings.phone) };
+    // Where a reply to the business goes: one plain address, else none.
+    return { name: text(settings.name), phone: text(settings.phone), replyTo: settings.replyTo === undefined ? null : replyToOf(row?.[settings.replyTo]) };
   } catch {
     return none;
   }

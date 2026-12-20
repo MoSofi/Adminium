@@ -22,6 +22,7 @@
  * origin `membership`, the app's own writes to its columns refused.
  */
 import { LOCALES } from '@adminium/i18n';
+import { CANCEL_FIELDS, CANCEL_KINDS, checkCancellation } from '@adminium/legal-kit';
 import type { MembershipEntry } from '@adminium/manifest';
 import { membershipsRepo, type Membership, type MembershipSettings, type MembershipWay, type MetaDb } from '@adminium/meta';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
@@ -30,11 +31,13 @@ import { z } from 'zod';
 import { audited, auditExempt } from '../../audit/coverage.js';
 import type { Row } from '../../crud/mask.js';
 import { cancelAtEnd, cancelTakesAt, changePlan, manageCard, previewUpgrade, servicePriceRef, undoCancel, withdraw, withdrawalEnded, WITHDRAWAL_DAYS, type ActionAnswer, type ActionDeps } from '../../memberships/actions.js';
-import { planOf, type MembershipPlan } from '../../memberships/plans.js';
+import { planOf, renewalNoticeDays, type MembershipPlan } from '../../memberships/plans.js';
+import { minimumTotal, UK_RULES_FROM, ukRulesOn } from '../../memberships/uk.js';
 import { membershipServiceIn, type MembershipServiceDeps } from '../../memberships/service.js';
 import { entryOf, settleMembership } from '../../memberships/settle.js';
 import { joinFromTrial, startMembership, type SignupDeps, type StartAnswer } from '../../memberships/signup.js';
-import { isCurrent, LIVE_STATUSES } from '../../memberships/states.js';
+import { isCurrent, LIVE_STATUSES, RENEW_DAYS_DEFAULT } from '../../memberships/states.js';
+import type { CancelFormInput } from '../../memberships/cancel-form.js';
 import type { PublicSessionContext } from '../../public-api/claim.js';
 import { maskAddress, plausibleAddress } from '../../public-api/claim-code.js';
 import type { PublicLimit } from '../../public-api/limiter.js';
@@ -81,7 +84,7 @@ export interface MembershipsPublicDeps {
   /** Whether payments started from apps' screens are paused (cards declined from many addresses). */
   startsPaused?(): Promise<boolean>;
   /** The public cancel form's work, queued to run after the request answered (`memberships/cancel-form.ts`). */
-  cancelForm?(input: { keyId: string; members: string; name: string; address: string; plan: string | null; locale: string; receivedAt: number }): Promise<void>;
+  cancelForm?(input: CancelFormInput): Promise<void>;
   /** The language a person's mail goes in: the one asked for, else the request's, else the workspace's. */
   mailLocale?(request: FastifyRequest, asked: string | undefined): Promise<string>;
   /** A period's charge given back, through the refund flow. */
@@ -106,18 +109,42 @@ export const membershipStartBody = z
   })
   .strict();
 export const membershipActionBody = z.object({ id: z.string().min(1).max(64), locale: locale.optional() }).strict();
-/** The public cancel form: a name and an address, with no session. */
+/**
+ * The public cancel form (§ 312k(2) BGB), with no session: the type of
+ * cancellation and, for an extraordinary one, its reason; the name and the
+ * address; the plan where a person may hold two; and the end — a day, or none
+ * for the earliest possible.
+ */
 export const membershipCancelFormBody = z
   .object({
     members: ref.optional(),
-    name: z.string().trim().min(1).max(120),
-    email: z.string().trim().min(3).max(254),
+    name: z.string().trim().min(1).max(CANCEL_FIELDS.name.max),
+    email: z.string().trim().min(3).max(CANCEL_FIELDS.email.max),
     /** The plan cancelled, where a person may hold two. */
     plan: z.string().min(1).max(200).optional(),
+    /** The type of cancellation: ordinary unless said. */
+    kind: z.enum(CANCEL_KINDS).optional(),
+    /** The serious reason of an extraordinary cancellation; plain text. */
+    reason: z.string().trim().max(CANCEL_FIELDS.reason.max).optional(),
+    /** The day it should end (`YYYY-MM-DD`); none for the earliest possible. */
+    endsOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
     locale: locale.optional(),
   })
   .strict();
-export const membershipCancelFormReply = z.object({ data: z.object({ sentTo: z.string() }) });
+/**
+ * The same answer for any address: where the receipt goes (masked), when the
+ * cancellation arrived, and what was sent, for the page to show and to save
+ * (§ 312k(3) BGB). Never whether a membership matched.
+ */
+export const membershipCancelFormReply = z.object({
+  data: z.object({
+    sentTo: z.string(),
+    receivedAt: z.string(),
+    kind: z.enum(CANCEL_KINDS),
+    endsOn: z.string().nullable(),
+    plan: z.string().nullable(),
+  }),
+});
 export const membershipChangeBody = z.object({ id: z.string().min(1).max(64), plan: z.string().min(1).max(200), when: z.enum(['renewal', 'now']) }).strict();
 export const membershipPreviewBody = z.object({ id: z.string().min(1).max(64), plan: z.string().min(1).max(200) }).strict();
 export const membershipPreviewReply = z.object({
@@ -144,10 +171,16 @@ const planLine = z.object({
   minimumPeriods: z.number().nullable(),
   maxPeriods: z.number().nullable(),
   maxQuantity: z.number(),
+  /** The least a member pays by doing nothing (one place): the price over the minimum term, one period at least, and the joining fee. */
+  minimumTotal: z.string(),
+  /** How many days before a renewal a reminder is sent where the rules ask for one (a yearly plan's a month at least). */
+  reminderDays: z.number(),
 });
 export const membershipsAvailableReply = z.object({
   data: z.object({
     plans: z.array(planLine),
+    /** Whether the UK subscription rules apply to what is joined here now: the join page then shows the key information. */
+    ukRules: z.boolean(),
     /** Which ways are open now: `false` for all of them while no live service is on. */
     /** `trialCredits`: whether a free trial without a card gives the plan's credits. */
     ways: z.object({ provider: z.boolean(), trial: z.boolean(), trialWithCard: z.boolean(), link: z.boolean(), trialCredits: z.boolean() }),
@@ -266,9 +299,10 @@ export function registerMembershipsPublic(app: FastifyInstance, deps: Membership
     // A pay-link member's period due (the first, a renewal, a difference): its pay page.
     if (membership.way === 'link' && membership.status !== 'ended' && due) out.push('pay');
     const running = ['trialing', 'active', 'past_due', 'paused'].includes(membership.status);
-    if (running && !membership.cancelAtPeriodEnd) out.push('cancel');
+    if (running && !membership.cancelAtPeriodEnd && membership.endsOn === null) out.push('cancel');
     // A card membership ended at once at its service (a paused one) keeps only its paid days: nothing to take back there.
-    if ((membership.cancelAtPeriodEnd || (membership.status === 'cancelling' && membership.way !== 'provider')) && membership.status !== 'ended') out.push('undo-cancel');
+    // A later end asked for on the cancel page (`ends_on`) is a cancel too, and taken back the same way.
+    if ((membership.cancelAtPeriodEnd || membership.endsOn !== null || (membership.status === 'cancelling' && membership.way !== 'provider')) && membership.status !== 'ended') out.push('undo-cancel');
     if (membership.way === 'provider' && membership.customerRef !== null && service) out.push('manage');
     if (['active', 'trialing'].includes(membership.status) && !membership.cancelAtPeriodEnd) {
       out.push('change');
@@ -297,7 +331,25 @@ export function registerMembershipsPublic(app: FastifyInstance, deps: Membership
       const open = settings.enabled && service;
       return reply.send({
         data: {
-          plans: plans.filter((plan) => plan.active).map((plan) => ({ key: plan.key, name: plan.name, amount: plan.amount, currency: plan.currency, period: plan.interval, periodCount: plan.intervalCount, trialDays: settings.trialsOn ? plan.trialDays : 0, joiningFee: plan.joiningFee, minimumPeriods: plan.minimumPeriods, maxPeriods: plan.maxPeriods, maxQuantity: plan.maxQuantity })),
+          plans: plans
+            .filter((plan) => plan.active)
+            .map((plan) => ({
+              key: plan.key,
+              name: plan.name,
+              amount: plan.amount,
+              currency: plan.currency,
+              period: plan.interval,
+              periodCount: plan.intervalCount,
+              trialDays: settings.trialsOn ? plan.trialDays : 0,
+              joiningFee: plan.joiningFee,
+              minimumPeriods: plan.minimumPeriods,
+              maxPeriods: plan.maxPeriods,
+              maxQuantity: plan.maxQuantity,
+              minimumTotal: minimumTotal(plan, 1, plan.joiningFee),
+              reminderDays: renewalNoticeDays(settings.renewDaysBefore ?? RENEW_DAYS_DEFAULT, plan),
+            })),
+          // A membership joined now is made after 1 January 2027 once that day has come.
+          ukRules: now() >= UK_RULES_FROM && (await ukRulesOn(meta, settings)),
           ways: {
             provider: open && settings.ways.includes('provider'),
             trial: open && settings.trialsOn && !settings.trialsNeedCard,
@@ -383,11 +435,19 @@ export function registerMembershipsPublic(app: FastifyInstance, deps: Membership
       const address = request.body.email;
       // The shape of an address only: nothing about whose it is.
       if (!plausibleAddress(address)) return fail(reply, 400, 'PUBLIC_WRITE_REFUSED', 'That address cannot be used.');
+      const kind = request.body.kind ?? 'ordinary';
+      // The name and the reason are quoted back in the receipt: plain text, as the page's own check holds them.
+      const problems = checkCancellation({ kind, name: request.body.name, reason: request.body.reason ?? null, email: address, endsOn: request.body.endsOn ?? null });
+      const field = (['name', 'reason', 'endsOn'] as const).find((one) => problems[one] !== undefined);
+      if (field !== undefined) return fail(reply, 400, 'PUBLIC_WRITE_REFUSED', field === 'reason' && problems.reason === 'missing' ? 'Say the serious reason.' : 'That cannot be sent as it is.', { column: field, problem: problems[field]! });
       if (deps.cancelForm === undefined) return refuse(reply, { ok: false, code: 'SERVICE_AWAY', message: 'Memberships cannot be cancelled online now.' });
       const locale = deps.mailLocale === undefined ? (request.body.locale ?? 'en_US') : await deps.mailLocale(request, request.body.locale);
-      await deps.cancelForm({ keyId: ok.key.keyId, members: found.entry.members, name: request.body.name, address, plan: request.body.plan ?? null, locale, receivedAt: now() });
-      await deps.auditWrite(request, ok, 'membership.cancel-form', { members: found.entry.members });
-      return reply.code(202).send({ data: { sentTo: maskAddress(address) } });
+      const receivedAt = now();
+      const endsOn = request.body.endsOn ?? null;
+      const plan = request.body.plan ?? null;
+      await deps.cancelForm({ keyId: ok.key.keyId, members: found.entry.members, name: request.body.name, address, plan, locale, receivedAt, kind, reason: kind === 'extraordinary' ? (request.body.reason ?? null) : null, endsOn });
+      await deps.auditWrite(request, ok, 'membership.cancel-form', { members: found.entry.members, kind });
+      return reply.code(202).send({ data: { sentTo: maskAddress(address), receivedAt: new Date(receivedAt).toISOString(), kind, endsOn, plan } });
     },
   );
 
@@ -442,7 +502,7 @@ export function registerMembershipsPublic(app: FastifyInstance, deps: Membership
             renewsAt: iso(one.cancelAtPeriodEnd ? null : one.renewsOn),
             trialEndsAt: iso(one.trialEndsAt),
             // A trial with a card that was cancelled paid nothing: it ends with the trial.
-            endsAt: iso(one.cancelAtPeriodEnd || one.status === 'cancelling' ? (one.paidThrough ?? one.trialEndsAt) : one.endedAt),
+            endsAt: iso(one.status === 'ended' ? one.endedAt : one.endsOn !== null ? one.endsOn : one.cancelAtPeriodEnd || one.status === 'cancelling' ? (one.paidThrough ?? one.trialEndsAt) : one.endedAt),
             startedAt: new Date(one.createdAt).toISOString(),
             service: one.way === 'provider' ? one.provider : null,
             graceEndsAt: one.status === 'past_due' ? iso(one.graceEndsAt) : null,

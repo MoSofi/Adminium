@@ -5709,7 +5709,14 @@ export default {
         "titleLive": "{service} 的預設客戶入口網站允許的操作多於 Adminium",
         "titleTest": "{service} 的預設客戶入口網站允許的操作多於 Adminium（測試模式）",
         "fix": "請在 {service} 的客戶入口網站設定中關閉這些選項。Adminium 會將會員引導到自己的入口網站，其中不允許任何這些操作。"
-      }
+      },
+      "ukRules": "英國訂閱規則",
+      "ukRulesHelp": "適用於 2027 年 1 月 1 日起加入的會員：會員會在付費期間開始前收到提醒，並在會員資格結束時收到通知，且無法關閉。",
+      "ukAuto": "當您的商店位於英國時",
+      "ukAutoHint": "從您付款頁面的商店國家讀取。",
+      "ukOn": "一律",
+      "ukOnHint": "您從其他地方向英國會員銷售。",
+      "ukOff": "從不"
     }
   },
   "appDocuments": {

@@ -19,6 +19,12 @@ import { MEMBERSHIP_APP_WIDTH, MEMBERSHIP_KEY_WIDTH, MEMBERSHIP_REF_WIDTH, MEMBE
 import { affected, isDuplicateKeyError, packJson, readBool, readJson, writeBool } from './util.js';
 
 export const MEMBERSHIP_WAYS = ['provider', 'link', 'trial'] as const;
+/** The UK subscription rules set by hand; null on the settings is "as the business's country says". */
+export const MEMBERSHIP_UK_RULES = ['on', 'off'] as const;
+export type MembershipUkRules = (typeof MEMBERSHIP_UK_RULES)[number];
+/** The notices the law asks for, each sent once per membership and moment (wave 0232). */
+export const MEMBERSHIP_NOTICE_KINDS = ['ending', 'reminder', 'cooling-off'] as const;
+export type MembershipNoticeKind = (typeof MEMBERSHIP_NOTICE_KINDS)[number];
 export type MembershipWay = (typeof MEMBERSHIP_WAYS)[number];
 
 export const MEMBERSHIP_STATUSES = ['pending', 'trialing', 'active', 'past_due', 'lapsed', 'paused', 'cancelling', 'ended'] as const;
@@ -81,6 +87,8 @@ export interface Membership extends MemberTableName {
   earlyStart: boolean;
   /** The first gated read that returned rows through it (wave 0231); null until then. */
   firstAccessAt: number | null;
+  /** The later end the member asked for on the cancel page (wave 0232); null for the earliest. */
+  endsOn: number | null;
   needsLook: boolean;
   needsLookReason: string | null;
   /** Whether it holds its customer's live slot: every membership but an ended one. */
@@ -147,6 +155,7 @@ export type MembershipMove = Partial<
     | 'legalVersion'
     | 'legalAcceptedAt'
     | 'earlyStart'
+    | 'endsOn'
     | 'needsLook'
     | 'needsLookReason'
   >
@@ -224,6 +233,8 @@ export interface MembershipSettings extends MemberTableName {
   linkGraceDays: number | null;
   renewDaysBefore: number | null;
   ways: MembershipWay[];
+  /** Whether the UK subscription rules apply (wave 0232): on, off, or null for the business's country. */
+  ukRules: MembershipUkRules | null;
   version: number;
   updatedBy: string | null;
   createdAt: number;
@@ -232,7 +243,7 @@ export interface MembershipSettings extends MemberTableName {
 
 /** What a person may change of the settings. */
 export type MembershipSettingsChange = Partial<
-  Pick<MembershipSettings, 'enabled' | 'upgradesAtOnce' | 'trialsOn' | 'trialsNeedCard' | 'trialCredits' | 'failedRule' | 'graceDays' | 'linkGraceDays' | 'renewDaysBefore' | 'ways'>
+  Pick<MembershipSettings, 'enabled' | 'upgradesAtOnce' | 'trialsOn' | 'trialsNeedCard' | 'trialCredits' | 'failedRule' | 'graceDays' | 'linkGraceDays' | 'renewDaysBefore' | 'ways' | 'ukRules'>
 >;
 
 /** A start refused: the customer holds a live membership of this table already. */
@@ -302,6 +313,7 @@ function membershipOf(row: Record<string, unknown>): Membership {
     legalAcceptedAt: numOrNull(row['legalAcceptedAt']),
     earlyStart: readBool(row['earlyStart']),
     firstAccessAt: numOrNull(row['firstAccessAt']),
+    endsOn: numOrNull(row['endsOn']),
     needsLook: readBool(row['needsLook']),
     needsLookReason: (row['needsLookReason'] as string | null) ?? null,
     live: row['liveSlot'] !== null && row['liveSlot'] !== undefined,
@@ -391,6 +403,7 @@ function settingsOf(row: Record<string, unknown>): MembershipSettings {
     linkGraceDays: numOrNull(row['linkGraceDays']),
     renewDaysBefore: numOrNull(row['renewDaysBefore']),
     ways,
+    ukRules: row['ukRules'] === null || row['ukRules'] === undefined ? null : oneOf(MEMBERSHIP_UK_RULES, row['ukRules'], 'off'),
     version: Number(row['version']),
     updatedBy: (row['updatedBy'] as string | null) ?? null,
     createdAt: Number(row['createdAt']),
@@ -1052,6 +1065,36 @@ export function membershipsRepo(meta: MetaDb) {
         if (isDuplicateKeyError(error)) return false;
         throw error;
       }
+    },
+
+    // ─── Notices the law asks for (wave 0232) ───────────────────────────────
+
+    /** Whether a notice about this moment went to the membership's member. */
+    async noticeSent(membershipId: string, kind: MembershipNoticeKind, about: number): Promise<boolean> {
+      const row = await db.selectFrom('adminium_membership_notices').select('id').where('membershipId', '=', membershipId).where('kind', '=', kind).where('about', '=', about).executeTakeFirst();
+      return row !== undefined;
+    },
+
+    /** A notice taken to send: false when it was taken before (the unique key is the once). */
+    async takeNotice(membershipId: string, kind: MembershipNoticeKind, about: number, at: number = Date.now()): Promise<boolean> {
+      try {
+        await db.insertInto('adminium_membership_notices').values({ id: newId('mbn'), membershipId, kind, about, sentAt: at }).execute();
+        return true;
+      } catch (error) {
+        if (isDuplicateKeyError(error)) return false;
+        throw error;
+      }
+    },
+
+    /** A notice taken but not sent after all (no mail could be queued): given back, so the next run tries again. */
+    async giveBackNotice(membershipId: string, kind: MembershipNoticeKind, about: number): Promise<void> {
+      await db.deleteFrom('adminium_membership_notices').where('membershipId', '=', membershipId).where('kind', '=', kind).where('about', '=', about).execute();
+    },
+
+    /** The memberships that ended since `since` on a connection: the run's look at endings it did not make itself. */
+    async endedSince(connectionId: string, since: number, limit = 500): Promise<Membership[]> {
+      const rows = await db.selectFrom('adminium_memberships').selectAll().where('connectionId', '=', connectionId).where('status', '=', 'ended').where('endedAt', '>=', since).orderBy('endedAt').limit(limit).execute();
+      return rows.map((row) => membershipOf(row as never));
     },
   };
   return repo;

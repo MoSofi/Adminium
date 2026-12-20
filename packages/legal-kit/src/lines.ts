@@ -139,6 +139,44 @@ export const WITHDRAWAL_BUTTONS: InEvery<WithdrawalButtons> = {
   'zh-TW': { start: '撤銷合約', confirm: '確認撤銷' },
 };
 
+// ── the cancel page ─────────────────────────────────────────────────────────
+
+/**
+ * The cancel page's words (§ 312k BGB): the button that opens it, on every
+ * page while memberships are sold ("Verträge hier kündigen"), the one that
+ * sends it ("jetzt kündigen"), and the choices the page asks for — the type
+ * of cancellation (Abs. 2 S. 3 Nr. 1 a) and the end (Nr. 1 d, the earliest
+ * possible when none is given, Abs. 5). The page holds these fields and
+ * nothing else: no offer, no pause, no feedback (BGH I ZR 200/25).
+ */
+export interface CancelPageWords {
+  /** The link or button that opens the cancel page. */
+  start: string;
+  /** The button that sends the cancellation. */
+  confirm: string;
+  /** The type: an ordinary cancellation. */
+  ordinary: string;
+  /** The type: an extraordinary one, for a serious reason. */
+  extraordinary: string;
+  /** The field for the serious reason. */
+  reason: string;
+  /** The end: as early as the contract allows. */
+  earliest: string;
+  /** The end: on a day the member names. */
+  onDay: string;
+}
+
+export const CANCEL_PAGE_WORDS: InEvery<CancelPageWords> = {
+  'en-US': { start: 'Cancel contracts here', confirm: 'Cancel now', ordinary: 'Ordinary cancellation', extraordinary: 'Extraordinary cancellation for a serious reason', reason: 'The serious reason', earliest: 'At the earliest possible date', onDay: 'On this date' },
+  'de-DE': { start: 'Verträge hier kündigen', confirm: 'jetzt kündigen', ordinary: 'Ordentliche Kündigung', extraordinary: 'Außerordentliche Kündigung aus wichtigem Grund', reason: 'Der wichtige Grund', earliest: 'Zum nächstmöglichen Zeitpunkt', onDay: 'Zu diesem Datum' },
+  'fr-FR': { start: 'Résilier des contrats ici', confirm: 'Résilier maintenant', ordinary: 'Résiliation ordinaire', extraordinary: 'Résiliation extraordinaire pour motif grave', reason: 'Le motif grave', earliest: 'À la date la plus proche possible', onDay: 'À cette date' },
+  'da-DK': { start: 'Opsig aftaler her', confirm: 'Opsig nu', ordinary: 'Almindelig opsigelse', extraordinary: 'Ekstraordinær opsigelse af en væsentlig grund', reason: 'Den væsentlige grund', earliest: 'Til den tidligst mulige dato', onDay: 'Til denne dato' },
+  'cs-CZ': { start: 'Zde vypovědět smlouvy', confirm: 'Vypovědět nyní', ordinary: 'Řádná výpověď', extraordinary: 'Mimořádná výpověď ze závažného důvodu', reason: 'Závažný důvod', earliest: 'K nejbližšímu možnému datu', onDay: 'K tomuto datu' },
+  'ar-EG': { start: 'إنهاء العقود من هنا', confirm: 'إنهاء الآن', ordinary: 'إنهاء عادي', extraordinary: 'إنهاء استثنائي لسبب جدي', reason: 'السبب الجدي', earliest: 'في أقرب موعد ممكن', onDay: 'في هذا التاريخ' },
+  'zh-CN': { start: '在此终止合同', confirm: '立即终止', ordinary: '普通终止', extraordinary: '因重大理由的特别终止', reason: '重大理由', earliest: '在最早可能的日期', onDay: '在此日期' },
+  'zh-TW': { start: '在此終止合約', confirm: '立即終止', ordinary: '一般終止', extraordinary: '因重大理由的特別終止', reason: '重大理由', earliest: '在最早可能的日期', onDay: '在此日期' },
+};
+
 // ── no right of withdrawal ──────────────────────────────────────────────────
 
 /**

@@ -3,6 +3,19 @@
  * THE PUBLIC CANCEL FORM: a member cancels with a name and an address alone,
  * signed in or not, as consumer law asks of anything signed up for online.
  *
+ * ── WHAT THE PAGE ASKS (§ 312k(2) BGB) ─────────────────────────────────────
+ * The type of cancellation (ordinary, or extraordinary with its reason), the
+ * name and the address, the plan where a person holds two, and the end: the
+ * earliest possible unless a later day is named (Abs. 5). The receipt quotes
+ * all of it back with the moment it arrived (Abs. 4).
+ *
+ * An extraordinary cancellation (a serious reason) is never decided here:
+ * the membership is cancelled at its earliest end all the same, as the
+ * member's fallback; the owner is told the reason to decide on, and the
+ * other payment managers only that one waits. A later day asked for ends the membership at the first period's end
+ * on or after it: at the service, by the end the service
+ * is told; a pay-link membership renews until then (`ends_on`).
+ *
  * ── THE SAME ANSWER FOR ANY ADDRESS ────────────────────────────────────────
  * The request answers 202 before anything depends on the address, as a
  * sign-in link's does (`public-api/sign-in-link.ts`); the rest runs in a job.
@@ -27,7 +40,6 @@ import { createHash, randomBytes } from 'node:crypto';
 
 import { addInterval } from '@adminium/add-on-contracts';
 import { connectionTenantConfig, membershipsRepo, publicChallengesRepo, type DsnCrypto, type Membership, type MetaDb } from '@adminium/meta';
-import { tagForLocale, type LocaleId } from '@adminium/i18n';
 import { z } from 'zod';
 
 import type { ConnectionManager } from '../connections/manager.js';
@@ -44,7 +56,10 @@ import { DAY_MS, hashAddress } from '../public-api/claim-code.js';
 import type { PublicViews } from '../public-api/runtime.js';
 import { declaredNameColumn, greetingColumn, linkSubject, personByAddress, scopeOfKey, type LinkIdentity } from '../public-api/sign-in-link.js';
 import { cancelAtEnd, cancelTakesAt, type ActionDeps } from './actions.js';
+import { mirrorMember } from './mirror.js';
 import { readPlan } from './link.js';
+import { dayText, momentText } from './moments.js';
+import type { MembershipPlan } from './plans.js';
 import { entryOf } from './settle.js';
 
 export const CANCEL_FORM_JOB_KIND = 'public.membership-cancel-form';
@@ -66,9 +81,28 @@ export const cancelFormJobSchema = z
     plan: z.string().min(1).max(200).nullable(),
     locale: z.string().min(2).max(16),
     receivedAt: z.number().int(),
+    /** The type of cancellation; a form queued before there was a choice was an ordinary one. */
+    kind: z.enum(['ordinary', 'extraordinary']).default('ordinary'),
+    /** The serious reason, sealed: never plain in the queue. */
+    reason: z.string().min(1).max(4096).nullable().default(null),
+    /** The day the member asked it to end (`YYYY-MM-DD`), or null for the earliest possible. */
+    endsOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().default(null),
   })
   .strict();
 export type CancelFormJob = z.infer<typeof cancelFormJobSchema>;
+/** What the form's route hands the job, before the name, address and reason are sealed. */
+export interface CancelFormInput {
+  keyId: string;
+  members: string;
+  name: string;
+  address: string;
+  plan: string | null;
+  locale: string;
+  receivedAt: number;
+  kind: 'ordinary' | 'extraordinary';
+  reason: string | null;
+  endsOn: string | null;
+}
 
 export interface CancelFormDeps {
   meta: MetaDb;
@@ -89,9 +123,40 @@ export interface CancelFormDeps {
 
 export type CancelFormOutcome = 'cancelled' | 'ending' | 'look' | 'held' | 'none';
 
-/** What the form's request queues: the name and address sealed. */
-export function cancelFormPayload(crypto: DsnCrypto, input: { keyId: string; members: string; name: string; address: string; plan: string | null; locale: string; receivedAt: number }): CancelFormJob {
-  return { ...input, name: crypto.encrypt(input.name.trim()), address: crypto.encrypt(input.address.trim()) };
+/** What the form's request queues: the name, address and reason sealed. */
+export function cancelFormPayload(crypto: DsnCrypto, input: CancelFormInput): CancelFormJob {
+  const reason = input.kind === 'extraordinary' && input.reason !== null && input.reason.trim() !== '' ? crypto.encrypt(input.reason.trim()) : null;
+  return { ...input, name: crypto.encrypt(input.name.trim()), address: crypto.encrypt(input.address.trim()), reason };
+}
+
+/** The last moment of a day on the app's clock: the end a member asks for when they name a day. */
+export function endOfDay(day: string, zone: string): number | null {
+  const [y, m, d] = day.split('-').map(Number) as [number, number, number];
+  const utc = Date.UTC(y, m - 1, d + 1);
+  if (Number.isNaN(utc)) return null;
+  // The zone's offset at that moment, read back from its own clock: midnight there, less a millisecond.
+  try {
+    const parts = new Intl.DateTimeFormat('en-US', { timeZone: zone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }).formatToParts(new Date(utc));
+    const get = (type: string) => Number(parts.find((part) => part.type === type)?.value ?? '0');
+    const seen = Date.UTC(get('year'), get('month') - 1, get('day'), get('hour'), get('minute'), get('second'));
+    return utc - (seen - utc) - 1;
+  } catch {
+    return utc - 1;
+  }
+}
+
+/**
+ * The end of a cancel asked for a later day: the first period's end on or
+ * after it, counted from the earliest end in whole periods of the plan; never
+ * before the earliest end. Null when the plan does not read.
+ */
+export function laterEnd(earliest: number, wished: number, plan: Pick<MembershipPlan, 'interval' | 'intervalCount'> | null, add: typeof addInterval): number | null {
+  if (wished <= earliest) return earliest;
+  if (plan === null) return null;
+  let end = earliest;
+  // A plan of whole days or more: a thousand periods reach past any day a person names.
+  for (let step = 0; end < wished && step < 1000; step += 1) end = add(end, plan.interval, plan.intervalCount);
+  return end >= wished ? end : null;
 }
 
 /** A name's words, as two spellings of one name compare: lower case, without accents, letters and digits only. */
@@ -118,36 +183,7 @@ export function namesAgree(typed: string, onRow: string): boolean {
   return shorter.every((word) => pool.has(word));
 }
 
-/** A moment as the person reads it: their app's day and time, its zone named. */
-export function momentText(at: number, locale: string, zone: string): string {
-  let tag = 'en-US';
-  try {
-    tag = tagForLocale(locale as LocaleId);
-  } catch {
-    // An unknown locale reads as US English.
-  }
-  const options: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZoneName: 'short' };
-  try {
-    return new Intl.DateTimeFormat(`${tag}-u-nu-latn`, { ...options, timeZone: zone }).format(new Date(at));
-  } catch {
-    return new Intl.DateTimeFormat(`${tag}-u-nu-latn`, { ...options, timeZone: 'UTC' }).format(new Date(at));
-  }
-}
-
-function dayText(at: number, locale: string, zone: string): string {
-  let tag = 'en-US';
-  try {
-    tag = tagForLocale(locale as LocaleId);
-  } catch {
-    // As above.
-  }
-  const options: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'long', year: 'numeric' };
-  try {
-    return new Intl.DateTimeFormat(`${tag}-u-nu-latn`, { ...options, timeZone: zone }).format(new Date(at));
-  } catch {
-    return new Intl.DateTimeFormat(`${tag}-u-nu-latn`, { ...options, timeZone: 'UTC' }).format(new Date(at));
-  }
-}
+export { dayText, momentText } from './moments.js';
 
 /** The identity the app's key proves a mailbox through (a link or a code), or null for none. */
 function mailboxIdentity(scope: NonNullable<Awaited<ReturnType<typeof scopeOfKey>>>['scope']): LinkIdentity | null {
@@ -235,6 +271,9 @@ export async function runCancelForm(deps: CancelFormDeps, job: CancelFormJob): P
 
   let outcome: CancelFormOutcome = 'look';
   let endsAt: number | null = null;
+  let planName: string | null = null;
+  // The day asked for, as the last moment of that day on the app's clock; a day already past is the earliest (Abs. 5).
+  const wished = job.endsOn === null ? null : endOfDay(job.endsOn, zone);
   if (settings !== null && entry !== null && person !== null && table !== null && named) {
     const held = (await repo.forCustomer({ connectionId: keyed.connectionId, appKey, membersTable: settings.membersTable }, rowKeyOf(table, person))).filter(
       (one) => one.mode === 'live' && one.status !== 'ended' && one.status !== 'pending',
@@ -242,16 +281,35 @@ export async function runCancelForm(deps: CancelFormDeps, job: CancelFormJob): P
     const asked = job.plan === null ? held : held.filter((one) => one.planKey === job.plan);
     if (asked.length === 1) {
       const membership = asked[0]!;
-      if (membership.cancelAtPeriodEnd || membership.status === 'cancelling') {
+      const plan = await readPlan(deps.actions, entry, membership, membership.planKey);
+      planName = plan?.name ?? null;
+      if (membership.cancelAtPeriodEnd || membership.status === 'cancelling' || membership.endsOn !== null) {
         outcome = 'ending';
-        endsAt = membership.paidThrough ?? membership.trialEndsAt;
+        endsAt = membership.endsOn ?? membership.paidThrough ?? membership.trialEndsAt;
       } else if (CANCELLABLE.includes(membership.status)) {
-        const plan = await readPlan(deps.actions, entry, membership, membership.planKey);
-        const takesAt = cancelTakesAt(membership, plan, addInterval);
-        const answer = await cancelAtEnd(deps.actions, entry, membership, takesAt);
-        if (answer.ok) {
-          outcome = 'cancelled';
-          endsAt = endOf((await repo.get(membership.id)) ?? membership, takesAt);
+        const earliest = cancelTakesAt(membership, plan, addInterval);
+        const later = wished === null || earliest === null || membership.way === 'trial' ? null : laterEnd(earliest, wished, plan, addInterval);
+        if (later !== null && earliest !== null && later > earliest && membership.way === 'link') {
+          // A pay link renews until the period that reaches the day asked is paid, then ends there (`daily.ts`).
+          const moved = await repo.move(membership.id, membership.version, { endsOn: later }, now);
+          if (moved !== null) {
+            await mirrorMember(deps.actions, entry, moved);
+            outcome = 'cancelled';
+            endsAt = later;
+          }
+        } else {
+          const takesAt = later !== null && earliest !== null && later > earliest ? later : earliest;
+          const answer = await cancelAtEnd(deps.actions, entry, membership, takesAt);
+          if (answer.ok) {
+            outcome = 'cancelled';
+            const after = (await repo.get(membership.id)) ?? membership;
+            if (takesAt !== null && takesAt !== earliest) {
+              // The later end the service was told, kept to show the member and to say in the receipt.
+              const moved = await repo.move(after.id, after.version, { endsOn: takesAt }, now);
+              if (moved !== null) await mirrorMember(deps.actions, entry, moved);
+            }
+            endsAt = endOf(after, takesAt);
+          }
         }
       }
     }
@@ -259,39 +317,74 @@ export async function runCancelForm(deps: CancelFormDeps, job: CancelFormJob): P
   if (outcome === 'cancelled' || outcome === 'ending') {
     if (endsAt === null) outcome = 'look';
   }
+  const reason = job.kind === 'extraordinary' && job.reason !== null ? deps.crypto.decrypt(job.reason) : null;
 
   // The receipt, at once, in the person's language (US English when theirs is switched off).
   const contact = await appContact(deps.meta, deps.manager, appKey, keyed.connectionId).catch(() => null);
   const appName = contact?.name ?? (deps.appName === undefined ? appKey : await deps.appName(keyed.connectionId, appKey).catch(() => appKey));
+  const replyTo = contact?.replyTo ?? undefined;
   const logger = deps.logger === undefined ? {} : { logger: deps.logger as never };
   const send = async (locale: string) => {
     const { t } = await translatorForLocale(deps.meta, locale);
-    const lines = cancelReceivedLines(t, { endsOn: outcome === 'look' || endsAt === null ? null : dayText(endsAt, locale, zone) });
+    const lines = cancelReceivedLines(t, {
+      endsOn: outcome === 'look' || endsAt === null ? null : dayText(endsAt, locale, zone),
+      kind: job.kind,
+      reason,
+      name: typedName,
+      plan: planName ?? job.plan,
+      wished: job.endsOn === null || wished === null ? null : dayText(wished, locale, zone),
+    });
     return enqueueEmail(
       { meta: deps.meta, ...logger },
-      { to: address.trim(), templateKey: MEMBERSHIP_CANCEL_RECEIVED_TEMPLATE_KEY, locale, always: true, vars: { appName, receivedAt: momentText(job.receivedAt, locale, zone), ...lines } },
+      { to: address.trim(), templateKey: MEMBERSHIP_CANCEL_RECEIVED_TEMPLATE_KEY, locale, always: true, ...(replyTo === undefined ? {} : { replyTo }), vars: { appName, receivedAt: momentText(job.receivedAt, locale, zone), ...lines } },
     );
   };
   if ((await send(job.locale)) === null && job.locale !== 'en_US' && (await send('en_US')) === null) {
     deps.logger?.warn({ keyId: keyed.keyId, app: appKey }, 'cancel form receipt not sent: no template could be sent');
   }
 
+  const day = new Date(now).toISOString().slice(0, 10);
+  const tell = { meta: deps.meta, now: () => now, ...(deps.hub === undefined ? {} : { hub: deps.hub }) };
   // Not guessed at: the payment managers look it up.
   if (outcome === 'look') {
-    const day = new Date(now).toISOString().slice(0, 10);
-    await tellPaymentManagers(
-      { meta: deps.meta, now: () => now, ...(deps.hub === undefined ? {} : { hub: deps.hub }) },
-      {
-        kind: 'payments.needs-look',
-        about: `memberships-cancel-form:${keyed.connectionId}:${appKey}:${destinationHash.slice(0, 16)}:${day}`,
-        urgent: true,
-        words: () => ({
-          title: { key: 'memberships.title', fallback: 'Memberships need a look' },
-          body: { key: 'memberships.cancelForm', fallback: 'A cancellation through the cancel form of {app} matched no membership by itself. Look up {name} ({address}) and write to them.' },
-          values: { app: appName, name: typedName.slice(0, 120), address: address.trim().slice(0, 254) },
-        }),
-      },
-    ).catch((error: unknown) => deps.logger?.warn({ err: error }, 'cancel form: the payment managers could not be told'));
+    await tellPaymentManagers(tell, {
+      kind: 'payments.needs-look',
+      about: `memberships-cancel-form:${keyed.connectionId}:${appKey}:${destinationHash.slice(0, 16)}:${day}`,
+      urgent: true,
+      words: () => ({
+        title: { key: 'memberships.title', fallback: 'Memberships need a look' },
+        body: { key: 'memberships.cancelForm', fallback: 'A cancellation through the cancel form of {app} matched no membership by itself. Look up {name} ({address}), and check with the member at the address on file before acting.' },
+        values: { app: appName, name: typedName.slice(0, 120), address: address.trim().slice(0, 254) },
+      }),
+    }).catch((error: unknown) => deps.logger?.warn({ err: error }, 'cancel form: the payment managers could not be told'));
+  } else if (reason !== null) {
+    // A serious reason is often a medical one: only the owner reads it; the other payment managers learn one waits.
+    const ends = endsAt === null ? '' : dayText(endsAt, 'en_US', zone);
+    const about = `${keyed.connectionId}:${appKey}:${destinationHash.slice(0, 16)}:${day}`;
+    await tellPaymentManagers(tell, {
+      kind: 'payments.needs-look',
+      about: `memberships-cancel-serious:${about}`,
+      urgent: true,
+      audience: 'owners',
+      words: () => ({
+        title: { key: 'memberships.title', fallback: 'Memberships need a look' },
+        body: {
+          key: 'memberships.cancelFormSerious',
+          fallback: '{name} ({address}) cancelled their membership of {app} for a serious reason: “{reason}”. It ends on {ends} unless you accept the reason and end it sooner. Check with the member at the address on file, then write to them with your decision.',
+        },
+        values: { app: appName, name: typedName.slice(0, 120), address: address.trim().slice(0, 254), reason: reason.slice(0, 500), ends },
+      }),
+    }).catch((error: unknown) => deps.logger?.warn({ err: error }, 'cancel form: the owners could not be told'));
+    await tellPaymentManagers(tell, {
+      kind: 'payments.needs-look',
+      about: `memberships-cancel-serious-waiting:${about}`,
+      audience: 'others',
+      words: () => ({
+        title: { key: 'memberships.title', fallback: 'Memberships need a look' },
+        body: { key: 'memberships.cancelFormSeriousWaiting', fallback: 'A cancellation of {app} for a serious reason is waiting for the owner’s decision.' },
+        values: { app: appName },
+      }),
+    }).catch((error: unknown) => deps.logger?.warn({ err: error }, 'cancel form: the payment managers could not be told'));
   }
   return outcome;
 }

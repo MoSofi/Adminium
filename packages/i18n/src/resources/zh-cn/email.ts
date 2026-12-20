@@ -990,7 +990,17 @@ export default {
     "look": "我们暂时无法将其与某个会员资格对应。工作人员会查看并与您联系。",
     "undo": "这不是您发送的，或者您改变了主意？请在此之前登录以保留您的会员资格。",
     "notice": "请保留此邮件以备查。",
-    "footer": "{appName}"
+    "footer": "{appName}",
+    "endsLatest": "您的会员资格最迟于 {endsOn} 结束，在此之前保持不变。",
+    "declared": "您发送的内容：",
+    "kindOrdinary": "类型：普通终止",
+    "kindExtraordinary": "类型：因重大理由的特别终止",
+    "reason": "理由：{reason}",
+    "plan": "会员资格：{plan}",
+    "wishEarliest": "希望的结束时间：最早可能的日期",
+    "wishOn": "希望的结束时间：{day}",
+    "nameLine": "姓名：{name}",
+    "proof": "我们将对重大理由作出决定并写信给您。请不要通过邮件发送医生证明或写明病名：如需证明，我们会告诉您如何发送。"
   },
   "forms": {
     "answerTitle": "新回复：{form}",
@@ -1455,5 +1465,40 @@ export default {
       "next": "下一次回复",
       "resolution": "解决"
     }
+  },
+  "membershipEnding": {
+    "name": "会员资格已取消",
+    "subject": "您的会员资格将于 {endsOn} 结束 — {appName}",
+    "preheader": "已取消：将于 {endsOn} 结束。",
+    "heading": "您的会员资格将于 {endsOn} 结束",
+    "ends": "您的会员资格已取消，将于 {endsOn} 结束，此后不再收费。",
+    "refund": "我们将以您的付款方式退还 {refund}。",
+    "notice": "请保留此邮件以备查。",
+    "footer": "{appName}"
+  },
+  "membershipTrialReminder": {
+    "name": "试用即将结束提醒",
+    "subject": "提醒：您的付费会员资格将于 {chargeOn} 开始 — {appName}",
+    "preheader": "除非取消，{chargeOn} 将收取 {amount}。",
+    "heading": "除非您在 {cancelBy} 前取消，否则将于 {chargeOn} 支付 {amount}",
+    "continues": "您的免费试用即将结束。除非您终止，否则会员资格将转为付费会员。",
+    "charge": "{chargeOn} 将向您收取 {amount}。",
+    "previous": "到目前为止您未支付任何费用：这比之前多 {amount}。",
+    "after": "此后您将{every}支付 {each}，直到您终止为止。",
+    "minimum": "如果您不采取任何行动，您将至少支付 {minimum}。",
+    "next": "之后的付款日期为 {nextOn}。",
+    "how": "如需终止，请在 {cancelBy} 前在 {page} 取消。",
+    "howReply": "如需终止，请在 {cancelBy} 前在您的账户中取消。",
+    "everyDay": "每天",
+    "everyDays": "每 {n} 天",
+    "everyWeek": "每周",
+    "everyWeeks": "每 {n} 周",
+    "everyMonth": "每月",
+    "everyMonths": "每 {n} 个月",
+    "everyYear": "每年",
+    "everyYears": "每 {n} 年",
+    "footer": "{appName}",
+    "contactReply": "您也可以回复本邮件来终止。",
+    "contactPhone": "您也可以致电 {phone} 来终止。"
   }
 } as const;

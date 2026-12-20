@@ -990,7 +990,17 @@ export default {
     "look": "Nous n’avons pas pu la rattacher tout de suite à un abonnement. Quelqu’un va l’examiner et vous écrire.",
     "undo": "Vous ne l’avez pas envoyée, ou vous avez changé d’avis ? Connectez-vous avant cette date pour garder votre abonnement.",
     "notice": "Conservez cet e-mail pour vos archives.",
-    "footer": "{appName}"
+    "footer": "{appName}",
+    "endsLatest": "Votre abonnement prend fin le {endsOn} au plus tard. D’ici là, rien ne change.",
+    "declared": "Ce que vous avez envoyé :",
+    "kindOrdinary": "Type : résiliation ordinaire",
+    "kindExtraordinary": "Type : résiliation extraordinaire pour motif grave",
+    "reason": "Motif : {reason}",
+    "plan": "Abonnement : {plan}",
+    "wishEarliest": "Fin demandée : à la date la plus proche possible",
+    "wishOn": "Fin demandée : {day}",
+    "nameLine": "Nom : {name}",
+    "proof": "Nous décidons du motif grave et vous écrivons. N’envoyez pas de certificat médical par e-mail et ne nommez aucune maladie : si nous avons besoin d’un justificatif, nous vous dirons comment l’envoyer."
   },
   "forms": {
     "answerTitle": "Nouvelle réponse : {form}",
@@ -1455,5 +1465,40 @@ export default {
       "next": "réponse suivante",
       "resolution": "résolution"
     }
+  },
+  "membershipEnding": {
+    "name": "Abonnement résilié",
+    "subject": "Votre abonnement prend fin le {endsOn} — {appName}",
+    "preheader": "Résilié : il prend fin le {endsOn}.",
+    "heading": "Votre abonnement prend fin le {endsOn}",
+    "ends": "Votre abonnement est résilié. Il prend fin le {endsOn}, et plus rien n’est facturé ensuite.",
+    "refund": "Nous vous remboursons {refund}, par le moyen de paiement utilisé.",
+    "notice": "Conservez cet e-mail pour vos archives.",
+    "footer": "{appName}"
+  },
+  "membershipTrialReminder": {
+    "name": "Rappel : fin de l’essai",
+    "subject": "Rappel : votre abonnement payant commence le {chargeOn} — {appName}",
+    "preheader": "{amount} le {chargeOn} sauf résiliation.",
+    "heading": "Vous payez {amount} le {chargeOn} sauf si vous résiliez avant le {cancelBy}",
+    "continues": "Votre essai gratuit se termine. Votre abonnement se poursuit en abonnement payant sauf si vous y mettez fin.",
+    "charge": "Le {chargeOn}, {amount} vous seront facturés.",
+    "previous": "Vous n’avez rien payé jusqu’ici : c’est {amount} de plus qu’avant.",
+    "after": "Ensuite vous payez {each} {every} jusqu’à ce que vous y mettiez fin.",
+    "minimum": "Si vous ne faites rien, vous paierez au moins {minimum}.",
+    "next": "Le paiement suivant a lieu le {nextOn}.",
+    "how": "Pour y mettre fin, résiliez avant le {cancelBy} sur {page}.",
+    "howReply": "Pour y mettre fin, résiliez avant le {cancelBy} dans votre compte chez nous.",
+    "everyDay": "chaque jour",
+    "everyDays": "tous les {n} jours",
+    "everyWeek": "chaque semaine",
+    "everyWeeks": "toutes les {n} semaines",
+    "everyMonth": "chaque mois",
+    "everyMonths": "tous les {n} mois",
+    "everyYear": "chaque année",
+    "everyYears": "tous les {n} ans",
+    "footer": "{appName}",
+    "contactReply": "Vous pouvez aussi répondre à cet e-mail pour y mettre fin.",
+    "contactPhone": "Vous pouvez aussi nous appeler au {phone} pour y mettre fin."
   }
 } as const;

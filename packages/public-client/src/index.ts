@@ -601,6 +601,43 @@ export interface PublicMembershipPlan {
   /** The periods it runs for and then ends ("3 monthly payments"), or null for until cancelled. */
   maxPeriods: number | null;
   maxQuantity: number;
+  /** The least a member pays by doing nothing (one place): the price over the minimum term (one period at least) and the joining fee. Adminium 0.4.3. */
+  minimumTotal: string;
+  /** How many days before a renewal a reminder goes where the rules ask for one (a yearly plan's a month at least). Adminium 0.4.3. */
+  reminderDays: number;
+}
+
+/**
+ * What the cancel page sends (§ 312k BGB): the type of cancellation (ordinary
+ * unless said) and, for an extraordinary one, the reason; the name and the
+ * address; the plan where a person may hold two; and the day it should end
+ * (`YYYY-MM-DD`), or none for the earliest possible. Use the words of
+ * `@adminiumjs/legal-kit`'s `CANCEL_PAGE_WORDS` and check with its
+ * `checkCancellation` before sending.
+ */
+export interface PublicCancelFormInput {
+  members?: string;
+  kind?: 'ordinary' | 'extraordinary';
+  reason?: string;
+  name: string;
+  email: string;
+  plan?: string;
+  endsOn?: string;
+  locale?: string;
+}
+
+/**
+ * The same answer for any address: where the receipt goes (masked), when the
+ * cancellation arrived (an ISO instant), and what was sent. Show it with
+ * a way to print or save it (§ 312k(3) BGB); it never says whether a
+ * membership matched.
+ */
+export interface PublicCancelFormReceipt {
+  sentTo: string;
+  receivedAt: string;
+  kind: 'ordinary' | 'extraordinary';
+  endsOn: string | null;
+  plan: string | null;
 }
 
 /** Which ways of joining are open now: all false while no live payment service is on, so show no Join button. */
@@ -678,12 +715,20 @@ export interface PublicMembershipPreview {
  * - The actions answer `url`, a page to send the person to (the service's
  *   card page, an approval, the pay page of a period now due), or null.
  * - A refusal is `PUBLIC_MEMBERSHIP_REFUSED` with `params.reason`.
- * - `cancelForm` is the cancel form for anyone, with no sign-in: a name and
- *   an address (it owes a proof). It answers the same for every address,
- *   with that address masked; the receipt goes by e-mail.
+ * - `cancelForm` is the cancel page for anyone, with no sign-in (§ 312k BGB):
+ *   the type and its reason, a name, an address, the plan, the end day (it
+ *   owes a proof). It answers the same for every address, with that address
+ *   masked, the moment it arrived and what was sent; the receipt goes by
+ *   e-mail.
  */
 export interface PublicMemberships {
-  available(options?: { members?: string; signal?: AbortSignal }): Promise<{ plans: PublicMembershipPlan[]; ways: PublicMembershipWays }>;
+  /**
+   * `ukRules` (Adminium 0.4.3): whether the UK subscription rules apply to what is joined here now. When true, show
+   * the key information right above the join button, together and set apart: that it continues until ended, any
+   * minimum term, the trial's end and first charge, how often and how much, `minimumTotal`, how to end it, and that a
+   * reminder goes `reminderDays` before each renewal the rules name.
+   */
+  available(options?: { members?: string; signal?: AbortSignal }): Promise<{ plans: PublicMembershipPlan[]; ways: PublicMembershipWays; ukRules: boolean }>;
   start(input: { members?: string; plan: string; way: 'provider' | 'trial' | 'link'; quantity?: number; legal?: { version: string; earlyStart: boolean }; locale?: string }): Promise<{ id: string; next: 'page' | 'trialing'; url: string | null }>;
   mine(options?: { members?: string; signal?: AbortSignal }): Promise<{ member: boolean; memberships: PublicMembership[] }>;
   pay(id: string): Promise<{ url: string | null }>;
@@ -694,7 +739,7 @@ export interface PublicMemberships {
   preview(id: string, plan: string): Promise<PublicMembershipPreview>;
   join(id: string, options?: { locale?: string }): Promise<{ url: string | null }>;
   withdraw(id: string): Promise<{ url: string | null }>;
-  cancelForm(input: { members?: string; name: string; email: string; plan?: string; locale?: string }): Promise<{ sentTo: string }>;
+  cancelForm(input: PublicCancelFormInput): Promise<PublicCancelFormReceipt>;
 }
 
 /** What a support desk's customer sees of one request (`client.desk`). `state` is the customer's state, never the staff's. */
@@ -3040,7 +3085,9 @@ export function createPublicClient(
       const act = async (path: string, body: Record<string, unknown>) => ({ url: (await request<{ data: { url: string | null } }>(`${base}/${path}`, post(body))).data.url });
       const memberships: PublicMemberships = {
         async available(options) {
-          return (await request<{ data: { plans: PublicMembershipPlan[]; ways: PublicMembershipWays } }>(`${base}/available${tableQuery(options?.members)}`, signalled(options?.signal))).data;
+          const data = (await request<{ data: { plans: PublicMembershipPlan[]; ways: PublicMembershipWays; ukRules?: boolean } }>(`${base}/available${tableQuery(options?.members)}`, signalled(options?.signal))).data;
+          // An Adminium before 0.4.3 says nothing of the UK rules: read as not applying.
+          return { ...data, ukRules: data.ukRules === true };
         },
         // Joining always owes a visitor's key a proof: solved first, never tried without.
         async start(input) {
@@ -3061,7 +3108,7 @@ export function createPublicClient(
         join: (id, options) => act('join', { id, ...(options?.locale === undefined ? {} : { locale: options.locale }) }),
         withdraw: (id) => act('withdraw', { id }),
         async cancelForm(input) {
-          return (await withProof('claim', null, (proof) => request<{ data: { sentTo: string } }>(`${base}/cancel-form`, post(input), proof))).data;
+          return (await withProof('claim', null, (proof) => request<{ data: PublicCancelFormReceipt }>(`${base}/cancel-form`, post(input), proof))).data;
         },
       };
       return memberships;

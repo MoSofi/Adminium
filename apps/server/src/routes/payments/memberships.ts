@@ -99,6 +99,8 @@ const settingsView = z.object({
   linkGraceDays: z.number().int().nullable(),
   renewDaysBefore: z.number().int().nullable(),
   ways: z.array(z.enum(MEMBERSHIP_WAYS)),
+  /** The UK subscription rules set by hand, or null: as the business's country says. */
+  ukRules: z.enum(['on', 'off']).nullable(),
 });
 const countsView = z.object({
   current: z.number().int(),
@@ -224,6 +226,7 @@ const settingsBody = z
         linkGraceDays: z.number().int().min(1).max(30).nullable(),
         renewDaysBefore: z.number().int().min(1).max(60).nullable(),
         ways: z.array(z.enum(MEMBERSHIP_WAYS)).min(1).max(3),
+        ukRules: z.enum(['on', 'off']).nullable(),
       })
       .partial()
       .strict(),
@@ -275,8 +278,8 @@ export function viewOfMembership(one: Membership, at: number): z.infer<typeof me
 }
 
 function settingsViewOf(settings: MembershipSettings): z.infer<typeof settingsView> {
-  const { id: settingsId, version, connectionId, appKey, membersTable, enabled, upgradesAtOnce, trialsOn, trialsNeedCard, trialCredits, failedRule, graceDays, linkGraceDays, renewDaysBefore, ways } = settings;
-  return { id: settingsId, version, connectionId, appKey, membersTable, enabled, upgradesAtOnce, trialsOn, trialsNeedCard, trialCredits, failedRule, graceDays, linkGraceDays, renewDaysBefore, ways };
+  const { id: settingsId, version, connectionId, appKey, membersTable, enabled, upgradesAtOnce, trialsOn, trialsNeedCard, trialCredits, failedRule, graceDays, linkGraceDays, renewDaysBefore, ways, ukRules } = settings;
+  return { id: settingsId, version, connectionId, appKey, membersTable, enabled, upgradesAtOnce, trialsOn, trialsNeedCard, trialCredits, failedRule, graceDays, linkGraceDays, renewDaysBefore, ways, ukRules };
 }
 
 /** What each staff action asks for beyond the panel: a payment manager's right, or the front desk's. */

@@ -5699,7 +5699,14 @@
         "titleLive": "Výchozí zákaznický portál {service} dovoluje víc než Adminium",
         "titleTest": "Výchozí zákaznický portál {service} dovoluje víc než Adminium (testovací režim)",
         "fix": "Vypněte je v nastavení zákaznického portálu {service}. Adminium posílá členy do vlastního portálu, který nic z toho nedovoluje."
-      }
+      },
+      "ukRules": "Britská pravidla předplatného",
+      "ukRulesHelp": "U členství sjednaných od 1. ledna 2027: členové dostanou připomínku před začátkem placeného období a oznámení, když jejich členství skončí. Nelze je vypnout.",
+      "ukAuto": "Když je váš obchod ve Spojeném království",
+      "ukAutoHint": "Čteno ze země obchodu na vaší platební stránce.",
+      "ukOn": "Vždy",
+      "ukOnHint": "Prodáváte odjinud členům ve Spojeném království.",
+      "ukOff": "Nikdy"
     }
   },
   "appDocuments": {

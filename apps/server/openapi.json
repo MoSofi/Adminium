@@ -155255,6 +155255,20 @@
                                         "trial"
                                       ]
                                     }
+                                  },
+                                  "ukRules": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "enum": [
+                                          "on",
+                                          "off"
+                                        ]
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
                                   }
                                 },
                                 "required": [
@@ -155272,7 +155286,8 @@
                                   "graceDays",
                                   "linkGraceDays",
                                   "renewDaysBefore",
-                                  "ways"
+                                  "ways",
+                                  "ukRules"
                                 ],
                                 "additionalProperties": false
                               },
@@ -155599,6 +155614,20 @@
                             "trial"
                           ]
                         }
+                      },
+                      "ukRules": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "on",
+                              "off"
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
                       }
                     },
                     "additionalProperties": false
@@ -155718,6 +155747,20 @@
                               "trial"
                             ]
                           }
+                        },
+                        "ukRules": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "on",
+                                "off"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
                         }
                       },
                       "required": [
@@ -155735,7 +155778,8 @@
                         "graceDays",
                         "linkGraceDays",
                         "renewDaysBefore",
-                        "ways"
+                        "ways",
+                        "ukRules"
                       ],
                       "additionalProperties": false
                     }
@@ -274655,6 +274699,12 @@
                               },
                               "maxQuantity": {
                                 "type": "number"
+                              },
+                              "minimumTotal": {
+                                "type": "string"
+                              },
+                              "reminderDays": {
+                                "type": "number"
                               }
                             },
                             "required": [
@@ -274668,10 +274718,15 @@
                               "joiningFee",
                               "minimumPeriods",
                               "maxPeriods",
-                              "maxQuantity"
+                              "maxQuantity",
+                              "minimumTotal",
+                              "reminderDays"
                             ],
                             "additionalProperties": false
                           }
+                        },
+                        "ukRules": {
+                          "type": "boolean"
                         },
                         "ways": {
                           "type": "object",
@@ -274704,6 +274759,7 @@
                       },
                       "required": [
                         "plans",
+                        "ukRules",
                         "ways"
                       ],
                       "additionalProperties": false
@@ -275415,6 +275471,21 @@
                     "minLength": 1,
                     "maxLength": 200
                   },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "ordinary",
+                      "extraordinary"
+                    ]
+                  },
+                  "reason": {
+                    "type": "string",
+                    "maxLength": 500
+                  },
+                  "endsOn": {
+                    "type": "string",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                  },
                   "locale": {
                     "type": "string",
                     "enum": [
@@ -275451,10 +275522,36 @@
                       "properties": {
                         "sentTo": {
                           "type": "string"
+                        },
+                        "receivedAt": {
+                          "type": "string"
+                        },
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "ordinary",
+                            "extraordinary"
+                          ]
+                        },
+                        "endsOn": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "plan": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         }
                       },
                       "required": [
-                        "sentTo"
+                        "sentTo",
+                        "receivedAt",
+                        "kind",
+                        "endsOn",
+                        "plan"
                       ],
                       "additionalProperties": false
                     }

@@ -204,7 +204,9 @@ export default {
       "endedTalking": "Členství zde skončilo, ale jeho předplatné u {provider} stále posílá zprávy. Ověřte, že {provider} přestal účtovat platby.",
       "silent": "U {provider} se obnovila členství, ale nepřišla žádná zpráva. Obnovení se nyní zjišťují dotazováním, pomaleji.",
       "putRight": "Počet řádků členů aplikace {app}, které už neodpovídaly jejich členstvím a byly opraveny: {n}.",
-      "cancelForm": "Výpověď z formuláře aplikace {app} sama neodpovídala žádnému členství. Vyhledejte {name} ({address}) a napište mu/jí."
+      "cancelForm": "Výpověď přes formulář {app} sama nepasovala k žádnému členství. Vyhledejte {name} ({address}) a před dalším krokem si to ověřte u člena na uložené adrese.",
+      "cancelFormSerious": "{name} ({address}) vypověděl(a) členství v {app} ze závažného důvodu: „{reason}“. Skončí {ends}, pokud důvod nepřijmete a neukončíte ho dříve. Ověřte si to u člena na uložené adrese a pak mu napište své rozhodnutí.",
+      "cancelFormSeriousWaiting": "Výpověď v {app} ze závažného důvodu čeká na rozhodnutí majitele."
     }
   },
   "refund": {

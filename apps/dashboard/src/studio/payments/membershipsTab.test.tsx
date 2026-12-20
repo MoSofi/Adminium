@@ -55,6 +55,7 @@ function settingsOf(over: Partial<MembershipSettingsView> = {}): MembershipSetti
     graceDays: null,
     linkGraceDays: null,
     renewDaysBefore: null,
+    ukRules: null,
     ways: ['provider'],
     ...over,
   };
@@ -222,14 +223,23 @@ describe('MembershipsTab', () => {
   it('saves only what changed, with the version, once a rule is chosen', async () => {
     const { user, calls } = renderTab({ canManage: true, tables: [tableOf({}, { current: 2 })] }, { 'PATCH /api/v1/payments/memberships/settings': { status: 200, body: { data: settingsOf({ version: 5, failedRule: 'lock' }) } } });
     const form = await screen.findByTestId('memberships-settings-mset_1');
-    // None ticked: there is no preset.
-    expect(within(form).queryAllByRole('radio').some((radio) => radio.getAttribute('aria-checked') === 'true')).toBe(false);
+    // None of the rules ticked: there is no preset. (The UK rules start "as the shop country says".)
+    expect(within(within(form).getByRole('radiogroup', { name: 'When a renewal fails' })).queryAllByRole('radio').some((radio) => radio.getAttribute('aria-checked') === 'true')).toBe(false);
+    expect(within(form).getByTestId('memberships-uk-auto').getAttribute('aria-checked')).toBe('true');
     expect(isDisabled(screen.getByTestId('memberships-save'))).toBe(true);
     await user.click(within(form).getByRole('radio', { name: /Lock at once/ }));
     expect(isDisabled(screen.getByTestId('memberships-save'))).toBe(false);
     await user.click(screen.getByTestId('memberships-save'));
     await waitFor(() => expect(sent(calls, 'PATCH', '/api/v1/payments/memberships/settings')).toEqual([{ id: 'mset_1', version: 4, change: { failedRule: 'lock' } }]));
     expect(await screen.findByText('Saved')).toBeTruthy();
+  });
+
+  it('sets the UK subscription rules by hand, and back to the shop country', async () => {
+    const { user, calls } = renderTab({ canManage: true, tables: [tableOf({ failedRule: 'lock' }, { current: 2 })] }, { 'PATCH /api/v1/payments/memberships/settings': { status: 200, body: { data: settingsOf({ failedRule: 'lock', ukRules: 'on' }) } } });
+    const form = await screen.findByTestId('memberships-settings-mset_1');
+    await user.click(within(form).getByTestId('memberships-uk-on'));
+    await user.click(screen.getByTestId('memberships-save'));
+    await waitFor(() => expect(sent(calls, 'PATCH', '/api/v1/payments/memberships/settings')).toEqual([{ id: 'mset_1', version: 4, change: { ukRules: 'on' } }]));
   });
 
   it('waits for the pay-link grace when the provider rule runs with pay links', async () => {

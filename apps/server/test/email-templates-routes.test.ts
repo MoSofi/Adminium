@@ -171,8 +171,8 @@ describe('email document routes', () => {
     // then `sign-in-code` and `email-changed`, then `sign-in-link`, `details-deleted`, then the
     // two payment emails, then `sign-up-confirm`, then `chat-reply`, then the two account mails, then `email-change-confirm`,
     // then `text-marketing-confirm`, then `person-link-confirm`, then `surface-invite`, then `board-email`, then the
-    // help desk's reply and acknowledgement, then a membership's cancellation receipt).
-    expect(body.counts).toEqual({ template: 248, campaign: 0, archived: 0 });
+    // help desk's reply and acknowledgement, then a membership's cancellation receipt, then the two UK membership notices).
+    expect(body.counts).toEqual({ template: 264, campaign: 0, archived: 0 });
     const reset = body.items.filter((i) => i.key === 'password-reset');
     expect(reset).toHaveLength(8);
     expect(reset[0]?.locale).toBe('en_US');

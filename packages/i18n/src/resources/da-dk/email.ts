@@ -990,7 +990,17 @@ export default {
     "look": "Vi kunne ikke straks knytte den til et medlemskab. Nogen ser på den og skriver til dig.",
     "undo": "Sendte du den ikke, eller har du fortrudt? Log ind inden da, og behold dit medlemskab.",
     "notice": "Gem denne e-mail til dine optegnelser.",
-    "footer": "{appName}"
+    "footer": "{appName}",
+    "endsLatest": "Dit medlemskab slutter senest {endsOn}. Indtil da forbliver alt som det er.",
+    "declared": "Det du sendte:",
+    "kindOrdinary": "Type: almindelig opsigelse",
+    "kindExtraordinary": "Type: ekstraordinær opsigelse af en væsentlig grund",
+    "reason": "Grund: {reason}",
+    "plan": "Medlemskab: {plan}",
+    "wishEarliest": "Ønsket ophør: den tidligst mulige dato",
+    "wishOn": "Ønsket ophør: {day}",
+    "nameLine": "Navn: {name}",
+    "proof": "Vi træffer afgørelse om den væsentlige grund og skriver til dig. Send ikke en lægeerklæring på e-mail, og nævn ingen sygdom: har vi brug for dokumentation, fortæller vi dig, hvordan du sender den."
   },
   "forms": {
     "answerTitle": "Nyt svar: {form}",
@@ -1455,5 +1465,40 @@ export default {
       "next": "næste svar",
       "resolution": "løsning"
     }
+  },
+  "membershipEnding": {
+    "name": "Medlemskab opsagt",
+    "subject": "Dit medlemskab slutter {endsOn} — {appName}",
+    "preheader": "Opsagt: det slutter {endsOn}.",
+    "heading": "Dit medlemskab slutter {endsOn}",
+    "ends": "Dit medlemskab er opsagt. Det slutter {endsOn}, og der opkræves intet derefter.",
+    "refund": "Vi refunderer {refund} til dig på den måde, du betalte.",
+    "notice": "Gem denne e-mail til dine optegnelser.",
+    "footer": "{appName}"
+  },
+  "membershipTrialReminder": {
+    "name": "Påmindelse: prøveperioden slutter",
+    "subject": "Påmindelse: dit betalte medlemskab starter {chargeOn} — {appName}",
+    "preheader": "{amount} den {chargeOn}, medmindre du opsiger.",
+    "heading": "Du betaler {amount} den {chargeOn}, medmindre du opsiger senest {cancelBy}",
+    "continues": "Din gratis prøveperiode slutter. Dit medlemskab fortsætter som betalt medlemskab, medmindre du afslutter det.",
+    "charge": "Den {chargeOn} trækkes {amount}.",
+    "previous": "Du har ikke betalt noget indtil nu: det er {amount} mere end før.",
+    "after": "Derefter betaler du {each} {every}, indtil du afslutter det.",
+    "minimum": "Hvis du intet gør, betaler du mindst {minimum}.",
+    "next": "Betalingen derefter er den {nextOn}.",
+    "how": "For at afslutte det skal du opsige senest {cancelBy} på {page}.",
+    "howReply": "For at afslutte det skal du opsige senest {cancelBy} på din konto hos os.",
+    "everyDay": "hver dag",
+    "everyDays": "hver {n}. dag",
+    "everyWeek": "hver uge",
+    "everyWeeks": "hver {n}. uge",
+    "everyMonth": "hver måned",
+    "everyMonths": "hver {n}. måned",
+    "everyYear": "hvert år",
+    "everyYears": "hvert {n}. år",
+    "footer": "{appName}",
+    "contactReply": "Du kan også svare på denne e-mail for at afslutte det.",
+    "contactPhone": "Du kan også ringe til os på {phone} for at afslutte det."
   }
 } as const;

@@ -2569,6 +2569,8 @@ export interface AdminiumMembershipsTable {
   earlyStart: BoolColumn;
   /** The first gated read that returned rows through it (wave 0231); null until then. */
   firstAccessAt: ColumnType<number | null, number | null | undefined, number | null>;
+  /** The later end the member asked for on the cancel page (wave 0232); null for the earliest. */
+  endsOn: ColumnType<number | null, number | null | undefined, number | null>;
   needsLook: BoolColumn;
   needsLookReason: string | null;
   /** Unique while live; null once ended. */
@@ -2654,10 +2656,23 @@ export interface AdminiumMembershipSettingsTable {
   linkGraceDays: number | null;
   renewDaysBefore: number | null;
   ways: string;
+  /** Whether the UK subscription rules apply (wave 0232): `on`, `off`, or null for the business's country. */
+  ukRules: ColumnType<string | null, string | null | undefined, string | null>;
   version: number;
   updatedBy: Id | null;
   createdAt: Ts;
   updatedAt: Ts;
+}
+
+/** Wave 0232 — a notice the law asks for, sent once per membership, kind and moment. */
+export interface AdminiumMembershipNoticesTable {
+  id: Id;
+  membershipId: Id;
+  /** `ending`, `reminder`, `cooling-off`. */
+  kind: string;
+  /** The moment it is about: the end, or the renewal. */
+  about: number;
+  sentAt: Ts;
 }
 
 /** Wave 0186 — who had a trial of an app, as a keyed hash of the address. */
@@ -3950,6 +3965,7 @@ export interface MetaDB {
   adminium_membership_prices: AdminiumMembershipPricesTable;
   adminium_membership_events: AdminiumMembershipEventsTable;
   adminium_membership_settings: AdminiumMembershipSettingsTable;
+  adminium_membership_notices: AdminiumMembershipNoticesTable;
   adminium_trial_history: AdminiumTrialHistoryTable;
   adminium_quiz_keys: AdminiumQuizKeysTable;
   adminium_quiz_draws: AdminiumQuizDrawsTable;
@@ -4197,6 +4213,7 @@ export const META_TABLE_NAMES = [
   'adminium_membership_prices',
   'adminium_membership_events',
   'adminium_membership_settings',
+  'adminium_membership_notices',
   'adminium_trial_history',
   'adminium_quiz_keys',
   'adminium_quiz_draws',
