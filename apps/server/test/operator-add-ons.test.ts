@@ -10,9 +10,10 @@ import { mkdir, mkdtemp, rm, unlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { AdapterRegistry, type AdapterProvider } from '@adminium/engine/adapter';
 import { gzipSync } from 'fflate';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { manifestsRepo, settingsRepo, type MetaDb } from '@adminium/meta';
+import { manifestsRepo, rolesRepo, settingsRepo, type MetaDb } from '@adminium/meta';
 
 import { addOnCredentialCryptoFromSecret } from '../src/add-ons/credential-crypto.js';
 import { keepOperatorAddOns, operatorAddOnKeys, operatorAddOnsDir } from '../src/add-ons/operator.js';
@@ -20,6 +21,7 @@ import { createAddOnStore, sha512Integrity, type AddOnStore } from '../src/add-o
 import type { ComposedServer } from '../src/compose.js';
 import { dsnCryptoFromSecret } from '../src/connections/crypto.js';
 import { ConnectionManager } from '../src/connections/manager.js';
+import { registerAdapters } from '../src/connections/register-adapters.js';
 import { createApplyService } from '../src/llm/apply-service.js';
 import { createRunService } from '../src/llm/run-service.js';
 import { makeEnv, TEST_SECRET } from './helpers.js';
@@ -87,9 +89,16 @@ function pageAddOn(key: string, version: string, requiredSchema?: unknown) {
   };
 }
 
+/** The same with a role of its own and still no tables, as the Studio add-on is: it installs on a database, as an app does. */
+function roleAddOn(key: string, version: string) {
+  const base = pageAddOn(key, version);
+  return { ...base, compatibility: { minAdminiumVersion: '0.3.18' }, roles: [{ key: 'maker', name: 'Studio maker', permissions: [`page:@${key}:view`] }] };
+}
+
 /** Writes `<key>-<version>.tgz` and its `.integrity`, as a host's folder holds them; a wrong sidecar on request. */
-async function put_(dir: string, key: string, version: string, opts: { wrongIntegrity?: boolean; requiredSchema?: unknown } = {}): Promise<void> {
-  const tarball = packageTarball({ 'manifest.json': JSON.stringify(pageAddOn(key, version, opts.requiredSchema)), 'dist/page.js': `export const version = '${version}';\n` });
+async function put_(dir: string, key: string, version: string, opts: { wrongIntegrity?: boolean; requiredSchema?: unknown; role?: boolean } = {}): Promise<void> {
+  const manifest = opts.role === true ? roleAddOn(key, version) : pageAddOn(key, version, opts.requiredSchema);
+  const tarball = packageTarball({ 'manifest.json': JSON.stringify(manifest), 'dist/page.js': `export const version = '${version}';\n` });
   await writeFile(join(dir, `${key}-${version}.tgz`), tarball);
   await writeFile(join(dir, `${key}-${version}.tgz.integrity`), `${opts.wrongIntegrity === true ? sha512Integrity(new Uint8Array([1, 2, 3])) : sha512Integrity(tarball)}\n`);
 }
@@ -204,14 +213,22 @@ describe.each(META_ENGINES)('keeping the host’s add-ons — $name', (engine) =
   });
 });
 
+/** The database adapters, registered once, as `adminium start` registers them. */
+const registry = new AdapterRegistry<AdapterProvider>();
+const registered = registerAdapters(registry);
+
+/** The connections of a server on this meta store, as its boot makes them. */
+const managerOf = (meta: MetaDb): ConnectionManager => new ConnectionManager({ meta, crypto: dsnCryptoFromSecret(TEST_SECRET), registry, metaDsn: null });
+
 /** A whole server's boot, as `adminium start` makes it, on one meta store. */
 async function boot(meta: MetaDb, engine: 'sqlite' | 'postgres' | 'mysql', dataDir: string, operatorDir: string | null): Promise<ComposedServer> {
   const { composeServer } = await import('../src/compose.js');
+  await registered;
   const runService = createRunService({ meta });
   const composed = await composeServer({
     env: makeEnv({ ADMINIUM_DATA_DIR: dataDir, HOST: '127.0.0.1', ...(operatorDir === null ? {} : { ADMINIUM_OPERATOR_ADD_ONS: operatorDir }) }),
     metaStore: { meta, url: `${engine}://test`, engine, source: engine === 'sqlite' ? 'embedded' : 'env', close: async () => Promise.resolve() },
-    manager: new ConnectionManager({ meta, crypto: dsnCryptoFromSecret(TEST_SECRET), metaDsn: null }),
+    manager: managerOf(meta),
     runService,
     applyService: createApplyService({ meta, runService }),
     allowed: { templates: [], widgets: [], widgetContracts: {} },
@@ -300,5 +317,65 @@ describe.each(META_ENGINES)('a server whose host provides an add-on — $name', 
     expect(row).not.toHaveProperty('providedByHost');
     const res = await call('DELETE', 'add-ons/host-studio', {});
     expect(res.statusCode, res.body).toBe(200);
+  });
+});
+
+describe.each(META_ENGINES)('a host’s add-on with a role and no tables — $name', (engine) => {
+  let handle: MetaHandle;
+  let root: string;
+  let dir: string;
+  let dataDir: string;
+  let composed: ComposedServer | null = null;
+  const copies = async (key: string) => (await manifestsRepo(handle.meta, crypto).listByKey(key)).filter((one) => one.row.kind === 'add-on');
+  const restart = async (): Promise<void> => {
+    await composed?.app.close();
+    composed = await boot(handle.meta, engine.name, dataDir, dir);
+  };
+  const connect = async (name: string): Promise<string> => {
+    const dsn = `sqlite:${join(root, `${name}.db`)}`;
+    return (await managerOf(handle.meta).connections.create({ name, engine: 'sqlite', introspectDsn: dsn, dataDsn: dsn })).id;
+  };
+
+  beforeAll(async () => {
+    if (!engine.available) return;
+    handle = await engine.make();
+    root = await mkdtemp(join(tmpdir(), 'operator-roles-'));
+    dir = join(root, 'operator');
+    dataDir = join(root, 'data');
+    await Promise.all([mkdir(dir), mkdir(dataDir)]);
+    await put_(dir, 'host-maker', '1.0.0', { role: true });
+  }, 180_000);
+
+  afterAll(async () => {
+    if (!engine.available) return;
+    await composed?.app.close();
+    await handle.destroy();
+    await rm(root, { recursive: true, force: true });
+  });
+
+  it.skipIf(!engine.available)('with no database yet it is seeded, not installed; the boot after one is connected installs it there, with its role', async () => {
+    await restart();
+    expect(await copies('host-maker')).toHaveLength(0);
+    const connectionId = await connect('shop');
+    await restart();
+    const [row] = await copies('host-maker');
+    expect(row?.row.status).toBe('installed');
+    expect(row?.row.connectionId).toBe(connectionId);
+    expect(row?.row.installedBy).toBeNull();
+    expect((await rolesRepo(handle.meta).list()).filter((role) => role.appKey === 'host-maker').map((role) => role.name)).toEqual(['Studio maker']);
+    // The next boot keeps it as it is.
+    await restart();
+    expect(await copies('host-maker')).toHaveLength(1);
+  });
+
+  it.skipIf(!engine.available)('with more than one database to choose from it is seeded, not installed: an admin picks', async () => {
+    await connect('second');
+    await put_(dir, 'host-maker-two', '1.0.0', { role: true });
+    await restart();
+    expect(await copies('host-maker-two')).toHaveLength(0);
+    // Seeded all the same, for an admin to install on the database they pick.
+    expect(await createAddOnStore({ dataDir }).versions('host-maker-two')).toEqual(['1.0.0']);
+    // The one already installed is kept.
+    expect(await copies('host-maker')).toHaveLength(1);
   });
 });

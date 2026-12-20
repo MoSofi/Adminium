@@ -344,6 +344,7 @@ import { createSpool } from './files/spool.js';
 import { createFileStore } from './files/store.js';
 import { FOLDER_SOURCE, createAppInstallService, type AppRoutesDeps } from './apps/install-service.js';
 import type { InstallCore } from './add-ons/install-core.js';
+import type { AddOnInstallerDeps } from './add-ons/install.js';
 import { createSampleDataService, findSampleApp, ledgersListing, registerSampleDataHandler, sampleKeyOf, sampleKeysOf, type SampleDataDeps } from './apps/sample-data.js';
 import { enqueueLeaveDaily, LEAVE_DAILY_CRON, LEAVE_DAILY_SCHEDULE, registerLeaveDailyJob, type LeaveDailyDeps } from './leave/daily.js';
 import { enqueueLeaveWeekly, LEAVE_WEEKLY_CRON, LEAVE_WEEKLY_SCHEDULE, registerLeaveWeeklyJob } from './leave/weekly.js';
@@ -2090,6 +2091,14 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
    */
   const operatorAddOnsFolder = operatorAddOnsDir(env.ADMINIUM_OPERATOR_ADD_ONS);
   /*
+   * What installs an operator add-on that keeps no tables but installs on a database (its roles, say):
+   * the app install core and the add-on schema target, handed over once the routes below have made them.
+   */
+  let onADatabaseReady: (deps: Pick<AddOnInstallerDeps, 'core' | 'schemaTarget'>) => void = () => undefined;
+  const onADatabase = new Promise<Pick<AddOnInstallerDeps, 'core' | 'schemaTarget'>>((settle) => {
+    onADatabaseReady = settle;
+  });
+  /*
    * Kept, not voided: the boot-time runtime build waits for it (see
    * `rebuildAddOnRuntime` below), and so does the missing-package report.
    */
@@ -2152,6 +2161,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
             credentialCrypto: addOnCredentialCryptoFromSecret(env.ADMINIUM_SECRET),
             dir: operatorAddOnsFolder,
             log: (level, message, data) => app.log[level](data ?? {}, message),
+            onADatabase: () => onADatabase,
           });
           if (kept.failed.length > 0) app.log.error({ failed: kept.failed }, 'operator add-ons failed to seed');
         } catch (err: unknown) {
@@ -4473,6 +4483,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       // One service for the folder's apps, the Designer and the add-on installer: it keeps no state between calls.
       const appService = createAppInstallService(appDeps);
       installCore = appService.core;
+      onADatabaseReady({ core: () => installCore, schemaTarget: addOnInstaller.schemaTarget });
       /*
        * The apps the project folder carries are installed and re-applied by
        * the same service the routes above install with, as a caller with no

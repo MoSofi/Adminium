@@ -23,6 +23,9 @@
  * WHAT IT NEVER DOES: hide the image's own bundled set (`ADMINIUM_BUNDLED_ADD_ONS` is seeded from
  * its own folder either way), or install an add-on that keeps tables of its own (there is no
  * database to choose at boot: such a package is seeded, logged, and left for an admin to install).
+ * One with no tables that still installs on a database (it declares `roles`, say, as the Studio
+ * add-on does) is installed on the server's one database; with none, or more than one to choose
+ * from, it is seeded and logged the same way, and the next boot tries again.
  * Unset, nothing here runs.
  */
 import { readdir } from 'node:fs/promises';
@@ -31,9 +34,10 @@ import { resolve } from 'node:path';
 import { compareSemver, installsLikeAnApp } from '@adminium/manifest';
 import { manifestsRepo, type MetaDb } from '@adminium/meta';
 
+import { AppError } from '../errors.js';
 import { bundledAddOnVersions } from './bundled.js';
 import { recordDeciderTrust } from './decider-trust.js';
-import { addOnManifestFromStore, installAddOn, updateAddOn, type Actor } from './install.js';
+import { addOnManifestFromStore, installAddOn, updateAddOn, type Actor, type AddOnInstallerDeps } from './install.js';
 import { seedBundledPackages, type AddOnStore } from './store.js';
 
 /** Who installs and updates them: no person, the host. */
@@ -55,7 +59,8 @@ export type OperatorAddOnOutcome =
   | { key: string; version: string; done: 'installed' | 'updated' | 'kept'; from?: string }
   /** Installed at a newer version than the folder's: left as it is. */
   | { key: string; version: string; done: 'newer-kept'; installed: string }
-  | { key: string; version: string; done: 'skipped'; reason: 'needs-tables' | 'not-in-store' }
+  /** `needs-database`: it keeps no tables, but installs on a database, and there is none to pick or more than one. */
+  | { key: string; version: string; done: 'skipped'; reason: 'needs-tables' | 'needs-database' | 'not-in-store' }
   | { key: string; version: string; done: 'failed'; error: string };
 
 export interface KeepOperatorAddOnsDeps {
@@ -64,6 +69,23 @@ export interface KeepOperatorAddOnsDeps {
   credentialCrypto: { encrypt(v: string): string; decrypt(v: string): string };
   dir: string;
   log: (level: 'info' | 'warn' | 'error', message: string, data?: Record<string, unknown>) => void;
+  /**
+   * What installs an add-on on a database (the app install core and the add-on schema target), for
+   * one that keeps no tables but installs the way an app does. Bound late: it is awaited only for
+   * such an add-on. Absent, such an add-on fails, by name.
+   */
+  onADatabase?: (() => Promise<Pick<AddOnInstallerDeps, 'core' | 'schemaTarget'>>) | undefined;
+}
+
+/** Why an install on a database could not pick one: there is none, or more than one. */
+const NO_DATABASE_TO_PICK = new Set(['ADD_ON_NO_CONNECTION', 'ADD_ON_SCHEMA_CONNECTION']);
+
+/** The refusal's code when it is one of those (a 422 carries it in its details), else null. */
+function noDatabaseToPick(error: unknown): string | null {
+  if (!(error instanceof AppError)) return null;
+  const detail = (error.details as { code?: unknown } | null | undefined)?.code;
+  const code = typeof detail === 'string' ? detail : error.code;
+  return NO_DATABASE_TO_PICK.has(code) ? code : null;
 }
 
 /**
@@ -96,14 +118,24 @@ export async function keepOperatorAddOns(deps: KeepOperatorAddOnsDeps): Promise<
     }
     try {
       const { manifest } = await addOnManifestFromStore({ store, meta, credentialCrypto: deps.credentialCrypto }, key, version);
-      if (installsLikeAnApp(manifest) || (manifest.requiredSchema?.tables ?? []).length > 0) {
+      if ((manifest.requiredSchema?.tables ?? []).length > 0) {
         addOns.push({ key, version, done: 'skipped', reason: 'needs-tables' });
         log('warn', 'an operator add-on keeps tables of its own: it is seeded, not installed (an admin installs it on a database)', { key, version });
         continue;
       }
+      // No tables, but it installs as an app does (its roles, say): on a database, by the app install core.
+      const installer = { meta, store, credentialCrypto: deps.credentialCrypto, ...(installsLikeAnApp(manifest) && deps.onADatabase !== undefined ? await deps.onADatabase() : {}) };
       const copies = (await manifests.listByKey(key)).filter((one) => one.row.kind === 'add-on');
       if (copies.length === 0) {
-        await installAddOn({ meta, store, credentialCrypto: deps.credentialCrypto }, { key, version, attachTo: [], actor: OPERATOR_ADD_ONS_ACTOR, via: 'operator-add-ons' });
+        try {
+          await installAddOn(installer, { key, version, attachTo: [], actor: OPERATOR_ADD_ONS_ACTOR, via: 'operator-add-ons' });
+        } catch (error) {
+          const code = noDatabaseToPick(error);
+          if (code === null) throw error;
+          addOns.push({ key, version, done: 'skipped', reason: 'needs-database' });
+          log('warn', 'an operator add-on installs on a database, and this server has none or more than one to pick from: it is seeded, not installed (the next boot tries again, or an admin installs it)', { key, version, code });
+          continue;
+        }
         addOns.push({ key, version, done: 'installed' });
         log('info', 'installed an operator add-on', { key, version });
         continue;
@@ -117,7 +149,7 @@ export async function keepOperatorAddOns(deps: KeepOperatorAddOnsDeps): Promise<
           addOns.push({ key, version, done: 'newer-kept', installed: at });
           log('warn', 'an operator add-on is installed at a newer version than its folder carries: it is kept, never downgraded', { key, installed: at, folder: version });
         } else {
-          await updateAddOn({ meta, store, credentialCrypto: deps.credentialCrypto }, { key, to: version, installId: copy.row.id, actor: OPERATOR_ADD_ONS_ACTOR, via: 'operator-add-ons', schema: 'refuse' });
+          await updateAddOn(installer, { key, to: version, installId: copy.row.id, actor: OPERATOR_ADD_ONS_ACTOR, via: 'operator-add-ons', schema: 'refuse' });
           addOns.push({ key, version, done: 'updated', from: at });
           log('info', 'updated an operator add-on', { key, from: at, to: version });
         }
