@@ -1146,6 +1146,7 @@ export const JOB_ROW_COVERAGE: Readonly<Record<string, RowMark>> = {
   'payments.reader-poll': rows('system', 'Asks, as the system, a card reader where a charge stands, and moves its attempt kept in meta.'),
   'payments.app-refund': rows('system', "Reads, as the system, an app's refund row and the payment it names, asks the money back, and stamps the row."),
   'payments.auto-refund': rows('system', "Writes, as the system, an app's refund row for a free cancellation (or Adminium's own refund), and asks the money back."),
+  'payments.withdraw-refund': rows('system', "Writes, as the system, an app's refund row for a buyer's withdrawal (or Adminium's own refund), and asks back the amount the app gives back."),
   'payments.row-left': rows('system', 'Reads, as the system, a record that stopped being payable, and ends its open pay pages at their service.'),
   'add-on-download': noRows('Fetches a package.'),
   'catalog-refresh': noRows('Refreshes the add-on catalogue.'),
