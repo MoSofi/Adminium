@@ -195,8 +195,9 @@
       "silent": "{provider} 上的会员资格已续订，但没有收到任何消息。续订现在通过查询来发现，速度更慢。",
       "putRight": "{app} 有 {n} 行会员数据与其会员资格不再一致，已被更正。",
       "cancelForm": "通过 {app} 终止表单提交的终止请求未能自动匹配任何会员资格。请查找 {name}（{address}），并在采取行动前通过登记的地址向会员确认。",
-      "cancelFormSerious": "{name}（{address}）因重大理由终止了在 {app} 的会员资格：“{reason}”。除非您接受该理由并提前结束，否则将于 {ends} 结束。请先通过登记的地址向会员确认，再写信告知您的决定。",
-      "cancelFormSeriousWaiting": "一项因重大理由终止 {app} 的请求正等待所有者决定。"
+      "cancelFormSerious": "{name}（{address}）因重大理由取消了 {app} 的会员资格：“{reason}”。除非您接受该理由并提前终止，否则将于 {ends} 终止。请通过存档地址与会员核实，然后在“付款 → 会员资格”中作出决定：会员将通过邮件收到您的决定。",
+      "cancelFormSeriousWaiting": "一项因重大理由终止 {app} 的请求正等待所有者决定。",
+      "cancelLetterSerious": "一份因重大理由提交的 {app} 取消请求（通过信件或邮件收到）正在“付款 → 会员资格”中等待您的决定。"
     }
   },
   "refund": {
@@ -245,7 +246,8 @@
       "resume": "恢复",
       "undoCancel": "撤销取消",
       "undoPause": "撤销暂停",
-      "upgrade": "立即升级"
+      "upgrade": "立即升级",
+      "recordCancel": "记录通过信件或邮件收到的取消"
     },
     "back": "返回",
     "cancel": {
@@ -349,14 +351,18 @@
       "body": "新价格从今天邮件发出至少 30 天后会员的第一次续订开始生效。",
       "done": "会员将改为方案的新价格。",
       "note": "会员今天会收到一封带有取消链接的电子邮件。使用 PayPal 的会员需在 PayPal 上同意；在此之前保持原价。",
-      "submit": "改为新价格"
+      "submit": "改为新价格",
+      "offered": "新价格已提供，仅在会员同意后生效。",
+      "bodyConsent": "将提供更高的价格：从今天邮件发出至少 30 天后的首次续订开始生效，且仅在会员同意后生效。更低的价格无需同意。",
+      "noteConsent": "会员今天会收到邮件，并在登录后同意。从不同意的会员保持原价。"
     },
     "nextPlan": "自 {date} 起为 {plan}，已预订",
     "nextPlanPlain": "自下次续订起为 {plan}，已预订",
     "noPeriods": "还没有周期。",
     "notice": {
       "signup": "有一个注册页面处于打开状态。会员完成之前不会扣款。",
-      "signupUntil": "有一个注册页面开放至 {date}。会员完成之前不会扣款。"
+      "signupUntil": "有一个注册页面开放至 {date}。会员完成之前不会扣款。",
+      "request": "一份因重大理由提交的取消正在“付款 → 会员资格”中等待所有者决定。在此期间普通终止日期有效。"
     },
     "paidThrough": "已付至 {date}",
     "pastDue": "{date} 的续订失败。失败续订规则决定会员可继续使用多久。",
@@ -476,6 +482,33 @@
       "then": "之后每期",
       "note": "现在应付的是单独的一期，可在前台或通过付款链接支付。付清后会员即转到新方案。",
       "done": "已升级到 {plan}。应付款项付清后，会员即转到该方案。"
+    },
+    "letter": {
+      "title": "记录通过信件或邮件收到的取消",
+      "day": "收到日期",
+      "late": "收到时间不能晚于现在。",
+      "time": "时间",
+      "kind": "取消类型",
+      "ordinary": "普通",
+      "ordinaryHint": "在收到时所处周期结束时，或在最短期限结束时。",
+      "extraordinary": "因重大理由",
+      "extraordinaryHint": "普通终止日期会立即设定；由所有者决定该理由。",
+      "reason": "会员给出的理由",
+      "reasonHelp": "只有所有者可以阅读。切勿填写会员未提及的疾病。",
+      "reasonMissing": "请填写理由。",
+      "endsOn": "要求的终止日期",
+      "endsOnHelp": "留空表示尽早终止。",
+      "mail": "会员将收到一封邮件回执，包含收到时间和会员资格终止日期。",
+      "submit": "记录取消",
+      "doneSerious": "已记录。普通终止日期已设定，将由所有者决定重大理由。",
+      "donePlain": "取消已记录。",
+      "done": "取消已记录：会员资格于 {date} 终止。"
+    },
+    "cancelledForm": "于 {date} 通过取消页面在未登录的情况下取消。会员将在终止前 3 天收到邮件。",
+    "cancelledLetter": "通过 {date} 收到的信件或邮件取消。",
+    "offer": {
+      "waiting": "已提供自 {date} 起的新价格 {amount}：会员尚未同意，在同意前保持 {previous}。",
+      "accepted": "会员已于 {date} 同意新价格 {amount}。"
     }
   }
 }

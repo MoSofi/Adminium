@@ -20,13 +20,17 @@
  * Adminium's own (cancel, change plan, sign in from its login page) is said
  * on the card as the service last told it, with where to close it.
  *
+ * Cancellations for a serious reason wait in a list of their own, opened
+ * from the card; only an owner reads the reason and decides
+ * (`MembershipRequests.tsx`).
+ *
  * The card footer's webhook check and the plans line with its price move need
  * data the server does not send yet; they are left out rather than drawn from
  * nothing.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
-import { ArrowLeft, ArrowRight, CalendarX, Flag, FlaskConical, Hourglass, Repeat, TriangleAlert, Undo2 } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CalendarX, FileText, Flag, FlaskConical, Hourglass, Repeat, TriangleAlert, Undo2 } from 'lucide-react';
 import { Alert, Badge, Button, Card, CardHeader, IconTile, Skeleton, Switch } from '@adminium/ui';
 
 import { ApiError } from '../../app/api.js';
@@ -39,6 +43,7 @@ import { CHIP_TONES, chipOf, dayOf, type MemberChip } from '../../payments-panel
 import { EndEveryDialog, endEveryErrorText, endEveryUndone, endEveryUndoneText, refreshUntil, runningCount, SwitchOffRefused, SwitchOnSheet, TrialsEarlyDialog } from './MembershipDialogs.js';
 import { MEMBERSHIPS_QUERY_KEY, membersQuery, membershipsQuery, saveMembershipSettings, undoEndEvery, undoTrialsEarly, type MemberTable, type PortalWarning, type PortalWarnings } from './membershipsApi.js';
 import { SettingsForm, SettingsReadOnly } from './MembershipSettings.js';
+import { MembershipRequests } from './MembershipRequests.js';
 import { REHEARSAL_QUERY_KEY, setRehearsal } from './paymentsApi.js';
 import { locale } from './paymentsWords.js';
 import { serviceName } from '../../payments-panel/serviceName.js';
@@ -199,9 +204,10 @@ interface TableCardProps {
   /** This person may open Data connections, where a database's currency is set. */
   mayOpenConnections: boolean;
   onLook: () => void;
+  onRequests: () => void;
 }
 
-function TableCard({ table, appName, canManage, connected, stripe, noCurrency, mayOpenConnections, onLook }: TableCardProps): ReactNode {
+function TableCard({ table, appName, canManage, connected, stripe, noCurrency, mayOpenConnections, onLook, onRequests }: TableCardProps): ReactNode {
   const client = useQueryClient();
   const toasts = useAppToasts();
   const s = table.settings;
@@ -357,6 +363,12 @@ function TableCard({ table, appName, canManage, connected, stripe, noCurrency, m
                 {t('studio:payments.memberships.needsLook', 'Needs a look: {count}', { count: '0' })}
               </span>
             )}
+            {(table.counts.requests ?? 0) > 0 ? (
+              <button type="button" className="inline-flex items-center gap-1.5 rounded-[10px] bg-warn-soft px-3 py-1.5 text-[13px] font-bold text-fg" onClick={onRequests} data-testid={`memberships-requests-${s.id}`}>
+                <FileText className="size-3.5 text-warn" aria-hidden="true" />
+                {t('studio:payments.memberships.requests.count', 'Serious-reason cancellations: {count}', { count: String(table.counts.requests ?? 0) })}
+              </button>
+            ) : null}
             {canManage && ending === null && running > 0 ? (
               <Button size="sm" variant="ghost" iconLeft={<CalendarX aria-hidden="true" />} onClick={() => setSheet('endEvery')} data-testid={`memberships-end-every-${s.id}`}>
                 {t('studio:payments.memberships.endEvery.open', 'End every membership at the end of its period…')}
@@ -517,6 +529,7 @@ export function MembershipsTab({ connected, stripe, onOpenSetup }: MembershipsTa
   const list = useQuery(membershipsQuery());
   const bootstrap = useQuery(bootstrapQuery()).data;
   const [looking, setLooking] = useState<string | null>(null);
+  const [asking, setAsking] = useState<string | null>(null);
 
   if (list.isPending)
     return (
@@ -542,6 +555,8 @@ export function MembershipsTab({ connected, stripe, onOpenSetup }: MembershipsTa
   const { canManage, tables } = list.data;
   const lookingAt = looking === null ? null : (tables.find((table) => table.settings.id === looking) ?? null);
   if (lookingAt !== null) return <NeedsLook table={lookingAt} appName={appNameOf(bootstrap, lookingAt)} bootstrap={bootstrap} onBack={() => setLooking(null)} />;
+  const askingAt = asking === null ? null : (tables.find((table) => table.settings.id === asking) ?? null);
+  if (askingAt !== null) return <MembershipRequests table={askingAt} appName={appNameOf(bootstrap, askingAt)} bootstrap={bootstrap} onBack={() => setAsking(null)} />;
 
   return (
     <div className="flex flex-col gap-4" data-testid="payments-memberships">
@@ -585,6 +600,7 @@ export function MembershipsTab({ connected, stripe, onOpenSetup }: MembershipsTa
             noCurrency={currencyOf(bootstrap, table.settings.connectionId) === null}
             mayOpenConnections={bootstrap !== undefined && holdsSystemAction(bootstrap, 'connections.manage')}
             onLook={() => setLooking(table.settings.id)}
+            onRequests={() => setAsking(table.settings.id)}
           />
         ))
       )}

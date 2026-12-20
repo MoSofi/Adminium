@@ -1490,5 +1490,74 @@
     "footer": "{appName}",
     "contactReply": "Vous pouvez aussi répondre à cet e-mail pour y mettre fin.",
     "contactPhone": "Vous pouvez aussi nous appeler au {phone} pour y mettre fin."
+  },
+  "membershipRenewalReminder": {
+    "name": "Rappel de renouvellement",
+    "subject": "Rappel : votre abonnement se renouvelle le {renewOn} — {appName}",
+    "preheader": "{amount} le {renewOn}, sauf si vous résiliez.",
+    "heading": "Vous payez {amount} le {renewOn}, sauf si vous résiliez avant le {cancelBy}",
+    "continues": "Votre abonnement se renouvelle automatiquement, sauf si vous y mettez fin.",
+    "charge": "Le {renewOn}, {amount} vous seront facturés.",
+    "previousMore": "Votre dernier paiement était de {previous} : celui-ci est supérieur de {difference}.",
+    "previousLess": "Votre dernier paiement était de {previous}.",
+    "previousSame": "Votre dernier paiement était de {previous}, le même montant que celui-ci.",
+    "minimum": "Si vous ne faites rien, vous paierez au moins {minimum} à partir de ce renouvellement.",
+    "footer": "{appName}"
+  },
+  "membershipCoolingOff": {
+    "name": "Délai de réflexion après un renouvellement",
+    "subject": "Vous pouvez encore résilier jusqu’au {until} — {appName}",
+    "preheader": "Votre droit de résilier court jusqu’au {until}.",
+    "heading": "Vous pouvez résilier jusqu’au {until}",
+    "startTrial": "Votre essai gratuit est terminé et votre abonnement payant a commencé le {startedOn}.",
+    "startRenewal": "Votre abonnement s’est renouvelé le {startedOn}.",
+    "right": "Vous disposez de 14 jours pour changer d’avis et résilier : jusqu’au {until}.",
+    "refund": "Si vous le faites, nous vous remboursons ce que vous avez payé pour les jours qui suivent la résiliation.",
+    "howAccount": "Pour résilier, choisissez Se rétracter dans votre compte chez nous avant le {until}.",
+    "how": "Pour résilier, choisissez Se rétracter sur {page} avant le {until}.",
+    "footer": "{appName}"
+  },
+  "membershipCancelDecision": {
+    "name": "Décision sur une résiliation",
+    "subject": "Notre décision sur votre résiliation — {appName}",
+    "preheader": "Concernant votre résiliation du {receivedAt}.",
+    "heading": "Notre décision sur votre résiliation",
+    "accepted": "Nous acceptons le motif grave que vous avez indiqué lors de votre résiliation du {receivedAt}.",
+    "endedNow": "Votre abonnement a pris fin aujourd’hui, le {endsOn}. Plus rien n’est facturé.",
+    "endsOn": "Votre abonnement prend fin le {endsOn}. Plus rien n’est facturé ensuite.",
+    "refused": "Nous n’avons pas pu accepter le motif grave que vous avez indiqué lors de votre résiliation du {receivedAt}.",
+    "ordinary": "Votre résiliation est maintenue comme résiliation ordinaire : votre abonnement prend fin le {endsOn}.",
+    "note": "Motif : {note}",
+    "footer": "{appName}"
+  },
+  "membershipFormEnding": {
+    "name": "Abonnement bientôt terminé",
+    "subject": "Votre abonnement prend fin le {endsOn} — {appName}",
+    "preheader": "Ce n’est pas vous ? Connectez-vous pour le conserver.",
+    "heading": "Votre abonnement prend fin le {endsOn}",
+    "ends": "Votre abonnement prend fin le {endsOn} en raison d’une résiliation que nous avons reçue le {receivedAt}.",
+    "keepAccount": "Ce n’est pas vous ? Connectez-vous à votre compte chez nous avant cette date pour le conserver.",
+    "keep": "Ce n’est pas vous ? Connectez-vous sur {page} avant cette date pour le conserver.",
+    "footer": "{appName}"
+  },
+  "membershipPriceOffer": {
+    "name": "Nouveau prix à accepter",
+    "subject": "Un nouveau prix pour votre abonnement : êtes-vous d’accord ? — {appName}",
+    "preheader": "{amount} à partir du {from}, uniquement si vous êtes d’accord.",
+    "heading": "Acceptez-vous de payer {amount} à partir du {from} ?",
+    "offer": "Nous souhaitons modifier le prix de votre abonnement de {previous} à {amount}, facturé à partir du {from}.",
+    "acceptAccount": "Le prix ne change que si vous êtes d’accord. Pour accepter, connectez-vous à votre compte chez nous et acceptez le nouveau prix.",
+    "accept": "Le prix ne change que si vous êtes d’accord. Pour accepter, connectez-vous sur {page} et acceptez le nouveau prix.",
+    "keep": "Si vous n’êtes pas d’accord, vous continuez à payer {previous}.",
+    "contactReply": "Des questions ? Répondez à cet e-mail.",
+    "footer": "{appName}"
+  },
+  "membershipPriceNotice": {
+    "name": "Rappel du nouveau prix",
+    "subject": "Le prix de votre abonnement change le {from} — {appName}",
+    "preheader": "{amount} à partir du {from}.",
+    "heading": "À partir du {from}, vous payez {amount}",
+    "change": "Le prix de votre abonnement passe de {previous} à {amount}, facturé à partir du {from}.",
+    "footer": "{appName}"
   }
 }

@@ -1490,5 +1490,74 @@
     "footer": "{appName}",
     "contactReply": "您也可以回复本邮件来终止。",
     "contactPhone": "您也可以致电 {phone} 来终止。"
+  },
+  "membershipRenewalReminder": {
+    "name": "续订提醒",
+    "subject": "提醒：您的会员资格将于 {renewOn} 续订 — {appName}",
+    "preheader": "除非您取消，否则将于 {renewOn} 收取 {amount}。",
+    "heading": "除非您在 {cancelBy} 前取消，否则将于 {renewOn} 支付 {amount}",
+    "continues": "除非您终止，否则您的会员资格将自动续订。",
+    "charge": "{renewOn} 将向您收取 {amount}。",
+    "previousMore": "您上次支付了 {previous}：这次多 {difference}。",
+    "previousLess": "您上次支付了 {previous}。",
+    "previousSame": "您上次支付了 {previous}，与这次相同。",
+    "minimum": "如果您不采取任何行动，从这次续订起您将至少支付 {minimum}。",
+    "footer": "{appName}"
+  },
+  "membershipCoolingOff": {
+    "name": "续订后的冷静期",
+    "subject": "您仍可在 {until} 前取消 — {appName}",
+    "preheader": "您的取消权利有效期至 {until}。",
+    "heading": "您可以在 {until} 前取消",
+    "startTrial": "您的免费试用已结束，付费会员资格已于 {startedOn} 开始。",
+    "startRenewal": "您的会员资格已于 {startedOn} 续订。",
+    "right": "您有 14 天时间改变主意并取消：截至 {until}。",
+    "refund": "如果您取消，我们将退还您为取消后的天数所支付的费用。",
+    "howAccount": "如需取消，请在 {until} 前在您的账户中选择“撤回”。",
+    "how": "如需取消，请在 {until} 前在 {page} 选择“撤回”。",
+    "footer": "{appName}"
+  },
+  "membershipCancelDecision": {
+    "name": "关于取消的决定",
+    "subject": "我们对您的取消的决定 — {appName}",
+    "preheader": "关于您于 {receivedAt} 提交的取消。",
+    "heading": "我们对您的取消的决定",
+    "accepted": "我们接受您在 {receivedAt} 取消时提出的重大理由。",
+    "endedNow": "您的会员资格已于今天（{endsOn}）终止，不再收取任何费用。",
+    "endsOn": "您的会员资格将于 {endsOn} 终止，此后不再收取任何费用。",
+    "refused": "我们无法接受您在 {receivedAt} 取消时提出的重大理由。",
+    "ordinary": "您的取消按普通取消处理：您的会员资格将于 {endsOn} 终止。",
+    "note": "原因：{note}",
+    "footer": "{appName}"
+  },
+  "membershipFormEnding": {
+    "name": "会员资格即将终止",
+    "subject": "您的会员资格将于 {endsOn} 终止 — {appName}",
+    "preheader": "不是您本人？登录即可保留。",
+    "heading": "您的会员资格将于 {endsOn} 终止",
+    "ends": "由于我们在 {receivedAt} 收到了取消请求，您的会员资格将于 {endsOn} 终止。",
+    "keepAccount": "不是您本人？请在此之前登录您的账户以保留。",
+    "keep": "不是您本人？请在此之前登录 {page} 以保留。",
+    "footer": "{appName}"
+  },
+  "membershipPriceOffer": {
+    "name": "待接受的新价格",
+    "subject": "您的会员资格新价格：您同意吗？— {appName}",
+    "preheader": "自 {from} 起 {amount}，仅在您同意时生效。",
+    "heading": "您同意自 {from} 起支付 {amount} 吗？",
+    "offer": "我们希望将您的会员价格从 {previous} 调整为 {amount}，自 {from} 起收取。",
+    "acceptAccount": "只有在您同意时价格才会变更。如需同意，请登录您的账户并接受新价格。",
+    "accept": "只有在您同意时价格才会变更。如需同意，请登录 {page} 并接受新价格。",
+    "keep": "如果您不同意，您将继续支付 {previous}。",
+    "contactReply": "有疑问？请回复此邮件。",
+    "footer": "{appName}"
+  },
+  "membershipPriceNotice": {
+    "name": "新价格提醒",
+    "subject": "您的会员价格将于 {from} 变更 — {appName}",
+    "preheader": "自 {from} 起 {amount}。",
+    "heading": "自 {from} 起您将支付 {amount}",
+    "change": "您的会员价格将从 {previous} 调整为 {amount}，自 {from} 起收取。",
+    "footer": "{appName}"
   }
 }

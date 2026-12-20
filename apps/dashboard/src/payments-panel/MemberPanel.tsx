@@ -18,6 +18,11 @@
  * refund, by the period's online payment. A test membership the person may
  * rehearse gets the test panel beside it.
  *
+ * A cancel that arrived through the cancel page with no sign-in, or by a
+ * letter staff recorded, is marked so; a dearer price waiting for the
+ * member's yes says whether it came. A cancellation by letter or e-mail is
+ * recorded here with the moment it arrived, which sets the end.
+ *
  * Loaded lazily, with its words, only on a member's record.
  */
 import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
@@ -42,6 +47,7 @@ import {
   RadioGroup,
   Select,
   Skeleton,
+  Textarea,
 } from '@adminium/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -55,6 +61,7 @@ import {
   CircleX,
   Clock,
   EllipsisVertical,
+  FileText,
   FlaskConical,
   Hourglass,
   Info,
@@ -71,7 +78,7 @@ import {
 
 import { t } from '../i18n/t.js';
 import { useAppToasts } from '../pages/toasts.js';
-import { DESK_ACTIONS, memberAction, memberPanelKey, previewUpgrade, type MemberActionInput, type MemberPanelView, type MemberRecord, type MemberView, type PeriodView, type PlanLine, type StaffAction } from './memberPanelApi.js';
+import { DESK_ACTIONS, memberAction, memberPanelKey, previewUpgrade, type MemberActionAnswer, type MemberActionInput, type MemberPanelView, type MemberRecord, type MemberView, type PeriodView, type PlanLine, type StaffAction } from './memberPanelApi.js';
 import { CHIP_TONES, NOTICE_DAYS, chipOf, dayInput, dayOf, dayTimeOf, endOfDay, lastDayOf, oneDayOf, spanOf } from './memberText.js';
 import { actionErrorText, chipWord } from './memberWords.js';
 import MemberTestPanel from './MemberTestPanel.js';
@@ -234,6 +241,19 @@ function headLines(view: MemberPanelView, locale: string): { icon: LucideIcon; t
     else put('renews', RefreshCw, 'payments:member.renews', 'Renews {date} · {amount} · {way}', { date: dayOf(m.renewsOn, locale), amount: money(m.priceAmount), way: wayWord(m) });
   }
   if (m.priceMoveFrom !== null) put('price', Tag, 'payments:member.priceMove', "Moves to the plan's new price from {date}", { date: dayOf(m.priceMoveFrom, locale) });
+  const offer = view.priceOffer ?? null;
+  if (offer !== null && offer.acceptedAt === null && chip !== 'ended')
+    put('offer', Tag, 'payments:member.offer.waiting', 'New price {amount} offered from {date}: the member has not agreed yet and keeps {previous} until they do.', {
+      amount: formatMoney(offer.amount, offer.currency, locale),
+      previous: formatMoney(offer.previous, offer.currency, locale),
+      date: dayOf(offer.movesFrom, locale),
+    });
+  else if (offer !== null && offer.acceptedAt !== null && m.priceMoveFrom !== null)
+    put('offer', Tag, 'payments:member.offer.accepted', 'The member agreed to the new price {amount} on {date}.', { amount: formatMoney(offer.amount, offer.currency, locale), date: dayOf(offer.acceptedAt, locale) });
+  if (m.cancelledBy === 'form' && m.cancelReceivedAt != null)
+    put('cancelledBy', Mail, 'payments:member.cancelledForm', 'Cancelled through the cancel page, without signing in, on {date}. The member is mailed 3 days before the end.', { date: dayTimeOf(m.cancelReceivedAt, locale) });
+  else if (m.cancelledBy === 'letter' && m.cancelReceivedAt != null)
+    put('cancelledBy', FileText, 'payments:member.cancelledLetter', 'Cancelled by a letter or e-mail that arrived on {date}.', { date: dayTimeOf(m.cancelReceivedAt, locale) });
   if (m.nextPlanKey !== null) {
     const next = otherPlanName(view, m.nextPlanKey);
     if (m.renewsOn !== null) put('next', ArrowRight, 'payments:member.nextPlan', '{plan} from {date}, booked', { plan: next, date: dayOf(m.renewsOn, locale) });
@@ -303,7 +323,7 @@ function PeriodRow({ period, membership, locale, first }: { period: PeriodView; 
 
 // ─── Sheets ─────────────────────────────────────────────────────────────────
 
-type Sheet = 'pause' | 'resume' | 'undoPause' | 'cancel' | 'undoCancel' | 'change' | 'upgrade' | 'desk' | 'cancelNow' | 'movePrice' | 'endTrial' | 'refundPick';
+type Sheet = 'pause' | 'resume' | 'undoPause' | 'cancel' | 'undoCancel' | 'change' | 'upgrade' | 'desk' | 'cancelNow' | 'movePrice' | 'endTrial' | 'refundPick' | 'recordCancel';
 
 interface SheetProps {
   view: MemberPanelView;
@@ -701,6 +721,81 @@ function EndTrialSheet({ view, locale, run, pending, problem, onClose }: SheetPr
   );
 }
 
+/** The moment typed in, a day and a time on the reader's clock, as an ISO instant; null when it does not read. */
+function momentOf(day: string, time: string): string | null {
+  const d = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
+  const h = /^(\d{2}):(\d{2})$/.exec(time);
+  if (d === null || h === null) return null;
+  const at = new Date(Number(d[1]), Number(d[2]) - 1, Number(d[3]), Number(h[1]), Number(h[2]), 0, 0);
+  return Number.isNaN(at.getTime()) ? null : at.toISOString();
+}
+
+/** A cancellation that came by letter or e-mail: the moment it arrived (which sets the end), its type, and the end asked for. */
+function RecordCancelSheet({ view, run, pending, problem, onClose }: SheetProps): ReactNode {
+  const today = dayInput(0);
+  const [day, setDay] = useState(today);
+  const [time, setTime] = useState(() => {
+    const now = new Date();
+    return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  });
+  const [kind, setKind] = useState<'ordinary' | 'extraordinary'>('ordinary');
+  const [reason, setReason] = useState('');
+  const [endsOn, setEndsOn] = useState('');
+  const receivedAt = momentOf(day, time);
+  const late = receivedAt !== null && Date.parse(receivedAt) > Date.now() + 60_000;
+  const noReason = kind === 'extraordinary' && reason.trim() === '';
+  const blocked = receivedAt === null || late || noReason;
+  return (
+    <FormDialog open onOpenChange={(open) => (open ? undefined : onClose())} width={560}>
+      <form
+        className="flex min-h-0 flex-col"
+        data-testid="member-sheet-record-cancel"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!blocked) run({ id: view.membership.id, action: 'record-cancel', receivedAt: receivedAt!, kind, reason: kind === 'extraordinary' ? reason.trim() : null, endsOn: endsOn === '' ? null : endsOn });
+        }}
+      >
+        <FormDialogHeader title={t('payments:member.letter.title', 'Record a cancellation by letter or e-mail')} closeLabel={t('payments:member.close', 'Close')} />
+        <FormDialogBody className="flex flex-col gap-3.5">
+          {problem === null ? null : <Alert tone="danger" role="alert" title={problem} />}
+          <div className="flex flex-wrap gap-3">
+            <FormField label={t('payments:member.letter.day', 'Arrived on')} required error={late ? t('payments:member.letter.late', 'It cannot have arrived later than now.') : undefined}>
+              <DateInput value={day} max={today} onChange={(event) => setDay(event.target.value)} className="max-w-[200px]" data-testid="member-record-day" />
+            </FormField>
+            <FormField label={t('payments:member.letter.time', 'At')} required>
+              <Input type="time" value={time} onChange={(event) => setTime(event.target.value)} className="max-w-[140px]" data-testid="member-record-time" />
+            </FormField>
+          </div>
+          <RadioGroup aria-label={t('payments:member.letter.kind', 'Type of cancellation')} value={kind} onValueChange={(value) => setKind(value === 'extraordinary' ? 'extraordinary' : 'ordinary')} className="flex flex-col gap-2">
+            <Radio value="ordinary" label={t('payments:member.letter.ordinary', 'Ordinary')} description={t('payments:member.letter.ordinaryHint', 'At the end of the period that ran when it arrived, or of the minimum term.')} data-testid="member-record-ordinary" />
+            <Radio value="extraordinary" label={t('payments:member.letter.extraordinary', 'For a serious reason')} description={t('payments:member.letter.extraordinaryHint', 'The ordinary end is set at once; an owner decides the reason.')} data-testid="member-record-extraordinary" />
+          </RadioGroup>
+          {kind === 'extraordinary' ? (
+            <FormField label={t('payments:member.letter.reason', 'The reason, as the member gave it')} required helper={t('payments:member.letter.reasonHelp', 'Only the owners read it. Never type an illness the member did not name.')} error={noReason ? t('payments:member.letter.reasonMissing', 'Say the reason.') : undefined}>
+              <Textarea value={reason} maxLength={500} rows={3} onChange={(event) => setReason(event.target.value)} data-testid="member-record-reason" />
+            </FormField>
+          ) : null}
+          <FormField label={t('payments:member.letter.endsOn', 'End asked for')} helper={t('payments:member.letter.endsOnHelp', 'Leave empty for the earliest possible.')}>
+            <DateInput value={endsOn} onChange={(event) => setEndsOn(event.target.value)} className="max-w-[200px]" data-testid="member-record-ends" />
+          </FormField>
+          <p className="flex items-start gap-2 rounded-[10px] bg-info-soft px-3 py-2.5 text-[12.5px] text-fg">
+            <Mail className="mt-0.5 size-[15px] shrink-0 text-info" aria-hidden="true" />
+            <span>{t('payments:member.letter.mail', 'The member is mailed a receipt with the moment it arrived and when the membership ends.')}</span>
+          </p>
+        </FormDialogBody>
+        <FormDialogFooter>
+          <Button type="button" variant="secondary" onClick={onClose}>
+            {t('payments:member.dismiss', 'Cancel')}
+          </Button>
+          <Button type="submit" aria-disabled={blocked} loading={pending} data-testid="member-sheet-record-cancel-submit">
+            {t('payments:member.letter.submit', 'Record the cancellation')}
+          </Button>
+        </FormDialogFooter>
+      </form>
+    </FormDialog>
+  );
+}
+
 /** Which period to refund, when more than one was paid online; the Payment panel's refund then does the rest. */
 function RefundPick({ periods, locale, onPick, onClose }: { periods: PeriodView[]; locale: string; onPick: (period: PeriodView) => void; onClose: () => void }): ReactNode {
   const [chosen, setChosen] = useState(periods[0]?.id ?? '');
@@ -797,13 +892,14 @@ export default function MemberPanel({ record, view, onChanged }: MemberPanelProp
     onSuccess: async (answer, input) => {
       setSheet(null);
       setProblem(null);
-      toasts.push({ variant: answer.refunded === false ? 'warning' : 'success', title: doneWord(input, answer.refunded) });
+      toasts.push({ variant: answer.refunded === false ? 'warning' : 'success', title: doneWord(input, answer) });
       await refresh();
     },
     onError: (error, input) => setProblem(actionErrorText(error, input.action)),
   });
 
-  function doneWord(input: MemberActionInput, refunded: boolean | null): string {
+  function doneWord(input: MemberActionInput, answer: MemberActionAnswer): string {
+    const refunded = answer.refunded;
     switch (input.action) {
       case 'pause':
         return m.paidThrough === null ? t('payments:member.pause.donePlain', 'The membership pauses at the end of its period.') : t('payments:member.pause.done', 'The membership pauses from {date}.', { date: dayOf(m.paidThrough, locale) });
@@ -823,7 +919,10 @@ export default function MemberPanel({ record, view, onChanged }: MemberPanelProp
         if (input.refund !== null && refunded === false) return t('payments:member.cancelNow.doneNoRefund', 'The membership has ended. The refund did not go through: refund the period by hand.');
         return input.refund === null ? t('payments:member.cancelNow.done', 'The membership has ended.') : t('payments:member.cancelNow.doneRefund', 'The membership has ended. {amount} is on its way back.', { amount: money(input.refund) });
       case 'move-price':
-        return t('payments:member.movePrice.done', "The member moves to the plan's new price.");
+        return answer.offered === true ? t('payments:member.movePrice.offered', 'The new price is offered. It applies only once the member agrees.') : t('payments:member.movePrice.done', "The member moves to the plan's new price.");
+      case 'record-cancel':
+        if (answer.request === true) return t('payments:member.letter.doneSerious', 'Recorded. The ordinary end is set, and an owner decides the serious reason.');
+        return answer.endsAt == null ? t('payments:member.letter.donePlain', 'The cancellation is recorded.') : t('payments:member.letter.done', 'The cancellation is recorded: the membership ends {date}.', { date: dayOf(answer.endsAt, locale) });
       case 'end-trial':
         return t('payments:member.endTrial.done', 'The trial ends {date}.', { date: dayOf(input.endsAt, locale) });
     }
@@ -846,6 +945,7 @@ export default function MemberPanel({ record, view, onChanged }: MemberPanelProp
     if (has('cancel-now')) extra.push({ id: 'cancel-now', label: t('payments:member.action.cancelNow', 'Cancel now'), icon: CircleX, sheet: 'cancelNow', danger: true });
     if (has('move-price')) extra.push({ id: 'move-price', label: t('payments:member.action.movePrice', "Move to the plan's new price"), icon: Tag, sheet: 'movePrice' });
     if (has('end-trial')) extra.push({ id: 'end-trial', label: t('payments:member.action.endTrial', 'End this trial early'), icon: Hourglass, sheet: 'endTrial' });
+    if (has('record-cancel')) extra.push({ id: 'record-cancel', label: t('payments:member.action.recordCancel', 'Record a cancellation by letter or e-mail'), icon: FileText, sheet: 'recordCancel' });
     if (view.mayRefund && refundable.length > 0) extra.push({ id: 'refund', label: t('payments:member.action.refund', 'Refund a period'), icon: RotateCcw, sheet: 'refundPick' });
     return { buttons: front.slice(0, 3), more: [...front.slice(3), ...extra] };
     // The words follow the reader's language; the rest is the server's view.
@@ -896,6 +996,11 @@ export default function MemberPanel({ record, view, onChanged }: MemberPanelProp
         {m.needsLook ? (
           <Notice tone={['binding', 'discounted', 'foreign'].includes(m.needsLookReason ?? '') ? 'danger' : 'warn'} icon={CircleAlert} testId="member-notice-look">
             {lookWord(m.needsLookReason)}
+          </Notice>
+        ) : null}
+        {(view.requests ?? []).some((one) => one.state === 'open') ? (
+          <Notice tone="warn" icon={CircleAlert} testId="member-notice-request">
+            {t('payments:member.notice.request', 'A cancellation for a serious reason waits for an owner’s decision under Payments → Memberships. The ordinary end stands meanwhile.')}
           </Notice>
         ) : null}
         {lines.length === 0 ? null : (
@@ -1028,8 +1133,16 @@ export default function MemberPanel({ record, view, onChanged }: MemberPanelProp
         <SimpleSheet
           testId="member-sheet-move-price"
           title={t('payments:member.action.movePrice', "Move to the plan's new price")}
-          body={t('payments:member.movePrice.body', "The new price starts at the member's first renewal at least 30 days after today's e-mail.")}
-          note={t('payments:member.movePrice.note', 'The member gets an e-mail today with a link to cancel. On PayPal they approve it at PayPal; until they do they keep their price.')}
+          body={
+            view.priceConsent === true
+              ? t('payments:member.movePrice.bodyConsent', "A dearer price is offered: it starts at the member's first renewal at least 30 days after today's e-mail, and only once they agree. A cheaper one needs no yes.")
+              : t('payments:member.movePrice.body', "The new price starts at the member's first renewal at least 30 days after today's e-mail.")
+          }
+          note={
+            view.priceConsent === true
+              ? t('payments:member.movePrice.noteConsent', 'The member gets an e-mail today and agrees signed in. Whoever never agrees keeps their price.')
+              : t('payments:member.movePrice.note', 'The member gets an e-mail today with a link to cancel. On PayPal they approve it at PayPal; until they do they keep their price.')
+          }
           submit={t('payments:member.movePrice.submit', 'Move to the new price')}
           onSubmit={() => run({ id: m.id, action: 'move-price' })}
           pending={act.isPending}
@@ -1042,6 +1155,7 @@ export default function MemberPanel({ record, view, onChanged }: MemberPanelProp
       {sheet === 'desk' && due !== null ? <DeskSheet {...sheetProps} period={due} /> : null}
       {sheet === 'cancelNow' ? <CancelNowSheet {...sheetProps} /> : null}
       {sheet === 'endTrial' ? <EndTrialSheet {...sheetProps} /> : null}
+      {sheet === 'recordCancel' ? <RecordCancelSheet {...sheetProps} /> : null}
       {sheet === 'refundPick' ? (
         <RefundPick
           periods={refundable}
