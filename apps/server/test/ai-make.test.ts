@@ -17,7 +17,7 @@ import { ENGINES, world, type PersonName, type World } from './row-limit-world.j
 type Reply = { statusCode: number; body: string };
 
 const CONNECTION = { id: 'database', provider: 'anthropic', source: 'database', model: 'claude-test', baseUrl: null } as never;
-const MAKER = { id: 'openai', kind: 'openai' as const, label: 'OpenAI', local: false };
+const MAKER = { id: 'env:openai' as const, kind: 'openai' as const, label: 'OpenAI', local: false };
 
 const SCHEMA = {
   type: 'object',
@@ -82,7 +82,7 @@ for (const [dialect, available] of ENGINES) {
           },
         },
       });
-      await settingsRepo(w.meta).set('designer.pictures.maker', { id: 'openai', provider: 'openai', keyHash: 'key-1', model: 'gpt-image-2' });
+      await settingsRepo(w.meta).set('designer.pictures.maker', { id: 'env:openai', provider: 'openai', keyHash: 'key-1', model: 'gpt-image-2' });
       await w.role('maker', {});
       await w.system('maker', ['ai.make']);
       await w.give('dana', 'maker');
