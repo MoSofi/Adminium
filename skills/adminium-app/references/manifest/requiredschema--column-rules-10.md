@@ -29,7 +29,7 @@ made:
 |---|---|
 | `"connection.currency"` | The connection's currency, a three-letter code. The column is `text` of at least 3 characters. |
 | `{ "table", "column" }` | A column of the app's one-row settings table. |
-| `{ "addOn", "setting" }` | A setting of an add-on. The app must require that add-on in [`addOns.requires`](https://docs.adminium.dev/reference/manifest/#add-ons), so the setting is always there. |
+| `{ "addOn", "setting" }` | A setting of an add-on. The app must require that add-on in [`addOns.requires`](https://docs.adminium.dev/reference/manifest/#add-ons), so the setting is always there — or, for a rule of a table in a part whose feature needs the add-on, and for an outbox producer of such a part (from Adminium 0.4.3), the part needs it. |
 
 The same three settings (the last two) are what `sequence.startSetting` and `format.prefixSetting`
 read. A column with a `default` rule is nullable: when there is nothing to read, it stays empty

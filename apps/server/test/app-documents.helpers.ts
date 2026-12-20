@@ -321,9 +321,15 @@ export function hostileManifest(variant: 'referrer' | 'verified'): Record<string
   return manifest;
 }
 
-export async function installStudio(dialect: Dialect, manifest: Record<string, unknown> = studioManifest()): Promise<StudioHarness> {
+export async function installStudio(
+  dialect: Dialect,
+  manifest: Record<string, unknown> = studioManifest(),
+  register: (meta: MetaDb) => Promise<void> = registerInvoicesAddOn,
+  /** More of the install's own body: an add-on the app only suggests, ticked with it. */
+  install?: Record<string, unknown>,
+): Promise<StudioHarness> {
   // The add-on first: an app that needs it is refused without it.
-  const h = await installInvoicing(dialect, manifest, registerInvoicesAddOn);
+  const h = await installInvoicing(dialect, manifest, register, {}, install === undefined ? {} : { install });
   const realId = await realIdOf(h.meta, h.connectionId, h.real);
   const made = await makeAppProfiles({
     meta: h.meta,
