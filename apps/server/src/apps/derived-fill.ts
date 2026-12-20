@@ -262,7 +262,7 @@ async function fillRollup(db: Db, dialect: Dialect, table: ResolvedTable, rules:
     let written = 0;
     for await (const rows of chunks(db, table, [])) {
       for (const row of rows) {
-        await settleBalances(db, dialect, table.id, key, [balance], row[key], { currencyColumn: rules.currencyColumn, currency });
+        await settleBalances(db, dialect, table.id, key, [balance], row[key], { currencyColumn: rules.currencyColumn, currency, formulas: rules.formulas });
         written += 1;
       }
     }

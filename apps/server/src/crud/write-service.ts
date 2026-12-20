@@ -1020,6 +1020,13 @@ export async function settleParent(
     await formulaStatement(db, dialect, row, again, parentKey, currency);
   }
   await balanceStatement(db, dialect, row.table, row.keyColumn, balances, parentKey, places);
+  // What reads a balance (an invoice open while its balance is not 0) is worked out again from the balance just written.
+  await formulaStatement(db, dialect, row, overBalances(first.formulas, balances), parentKey, currency);
+}
+
+/** The formulas that read one of these balances, and the ones over those, in order. */
+function overBalances(formulas: RollupInto['formulas'], balances: readonly TableBalance[]): RollupInto['formulas'] {
+  return balances.length === 0 ? [] : touchedFormulas(formulas, balances.map((balance) => balance.column));
 }
 
 /**
@@ -1037,11 +1044,14 @@ export async function settleBalances(
   keyColumn: string,
   balances: readonly TableBalance[],
   key: unknown,
-  opts: { currencyColumn?: string | undefined; currency?: CurrencyOf } = {},
+  /** `formulas`: the row's formulas, of which those reading a balance are worked out again once it is. */
+  opts: { currencyColumn?: string | undefined; currency?: CurrencyOf; formulas?: RollupInto['formulas'] | undefined } = {},
 ): Promise<void> {
   if (balances.length === 0) return;
   const places = await placesOf(db, { table, keyColumn, currencyColumn: opts.currencyColumn }, key, balances.map((b) => b.scale), opts.currency ?? NO_CURRENCY);
   await balanceStatement(db, dialect, table, keyColumn, balances, key, places);
+  const again = overBalances(opts.formulas ?? [], balances);
+  if (again.length > 0) await formulaStatement(db, dialect, { table, keyColumn, currencyColumn: opts.currencyColumn }, again, key, opts.currency ?? NO_CURRENCY);
 }
 
 async function balanceStatement(
@@ -4007,6 +4017,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
     await settleBalances(target.db, target.dialect, target.table.id, own[0]!.parentKey, moved, key, {
       currencyColumn: rules?.currencyColumn,
       currency,
+      formulas: rules?.formulas,
     });
     if (action === 'update' && before === undefined) return;
     const refusal = await capRefusal(target.db, target.table.id, own[0]!.parentKey, key, moved, before);
@@ -5559,7 +5570,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
                 await settleChain(trx, row.target.dialect, own.map((rollup) => ({ rollup, keys: [key] })), currency, { only, read });
                 const balances = rules?.balances ?? [];
                 if (balances.length > 0) {
-                  await settleBalances(trx, row.target.dialect, row.target.table.id, own[0]!.parentKey, balances, key, { currencyColumn: rules?.currencyColumn, currency });
+                  await settleBalances(trx, row.target.dialect, row.target.table.id, own[0]!.parentKey, balances, key, { currencyColumn: rules?.currencyColumn, currency, formulas: rules?.formulas });
                   const refusal = await capRefusal(trx, row.target.table.id, own[0]!.parentKey, key, balances, undefined);
                   if (refusal !== null) throw refusal;
                 }

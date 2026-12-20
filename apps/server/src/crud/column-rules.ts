@@ -1305,6 +1305,11 @@ export function formulasOf(table: Pick<EffectiveTable, 'columns'>): ColumnFormul
 }
 
 /** The formula columns that read `column`, directly or through another formula. */
+/** The formulas worked out from any of `columns`, at any depth. */
+function derivedFromAll(formulas: readonly ColumnFormula[], columns: readonly string[]): string[] {
+  return [...new Set(columns.flatMap((column) => derivedFrom(formulas, column)))];
+}
+
 export function derivedFrom(formulas: readonly ColumnFormula[], column: string): string[] {
   const out = new Set<string>();
   // In order, so a formula is seen after every formula it reads.
@@ -1345,7 +1350,9 @@ function modelRollups(model: { tables: readonly EffectiveTable[]; relations?: re
   }
   const all = [...out.values()].flat();
   for (const rollup of all) {
-    const moved = new Set([rollup.column, ...rollup.derived, ...rollup.balances.map((balance) => balance.column)]);
+    const balanced = rollup.balances.map((balance) => balance.column);
+    // A formula over a balance moves with it too (an invoice turning paid), and so climbs as the balance does.
+    const moved = new Set([rollup.column, ...rollup.derived, ...balanced, ...derivedFromAll(rollup.formulas, balanced)]);
     // A stamp the settle sets off is a column it moves too: the order's newest ready-by climbs from a job's.
     const parent = model.tables.find((table) => table.id === rollup.parent);
     for (const column of parent?.columns ?? []) if (column.stamp !== undefined && settleStampReads(column.stamp).some((read) => moved.has(read))) moved.add(column.name);
