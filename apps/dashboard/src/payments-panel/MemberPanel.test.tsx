@@ -348,6 +348,39 @@ describe('the member panel', () => {
     expect(new Date(body.endsAt).getTime()).toBeGreaterThan(Date.now() + 2 * 86_400_000);
   });
 
+  it('records a cancellation by letter with the moment it arrived, a serious reason only with its words', async () => {
+    const user = userEvent.setup();
+    answers['POST /api/v1/payments/memberships/action'] = { data: { done: true, refunded: null, endsAt: '2027-02-05T09:00:00.000Z', request: false } };
+    await show(viewOf({ actions: ['pause', 'cancel', 'change', 'record-cancel'] }));
+    await user.click(screen.getByTestId('member-more'));
+    await user.click(await screen.findByRole('menuitem', { name: 'Record a cancellation by letter or e-mail' }));
+    await user.clear(screen.getByTestId('member-record-time'));
+    await user.type(screen.getByTestId('member-record-time'), '00:01');
+    await user.click(screen.getByTestId('member-record-extraordinary'));
+    // No reason yet: nothing is sent.
+    await user.click(screen.getByTestId('member-sheet-record-cancel-submit'));
+    expect(posts()).toHaveLength(0);
+    await user.type(screen.getByTestId('member-record-reason'), 'Moved abroad.');
+    await user.click(screen.getByTestId('member-sheet-record-cancel-submit'));
+    await waitFor(() => expect(posts()).toHaveLength(1));
+    const body = posts()[0] as { action: string; kind: string; reason: string; endsOn: string | null; receivedAt: string };
+    expect(body).toMatchObject({ action: 'record-cancel', kind: 'extraordinary', reason: 'Moved abroad.', endsOn: null });
+    expect(new Date(body.receivedAt).getHours()).toBe(0);
+  });
+
+  it('marks a cancel made on the cancel page, and a price waiting for the member’s yes', async () => {
+    await show(
+      viewOf(
+        { priceOffer: { amount: '55.00', previous: '49.00', currency: 'EUR', movesFrom: '2027-03-01T00:00:00.000Z', offeredAt: '2027-01-30T00:00:00.000Z', acceptedAt: null }, requests: [{ id: 'mcq_1', membershipId: 'ms_1', memberKey: 'mem_7', planKey: '7', source: 'form', state: 'open', receivedAt: '2027-01-29T10:00:00.000Z', wishedOn: null, fallbackAt: null, endsAt: null, refund: null, note: null, decidedAt: null, reason: null, reasonHidden: true, unused: null, unusedAsked: null, currency: 'EUR' }] },
+        { cancelAtPeriodEnd: true, status: 'cancelling', cancelledBy: 'form', cancelReceivedAt: '2027-01-29T10:00:00.000Z' },
+      ),
+    );
+    const head = screen.getByTestId('member-head').textContent ?? '';
+    expect(head).toContain('Cancelled through the cancel page, without signing in');
+    expect(head).toContain('the member has not agreed yet');
+    expect(screen.getByTestId('member-notice-request')).toBeTruthy();
+  });
+
   it('shows what needs a look and an open sign-up above the head', async () => {
     await show(viewOf({}, { needsLook: true, needsLookReason: 'discounted', signupOpen: true, status: 'pending' }));
     expect(screen.getByTestId('member-notice-signup').textContent).toBe('A sign-up page is open. Nothing is charged until the member finishes it.');

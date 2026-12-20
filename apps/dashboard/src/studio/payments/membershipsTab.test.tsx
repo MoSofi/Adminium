@@ -19,7 +19,10 @@
  *     until that day, and the card follows its job once done; trials ended
  *     early show their day, with Undo;
  *  7. Needs a look lists each member's reason and opens their record;
- *  8. ending trials without a card early counts them and asks a day ≥3 days out.
+ *  8. ending trials without a card early counts them and asks a day ≥3 days out;
+ *  9. serious-reason cancellations open their own list: an owner reads the
+ *     reason and decides, anyone else reads that one waits; the price and US
+ *     switches save as the UK one does.
  */
 import { QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
@@ -536,5 +539,65 @@ describe('MembershipsTab', () => {
     );
     await user.click(await screen.findByTestId('memberships-needs-look-mset_1'));
     expect((await screen.findByTestId('memberships-look-row-ms_7')).textContent).toContain('Waiting for the first payment');
+  });
+
+  const REQUEST = {
+    id: 'mcq_1',
+    membershipId: 'ms_7',
+    memberKey: 'mem_7',
+    planKey: '7',
+    source: 'form',
+    state: 'open',
+    receivedAt: '2027-01-05T09:00:00.000Z',
+    wishedOn: null,
+    fallbackAt: '2027-02-05T09:00:00.000Z',
+    endsAt: null,
+    refund: null,
+    note: null,
+    decidedAt: null,
+    reason: 'A long illness.',
+    reasonHidden: false,
+    unused: '20.00',
+    unusedAsked: null,
+    currency: 'EUR',
+  };
+
+  it('opens the serious-reason list, and lets an owner accept with the refund pre-filled', async () => {
+    const { user, calls } = renderTab(
+      { canManage: true, tables: [tableOf({ failedRule: 'lock' }, { current: 2, requests: 1 })] },
+      {
+        'GET /api/v1/payments/memberships/requests': { status: 200, body: { data: { requests: [REQUEST], mayDecide: true } } },
+        'POST /api/v1/payments/memberships/request': { status: 200, body: { data: { request: { ...REQUEST, state: 'accepted' }, refunded: true } } },
+      },
+    );
+    await user.click(await screen.findByTestId('memberships-requests-mset_1'));
+    const row = await screen.findByTestId('memberships-request-mcq_1');
+    expect(within(row).getByTestId('memberships-request-reason-mcq_1').textContent).toBe('A long illness.');
+    await user.click(within(row).getByTestId('memberships-request-now-mcq_1'));
+    expect((screen.getByTestId('memberships-decide-amount') as HTMLInputElement).value).toBe('20.00');
+    await user.click(screen.getByTestId('memberships-decide-submit'));
+    await waitFor(() => expect(sent(calls, 'POST', '/api/v1/payments/memberships/request')).toEqual([{ id: 'mcq_1', decision: 'accept', end: 'now', refund: '20.00' }]));
+  });
+
+  it('shows anyone but an owner that a serious reason waits, never the reason or the decision', async () => {
+    const { user } = renderTab(
+      { canManage: true, tables: [tableOf({ failedRule: 'lock' }, { current: 2, requests: 1 })] },
+      { 'GET /api/v1/payments/memberships/requests': { status: 200, body: { data: { requests: [{ ...REQUEST, reason: null, reasonHidden: true }], mayDecide: false } } } },
+    );
+    await user.click(await screen.findByTestId('memberships-requests-mset_1'));
+    const row = await screen.findByTestId('memberships-request-mcq_1');
+    expect(within(row).getByTestId('memberships-request-hidden-mcq_1')).toBeTruthy();
+    expect(within(row).queryByTestId('memberships-request-now-mcq_1')).toBeNull();
+    expect(row.textContent).not.toContain('illness');
+  });
+
+  it('sets price consent and the US notices by hand', async () => {
+    const { user, calls } = renderTab({ canManage: true, tables: [tableOf({ failedRule: 'lock' }, { current: 2 })] }, { 'PATCH /api/v1/payments/memberships/settings': { status: 200, body: { data: settingsOf({ failedRule: 'lock', priceConsent: 'on', usNotices: 'off' }) } } });
+    const form = await screen.findByTestId('memberships-settings-mset_1');
+    expect(within(form).getByTestId('memberships-consent-auto').getAttribute('aria-checked')).toBe('true');
+    await user.click(within(form).getByTestId('memberships-consent-on'));
+    await user.click(within(form).getByTestId('memberships-us-off'));
+    await user.click(screen.getByTestId('memberships-save'));
+    await waitFor(() => expect(sent(calls, 'PATCH', '/api/v1/payments/memberships/settings')).toEqual([{ id: 'mset_1', version: 4, change: { priceConsent: 'on', usNotices: 'off' } }]));
   });
 });

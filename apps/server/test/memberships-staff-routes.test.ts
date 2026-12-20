@@ -7,6 +7,11 @@
  * cancel now, a price move, or the admin's settings. A payment manager does
  * everything; a person with neither sees no membership; an API key changes
  * nothing. Switching on is refused while the operator has payments off.
+ *
+ * A cancellation by letter is recorded by the front desk too. A serious
+ * reason is read and decided by an owner only; another payment manager sees
+ * that one waits. A dearer price where it needs the member's yes is offered,
+ * not moved.
  */
 import BetterSqlite3 from 'better-sqlite3';
 import Fastify, { type FastifyInstance } from 'fastify';
@@ -49,6 +54,8 @@ describe('membership staff routes', () => {
   let queued: unknown[] = [];
   let clock = T0;
   let actions: ActionDeps;
+  let money: User;
+  const crypto = dsnCryptoFromSecret(TEST_SECRET);
 
   const as = (user: User, extra: Record<string, string> = {}) => ({ 'x-test-user-id': user.id, ...extra });
   const act = (user: User, body: Record<string, unknown>, extra: Record<string, string> = {}) => app.inject({ method: 'POST', url: '/api/v1/payments/memberships/action', headers: as(user, extra), payload: body });
@@ -70,6 +77,11 @@ describe('membership staff routes', () => {
     await roles.assignToUser(desk.id, front.id);
     limited = await users.create({ email: 'lea@studio.test', name: 'Lea', status: 'active' });
     await roles.assignToUser(limited.id, front.id);
+    // A payment manager who is no owner.
+    const managers = await roles.create({ slug: 'money', name: 'Money' });
+    await permissionsRepo(meta).grant(managers.id, 'system', 'payments.manage', { allowed: true } as never);
+    money = await users.create({ email: 'rafa@studio.test', name: 'Rafa', status: 'active' });
+    await roles.assignToUser(money.id, managers.id);
     const plain = await roles.create({ slug: 'plain', name: 'Plain' });
     await roles.assignToUser(stranger.id, plain.id);
 
@@ -115,6 +127,7 @@ describe('membership staff routes', () => {
             // The record page's own check, as row limits answer it: Lea is held to rows that leave member 41 out.
             reachesRow: async (request, _connectionId, table, key) => (await request.can(`table:${NAME.connectionId}:${table}:read`)) && !((request as unknown as { user?: { id: string } }).user?.id === limited.id && key === '41'),
             plansOf: async () => PLANS,
+            crypto,
           }),
         );
       },
@@ -132,7 +145,7 @@ describe('membership staff routes', () => {
     const url = `/api/v1/payments/memberships/member?connectionId=${NAME.connectionId}&table=memberships&memberKey=41`;
     const front = await app.inject({ method: 'GET', url, headers: as(desk) });
     expect(front.statusCode).toBe(200);
-    expect(front.json().data.actions).toEqual(['pause', 'cancel', 'change', 'desk-payment']);
+    expect(front.json().data.actions).toEqual(['pause', 'cancel', 'change', 'desk-payment', 'record-cancel']);
     expect(front.json().data.rehearse).toEqual([]);
     const managers = await app.inject({ method: 'GET', url, headers: as(owner) });
     expect(managers.json().data.actions).toEqual(expect.arrayContaining(['cancel-now', 'move-price']));
@@ -247,5 +260,59 @@ describe('membership staff routes', () => {
     const tables = await app.inject({ method: 'GET', url: '/api/v1/payments/memberships', headers: as(owner) });
     expect(tables.json().data.tables[0].trialCredits).toBe(false);
     expect(PERMISSIONS.paymentsManage).toBe('system:payments:manage');
+  });
+
+  it('shows a serious reason to an owner only, and lets only an owner decide it', async () => {
+    const repo = membershipsRepo(meta);
+    await repo.addCancelRequest({ membershipId: membership.id, ...NAME, source: 'form', reason: crypto.encrypt('A long illness.'), address: crypto.encrypt('mia@studio.test'), locale: 'en_US', receivedAt: clock, wishedOn: null, fallbackAt: membership.paidThrough }, clock);
+    const settings = (await repo.settingsFor(NAME))!;
+    const list = (user: User, decided = false) => app.inject({ method: 'GET', url: `/api/v1/payments/memberships/requests?settingsId=${settings.id}${decided ? '&decided=1' : ''}`, headers: as(user) });
+    const theirs = (await list(owner)).json().data;
+    expect(theirs).toMatchObject({ mayDecide: true, requests: [{ reason: 'A long illness.', reasonHidden: false, state: 'open', source: 'form', memberKey: '41' }] });
+    const others = (await list(money)).json().data;
+    expect(others).toMatchObject({ mayDecide: false, requests: [{ reason: null, reasonHidden: true }] });
+    expect(JSON.stringify(others)).not.toContain('illness');
+    expect((await list(desk)).statusCode).toBe(403);
+    expect((await app.inject({ method: 'GET', url: '/api/v1/payments/memberships', headers: as(owner) })).json().data.tables[0].counts.requests).toBe(1);
+    const panel = (user: User) => app.inject({ method: 'GET', url: `/api/v1/payments/memberships/member?id=${membership.id}`, headers: as(user) });
+    expect((await panel(money)).json().data.requests[0]).toMatchObject({ reason: null, reasonHidden: true });
+    const id = theirs.requests[0].id as string;
+    const decide = (user: User, body: Record<string, unknown>) => app.inject({ method: 'POST', url: '/api/v1/payments/memberships/request', headers: as(user), payload: { id, ...body } });
+    expect((await decide(money, { decision: 'refuse', note: 'No.' })).statusCode).toBe(403);
+    const refused = await decide(owner, { decision: 'refuse', note: 'A serious reason needs more than this.' });
+    expect(refused.statusCode, refused.body).toBe(200);
+    expect(refused.json().data.request).toMatchObject({ state: 'refused', note: 'A serious reason needs more than this.' });
+    expect((await list(owner)).json().data.requests).toEqual([]);
+    expect((await list(owner, true)).json().data.requests).toHaveLength(1);
+    expect((await decide(owner, { decision: 'accept', end: 'now', refund: null })).statusCode).toBe(422);
+  });
+
+  it('records a letter at the front desk by the moment it arrived', async () => {
+    const repo = membershipsRepo(meta);
+    const started = await repo.start({ ...NAME, customerKey: '3', way: 'link', provider: null, mode: 'live', planKey: '7', priceAmount: '25.00', currency: 'USD', quantity: 1, status: 'active' }, T0);
+    if (!started.ok) throw new Error('slot');
+    const membership = (await repo.move(started.membership.id, started.membership.version, { paidThrough: T0 + 30 * 86_400_000, renewsOn: T0 + 30 * 86_400_000, memberKey: '41' }, T0))!;
+    const arrived = new Date(clock - 3_600_000).toISOString();
+    const late = await act(desk, { id: membership.id, action: 'record-cancel', receivedAt: new Date(clock + 86_400_000).toISOString(), kind: 'ordinary', reason: null, endsOn: null });
+    expect(late.statusCode, late.body).toBe(422);
+    const res = await act(desk, { id: membership.id, action: 'record-cancel', receivedAt: arrived, kind: 'ordinary', reason: null, endsOn: null });
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json().data).toMatchObject({ done: true, request: false, endsAt: new Date(membership.paidThrough!).toISOString() });
+    const view = (await app.inject({ method: 'GET', url: `/api/v1/payments/memberships/member?id=${membership.id}`, headers: as(owner) })).json().data;
+    expect(view.membership).toMatchObject({ cancelledBy: 'letter', cancelReceivedAt: arrived, cancelAtPeriodEnd: true });
+  });
+
+  it('offers a dearer price where the member must say yes, and says so', async () => {
+    const repo = membershipsRepo(meta);
+    const settings = (await repo.settingsFor(NAME))!;
+    await repo.changeSettings(settings.id, settings.version, { priceConsent: 'on' }, null);
+    const started = await repo.start({ ...NAME, customerKey: '2', way: 'link', provider: null, mode: 'live', planKey: '7', priceAmount: '20.00', currency: 'USD', quantity: 1, status: 'active' });
+    if (!started.ok) throw new Error('slot');
+    const cheap = (await repo.move(started.membership.id, started.membership.version, { paidThrough: T0 + 30 * 86_400_000, renewsOn: T0 + 30 * 86_400_000, memberKey: '42' }, T0))!;
+    const res = await act(owner, { id: cheap.id, action: 'move-price' });
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json().data).toMatchObject({ done: true, offered: true });
+    const view = (await app.inject({ method: 'GET', url: `/api/v1/payments/memberships/member?id=${cheap.id}`, headers: as(owner) })).json().data;
+    expect(view).toMatchObject({ priceConsent: true, priceOffer: { amount: '25.00', previous: '20.00', acceptedAt: null }, membership: { priceMoveFrom: null } });
   });
 });
