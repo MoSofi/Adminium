@@ -51,6 +51,7 @@ import { createPublicViews } from '../src/public-api/runtime.js';
 import { appRoutes } from '../src/routes/apps/index.js';
 import { packageTarball } from './app-bundle-helpers.js';
 import { TEST_SECRET } from './helpers.js';
+import { APP_VERSION } from '../src/version.js';
 
 export type Dialect = 'sqlite' | 'postgres' | 'mysql';
 export const POSTGRES_URL = process.env.TEST_POSTGRES_URL;
@@ -284,7 +285,8 @@ async function buildApp(meta: MetaDb, manager: ConnectionManager, dataDir: strin
       installed,
       credentialCrypto: { encrypt: (v) => v, decrypt: (v) => v },
       directoryKeys: () => [],
-      serverVersion: '0.4.0',
+      // The server's own version, so a test that runs a later release (its `version.js` mocked) installs what that release reads.
+      serverVersion: APP_VERSION,
       schemaTarget: createAppSchemaTarget({ meta, manager, crypto: dsnCryptoFromSecret(TEST_SECRET) }),
       // The add-ons an app needs install through the same installer the add-on routes use.
       addOns: {

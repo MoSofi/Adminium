@@ -17,7 +17,7 @@
 | `references/manifest/legal-texts.md` | Legal texts | 7718 |
 | `references/manifest/shipping.md` | Shipping | 5707 |
 | `references/manifest/public-access.md` | Public access | 2048 |
-| `references/manifest/public-access-2.md` | Public access (part 2) | 7295 |
+| `references/manifest/public-access-2.md` | Public access (part 2) | 7355 |
 | `references/manifest/public-access-3.md` | Public access (part 3) | 7748 |
 | `references/manifest/public-access-4.md` | Public access (part 4) | 5411 |
 | `references/manifest/public-access--filters.md` | Public access — Filters | 1201 |
@@ -33,7 +33,7 @@
 | `references/manifest/public-access--a-row-s-own-link.md` | Public access — A row's own link | 3677 |
 | `references/manifest/public-access--delete-my-details.md` | Public access — Delete my details | 1801 |
 | `references/manifest/public-access--download-my-data.md` | Public access — Download my data | 905 |
-| `references/manifest/public-access--the-enrol-door.md` | Public access — The enrol door | 2786 |
+| `references/manifest/public-access--the-enrol-door.md` | Public access — The enrol door | 4292 |
 | `references/manifest/public-access--reads-for-a-signed-in-guest.md` | Public access — Reads for a signed-in guest | 556 |
 | `references/manifest/public-access--withheld-columns.md` | Public access — Withheld columns | 2088 |
 | `references/manifest/public-access--limits-on-a-guest-s-change.md` | Public access — Limits on a guest's change | 1325 |
@@ -78,7 +78,7 @@
 | `references/manifest/a-self-made-app--apps-requires.md` | A self-made app — `apps.requires` | 1407 |
 | `references/manifest/a-self-made-app--instance.md` | A self-made app — `instance` | 2455 |
 | `references/manifest/a-self-made-app--reports-invoicelayouts-and-scheduledreports.md` | A self-made app — `reports`, `invoiceLayouts` and `scheduledReports` | 1310 |
-| `references/manifest/a-self-made-app--payments.md` | A self-made app — `payments` | 7376 |
+| `references/manifest/a-self-made-app--payments.md` | A self-made app — `payments` | 7745 |
 | `references/manifest/a-self-made-app--payments-2.md` | A self-made app — `payments` (part 2) | 2311 |
 
 More: `references/manifest/INDEX-3.md`

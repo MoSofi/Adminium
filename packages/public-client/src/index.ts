@@ -1238,17 +1238,20 @@ export interface DeviceStore {
   set(token: string | null): void;
 }
 
-/** How a person enrols through an entry's enrol door: free, or by a credit (of a named membership, else the first with one left). */
+/**
+ * How a person enrols through an entry's enrol door: free, by a credit (of a named membership, else the first with one
+ * left), or by a membership whose plan opens the course (a named one, else the first that does).
+ */
 export interface EnrolInput {
-  way: 'free' | 'credit';
-  /** The member row's key of the membership to spend a credit of. */
+  way: 'free' | 'credit' | 'membership';
+  /** The member row's key of the membership to spend a credit of, or to enrol by. */
   membership?: string | undefined;
 }
 
 /** What the enrol door answers: the enrolment as the entry shows it, the way, and whether this ask made it. */
 export interface EnrolResult {
   enrolment: Row;
-  way: 'free' | 'credit';
+  way: 'free' | 'credit' | 'membership';
   created: boolean;
 }
 

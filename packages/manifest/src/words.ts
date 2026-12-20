@@ -96,7 +96,8 @@ export const LEARNING_041_FLOOR = '0.4.1';
 
 /**
  * The first Adminium that lets an app's sample rows post into an add-on's ledger action that says so
- * (`ledger.sample`): plan 92's 0.4.2 ask. The release round sets it here.
+ * (`ledger.sample`), and the enrol door's way in by a membership whose plan opens the course
+ * (`publicAccess.enrol.membership`): plan 92's 0.4.2 asks. The release round sets it here.
  */
 export const LEARNING_042_FLOOR = '0.4.2';
 
@@ -185,6 +186,8 @@ function learningNextWords(document: Doc, out: ManifestWord[]): void {
       if (target !== undefined && isDoc(target['holds']) && target['holds']['via'] !== undefined) out.push({ word: 'publicAccess.holds.viaTwo', path: `${at}.holds.via` });
     }
     if (entry['enrol'] !== undefined) out.push({ word: 'publicAccess.enrol', path: `${at}.enrol` });
+    // A way in by a membership whose plan opens the course (LEARNING_042_FLOOR).
+    if (isDoc(entry['enrol']) && entry['enrol']['membership'] !== undefined) out.push({ word: 'publicAccess.enrol.membership', path: `${at}.enrol.membership` });
     // A guardian invitation that ends (plan 92 LA43).
     if (isDoc(entry['guardians']) && entry['guardians']['expires'] !== undefined) out.push({ word: 'publicAccess.guardians.expires', path: `${at}.guardians.expires` });
     // Plan 92's review asks (LEARNING_REVIEW_FLOOR): a write kept for the guardian, the state a link waits in again.
@@ -852,6 +855,8 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'rollup.within',
   // An add-on's ledger action an app's sample rows may post into (LEARNING_042_FLOOR).
   'ledger.sample',
+  // The enrol door's way in by a membership whose plan opens the course (LEARNING_042_FLOOR).
+  'publicAccess.enrol.membership',
 ] as const;
 export type ManifestWordName = (typeof INSTALL_FLOOR_WORD_NAMES)[number];
 
@@ -1350,6 +1355,7 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'issues.monthOf': LEARNING_041_FLOOR,
   'rollup.within': LEARNING_041_FLOOR,
   'ledger.sample': LEARNING_042_FLOOR,
+  'publicAccess.enrol.membership': LEARNING_042_FLOOR,
 };
 
 /** The kinds of file a column takes from the release that cleans SVG and reads models and fonts whole (`ASSET_FILE_KINDS`). */

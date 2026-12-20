@@ -146,7 +146,7 @@ import { keptForGuardian, linkedStudent } from '../../public-api/guardians.js';
 import { measureChange } from '../../public-api/measured.js';
 import { sessionCodeAnswer } from '../../public-api/session-code.js';
 import { inviteRefusal, moveRefusal, openPurchase, overfull, type SeatPlace, type SeatRefusal } from '../../public-api/seats.js';
-import { conditionFilter, currentMemberships, ENROL_REFUSALS, holdsAll, periodOf, rowsOf } from '../../public-api/enrol.js';
+import { conditionFilter, currentMemberships, ENROL_REFUSALS, holdsAll, MEMBERSHIP_REFUSALS, periodOf, rowsOf } from '../../public-api/enrol.js';
 import { isUniqueViolation } from '../../crud/decided-columns.js';
 import { invitationExpired } from '../../crud/guardian-links.js';
 import { firstAccessOf, gatedColumns, holdingOf, holdingRow, type HoldsAnswer, type HoldsTarget } from '../../public-api/holds.js';
@@ -7414,15 +7414,16 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
 
     /**
      * ENROL (`publicAccess.enrol`, `public-api/enrol.ts`): a signed-in person
-     * enrols free, or by a credit of their own current membership, on the
+     * enrols free, by a credit of their own current membership, or by a
+     * current membership whose plan opens the course, on the
      * entry's own read of their enrolments. Adminium writes the credit and
      * the enrolment with its own values; a browser names the course and the
      * way, nothing else.
      *
-     *   POST /public/enrol/:ref/:id   { way: "free" | "credit", membership? }
+     *   POST /public/enrol/:ref/:id   { way: "free" | "credit" | "membership", membership? }
      */
-    const enrolBody = z.object({ way: z.enum(['free', 'credit']), membership: z.string().min(1).max(64).optional() }).strict();
-    const enrolReply = z.object({ data: z.object({ enrolment: z.record(z.string(), z.unknown()), way: z.enum(['free', 'credit']), created: z.boolean() }) });
+    const enrolBody = z.object({ way: z.enum(['free', 'credit', 'membership']), membership: z.string().min(1).max(64).optional() }).strict();
+    const enrolReply = z.object({ data: z.object({ enrolment: z.record(z.string(), z.unknown()), way: z.enum(['free', 'credit', 'membership']), created: z.boolean() }) });
     app.options('/public/enrol/:ref/:id', { schema: { hide: true } }, preflight);
     app.post(
       '/public/enrol/:ref/:id',
@@ -7452,7 +7453,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
           return fail(reply, 403, 'PUBLIC_SWITCHED_OFF', 'This is not open online right now.');
         }
         const way = request.body.way;
-        const wayRule = way === 'free' ? spec.free : spec.credit;
+        const wayRule = way === 'free' ? spec.free : way === 'credit' ? spec.credit : spec.membership;
         if (wayRule === undefined) return fail(reply, 409, 'PUBLIC_ENROL_REFUSED', ENROL_REFUSALS.way, { reason: 'way' });
         const { view, db, dialect, table } = found;
         const store = { db: db as never, view, dialect };
@@ -7536,6 +7537,69 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
           // An enrolment the school ended is not reopened by the learner.
           if (had !== undefined) return holdsAll(had, Object.entries(spec.values ?? {}).map(([column, value]) => ({ column, in: [value] }))) ? answer(had, false) : fail(reply, 409, 'PUBLIC_ENROL_REFUSED', ENROL_REFUSALS.exists, { reason: 'exists' });
           const made = await enrolment(spec.free!.values);
+          return answer(made.row, made.created);
+        }
+
+        if (way === 'membership') {
+          // ── by a membership whose plan opens the course ──
+          const member = spec.membership!;
+          const tie = member.membership.column;
+          const [had] = await rowsOf(store, table, mine, 1);
+          const active = (row: Row) => holdsAll(row, Object.entries(spec.values ?? {}).map(([column, value]) => ({ column, in: [value] })));
+          const byMembership = (row: Row) => holdsAll(row, Object.entries(member.values ?? {}).map(([column, value]) => ({ column, in: [value] })));
+          // An enrolment the school ended is not reopened by a membership, and one the learner holds another way is answered as it is.
+          if (had !== undefined && !active(had)) return fail(reply, 409, 'PUBLIC_ENROL_REFUSED', ENROL_REFUSALS.exists, { reason: 'exists' });
+          if (had !== undefined && !byMembership(had)) return answer(had, false);
+          const rehearsing = (await rehearsingPerson(request, meta, { sameOrigin: isSameOriginRequest, csrfOk: (one) => csrfHeaderMatches(one, csrfKey) })) !== null;
+          // The person's own memberships only: a key of somebody else's is none of these.
+          const current = (await currentMemberships(meta, { connectionId: ok.key.connectionId, appKey: ok.key.managedBy, membersTable: member.membership.table, customerKey: personKey, rehearsing, now })).filter(
+            (one) => request.body.membership === undefined || one.memberKey === request.body.membership,
+          );
+          if (current.length === 0) return fail(reply, 409, 'PUBLIC_ENROL_REFUSED', MEMBERSHIP_REFUSALS.membership, { reason: 'membership' });
+          let plansTable: ResolvedTable;
+          let coverTable: ResolvedTable | null;
+          try {
+            plansTable = view.table(member.plan.table);
+            coverTable = member.cover === undefined ? null : view.table(member.cover.table);
+          } catch {
+            return fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such resource.');
+          }
+          const plansKey = plansTable.primaryKey[0];
+          let chosen: string | null = null;
+          for (const membership of current) {
+            if (plansKey === undefined) break;
+            const [plan] = await rowsOf(store, plansTable, [{ column: plansKey, op: 'eq', value: membership.planKey }, ...(member.plan.where ?? []).map(conditionFilter)], 1);
+            if (plan === undefined) continue;
+            // Every course, by what the plan row holds; or the courses its link table names.
+            const everything = member.everything !== undefined && holdsAll(plan, [{ column: member.everything.column, in: member.everything.in }]);
+            const covered =
+              everything ||
+              (coverTable !== null && member.cover !== undefined && (await rowsOf(store, coverTable, [{ column: member.cover.plan, op: 'eq', value: membership.planKey }, { column: member.cover.column, op: 'eq', value: targetKey }], 1)).length > 0);
+            if (covered) {
+              chosen = membership.memberKey;
+              break;
+            }
+          }
+          if (chosen === null) return fail(reply, 409, 'PUBLIC_ENROL_REFUSED', MEMBERSHIP_REFUSALS.plan, { reason: 'plan' });
+          if (had !== undefined) {
+            // Held by a membership already: by this one, as it is; by one that ended, tied to this one, the progress kept.
+            if (current.some((one) => String(had[tie]) === one.memberKey)) return answer(had, false);
+            const pk = Object.fromEntries(table.primaryKey.map((column) => [column, had[column]]));
+            const moved = await writes.update({
+              target: targetOf(table),
+              pk,
+              values: { [tie]: chosen },
+              context,
+              mapError: refuseWrite,
+              announce: async (outcome) => {
+                await auditWrite(request, ok, 'public.enrol.membership', { ref: request.params.ref, table: table.id }, { connectionId: ok.key.connectionId, table: table.id, pk, label: pkLabel(table, pk) });
+                invalidateWidgetData(app, ok.key.connectionId, table.id);
+                void outcome;
+              },
+            });
+            return answer((moved.after as Row | null | undefined) ?? { ...had, [tie]: chosen }, false);
+          }
+          const made = await enrolment({ ...(member.values ?? {}), [tie]: chosen });
           return answer(made.row, made.created);
         }
 
