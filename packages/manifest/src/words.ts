@@ -108,6 +108,19 @@ export const LEARNING_042_FLOOR = '0.4.2';
  */
 export const LEARNING_043_FLOOR = '0.4.3';
 
+/**
+ * The first Adminium that answers plan 92's 0.4.4 asks: a formula comparing two columns of its row (`formula.same`).
+ * The release round sets it here.
+ */
+export const LEARNING_044_FLOOR = '0.4.4';
+
+/** Whether a formula compares two of its row's columns (`same`). */
+function comparesColumns(formula: unknown): boolean {
+  if (Array.isArray(formula)) return formula.some(comparesColumns);
+  if (!isDoc(formula)) return false;
+  return formula['same'] !== undefined || Object.values(formula).some(comparesColumns);
+}
+
 /** Whether a module of the app has a feature that needs the add-on. */
 function moduleNeeds(document: Doc, module: unknown, addOn: string): boolean {
   if (typeof module !== 'string') return false;
@@ -246,6 +259,8 @@ function learningNextWords(document: Doc, out: ManifestWord[]): void {
       if (shortensName(column['rules']['formula'])) out.push({ word: 'formula.shortName', path: `${at}.formula` });
       // A text formula that chooses between texts (plan 92's last asks, LEARNING_FINISH_FLOOR).
       if (choosesText(column['rules']['formula'])) out.push({ word: 'formula.textIf', path: `${at}.formula` });
+      // Two columns of the row compared (LEARNING_044_FLOOR).
+      if (comparesColumns(column['rules']['formula'])) out.push({ word: 'formula.same', path: `${at}.formula` });
     });
     // A list of files a signed-in person reads back one by one (plan 92's last asks, LEARNING_FINISH_FLOOR).
     entries.forEach((entry, e) => {
@@ -900,6 +915,8 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   // document through a link of the part (LEARNING_043_FLOOR).
   'outbox.settingInPart',
   'emailTemplates.attachInPart',
+  // A formula comparing two columns of its row, links included (LEARNING_044_FLOOR).
+  'formula.same',
 ] as const;
 export type ManifestWordName = (typeof INSTALL_FLOOR_WORD_NAMES)[number];
 
@@ -1401,6 +1418,7 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'publicAccess.enrol.membership': LEARNING_042_FLOOR,
   'outbox.settingInPart': LEARNING_043_FLOOR,
   'emailTemplates.attachInPart': LEARNING_043_FLOOR,
+  'formula.same': LEARNING_044_FLOOR,
 };
 
 /** The kinds of file a column takes from the release that cleans SVG and reads models and fonts whole (`ASSET_FILE_KINDS`). */
