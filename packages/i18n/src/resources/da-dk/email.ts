@@ -1000,8 +1000,7 @@ export default {
     "wishEarliest": "Ønsket ophør: den tidligst mulige dato",
     "wishOn": "Ønsket ophør: {day}",
     "nameLine": "Navn: {name}",
-    "proofReply": "Vi træffer afgørelse om den væsentlige grund og skriver til dig. Har du et dokument, der viser den, så svar på denne e-mail med det; en lægeerklæring behøver ikke nævne sygdommen.",
-    "proof": "Vi træffer afgørelse om den væsentlige grund og skriver til dig. Har du et dokument, der viser den, så send det til os; en lægeerklæring behøver ikke nævne sygdommen."
+    "proof": "Vi træffer afgørelse om den væsentlige grund og skriver til dig. Send ikke en lægeerklæring på e-mail, og nævn ingen sygdom: har vi brug for dokumentation, fortæller vi dig, hvordan du sender den."
   },
   "forms": {
     "answerTitle": "Nyt svar: {form}",

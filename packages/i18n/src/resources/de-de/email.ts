@@ -1000,8 +1000,7 @@ export default {
     "wishEarliest": "Gewünschtes Ende: zum nächstmöglichen Zeitpunkt",
     "wishOn": "Gewünschtes Ende: {day}",
     "nameLine": "Name: {name}",
-    "proofReply": "Über den wichtigen Grund entscheiden wir und schreiben Ihnen. Haben Sie einen Nachweis, antworten Sie mit ihm auf diese E-Mail; ein ärztliches Attest muss die Krankheit nicht nennen.",
-    "proof": "Über den wichtigen Grund entscheiden wir und schreiben Ihnen. Haben Sie einen Nachweis, schicken Sie ihn uns; ein ärztliches Attest muss die Krankheit nicht nennen."
+    "proof": "Über den wichtigen Grund entscheiden wir und schreiben Ihnen. Bitte schicken Sie kein ärztliches Attest per E-Mail und nennen Sie keine Krankheit: Brauchen wir einen Nachweis, sagen wir Ihnen, wie Sie ihn senden."
   },
   "forms": {
     "answerTitle": "Neue Antwort: {form}",

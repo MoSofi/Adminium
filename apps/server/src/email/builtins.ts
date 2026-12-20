@@ -1095,7 +1095,7 @@ function paymentReceiptTemplate(t: Translate): BuiltinEmailTemplate {
  */
 export function cancelReceivedLines(
   t: Translate,
-  input: { endsOn: string | null; kind?: 'ordinary' | 'extraordinary'; reason?: string | null; name?: string; plan?: string | null; wished?: string | null; reply?: boolean },
+  input: { endsOn: string | null; kind?: 'ordinary' | 'extraordinary'; reason?: string | null; name?: string; plan?: string | null; wished?: string | null },
 ): { endsLine: string; undoLine: string; kindLine: string; reasonLine: string; planLine: string; wishLine: string; nameLine: string; proofLine: string } {
   const serious = input.kind === 'extraordinary';
   const declared = {
@@ -1109,11 +1109,10 @@ export function cancelReceivedLines(
         ? t('email:membershipCancelReceived.wishEarliest', { defaultValue: 'End asked for: the earliest possible date' })
         : t('email:membershipCancelReceived.wishOn', { day: input.wished, defaultValue: 'End asked for: {day}' }),
     nameLine: input.name === undefined || input.name === '' ? '' : t('email:membershipCancelReceived.nameLine', { name: input.name, defaultValue: 'Name: {name}' }),
+    // No certificate by e-mail: a doctor's note in a mailbox is health data outside any deletion.
     proofLine: !serious
       ? ''
-      : input.reply === true
-        ? t('email:membershipCancelReceived.proofReply', { defaultValue: 'We decide on the serious reason and write to you. If you have a document that shows it, reply to this email with it; a doctor’s note need not name the illness.' })
-        : t('email:membershipCancelReceived.proof', { defaultValue: 'We decide on the serious reason and write to you. If you have a document that shows it, send it to us; a doctor’s note need not name the illness.' }),
+      : t('email:membershipCancelReceived.proof', { defaultValue: 'We decide on the serious reason and write to you. Please do not send a doctor’s note or name an illness by e-mail: if we need proof, we tell you how to send it.' }),
   };
   if (input.endsOn === null) {
     return { ...declared, endsLine: t('email:membershipCancelReceived.look', { defaultValue: 'We could not match it to a membership at once. Someone will look at it and write to you.' }), undoLine: '' };

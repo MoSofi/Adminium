@@ -204,8 +204,9 @@ export default {
       "endedTalking": "Et medlemskab er afsluttet her, men dets abonnement hos {provider} sender stadig nyt. Tjek, at {provider} er holdt op med at trække betaling.",
       "silent": "Medlemskaber blev fornyet hos {provider}, men der kom ingen besked. Fornyelser findes nu ved at spørge, langsommere.",
       "putRight": "Medlemsrækker i {app}, der ikke længere svarede til deres medlemskaber, nu rettet: {n}.",
-      "cancelForm": "En opsigelse via opsigelsesformularen i {app} passede ikke af sig selv til noget medlemskab. Slå {name} ({address}) op, og skriv til personen.",
-      "cancelFormSerious": "{name} ({address}) har opsagt sit medlemskab af {app} af en væsentlig grund: “{reason}”. Det slutter {ends}, medmindre du godtager grunden og afslutter det før. Skriv din afgørelse til personen."
+      "cancelForm": "En opsigelse via opsigelsesformularen i {app} passede ikke af sig selv til noget medlemskab. Slå {name} ({address}) op, og tjek med medlemmet på den registrerede adresse, før du handler.",
+      "cancelFormSerious": "{name} ({address}) har opsagt sit medlemskab af {app} af en væsentlig grund: “{reason}”. Det slutter {ends}, medmindre du godtager grunden og afslutter det før. Tjek med medlemmet på den registrerede adresse, og skriv så din afgørelse.",
+      "cancelFormSeriousWaiting": "En opsigelse af {app} af en væsentlig grund venter på ejerens afgørelse."
     }
   },
   "refund": {

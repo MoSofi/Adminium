@@ -990,8 +990,7 @@
     "wishEarliest": "End asked for: the earliest possible date",
     "wishOn": "End asked for: {day}",
     "nameLine": "Name: {name}",
-    "proofReply": "We decide on the serious reason and write to you. If you have a document that shows it, reply to this email with it; a doctor’s note need not name the illness.",
-    "proof": "We decide on the serious reason and write to you. If you have a document that shows it, send it to us; a doctor’s note need not name the illness."
+    "proof": "We decide on the serious reason and write to you. Please do not send a doctor’s note or name an illness by e-mail: if we need proof, we tell you how to send it."
   },
   "forms": {
     "answerTitle": "New answer: {form}",

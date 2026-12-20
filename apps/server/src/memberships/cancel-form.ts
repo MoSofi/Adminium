@@ -11,8 +11,8 @@
  *
  * An extraordinary cancellation (a serious reason) is never decided here:
  * the membership is cancelled at its earliest end all the same, as the
- * member's fallback, and the payment managers are told the reason to decide
- * on. A later day asked for ends the membership at the first period's end
+ * member's fallback; the owner is told the reason to decide on, and the
+ * other payment managers only that one waits. A later day asked for ends the membership at the first period's end
  * on or after it: at the service, by the end the service
  * is told; a pay-link membership renews until then (`ends_on`).
  *
@@ -333,7 +333,6 @@ export async function runCancelForm(deps: CancelFormDeps, job: CancelFormJob): P
       name: typedName,
       plan: planName ?? job.plan,
       wished: job.endsOn === null || wished === null ? null : dayText(wished, locale, zone),
-      reply: replyTo !== undefined,
     });
     return enqueueEmail(
       { meta: deps.meta, ...logger },
@@ -354,23 +353,36 @@ export async function runCancelForm(deps: CancelFormDeps, job: CancelFormJob): P
       urgent: true,
       words: () => ({
         title: { key: 'memberships.title', fallback: 'Memberships need a look' },
-        body: { key: 'memberships.cancelForm', fallback: 'A cancellation through the cancel form of {app} matched no membership by itself. Look up {name} ({address}) and write to them.' },
+        body: { key: 'memberships.cancelForm', fallback: 'A cancellation through the cancel form of {app} matched no membership by itself. Look up {name} ({address}), and check with the member at the address on file before acting.' },
         values: { app: appName, name: typedName.slice(0, 120), address: address.trim().slice(0, 254) },
       }),
     }).catch((error: unknown) => deps.logger?.warn({ err: error }, 'cancel form: the payment managers could not be told'));
   } else if (reason !== null) {
-    // A serious reason is a person's decision: the membership ends at its earliest end meanwhile.
+    // A serious reason is often a medical one: only the owner reads it; the other payment managers learn one waits.
+    const ends = endsAt === null ? '' : dayText(endsAt, 'en_US', zone);
+    const about = `${keyed.connectionId}:${appKey}:${destinationHash.slice(0, 16)}:${day}`;
     await tellPaymentManagers(tell, {
       kind: 'payments.needs-look',
-      about: `memberships-cancel-serious:${keyed.connectionId}:${appKey}:${destinationHash.slice(0, 16)}:${day}`,
+      about: `memberships-cancel-serious:${about}`,
       urgent: true,
+      audience: 'owners',
       words: () => ({
         title: { key: 'memberships.title', fallback: 'Memberships need a look' },
         body: {
           key: 'memberships.cancelFormSerious',
-          fallback: '{name} ({address}) cancelled their membership of {app} for a serious reason: “{reason}”. It ends on {ends} unless you accept the reason and end it sooner. Write to them with your decision.',
+          fallback: '{name} ({address}) cancelled their membership of {app} for a serious reason: “{reason}”. It ends on {ends} unless you accept the reason and end it sooner. Check with the member at the address on file, then write to them with your decision.',
         },
-        values: { app: appName, name: typedName.slice(0, 120), address: address.trim().slice(0, 254), reason: reason.slice(0, 500), ends: endsAt === null ? '' : dayText(endsAt, 'en_US', zone) },
+        values: { app: appName, name: typedName.slice(0, 120), address: address.trim().slice(0, 254), reason: reason.slice(0, 500), ends },
+      }),
+    }).catch((error: unknown) => deps.logger?.warn({ err: error }, 'cancel form: the owners could not be told'));
+    await tellPaymentManagers(tell, {
+      kind: 'payments.needs-look',
+      about: `memberships-cancel-serious-waiting:${about}`,
+      audience: 'others',
+      words: () => ({
+        title: { key: 'memberships.title', fallback: 'Memberships need a look' },
+        body: { key: 'memberships.cancelFormSeriousWaiting', fallback: 'A cancellation of {app} for a serious reason is waiting for the owner’s decision.' },
+        values: { app: appName },
       }),
     }).catch((error: unknown) => deps.logger?.warn({ err: error }, 'cancel form: the payment managers could not be told'));
   }

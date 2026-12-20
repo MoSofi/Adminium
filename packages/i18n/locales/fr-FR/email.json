@@ -990,8 +990,7 @@
     "wishEarliest": "Fin demandée : à la date la plus proche possible",
     "wishOn": "Fin demandée : {day}",
     "nameLine": "Nom : {name}",
-    "proofReply": "Nous décidons du motif grave et vous écrivons. Si vous avez un justificatif, répondez à cet e-mail en le joignant ; un certificat médical n’a pas à nommer la maladie.",
-    "proof": "Nous décidons du motif grave et vous écrivons. Si vous avez un justificatif, envoyez-le-nous ; un certificat médical n’a pas à nommer la maladie."
+    "proof": "Nous décidons du motif grave et vous écrivons. N’envoyez pas de certificat médical par e-mail et ne nommez aucune maladie : si nous avons besoin d’un justificatif, nous vous dirons comment l’envoyer."
   },
   "forms": {
     "answerTitle": "Nouvelle réponse : {form}",

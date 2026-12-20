@@ -25263,10 +25263,6 @@
     "status": "mt",
     "srcHash": "84cca7ed3e50"
   },
-  "email.membershipCancelReceived.proofReply": {
-    "status": "mt",
-    "srcHash": "ab793e822734"
-  },
   "email.membershipCancelReceived.reason": {
     "status": "mt",
     "srcHash": "f147508d2864"
@@ -29902,6 +29898,10 @@
   "payments.notice.memberships.cancelFormSerious": {
     "status": "mt",
     "srcHash": "cf3a5cb519c1"
+  },
+  "payments.notice.memberships.cancelFormSeriousWaiting": {
+    "status": "mt",
+    "srcHash": "3483b7661062"
   },
   "payments.notice.memberships.endedTalking": {
     "status": "mt",

@@ -44,17 +44,21 @@ export interface NoticeWords {
   values: Record<string, string>;
 }
 
-/** Everyone who may manage payments: each role granting `payments.manage`, and every Super Admin. */
-export async function paymentManagers(meta: MetaDb): Promise<string[]> {
+/**
+ * Everyone who may manage payments: each role granting `payments.manage`, and every Super Admin. `owners` narrows it
+ * to the Super Admins (what only the business's owner reads: a member's serious reason), `others` to the rest.
+ */
+export async function paymentManagers(meta: MetaDb, audience: 'all' | 'owners' | 'others' = 'all'): Promise<string[]> {
   const roles = rolesRepo(meta);
   const roleIds = new Set<string>();
   const superAdmin = await roles.findBySlug('super-admin');
-  if (superAdmin !== null) roleIds.add(superAdmin.id);
-  for (const grant of await permissionsRepo(meta).listForResource('system', 'payments.manage')) {
-    if ((grant.actions as { allowed?: boolean }).allowed === true) roleIds.add(grant.roleId);
+  if (superAdmin !== null && audience !== 'others') roleIds.add(superAdmin.id);
+  for (const grant of audience === 'owners' ? [] : await permissionsRepo(meta).listForResource('system', 'payments.manage')) {
+    if ((grant.actions as { allowed?: boolean }).allowed === true && grant.roleId !== superAdmin?.id) roleIds.add(grant.roleId);
   }
+  const owners = audience === 'others' && superAdmin !== null ? new Set(await roles.usersInRole(superAdmin.id)) : new Set<string>();
   const people = new Set<string>();
-  for (const roleId of roleIds) for (const userId of await roles.usersInRole(roleId)) people.add(userId);
+  for (const roleId of roleIds) for (const userId of await roles.usersInRole(roleId)) if (!owners.has(userId)) people.add(userId);
   const active: string[] = [];
   for (const userId of people) {
     const user = await usersRepo(meta).findById(userId);
@@ -108,7 +112,7 @@ export function noticeDay(at: number, locale: string): string {
  */
 export async function tellPaymentManagers(
   deps: NoticeDeps,
-  notice: { kind: NoticeKind | 'payments.money-redirect'; about: string; urgent?: boolean; actionUrl?: string; actorLabel?: string | null; actorId?: string | null; words: (locale: string) => NoticeWords },
+  notice: { kind: NoticeKind | 'payments.money-redirect'; about: string; urgent?: boolean; actionUrl?: string; actorLabel?: string | null; actorId?: string | null; audience?: 'all' | 'owners' | 'others'; words: (locale: string) => NoticeWords },
 ): Promise<number> {
   const at = (deps.now ?? Date.now)();
   const docs = paymentSettingsRepo(deps.meta);
@@ -116,7 +120,7 @@ export async function tellPaymentManagers(
   // Who to tell first: a notice claimed and then told to nobody (the lookup failed) would be lost for good.
   let managers: string[];
   try {
-    managers = await paymentManagers(deps.meta);
+    managers = await paymentManagers(deps.meta, notice.audience ?? 'all');
   } catch {
     return 0;
   }

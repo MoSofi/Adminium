@@ -204,8 +204,9 @@ export default {
       "endedTalking": "一个会员资格已在此结束，但它在 {provider} 的订阅仍在发送消息。请确认 {provider} 已停止扣款。",
       "silent": "{provider} 上的会员资格已续订，但没有收到任何消息。续订现在通过查询来发现，速度更慢。",
       "putRight": "{app} 有 {n} 行会员数据与其会员资格不再一致，已被更正。",
-      "cancelForm": "通过 {app} 的取消表单提交的取消请求未能自动匹配任何会员资格。请查找 {name}（{address}）并与其联系。",
-      "cancelFormSerious": "{name}（{address}）因重大理由终止了在 {app} 的会员资格：“{reason}”。除非您接受该理由并提前结束，否则将于 {ends} 结束。请将您的决定写信告知对方。"
+      "cancelForm": "通过 {app} 终止表单提交的终止请求未能自动匹配任何会员资格。请查找 {name}（{address}），并在采取行动前通过登记的地址向会员确认。",
+      "cancelFormSerious": "{name}（{address}）因重大理由终止了在 {app} 的会员资格：“{reason}”。除非您接受该理由并提前结束，否则将于 {ends} 结束。请先通过登记的地址向会员确认，再写信告知您的决定。",
+      "cancelFormSeriousWaiting": "一项因重大理由终止 {app} 的请求正等待所有者决定。"
     }
   },
   "refund": {

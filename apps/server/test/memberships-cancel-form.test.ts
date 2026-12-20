@@ -13,7 +13,7 @@
  * receipts a day per address, the fourth held.
  */
 import { validateManifest, type AppManifest } from '@adminium/manifest';
-import { membershipsRepo, notificationsRepo, rolesRepo, snapshotsRepo, usersRepo } from '@adminium/meta';
+import { membershipsRepo, notificationsRepo, permissionsRepo, rolesRepo, snapshotsRepo, usersRepo } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { app as studio } from '../../../packages/manifest/test/memberships-fixture.js';
@@ -73,6 +73,7 @@ describe.each(LEGS)('the public cancel form — %s', (dialect, available) => {
   };
   const receipts = async (to: string) => (await mailOf(h.meta)).filter((one) => one.template === 'membership-cancel-received' && one.to === to);
   let mara: string;
+  let rafa: string;
   /** What the payment manager was told to look up. */
   const looks = async () => (await notificationsRepo(h.meta).listForUser(mara, { limit: 50 })).filter((one) => one.kind === 'payments.needs-look');
 
@@ -94,6 +95,12 @@ describe.each(LEGS)('the public cancel form — %s', (dialect, available) => {
     const owner = await usersRepo(h.meta).create({ email: 'mara@adminium.test', name: 'Mara', status: 'active' });
     await rolesRepo(h.meta).assignToUser(owner.id, (await rolesRepo(h.meta).findBySlug('super-admin'))!.id);
     mara = owner.id;
+    // A payment manager who is not the owner.
+    const role = await rolesRepo(h.meta).create({ name: 'Money', slug: 'money' });
+    await permissionsRepo(h.meta).grant(role.id, 'system', 'payments.manage', { allowed: true } as never);
+    const manager = await usersRepo(h.meta).create({ email: 'rafa@adminium.test', name: 'Rafa', status: 'active' });
+    await rolesRepo(h.meta).assignToUser(manager.id, role.id);
+    rafa = manager.id;
     const keys = (h.reply['publicAccess'] as { keys: Record<string, string> }).keys;
     shop = await servePublic(h, keys['customer']!);
     g = guest(shop, h);
@@ -184,10 +191,14 @@ describe.each(LEGS)('the public cancel form — %s', (dialect, available) => {
     expect(sent.text).toContain('Type: extraordinary cancellation for a serious reason');
     expect(sent.text).toContain('Reason: A long illness: I cannot train any more.');
     expect(sent.text).toContain('at the latest');
-    expect(sent.text).toContain('a doctor’s note need not name the illness');
+    expect(sent.text).toContain('Please do not send a doctor’s note or name an illness by e-mail');
+    // The owner reads the reason; a payment manager who is not the owner learns only that one waits.
     const told = await looks();
     expect(told.length).toBeGreaterThan(before);
     expect(JSON.stringify(told)).toContain('A long illness');
+    const theirs = (await notificationsRepo(h.meta).listForUser(rafa, { limit: 50 })).filter((one) => one.kind === 'payments.needs-look');
+    expect(JSON.stringify(theirs)).toContain('waiting for the owner’s decision');
+    expect(JSON.stringify(theirs)).not.toContain('A long illness');
   });
 
   it.skipIf(!available)('keeps a pay link running to the later day asked, and says that day', async () => {

@@ -204,8 +204,9 @@ export default {
       "endedTalking": "一個會員資格已在此結束，但它在 {provider} 的訂閱仍在傳送訊息。請確認 {provider} 已停止扣款。",
       "silent": "{provider} 上的會員資格已續訂，但沒有收到任何訊息。續訂現在透過查詢來發現，速度更慢。",
       "putRight": "{app} 有 {n} 列會員資料與其會員資格不再一致，已被更正。",
-      "cancelForm": "透過 {app} 的取消表單送出的取消申請未能自動對應任何會員資格。請查找 {name}（{address}）並與對方聯繫。",
-      "cancelFormSerious": "{name}（{address}）因重大理由終止了在 {app} 的會員資格：「{reason}」。除非您接受該理由並提前結束，否則將於 {ends} 結束。請將您的決定寫信告知對方。"
+      "cancelForm": "透過 {app} 終止表單送出的終止申請未能自動對應任何會員資格。請查找 {name}（{address}），並在採取行動前透過登記的地址向會員確認。",
+      "cancelFormSerious": "{name}（{address}）因重大理由終止了在 {app} 的會員資格：「{reason}」。除非您接受該理由並提前結束，否則將於 {ends} 結束。請先透過登記的地址向會員確認，再寫信告知您的決定。",
+      "cancelFormSeriousWaiting": "一項因重大理由終止 {app} 的申請正等待擁有者決定。"
     }
   },
   "refund": {

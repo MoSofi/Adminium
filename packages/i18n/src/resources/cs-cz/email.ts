@@ -1000,8 +1000,7 @@ export default {
     "wishEarliest": "Požadovaný konec: k nejbližšímu možnému datu",
     "wishOn": "Požadovaný konec: {day}",
     "nameLine": "Jméno: {name}",
-    "proofReply": "O závažném důvodu rozhodneme a napíšeme vám. Máte-li doklad, který ho dokládá, odpovězte s ním na tento e-mail; lékařské potvrzení nemusí uvádět nemoc.",
-    "proof": "O závažném důvodu rozhodneme a napíšeme vám. Máte-li doklad, který ho dokládá, pošlete nám ho; lékařské potvrzení nemusí uvádět nemoc."
+    "proof": "O závažném důvodu rozhodneme a napíšeme vám. Neposílejte prosím lékařské potvrzení e-mailem a neuvádějte žádnou nemoc: budeme-li doklad potřebovat, řekneme vám, jak ho poslat."
   },
   "forms": {
     "answerTitle": "Nová odpověď: {form}",
