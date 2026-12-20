@@ -51,7 +51,7 @@ function kit(sample: boolean) {
 const pk = { ref: 'id', type: 'int', role: 'pk' };
 
 /** A shop whose sales count units off one of the kit's accounts, and whose sample brings an account and two sales of it. */
-function shop(quantities: readonly string[], opts: { reserve?: boolean } = {}) {
+function shop(quantities: readonly string[], opts: { reserve?: boolean | undefined } = {}) {
   const manifest = {
     kind: 'app',
     manifestVersion: 1,
