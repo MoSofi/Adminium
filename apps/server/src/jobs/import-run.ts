@@ -36,6 +36,7 @@ import { z } from 'zod';
 import type { ConnectionManager, SourceDatabase } from '../connections/manager.js';
 import { tableRulesFor } from '../crud/column-rules.js';
 import type { Row } from '../crud/mask.js';
+import { pkLabel } from '../crud/records.js';
 import { rowRefinement } from '../crud/row-limit.js';
 import {
   HookFailedError,
@@ -53,6 +54,7 @@ import { NotFoundError } from '../errors.js';
 import type { FileStore } from '../files/store.js';
 import { widgetDataChannel, type RealtimeHub } from '../realtime/hub.js';
 import type { WidgetDataCache } from '../widget-data/cache.js';
+import type { OutboxProducers } from '../outbox/producers.js';
 import { JobCancelledError, type JobHandlerContext, type JobRegistry } from './registry.js';
 
 export const IMPORT_RUN_KIND = 'import-run';
@@ -78,6 +80,11 @@ export interface ImportRunDeps {
    * a hook asks for imports (an import is one action, not thousands of events).
    */
   writes?: RecordWriteService | undefined;
+  /**
+   * The app outboxes, told of each row the import makes, as of a row made anywhere else: a file of invited people sends
+   * each of them their invitation. Absent: no message is queued for an imported row.
+   */
+  outbox?: Pick<OutboxProducers, 'onRecordEvent' | 'hearsCreates'> | undefined;
   now?: (() => number) | undefined;
 }
 
@@ -151,6 +158,17 @@ async function runImport(
   const upload = await files.findById(row.fileId);
   if (upload === null) throw new Error(`import-run: upload file row missing: ${row.fileId}`);
   const skipInvalid = row.options.skipInvalid ?? true;
+  /*
+   * An app's outbox that hears this table's new rows (an invitation to each person made invited) is told of each row
+   * the import makes, as it is of one made anywhere else: such a table's lines are written one at a time, each read
+   * back with its key, and nothing is told of a line that was not written.
+   */
+  const heard = deps.outbox !== undefined && (await deps.outbox.hearsCreates(row.connectionId, table.id));
+  const told = async (stored: Row | undefined): Promise<void> => {
+    if (!heard || stored === undefined || deps.outbox === undefined) return;
+    const pk = Object.fromEntries(table.primaryKey.map((column) => [column, stored[column]]));
+    await deps.outbox.onRecordEvent({ connectionId: row.connectionId, table, action: 'create', entity: { connectionId: row.connectionId, table: table.id, pk, label: pkLabel(table, pk) }, before: null, after: stored, origin: 'bulk', occurredAt: now() });
+  };
   /** The stored row a file's row matches, among the rows the requester's update reaches. */
   const matched = async (column: string, value: unknown): Promise<Row | undefined> => {
     let query = (db as Kysely<SourceDatabase>).selectFrom(table.id).selectAll().where((eb) => eb(db.dynamic.ref(column), '=', value));
@@ -195,7 +213,7 @@ async function runImport(
     const chunk = asked.filter((item) => !unnamed.has(item));
 
     // A row made from a template takes the template's rows in its own write: such a table's lines are written one at a time.
-    if (!judge.fast || fromTemplateOf(table) !== undefined) {
+    if (!judge.fast || fromTemplateOf(table) !== undefined || heard) {
       for (const item of chunk) await writeOne(item);
     } else {
       // THE FAST PATH: no hook wants this write and nothing limits its requester, so the chunk is checked together and goes into one INSERT.
@@ -290,20 +308,25 @@ async function runImport(
       }
       // A row made from a template, through the create path that gives it the template's rows in the same write (`crud/from-template.ts`).
       if (namesTemplate(table, verdict.values)) {
-        await writes.create({ target: writeTarget, values: item.values, context, announce: async () => {} });
+        let made: Row | undefined;
+        await writes.create({ target: writeTarget, values: item.values, context, announce: async (stored) => void (made = stored) });
         inserted += 1;
+        await told(made);
         return;
       }
       if (hooked.create) {
         const stored = await insertRow(db, dialect, table, await writes.followed(writeTarget, db as Kysely<SourceDatabase>, verdict.values));
         inserted += 1;
         await writes.afterEach('create', writeTarget, context, [{ record: stored, before: null }]);
+        await told(stored);
         return;
       }
       const current = await writes.followed(writeTarget, db as Kysely<SourceDatabase>, verdict.values);
-      await insertRows(db, dialect, table, [current]);
+      // Read back with its key where an outbox is told of it; written as before otherwise.
+      const stored = heard ? await insertRow(db, dialect, table, current) : (await insertRows(db, dialect, table, [current]), undefined);
       inserted += 1;
-      await writes.settle('create', writeTarget, [{ record: current, before: null }]);
+      await writes.settle('create', writeTarget, [{ record: stored ?? current, before: null }]);
+      await told(stored);
     } catch (error) {
       const message = toldOf(error);
       if (!skipInvalid) fail(`row ${item.rowNumber}: ${message}`);

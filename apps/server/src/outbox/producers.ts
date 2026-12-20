@@ -358,6 +358,8 @@ export interface OutboxProducers {
   all(): Promise<LiveOutbox[]>;
   /** Whether an `onChange` producer compares this table's rows before and after. */
   watches(connectionId: string, tableId: string): Promise<boolean>;
+  /** Whether a live producer is told of this table's new rows (`onCreate`): a door that writes many at once tells it of each. */
+  hearsCreates(connectionId: string, tableId: string): Promise<boolean>;
   /**
    * The outbox links that let go of this table's rows as they are removed:
    * of every stored outbox on the connection, its app switched on or not (the
@@ -1070,6 +1072,10 @@ export function createOutboxProducers(deps: OutboxDeps): OutboxProducers {
     );
   }
 
+  async function hearsCreates(connectionId: string, tableId: string): Promise<boolean> {
+    return (await live()).some((box) => box.connectionId === connectionId && (box.definition.producers ?? []).some((producer) => 'onCreate' in producer && producer.onCreate.table === tableId));
+  }
+
   async function releasing(connectionId: string, tableId: string): Promise<readonly ReleasedLink[]> {
     const boxes = (await stored()).filter((box) => box.connectionId === connectionId);
     if (boxes.length === 0) return [];
@@ -1203,6 +1209,7 @@ export function createOutboxProducers(deps: OutboxDeps): OutboxProducers {
     live,
     all: stored,
     watches,
+    hearsCreates,
     releasing,
     reset: () => {
       cached = null;
