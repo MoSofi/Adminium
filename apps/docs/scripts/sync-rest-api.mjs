@@ -47,8 +47,10 @@ const DESCRIPTIONS = {
   ai:
     'Adminium Studio for an add-on’s page, where the operator switched it on: its presets for the apps installed, ' +
     'the account’s credits, a run on a record and the person’s pictures (only the columns a preset reads leave the ' +
-    'server; the pictures it makes are kept as the person’s own files) and a long job’s state. Each route needs ' +
-    'ai.make, as a signed-in person',
+    'server; the pictures and files it makes are kept as the person’s own files) and a long job’s state; and words ' +
+    'and pictures made with the install’s own AI (a reply or a JSON object that fits a schema, on the person’s ' +
+    'daily allowance; pictures on the Designer’s day, kept as the person’s own files). Each route needs ai.make, as ' +
+    'a signed-in person',
   analytics:
     'What strangers saw, for staff who hold the analytics grant: each day’s counts, top things, where visitors came ' +
     'from, about how many different visitors each day had and the months kept forever; what is counted about them ' +

@@ -477,6 +477,7 @@ export const ADD_ON_DATA_EXPORTS = [
   // Calls
   'openAssistant',
   'studio',
+  'ai',
 ] as const;
 export type AddOnDataExport = (typeof ADD_ON_DATA_EXPORTS)[number];
 

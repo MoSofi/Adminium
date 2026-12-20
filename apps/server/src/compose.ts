@@ -487,6 +487,7 @@ import type { ResolveCatalogTemplate } from './templates/remix.js';
 import type { OfferedTemplate } from './designer/offer-template.js';
 import { exportsRoutes } from './routes/exports/index.js';
 import { filesRoutes } from './routes/files/index.js';
+import { aiMakeRoutes } from './routes/ai-make/index.js';
 import { aiStudioRoutes } from './routes/ai-studio/index.js';
 import { studioConfig } from './ai-studio/config.js';
 import { generateRoutes } from './routes/generate/index.js';
@@ -954,6 +955,8 @@ export interface ComposeServerOptions {
   chatSeams?: { answerer?: ChatAnswerer | undefined; ai?: (() => Promise<ChatAi>) | undefined; drafts?: Pick<AiConnections, 'default' | 'refusal' | 'client'> | undefined } | undefined;
   /** For tests only: the AI connections a landing page's draft is written with (`routes/landing`). There is no setting for this. */
   landingSeams?: { drafts?: Pick<AiConnections, 'default' | 'refusal' | 'client'> | undefined } | undefined;
+  /** Tests: the AI an add-on page's own-key words and pictures go through (`routes/ai-make`). */
+  aiMakeSeams?: { connections?: import('./routes/ai-make/index.js').AiMakeRoutesDeps['connections'] | undefined } | undefined;
   /**
    * For tests only: how a mailbox is dialled (a local fake on its own port, with its own certificate authority), how its
    * host is checked, and the transport "Send a test" sends through (`email/mailbox`). There is no setting for this.
@@ -5862,6 +5865,22 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           catalog: formsCatalog,
           endings: landingEndings,
           ai: { connections: opts.landingSeams?.drafts ?? aiConnections, offHere: chatAiOffHere(() => false, env.ADMINIUM_AI_OPERATOR_SCOPE ?? null, (connectionId) => aiConnections.isOperator(connectionId)) },
+        }),
+      );
+      /*
+       * An add-on page's own-key words and pictures (`routes/ai-make`), as the person, behind `ai.make`:
+       * the person's own work, so a trial lets it run (the operator's AI kept to dashboards does not).
+       */
+      const makeCatalog = createCatalogClient({ meta, networkFeatures: env.ADMINIUM_NETWORK_FEATURES });
+      await api.register(
+        aiMakeRoutes({
+          meta,
+          storage,
+          connections: opts.aiMakeSeams?.connections ?? aiConnections,
+          offHere: (connection) => env.ADMINIUM_AI_OPERATOR_SCOPE === 'dashboard' && aiConnections.isOperator(connection.id),
+          networkFeatures: () => makeCatalog.networkFeaturesAllowed(),
+          uploadMaxBytes: caps?.uploadMaxBytes ?? null,
+          warn: (fields, message) => app.log.warn(fields, message),
         }),
       );
       // Its funnels' visit steps: a site's pages, product views and counted clicks, per day (`routes/landing/visits.ts`).

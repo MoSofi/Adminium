@@ -507,6 +507,73 @@ export interface AddOnStudio {
   poll: (runId: string) => Promise<StudioRun>;
 }
 
+/**
+ * Own-key AI for an add-on's page (`host.data.ai`, from Adminium 0.4.1; absent before): words and
+ * pictures made with this install's own AI connection and picture maker, as the signed-in person,
+ * who needs "Make content with AI" (`ai.make`). Nothing of a record is read: the page sends its own
+ * words. No picture goes in (the providers take words only).
+ */
+export interface AiTextInput {
+  /** What the model is told it is and does; at most 8,000 characters. */
+  system?: string;
+  /** At most 32,000 characters. */
+  prompt: string;
+  /**
+   * A JSON schema the reply must fit (its root `"type": "object"`, at most 16 KB): said to the model,
+   * its reply checked, and asked again once when it does not fit. Checked: `type`, `properties`,
+   * `required`, `additionalProperties: false`, `items`, `enum`, `const`, the lengths, item counts
+   * and number bounds.
+   */
+  schema?: Record<string, unknown>;
+  /** The reply's most tokens, at most 8,000 (2,000 when left out). */
+  maxTokens?: number;
+}
+
+export interface AiTextResult {
+  text: string;
+  /** With a schema: the reply as its object, checked against it. */
+  json?: Record<string, unknown>;
+  /** Asked again once because the first reply did not fit the schema. */
+  repaired: boolean;
+  /** Spent of the person's daily AI allowance (the one the assistant counts). */
+  tokens: number;
+  model: string;
+}
+
+export interface AiPicturesInput {
+  /** What the picture shows: cut to 600 characters. */
+  prompt: string;
+  shape?: 'square' | 'wide' | 'tall';
+  /** 1 to 4. */
+  count?: number;
+  /** The database the pictures are kept for, so they can go into its columns. */
+  connectionId?: string;
+}
+
+export interface AiPicturesResult {
+  /** Each the person's own new file, not yet in any record, marked as made with AI. */
+  pictures: readonly { fileId: string; mime: string; width: number; height: number; contentPath: string; made: { service: string; model: string } }[];
+  asked: number;
+  refused: number;
+  failed: number;
+  /** The day's pictures left, the person's and everybody's on this server. */
+  left: { mine: number; all: number };
+}
+
+/**
+ * A refusal as a page shows it, thrown by each call: `FORBIDDEN` (no `ai.make`), `AI_UNAVAILABLE`,
+ * `AI_ALLOWANCE_USED` (`resetsAt` in `details`), `AI_OUTPUT_INVALID`, `AI_PICTURES_UNAVAILABLE`,
+ * `AI_PICTURE_ALLOWANCE`, `AI_PICTURE_REFUSED`…
+ */
+export interface AiError extends DataError {
+  status: number;
+}
+
+export interface AddOnAi {
+  text: (input: AiTextInput) => Promise<AiTextResult>;
+  pictures: (input: AiPicturesInput) => Promise<AiPicturesResult>;
+}
+
 /** The data kit's hooks, by name. */
 export interface AddOnDataHooks {
   useRecords: (table: string, options?: UseRecordsOptions) => UseRecordsResult;
@@ -551,6 +618,11 @@ export interface AddOnDataHooks {
    * offers anything.
    */
   studio: AddOnStudio;
+  /**
+   * Own-key AI (from Adminium 0.4.1; absent before): words and pictures made with this install's own
+   * AI, as the person. Plain calls, not hooks; a page checks `ai` is there before it offers them.
+   */
+  ai?: AddOnAi;
 }
 
 /**
