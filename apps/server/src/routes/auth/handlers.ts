@@ -643,6 +643,8 @@ export async function activate2faHandler(
     .set({ totpEnabled: writeBool(ctx.meta, true), updatedAt: now })
     .where('id', '=', user.id)
     .execute();
+  // The app's staff rows that name the person say they have one now.
+  if (request.server.hasDecorator('secondFactors')) await request.server.secondFactors.changed(user.id, true);
   await auditAuth(ctx.meta, request, {
     action: '2fa_enrolled',
     actorId: user.id,
@@ -689,6 +691,7 @@ export async function disable2faHandler(
     })
     .where('id', '=', user.id)
     .execute();
+  if (request.server.hasDecorator('secondFactors')) await request.server.secondFactors.changed(user.id, false);
   await auditAuth(ctx.meta, request, {
     action: '2fa_disabled',
     actorId: user.id,

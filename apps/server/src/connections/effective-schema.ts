@@ -824,6 +824,8 @@ export interface EffectiveColumn extends ColumnModel {
   announce?: true;
   /** `column.codeLast4`: the last four characters of the code in `of`. */
   codeLast4?: { of: string };
+  /** `column.secondFactor`: whether the staff member in `user` has a second factor, kept by Adminium. */
+  secondFactor?: { user: string };
   /** `column.plainText`: no link, no address. */
   plainText?: ColumnPlainText;
   /** `column.customerKey`: a keyed hash of the address in `of`. */
@@ -1967,6 +1969,11 @@ export function applyOverrides(
       case 'column.codeLast4': {
         const column = columnOf(table, row.columnName);
         if (column !== undefined) column.codeLast4 = { of: String(value.of) };
+        break;
+      }
+      case 'column.secondFactor': {
+        const column = columnOf(table, row.columnName);
+        if (column !== undefined) column.secondFactor = { user: String(value.user) };
         break;
       }
       case 'column.plainText': {

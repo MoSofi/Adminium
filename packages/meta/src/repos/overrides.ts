@@ -60,6 +60,7 @@ const COLUMN_OPS: ReadonlySet<string> = new Set([
   'column.tableRef',
   'column.addOnLink',
   'column.codeLast4',
+  'column.secondFactor',
   'column.plainText',
   'column.customerKey',
   'column.staff',

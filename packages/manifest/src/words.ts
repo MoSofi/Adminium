@@ -109,7 +109,8 @@ export const LEARNING_042_FLOOR = '0.4.2';
 export const LEARNING_043_FLOOR = '0.4.3';
 
 /**
- * The first Adminium that answers plan 92's 0.4.4 asks: a formula comparing two columns of its row (`formula.same`).
+ * The first Adminium that answers plan 92's 0.4.4 asks: a formula comparing two columns of its row (`formula.same`),
+ * and whether a staff member has a second factor (`column.secondFactor`).
  * The release round sets it here.
  */
 export const LEARNING_044_FLOOR = '0.4.4';
@@ -917,6 +918,8 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'emailTemplates.attachInPart',
   // A formula comparing two columns of its row, links included (LEARNING_044_FLOOR).
   'formula.same',
+  // Whether a staff member has a second factor, a bool Adminium keeps (LEARNING_044_FLOOR).
+  'column.secondFactor',
 ] as const;
 export type ManifestWordName = (typeof INSTALL_FLOOR_WORD_NAMES)[number];
 
@@ -1419,6 +1422,7 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'outbox.settingInPart': LEARNING_043_FLOOR,
   'emailTemplates.attachInPart': LEARNING_043_FLOOR,
   'formula.same': LEARNING_044_FLOOR,
+  'column.secondFactor': LEARNING_044_FLOOR,
 };
 
 /** The kinds of file a column takes from the release that cleans SVG and reads models and fonts whole (`ASSET_FILE_KINDS`). */
@@ -1774,6 +1778,8 @@ export function installFloorWords(document: unknown): ManifestWord[] {
       for (const key of ['announce', 'plainText', 'customerKey', 'codeLast4'] as const) {
         if (rules[key] !== undefined) out.push({ word: `column.${key}`, path: `${here}.${key}` });
       }
+      // Whether a staff member has a second factor, kept by Adminium (LEARNING_044_FLOOR).
+      if (rules['secondFactor'] !== undefined) out.push({ word: 'column.secondFactor', path: `${here}.secondFactor` });
       if (isDoc(rules['code']) && rules['code']['givenByLedger'] !== undefined) out.push({ word: 'code.givenByLedger', path: `${here}.code.givenByLedger` });
       if (isDoc(rules['lookup']) && rules['lookup']['held'] !== undefined) out.push({ word: 'lookup.held', path: `${here}.lookup.held` });
       if (isDoc(rules['rollup']) && rules['rollup']['capUnless'] !== undefined) out.push({ word: 'rollup.capUnless', path: `${here}.rollup.capUnless` });

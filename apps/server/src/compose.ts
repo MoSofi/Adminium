@@ -437,6 +437,8 @@ import { createAddOnSchemaTarget } from './add-ons/schema-target.js';
 import { addOnRoutes } from './routes/add-ons/index.js';
 import { readReachedRow } from './crud/row-reached.js';
 import { factsViewFor } from './routes/pages/column-facts.js';
+import { syncSecondFactor } from './crud/second-factor.js';
+import { tableRulesFor } from './crud/column-rules.js';
 import { fetchByPk, parseRecordId, pkLabel } from './crud/records.js';
 import { tellSettledMoves } from './crud/settled-told.js';
 import { bothDoors, createGuardianLinkGuard } from './crud/guardian-links.js';
@@ -3248,6 +3250,30 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   // A file of people, written a person at a time, as its requester stands when it runs.
   registerPeopleImportRunJob(jobs.registry, { ...personLinkDeps, storage, hub: jobs.hub, invalidate: (connectionId, tableId) => invalidateWidgetData(app, connectionId, tableId), rules: (made) => tellRulesOfCreated(app, { ...made, origin: 'bulk' }) });
   app.decorate('calendarRows', { onRecordEvent: (event: Parameters<typeof calendarSync.onRecordEvent>[0]) => calendarSync.onRecordEvent(event) });
+  // A person's second factor set up or taken off: every staff row naming them says so, on every connection (`crud/second-factor.ts`).
+  app.decorate('secondFactors', {
+    changed: async (userId: string, on: boolean) => {
+      await syncSecondFactor(
+        {
+          connections: async () => (await meta.db.selectFrom('adminium_connections').select('id').execute()).map((connection) => connection.id),
+          tables: async (connectionId) => {
+            const view = await factsViewFor(meta, connectionId).catch(() => null);
+            if (view === null) return [];
+            return view.model.tables.flatMap((table) => {
+              const secondFactors = tableRulesFor({ view, table: view.table(table.id) })?.secondFactors ?? [];
+              return secondFactors.length === 0 ? [] : [{ id: table.id, secondFactors }];
+            });
+          },
+          db: async (connectionId) => {
+            const handle = await manager.data(connectionId);
+            return { db: handle.db as never, dialect: handle.dialect };
+          },
+        },
+        userId,
+        on,
+      ).catch((error: unknown) => app.log.warn({ err: error, userId }, 'second factor: the staff rows naming the person were not brought into step'));
+    },
+  });
   // A desk's hours, closed days or targets edited: its running clocks count on them from that moment, by a job.
   const deskClockDeps = { viewFor: (connectionId: string) => factsViewFor(meta, connectionId), data: (connectionId: string) => manager.data(connectionId) };
   registerDeskClocksJob(jobs.registry, deskClockDeps);

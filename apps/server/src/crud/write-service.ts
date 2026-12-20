@@ -133,6 +133,7 @@ import {
 } from './column-rules.js';
 import { inTransaction, withNamedLock } from './capacity-guard.js';
 import { evaluateAll, placesFor, touchedFormulas, workOut } from './formulas.js';
+import { refuseSecondFactorWrite, withSecondFactors, type SecondFactorOf } from './second-factor.js';
 import { bandsAfterFormulas, settleBands } from './band.js';
 import { withoutMatched } from './link-by.js';
 import { claimsNumbers, insertNumbered, numberLockName, prepareNumbers, seriesOf, withSeriesLocks } from './gapless.js';
@@ -2060,6 +2061,8 @@ export interface WriteServiceOptions {
    * a write that would make one, rather than leave the key empty.
    */
   customerKey?: CustomerKeyOf | undefined;
+  /** Whether a staff member has a second factor (`crud/second-factor.ts`): what a column ruled `secondFactor` is written with. */
+  secondFactorOf?: SecondFactorOf | undefined;
   /**
    * The meta store's counters, for a column with a running number. A table
    * with one, written through a service without them, is refused rather
@@ -2890,7 +2893,11 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
     const worked = workOut(rules, action, priced, stored, readsCurrency(rules) ? await currency() : null);
     // A band over a formula of the row is picked from the worked-out number, and the formulas over its copies worked out again.
     const banded = action === 'create' || action === 'update' ? await bandsAfterFormulas(target.db, rules, action, worked, stored, currency) : worked;
-    return lastFours(rules, action, keyCustomers(rules, action, target, banded));
+    // Whether the row's person has a second factor: Adminium's, worked out from who the row names.
+    return withSecondFactors(rules, action, lastFours(rules, action, keyCustomers(rules, action, target, banded)), opts.secondFactorOf, (column, on) => {
+      const facts = target.table.columns.get(column);
+      return facts === undefined ? on : normalizeWriteValue(facts, on);
+    });
   };
 
   /**
@@ -4253,6 +4260,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
     await refuseReviewWrite(target, context, 'create');
     await refusePaymentRows('create', target, context, [{ values: input.values, stored: async () => null }]);
     const given = await sealLanding('create', target, context, input.values, async () => null);
+    refuseSecondFactorWrite(rulesOf(target), given, null);
     refuseEarly(target, 'create', given, mapError);
     const hooks = current();
     await freshCodes(target);
@@ -5697,6 +5705,8 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       const clock = writeClock(context);
       // A code a person typed is found against the row as stored (its show), read inside the caller's scope.
       const storedRow = async () => (input.before !== undefined ? input.before : input.load !== undefined ? await input.load() : ((await fetchByPk(target.db, target.table, pk)) ?? null));
+      // Whether a person has a second factor is Adminium's to say: a value that would change it is refused, whoever sends it.
+      if ((rules?.secondFactors ?? []).some((one) => Object.prototype.hasOwnProperty.call(given, one.column))) refuseSecondFactorWrite(rules, given, await storedRow());
       let values = await guardedValue(() => prepareValues(rules, 'update', target, context, given, clock.startedAt, undefined, storedRow), input.mapError);
       // A quote runs no hook: it says so (`exact`), as a quote of a create does.
       const wantsBefore = input.mode !== 'dry' && (await hooks.wants('before', 'update', target, context));

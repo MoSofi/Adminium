@@ -79,6 +79,8 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'ledger.decides',
   // The last four characters of a code, kept beside it: cut by Adminium whenever the code is made.
   'column.codeLast4',
+  // Whether a staff member has a second factor, kept by Adminium (crud/second-factor.ts).
+  'column.secondFactor',
   // A code a ledger's own answer brings on a row it adds (an older card, under the code its holder has): kept as given, after its checks.
   'code.givenByLedger',
   // A row named by a signed-in person who holds it (crud/code-lookup.ts, crud/adjust/load.ts).
@@ -748,6 +750,8 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   // document through a link of the part (outbox/timing.ts reads the setting; the sender draws the document).
   'outbox.settingInPart',
   'emailTemplates.attachInPart',
+  // Two columns of a row compared by a formula, links included (manifest formula.ts `same`, worked out by crud/formulas.ts).
+  'formula.same',
 ];
 
 /**

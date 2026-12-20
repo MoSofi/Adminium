@@ -1093,6 +1093,12 @@ export const columnRulesSchema = z
     /** The last four characters of the code in `of`, written by Adminium: what a list shows of a code it never shows. */
     codeLast4: z.object({ of: refSchema }).strict().optional(),
     /**
+     * Whether the staff member the row's `user` column names has a second factor set up, yes or no: kept by Adminium,
+     * when the row is written and when they set one up or take it off. Never its kind, when it was set, or a recovery
+     * state. Read as any column is, under the reader's grant.
+     */
+    secondFactor: z.object({ user: refSchema }).strict().optional(),
+    /**
      * A foreign key that may name only a row meeting these conditions (a
      * price-list line still offered): judged when a new row names one and
      * when a change moves the link, whoever writes. A row already naming one
@@ -3376,6 +3382,15 @@ export function appReferenceIssues(
         if (others.length > 0) out.push({ path: here('codeLast4'), message: `the last four of a code are copied from it, not also decided by ${others.join(', ')}` });
         decide(table.ref, column.ref);
       }
+      if (rules.secondFactor !== undefined) {
+        const user = index.column(table.ref, rules.secondFactor.user) as { ref: string; type: string; rules?: ColumnRules } | undefined;
+        if (column.type !== 'bool' || (column as { default?: unknown }).default === undefined) out.push({ path: here('secondFactor'), message: 'whether a person has a second factor is kept in a bool column with a default' });
+        if (user === undefined) out.push({ path: here('secondFactor', 'user'), message: `"${table.ref}" has no column "${rules.secondFactor.user}"` });
+        else if (user.rules?.staff !== true) out.push({ path: here('secondFactor', 'user'), message: `"${table.ref}.${user.ref}" holds no staff member (rules.staff)` });
+        const others = (['copy', 'sequence', 'code', 'rollup', 'stamp', 'formula', 'format', 'lookup', 'band', 'perNight', 'customerKey', 'codeLast4'] as const).filter((name) => rules[name] !== undefined);
+        if (others.length > 0) out.push({ path: here('secondFactor'), message: `a second factor is Adminium's to say, not also decided by ${others.join(', ')}` });
+        decide(table.ref, column.ref);
+      }
     });
     if (table.columns.filter((column) => column.rules?.lookup !== undefined).length > 2) {
       out.push({ path: at('columns'), message: 'a table resolves at most two typed codes' });
@@ -3593,7 +3608,7 @@ export function appReferenceIssues(
     for (const column of table.columns) {
       const rules = column.rules;
       if (rules === undefined) continue;
-      if ((['copy', 'sequence', 'code', 'rollup', 'stamp', 'lookup', 'band', 'linkBy', 'perNight', 'customerKey', 'codeLast4'] as const).some((name) => rules[name] !== undefined)) filled.add(column.ref);
+      if ((['copy', 'sequence', 'code', 'rollup', 'stamp', 'lookup', 'band', 'linkBy', 'perNight', 'customerKey', 'codeLast4', 'secondFactor'] as const).some((name) => rules[name] !== undefined)) filled.add(column.ref);
       if (rules.rollup?.balance !== undefined) filled.add(rules.rollup.balance.column);
     }
     if (table.booking?.cancel?.flag !== undefined) filled.add(table.booking.cancel.flag);

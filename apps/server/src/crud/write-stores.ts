@@ -10,7 +10,7 @@
 import { installOnConnection, installsOf } from '../installs/resolve.js';
 import { heldRoles } from '../rbac/held-roles.js';
 import type { Manifest } from '@adminium/manifest';
-import { addOnSettingsRepo, apiKeysRepo, connectionTenantConfig, documentSequencesRepo, filesRepo, rolesRepo, type MetaDb } from '@adminium/meta';
+import { addOnSettingsRepo, apiKeysRepo, connectionTenantConfig, documentSequencesRepo, filesRepo, rolesRepo, usersRepo, type MetaDb } from '@adminium/meta';
 
 import { SUPER_ADMIN_SLUG } from '../rbac/resolver.js';
 import type { WriteServiceOptions } from './write-service.js';
@@ -53,8 +53,10 @@ function defaultIn(document: unknown, setting: string): unknown {
 
 export function writeStores(
   meta: MetaDb,
-): Pick<WriteServiceOptions, 'sequences' | 'timezoneOf' | 'settings' | 'rolesOf' | 'customerKey' | 'files' | 'fileFacts' | 'listings' | 'people' | 'paymentRows' | 'paymentInFlight' | 'reviewPublish'> {
+): Pick<WriteServiceOptions, 'sequences' | 'timezoneOf' | 'settings' | 'rolesOf' | 'customerKey' | 'files' | 'fileFacts' | 'listings' | 'people' | 'paymentRows' | 'paymentInFlight' | 'reviewPublish' | 'secondFactorOf'> {
   return {
+    // Whether a staff member has a second factor: yes or no, read from their account (`crud/second-factor.ts`).
+    secondFactorOf: async (userId) => (await usersRepo(meta).findById(userId))?.totpEnabled === true,
     // A review published by anyone: refused while its app's site shows no reviews, and for one taken private.
     reviewPublish: (view, db, review) => assertPublishable(meta, view, db, review),
     // A move that waits for no payment on its way is refused while one is, whoever writes (`payments/in-flight.ts`).

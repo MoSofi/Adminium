@@ -216,6 +216,9 @@ export function renamedInRule(op: string, value: unknown, from: string, to: stri
     case 'column.codeLast4':
       // The address a key is worked out from, the code its last four are taken of: columns of this row.
       return same(rule['of']) ? { ...rule, of: to } : value;
+    case 'column.secondFactor':
+      // The staff member whose second factor it says: a column of this row.
+      return same(rule['user']) ? { ...rule, user: to } : value;
     case 'column.rollup': {
       // The yes/no that lifts the cap is this table's; what is added up is the child's.
       const lift = rule['capUnless'] as Record<string, unknown> | undefined;
