@@ -280,7 +280,7 @@ A producer of a create or a change may write one message to each person the link
 
 - **`{{inviteLink}}`** in an app's email is the sign-in link `{{signInLink}}` is, for the
   person the message is to, lasting seven days. A producer on people made in the `invited` state
-  sends each one; a file of new people sends as many.
+  sends each one; a file of new people sends as many (an import tells the outbox of each row it makes, from Adminium 0.4.4).
 - **`recipient.bounced`** names a moment column of the person's row. Adminium stamps it when a
   message to the address the row holds is not delivered, so the office sees whose invitation
   never arrived. Whoever fixes the address empties it.

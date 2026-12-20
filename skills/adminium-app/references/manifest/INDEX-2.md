@@ -78,7 +78,6 @@
 | `references/manifest/a-self-made-app--apps-requires.md` | A self-made app — `apps.requires` | 1407 |
 | `references/manifest/a-self-made-app--instance.md` | A self-made app — `instance` | 2455 |
 | `references/manifest/a-self-made-app--reports-invoicelayouts-and-scheduledreports.md` | A self-made app — `reports`, `invoiceLayouts` and `scheduledReports` | 1310 |
-| `references/manifest/a-self-made-app--payments.md` | A self-made app — `payments` | 7745 |
-| `references/manifest/a-self-made-app--payments-2.md` | A self-made app — `payments` (part 2) | 2311 |
+| `references/manifest/a-self-made-app--payments.md` | A self-made app — `payments` | 7832 |
 
 More: `references/manifest/INDEX-3.md`

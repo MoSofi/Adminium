@@ -2,6 +2,30 @@
 
 # Manifest spec: requiredSchema — Column rules
 
+`perNight` works a price out night by night: for each night from `from` up to the day before `to`,
+the base rate read from the row `rate.via` points at, plus every adjustment row that matches that
+night (a weekend, a season). Each night is rounded to the column's [scale](https://docs.adminium.dev/reference/manifest/#decimal-places), and
+the column holds their sum.
+
+```json
+{ "ref": "room_total", "type": "money", "scale": "currency", "nullable": true,
+  "rules": { "perNight": {
+    "from": "arrive", "to": "depart",
+    "rate": { "via": "room_type_id", "column": "base_rate" },
+    "adjust": { "table": "rate_rules",
+                "match": { "via": "room_type_id", "weekdays": "weekdays", "from": "from_date", "to": "to_date" },
+                "add": "amount", "name": "name", "where": { "column": "active", "eq": true } } } } }
+```
+
+| Field | Rule |
+|---|---|
+| `from`, `to` | Two different `date` columns of the row: the first night, and the day after the last. |
+| `rate` | `{ "via", "column" }`: a foreign key of the row, and the number column of the row it points at that holds the base rate. Never a secret or personal column. |
+| `adjust` | Optional. `table` holds the adjustments; `add` is the number added to a night (negative for a discount) and `name` the `text` a night's line is tagged with. |
+| `of` | Optional. `{ "via", "column" }`: this row's nights are a part of another row's price by the night (a credit for the nights a stay did not use): `via` a foreign key of this row, `column` that row's priced column. While that row's rates are the ones it was priced at, the part is today's price exactly; after they changed, it is scaled to what the row was charged, and never more than it. That column may not itself be a part. |
+| `adjust.match` | Which adjustments apply to a night. `via`: a foreign key to what `rate.via` points at (empty on a row: every type). `weekdays`: a `text` column of at least 27 characters listing nights like `fri,sat` (empty: every night). `from`, `to`: `date` columns, the first and last night it applies on, both included (empty: open). |
+| `adjust.where` | `{ "column", "eq" }`: only adjustments whose column holds the value (`active` is `true`). The column may not be nullable. |
+
 The column is a `decimal`, `money`, `int` or `bigint`, and a table has one such price. A create
 always works it out. A change works it out again only when it writes the dates or the rate's link
 to something new, so rates edited later never re-price a stay already booked, and a form that
@@ -67,25 +91,3 @@ names the band row; Adminium picks it.
 { "ref": "line_total", "type": "decimal", "scale": 2, "nullable": true,
   "rules": { "formula": { "round": [{ "mul": ["unit_price", "qty", { "coalesce": ["multiplier", 1] }] }, 2] } } }
 ```
-
-| Field | Rule |
-|---|---|
-| `table` | The band table. The rule's own column is a nullable foreign key to it. |
-| `min` | The band table's number column holding each band's lower bound, inclusive. |
-| `max` | Optional: the band table's number column holding its upper bound, inclusive. An empty `max` is a band open above. |
-| `value` | This row's number column placed among the bands: one a write sets (typed, defaulted, copied), a [formula](https://docs.adminium.dev/reference/manifest/#formulas), or a [total](https://docs.adminium.dev/reference/manifest/#totals-and-balances) of child rows. |
-| `scope` | 1–2 `{ "column", "equals" }`: only band rows whose `column` holds what this row's `equals` column holds (this product's breaks). The two columns hold the same thing (the same type, the same table linked). |
-| `over` | What happens to a number past the `max` of its band: `"refuse"` (the default) refuses the write, `"empty"` leaves the link empty. |
-
-**The pick.** Of the band rows within the scope whose `min` is at most the number, the one with the
-greatest `min`. Coasters with breaks at 1, 4, 8 and 12: a quantity of 3 picks the 1-row, 4 the
-4-row, 11 the 8-row, 12 the 12-row. No row at or below the number (a product with no breaks, a
-line with no product yet, an empty number) leaves the link empty, and what is copied through it
-is emptied too: `coalesce` in the formula says what that means ("multiplier 1"). The number is
-compared exactly, as a formula counts, on every engine.
-
-**Past the top.** A picked band with a `max` the number is past is over it. With `"over": "refuse"`
-the write is refused `422` `VALIDATION_FAILED` with the code `out-of-range` on the number's column
-(through the public API, `PUBLIC_WRITE_REFUSED` with `reason: "out-of-range"` and the column). With
-`"over": "empty"` the link is left empty: an order over the top delivery band goes through with no
-delivery price, for the shop to quote by hand.
