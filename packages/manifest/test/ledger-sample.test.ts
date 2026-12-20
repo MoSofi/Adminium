@@ -8,7 +8,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { installFloorWords, sampleSectionIssues, validateManifest, type AddOnManifest, type AppManifest, type SampleBundle } from '../src/index.js';
+import { installFloorWords, sampleSectionIssues, validateManifest, WORD_FLOORS, type AddOnManifest, type AppManifest, type SampleBundle } from '../src/index.js';
 import { LEDGER, LEDGER_HOST, LEDGER_KIT } from './ledger-kit-fixture.js';
 
 type Doc = Record<string, unknown>;
@@ -30,6 +30,8 @@ function kit(sampled: readonly string[], min = '0.4.2'): Doc {
     decides: [{ input: 'amount', min: '0', max: { read: 'accounts', column: 'balance' } }],
     writes: ['entries'],
   };
+  // Gives back only: nothing a sample's rows run.
+  actions['giveback'] = { ...structuredClone(actions['count']!), phases: ['reverse'] };
   for (const name of sampled) actions[name] = { ...actions[name], sample: true };
   doc.addOn = { ...doc.addOn, ledgers: [{ ...structuredClone(LEDGER), actions }] };
   doc.compatibility = { minAdminiumVersion: min };
@@ -57,6 +59,17 @@ describe("an action an app's sample rows may post into", () => {
     const issues = issuesOf(kit(['pay'])).filter((issue) => issue.code === 'LEDGER_SAMPLE');
     expect(issues.map((issue) => issue.path)).toEqual(['addOn.ledgers.0.actions.pay.sample']);
     expect(issues[0]!.message).toMatch(/decides an amount a card may pay/);
+  });
+
+  it('is never one with no post phase, the only one a sample runs', () => {
+    const issues = issuesOf(kit(['giveback'])).filter((issue) => issue.code === 'LEDGER_SAMPLE');
+    expect(issues.map((issue) => issue.path)).toEqual(['addOn.ledgers.0.actions.giveback.sample']);
+    expect(issues[0]!.message).toMatch(/has no "post" phase/);
+  });
+
+  it('is read by 0.4.2', () => {
+    expect(WORD_FLOORS['ledger.sample']).toBe('0.4.2');
+    expect(installFloorWords(kit([]) as never).some((found) => found.word === 'ledger.sample')).toBe(false);
   });
 
   it("does not let an app's rows for the add-on bring the ledger's history: its entries and receipts are still refused", () => {
