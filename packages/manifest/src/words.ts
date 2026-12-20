@@ -106,7 +106,7 @@ export const LEARNING_042_FLOOR = '0.4.2';
  * requests for a person another service signed in, or for a guest who confirms by mail. The release round sets the
  * real version here, in this one edit.
  */
-export const DESK_INTAKE_FLOOR = '0.4.1';
+export const DESK_INTAKE_FLOOR = '0.4.3';
 
 /** Whether an entry's chain of `visibleWith` parents ends on an entry that asks nothing of its reader (`openChild`, raw). */
 function openParent(entries: readonly unknown[], index: number, seen: ReadonlySet<number> = new Set()): boolean {
