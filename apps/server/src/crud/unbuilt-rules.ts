@@ -752,6 +752,8 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'emailTemplates.attachInPart',
   // Two columns of a row compared by a formula, links included (manifest formula.ts `same`, worked out by crud/formulas.ts).
   'formula.same',
+  // A buyer's withdrawal from a purchase, made online (routes/public/withdraw.ts).
+  'payments.withdraw',
 ];
 
 /**

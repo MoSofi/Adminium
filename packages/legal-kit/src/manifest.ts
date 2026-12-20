@@ -70,6 +70,8 @@ const opt = { nullable: true } as const;
 const onChecked = { column: 'checked', values: [true] };
 
 export interface WithdrawalsTableOptions {
+  /** The table's name, for an app that keeps a `withdrawals` table of its own (a purchase's, with its refund). Default `withdrawals`. */
+  ref?: string;
   /** The table a declaration is linked to by staff, or null for an app whose staff link nothing. Default `orders`. */
   orders?: string | null;
   /** Words in place of the defaults, for an app whose contracts are not orders (a booking or a purchase). */
@@ -125,7 +127,7 @@ export function withdrawalsTable(options: WithdrawalsTableOptions = {}): Table {
     { ref: 'checked_by', type: 'text', maxLength: 80, ...opt, label: labels('checkedBy'), rules: { stamp: { set: 'user-name', on: onChecked } } },
     { ref: 'staff_note', type: 'text', maxLength: 500, ...opt, label: labels('staffNote') },
   ];
-  return { ref: WITHDRAWALS, keep: { law: 'contract' }, label: labels('cancellation'), labelPlural: labels('cancellations'), keyField: 'number', columns };
+  return { ref: options.ref ?? WITHDRAWALS, keep: { law: 'contract' }, label: labels('cancellation'), labelPlural: labels('cancellations'), keyField: 'number', columns };
 }
 
 /** The caps on "Cancel a contract". Defaults: 2 a day per address, 3 an hour per visitor, 30 an hour per install. */
@@ -136,9 +138,11 @@ export interface WithdrawCaps {
   perIpHour?: number;
   /** Declarations an hour through the install's customer key: what bounds the receipts sent a day (24 times it). */
   perKeyHour?: number;
+  /** The declarations' table, when it is not `withdrawals` (`withdrawalsTable({ ref })`). */
+  table?: string;
 }
 
-export const WITHDRAW_CAPS: Required<WithdrawCaps> = { perAddressDay: 2, perIpHour: 3, perKeyHour: 30 };
+export const WITHDRAW_CAPS: Required<Omit<WithdrawCaps, 'table'>> = { perAddressDay: 2, perIpHour: 3, perKeyHour: 30 };
 
 /**
  * The public entry behind "Cancel a contract": anyone, signed in or not,
@@ -150,7 +154,7 @@ export const WITHDRAW_CAPS: Required<WithdrawCaps> = { perAddressDay: 2, perIpHo
 export function withdrawEntry(caps: WithdrawCaps = {}): Record<string, unknown> {
   const { perAddressDay, perIpHour, perKeyHour } = { ...WITHDRAW_CAPS, ...caps };
   return {
-    table: WITHDRAWALS,
+    table: caps.table ?? WITHDRAWALS,
     methods: ['POST'],
     humanCheck: true,
     everySurface: true,
@@ -168,10 +172,10 @@ export function withdrawEntry(caps: WithdrawCaps = {}): Record<string, unknown> 
  * declaration names nobody's account), downloaded with the person's data, and
  * on erase kept with the row, which the law keeps for the contract's time.
  */
-export function withdrawalPeopleCopies(): Record<string, unknown>[] {
+export function withdrawalPeopleCopies(table: string = WITHDRAWALS): Record<string, unknown>[] {
   return [
-    { table: WITHDRAWALS, column: 'name', holds: 'name' },
-    { table: WITHDRAWALS, column: 'email', holds: 'email' },
+    { table, column: 'name', holds: 'name' },
+    { table, column: 'email', holds: 'email' },
   ];
 }
 
@@ -180,8 +184,8 @@ export const RECEIPT_KIND = 'withdrawal-receipt';
 export const RECEIPT_LINK = 'withdrawal_id';
 
 /** The outbox table's column that links a message to its declaration. */
-export function receiptLinkColumn(): Column {
-  return { ref: RECEIPT_LINK, type: 'fk', references: WITHDRAWALS, ...opt, label: labels('cancellation') };
+export function receiptLinkColumn(table: string = WITHDRAWALS): Column {
+  return { ref: RECEIPT_LINK, type: 'fk', references: table, ...opt, label: labels('cancellation') };
 }
 
 /** Receipts a day an install sends at most by default; past it a receipt waits, held, until staff release it. */
@@ -198,6 +202,8 @@ export interface ReceiptProducerOptions {
    * cap out, for an app whose `minAdminiumVersion` is older than {@link RECEIPT_CAP_FLOOR}.
    */
   dailyCap?: number | null;
+  /** The declarations' table, when it is not `withdrawals` (`withdrawalsTable({ ref })`). */
+  table?: string;
 }
 
 /**
@@ -213,11 +219,11 @@ export interface ReceiptProducerOptions {
  * A plain string is the kind, as before.
  */
 export function receiptProducer(options: string | ReceiptProducerOptions = {}): Record<string, unknown> {
-  const { kind = RECEIPT_KIND, dailyCap = RECEIPT_DAILY_CAP } = typeof options === 'string' ? { kind: options } : options;
+  const { kind = RECEIPT_KIND, dailyCap = RECEIPT_DAILY_CAP, table = WITHDRAWALS } = typeof options === 'string' ? { kind: options } : options;
   return {
     kind,
     link: RECEIPT_LINK,
-    onCreate: { table: WITHDRAWALS },
+    onCreate: { table },
     recipient: { column: 'email', name: 'name', language: 'language' },
     ...(dailyCap === null ? {} : { dailyCap }),
   };

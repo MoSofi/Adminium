@@ -110,7 +110,8 @@ export const LEARNING_043_FLOOR = '0.4.3';
 
 /**
  * The first Adminium that answers plan 92's 0.4.4 asks: a formula comparing two columns of its row (`formula.same`),
- * and whether a staff member has a second factor (`column.secondFactor`).
+ * whether a staff member has a second factor (`column.secondFactor`), and a buyer's withdrawal made online
+ * (`payments.withdraw`).
  * The release round sets it here.
  */
 export const LEARNING_044_FLOOR = '0.4.4';
@@ -920,6 +921,8 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'formula.same',
   // Whether a staff member has a second factor, a bool Adminium keeps (LEARNING_044_FLOOR).
   'column.secondFactor',
+  // A buyer's withdrawal from a purchase, made online (LEARNING_044_FLOOR).
+  'payments.withdraw',
 ] as const;
 export type ManifestWordName = (typeof INSTALL_FLOOR_WORD_NAMES)[number];
 
@@ -1423,6 +1426,7 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'emailTemplates.attachInPart': LEARNING_043_FLOOR,
   'formula.same': LEARNING_044_FLOOR,
   'column.secondFactor': LEARNING_044_FLOOR,
+  'payments.withdraw': LEARNING_044_FLOOR,
 };
 
 /** The kinds of file a column takes from the release that cleans SVG and reads models and fonts whole (`ASSET_FILE_KINDS`). */
@@ -1607,6 +1611,8 @@ export function installFloorWords(document: unknown): ManifestWord[] {
       if (refundOn !== null && ((isDoc(refundOn['before']) && refundOn['before']['binds'] !== undefined) || list(refundOn['moves']).some((move) => isDoc(move) && list(move['by']).includes('staff')))) {
         out.push({ word: 'payments.refundOnStaff', path: `payments.payables.${String(p)}.refundOn` });
       }
+      // A buyer withdraws from the purchase online (LEARNING_044_FLOOR).
+      if (payable['withdraw'] !== undefined) out.push({ word: 'payments.withdraw', path: `payments.payables.${String(p)}.withdraw` });
     });
     // A row removed through a public entry of an app (an add-on's own link says `publicAccess.ownDelete`).
     list(document['publicAccess']).forEach((entry, e) => {
