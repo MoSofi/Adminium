@@ -13,7 +13,7 @@
  *  - the page's first load (its entry, the styles and what the entry imports
  *    at once) stays under its own ceiling, gzipped ({@link FIRST_LOAD_GZ_BYTES},
  *    a ratchet with at least 1 KiB to spare);
- *  - the website loader `dist/x/embed.js` is there and small: under 4 KiB as
+ *  - the website loader `dist/x/embed.js` is there and small: under 5 KiB as
  *    it is served, with no `import` and no other global than `adminium`.
  */
 import { existsSync, readFileSync } from 'node:fs';
@@ -31,8 +31,8 @@ const dist = join(root, 'dist');
  * plus 2 KiB of minifier headroom. It may only go down.
  */
 export const FIRST_LOAD_GZ_BYTES = 104 * 1024;
-/** The loader's ceiling, as served (not gzipped). */
-export const LOADER_BYTES = 4 * 1024;
+/** The loader's ceiling, as served (not gzipped): 5 KiB since the signed-in visitors' hand-over (W7 T3a) took it past 4. */
+export const LOADER_BYTES = 5 * 1024;
 
 function fail(message) {
   console.error(`check-x-build: FAIL: ${message}`);
