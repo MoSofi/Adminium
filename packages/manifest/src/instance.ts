@@ -63,6 +63,8 @@ export const INSTANCE_SYSTEM_EMAIL_KEYS = [
   'payment-receipt',
   'sign-up-confirm',
   'membership-cancel-received',
+  'membership-ending',
+  'membership-trial-reminder',
   'chat-reply',
   'connect-link',
   'account-connected',
