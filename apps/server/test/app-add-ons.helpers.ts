@@ -53,6 +53,7 @@ import { memoryStorage } from './memory-storage.helpers.js';
 import { keepAddOnInstalls } from '../src/apps/table-ref.js';
 import { moveLandingPages } from '../src/landing/move-pages.js';
 import { TEST_SECRET } from './helpers.js';
+import { APP_VERSION } from '../src/version.js';
 
 export type Dialect = 'sqlite' | 'postgres' | 'mysql';
 const POSTGRES_URL = process.env.TEST_POSTGRES_URL || undefined;
@@ -324,7 +325,7 @@ export async function addOnHarness(dialect: Dialect, opts: HarnessOptions = {}):
     files: sampleFiles as unknown as SampleDataDeps['files'],
   };
   await app.register(
-    addOnRoutes({ ...installer, serverVersion: '0.4.0', catalog, sampleData, ...(runtime === undefined ? {} : { runtime }) }),
+    addOnRoutes({ ...installer, serverVersion: APP_VERSION, catalog, sampleData, ...(runtime === undefined ? {} : { runtime }) }),
   );
   const views = createPublicViews(meta);
   const invalidated: string[] = [];
@@ -337,7 +338,7 @@ export async function addOnHarness(dialect: Dialect, opts: HarnessOptions = {}):
     }),
     credentialCrypto: CRYPTO,
     directoryKeys: () => [],
-    serverVersion: '0.4.0',
+    serverVersion: APP_VERSION,
     schemaTarget,
     addOns: { installer, catalog, bundledDir, ...(opts.seeded === undefined ? {} : { seeded: opts.seeded }) },
     // As a real server: an app's sample data is asked for through the app's own routes.
