@@ -22,7 +22,10 @@
  *   1. every file named is one the person may read (the files routes' own rule), a JPEG, PNG or WebP of
  *      at most 5 MiB, at most 8 of them (the preset's own `max_pictures`, 4 unless it says more, once
  *      its description is read); the record is one they may open (the data route's own read,
- *      their grants, row limits and masks). A refusal here is answered before Studio is asked anything;
+ *      their grants, row limits and masks), its table named as the database has it or by the preset's
+ *      short name (`products`, kept as `ecommerce_shop_products`). A refusal here is answered before
+ *      Studio is asked anything (a short name the tables of several apps share here is opened once the
+ *      preset says whose it is: after the presets list, still before the run);
  *   2. the preset's description (from the presets list) says which columns it `reads`: of the record,
  *      of a row it links to (`via`), of the last rows that link to it (`of`), of the one row of a
  *      settings table (`single`; an add-on's own when it names one, `addOn`; never a secret or a
@@ -39,6 +42,11 @@
  * add-on that prefixes its tables keeps Media's `media` as `media_media`), and a picture of the run it
  * takes (`files`: `picture#0`) by the file id the picture was kept under. Each run is audited as
  * `studio.run`: the preset, the credits charged, the run and the file ids, never the words.
+ *
+ * WHAT A PAGE IS TOLD BESIDE THE PRESETS: `tables`, by each app and add-on installed here (those
+ * Studio is told of), its short table names as this database names them (`{ "ecommerce-shop":
+ * { "products": "ecommerce_shop_products" } }`), so its record picker and its saves name the real
+ * tables. Only the installs' own tables; Studio is never sent them.
  *
  * WHAT STUDIO IS TOLD OF THIS SERVER: its apps and its add-ons, apart (`apps`, `addons`), each as
  * `key@version`, so it offers the presets they fit (a preset that keeps its results in Media needs
@@ -67,7 +75,7 @@ import { recipientLocale } from '../../i18n/server-i18n.js';
 import { cleanPicture, PictureRefused, readCapped } from '../../public-api/picture.js';
 import { PERMISSIONS } from '../../rbac/permissions.js';
 import { tagRoutes } from '../../security/route-audience.js';
-import { studioAnswer, studioRunBody, studioRunParams, type StudioRunBody } from './schema.js';
+import { studioAnswer, studioPresetsAnswer, studioRunBody, studioRunParams, type StudioRunBody, type StudioTableNames } from './schema.js';
 
 /** How long one list of presets is kept, per language and set of apps. */
 export const STUDIO_PRESETS_TTL_MS = 60_000;
@@ -270,12 +278,62 @@ export function aiStudioRoutes(deps: AiStudioRoutesDeps) {
     if (connectionId === undefined) return asNamed;
     const addOnKeys = new Set((await meta.db.selectFrom('adminium_manifests').select('manifestKey').where('kind', '=', 'add-on').execute()).map((row) => row.manifestKey));
     const rank = (key: string): number => (key === appKey ? 0 : addOnKeys.has(key) ? 1 : 2);
-    const live = (await appTablesRepo(meta).forConnection(connectionId))
-      .filter((record) => record.role === 'app' && (record.state === 'created' || record.state === 'adopted' || record.state === 'shared'))
-      .sort((a, b) => rank(a.appKey) - rank(b.appKey));
+    const live = (await liveTables(connectionId)).sort((a, b) => rank(a.appKey) - rank(b.appKey));
     const names = new Map<string, string>();
     for (const record of live) if (!names.has(record.ref)) names.set(record.ref, realTableOf(record));
     return (ref) => names.get(ref) ?? ref;
+  }
+
+  /** The tables the installs made or took on one database, as their app knows them (`ref`) and as they are named there. */
+  async function liveTables(connectionId: string) {
+    return (await appTablesRepo(meta).forConnection(connectionId)).filter((record) => record.role === 'app' && (record.state === 'created' || record.state === 'adopted' || record.state === 'shared'));
+  }
+
+  /**
+   * A run's record's table as the database names it: the name sent, when the database has that
+   * table, else the one table an install made there under that short name (an add-on page sends the
+   * preset's `products`, kept as `ecommerce_shop_products`). `many` when the installs of several apps
+   * did: the preset's own app says which, once its description is read. Null for none.
+   */
+  async function recordTableOf(connectionId: string, table: string): Promise<string | 'many' | null> {
+    if ((await tableIdOf(meta, connectionId, table)) !== null) return table;
+    const named = new Set((await liveTables(connectionId)).filter((record) => record.ref === table).map((record) => realTableOf(record)));
+    if (named.size > 1) return 'many';
+    return [...named][0] ?? null;
+  }
+
+  /**
+   * The table names an add-on page needs for its record picker and its saves, by each app and
+   * add-on Studio is told of (`installed()`): each short name its install made or took (`products`)
+   * to the table as the database names it (`ecommerce_shop_products`). Only the tables of the
+   * installs; a package with none has an empty map. A key installed on several databases is named
+   * as its first install's database has it.
+   */
+  async function tableNames(): Promise<StudioTableNames> {
+    const rows = await meta.db
+      .selectFrom('adminium_manifests')
+      .select(['id', 'manifestKey', 'connectionId'])
+      .where('status', 'in', ['installed', 'updating'])
+      .where('kind', 'in', ['app', 'add-on'])
+      .orderBy('id')
+      .execute();
+    const out: StudioTableNames = {};
+    for (const row of rows) out[row.manifestKey] ??= {};
+    const keyOf = new Map(rows.map((row) => [row.id, row.manifestKey]));
+    const connections = [...new Set(rows.flatMap((row) => (row.connectionId === null ? [] : [row.connectionId])))];
+    // A plain add-on kept once per server keeps its tables on a database its row does not name.
+    for (const one of await meta.db.selectFrom('adminium_app_tables').select('connectionId').distinct().orderBy('connectionId').execute()) {
+      if (!connections.includes(one.connectionId)) connections.push(one.connectionId);
+    }
+    for (const connectionId of connections) {
+      for (const record of await liveTables(connectionId)) {
+        const key = record.manifestId === null ? undefined : keyOf.get(record.manifestId);
+        if (key === undefined || key !== record.appKey) continue;
+        const names = (out[key] ??= {});
+        names[record.ref] ??= realTableOf(record);
+      }
+    }
+    return out;
   }
 
   async function presetsFor(studio: StudioClient, lang: string): Promise<Row> {
@@ -480,9 +538,11 @@ export function aiStudioRoutes(deps: AiStudioRoutesDeps) {
     tagRoutes(app, 'staff');
     const api = app.withTypeProvider<ZodTypeProvider>();
 
-    api.get('/ai/studio/presets', { schema: { response: { 200: studioAnswer } } }, async (request) => {
+    api.get('/ai/studio/presets', { schema: { response: { 200: studioPresetsAnswer } } }, async (request) => {
       const { userId, studio } = await person(request);
-      return await presetsFor(studio, bcp47(await recipientLocale(meta, userId)));
+      const answer = await presetsFor(studio, bcp47(await recipientLocale(meta, userId)));
+      // Beside Studio's list: each app's and add-on's short table names as this database names them.
+      return { ...answer, tables: await tableNames() };
     });
 
     api.get('/ai/studio/credits', { schema: { response: { 200: studioAnswer } } }, async (request) => {
@@ -509,16 +569,20 @@ export function aiStudioRoutes(deps: AiStudioRoutesDeps) {
         let own: { id: string; name: string; primaryKey: string[] } | null = null;
         let opened: Row | null = null;
         const record = body.record;
-        if (record !== undefined) {
+        // The record's table by the name sent, or by the preset's short name as an install made it here.
+        const recordTable = record === undefined ? null : await recordTableOf(record.connectionId, record.table);
+        const openRecord = async (name: string | null): Promise<{ own: { id: string; name: string; primaryKey: string[] }; opened: Row } | null> => {
+          if (record === undefined) return null;
           const missing = (): NotFoundError => new NotFoundError('That record was not found.', { connectionId: record.connectionId, table: record.table });
-          const tableId = await tableIdOf(meta, record.connectionId, record.table);
+          const tableId = name === null ? null : await tableIdOf(meta, record.connectionId, name);
           if (tableId === null) throw missing();
           const table = (await loadSnapshotView(meta, record.connectionId).catch(() => null))?.linkTable(tableId) ?? null;
           if (table === null) throw missing();
-          own = { id: table.id, name: table.name, primaryKey: table.primaryKey };
-          opened = await readAsPerson(app, request, record.connectionId, table.id, String(record.id));
-          if (opened === null) throw missing();
-        }
+          const row = await readAsPerson(app, request, record.connectionId, table.id, String(record.id));
+          if (row === null) throw missing();
+          return { own: { id: table.id, name: table.name, primaryKey: table.primaryKey }, opened: row };
+        };
+        if (recordTable !== 'many') ({ own, opened } = (await openRecord(recordTable)) ?? { own: null, opened: null });
         const keepFor = record?.connectionId ?? body.connectionId;
         if (record === undefined && body.connectionId !== undefined && (await meta.db.selectFrom('adminium_connections').select('id').where('id', '=', body.connectionId).executeTakeFirst()) === undefined) {
           throw new NotFoundError('That database was not found.', { connectionId: body.connectionId });
@@ -547,6 +611,8 @@ export function aiStudioRoutes(deps: AiStudioRoutesDeps) {
         }
         // The preset's short table names, as the database of the run has them (Studio is sent the short ones).
         const tablesHere = await tableNamer(keepFor, preset.appKey);
+        // A short name several apps' tables have here: the preset's own app's.
+        if (record !== undefined && recordTable === 'many') ({ own, opened } = (await openRecord(tablesHere(record.table))) ?? { own: null, opened: null });
         let wireRecord: { table: string; values: Row } | undefined;
         if (record !== undefined && own !== null && opened !== null && preset.reads.length > 0) {
           const first = preset.reads[0]!;

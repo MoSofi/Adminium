@@ -421,9 +421,19 @@ export interface StudioNewRow {
   files?: Record<string, string>;
 }
 
+/**
+ * A preset's short table names as this database names them, by app or add-on key: for each app and
+ * add-on installed here, each short name its install made (`products`) to the real table
+ * (`ecommerce_shop_products`). Only the tables of installed packages; a package with none has an
+ * empty map. A page names the real table in its record picker, a run's `record` and its saves.
+ */
+export type StudioTableNames = { [appOrAddOnKey: string]: { [shortName: string]: string } };
+
 export interface StudioPresets {
   lang: string;
   presets: readonly StudioPreset[];
+  /** The short table names of each app and add-on here, as this database names them. */
+  tables: StudioTableNames;
 }
 
 export interface StudioCredits {

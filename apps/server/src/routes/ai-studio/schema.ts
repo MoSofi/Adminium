@@ -52,3 +52,10 @@ export const studioFileResult = studioPictureResult.extend({ kind: z.literal('fi
  * pictures and files they take by file id; `notes` beside Studio's, a file not kept.
  */
 export const studioAnswer = z.object({}).passthrough();
+
+/** By each app and add-on installed here, its short table names (`products`) to the tables as this database names them (`ecommerce_shop_products`). */
+export const studioTableNames = z.record(z.string(), z.record(z.string(), z.string()));
+export type StudioTableNames = z.infer<typeof studioTableNames>;
+
+/** Studio's presets, passed on, and beside them this server's `tables`: what an add-on page saves into and picks records from. */
+export const studioPresetsAnswer = z.object({ tables: studioTableNames }).passthrough();

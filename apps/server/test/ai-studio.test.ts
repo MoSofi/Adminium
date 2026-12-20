@@ -13,6 +13,7 @@ import { appTablesRepo, filesRepo, manifestsRepo, overridesRepo, permissionsRepo
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { studioConfig } from '../src/ai-studio/config.js';
+import { runIntrospection } from '../src/connections/introspect.js';
 import { NEVER_ARCHIVED_TABLES } from '../src/archive/policy.js';
 import { png } from './picture-images.js';
 import { ENGINES, world, type PersonName, type World } from './row-limit-world.js';
@@ -61,6 +62,15 @@ const PRINT = {
     { table: 'crews', as: 'settings', single: true, columns: ['name', 'id'] },
     { table: 'settings', as: 'customiser', single: true, addOn: 'customiser', columns: ['name', 'user_id'] },
   ],
+};
+
+/** A preset of an app that prefixes its tables: Online Shop's `products` is `ecommerce_shop_products` on the database. */
+const SHOP = {
+  ...PRESET,
+  id: 'ecommerce-shop/product-texts',
+  app: 'ecommerce-shop@0.2.28',
+  inputs: [],
+  reads: [{ table: 'products', columns: ['name'] }],
 };
 
 interface Seen {
@@ -150,7 +160,7 @@ class FakeStudio {
     if (req.headers.authorization !== `Bearer ${KEY}`) return send(401, { error: { message: 'Unknown Studio key.', type: 'invalid_api_key' } });
     if (req.method === 'GET' && url.startsWith('/studio/v1/presets')) {
       const lang = new URL(url, 'http://x').searchParams.get('lang');
-      return send(200, { api: 'studio-api@1', lang, presets: [PRESET, PRINT] });
+      return send(200, { api: 'studio-api@1', lang, presets: [PRESET, PRINT, SHOP] });
     }
     if (req.method === 'GET' && url === '/studio/v1/credits') {
       return send(200, { api: 'studio-api@1', tier: 'paid', credits_left: 120, payg: { on: false, left: 0 }, resets_at: null, free_run: false, billing_url: 'https://adminium.app/account/billing/' });
@@ -237,6 +247,10 @@ for (const [dialect, available] of ENGINES) {
       await studio.start();
       w = await world(dialect, { env: { ADMINIUM_STUDIO_URL: studio.url, ADMINIUM_STUDIO_KEY: KEY }, compose: { studioSeam: { runTimeoutMs: 400 } } });
       deals = w.id('deals');
+      // Online Shop's products, under its prefix, read before any request: its install is recorded by the last test.
+      await w.run('CREATE TABLE ecommerce_shop_products (id INTEGER PRIMARY KEY, name VARCHAR(100) NOT NULL, description TEXT)');
+      await w.run("INSERT INTO ecommerce_shop_products (id, name, description) VALUES (1, 'Pine Mug 12 oz', 'A mug')");
+      await runIntrospection({ manager: w.manager, meta: w.meta, connectionId: w.connectionId });
       // An app installed here: what Studio fits its presets to.
       await manifestsRepo(w.meta, { encrypt: (value) => value, decrypt: (value) => value }).install({ manifestKey: 'crm', version: '1.2.0', kind: 'app', source: 'file', document: {}, status: 'installed' });
       // An add-on installed here, whose table is kept under its prefix: `media` is `media_media` on this database.
@@ -275,7 +289,8 @@ for (const [dialect, available] of ENGINES) {
     it('passes the presets through, in the person’s language and for the apps installed, once a minute', async () => {
       const first = await call('dana', 'GET', 'ai/studio/presets');
       expect(first.statusCode, first.body).toBe(200);
-      expect(json(first)).toEqual({ api: 'studio-api@1', lang: 'en-US', presets: [PRESET, PRINT] });
+      // Beside them, each app's and add-on's tables as this database names them: only the installs' own.
+      expect(json(first)).toEqual({ api: 'studio-api@1', lang: 'en-US', presets: [PRESET, PRINT, SHOP], tables: { crm: {}, customiser: { settings: w.id('agents') }, media: { media: 'media_media' } } });
       const second = await call('dana', 'GET', 'ai/studio/presets');
       expect(json(second)).toEqual(json(first));
       const hits = studio.hits('presets');
@@ -534,6 +549,31 @@ for (const [dialect, available] of ENGINES) {
       const allowed = async (who: Who): Promise<boolean> => json<{ data: { studio: { allowed: boolean } } }>(await call(who, 'GET', 'bootstrap')).data.studio.allowed;
       expect(await allowed('dana')).toBe(true);
       expect(await allowed('omar')).toBe(false);
+    });
+
+    it('runs a preset of an app that prefixes its tables on a record named by its short name, or by its real one', async () => {
+      const crypto = { encrypt: (value: string) => value, decrypt: (value: string) => value };
+      const shop = await manifestsRepo(w.meta, crypto).install({ manifestKey: 'ecommerce-shop', version: '0.2.28', kind: 'app', source: 'file', document: {}, connectionId: w.connectionId, status: 'installed' });
+      await appTablesRepo(w.meta).record({ appKey: 'ecommerce-shop', manifestId: shop.row.id, connectionId: w.connectionId, ref: 'products', tableName: 'ecommerce_shop_products', owned: true, state: 'created', prefix: 'ecommerce_shop_' });
+      // A table an uninstalled app left behind is nobody's: it is not named.
+      await appTablesRepo(w.meta).record({ appKey: 'gone-app', manifestId: null, connectionId: w.connectionId, ref: 'products', tableName: 'gone_app_products', owned: true, state: 'created', prefix: 'gone_app_' });
+      const products = (await w.model()).tables.find((table) => table.name === 'ecommerce_shop_products')!.id;
+      const maker = (await rolesRepo(w.meta).findBySlug('maker'))!.id;
+      await permissionsRepo(w.meta).grant(maker, 'table', `${w.connectionId}/${products}`, { read: true, create: false, update: false, delete: false, export: false, import: false } as never);
+
+      const presets = json<{ tables: Record<string, Record<string, string>> }>(await call('dana', 'GET', 'ai/studio/presets'));
+      expect(presets.tables).toEqual({ crm: {}, customiser: { settings: w.id('agents') }, 'ecommerce-shop': { products: 'ecommerce_shop_products' }, media: { media: 'media_media' } });
+
+      for (const table of ['products', 'ecommerce_shop_products']) {
+        studio.seen = [];
+        const res = await run('dana', { preset: SHOP.id, inputs: {}, record: { connectionId: w.connectionId, table, id: 1 } });
+        expect(res.statusCode, res.body).toBe(200);
+        // Studio is told the preset's short name, and the row's columns it reads.
+        expect(studio.hits('runs')[0]!.body!.record).toEqual({ table: 'products', values: { name: 'Pine Mug 12 oz' } });
+      }
+      // A short name no install made here is still not found.
+      const missing = await run('dana', { preset: SHOP.id, inputs: {}, record: { connectionId: w.connectionId, table: 'nothing_here', id: 1 } });
+      expect(missing.statusCode, missing.body).toBe(404);
     });
   });
 }
