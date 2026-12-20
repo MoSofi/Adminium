@@ -75,10 +75,19 @@ describe('an add-on\'s chat', () => {
 
   it('refuses a table without a column the engine reads', () => {
     for (const part of CHAT_PARTS) {
-      for (const name of Object.keys(CHAT_COLUMNS[part])) {
+      for (const [name, want] of Object.entries(CHAT_COLUMNS[part])) {
+        if (want.optional === true) continue;
         const doc = changed((d) => (tableOf(d, part).columns = tableOf(d, part).columns.filter((column) => column['ref'] !== name)));
         expect(issuesOf(doc).join('\n'), `${part}.${name}`).toContain(`"${part}" holds the ${part}, so it has a column "${name}"`);
       }
+    }
+  });
+
+  it('takes a conversations table without the signed-in visitor columns added later', () => {
+    // An older Live chat has none of them: it still installs, and its chats are not marked signed in.
+    for (const name of ['verified_site', 'verified_account', 'verified_at', 'verified_last_at']) {
+      expect(CHAT_COLUMNS.conversations[name]?.optional, name).toBe(true);
+      expect(issuesOf(changed((d) => (tableOf(d, 'conversations').columns = tableOf(d, 'conversations').columns.filter((column) => column['ref'] !== name)))).join('\n'), name).toBe('');
     }
   });
 
