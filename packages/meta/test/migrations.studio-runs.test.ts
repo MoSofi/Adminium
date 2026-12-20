@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * Wave 0233 (`studio_runs`) and its repo, on every available dialect: a run
+ * Wave 0234 (`studio_runs`) and its repo, on every available dialect: a run
  * is recorded once; one poll of two takes the claim to keep its results; a
  * claim that died is taken over; given back, it is taken again; its results
  * read back as kept; rows go a week after they were made.
@@ -16,7 +16,7 @@ const RUN = '0b5a3f2e-6c1d-4a8e-9f00-1234567890ab';
 const USER = 'u'.repeat(36);
 
 for (const dialect of TEST_DIALECTS) {
-  describe.skipIf(!dialect.available)(`0233_studio_runs [${dialect.name}]`, () => {
+  describe.skipIf(!dialect.available)(`0234_studio_runs [${dialect.name}]`, () => {
     let t: TestDb;
     beforeEach(async () => {
       t = await dialect.make();

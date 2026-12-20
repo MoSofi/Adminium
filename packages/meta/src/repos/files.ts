@@ -70,7 +70,7 @@ export interface StoredFile {
   entityId: string | null;
   /** What the owner's scanner said of a stranger's file; null when none was set up, or it is not a stranger's (0182). */
   scan: FileScanMark | null;
-  /** That AI made the file, and with what; null for every other file (0232). */
+  /** That AI made the file, and with what; null for every other file (0233). */
   made: FileMade | null;
 }
 
@@ -153,7 +153,7 @@ export interface CreateFileInput {
    * ever claim this?", and for a library file the answer is the workspace.
    */
   attachedAt?: number | null;
-  /** That AI made the file (0232). Refused when it is not a mark {@link fileMadeOf} reads back. */
+  /** That AI made the file (0233). Refused when it is not a mark {@link fileMadeOf} reads back. */
   made?: FileMade | null;
 }
 

@@ -8,7 +8,7 @@
  *   POST /ai/studio/runs       run a preset on a record and the person's inputs
  *   GET  /ai/studio/runs/:id   a run's state (a long job is polled on the person's request only)
  *
- * Every run started here is kept in `adminium_studio_runs` (0233): whose it is, so a poll by anybody
+ * Every run started here is kept in `adminium_studio_runs` (0234): whose it is, so a poll by anybody
  * else finds nothing, and the first time a poll finds a long job done, its results as kept here
  * (each picture or file by its file id), answered to every later poll, after a restart too. One
  * poll keeps them (a claim in the database); rows go a week after they were made (the nightly sweep).
@@ -247,7 +247,7 @@ export function aiStudioRoutes(deps: AiStudioRoutesDeps) {
   const { canRead } = fileReadRule(deps);
   /** Studio's presets, by language and apps: one list a minute for the whole install. */
   const presetsCache = new Map<string, { at: number; answer: Row }>();
-  /** Runs started here: whose they are, and once a poll found them done, what came back, kept (0233). */
+  /** Runs started here: whose they are, and once a poll found them done, what came back, kept (0234). */
   const studioRuns = studioRunsRepo(meta);
 
   /** The person behind a request, holding `ai.make`, on a server with Studio on: their id and Studio. */

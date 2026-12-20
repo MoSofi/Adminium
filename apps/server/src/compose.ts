@@ -6663,7 +6663,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     } catch (error) {
       app.log.warn({ err: error }, 'retention sweep: translations purge failed');
     }
-    // Adminium Studio's runs a week after they were made (0233): a long job is polled within hours.
+    // Adminium Studio's runs a week after they were made (0234): a long job is polled within hours.
     let studioRuns: number | null = null;
     try {
       studioRuns = await studioRunsRepo(meta).gc(at - STUDIO_RUN_KEEP_MS);

@@ -91,7 +91,7 @@ export const fileView = z.object({
    */
   served: z.enum(['preview', 'download']).optional(),
   /**
-   * That AI made the file, and with what (0232): the screen says "Made with
+   * That AI made the file, and with what (0233): the screen says "Made with
    * AI" beside it, and a picture is served with that mark written in. Null
    * for every other file.
    */

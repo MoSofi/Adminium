@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * Wave 0232 — a file AI made, and by what.
+ * Wave 0233 — a file AI made, and by what.
  *
  * Adminium Studio makes pictures with AI and hands them to the person who
  * asked as their own uploads. The EU AI Act (Art. 50) wants such a picture

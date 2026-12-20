@@ -194,8 +194,8 @@ import { up as up0226 } from './0226_refund_occurred.js';
 import { up as up0227 } from './0227_payment_fee.js';
 import { up as up0230 } from './0230_role_second_factor.js';
 import { up as up0231 } from './0231_membership_first_access.js';
-import { up as up0232 } from './0232_file_made.js';
-import { up as up0233 } from './0233_studio_runs.js';
+import { up as up0233 } from './0233_file_made.js';
+import { up as up0234 } from './0234_studio_runs.js';
 import { up as up0030 } from './0030_report_documents.js';
 
 export interface MetaMigration {
@@ -377,6 +377,6 @@ export const ALL_MIGRATIONS: readonly MetaMigration[] = [
   { name: '0227_payment_fee', up: up0227 },
   { name: '0230_role_second_factor', up: up0230 },
   { name: '0231_membership_first_access', up: up0231 },
-  { name: '0232_file_made', up: up0232 },
-  { name: '0233_studio_runs', up: up0233 },
+  { name: '0233_file_made', up: up0233 },
+  { name: '0234_studio_runs', up: up0234 },
 ];
