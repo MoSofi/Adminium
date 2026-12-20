@@ -67,6 +67,19 @@ export type Release = z.infer<typeof releaseSchema>;
 /** Newest first — the page renders in array order. */
 const RAW: unknown = [
   {
+    version: '0.4.3',
+    date: '2026-12-20',
+    title: 'Cancelling a membership as the law asks, and mail inside an app’s parts',
+    summary:
+      'The public cancel page asks what § 312k BGB asks and quotes it back, and memberships made from 1 January 2027 follow the UK subscription rules where they apply. Mail in a part of an app that needs an add-on may read that add-on’s settings and attach its documents.',
+    changes: [
+      { tag: 'New', text: 'The cancel page asks the type of cancellation, the name and address, the plan and the end day, ends the membership on or after a later day the member names, and quotes everything back in the receipt.' },
+      { tag: 'New', text: 'Under the UK subscription rules (from 1 January 2027, when the shop country is the United Kingdom or the Memberships settings say so) Adminium sends an end-of-contract notice on every cancel and withdrawal, and a reminder before a trial with a card is first charged.' },
+      { tag: 'New', text: 'A message in a part whose feature needs an add-on may read that add-on’s settings (`outbox.settingInPart`), so an invoice reminder follows the invoice’s own ladder, and may attach the add-on’s document (`emailTemplates.attachInPart`), so the invoice goes with its mail.' },
+      { tag: 'Security', text: 'Only owners read the reason for an extraordinary cancellation, and the receipt asks the member not to send a doctor’s note or name an illness by e-mail.' },
+    ],
+  },
+  {
     version: '0.4.2',
     date: '2026-12-20',
     title: 'A member opens what their plan covers',
