@@ -11,7 +11,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { drawersFor } from '../src/documents/app-documents.js';
 import { addOnSettingsGrantHeld } from '../src/rbac/add-on-grant.js';
-import { addOnHarness, type Harness } from './app-add-ons.helpers.js';
+import { addOnHarness, addOnManifest, CRYPTO, type Harness } from './app-add-ons.helpers.js';
 import { stockKitManifest } from './fixtures/stock-kit/index.js';
 import { LEGS, writerFor, type InvoicingHarness } from './invoicing-install.helpers.js';
 
@@ -86,6 +86,34 @@ describe.each(LEGS)('an add-on installed with no app — %s', (dialect, availabl
     // Exactly what is left may still be taken.
     await w.create('takes', { item_id: flour['id'], qty: '2.00' });
     expect(Number((await h.rows('SELECT taken FROM stock_kit_items'))[0]!['taken'])).toBe(5);
+  });
+});
+
+/**
+ * An add-on with a role and a page and no tables at all (no `requiredSchema`), as the Studio add-on is:
+ * it installs as an app does, and its writers read no tables it does not have. Its install stopped at
+ * the writers stage (409 `ADD_ON_INSTALL_INCOMPLETE`, "reading 'tables'") from 0.3.18 on.
+ */
+const roleOnly = (): Record<string, unknown> =>
+  addOnManifest('role-only', {
+    compatibility: { minAdminiumVersion: '0.3.18', requires: [] },
+    roles: [{ key: 'maker', name: 'Maker', permissions: ['page:@role-only:view'] }],
+    addOn: { hostApi: 1, pages: [{ ref: 'role-only', title: { key: 'addon.role-only.page', fallback: 'Role only' }, icon: 'sparkles', client: 'dist/page.js', nav: { group: 'workspace', order: 30 } }] },
+  });
+
+describe.each(LEGS)('an add-on with a role and no tables — %s', (dialect, available) => {
+  it.runIf(available)('installs on the database: its role made, holding its page, and nothing read of tables it has none of', async () => {
+    h = await addOnHarness(dialect, { unbuiltWords: {} });
+    await h.stageAddOn(roleOnly(), { files: { 'dist/page.js': 'export const page = 1;' } });
+    const reply = await h.inject({ method: 'POST', url: '/add-ons', payload: { key: 'role-only', version: '1.0.0', attachTo: [] } });
+    expect(reply.statusCode, reply.body).toBe(200);
+    const [row] = (await manifestsRepo(h.meta, CRYPTO).listByKey('role-only')).filter((one) => one.row.kind === 'add-on');
+    expect(row?.row.status).toBe('installed');
+    expect(row?.row.connectionId).toBe(h.connectionId);
+    const role = (await rolesRepo(h.meta).list()).find((one) => one.appKey === 'role-only');
+    expect(role?.name).toBe('Maker');
+    expect((await permissionsRepo(h.meta).find(role!.id, 'page', 'role-only'))?.actions).toMatchObject({ view: true });
+    expect(await appTablesRepo(h.meta).forInstall(h.connectionId, 'role-only')).toEqual([]);
   });
 });
 

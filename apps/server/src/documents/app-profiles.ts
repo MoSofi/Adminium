@@ -146,7 +146,7 @@ function nameOf(text: AppDocument['name']): string {
  * so the install's check step can show them before anything is written.
  */
 export function planAppProfiles(manifest: AppManifest, shapes: InstalledShapes): { planned: PlannedProfile[]; skipped: SkippedProfile[] } {
-  const tables = manifest.requiredSchema.tables;
+  const tables = manifest.requiredSchema?.tables ?? [];
   const planned: PlannedProfile[] = [];
   const skipped: SkippedProfile[] = [];
 
@@ -293,7 +293,7 @@ export function storedProfile(
   manifest: AppManifest,
   realId: (ref: string) => string | null,
 ): StoredProfile | { reason: string } {
-  const tableOf = (ref: string): AppTable | undefined => manifest.requiredSchema.tables.find((t) => t.ref === ref);
+  const tableOf = (ref: string): AppTable | undefined => (manifest.requiredSchema?.tables ?? []).find((t) => t.ref === ref);
   const own = tableOf(plan.table);
   const table = realId(plan.table);
   if (own === undefined || table === null) return { reason: `"${plan.table}" is not a table the install made` };
@@ -488,7 +488,7 @@ export function requestValueIssue(
  */
 export function qrMappingIssue(plan: Pick<PlannedProfile, 'addOn' | 'kind' | 'table' | 'mapping'>, slots: readonly SubjectSlot[] | null, manifest: AppManifest): string | null {
   if (slots === null) return null;
-  const table = (ref: string | undefined) => (ref === undefined ? undefined : manifest.requiredSchema.tables.find((t) => t.ref === ref));
+  const table = (ref: string | undefined) => (ref === undefined ? undefined : (manifest.requiredSchema?.tables ?? []).find((t) => t.ref === ref));
   const isCode = (ref: string | undefined, column: string) => {
     const found = table(ref)?.columns.find((c) => c.ref === column) as { type?: string; rules?: { code?: unknown } } | undefined;
     return found?.type === 'text' && found.rules?.code !== undefined;
@@ -529,7 +529,7 @@ export function qrMappingIssue(plan: Pick<PlannedProfile, 'addOn' | 'kind' | 'ta
  */
 export function pictureMappingIssue(plan: Pick<PlannedProfile, 'addOn' | 'kind' | 'table' | 'mapping'>, slots: readonly SubjectSlot[] | null, manifest: AppManifest): string | null {
   if (slots === null) return null;
-  const own = manifest.requiredSchema.tables.find((t) => t.ref === plan.table);
+  const own = (manifest.requiredSchema?.tables ?? []).find((t) => t.ref === plan.table);
   for (const slot of slots) {
     if (slot.type !== 'picture') continue;
     const mapped = plan.mapping[slot.id] as Record<string, unknown> | undefined;
@@ -741,7 +741,7 @@ export async function makeAppProfiles(input: {
       return real === profile.table && (skip.kind === null || skip.kind === profile.kind);
     });
   if (only !== undefined) return result;
-  const unresolved = input.manifest.requiredSchema.tables.find((table) => input.realId(table.ref) === null);
+  const unresolved = (input.manifest.requiredSchema?.tables ?? []).find((table) => input.realId(table.ref) === null);
   if (unresolved !== undefined) {
     result.skipped.push({ kind: null, table: unresolved.ref, reason: `"${unresolved.ref}" could not be found on the connection, so no document of the app was removed` });
     return result;
