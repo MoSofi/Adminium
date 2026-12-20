@@ -1,5 +1,13 @@
 # @adminium/manifest
 
+## 0.4.2
+
+### Patch Changes
+
+- 7887b96: The enrol door opens a third way: `{ "way": "membership" }`, for a member whose plan opens the course. `publicAccess.enrol.membership` names the member table and the enrolment's link to it, the plans (with conditions that leave out a plan that gives credits), and what a plan opens: every course (`everything`, a column of the plan row such as `covers: "all"`), the courses its link table names (`cover`, a collection), or both. The door writes the enrolment naming the person's own current membership; a plan that does not open the course is refused (`plan`), and so is a person with no current membership of their own (`membership`). A gate source that would open on such an enrolment without a `member` condition on that link is refused at install, so a member who stops paying loses the course at once, the enrolment and their progress kept. Needs Adminium 0.4.2.
+- 985cec2: An add-on's ledger action may let an app's sample rows post into it (`"sample": true` on the action). Once the app's rows for that add-on are in, each of the app's own sample rows that a rule posts into such an action on its create has the rule's `post` phase run through the write service, so the add-on's own code writes its rows (a payee's share of a sample payment) and every check of a real save holds. What it wrote leaves with the sample, adding again posts nothing twice, and a refused posting takes the app's rows for the add-on out again (`SAMPLE_POST_REFUSED`). Never on an action that holds or decides an amount. Needs Adminium 0.4.2.
+- @adminium/add-on-contracts@0.4.2
+
 ## 0.4.1
 
 ### Patch Changes
