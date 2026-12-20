@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A DESK'S TRUSTED DOOR, on SQLite, Postgres and MySQL, through the whole
  * server: another service opens a request with a key whose role holds the

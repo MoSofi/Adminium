@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A chat agent's "Available" switch (wave 0232), on every available dialect:
  * no row is off; the first press makes the row and the next ones move it, at

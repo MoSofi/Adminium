@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * SIGNED-IN VISITORS ON THE REAL SERVER, on SQLite, Postgres and MySQL: a live
  * chat add-on with the four `verified_*` columns, attached to a help desk, and

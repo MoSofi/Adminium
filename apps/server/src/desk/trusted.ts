@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * THE DESK'S TRUSTED DOOR, in words a request is written by: another service
  * (adminium.app) opens a request for a person it has signed in, or for a

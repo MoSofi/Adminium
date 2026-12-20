@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * chatAvailableRepo — adminium_chat_available (0232): each person's
  * "Available" switch on one website chat install.

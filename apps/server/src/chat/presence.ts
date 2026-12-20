@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHETHER SOMEONE IS THERE TO ANSWER A CHAT: each agent's "Available" switch,
  * and whether they are at a dashboard now.

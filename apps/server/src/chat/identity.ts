@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A SIGNED-IN VISITOR'S IDENTITY: a short-lived token a listed website signs
  * for a person signed in on its own pages, handed to the chat window by the

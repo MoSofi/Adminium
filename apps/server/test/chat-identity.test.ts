@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A SIGNED-IN VISITOR'S TOKEN, read on its own (`chat/identity.ts`), and a
  * website's key as pasted (`forms/websites.ts`): every refusal by its reason,

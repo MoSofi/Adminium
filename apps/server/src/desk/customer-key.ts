@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * The key a desk's customer side is served under on the desk's database: the
  * newest live one of its app. A confirm link is made under it, and its page

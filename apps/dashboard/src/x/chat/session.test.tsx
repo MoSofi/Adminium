@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A signed-in visitor, as the window's session holds them (`session.ts`):
  * the first message and a question carry the website's token; a kept

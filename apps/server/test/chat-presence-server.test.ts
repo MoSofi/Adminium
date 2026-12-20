@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * WHETHER SOMEONE IS THERE TO ANSWER A CHAT, ON THE REAL SERVER, on SQLite,
  * Postgres and MySQL: a live chat add-on whose settings carry

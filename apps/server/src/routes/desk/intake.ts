@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT
 /**
  * A DESK'S TRUSTED DOOR: another service (adminium.app) opens a request at the
  * desk, with a staff API key (`adm_sk_…`) whose role holds the desk's `intake`
