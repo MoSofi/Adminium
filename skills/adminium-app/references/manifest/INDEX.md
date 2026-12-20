@@ -25,7 +25,7 @@
 | `references/manifest/requiredschema--column-rules-7.md` | requiredSchema — Column rules (part 7) | 7834 |
 | `references/manifest/requiredschema--column-rules-8.md` | requiredSchema — Column rules (part 8) | 7842 |
 | `references/manifest/requiredschema--column-rules-9.md` | requiredSchema — Column rules (part 9) | 7695 |
-| `references/manifest/requiredschema--column-rules-10.md` | requiredSchema — Column rules (part 10) | 7461 |
+| `references/manifest/requiredschema--column-rules-10.md` | requiredSchema — Column rules (part 10) | 7616 |
 | `references/manifest/requiredschema--column-rules-11.md` | requiredSchema — Column rules (part 11) | 7417 |
 | `references/manifest/requiredschema--column-rules-12.md` | requiredSchema — Column rules (part 12) | 7488 |
 | `references/manifest/requiredschema--column-rules-13.md` | requiredSchema — Column rules (part 13) | 7351 |
@@ -80,13 +80,13 @@
 | `references/manifest/emails.md` | Emails | 850 |
 | `references/manifest/emails--outbox.md` | Emails — outbox | 6858 |
 | `references/manifest/emails--outbox-2.md` | Emails — outbox (part 2) | 7756 |
-| `references/manifest/emails--outbox-3.md` | Emails — outbox (part 3) | 7612 |
+| `references/manifest/emails--outbox-3.md` | Emails — outbox (part 3) | 7764 |
 | `references/manifest/emails--outbox-4.md` | Emails — outbox (part 4) | 3248 |
 | `references/manifest/emails--a-reply-to-the-rep.md` | Emails — A reply to the rep | 1672 |
 | `references/manifest/emails--marketing-or-service.md` | Emails — Marketing or service | 1710 |
 | `references/manifest/emails--a-kind-s-purpose.md` | Emails — A kind's purpose | 1036 |
 | `references/manifest/emails--a-survey-s-link.md` | Emails — A survey's link | 4389 |
-| `references/manifest/emails--held-messages.md` | Emails — Held messages | 2873 |
+| `references/manifest/emails--held-messages.md` | Emails — Held messages | 4100 |
 | `references/manifest/emails--emailtemplates.md` | Emails — emailTemplates | 7452 |
 | `references/manifest/emails--emailtemplates-2.md` | Emails — emailTemplates (part 2) | 7601 |
 | `references/manifest/texts.md` | Texts | 1894 |

@@ -101,6 +101,45 @@ export const LEARNING_041_FLOOR = '0.4.1';
  */
 export const LEARNING_042_FLOOR = '0.4.2';
 
+/**
+ * The first Adminium whose outbox lets a part (a module whose feature needs an add-on) read that add-on's settings
+ * (`outbox.settingInPart`) and carry its document through a link of the part (`emailTemplates.attachInPart`), with
+ * the add-on suggested rather than required: plan 92's 0.4.3 asks. The release round sets it here.
+ */
+export const LEARNING_043_FLOOR = '0.4.3';
+
+/** Whether a module of the app has a feature that needs the add-on. */
+function moduleNeeds(document: Doc, module: unknown, addOn: string): boolean {
+  if (typeof module !== 'string') return false;
+  const found = list(document['modules']).find((one) => isDoc(one) && one['id'] === module);
+  const feature = isDoc(found) ? found['feature'] : undefined;
+  return list(isDoc(document['addOns']) ? document['addOns']['features'] : undefined).some((one) => isDoc(one) && one['id'] === feature && list(one['requires']).includes(addOn));
+}
+
+/** The 0.4.3 words: an add-on the app only suggests, read or drawn inside a part that needs it. */
+function learning043Words(document: Doc, out: ManifestWord[]): void {
+  const required = new Set(list(isDoc(document['addOns']) ? document['addOns']['requires'] : undefined).flatMap((need) => (isDoc(need) && typeof need['key'] === 'string' ? [need['key']] : [])));
+  const box = isDoc(document['outbox']) ? document['outbox'] : undefined;
+  list(box?.['producers']).forEach((producer, p) => {
+    if (!isDoc(producer)) return;
+    const due = isDoc(producer['due']) && isDoc(producer['due']['days']) ? producer['due']['days']['setting'] : undefined;
+    const to = isDoc(producer['recipient']) ? producer['recipient']['setting'] : undefined;
+    const optional = [due, to].some((source) => isDoc(source) && typeof source['addOn'] === 'string' && !required.has(source['addOn']));
+    if (optional) out.push({ word: 'outbox.settingInPart', path: `outbox.producers.${String(p)}` });
+  });
+  const links = isDoc(box?.['links']) ? (box['links'] as Doc) : {};
+  const tables = list(isDoc(document['requiredSchema']) ? document['requiredSchema']['tables'] : undefined).filter(isDoc);
+  const outboxTable = tables.find((table) => table['ref'] === box?.['table']);
+  list(document['emailTemplates']).forEach((template, t) => {
+    const link = isDoc(template) && isDoc(template['attach']) ? template['attach']['link'] : undefined;
+    const column = typeof link === 'string' ? links[link] : undefined;
+    const references = list(outboxTable?.['columns']).find((one) => isDoc(one) && one['ref'] === column);
+    const target = tables.find((table) => isDoc(references) && table['ref'] === references['references']);
+    const addOn = typeof target?.['builtOn'] === 'string' ? target['builtOn'].split('/')[0] : undefined;
+    if (target !== undefined && addOn !== undefined && !required.has(addOn) && moduleNeeds(document, target['module'], addOn)) out.push({ word: 'emailTemplates.attachInPart', path: `emailTemplates.${String(t)}.attach` });
+  });
+}
+
 /** Whether an entry's chain of `visibleWith` parents ends on an entry that asks nothing of its reader (`openChild`, raw). */
 function openParent(entries: readonly unknown[], index: number, seen: ReadonlySet<number> = new Set()): boolean {
   const entry = entries[index];
@@ -857,6 +896,10 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'ledger.sample',
   // The enrol door's way in by a membership whose plan opens the course (LEARNING_042_FLOOR).
   'publicAccess.enrol.membership',
+  // A part's producer reading the settings of an add-on the app only suggests, and its mail carrying that add-on's
+  // document through a link of the part (LEARNING_043_FLOOR).
+  'outbox.settingInPart',
+  'emailTemplates.attachInPart',
 ] as const;
 export type ManifestWordName = (typeof INSTALL_FLOOR_WORD_NAMES)[number];
 
@@ -1356,6 +1399,8 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'rollup.within': LEARNING_041_FLOOR,
   'ledger.sample': LEARNING_042_FLOOR,
   'publicAccess.enrol.membership': LEARNING_042_FLOOR,
+  'outbox.settingInPart': LEARNING_043_FLOOR,
+  'emailTemplates.attachInPart': LEARNING_043_FLOOR,
 };
 
 /** The kinds of file a column takes from the release that cleans SVG and reads models and fonts whole (`ASSET_FILE_KINDS`). */
@@ -2076,6 +2121,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
     }
   });
   learningAsksWords(document, out);
+  if (document['kind'] !== 'add-on') learning043Words(document, out);
   learningNextWords(document, out);
   return out;
 }

@@ -31,6 +31,7 @@ import { formulaColumns, type FormulaExpr } from './formula.js';
 import { settledUntold, settledUntoldMessage } from './settled.js';
 import { namesAPlaceholder, OTHERWISE_BLOCKS, placeholderPattern, rowPictureName } from './placeholders.js';
 import { MAIL_CLASSES, MAIL_PURPOSES } from './mail-classes.js';
+import { featureNeedsAddOn, shapeIsOptional } from './modules.js';
 import { personalColumn, unlistedColumn } from './public-access.js';
 import { reachedOnlyByUndo, type StateMove } from './states.js';
 import {
@@ -1049,10 +1050,17 @@ export function outboxIssues(
   if (holds && box.columns.due === undefined) {
     out.push({ path: at('columns'), message: 'a held message waits for its due moment: name the outbox\'s due column' });
   }
-  const setting = (source: SettingSource, path: (string | number)[]) => {
+  /**
+   * A setting a producer reads is there whenever the producer queues: the add-on is required, or the producer is of a
+   * part (`module`) whose feature needs the add-on — off, and queueing nothing, while the add-on is not connected — or
+   * is gated by such a feature. The same rule a table's rules are held to (`schema.ts`, `inPartOf`).
+   */
+  const setting = (source: SettingSource, path: (string | number)[], producer?: OutboxProducer) => {
     if ('addOn' in source) {
-      if (!(m.addOns?.requires ?? []).some((need) => need.key === source.addOn)) {
-        out.push({ path, message: `"${source.addOn}" is not required by the app (addOns.requires), so its setting may not be there` });
+      const inPart = producer?.module !== undefined && shapeIsOptional(m, { module: producer.module }, source.addOn);
+      const gated = typeof producer?.gate === 'object' && 'feature' in producer.gate && featureNeedsAddOn(m, producer.gate.feature, source.addOn);
+      if (!(m.addOns?.requires ?? []).some((need) => need.key === source.addOn) && !inPart && !gated) {
+        out.push({ path, message: `"${source.addOn}" is not required by the app (addOns.requires), nor needed by the producer's part (module), so its setting may not be there` });
       }
     } else {
       col(source.table, source.column, null, path, '');
@@ -1227,7 +1235,7 @@ export function outboxIssues(
       if (box.columns.due === undefined) out.push({ path: here('due'), message: 'a due moment is kept in the outbox\'s due column, and none is named' });
       col(linked, due.date, ['date', 'timestamptz'], here('due', 'date'), 'a date');
       if (typeof due.days === 'object') {
-        if ('setting' in due.days) setting(due.days.setting, here('due', 'days', 'setting'));
+        if ('setting' in due.days) setting(due.days.setting, here('due', 'days', 'setting'), producer);
         const by = due.days.byColumn;
         if (by !== undefined) {
           const found = col(linked, by, null, here('due', 'days', 'byColumn'), '');
@@ -1271,7 +1279,7 @@ export function outboxIssues(
       if (other !== null) out.push({ path: here('repeatBy'), message: `a message sent again for each value takes no ${other}: that is one per row or window already` });
     }
     if (producer.recipient !== undefined) {
-      if ('setting' in producer.recipient) setting(producer.recipient.setting, here('recipient', 'setting'));
+      if ('setting' in producer.recipient) setting(producer.recipient.setting, here('recipient', 'setting'), producer);
       else {
         col(linked, producer.recipient.column, ['text'], here('recipient', 'column'), 'a text column');
         if (producer.recipient.name !== undefined) col(linked, producer.recipient.name, ['text'], here('recipient', 'name'), 'a text column');

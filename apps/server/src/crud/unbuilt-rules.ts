@@ -744,6 +744,10 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'ledger.sample',
   // The enrol door's way in by a membership whose plan opens the course (routes/public/index.ts, the enrol door).
   'publicAccess.enrol.membership',
+  // A part's outbox producer reading the settings of an add-on the part needs, and its mail carrying that add-on's
+  // document through a link of the part (outbox/timing.ts reads the setting; the sender draws the document).
+  'outbox.settingInPart',
+  'emailTemplates.attachInPart',
 ];
 
 /**

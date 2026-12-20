@@ -1097,7 +1097,7 @@ made:
 |---|---|
 | `"connection.currency"` | The connection's currency, a three-letter code. The column is `text` of at least 3 characters. |
 | `{ "table", "column" }` | A column of the app's one-row settings table. |
-| `{ "addOn", "setting" }` | A setting of an add-on. The app must require that add-on in [`addOns.requires`](#add-ons), so the setting is always there. |
+| `{ "addOn", "setting" }` | A setting of an add-on. The app must require that add-on in [`addOns.requires`](#add-ons), so the setting is always there — or, for a rule of a table in a part whose feature needs the add-on, and for an outbox producer of such a part (from Adminium 0.4.3), the part needs it. |
 
 The same three settings (the last two) are what `sequence.startSetting` and `format.prefixSetting`
 read. A column with a `default` rule is nullable: when there is nothing to read, it stays empty
@@ -4390,7 +4390,7 @@ A producer may also say:
 | `due` | `{ "date", "days", "at"? }`: when the message comes due, `days` after `date` (a `date` or `timestamptz` of the row it is about), at `at` (`"HH:MM"`, 09:00 by default) on the venue's clock. Not on a `before` producer, which is due by its lead. |
 | `supersede` | A group name (kebab-case, up to 40 characters). When a message of the group comes due for a row, the earlier ones not yet sent are skipped as overtaken, so an invoice never has two reminders ready at once. Needs `due`. |
 | `dropWhen` | 1–4 conditions on the row the message is about: `{ "column", <one test>, "reason" }`, the test being `eq`, `in`, `isNull`, `lte` or `gte`. While one holds, its waiting messages are skipped with the `reason`: `paid`, `void` or `no-longer-needed`. Only a message that waits (`hold`, or `due`) can be dropped. |
-| `recipient` | `{ "setting" }`: send to the address a setting holds (a studio's own `reply_to`), never to the person the row links. The setting is `{ "table", "column" }` of the settings row, or `{ "addOn", "setting" }` of a required add-on. Or `{ "column", "name"?, "language"? }`: send to the address a `text` column of the producing row holds (the friend a ticket is offered to), with that row's `name` column as the name and its `language` column as the message's language. |
+| `recipient` | `{ "setting" }`: send to the address a setting holds (a studio's own `reply_to`), never to the person the row links. The setting is `{ "table", "column" }` of the settings row, or `{ "addOn", "setting" }` of a required add-on, or of one the producer's part needs (see [An add-on a part needs](#an-add-on-a-part-needs-in-the-outbox)). Or `{ "column", "name"?, "language"? }`: send to the address a `text` column of the producing row holds (the friend a ticket is offered to), with that row's `name` column as the name and its `language` column as the message's language. |
 | `replyTo` | `{ "staff": column }`: a reply to the message goes to the person a [staff column](#whose-a-row-is) names, at the address they sign in with. The column is one of the row the message is about (`owner_id`), or of the row one of its links names (`deal_id.owner_id`: the owner of a quote's deal). See [A reply to the rep](#a-reply-to-the-rep). Needs Adminium 0.3.28. |
 | `each` | `{ "from", "through" }`: one message to each person the links reach from the row's `from` column, through 1–3 link tables (`{ "table", "from", "to", "where"? }`), the last giving keys of the recipient's table: a class's members, and their active guardians. Each person their own message, once; past 2000 people nobody is told. On a producer of a create, a change, a reminder (`before`) or by the clock (`every`), never a removal and never with `recipient`. On a reminder or by the clock it needs Adminium 0.4.0-rc.19 (`outbox.eachByClock`). See [People of a school](/guides/apps/school-people/#one-message-to-each-member). Needs Adminium 0.4.0-rc.17. |
 | `staff` | `{ "from"?, "through"?, "user": { "table", "column", "where"? } }`: to staff instead of the outbox's recipient. Each person who signs in here that the app's staff rows name (`user.column`, a [staff column](#whose-a-row-is) of `user.table`) gets their own message at their own sign-in address, read when it is written; a person removed, suspended or only invited gets none. Reached from the row the message is about: its `from` column links a staff row, or, with `through` (1–3 link tables as in `each`), leads there (a course's teachers through `course_staff`). With no `from`: every staff row meeting `user.where` (`[{ "column": "kind", "in": ["office"] }]`). Past 200 people nobody is told. Not with `each`, `recipient`, `hold`, `due` or `optIn`, nor on a removal. Needs Adminium 0.4.0-rc.19 (`outbox.staff`). |
@@ -4613,6 +4613,23 @@ some days after its due date; "ready" means held and due.
                { "column": "status", "eq": "void", "reason": "void" }],
   "onSent": { "table": "projects", "via": "project_id", "set": { "status": "paused" } } }
 ```
+
+#### An add-on a part needs, in the outbox
+
+A producer of a part (`module`) whose feature needs an add-on, or one gated by such a feature
+(`gate: { "feature" }`), may read that add-on's settings — its `due.days.setting` (an invoice's
+ladder) and its `recipient.setting` — while the app only suggests the add-on: the producer queues
+nothing while the part is off, so the setting is there whenever it is read. Any other producer
+reads only the settings of an add-on the app requires. Needs Adminium 0.4.3 (the word
+`outbox.settingInPart`).
+
+The part's mail may carry the add-on's document through the outbox's link to a table of the part
+(the invoice an "invoice sent" mail attaches): the link, and so the document, are there only while
+the part is. Installed without the add-on, the part is left out with the link, and a template that
+no kind sends any more loses its `attach` (and its `calendar`) and the blocks said only beside the
+document. A template that a kind outside the part still sends keeps its document unless it may go
+without it (`attach.optional`): such a message would lose the document it is for, so the install
+without the add-on is refused. Needs Adminium 0.4.3 (the word `emailTemplates.attachInPart`).
 
 What a person may do to a message, through any screen or the data API:
 

@@ -51,6 +51,7 @@ import { widgetDataRoutes } from '../src/routes/widget-data/index.js';
 import { WidgetDataCache } from '../src/widget-data/cache.js';
 import { packageTarball } from './app-bundle-helpers.js';
 import { TEST_SECRET } from './helpers.js';
+import { APP_VERSION } from '../src/version.js';
 
 type Dialect = 'sqlite' | 'postgres' | 'mysql';
 const POSTGRES_URL = process.env.TEST_POSTGRES_URL;
@@ -153,7 +154,7 @@ async function adminApp(meta: MetaDb, manager: ConnectionManager, dataDir: strin
       installed,
       credentialCrypto: { encrypt: (v) => v, decrypt: (v) => v },
       directoryKeys: () => [],
-      serverVersion: '0.4.0',
+      serverVersion: APP_VERSION,
       schemaTarget: createAppSchemaTarget({ meta, manager, crypto: dsnCryptoFromSecret(TEST_SECRET) }),
     }),
   );

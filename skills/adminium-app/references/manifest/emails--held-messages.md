@@ -19,6 +19,23 @@ some days after its due date; "ready" means held and due.
   "onSent": { "table": "projects", "via": "project_id", "set": { "status": "paused" } } }
 ```
 
+#### An add-on a part needs, in the outbox
+
+A producer of a part (`module`) whose feature needs an add-on, or one gated by such a feature
+(`gate: { "feature" }`), may read that add-on's settings — its `due.days.setting` (an invoice's
+ladder) and its `recipient.setting` — while the app only suggests the add-on: the producer queues
+nothing while the part is off, so the setting is there whenever it is read. Any other producer
+reads only the settings of an add-on the app requires. Needs Adminium 0.4.3 (the word
+`outbox.settingInPart`).
+
+The part's mail may carry the add-on's document through the outbox's link to a table of the part
+(the invoice an "invoice sent" mail attaches): the link, and so the document, are there only while
+the part is. Installed without the add-on, the part is left out with the link, and a template that
+no kind sends any more loses its `attach` (and its `calendar`) and the blocks said only beside the
+document. A template that a kind outside the part still sends keeps its document unless it may go
+without it (`attach.optional`): such a message would lose the document it is for, so the install
+without the add-on is refused. Needs Adminium 0.4.3 (the word `emailTemplates.attachInPart`).
+
 What a person may do to a message, through any screen or the data API:
 
 - **Approve** a held one: it becomes `queued`. They may rewrite it first: `bodyOverride` is sent
