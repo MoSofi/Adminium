@@ -68,9 +68,9 @@ export const useUpload = data['useUpload'] as never;
 export const useLiveTable = data['useLiveTable'] as never;
 /** Undefined on a host older than 0.3.64: a page asks `host.data.openAssistant` before it offers "Ask Milo". */
 export const openAssistant = data['openAssistant'] as never;
-/** Undefined on a host older than 0.4.1: a page asks `studio?.available` before it offers Adminium Studio. */
+/** Undefined on a host older than 0.4.3: a page asks `studio?.available` before it offers Adminium Studio. */
 export const studio = data['studio'] as never;
-/** Undefined on a host older than 0.4.1: a page asks `ai` is there before it offers own-key AI (`ai.text()`, `ai.pictures()`). */
+/** Undefined on a host older than 0.4.3: a page asks `ai` is there before it offers own-key AI (`ai.text()`, `ai.pictures()`). */
 export const ai = data['ai'] as never;
 
 export default data;

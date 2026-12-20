@@ -338,7 +338,7 @@ export interface UseLiveTableResult {
 }
 
 /**
- * Adminium Studio (`host.data.studio`, from Adminium 0.4.1; absent before): presets that make texts and
+ * Adminium Studio (`host.data.studio`, from Adminium 0.4.3; absent before): presets that make texts and
  * pictures for a record, run on adminium.app with the account's AI credits. Every call is the signed-in
  * person's, who needs "Make content with AI" (`ai.make`); what a preset reads of a record is the
  * columns its `reads` name and nothing else, as the person reads them. The answers are Studio's own
@@ -518,7 +518,7 @@ export interface AddOnStudio {
 }
 
 /**
- * Own-key AI for an add-on's page (`host.data.ai`, from Adminium 0.4.1; absent before): words and
+ * Own-key AI for an add-on's page (`host.data.ai`, from Adminium 0.4.3; absent before): words and
  * pictures made with this install's own AI connection and picture maker, as the signed-in person,
  * who needs "Make content with AI" (`ai.make`). Nothing of a record is read: the page sends its own
  * words. No picture goes in (the providers take words only).
@@ -623,13 +623,13 @@ export interface AddOnDataHooks {
    */
   openAssistant: (options?: { prompt?: string }) => boolean;
   /**
-   * Adminium Studio (from Adminium 0.4.1; absent before): its presets, the account's credits, a
+   * Adminium Studio (from Adminium 0.4.3; absent before): its presets, the account's credits, a
    * run and a long job's poll. Plain calls, not hooks. A page asks `studio?.available` before it
    * offers anything.
    */
   studio: AddOnStudio;
   /**
-   * Own-key AI (from Adminium 0.4.1; absent before): words and pictures made with this install's own
+   * Own-key AI (from Adminium 0.4.3; absent before): words and pictures made with this install's own
    * AI, as the person. Plain calls, not hooks; a page checks `ai` is there before it offers them.
    */
   ai?: AddOnAi;
