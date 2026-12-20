@@ -26,8 +26,10 @@
  */
 import { appTablesRepo, payableProfilesRepo, type MetaDb, type RefundRowsMapping } from '@adminium/meta';
 
-import { conditionHolds } from '../payments/payables.js';
+import { conditionHolds, rowKeyOf } from '../payments/payables.js';
+import { takenOnline as tookOnline } from '../payments/taken-online.js';
 import { realOfTableId } from '../installs/table-id.js';
+import type { Row } from './mask.js';
 import type { WriteContext } from './write-context.js';
 import type { PaymentRowRule, WriteTarget } from './write-service.js';
 
@@ -78,13 +80,25 @@ export function paymentRowsOf(meta: MetaDb): (target: Pick<WriteTarget, 'connect
       const elsewhere = payments.refundedElsewhere == null ? [] : [payments.refundedElsewhere];
       // The payer's country and the service's fee (LA16): the service's word, never a person's.
       const evidence = [payments.country, payments.fee].filter((one): one is string => typeof one === 'string');
-      return { reference: payments.reference, engineOnly: [payments.reference, ...elsewhere, ...evidence, ...(refunds?.engineOnly ?? [])], ...(refunds?.refund === undefined ? {} : { refund: refunds.refund }) };
+      // Online by how it was taken (a service's attempt recorded into the row, the service that took it), never by its
+      // reference: a bank transfer's typed at the desk stays a person's.
+      const takenOnline = async (stored: Row): Promise<boolean> => {
+        if (target.table.primaryKey.length !== 1) return false;
+        const link = stored[payments.link];
+        const payable = link === null || link === undefined ? null : { kind: 'profile' as const, connectionId: target.connectionId, tableName: profile.tableName, rowKey: String(link) };
+        const provider = payments.provider == null ? null : stored[payments.provider];
+        return tookOnline(meta, { connectionId: target.connectionId, table: tableId, payable, rowKey: rowKeyOf(target.table, stored), reference: stored[payments.reference], provider });
+      };
+      return { reference: payments.reference, engineOnly: [payments.reference, ...elsewhere, ...evidence, ...(refunds?.engineOnly ?? [])], takenOnline, ...(refunds?.refund === undefined ? {} : { refund: refunds.refund }) };
     }
     if (refunds !== undefined) return { reference: null, ...refunds };
     const real = realOfTableId(target.view.model, tableId);
     const records = await appTablesRepo(meta).byTable(target.connectionId, real);
     if (records.some((record) => SHAPE_PAYMENTS.test(record.builtOn ?? '')) && has('payment_ref')) {
-      return { reference: SHAPE_RULE.reference, engineOnly: SHAPE_RULE.engineOnly.filter(has) };
+      const takenOnline = async (stored: Row): Promise<boolean> => {
+        return target.table.primaryKey.length === 1 && (await tookOnline(meta, { connectionId: target.connectionId, table: tableId, payable: null, rowKey: rowKeyOf(target.table, stored), reference: stored[SHAPE_RULE.reference!], provider: has('provider') ? stored['provider'] : null }));
+      };
+      return { reference: SHAPE_RULE.reference, engineOnly: SHAPE_RULE.engineOnly.filter(has), takenOnline };
     }
     if (records.some((record) => SHAPE_CREDITS.test(record.builtOn ?? '')) && has('refund_ref')) return { reference: null, engineOnly: ['refund_ref'] };
     return null;

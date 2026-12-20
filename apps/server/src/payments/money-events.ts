@@ -38,8 +38,9 @@ import { writeStores } from '../crud/write-stores.js';
 import { normalizeWriteValue } from '../crud/write-values.js';
 import type { Row } from '../crud/mask.js';
 import { tellPostings } from '../ledgers/announce.js';
-import { pkOfRowKey, resolvePayable } from './payables.js';
+import { pkOfRowKey, resolvePayable, rowKeyOf } from './payables.js';
 import type { RecordDeps } from './record-deps.js';
+import { takenOnline } from './taken-online.js';
 
 /** One event as it is written. */
 export interface MoneyEvent {
@@ -192,7 +193,7 @@ export async function writeMoneyEvents(deps: MoneyEventDeps, attempt: PaymentAtt
  * add-on's ledger gives back its share), and the payment row's `refunded`
  * moves with it.
  *
- * Only a payment recorded by hand (no reference, or Payments' `hand_…` one):
+ * Only a payment no payment service took (`taken-online.ts`), whatever its reference says:
  * an online payment is refunded through its service, by its own path. Never
  * more than is left: the refunds already written of the payment are counted,
  * and the new one's key is the next of them (`outside-refund:<payment>:<n>`),
@@ -234,9 +235,11 @@ export async function recordOutsideRefund(
     .where(db.dynamic.ref(into.link), '=', into.linkValue as never)
     .executeTakeFirst()) as Row | undefined;
   if (row === undefined) throw new OutsideRefundRefused('NO_PAYMENT', 'No such payment of this record.');
+  // Online is how it was taken (a service's attempt recorded into this row), never what its reference holds: a bank
+  // transfer's reference typed at the desk keeps the payment one given outside.
   const reference = into.reference === null ? null : row[into.reference];
-  // A payment taken online names its attempt here; one recorded by hand names nothing, or Payments' own `hand_…`.
-  if (reference !== null && reference !== undefined && reference !== '' && !String(reference).startsWith('hand_')) {
+  const provider = into.provider === null || into.provider === undefined ? null : row[into.provider];
+  if (await takenOnline(deps.meta, { connectionId, table: into.tableName, payable: payable.ref, rowKey: rowKeyOf(paymentsTable.table, row), reference, provider })) {
     throw new OutsideRefundRefused('ONLINE', 'This payment was taken online: refund it through its payment service.');
   }
   const currency = (into.currency === null || into.currency === undefined ? null : (row[into.currency] as string | null)) ?? payable.currency;
