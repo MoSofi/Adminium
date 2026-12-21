@@ -112,6 +112,8 @@ function lookWord(reason: string | null): string {
       return t('payments:member.look.amount', 'A period was charged another amount than the price this membership keeps.');
     case 'noMoney':
       return t('payments:member.look.noMoney', 'A period is marked paid at the payment service with no payment behind it.');
+    case 'chargedAfter':
+      return t('payments:member.look.chargedAfter', 'PayPal went on charging after the member had cancelled. The membership is cancelled for good now. Give back what was charged after the cancellation.');
     case 'second':
       return t('payments:member.look.second', 'A second subscription for this membership was found at the payment service: it was cancelled and what it took refunded.');
     case 'mapping':

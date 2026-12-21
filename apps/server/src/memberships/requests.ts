@@ -26,7 +26,8 @@
  * Anyone who knows an address and a first name can use the cancel page. So
  * three days before a membership cancelled there ends, the member is mailed
  * at the address on file: it ends then, because of a cancellation received
- * then, and signing in keeps it.
+ * then, and signing in keeps it; or, at a service that ends only at once, that
+ * nothing can.
  */
 import type { MembershipEntry } from '@adminium/manifest';
 import { connectionTenantConfig, membershipsRepo, type DsnCrypto, type Membership, type MembershipCancelRequest, type MembershipPeriod, type MetaDb } from '@adminium/meta';
@@ -35,7 +36,7 @@ import { cancelDecisionLines, cancelReceivedLines, formEndingLines, translatorFo
 import { MEMBERSHIP_CANCEL_DECISION_TEMPLATE_KEY, MEMBERSHIP_CANCEL_RECEIVED_TEMPLATE_KEY, MEMBERSHIP_FORM_ENDING_TEMPLATE_KEY, enqueueEmail } from '../email/send.js';
 import type { NotificationPublisher } from '../notifications/notify.js';
 import { tellPaymentManagers } from '../payments/notices.js';
-import { cancelTakesAt, type ActionAnswer, type ActionDeps } from './actions.js';
+import { canTakeBack, cancelTakesAt, type ActionAnswer, type ActionDeps } from './actions.js';
 import { cancelDeclared, endOfDay, recordSeriousRequest } from './cancel-form.js';
 import { readPlan } from './link.js';
 import { dayText, momentText } from './moments.js';
@@ -98,6 +99,8 @@ export async function recordLetter(
   const earliest = earliestFromReceipt(membership, plan, await repo.periodsOf(membership.id), input.receivedAt);
   const ending = membership.cancelAtPeriodEnd || membership.status === 'cancelling' || membership.endsOn !== null;
   let endsAt: number | null;
+  let final = false;
+  let over = false;
   if (!ending && earliest !== null && earliest <= now && membership.way !== 'trial') {
     // Its end passed while it waited: ended now, what was paid for the days after that end given back.
     const running = await runningPeriod(deps, membership, now);
@@ -105,10 +108,12 @@ export async function recordLetter(
     const answer = await cancelNow(deps, entry, membership, back !== null && /^0+(\.0+)?$/.test(back) ? null : back);
     if (!answer.ok) return answer as Extract<ActionAnswer, { ok: false }>;
     endsAt = now;
+    over = true;
   } else {
     const done = await cancelDeclared(deps, entry, membership, { plan, earliest, wished, by: 'letter', receivedAt: input.receivedAt });
     if (done.outcome === 'look') return refused('This membership cannot be cancelled now.');
     endsAt = done.endsAt;
+    final = done.final;
   }
   // The receipt the cancel page sends, to the address on file, with the moment it arrived.
   const to = await memberAddress(deps, entry, membership);
@@ -117,6 +122,8 @@ export async function recordLetter(
     const { t } = await translatorForLocale(deps.meta, input.locale);
     const lines = cancelReceivedLines(t, {
       endsOn: endsAt === null ? null : dayText(endsAt, input.locale, zone),
+      final,
+      over,
       kind: input.kind,
       reason: reason === '' ? null : reason,
       plan: plan?.name ?? null,
@@ -267,6 +274,6 @@ export async function sendFormEnding(deps: UkNoticeDeps, entry: MembershipEntry,
   const received = membership.cancelReceivedAt;
   return await sendOnce(deps, membership, 'form-ending', end, async (locale) => {
     const { t } = await translatorForLocale(deps.meta, locale);
-    return { templateKey: MEMBERSHIP_FORM_ENDING_TEMPLATE_KEY, vars: { appName: app.appName, ...formEndingLines(t, { endsOn: dayText(end, locale, app.zone), receivedAt: momentText(received, locale, app.zone), page: app.page }) } };
+    return { templateKey: MEMBERSHIP_FORM_ENDING_TEMPLATE_KEY, vars: { appName: app.appName, ...formEndingLines(t, { endsOn: dayText(end, locale, app.zone), receivedAt: momentText(received, locale, app.zone), page: app.page, final: !canTakeBack(membership) }) } };
   }, to, app.replyTo);
 }

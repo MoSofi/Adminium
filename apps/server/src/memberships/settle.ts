@@ -143,8 +143,9 @@ async function writePeriod(deps: SettleDeps, entry: MembershipEntry, membership:
   } else if (want === 'failed' && kept.state === 'due') {
     // A failed charge stays due on the app's row: the service may try again, and a later success pays it.
     await repo.movePeriod(kept.id, ['due'], { state: 'failed', failureMessage: period.failureMessage === null ? null : period.failureMessage.slice(0, 300) }, at);
-  } else if (want === 'paid' && kept.state === 'failed') {
-    await repo.movePeriod(kept.id, ['failed'], { state: 'due' }, at);
+  } else if (want === 'paid' && (kept.state === 'failed' || kept.state === 'void')) {
+    // Paid after all: a retry, or a bank debit confirmed once its membership had ended here. What was taken is written down.
+    await repo.movePeriod(kept.id, [kept.state], { state: 'due' }, at);
     return await writePeriod(deps, entry, membership, period, at, planKey);
   }
   return { look };
@@ -174,6 +175,14 @@ async function paidAttempt(deps: SettleDeps, periodsTable: string, membership: M
     await attempts.move(attempt.id, 'succeeded', { paymentRef: period.chargeRef, takenAmount: period.amount, takenCurrency: period.currency, paidWith: period.paidWith, settledAt: period.paidAt ?? at }, at);
   }
   return attempt.id;
+}
+
+/** Whether a plan of a fixed number of periods has been paid as often as it says, at a service that does not count them itself. */
+export async function lastPeriodPaid(repo: Pick<ReturnType<typeof membershipsRepo>, 'price' | 'periodsOf'>, membership: Pick<Membership, 'id' | 'priceId'>): Promise<boolean> {
+  const price = membership.priceId === null ? null : await repo.price(membership.priceId);
+  if (price === null || price.maxCycles === null || price.cyclesEnforced) return false;
+  const served = (await repo.periodsOf(membership.id)).filter((one) => one.kind === 'period' && (one.state === 'paid' || one.state === 'disputed' || one.state === 'refunded')).length;
+  return served >= price.maxCycles;
 }
 
 /** Asks the service how one membership stands and writes it down. */
@@ -285,10 +294,8 @@ export async function settleMembership(deps: SettleDeps, membershipId: string): 
   }
 
   // A plan of a fixed number of periods, at a service that keeps no count of its own: the last one paid, it is told to stop there.
-  if (state.status === 'active' && !state.cancelAtPeriodEnd && state.cancelAt === null && membership.priceId !== null) {
-    const price = await repo.price(membership.priceId);
-    const served = price?.maxCycles == null || price.cyclesEnforced ? 0 : (await repo.periodsOf(membership.id)).filter((one) => one.kind === 'period' && (one.state === 'paid' || one.state === 'disputed' || one.state === 'refunded')).length;
-    if (price?.maxCycles != null && !price.cyclesEnforced && served >= price.maxCycles) state = refOrThrow(await service.cancel(membership.subscriptionRef!, { at: 'period_end' }));
+  if (state.status === 'active' && !state.cancelAtPeriodEnd && state.cancelAt === null && (await lastPeriodPaid(repo, membership))) {
+    state = refOrThrow(await service.cancel(membership.subscriptionRef!, { at: 'period_end' }));
   }
 
   // 5. The status, read by date, then the mirror.

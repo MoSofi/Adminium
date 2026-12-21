@@ -989,6 +989,7 @@ export default {
     "ends": "Your membership ends on {endsOn}. Until then it stays as it is.",
     "look": "We could not match it to a membership at once. Someone will look at it and write to you.",
     "undo": "Did you not send this, or have you changed your mind? Sign in before then and keep your membership.",
+    "undoNot": "It has ended at the payment service and cannot be taken back. Did you not send this, or have you changed your mind? Write to us, or join again once it has ended.",
     "notice": "Keep this email for your records.",
     "footer": "{appName}",
     "endsLatest": "Your membership ends on {endsOn} at the latest. Until then it stays as it is.",
@@ -1543,11 +1544,12 @@ export default {
   "membershipFormEnding": {
     "name": "Membership ends soon",
     "subject": "Your membership ends on {endsOn} — {appName}",
-    "preheader": "Not you? Sign in to keep it.",
+    "preheader": "Because of a cancellation we received.",
     "heading": "Your membership ends on {endsOn}",
     "ends": "Your membership ends on {endsOn} because of a cancellation we received on {receivedAt}.",
     "keepAccount": "Not you? Sign in to your account with us before then to keep it.",
     "keep": "Not you? Sign in on {page} before then to keep it.",
+    "keepNot": "Not you? It has ended at the payment service and cannot be taken back. Write to us, or join again once it has ended.",
     "footer": "{appName}"
   },
   "membershipPriceOffer": {

@@ -5580,8 +5580,8 @@ export default {
         "stateUntil": "Every membership ends at the end of its period, asked {date}: {count, plural, one {# membership} other {# memberships}} so far. It can be taken back until {until}.",
         "tooLate": "The day to take this back has passed.",
         "nothingToUndo": "There is nothing to take back.",
-        "pausedAtOnce": "A paused membership paid by card ends at once at the payment service. Its paid days still run, but this cannot be taken back for it.",
-        "undoneExcept": "Taken back, except {count, plural, one {# paused membership: it ended at the payment service and still ends} other {# paused memberships: they ended at the payment service and still end}} when the paid days run out."
+        "pausedAtOnce": "A membership paid through PayPal ends at once at PayPal, and a paused one paid by card at its payment service. The paid days still run, but this cannot be taken back for them.",
+        "undoneExcept": "Taken back, except {count, plural, one {# membership: it ended at the payment service and still ends} other {# memberships: they ended at the payment service and still end}} when the paid days run out."
       },
       "fail": "When a renewal fails",
       "failHelp": "There is no preset. Choose what fits your business.",

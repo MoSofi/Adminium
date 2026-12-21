@@ -2,4 +2,4 @@
 "@adminium/server": patch
 ---
 
-A plan of a fixed number of periods ends after the last one at Stripe too. Stripe keeps no count of its own, and nothing told it to stop, so a member on such a plan went on being charged. Stripe is now told once the last period is paid.
+A membership plan with a fixed number of payments now stops after the last one at Stripe too. Stripe was never told to stop, so a member on, say, a plan of 12 monthly payments went on being charged. Within an hour of the update Adminium tells Stripe to end each such membership with the period already paid for. Payments taken past the last one are not refunded by themselves: look at members on such a plan in Admin › Payments › Memberships.

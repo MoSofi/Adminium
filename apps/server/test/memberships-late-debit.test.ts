@@ -65,7 +65,7 @@ for (const engine of META_ENGINES) {
     };
 
     it('is given back: whole, or by the days left for who asked to start at once', async () => {
-      for (const [early, back] of [[false, '30.00'], [true, '27.09']] as const) {
+      for (const [early, back] of [[false, '30.00'], [true, '28.06']] as const) {
         await open();
         const one = await debited(early);
         w.clock.now = T0 + 2 * DAY_MS;
@@ -94,7 +94,7 @@ for (const engine of META_ENGINES) {
       const period = await confirm(one.id);
       expect(await withdrawnChargePaid(money(), period.attemptId!)).toBe('owed');
       expect(await withdrawnChargePaid(money(), period.attemptId!)).toBe('owed');
-      expect((await paymentAttemptsRepo(w.meta).byId(period.attemptId!))!.problem).toMatchObject({ code: REFUND_OWED, amount: '27.09', message: expect.stringContaining('27.09 EUR is owed to them until 2027-01-26') });
+      expect((await paymentAttemptsRepo(w.meta).byId(period.attemptId!))!.problem).toMatchObject({ code: REFUND_OWED, amount: '28.06', message: expect.stringContaining('28.06 EUR is owed to them until 2027-01-26') });
       const told = (await notificationsRepo(w.meta).listForUser(owner, { limit: 20 })).filter((note) => note.kind === 'payments.needs-look');
       expect(told).toHaveLength(1);
       expect(JSON.stringify(told[0])).not.toContain('mia@example.com');

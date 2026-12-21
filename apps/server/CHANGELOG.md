@@ -1,5 +1,24 @@
 # @adminium/server
 
+## 0.4.6
+
+### Patch Changes
+
+- e980c83: A staff row's second-factor column (`rules.secondFactor`) now changes when its person sets a second factor up or takes it off after the row was made. Before, the step stopped at the first table of the connection a request cannot name (the sample data ledger, or a table hidden in Studio), so on a real install no row moved until it was saved again. Each table and each connection is now read on its own, and one that cannot be read is logged and passed over.
+- @adminium/adapter-mysql@0.4.6
+  - @adminium/adapter-postgres@0.4.6
+  - @adminium/adapter-sqlite@0.4.6
+  - @adminium/add-on-contracts@0.4.6
+  - @adminium/engine@0.4.6
+  - @adminium/i18n@0.4.6
+  - @adminium/legal-kit@0.4.6
+  - @adminium/llm@0.4.6
+  - @adminium/manifest@0.4.6
+  - @adminium/meta@0.4.6
+  - @adminium/schema-import@0.4.6
+  - @adminium/site@0.4.6
+  - @adminium/skin-kit@0.4.6
+
 ## 0.4.5
 
 ### Patch Changes

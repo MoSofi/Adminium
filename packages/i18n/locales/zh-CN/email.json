@@ -979,6 +979,7 @@
     "ends": "您的会员资格将于 {endsOn} 结束，在此之前保持不变。",
     "look": "我们暂时无法将其与某个会员资格对应。工作人员会查看并与您联系。",
     "undo": "这不是您发送的，或者您改变了主意？请在此之前登录以保留您的会员资格。",
+    "undoNot": "它已在支付服务处结束，无法撤销。这不是您发送的，或者您改变了主意？请联系我们，或在其结束后重新加入。",
     "notice": "请保留此邮件以备查。",
     "footer": "{appName}",
     "endsLatest": "您的会员资格最迟于 {endsOn} 结束，在此之前保持不变。",
@@ -1533,11 +1534,12 @@
   "membershipFormEnding": {
     "name": "会员资格即将终止",
     "subject": "您的会员资格将于 {endsOn} 终止 — {appName}",
-    "preheader": "不是您本人？登录即可保留。",
+    "preheader": "因为我们收到了取消申请。",
     "heading": "您的会员资格将于 {endsOn} 终止",
     "ends": "由于我们在 {receivedAt} 收到了取消请求，您的会员资格将于 {endsOn} 终止。",
     "keepAccount": "不是您本人？请在此之前登录您的账户以保留。",
     "keep": "不是您本人？请在此之前登录 {page} 以保留。",
+    "keepNot": "不是您本人？它已在支付服务处结束，无法撤销。请联系我们，或在其结束后重新加入。",
     "footer": "{appName}"
   },
   "membershipPriceOffer": {

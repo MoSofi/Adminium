@@ -281,10 +281,10 @@ for (const engine of META_ENGINES) {
       await open();
       const one = await w.joined();
       const earliest = cancelTakesAt(one, w.plan());
-      expect(await cancelDeclared(w.deps(), w.mapping, one, { plan: w.plan(), earliest, wished: null, by: 'form', receivedAt: T0 })).toEqual({ outcome: 'cancelled', endsAt: STARTS });
+      expect(await cancelDeclared(w.deps(), w.mapping, one, { plan: w.plan(), earliest, wished: null, by: 'form', receivedAt: T0 })).toEqual({ outcome: 'cancelled', endsAt: STARTS, final: false });
       await undoCancel(w.deps(), w.mapping, await w.get(one.id));
       const asked = addInterval(STARTS, 'month', 1) - DAY_MS;
-      expect(await cancelDeclared(w.deps(), w.mapping, await w.get(one.id), { plan: w.plan(), earliest, wished: asked, by: 'form', receivedAt: T0 })).toEqual({ outcome: 'cancelled', endsAt: addInterval(STARTS, 'month', 1) });
+      expect(await cancelDeclared(w.deps(), w.mapping, await w.get(one.id), { plan: w.plan(), earliest, wished: asked, by: 'form', receivedAt: T0 })).toEqual({ outcome: 'cancelled', endsAt: addInterval(STARTS, 'month', 1), final: false });
       expect(await w.get(one.id)).toMatchObject({ endsOn: addInterval(STARTS, 'month', 1), cancelledBy: 'form' });
     });
 

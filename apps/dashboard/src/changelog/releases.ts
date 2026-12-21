@@ -67,6 +67,16 @@ export type Release = z.infer<typeof releaseSchema>;
 /** Newest first — the page renders in array order. */
 const RAW: unknown = [
   {
+    version: '0.4.6',
+    date: '2026-12-21',
+    title: 'A staff list shows a second factor as soon as it is set up',
+    summary:
+      'In an app that shows who has a second factor, such as Learning Platform, a staff row now changes by itself when its person sets one up or takes it off.',
+    changes: [
+      { tag: 'Fixed', text: 'A staff row says yes as soon as its person sets up a second factor, and no when they take it off. Before, the row kept its old answer until someone saved it again.' },
+    ],
+  },
+  {
     version: '0.4.5',
     date: '2026-12-21',
     title: 'A chat that knows who is there, a trusted desk door, and the console called Admin',

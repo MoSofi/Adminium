@@ -197,6 +197,15 @@ export async function cancelAtEnd(deps: ActionDeps, entry: MembershipEntry, memb
   return { ok: true };
 }
 
+/**
+ * Whether a cancel of this membership can still be taken back here. Not one
+ * whose subscription has ended at its service already (a wallet's, or a
+ * paused one): only its paid days still run, and nothing starts it again.
+ */
+export function canTakeBack(membership: Pick<Membership, 'status' | 'way' | 'cancelAtPeriodEnd' | 'endsOn'>): boolean {
+  return membership.status !== 'ended' && (membership.cancelAtPeriodEnd || membership.endsOn !== null || (membership.status === 'cancelling' && membership.way !== 'provider'));
+}
+
 /** Undo a cancel while the paid time runs. */
 export async function undoCancel(deps: ActionDeps, entry: MembershipEntry, membership: Membership): Promise<ActionAnswer> {
   const now = (deps.now ?? Date.now)();
