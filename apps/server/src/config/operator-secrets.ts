@@ -47,6 +47,9 @@ export const OPERATOR_SECRET_NAMES: readonly string[] = [
   'PIXABAY_API_KEY',
   // Adminium Studio's key (`llm/studio/config.ts`): an account's, billed for each run.
   'ADMINIUM_STUDIO_KEY',
+  // The video service's key and webhook secret (`video/config.ts`): this installation's, and its films' gate.
+  'ADMINIUM_VIDEO_API_KEY',
+  'ADMINIUM_VIDEO_WEBHOOK_SECRET',
 ];
 
 /** Every model key and model address: the operator's, and a provider bills them for each call. */

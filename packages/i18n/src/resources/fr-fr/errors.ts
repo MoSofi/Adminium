@@ -113,5 +113,7 @@ export default {
     "slugTaken": "Une autre page a déjà cette adresse.",
     "assistant": "Milo peut rédiger le brouillon d’une page, mais jamais la publier ni changer si elle est en ligne.",
     "draftFailed": "Milo n’a pas pu écrire de page à partir de cela. Réessayez, ou décrivez la page autrement."
-  }
+  },
+  "VIDEO_HOURS_USED_UP": "Cette école a utilisé ses heures de vidéo pour ce mois. Ajoutez des heures sur la page Facturation ou attendez le mois prochain.",
+  "VIDEO_UNAVAILABLE": "Le service vidéo est injoignable. Réessayez dans une minute."
 } as const;

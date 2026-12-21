@@ -6401,6 +6401,15 @@ Video players (`PUT /api/v1/settings/media`, `{ "players": ["vimeo"] }`); a cust
 serves frames only the players switched on (within half a minute of the switch), and loads media
 from this server and its file stores.
 
+A media column may instead hold a film kept by a streaming video service the server's operator
+set up (`ADMINIUM_VIDEO_URL`, Adminium Video on adminium.app; needs Adminium 0.4.6). The editor
+asks `POST /api/v1/video/uploads` (`connectionId`, `table`, `column`, `recordId`) for an upload
+address, sends the file there with a `PUT`, and writes the reply's `id` (`vid_…`) into the column.
+The column takes only a film uploaded for that record. The link's reply then says
+`"kind": "provider"`: its `state` is `processing` until the service has made the film, and once
+`ready` its `hlsUrl` is the film's HLS address with a token the server signed, until `expiresAt`.
+Ask again before then and play on from the second reached. A file's link says `"kind": "file"`.
+
 ### Availability
 
 An `availability` entry on a table with a [`capacity`](#capacity) answers by the limit's kind:

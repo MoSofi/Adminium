@@ -358,7 +358,16 @@ describe('a film by its signed link', () => {
     const got = await c.mediaLink('lessons', 7, 'film');
     expect(calls[0]!.url).toBe('https://studio.example.com/api/v1/public/media/lessons/7/film');
     expect(calls[0]!.init?.method).toBe('POST');
-    expect(got).toEqual({ url: 'https://studio.example.com/api/v1/public/media/abc.def', expiresAt: 9, mime: 'video/mp4', sizeBytes: 3, durationMs: 1000 });
+    // A server before 0.4.6 says no kind: a file.
+    expect(got).toEqual({ kind: 'file', url: 'https://studio.example.com/api/v1/public/media/abc.def', expiresAt: 9, mime: 'video/mp4', sizeBytes: 3, durationMs: 1000 });
+  });
+
+  it('gives a film on a video service its HLS address, or its state', async () => {
+    const ready = { kind: 'provider', state: 'ready', provider: 'adminium-video', hlsUrl: 'https://media.example/hls/pb/t/master.m3u8', thumbnailUrl: 'https://media.example/thumb/pb/t/thumbnail.jpg', expiresAt: 9, durationMs: 1000 };
+    const { c } = client(() => json(200, { data: ready }));
+    expect(await c.mediaLink('lessons', 7, 'film')).toEqual({ kind: 'provider', state: 'ready', provider: 'adminium-video', url: ready.hlsUrl, thumbnailUrl: ready.thumbnailUrl, expiresAt: 9, durationMs: 1000 });
+    const waiting = client(() => json(200, { data: { ...ready, state: 'processing', hlsUrl: null, thumbnailUrl: null, expiresAt: null, durationMs: null } }));
+    expect(await waiting.c.mediaLink('lessons', 7, 'film')).toMatchObject({ kind: 'provider', state: 'processing', url: null });
   });
 
   it('keeps and reads back where a person stopped', async () => {

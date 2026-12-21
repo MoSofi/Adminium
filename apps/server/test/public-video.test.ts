@@ -1,0 +1,223 @@
+// SPDX-License-Identifier: MIT
+/**
+ * A FILM ON THE VIDEO SERVICE PLAYS FOR THE RECORD IT WAS UPLOADED FOR, AND
+ * ONLY THERE (`video-provider@1`).
+ *
+ * Against a pretend Adminium Video on a real port, on every engine this run
+ * can reach: the editor asks for an upload for one lesson's media column;
+ * the lesson takes that film and no other row does; the link says
+ * "processing" until the service's signed webhook says ready, then hands
+ * out the service's HLS address with a token this server signed itself,
+ * under a key it made once and keeps sealed. The attacker's list: a webhook
+ * with a wrong or old signature; a film named in another row (written
+ * straight into the database); another person's lesson; an upload for a
+ * column that holds no files or a record that is not there; the account's
+ * hours used up.
+ */
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { auditRepo, rolesRepo, usersRepo, videoRepo } from '@adminium/meta';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import { MEDIA_TOKEN_SLACK_MS } from '../src/public-api/media-token.js';
+import { adminPasswordHash, ADMIN_PASSWORD, sessionCookie } from './auth-helpers.js';
+import { installInvoicing, invoicingManifest, LEGS, writerFor, type InvoicingHarness } from './invoicing-install.helpers.js';
+import { servePublic, type Served } from './public-lane.helpers.js';
+import { startFakeVideo, type FakeVideo } from './video-fake.js';
+
+const id = { ref: 'id', type: 'int', role: 'pk' };
+const fileRule = { file: { accept: ['mp4', 'vtt'], maxBytes: 1024 * 1024 } };
+
+function manifest(): Record<string, unknown> {
+  const m = {
+    ...invoicingManifest([
+      { ref: 'clients', columns: [id, { ref: 'email', type: 'text', maxLength: 254, unique: true }, { ref: 'name', type: 'text', maxLength: 120 }] },
+      { ref: 'deliverables', columns: [id, { ref: 'client_id', type: 'fk', references: 'clients' }] },
+      {
+        ref: 'lessons',
+        columns: [
+          id,
+          { ref: 'deliverable_id', type: 'fk', references: 'deliverables' },
+          { ref: 'film', type: 'text', maxLength: 64, nullable: true, rules: fileRule },
+          { ref: 'note', type: 'text', maxLength: 64, nullable: true },
+        ],
+      },
+    ]),
+    publicAccess: [
+      { table: 'clients', methods: ['GET'], select: ['name'], claim: { match: ['email', 'name'] } },
+      { table: 'deliverables', methods: ['GET'], select: ['id'], claimedBy: { table: 'clients', column: 'client_id' } },
+      { table: 'lessons', methods: ['GET'], select: ['id', 'film', 'note'], media: ['film'], visibleWith: { table: 'deliverables', via: 'deliverable_id' } },
+    ],
+  };
+  ((m as Record<string, unknown>)['compatibility'] as Record<string, unknown>)['minAdminiumVersion'] = '0.4.0-rc.16';
+  return m;
+}
+
+describe.each(LEGS)('a film on the video service — %s', (dialect, available) => {
+  let h: InvoicingHarness & { reply: Record<string, unknown> };
+  let served: Served;
+  let fake: FakeVideo;
+  let dataDir: string;
+  let cookie: string;
+  let ada: string;
+  let ben: string;
+  let tableId: string;
+  let film: string;
+  const lessons = () => `${h.real('lessons')}_claimed`;
+  const inject = (method: 'GET' | 'POST' | 'PATCH', url: string, payload?: unknown, headers: Record<string, string> = {}) =>
+    served.composed.app.inject({ method, url, headers: { cookie, ...headers }, ...(payload === undefined ? {} : { payload: payload as Record<string, unknown> }) });
+  const upload = (recordId: string, column = 'film') => inject('POST', '/api/v1/video/uploads', { connectionId: h.connectionId, table: tableId, column, recordId, title: 'Lesson one' });
+  const link = (row: number, session: string) => served.post(`/media/${lessons()}/${String(row)}/film`, {}, session);
+  const hook = (body: string, headers: Record<string, string>) => served.composed.app.inject({ method: 'POST', url: '/api/v1/integrations/video/webhook', headers, payload: body });
+
+  beforeAll(async () => {
+    if (!available) return;
+    fake = await startFakeVideo();
+    dataDir = await mkdtemp(join(tmpdir(), 'public-video-'));
+    h = await installInvoicing(dialect, manifest());
+    const keyId = (h.reply['publicAccess'] as { keyId: string }).keyId;
+    served = await servePublic(h, keyId, { ADMINIUM_DATA_DIR: dataDir, ...fake.env });
+    const desk = await usersRepo(h.meta).create({ email: 'desk@studio.dev', name: 'Desk', passwordHash: await adminPasswordHash() });
+    await rolesRepo(h.meta).assignToUser(desk.id, (await rolesRepo(h.meta).findBySlug('super-admin'))!.id);
+    const login = await served.composed.app.inject({ method: 'POST', url: '/api/v1/auth/login', payload: { email: 'desk@studio.dev', password: ADMIN_PASSWORD } });
+    cookie = sessionCookie(login.headers['set-cookie']);
+    const t = h.real;
+    await h.rows(`insert into ${t('clients')} (email, name) values ('ada@example.com', 'Ada')`);
+    await h.rows(`insert into ${t('clients')} (email, name) values ('ben@example.com', 'Ben')`);
+    await h.rows(`insert into ${t('deliverables')} (client_id) values (1)`);
+    await h.rows(`insert into ${t('deliverables')} (client_id) values (2)`);
+    await h.rows(`insert into ${t('lessons')} (deliverable_id) values (1)`); // 1: Ada's
+    await h.rows(`insert into ${t('lessons')} (deliverable_id) values (1)`); // 2: Ada's
+    await h.rows(`insert into ${t('lessons')} (deliverable_id) values (2)`); // 3: Ben's
+    tableId = (await writerFor(h)).targetOf('lessons').table.id;
+    const claim = async (email: string, name: string) => ((await served.post('/claim', { match: { email, name } })).json() as { data: { session: string } }).data.session;
+    ada = await claim('ada@example.com', 'Ada');
+    ben = await claim('ben@example.com', 'Ben');
+  }, 120_000);
+
+  afterAll(async () => {
+    if (!available) return;
+    await served.close();
+    await h.close();
+    await fake.close();
+    await rm(dataDir, { recursive: true, force: true });
+  });
+
+  it.skipIf(!available)('hands the editor an upload for one record’s column, and audits it', async () => {
+    const res = await upload('1');
+    expect(res.statusCode, res.body).toBe(200);
+    const data = (res.json() as { data: { id: string; state: string; uploadUrl: string; recordId: string; column: string; maxBytes: number } }).data;
+    expect(data).toMatchObject({ state: 'waiting', recordId: '1', column: 'film', maxBytes: 2_000_000_000 });
+    expect(data.id).toMatch(/^vid_/);
+    expect(data.uploadUrl).toMatch(/^http:\/\/fake\/upload\/ast_/);
+    film = data.id;
+    // The service was told this server's own id, and only with the installation's key.
+    const asked = fake.calls.find((call) => call.path === '/v1/uploads');
+    expect(asked?.body).toMatchObject({ passthrough: film, playback_policy: 'signed', title: 'Lesson one' });
+    expect(await auditRepo(h.meta).list({ action: 'video.upload' })).toHaveLength(1);
+  });
+
+  it.skipIf(!available)('refuses an upload for no record, no file column, no session, or with the hours used up', async () => {
+    expect((await upload('99')).statusCode).toBe(404);
+    const noFiles = await upload('1', 'note');
+    expect(noFiles.statusCode, noFiles.body).toBe(422);
+    const anonymous = await served.composed.app.inject({ method: 'POST', url: '/api/v1/video/uploads', payload: { connectionId: h.connectionId, table: tableId, column: 'film', recordId: '1' } });
+    expect(anonymous.statusCode).toBe(401);
+    fake.refuseUploads = { status: 402, code: 'video_storage_full' };
+    try {
+      const full = await upload('2');
+      expect(full.statusCode).toBe(402);
+      expect((full.json() as { error: { code: string } }).error.code).toBe('VIDEO_HOURS_USED_UP');
+    } finally {
+      fake.refuseUploads = null;
+    }
+  });
+
+  it.skipIf(!available)('lets the record take its own film, and no other row', async () => {
+    const own = await inject('PATCH', `/api/v1/data/${h.connectionId}/${tableId}/1`, { values: { film } });
+    expect(own.statusCode, own.body).toBe(200);
+    const other = await inject('PATCH', `/api/v1/data/${h.connectionId}/${tableId}/2`, { values: { film } });
+    expect(other.statusCode, other.body).toBe(422);
+    // Saved again unchanged, the row keeps it.
+    const again = await inject('PATCH', `/api/v1/data/${h.connectionId}/${tableId}/1`, { values: { film, note: 'kept' } });
+    expect(again.statusCode, again.body).toBe(200);
+  });
+
+  it.skipIf(!available)('says processing until the service’s signed webhook says ready', async () => {
+    const waiting = await link(1, ada);
+    expect(waiting.statusCode, waiting.body).toBe(200);
+    expect((waiting.json() as { data: unknown }).data).toEqual({ kind: 'provider', state: 'processing', provider: 'adminium-video', hlsUrl: null, thumbnailUrl: null, expiresAt: null, durationMs: null });
+
+    const asset = [...fake.assets.values()].find((one) => one.passthrough === film)!;
+    const ready = { ...asset, status: 'ready', duration_s: 90 };
+    // A wrong secret, and a right one five minutes and more old: refused, and nothing changes.
+    const wrong = fake.webhook('asset.ready', ready, { secret: 'not-the-secret' });
+    expect((await hook(wrong.body, wrong.headers)).statusCode).toBe(401);
+    const old = fake.webhook('asset.ready', ready, { at: Date.now() - 10 * 60_000 });
+    expect((await hook(old.body, old.headers)).statusCode).toBe(401);
+    // The signature is over the bytes: the same body spaced differently is refused.
+    const signed = fake.webhook('asset.ready', ready);
+    expect((await hook(signed.body.replace('{', '{ '), signed.headers)).statusCode).toBe(401);
+    expect((await videoRepo(h.meta).findById(film))?.state).toBe('waiting');
+
+    expect((await hook(signed.body, signed.headers)).statusCode).toBe(200);
+    // An event this server does not act on, signed, is taken and changes nothing.
+    const other = fake.webhook('ops.digest', {});
+    expect((await hook(other.body, other.headers)).statusCode).toBe(200);
+    const state = await inject('GET', `/api/v1/video/assets/${film}`);
+    expect(state.statusCode, state.body).toBe(200);
+    expect((state.json() as { data: unknown }).data).toMatchObject({ id: film, state: 'ready', durationMs: 90_000 });
+  });
+
+  it.skipIf(!available)('plays a ready film by a token this server signed, under a key it made once', async () => {
+    const before = Date.now();
+    const res = await link(1, ada);
+    expect(res.statusCode, res.body).toBe(200);
+    const data = (res.json() as { data: { kind: string; state: string; hlsUrl: string; thumbnailUrl: string; expiresAt: number; durationMs: number } }).data;
+    expect(data).toMatchObject({ kind: 'provider', state: 'ready', durationMs: 90_000 });
+    const asset = [...fake.assets.values()].find((one) => one.passthrough === film)!;
+    const match = new RegExp(`^${fake.url}/hls/${asset.playback_id}/([^/]+)/master\\.m3u8$`).exec(data.hlsUrl);
+    expect(match, data.hlsUrl).not.toBeNull();
+    expect(data.thumbnailUrl).toBe(`${fake.url}/thumb/${asset.playback_id}/${match![1]!}/thumbnail.jpg`);
+    const checked = fake.check(match![1]!, asset.playback_id);
+    expect(checked.ok, JSON.stringify(checked)).toBe(true);
+    const claims = (checked as unknown as { claims: { aud: string; exp: number; iat: number; viewer: string } }).claims;
+    expect(claims.aud).toBe('v');
+    // The film's length and half an hour, never more (a shorter session would make it shorter).
+    expect(claims.exp - claims.iat).toBeLessThanOrEqual(90 + MEDIA_TOKEN_SLACK_MS / 1000);
+    expect(data.expiresAt).toBeGreaterThan(before);
+    expect(data.expiresAt).toBeLessThanOrEqual(Date.now() + 90_000 + MEDIA_TOKEN_SLACK_MS);
+    // The viewer is a keyed hash: nothing of Ada.
+    expect(claims.viewer).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(JSON.stringify(claims)).not.toMatch(/ada/i);
+
+    // A second link: the same key, no second ask; its private half is kept sealed.
+    expect((await link(1, ada)).statusCode).toBe(200);
+    expect(fake.calls.filter((call) => call.path === '/v1/signing-keys')).toHaveLength(1);
+    const kept = await videoRepo(h.meta).provider('adminium-video');
+    expect(kept?.signingKeyId).toBe([...fake.keys.keys()][0]);
+    expect(kept?.signingKeyEncrypted).not.toMatch(/PRIVATE KEY/);
+  });
+
+  it.skipIf(!available)('plays nothing for another person, nor in a row the film was not uploaded for', async () => {
+    expect((await link(1, ben)).statusCode).toBe(404);
+    // Written straight into the database, past the editor's judge: Ben's lesson names Ada's film.
+    await h.rows(`update ${h.real('lessons')} set film = '${film}' where id = 3`);
+    expect((await link(3, ben)).statusCode).toBe(404);
+    // A made-up id of the right shape plays nothing either.
+    await h.rows(`update ${h.real('lessons')} set film = 'vid_01JZ0000000000000000000000' where id = 2`);
+    expect((await link(2, ada)).statusCode).toBe(404);
+  });
+
+  it.skipIf(!available)('stops handing out the film once the service says it was deleted', async () => {
+    const asset = [...fake.assets.values()].find((one) => one.passthrough === film)!;
+    const gone = fake.webhook('asset.deleted', { id: asset.id, passthrough: film, restorable_until: null });
+    expect((await hook(gone.body, gone.headers)).statusCode).toBe(200);
+    expect((await link(1, ada)).statusCode).toBe(404);
+    const back = fake.webhook('asset.restored', { ...asset, status: 'ready', duration_s: 90 });
+    expect((await hook(back.body, back.headers)).statusCode).toBe(200);
+    expect((await link(1, ada)).statusCode).toBe(200);
+  });
+});

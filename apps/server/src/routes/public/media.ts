@@ -31,12 +31,25 @@
  * (`private-file.ts`): a film, a recording, captions, a picture, a PDF. A
  * guest's file that is none of those, and any file the malware scanner could
  * not answer for, goes as bytes to save.
+ *
+ * ── A FILM ON A VIDEO SERVICE ──────────────────────────────────────────────
+ * A media column may hold a `vid_` id instead of a file (`video-provider@1`,
+ * `video/service.ts`): a film kept by a streaming service. The link is asked
+ * for the same way and through the same gate; the film's own record is
+ * compared as a file's is. What comes back is the service's HLS address with
+ * a token this server signs itself (no call to the service per view), for
+ * the film's length and half an hour and never past the session's end, or
+ * the film's state while it is being made (`processing`) or could not be.
+ * The token names the person by a keyed hash only. "Sign out everywhere"
+ * tells the service to refuse that person's tokens made before it.
  */
 import { createHash } from 'node:crypto';
 
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { filesRepo, MAIL_FILE_KIND, mediaPositionsRepo, SHIPPING_LABEL_FILE_KIND, type MetaDb, type StoredFile } from '@adminium/meta';
 import { z } from 'zod';
+
+import type { VideoAsset } from '@adminium/meta';
 
 import type { DurationCache } from '../../files/media-duration.js';
 import { readRange, unsatisfiedRange } from '../../files/range.js';
@@ -48,6 +61,7 @@ import { privateFileHeaders } from '../../public-api/private-file.js';
 import type { ResolvedKey } from '../../public-api/resolve.js';
 import type { CompiledResource } from '../../public-api/scope.js';
 import { readByAnyone } from '../../public-api/visible-with.js';
+import type { VideoService } from '../../video/service.js';
 import { publicErrorReply, type PublicErrorCode } from './schema.js';
 
 /** How long a presigned address to a store lasts: minutes, and handed out again on every request. */
@@ -59,11 +73,21 @@ export const MEDIA_SECONDS_MAX = 86_400;
 
 /** A signed media link's file, as the row it was read through names it. */
 export interface MediaFileOf {
+  kind?: 'file';
   file: StoredFile;
   /** A mail's file: shown (`preview`) or handed out as bytes to save (`download`); undefined for any other. */
   mail: 'preview' | 'download' | undefined;
   resource: CompiledResource;
   /** The file's own record of its row, as compared. */
+  entityTable: string;
+  entityId: string;
+}
+
+/** A film on a video service a media column names, its own record compared as a file's is. */
+export interface MediaVideoOf {
+  kind: 'video';
+  video: VideoAsset;
+  resource: CompiledResource;
   entityTable: string;
   entityId: string;
 }
@@ -82,7 +106,9 @@ export interface MediaRouteDeps {
    * `GET /public/files` reads it; null for every refusal (the caller answers
    * the one 404); `replied` when the reply was already sent (an unknown ref).
    */
-  fileOf: (request: FastifyRequest, reply: FastifyReply, ok: { key: ResolvedKey; session: PublicSessionContext | null }, ref: string, rowId: string, column: string) => Promise<MediaFileOf | null | 'replied'>;
+  fileOf: (request: FastifyRequest, reply: FastifyReply, ok: { key: ResolvedKey; session: PublicSessionContext | null }, ref: string, rowId: string, column: string) => Promise<MediaFileOf | MediaVideoOf | null | 'replied'>;
+  /** The video service, when the operator set one (`ADMINIUM_VIDEO_*`); a `vid_` value plays nothing without it. */
+  video?: VideoService | undefined;
   /** A key by its id, as `resolve` answers for its token, without the parts of its app switched off. */
   keyById: (keyId: string) => Promise<ResolvedKey | null>;
   /**
@@ -117,7 +143,8 @@ const mediaParams = z.object({
 /** The link, as the rest of the path: a token is longer than a route's parameter may be (`maxParamLength`). */
 const tokenParams = z.object({ '*': z.string().min(1).max(MEDIA_TOKEN_MAX_LENGTH) });
 
-export const mediaLinkReply = z.object({ data: z.object({
+const fileLink = z.object({
+  kind: z.literal('file'),
   /** Where the player reads it, on this API's origin: `/public/media/<token>`. */
   path: z.string(),
   /** When the link stops: the film's length and half an hour, never past the session. */
@@ -126,7 +153,24 @@ export const mediaLinkReply = z.object({ data: z.object({
   sizeBytes: z.number(),
   /** The film's length in ms, when its own index says it; null otherwise. */
   durationMs: z.number().nullable(),
-}) });
+});
+
+/** A film on a video service: its HLS address and picture once ready, else only its state. */
+const providerLink = z.object({
+  kind: z.literal('provider'),
+  /** `ready`; `processing` while the service makes it (ask again in a while); `errored` when it could not. */
+  state: z.enum(['ready', 'processing', 'errored']),
+  provider: z.string(),
+  /** The HLS master playlist, on the service's origin, with the token in its path; null unless ready. */
+  hlsUrl: z.string().nullable(),
+  /** The film's picture, by the same token; null unless ready. */
+  thumbnailUrl: z.string().nullable(),
+  /** When the token stops: ask again before, and set the new address at the second reached. Null unless ready. */
+  expiresAt: z.number().nullable(),
+  durationMs: z.number().nullable(),
+});
+
+export const mediaLinkReply = z.object({ data: z.discriminatedUnion('kind', [fileLink, providerLink]) });
 
 const place = z
   .object({
@@ -194,9 +238,34 @@ export function registerMedia(app: FastifyInstance, deps: MediaRouteDeps): void 
       if (ok === null) return reply;
       const found = await deps.fileOf(request, reply, ok, ref, rowId, column);
       if (found === 'replied') return reply;
-      if (found === null || deps.storage === undefined || !(found.resource.media ?? []).includes(column)) return none(reply);
+      if (found === null || !(found.resource.media ?? []).includes(column)) return none(reply);
       // A course a person signs in to plays for a session only: no anonymous link for it, whatever the scope read.
       if (ok.session === null && gatedEntry(found.resource)) return none(reply);
+      if (found.kind === 'video') {
+        if (deps.video === undefined) return none(reply);
+        const at = now();
+        const durationMs = found.video.durationMs;
+        // The film's length and the slack, never past the session's own end: the service cannot ask after the session.
+        const end = Math.min(mediaTokenEnd(at, durationMs), ok.session?.expiresAt ?? Number.POSITIVE_INFINITY);
+        // A session with no stated end, or an anonymous link: the person is the link's key and row, hashed.
+        const person = ok.session === null ? `anonymous:${ok.key.keyId}` : mediaPersonOf(ok.session);
+        let played;
+        try {
+          played = await deps.video.playback(found.video, person, Math.max(1, Math.floor((end - at) / 1000)));
+        } catch (error) {
+          request.log.warn({ err: error }, 'the video service gave no signing key');
+          return deps.fail(reply, 503, 'PUBLIC_UPSTREAM_UNAVAILABLE', 'The resource is unavailable.');
+        }
+        if (played.state === 'gone') return none(reply);
+        if (ok.session !== null) deps.personal(request);
+        return reply.send({
+          data:
+            played.state === 'ready'
+              ? { kind: 'provider', state: 'ready', provider: found.video.provider, hlsUrl: played.hlsUrl, thumbnailUrl: played.thumbnailUrl, expiresAt: end, durationMs }
+              : { kind: 'provider', state: played.state, provider: found.video.provider, hlsUrl: null, thumbnailUrl: null, expiresAt: null, durationMs },
+        });
+      }
+      if (deps.storage === undefined) return none(reply);
       const storage = deps.storage;
       const durationMs = await deps.durations.of(found.file, (range) => storage.open(found.file, range));
       const expiresAt = mediaTokenEnd(now(), durationMs);
@@ -212,7 +281,7 @@ export function registerMedia(app: FastifyInstance, deps: MediaRouteDeps): void 
         expiresAt,
       });
       if (ok.session !== null) deps.personal(request);
-      return reply.send({ data: { path: `/public/media/${token}`, expiresAt, mime: found.file.mime, sizeBytes: found.file.sizeBytes, durationMs } });
+      return reply.send({ data: { kind: 'file', path: `/public/media/${token}`, expiresAt, mime: found.file.mime, sizeBytes: found.file.sizeBytes, durationMs } });
     },
   );
 

@@ -431,6 +431,10 @@ export const OPERATOR_DECIDED_ENV = [
   'ADMINIUM_STUDIO_KEY',
   // The host's own add-ons (`add-ons/operator.ts`): installed on every boot and kept from an admin's uninstall.
   'ADMINIUM_OPERATOR_ADD_ONS',
+  // The streaming video service (`video/config.ts`): where films are uploaded and played, and this installation's keys there.
+  'ADMINIUM_VIDEO_URL',
+  'ADMINIUM_VIDEO_API_KEY',
+  'ADMINIUM_VIDEO_WEBHOOK_SECRET',
 ] as const;
 
 /** The ones that hold only for a trial: set without trial mode, they would do nothing, so the boot says so. */
@@ -477,6 +481,12 @@ export function templatesAddressProblems(raw: Readonly<Record<string, string | u
   return ['ADMINIUM_TEMPLATES_CATALOG_URL', 'ADMINIUM_TEMPLATES_DOWNLOAD_URL']
     .filter((variable) => /^\s*http:/i.test(raw[variable] ?? ''))
     .map((variable) => ({ variable, problem: 'is plain http: a local catalog is for a test or development server only (NODE_ENV=development or test). Anywhere else, give its https:// address.' }));
+}
+
+/** The video service's address set to plain http on a server that is not for tests or development: its key would travel in the clear. */
+export function videoAddressProblems(raw: Readonly<Record<string, string | undefined>>): { variable: string; problem: string }[] {
+  if (devTrustHonoured(raw['NODE_ENV']) || !/^\s*http:/i.test(raw['ADMINIUM_VIDEO_URL'] ?? '')) return [];
+  return [{ variable: 'ADMINIUM_VIDEO_URL', problem: 'is plain http: a local video service is for a test or development server only (NODE_ENV=development or test). Anywhere else, give its https:// address.' }];
 }
 
 /** Adminium Studio's address set to plain http on a server that is not for tests or development: the key would travel in the clear. */
@@ -834,6 +844,15 @@ export const envSchema = z.object({
    * address has Studio's origin, so no key is ever sent to a server it was not made for.
    */
   ADMINIUM_STUDIO_KEY: z.preprocess(emptyToUndefined, z.string().max(500).optional()),
+  /*
+   * The streaming video service (`video/config.ts`, `video-provider@1`): its address
+   * (adminium.app sets `https://media.adminium.app` on a deployment whose video is on), this
+   * installation's API key there, and the secret its webhooks are signed with. All three, or the
+   * seam is off. https; plain http only to the loopback, and only on a test or development server.
+   */
+  ADMINIUM_VIDEO_URL: templatesAddressVar(),
+  ADMINIUM_VIDEO_API_KEY: z.preprocess(emptyToUndefined, z.string().max(500).optional()),
+  ADMINIUM_VIDEO_WEBHOOK_SECRET: z.preprocess(emptyToUndefined, z.string().max(500).optional()),
   ADMINIUM_AI_GOOGLE_API_KEY: z.preprocess(emptyToUndefined, z.string().max(500).optional()),
   ADMINIUM_AI_MODEL: z.preprocess(
     emptyToUndefined,
@@ -2111,6 +2130,9 @@ const ENV_HINTS: Record<string, string> = {
   ADMINIUM_AI_BUILD_API_KEY: 'the operator gateway\'s key for Designer runs and the schema assistant (default: ADMINIUM_AI_COMPATIBLE_API_KEY)',
   ADMINIUM_STUDIO_URL: 'Adminium Studio\'s address, e.g. https://adminium.app/studio/v1 (unset: Studio is off): https://…, or http://127.0.0.1 on a test or development server only',
   ADMINIUM_STUDIO_KEY: 'the key Adminium Studio is asked with (default: ADMINIUM_AI_COMPATIBLE_API_KEY, when the AI gateway has Studio\'s origin)',
+  ADMINIUM_VIDEO_URL: 'the streaming video service\'s address, e.g. https://media.adminium.app (unset: no video service): https://…, or http://127.0.0.1 on a test or development server only',
+  ADMINIUM_VIDEO_API_KEY: 'this installation\'s API key at the video service (set with ADMINIUM_VIDEO_URL)',
+  ADMINIUM_VIDEO_WEBHOOK_SECRET: 'the secret the video service signs its webhooks with (set with ADMINIUM_VIDEO_URL)',
   ADMINIUM_DESIGNER_START_PROMPT_B64: `the Designer's first prompt after setup, base64, at most ${String(START_PROMPT_MAX_CHARS)} characters decoded`,
   ADMINIUM_DESIGNER_START_TEMPLATE: 'the catalog template a new instance offers to remix at the end of setup: template-<name>, or template-<name>@x.y.z (not offered with ADMINIUM_EXPERIMENTAL_SITES=off)',
   ADMINIUM_OPERATOR_ADD_ONS: 'absolute path to a folder of your own add-ons, <key>-<version>.tgz each beside its .integrity, e.g. /run/adminium/operator-add-ons: installed on every boot at the newest version there',
@@ -2174,6 +2196,7 @@ export function testOnlyIssues(raw: Readonly<Record<string, string | undefined>>
     ...(devTrust === null ? [] : [{ variable: DEV_TRUST_ENV, problem: devTrust }]),
     ...templatesAddressProblems(raw),
     ...studioAddressProblems(raw),
+    ...videoAddressProblems(raw),
   ]);
 }
 

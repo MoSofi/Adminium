@@ -113,5 +113,7 @@ export default {
     "slugTaken": "En anden side har allerede denne adresse.",
     "assistant": "Milo kan skrive en sides kladde, men aldrig udgive den eller ændre, om den er online.",
     "draftFailed": "Milo kunne ikke skrive en side ud fra det. Prøv igen, eller beskriv siden med andre ord."
-  }
+  },
+  "VIDEO_HOURS_USED_UP": "Denne skole har brugt sine videotimer for denne måned. Tilføj timer på siden Fakturering, eller vent til den nye måned.",
+  "VIDEO_UNAVAILABLE": "Videotjenesten kunne ikke nås. Prøv igen om et minut."
 } as const;

@@ -1949,6 +1949,47 @@ export interface AdminiumMediaPositionsTable {
 }
 
 /**
+ * A film kept by a streaming video service (wave 0239): what a media column's `vid_` id names, the record it was
+ * uploaded for, and the state the service last said.
+ */
+export interface AdminiumVideoAssetsTable {
+  id: Id;
+  /** The service's own name (`adminium-video`, `mux`): the contract's `provider`. */
+  provider: string;
+  /** The service's id for the film. */
+  assetId: string;
+  /** What a player plays it by; null until the service made it ready. */
+  playbackId: string | null;
+  /** `waiting` | `processing` | `ready` | `errored` | `deleted`. */
+  state: string;
+  durationMs: number | null;
+  /** The service's word when it could not make the film. */
+  error: string | null;
+  connectionId: Id;
+  /** The record it was uploaded for, as a file's own record is kept (`auditEntityKeyPart`). */
+  entityTable: string;
+  entityId: string;
+  columnRef: string;
+  title: string | null;
+  createdBy: Id | null;
+  createdAt: Ts;
+  updatedAt: Ts;
+}
+
+/** A streaming video service this server talks to (wave 0239): the signing key it made there, and the last usage state. */
+export interface AdminiumVideoProvidersTable {
+  provider: string;
+  signingKeyId: string | null;
+  /** The private half, sealed with this server's secret. */
+  signingKeyEncrypted: string | null;
+  usageMetric: string | null;
+  usageState: string | null;
+  usageAt: Ts | null;
+  createdAt: Ts;
+  updatedAt: Ts;
+}
+
+/**
  * An Adminium Studio run this server started (wave 0238): whose it is, and once a poll found it
  * done, its results as kept here (each picture or file by its file id), answered to every later poll.
  */
@@ -4022,6 +4063,8 @@ export interface MetaDB {
   adminium_assistant_use: AdminiumAssistantUseTable;
   adminium_picture_use: AdminiumPictureUseTable;
   adminium_studio_runs: AdminiumStudioRunsTable;
+  adminium_video_assets: AdminiumVideoAssetsTable;
+  adminium_video_providers: AdminiumVideoProvidersTable;
   adminium_media_positions: AdminiumMediaPositionsTable;
   adminium_teams: AdminiumTeamsTable;
   adminium_team_members: AdminiumTeamMembersTable;
@@ -4320,4 +4363,6 @@ export const META_TABLE_NAMES = [
   'adminium_quiz_draws',
   'adminium_chat_available',
   'adminium_studio_runs',
+  'adminium_video_assets',
+  'adminium_video_providers',
 ] as const satisfies readonly (keyof MetaDB)[];

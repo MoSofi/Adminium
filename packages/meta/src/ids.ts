@@ -268,6 +268,8 @@ export const ID_PREFIXES = {
   qzd: 'adminium_quiz_draws',
   // wave 0217 — where a signed-in person stopped in a film.
   mpo: 'adminium_media_positions',
+  // wave 0239 — a film kept by a streaming video service (`video-provider@1`).
+  vid: 'adminium_video_assets',
 } as const;
 
 export type IdPrefix = keyof typeof ID_PREFIXES;

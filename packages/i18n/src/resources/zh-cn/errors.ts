@@ -113,5 +113,7 @@ export default {
     "slugTaken": "已有其他页面使用此地址。",
     "assistant": "Milo 可以撰写页面草稿，但绝不会发布页面或更改页面是否上线。",
     "draftFailed": "Milo 无法据此写出页面。请重试，或换一种说法描述这个页面。"
-  }
+  },
+  "VIDEO_HOURS_USED_UP": "本校本月的视频时长已用完。请在“账单”页面添加时长，或等待下个月。",
+  "VIDEO_UNAVAILABLE": "无法连接视频服务。请一分钟后再试。"
 } as const;
