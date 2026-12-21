@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { tableIndex } from '../src/refs.js';
-import { installFloorWords, specialIssues, SPECIAL_FLOOR, validateManifest, WORD_FLOORS } from '../src/index.js';
+import { installFloorWords, sampleBundleIssues, sampleSectionIssues, specialIssues, SPECIAL_FLOOR, validateManifest, WORD_FLOORS } from '../src/index.js';
 import { healthFormsAddOn, studioManifest } from './health-fixture.js';
 
 type Doc = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any -- a manifest edited freely
@@ -99,6 +99,18 @@ describe('a special table', () => {
     expect(changed((doc) => (tableOf(doc, 'health_answers')['appGrants'] = { actions: ['read', 'delete'] }), healthFormsAddOn() as Doc)).toContain("an app's role may only read it");
     expect(changed((doc) => doc['roles'][0].permissions.push('table:@health_answers:read'), healthFormsAddOn() as Doc)).toContain('"marketer" reaches rows');
     expect(changed((doc) => doc['roles'][0].permissions.push('table:@health_answers:export'), healthFormsAddOn() as Doc)).toContain('may not export');
+  });
+});
+
+describe('a sample', () => {
+  it('holds no row of a special table, the app’s own or the add-on’s', () => {
+    const read = validateManifest(studioManifest());
+    if (!read.ok || read.manifest.kind !== 'app') throw new Error('the studio is an app');
+    const row = { '@label': 'c1', consent_version: 1 };
+    expect(sampleBundleIssues({ app: 'studio', tables: [{ ref: 'health_consents', rows: [row] }] } as never, read.manifest).map((issue) => issue.message).join('\n')).toContain('a sample holds no row of it');
+    const forms = validateManifest(healthFormsAddOn());
+    if (!forms.ok || forms.manifest.kind !== 'add-on') throw new Error('forms is an add-on');
+    expect(sampleSectionIssues({ app: 'studio', addOn: 'forms', tables: [{ ref: 'health_answers', rows: [{ language: 'en-US' }] }] } as never, read.manifest, forms.manifest).map((issue) => issue.message).join('\n')).toContain('a sample holds no row of it');
   });
 });
 

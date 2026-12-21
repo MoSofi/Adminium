@@ -26,7 +26,7 @@ import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
 import type { Row } from '../crud/mask.js';
 import { loadSnapshotView } from '../data-io/snapshot-view.js';
 import { formsAddOnsOn, storedFormsAddOns } from '../forms/installed.js';
-import { quietly } from '../special/rows.js';
+import { unquoted } from '../special/rows.js';
 import { dropAnswers, dueOf, type HealthDue } from './store.js';
 import { healthOf, type HealthSetup } from './word.js';
 
@@ -100,7 +100,7 @@ export async function sweepHealth(deps: HealthSweepDeps): Promise<Partial<Record
         // Never what was said: only what says whether it goes.
         let query = db.selectFrom(answers.id as never).select([key, 'app', 'person_table', 'person_key', 'given_at', 'agreed_at', 'confirmed_at'].map((name) => sql.ref(name).as(name)) as never);
         if (after !== undefined) query = query.where(sql.ref(key), '>', after as never);
-        const page = (await quietly(answers, () => query.orderBy(sql.ref(key) as never).limit(PAGE).execute())) as Row[];
+        const page = (await unquoted(answers, () => query.orderBy(sql.ref(key) as never).limit(PAGE).execute())) as Row[];
         for (const row of page) {
           const app = String(row['app']);
           const personKey = String(row['person_key']);
@@ -108,7 +108,7 @@ export async function sweepHealth(deps: HealthSweepDeps): Promise<Partial<Record
             const setup = await setupOf(app);
             if (setup === 'broken') continue;
             if (setup === 'gone') {
-              await quietly(answers, () => db.deleteFrom(answers.id as never).where(sql.ref(key), '=', row[key] as never).execute());
+              await unquoted(answers, () => db.deleteFrom(answers.id as never).where(sql.ref(key), '=', row[key] as never).execute());
               await took('app-gone', app, answers, personKey);
               continue;
             }
@@ -117,7 +117,7 @@ export async function sweepHealth(deps: HealthSweepDeps): Promise<Partial<Record
             if (why === null) continue;
             await db.transaction().execute(async (trx) => {
               if (row['person_table'] === setup.peopleRef) await dropAnswers(trx as unknown as Kysely<SourceDatabase>, setup, personKey);
-              else await quietly(answers, () => trx.deleteFrom(answers.id as never).where(sql.ref(key), '=', row[key] as never).execute());
+              else await unquoted(answers, () => trx.deleteFrom(answers.id as never).where(sql.ref(key), '=', row[key] as never).execute());
             });
             await took(why, app, setup.consents, personKey);
           } catch (error) {
@@ -136,11 +136,11 @@ export async function sweepHealth(deps: HealthSweepDeps): Promise<Partial<Record
 
 async function dropLooseConsents(db: Kysely<SourceDatabase>, setup: HealthSetup): Promise<void> {
   const answersKey = setup.answers.primaryKey[0]!;
-  const rows = (await quietly(setup.consents, () => db.selectFrom(setup.consents.id as never).select([sql.ref(setup.consents.primaryKey[0]!).as('key'), sql.ref(setup.word.consents.answer).as('answer')] as never).execute())) as Row[];
+  const rows = (await unquoted(setup.consents, () => db.selectFrom(setup.consents.id as never).select([sql.ref(setup.consents.primaryKey[0]!).as('key'), sql.ref(setup.word.consents.answer).as('answer')] as never).execute())) as Row[];
   if (rows.length === 0) return;
-  const there = new Set(((await quietly(setup.answers, () => db.selectFrom(setup.answers.id as never).select(sql.ref(answersKey).as('key') as never).where(sql.ref('app'), '=', setup.app).execute())) as Row[]).map((row) => String(row['key'])));
+  const there = new Set(((await unquoted(setup.answers, () => db.selectFrom(setup.answers.id as never).select(sql.ref(answersKey).as('key') as never).where(sql.ref('app'), '=', setup.app).execute())) as Row[]).map((row) => String(row['key'])));
   for (const row of rows) {
     if (there.has(String(row['answer']))) continue;
-    await quietly(setup.consents, () => db.deleteFrom(setup.consents.id as never).where(sql.ref(setup.consents.primaryKey[0]!), '=', row['key'] as never).execute());
+    await unquoted(setup.consents, () => db.deleteFrom(setup.consents.id as never).where(sql.ref(setup.consents.primaryKey[0]!), '=', row['key'] as never).execute());
   }
 }

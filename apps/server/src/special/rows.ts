@@ -9,7 +9,7 @@
  * cannot be removed now keeps its row, so the next run finds both.
  *
  * What a database says when it refuses one of these statements may quote the
- * row, so it is never passed on: {@link quietly} answers with an error that
+ * row, so it is never passed on: {@link unquoted} answers with an error that
  * names the table alone.
  */
 import { randomUUID } from 'node:crypto';
@@ -32,7 +32,7 @@ import type { FileStore } from '../files/store.js';
 type Db = Kysely<SourceDatabase>;
 
 /** Runs a statement on a special table; what the database says of a refusal stays here. */
-export async function quietly<T>(table: Pick<ResolvedTable, 'name'>, run: () => Promise<T>): Promise<T> {
+export async function unquoted<T>(table: Pick<ResolvedTable, 'name'>, run: () => Promise<T>): Promise<T> {
   try {
     return await run();
   } catch (error) {
@@ -56,7 +56,7 @@ export async function insertSpecial(db: Db, dialect: Dialect, table: ResolvedTab
     const bound = typeof value === 'object' && value !== null && !(value instanceof Date) ? JSON.stringify(value) : value;
     row[name] = bound === undefined ? null : bindWriteValue(column, bound, dialect);
   }
-  await quietly(table, () => db.insertInto(table.id as never).values(row as never).execute());
+  await unquoted(table, () => db.insertInto(table.id as never).values(row as never).execute());
 }
 
 export interface SpecialFilesDeps {
@@ -101,7 +101,7 @@ export async function removeSpecialRows(deps: SpecialFilesDeps, at: { connection
     }
     let query = at.db.deleteFrom(at.table.id as never);
     for (const column of at.table.primaryKey) query = query.where(sql.ref(column), '=', row[column] as never);
-    const result = await quietly(at.table, () => query.executeTakeFirst());
+    const result = await unquoted(at.table, () => query.executeTakeFirst());
     gone += Number(result.numDeletedRows) > 0 ? 1 : 0;
   }
   return gone;
@@ -109,5 +109,5 @@ export async function removeSpecialRows(deps: SpecialFilesDeps, at: { connection
 
 /** The rows of a table where one column holds a value: as many as there are, in pages of the caller's asking. */
 export async function specialRowsWhere(db: Db, table: ResolvedTable, column: string, value: unknown, limit = 500): Promise<Row[]> {
-  return quietly(table, async () => (await db.selectFrom(table.id as never).selectAll().where(sql.ref(column), '=', value as never).limit(limit).execute()) as Row[]);
+  return unquoted(table, async () => (await db.selectFrom(table.id as never).selectAll().where(sql.ref(column), '=', value as never).limit(limit).execute()) as Row[]);
 }

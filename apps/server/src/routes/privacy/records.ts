@@ -65,7 +65,7 @@ import { SUPER_ADMIN_SLUG, permissionSetAllows, type PermissionSet } from '../..
 import { effectiveDays, logFloorApplies, LOG_FLOOR_DAYS } from '../../retention/floors.js';
 import { refreshHoldKeys } from '../../retention/holds.js';
 import { classFigures, sweepRecordClasses, type ClassSweepDeps } from '../../retention/record-classes.js';
-import { quietly } from '../../special/rows.js';
+import { unquoted } from '../../special/rows.js';
 import { resolveTableRef, tableRefIndex } from '../../apps/table-ref.js';
 import { registerRecordsStatement } from './records-statement.js';
 
@@ -563,7 +563,7 @@ export function recordKeepingRoutes(deps: RecordKeepingDeps): FastifyPluginAsync
       if (link !== undefined) return view.linkTable(link.to.tableId);
       if (!table.columns.has('person_table')) return null;
       const { db } = await manager.data(connectionId);
-      const [row] = (await quietly(table, () => db.selectFrom(table.id as never).select(sql.ref('person_table').as('ref') as never).where(sql.ref(special.subject), '=', subjectKey).limit(1).execute())) as { ref?: unknown }[];
+      const [row] = (await unquoted(table, () => db.selectFrom(table.id as never).select(sql.ref('person_table').as('ref') as never).where(sql.ref(special.subject), '=', subjectKey).limit(1).execute())) as { ref?: unknown }[];
       const at = typeof row?.ref === 'string' ? resolveTableRef(await tableRefIndex(meta, connectionId, view.model), row.ref) : null;
       return at === null ? null : view.linkTable(at.tableId);
     }

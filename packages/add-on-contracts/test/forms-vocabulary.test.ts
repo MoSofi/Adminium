@@ -380,11 +380,55 @@ function quizForm(): FormDefinitionInput {
   };
 }
 
+/** Health questions: for one app, under a consent of their own. */
+function healthForm(): FormDefinitionInput {
+  return {
+    v: 1,
+    kind: 'health',
+    languages: ['en-US', 'de-DE'],
+    defaultLanguage: 'en-US',
+    title: both('Your health'),
+    questions: [
+      { id: 'qany', kind: 'one', required: true, label: both('Anything we should know?'), choices: [{ id: 'yes', label: both('Yes') }, { id: 'no', label: both('No') }] },
+      { id: 'qwhat', kind: 'long', label: both('What?'), showIf: { question: 'qany', is: 'yes' } },
+    ],
+    ending: { kind: 'words', words: both('Thank you') },
+    health: { app: 'studio', consent: both('I agree that my health answers are kept.'), version: 1 },
+  };
+}
+
+describe("a health form's definition", () => {
+  it('takes questions about somebody, for one app, under a consent in each of its languages', () => {
+    expect(form(healthForm()).definition.health).toMatchObject({ app: 'studio', version: 1 });
+    expect(refusals(changed((d) => delete d.health, healthForm()))).toEqual(['health-missing@definition.health']);
+    expect(refusals(changed((d) => (d.health!.consent = { 'en-US': 'Only here' }), healthForm()))).toEqual(['words-missing@definition.health.consent.de-DE']);
+    expect(refusals(changed((d) => (d.kind = 'form'), healthForm()))).toEqual(['health-on-form@definition.health']);
+  });
+
+  it('never asks who somebody is, for a file, a score or another yes', () => {
+    for (const question of [
+      { id: 'qx', kind: 'file' as const, maxMb: 5, kinds: ['pdf' as const], label: both('X') },
+      { id: 'qx', kind: 'score' as const, label: both('X') },
+      { id: 'qx', kind: 'hidden' as const, param: 'from', label: both('X') },
+      { id: 'qx', kind: 'tick' as const, purpose: 'newsletter' as const, wordingVersion: 1, wordingChangedAt: '2026-10-01', confirm: false, label: both('X') },
+    ]) {
+      expect(refusals(changed((d) => d.questions.push(question), healthForm()))).toEqual(['health-question-kind@definition.questions.2.kind']);
+    }
+    expect(refusals(changed((d) => d.questions.push({ id: 'qx', kind: 'short', check: 'email', label: both('X') }), healthForm()))).toEqual(['health-identity@definition.questions.2.check']);
+    expect(refusals(changed((d) => d.questions.push({ id: 'qx', kind: 'short', role: 'name', label: both('X') }), healthForm()))).toEqual(['health-identity@definition.questions.2.role']);
+  });
+
+  it('tells nobody and becomes nothing', () => {
+    expect(refusals(healthForm(), { tell: [{ kind: 'role', id: 'manager' }] })).toEqual(['health-tell@settings.tell']);
+    expect(refusals(healthForm(), { becomes: { table: 'people', map: { qwhat: 'note' } } })).toEqual(['health-becomes@settings.becomes']);
+  });
+});
+
 describe("a quiz's definition", () => {
   it('takes a quiz of the five kinds a quiz asks, with no settings of a survey and nothing it becomes', () => {
     expect(form(quizForm()).definition.kind).toBe('quiz');
     expect([...subpath.QUIZ_QUESTION_KINDS].sort()).toEqual(['long', 'number', 'one', 'several', 'short']);
-    expect(subpath.FORM_KINDS).toEqual(['form', 'survey', 'quiz']);
+    expect(subpath.FORM_KINDS).toEqual(['form', 'survey', 'quiz', 'health']);
   });
 
   it('refuses a question a quiz cannot score or have marked', () => {
