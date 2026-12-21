@@ -154,6 +154,7 @@ export const READ_LOG_COVERAGE: Readonly<Record<string, ReadLogMark>> = {
   'POST /api/v1/payments/memberships/preview': readsNone('Answers what an upgrade makes due and what each period costs after it, never a row.'),
   'POST /api/v1/payments/memberships/end-every': readsNone('Queues the bulk end; answers that it is queued, never a row.'),
   'POST /api/v1/payments/memberships/rehearse': readsNone("Walks a test membership on; answers done, never a row's values."),
+  'POST /api/v1/payments/memberships/request': readsNone("An owner's decision on a serious reason: ends or keeps the membership and mirrors it as the system; answers the request from Adminium's own store, never a logged row's values."),
   'POST /api/v1/payments/memberships/trials-early': readsNone('Moves trials and mirrors them as the system; answers how many, never a row.'),
   'POST /api/v1/payments/payables/check': refused('Needs every row, and the wall counts everybody as limited on a logged table.'),
   'POST /api/v1/payments/payables': refused('Needs every row, and the wall counts everybody as limited on a logged table.'),
