@@ -18,7 +18,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { auditRepo, rolesRepo, usersRepo, videoRepo } from '@adminium/meta';
+import { auditRepo, filesRepo, rolesRepo, usersRepo, videoRepo } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { MEDIA_TOKEN_SLACK_MS } from '../src/public-api/media-token.js';
@@ -226,9 +226,12 @@ describe.each(LEGS)('a film on the video service — %s', (dialect, available) =
 
   it.skipIf(!available)('hands a film already kept here to the service by a pull link an hour long', async () => {
     const bytes = mp4(30, 4);
-    const up = await inject('POST', `/api/v1/files?filename=made.mp4&connectionId=${h.connectionId}`, bytes, { 'content-type': 'video/mp4' });
+    const up = await inject('POST', `/api/v1/files?filename=made.mp4&connectionId=${h.connectionId}&table=${encodeURIComponent(tableId)}`, bytes, { 'content-type': 'video/mp4' });
     expect(up.statusCode, up.body).toBe(201);
     const fileId = (up.json() as { data: { id: string } }).data.id;
+    // The row holds the file first, as Adminium Studio saves it.
+    const first = await inject('PATCH', `/api/v1/data/${h.connectionId}/${tableId}/2`, { values: { film: fileId } });
+    expect(first.statusCode, first.body).toBe(200);
     // With no bucket and no public address the service could not reach it.
     const nowhere = await inject('POST', '/api/v1/video/from-file', { connectionId: h.connectionId, table: tableId, column: 'film', recordId: '2', fileId });
     expect(nowhere.statusCode).toBe(409);
@@ -259,6 +262,11 @@ describe.each(LEGS)('a film on the video service — %s', (dialect, available) =
     // The row takes the film it was made for.
     const own = await inject('PATCH', `/api/v1/data/${h.connectionId}/${tableId}/2`, { values: { film: made.id } });
     expect(own.statusCode, own.body).toBe(200);
+    // The file it held is in the bin now, and the service may not have fetched it yet: the link still reads it.
+    expect((await filesRepo(h.meta).findById(fileId))!.deletedAt).not.toBeNull();
+    const late = await served.composed.app.inject({ method: 'GET', url: link.pathname });
+    expect(late.statusCode).toBe(200);
+    expect(late.rawPayload.equals(bytes)).toBe(true);
     expect(await auditRepo(h.meta).list({ action: 'video.from-file' })).toHaveLength(1);
   });
 

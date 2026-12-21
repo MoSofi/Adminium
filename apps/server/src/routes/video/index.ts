@@ -319,8 +319,10 @@ export function videoWebhookRoutes(deps: { video: VideoService; meta?: MetaDb | 
       async (request, reply) => {
         if (deps.meta === undefined || deps.storage === undefined || deps.secret === undefined) return reply.status(404).send();
         const fileId = readVideoPull(videoPullKey(deps.secret), (request.params as { '*': string })['*'], (deps.now ?? Date.now)());
+        // In the bin or not: the row lets its file go as it takes the film, often before the service has fetched it
+        // (a bucket's own link reads it then too). A file gone for good does not open.
         const file = fileId === null ? null : await filesRepo(deps.meta).findById(fileId);
-        if (file === null || file.deletedAt !== null) return reply.status(404).send();
+        if (file === null) return reply.status(404).send();
         let opened;
         try {
           opened = await deps.storage.open(file);
