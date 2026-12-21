@@ -286,7 +286,7 @@ export async function settleMembership(deps: SettleDeps, membershipId: string): 
     deps,
     membership,
     (current) => {
-      let reading = readProviderState(state, paidThrough, now(), { startsAt: current.startsAt });
+      let reading = readProviderState(state, paidThrough, now(), { startsAt: current.startsAt, trialEndsAt: current.status === 'trialing' || current.status === 'cancelling' ? current.trialEndsAt : null });
       // A bank debit still on its way may yet be paid: no past-due move while one is.
       if (reading.status === 'past_due' && processing && current.status !== 'past_due') reading = { ...reading, status: current.status };
       // A pause booked from paid-through: the service pauses at once, but the member keeps the days paid; the daily job moves it on the day.

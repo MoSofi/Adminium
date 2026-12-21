@@ -7,9 +7,11 @@
  * service and never a guess.
  *
  *   - cancel: at the end of the paid period, or of the minimum term when that
- *     is later. A service that cannot end a subscription later (a wallet
- *     service) is ended by the daily job when the paid time runs out; the
- *     membership reads `cancelling` until then. A paused subscription, or
+ *     is later. A service that ends a subscription only at once (a wallet) is
+ *     told at once, so nothing more is ever charged: the days paid for (or
+ *     the trial's) still run here. One bound to a later end is charged until
+ *     the period that reaches it is paid, and the service told then, by the
+ *     hourly run (`ends_on`). A paused subscription, or
  *     one with a pause booked, is ended at the service at once (it bills
  *     nothing more); its paid days, if any, still run. A no-card trial or a
  *     pay-link membership simply ends when its time does.
@@ -168,13 +170,16 @@ export async function cancelAtEnd(deps: ActionDeps, entry: MembershipEntry, memb
   // A subscription paused (or paused ahead of a booked pause) bills nothing more, and a service ends it only at once: the days paid, if any, are kept here as cancelling.
   const atOnce = (membership.status === 'paused' || membership.pauseFrom !== null) && !later;
   let answer = await service.cancel(membership.subscriptionRef!, { at: atOnce ? 'now' : later ? takesAt : 'period_end' });
-  // A service that ends subscriptions only at once: nothing was charged for one not begun, so it ends now.
-  if (waiting && !later && isProviderError(answer) && answer.code === 'NOT_SUPPORTED') answer = await service.cancel(membership.subscriptionRef!, { at: 'now' });
   if (isProviderError(answer) && answer.code === 'NOT_SUPPORTED') {
-    // A service that ends subscriptions only at once: the daily job ends it when the paid time runs out.
-    const moved = await repo.move(membership.id, membership.version, { cancelAtPeriodEnd: true }, now);
-    if (moved === null) return refused('NOT_NOW', 'This membership changed meanwhile. Look again.');
-    answer = { ok: true } as never;
+    // A service that ends subscriptions only at once. Bound to a later end: kept here, and the hourly run tells it once the period that reaches it is paid.
+    if (later) {
+      const held = await repo.move(membership.id, membership.version, { endsOn: takesAt }, now);
+      if (held === null) return refused('NOT_NOW', 'This membership changed meanwhile. Look again.');
+      await mirrorMember(deps, entry, held);
+      return { ok: true };
+    }
+    // Told now: waiting for the end would let it charge again if this server were off that day. What was paid for still runs here.
+    answer = await service.cancel(membership.subscriptionRef!, { at: 'now' });
   }
   if (isProviderError(answer)) return refused('SERVICE_AWAY', 'This cannot be done online now. Try again later.');
   // The pause is moot now, and a later end asked for before gives way to this one.

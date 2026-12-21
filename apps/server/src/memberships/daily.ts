@@ -8,7 +8,8 @@
  *     keeps it, until that sign-up ends);
  *   - `cancelling` ends once it is paid through;
  *   - a pay-link member who asked on the cancel page to end on a later day
- *     (`ends_on`) is cancelled once the period that reaches it is paid;
+ *     (`ends_on`) is cancelled once the period that reaches it is paid; so is
+ *     one bound to a later end at a service that ends only at once;
  *   - a pay-link member's next period is written due ahead of the end
  *     (`link.ts`), and a member still unpaid at `paid_through` turns `past_due` under
  *     the rule in force, and ends once its grace (or, under lock, the 30 days a
@@ -42,6 +43,7 @@ import { membershipsRepo, type EnqueueJobInput, type Membership, type Membership
 import { z } from 'zod';
 
 import type { JobRegistry } from '../jobs/registry.js';
+import { cancelAtEnd } from './actions.js';
 import { billStart, renewLink, RENEW_DAYS_DEFAULT, startLink } from './link.js';
 import { beforeStart, termStart } from './terms.js';
 import { PRICE_SWAP_LEAD_MS, swapPrice } from './staff.js';
@@ -102,6 +104,8 @@ export function dueOf(membership: Membership, now: number, renewDaysBefore: numb
     if (status === 'scheduled') return beforeStart(membership, now) ? null : 'settle';
     if (status === 'cancelling') return !beforeStart(membership, now) && (paidOut || membership.paidThrough === null) ? 'settle' : null;
     if (status === 'past_due') return membership.graceEndsAt !== null && membership.graceEndsAt <= now ? 'settle' : null;
+    // A later end this service cannot be told ahead: told once the period that reaches it is paid.
+    if (status === 'active' && membership.endsOn !== null && membership.paidThrough !== null && membership.paidThrough >= membership.endsOn) return 'ends-on';
     // A pause booked from paid-through begins there, read from the service then.
     if (status === 'active' && membership.pauseFrom !== null && membership.pauseFrom <= now) return 'settle';
     // A price moved by staff: swapped at the service a few days before the renewal it starts at.
@@ -220,6 +224,10 @@ export async function stepOne(deps: MembershipsDailyDeps, settings: MembershipSe
     if ((await swapPrice(deps, entry, membership, at)) === 'swapped') tally.priced += 1;
   } else if (due === 'renew') {
     if ((await renewLink(deps, entry, membership, settings.renewDaysBefore, at)) === 'written') tally.renewed += 1;
+  } else if (due === 'ends-on' && membership.way === 'provider') {
+    const told = await cancelAtEnd(deps, entry, membership, null);
+    if (told.ok) tally.settled += 1;
+    else tally.away += 1;
   } else if (due === 'ends-on') {
     const moved = await repo.move(membership.id, membership.version, { cancelAtPeriodEnd: true, status: 'cancelling', renewsOn: null }, at);
     if (moved !== null && moved.memberKey !== null) await mirrorMember(deps, entry, moved);
