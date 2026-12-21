@@ -4744,7 +4744,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
    * What a save hands, before its locks, to the rule that records an order's
    * uses: every row a use could be of. Nothing for an order with no such rule.
    */
-  const usesNamed = async (order: AdjustFor | undefined, from: { key?: unknown; typed?: readonly string[] | undefined }): Promise<UsesFor[]> => {
+  const usesNamed = async (order: AdjustFor | undefined, from: { key?: unknown; typed?: readonly string[] | undefined; order?: { row: Row; context: WriteContext } | undefined }): Promise<UsesFor[]> => {
     const posting = order?.adjust.uses;
     if (order === undefined || posting === undefined) return [];
     return [{ table: order.target.table.id, posting, ...(from.key === undefined || from.key === null ? {} : { key: String(from.key) }), uses: await adjuster.candidates(order.target.db, order, from) }];
@@ -5069,7 +5069,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
                       ? []
                       : await ledgerStep(
                           async () => {
-                            usesBefore.splice(0, usesBefore.length, ...(await usesNamed(ownOrder, {})));
+                            usesBefore.splice(0, usesBefore.length, ...(await usesNamed(ownOrder, { order: { row: checked, context } })));
                             return peeked.names(checked);
                           },
                           about,
@@ -5330,7 +5330,8 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
           if (!recordsUses(order, treePosting.calls)) continue;
           const codes = order.adjust.codes;
           const typed = codes === undefined ? [] : everyRow.filter((row) => row.target.table.id === order.target.view.table(codes.table).id).map((row) => row.node.values[codes.typed]).filter((value) => value !== null && value !== undefined && value !== '').map(String);
-          named.push(...(await usesNamed(order, { typed })));
+          // (The root, prepared, when it is the order itself: a row below is prepared only once it is written.)
+          named.push(...(await usesNamed(order, { typed, ...(order.target.table.id === rootRow.target.table.id ? { order: { row: root.checked, context } } : {}) })));
         }
         treeUses.splice(0, treeUses.length, ...named);
       };

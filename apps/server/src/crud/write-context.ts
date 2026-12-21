@@ -156,9 +156,19 @@ export interface WriteContext {
    * What a door knows that an order's price turns on. `proved`: the customer
    * row the door itself proved for THIS save — a verified session whose grant
    * is the entry's own claim — by the table written, the column that names
-   * the customer, and the row named. Never set from anything the writer sent.
+   * the customer, and the row named. The booking door sets it too, for the
+   * person whose pack or membership it judged the booking may spend: a teen's
+   * booking on a pack their guardian bought, a place the waiting list gives.
+   * Never set from anything the writer sent.
    */
   adjust?: { proved?: { table: string; column: string; link: unknown } | undefined; locale?: string | undefined } | undefined;
+  /**
+   * The vouchers and packs the booking door judged this write may name by
+   * their row (`book/place.ts`): beside the ones the session's own proved
+   * address holds. The add-on still holds each to the order's customer. Set by
+   * that door alone, together with `adjust.proved` for whoever holds them.
+   */
+  heldVouchers?: ReadonlySet<string> | undefined;
   /**
    * The files this very write made for its rows: an app's sample pictures,
    * added from its bundle in the same pass. An import may name them in a
