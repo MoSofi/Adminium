@@ -34,6 +34,7 @@ import { listRuleMadeRow, rehashSampleRow, sampleListsNaming } from '../apps/sam
 import { pkOfRowKey, rowKeyOf, type PayableSources } from '../payments/payables.js';
 import { localDate } from '../payments/record.js';
 import { noteRehearsalRow, rehearsalRowOwner } from '../payments/rehearsal-state.js';
+import type { MembershipChanges } from './changes.js';
 import { sameStored } from './gate.js';
 
 export interface MirrorDeps {
@@ -42,16 +43,19 @@ export interface MirrorDeps {
   writes?: RecordWriteService;
   /** For the audit row, the app's mail and its rules: a mirror write is announced like any write. */
   app?: FastifyInstance;
+  /** Told when a membership ends or gets a pause booked. */
+  changes?: Pick<MembershipChanges, 'tell'>;
 }
 
 export const MEMBERSHIPS_ACTOR = { kind: 'system', id: null, label: 'Memberships' } as const satisfies WriteActor;
 const context = (): WriteContext => ({ origin: 'membership', hops: 0, actor: MEMBERSHIPS_ACTOR, request: null });
 
 /** What the member row holds of the membership, by the word's columns. */
-export function memberValues(entry: Pick<MembershipEntry, 'member'>, membership: Pick<Membership, 'status' | 'planKey' | 'nextPlanKey' | 'paidThrough' | 'renewsOn' | 'trialEndsAt' | 'way'> & Partial<Pick<Membership, 'pauseFrom' | 'priceMoveFrom'>>, timeZone: string): Row {
+export function memberValues(entry: Pick<MembershipEntry, 'member'>, membership: Pick<Membership, 'status' | 'planKey' | 'nextPlanKey' | 'paidThrough' | 'renewsOn' | 'trialEndsAt' | 'way'> & Partial<Pick<Membership, 'pauseFrom' | 'priceMoveFrom' | 'startsAt'>>, timeZone: string): Row {
   const member = entry.member;
   const out: Row = {
-    [member.status.column]: member.status.values[toWordStatus(membership.status)],
+    // An app whose word names no later start has no value for one: it reads as the sign-up it still is.
+    [member.status.column]: member.status.values[toWordStatus(membership.status)] ?? member.status.values.pending,
     [member.plan]: membership.planKey,
     [member.paidThrough]: membership.paidThrough === null ? null : localDate(membership.paidThrough - 1, timeZone),
   };
@@ -59,6 +63,7 @@ export function memberValues(entry: Pick<MembershipEntry, 'member'>, membership:
   out[member.renewsAt] = membership.renewsOn === null ? null : new Date(membership.renewsOn).toISOString();
   if (member.trialEndsAt !== undefined && member.trialEndsAt !== null) out[member.trialEndsAt] = membership.trialEndsAt === null ? null : new Date(membership.trialEndsAt).toISOString();
   const moment = (at: number | null | undefined) => (at == null ? null : new Date(at).toISOString());
+  if (member.startsAt !== undefined) out[member.startsAt] = moment(membership.startsAt);
   if (member.pausesAt != null) out[member.pausesAt] = moment(membership.pauseFrom);
   if (member.priceMovesAt != null) out[member.priceMovesAt] = moment(membership.priceMoveFrom);
   out[member.way] = membership.way;
@@ -161,7 +166,9 @@ async function rehashed(deps: MirrorDeps, at: Found, pk: Row): Promise<void> {
 }
 
 /** Brings the member row in step with the engine's record: `written` when it differed, `missing` when the row is gone. */
-export async function mirrorMember(deps: MirrorDeps, entry: MembershipEntry, membership: Membership): Promise<'same' | 'written' | 'missing'> {
+export async function mirrorMember(deps: MirrorDeps, entry: MembershipEntry, membership: Membership, how: { withdrawn?: boolean } = {}): Promise<'same' | 'written' | 'missing'> {
+  // Every move of a membership comes through here: what ended or will pause is told, whatever becomes of the row. One not told now is told by the hourly run.
+  await deps.changes?.tell(membership, how).catch(warned(deps, 'memberships: a change could not be told'));
   if (membership.memberKey === null) return 'missing';
   const at = await found(deps, membership.connectionId, entry.members);
   const { table, target } = at;
@@ -203,7 +210,7 @@ export async function mirrorForget(deps: MirrorDeps, entry: MembershipEntry, mem
 export async function mirrorNewMember(
   deps: MirrorDeps,
   entry: MembershipEntry,
-  membership: Pick<Membership, 'status' | 'planKey' | 'nextPlanKey' | 'paidThrough' | 'renewsOn' | 'trialEndsAt' | 'way' | 'connectionId' | 'customerKey' | 'legalVersion' | 'legalAcceptedAt' | 'earlyStart' | 'mode'>,
+  membership: Pick<Membership, 'status' | 'planKey' | 'nextPlanKey' | 'paidThrough' | 'renewsOn' | 'trialEndsAt' | 'way' | 'connectionId' | 'customerKey' | 'legalVersion' | 'legalAcceptedAt' | 'earlyStart' | 'mode' | 'startsAt'>,
   email: string,
   rehearsedBy: string | null = null,
 ): Promise<string> {

@@ -25,6 +25,7 @@ import type { ConnectionManager } from '../connections/manager.js';
 import { cancelAtEnd, type ActionDeps } from './actions.js';
 import { mirrorForget } from './mirror.js';
 import { entryOf } from './settle.js';
+import { termStart } from './terms.js';
 import { installOnConnection, installsOf } from '../installs/resolve.js';
 import type { AppScope } from '../privacy/scope.js';
 
@@ -178,7 +179,8 @@ export async function exportMemberships(deps: MembershipPrivacyDeps, address: st
       trialEndsAt: iso(membership.trialEndsAt),
       legalVersion: membership.legalVersion,
       legalAcceptedAt: iso(membership.legalAcceptedAt),
-      startedAt: iso(membership.createdAt),
+      joinedAt: iso(membership.createdAt),
+      startedAt: iso(termStart(membership)),
       endedAt: iso(membership.endedAt),
       periods: periods.map((period) => ({ kind: period.kind, state: period.state, amount: period.amount, currency: period.currency, startsAt: iso(period.startsAt), endsAt: iso(period.endsAt) })),
     });

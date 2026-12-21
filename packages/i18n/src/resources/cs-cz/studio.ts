@@ -5645,6 +5645,7 @@ export default {
         "ended": "Skončilo",
         "ending": "Končí",
         "firstPayment": "Čeká na první platbu",
+        "scheduled": "Začíná později",
         "lapsed": "Propadlé",
         "pastDue": "Po splatnosti",
         "paused": "Pozastaveno",

@@ -31,7 +31,7 @@ import { z } from 'zod';
 
 import { audited, auditExempt } from '../../audit/coverage.js';
 import type { Row } from '../../crud/mask.js';
-import { cancelAtEnd, cancelTakesAt, changePlan, manageCard, previewUpgrade, servicePriceRef, undoCancel, withdraw, withdrawalEnded, WITHDRAWAL_DAYS, type ActionAnswer, type ActionDeps } from '../../memberships/actions.js';
+import { cancelAtEnd, CANCELLABLE_STATUSES, cancelTakesAt, changePlan, manageCard, previewUpgrade, servicePriceRef, undoCancel, withdraw, withdrawalEnded, type ActionAnswer, type ActionDeps } from '../../memberships/actions.js';
 import { planOf, renewalNoticeDays, type MembershipPlan } from '../../memberships/plans.js';
 import { COOLING_OFF_DAYS, coolingOffPeriod, minimumTotal, UK_RULES_FROM, ukRulesOn } from '../../memberships/uk.js';
 import { acceptPrice, openOffer } from '../../memberships/price-consent.js';
@@ -39,12 +39,12 @@ import { membershipServiceIn, type MembershipServiceDeps } from '../../membershi
 import { entryOf, settleMembership } from '../../memberships/settle.js';
 import { joinFromTrial, startMembership, type SignupDeps, type StartAnswer } from '../../memberships/signup.js';
 import { isCurrent, LIVE_STATUSES, RENEW_DAYS_DEFAULT } from '../../memberships/states.js';
+import { withdrawUntil } from '../../memberships/terms.js';
 import type { CancelFormInput } from '../../memberships/cancel-form.js';
 import type { PublicSessionContext } from '../../public-api/claim.js';
 import { maskAddress, plausibleAddress } from '../../public-api/claim-code.js';
 import type { PublicLimit } from '../../public-api/limiter.js';
 import type { ResolvedKey } from '../../public-api/resolve.js';
-import { addInterval } from '@adminium/add-on-contracts';
 import { publicErrorReply, type PublicErrorCode } from './schema.js';
 
 type Ok = { key: ResolvedKey; session: PublicSessionContext | null };
@@ -193,15 +193,17 @@ export const membershipsAvailableReply = z.object({
 export const membershipStartReply = z.object({
   data: z.object({
     id: z.string(),
-    /** `page`: go to `url` (the service's page, or the pay page); `trialing`: the trial has started. */
-    next: z.enum(['page', 'trialing']),
+    /** `page`: go to `url` (the service's page, or the pay page); `trialing`: the trial has started; `scheduled`: joined, and nothing is due before it starts. */
+    next: z.enum(['page', 'trialing', 'scheduled']),
     url: z.string().nullable(),
+    /** The day it starts and is first charged, where that is after the withdrawal period; null when it starts at once. */
+    startsAt: z.string().nullable(),
   }),
 });
 const ACTIONS = ['pay', 'cancel', 'undo-cancel', 'manage', 'change', 'upgrade', 'join', 'withdraw', 'accept-price'] as const;
 const mineLine = z.object({
   id: z.string(),
-  status: z.enum(['pending', 'trialing', 'active', 'past_due', 'lapsed', 'paused', 'cancelling', 'ended']),
+  status: z.enum(['pending', 'scheduled', 'trialing', 'active', 'past_due', 'lapsed', 'paused', 'cancelling', 'ended']),
   current: z.boolean(),
   plan: z.string(),
   nextPlan: z.string().nullable(),
@@ -211,7 +213,10 @@ const mineLine = z.object({
   renewsAt: z.string().nullable(),
   trialEndsAt: z.string().nullable(),
   endsAt: z.string().nullable(),
+  /** When it was joined. */
   startedAt: z.string(),
+  /** The day it starts, where that is after the day it was joined; null for one that started at once. Until then it is `scheduled`. */
+  startsAt: z.string().nullable(),
   /** The payment service that charges it, or null (a pay link, a no-card trial). */
   service: z.string().nullable(),
   graceEndsAt: z.string().nullable(),
@@ -306,7 +311,7 @@ export function registerMembershipsPublic(app: FastifyInstance, deps: Membership
     const out: (typeof ACTIONS)[number][] = [];
     // A pay-link member's period due (the first, a renewal, a difference): its pay page.
     if (membership.way === 'link' && membership.status !== 'ended' && due) out.push('pay');
-    const running = ['trialing', 'active', 'past_due', 'paused'].includes(membership.status);
+    const running = CANCELLABLE_STATUSES.includes(membership.status);
     if (running && !membership.cancelAtPeriodEnd && membership.endsOn === null) out.push('cancel');
     // A card membership ended at once at its service (a paused one) keeps only its paid days: nothing to take back there.
     // A later end asked for on the cancel page (`ends_on`) is a cancel too, and taken back the same way.
@@ -318,7 +323,7 @@ export function registerMembershipsPublic(app: FastifyInstance, deps: Membership
       if (settings.upgradesAtOnce && atOnce) out.push('upgrade');
     }
     if (membership.way === 'trial' && membership.status === 'trialing' && service && settings.ways.includes('provider')) out.push('join');
-    if (membership.status !== 'ended' && (at <= membership.createdAt + WITHDRAWAL_DAYS * 86_400_000 || extra.cooling === true)) out.push('withdraw');
+    if (membership.status !== 'ended' && (at <= withdrawUntil(membership) || extra.cooling === true)) out.push('withdraw');
     if (extra.offer === true) out.push('accept-price');
     return out;
   }
@@ -420,11 +425,12 @@ export function registerMembershipsPublic(app: FastifyInstance, deps: Membership
       });
       if (!started.ok) return refuse(reply, started);
       await deps.auditWrite(request, ok, 'membership.start', { plan: plan.key, way: request.body.way, mode });
-      if (started.next === 'trialing') return reply.send({ data: { id: started.membershipId, next: 'trialing', url: null } });
-      if (started.next === 'page') return reply.send({ data: { id: started.membershipId, next: 'page', url: started.url } });
+      if (started.next === 'trialing') return reply.send({ data: { id: started.membershipId, next: 'trialing', url: null, startsAt: null } });
+      if (started.next === 'scheduled') return reply.send({ data: { id: started.membershipId, next: 'scheduled', url: null, startsAt: iso(started.startsAt) } });
+      if (started.next === 'page') return reply.send({ data: { id: started.membershipId, next: 'page', url: started.url, startsAt: iso((await repo.get(started.membershipId))?.startsAt ?? null) } });
       const url = await payPage(request, ok, started.periodsTable, started.periodKey, mode);
       if (url === null) return refuse(reply, { ok: false, code: 'SERVICE_AWAY', message: 'Memberships cannot be paid online now.' });
-      return reply.send({ data: { id: started.membershipId, next: 'page', url } });
+      return reply.send({ data: { id: started.membershipId, next: 'page', url, startsAt: null } });
     },
   );
 
@@ -505,7 +511,7 @@ export function registerMembershipsPublic(app: FastifyInstance, deps: Membership
       for (const line of lines) {
         if (line.actions.includes('withdraw') && withdrawalEnded(line.one, plans?.find((plan) => plan.key === line.one.planKey) ?? null)) line.actions = line.actions.filter((one) => one !== 'withdraw');
       }
-      const takesAt = (one: Membership) => cancelTakesAt(one, plans?.find((plan) => plan.key === one.planKey) ?? null, addInterval);
+      const takesAt = (one: Membership) => cancelTakesAt(one, plans?.find((plan) => plan.key === one.planKey) ?? null);
       return reply.send({
         data: {
           member: shown.some((one) => isCurrent(one, at)),
@@ -521,8 +527,9 @@ export function registerMembershipsPublic(app: FastifyInstance, deps: Membership
             renewsAt: iso(one.cancelAtPeriodEnd ? null : one.renewsOn),
             trialEndsAt: iso(one.trialEndsAt),
             // A trial with a card that was cancelled paid nothing: it ends with the trial.
-            endsAt: iso(one.status === 'ended' ? one.endedAt : one.endsOn !== null ? one.endsOn : one.cancelAtPeriodEnd || one.status === 'cancelling' ? (one.paidThrough ?? one.trialEndsAt) : one.endedAt),
+            endsAt: iso(one.status === 'ended' ? one.endedAt : one.endsOn !== null ? one.endsOn : one.cancelAtPeriodEnd || one.status === 'cancelling' ? (one.paidThrough ?? one.trialEndsAt ?? one.startsAt) : one.endedAt),
             startedAt: new Date(one.createdAt).toISOString(),
+            startsAt: iso(one.startsAt),
             service: one.way === 'provider' ? one.provider : null,
             graceEndsAt: one.status === 'past_due' ? iso(one.graceEndsAt) : null,
             pausesAt: one.status === 'ended' ? null : iso(one.pauseFrom),
@@ -570,7 +577,9 @@ export function registerMembershipsPublic(app: FastifyInstance, deps: Membership
 
   /** The oldest period of a membership still due, to be paid by its pay link. */
   async function duePeriodOf(membershipId: string): Promise<{ periodKey: string } | null> {
-    const due = (await repo.periodsOf(membershipId)).find((period) => period.state === 'due' && period.kind !== 'fee' && period.periodKey !== null);
+    const all = (await repo.periodsOf(membershipId)).filter((period) => period.state === 'due' && period.periodKey !== null);
+    // A joining fee billed on its own is paid first: the period paid makes the member current.
+    const due = all.find((period) => period.kind === 'fee') ?? all[0];
     return due === undefined ? null : { periodKey: due.periodKey! };
   }
 
@@ -582,7 +591,7 @@ export function registerMembershipsPublic(app: FastifyInstance, deps: Membership
   });
   action('/public/memberships/cancel', membershipActionBody, async ({ request, ok, membership, entry }) => {
     const plan = await planFor(request, ok, entry, membership.planKey);
-    return cancelAtEnd(deps.signup, entry, membership, cancelTakesAt(membership, plan, addInterval));
+    return cancelAtEnd(deps.signup, entry, membership, cancelTakesAt(membership, plan));
   });
   action('/public/memberships/undo-cancel', membershipActionBody, async ({ membership, entry }) => undoCancel(deps.signup, entry, membership));
   action('/public/memberships/manage', membershipActionBody, async ({ ok, membership, entry, body }) => {

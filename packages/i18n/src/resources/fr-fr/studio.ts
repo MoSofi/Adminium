@@ -5645,6 +5645,7 @@ export default {
         "ended": "Terminée",
         "ending": "Se termine",
         "firstPayment": "En attente du premier paiement",
+        "scheduled": "Commence plus tard",
         "lapsed": "Expirée",
         "pastDue": "En retard",
         "paused": "En pause",

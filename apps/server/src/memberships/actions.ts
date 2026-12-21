@@ -34,6 +34,7 @@ import { mirrorMember } from './mirror.js';
 import { settleMembership, type SettleDeps } from './settle.js';
 import { differenceOf, readPlan, upgradeLinkNow, voidAhead } from './link.js';
 import { quantityTimes, type MembershipPlan } from './plans.js';
+import { beforeStart, minimumTermEnd, withdrawUntil } from './terms.js';
 import { addAmounts, coolingOffPeriod, sendEndingNotice } from './uk.js';
 import { memberPageAllowed, type SubscriptionLookup } from '../payments/subscription-providers.js';
 
@@ -132,19 +133,23 @@ export async function servicePriceRef(
   return (await repo.keepPrice(terms, made, (deps.now ?? Date.now)())).priceRef;
 }
 
-/** The moment a cancel takes effect: the paid period's end, or the minimum term's when later. */
-export function cancelTakesAt(membership: Pick<Membership, 'paidThrough' | 'createdAt'>, plan: Pick<MembershipPlan, 'minimumPeriods' | 'interval' | 'intervalCount'> | null, addInterval: (at: number, interval: MembershipPlan['interval'], count: number) => number): number | null {
-  const through = membership.paidThrough;
-  if (plan?.minimumPeriods == null) return through;
-  const minimumEnd = addInterval(membership.createdAt, plan.interval, plan.intervalCount * plan.minimumPeriods);
+/** The moment a cancel takes effect: the paid period's end (the start, of one not begun), or the minimum term's when later. */
+export function cancelTakesAt(membership: Pick<Membership, 'paidThrough' | 'createdAt'> & Partial<Pick<Membership, 'startsAt'>>, plan: Pick<MembershipPlan, 'minimumPeriods' | 'interval' | 'intervalCount'> | null): number | null {
+  // One that has not begun and binds nobody ends on the day it would have: nothing was charged.
+  const through = membership.paidThrough ?? membership.startsAt ?? null;
+  const minimumEnd = minimumTermEnd(membership, plan);
+  if (minimumEnd === null) return through;
   return through === null ? minimumEnd : Math.max(through, minimumEnd);
 }
 
-/** Cancel at the end of what was paid (or of the minimum term). */
+/** The statuses a cancel still changes: a live membership not ending already. */
+export const CANCELLABLE_STATUSES: readonly Membership['status'][] = ['scheduled', 'trialing', 'active', 'past_due', 'paused'];
+
+/** Cancel at the end of what was paid (or of the minimum term). One that has not begun and binds nobody ends on the day it would have, nothing charged. */
 export async function cancelAtEnd(deps: ActionDeps, entry: MembershipEntry, membership: Membership, takesAt: number | null): Promise<ActionAnswer> {
   const now = (deps.now ?? Date.now)();
   const repo = membershipsRepo(deps.meta);
-  if (!['trialing', 'active', 'past_due', 'paused'].includes(membership.status) || membership.cancelAtPeriodEnd) return refused('NOT_NOW', 'This membership cannot be cancelled now.');
+  if (!CANCELLABLE_STATUSES.includes(membership.status) || membership.cancelAtPeriodEnd) return refused('NOT_NOW', 'This membership cannot be cancelled now.');
   if (membership.way !== 'provider') {
     // A later end asked for before gives way to this cancel (`ends_on`).
     const moved = await repo.move(membership.id, membership.version, { cancelAtPeriodEnd: true, status: membership.status === 'trialing' ? 'trialing' : 'cancelling', renewsOn: null, endsOn: null }, now);
@@ -156,10 +161,15 @@ export async function cancelAtEnd(deps: ActionDeps, entry: MembershipEntry, memb
   }
   const service = await serviceOf(deps, membership);
   if (service === null) return refused('SERVICE_AWAY', 'This cannot be done online now. Try again later.');
-  const later = takesAt !== null && membership.paidThrough !== null && takesAt > membership.paidThrough;
+  // Not begun: a later end is one past its start, a minimum term it is bound to.
+  const waiting = membership.status === 'scheduled';
+  const reached = waiting ? membership.startsAt : membership.paidThrough;
+  const later = takesAt !== null && reached !== null && takesAt > reached;
   // A subscription paused (or paused ahead of a booked pause) bills nothing more, and a service ends it only at once: the days paid, if any, are kept here as cancelling.
   const atOnce = (membership.status === 'paused' || membership.pauseFrom !== null) && !later;
   let answer = await service.cancel(membership.subscriptionRef!, { at: atOnce ? 'now' : later ? takesAt : 'period_end' });
+  // A service that ends subscriptions only at once: nothing was charged for one not begun, so it ends now.
+  if (waiting && !later && isProviderError(answer) && answer.code === 'NOT_SUPPORTED') answer = await service.cancel(membership.subscriptionRef!, { at: 'now' });
   if (isProviderError(answer) && answer.code === 'NOT_SUPPORTED') {
     // A service that ends subscriptions only at once: the daily job ends it when the paid time runs out.
     const moved = await repo.move(membership.id, membership.version, { cancelAtPeriodEnd: true }, now);
@@ -168,9 +178,11 @@ export async function cancelAtEnd(deps: ActionDeps, entry: MembershipEntry, memb
   }
   if (isProviderError(answer)) return refused('SERVICE_AWAY', 'This cannot be done online now. Try again later.');
   // The pause is moot now, and a later end asked for before gives way to this one.
-  if ((atOnce && membership.pauseFrom !== null) || membership.endsOn !== null) {
+  // One not begun keeps the end it is bound to: nothing is paid yet that would say it.
+  const endsOn = waiting && later ? takesAt : null;
+  if ((atOnce && membership.pauseFrom !== null) || membership.endsOn !== endsOn) {
     const fresh = (await repo.get(membership.id)) ?? membership;
-    await repo.move(fresh.id, fresh.version, { ...(atOnce ? { pauseFrom: null } : {}), endsOn: null }, now);
+    await repo.move(fresh.id, fresh.version, { ...(atOnce ? { pauseFrom: null } : {}), endsOn }, now);
   }
   await settleMembership(deps, membership.id);
   return { ok: true };
@@ -182,8 +194,10 @@ export async function undoCancel(deps: ActionDeps, entry: MembershipEntry, membe
   const repo = membershipsRepo(deps.meta);
   if (!membership.cancelAtPeriodEnd && membership.status !== 'cancelling' && membership.endsOn === null) return refused('NOT_NOW', 'This membership is not ending.');
   if (membership.paidThrough !== null && membership.paidThrough <= now) return refused('NOT_NOW', 'This membership has ended.');
+  // Cancelled before it began, and its day has come: nothing to take back.
+  if (membership.status === 'cancelling' && membership.endsOn === null && membership.paidThrough === null && membership.startsAt !== null && membership.startsAt <= now) return refused('NOT_NOW', 'This membership has ended.');
   if (membership.way !== 'provider') {
-    const moved = await repo.move(membership.id, membership.version, { cancelAtPeriodEnd: false, status: membership.status === 'cancelling' ? 'active' : membership.status, endsOn: null, cancelledBy: null, cancelReceivedAt: null }, now);
+    const moved = await repo.move(membership.id, membership.version, { cancelAtPeriodEnd: false, status: membership.status === 'cancelling' ? (beforeStart(membership, now) ? 'scheduled' : 'active') : membership.status, endsOn: null, cancelledBy: null, cancelReceivedAt: null }, now);
     if (moved !== null) await mirrorMember(deps, entry, moved);
     return moved === null ? refused('NOT_NOW', 'This membership changed meanwhile. Look again.') : { ok: true };
   }
@@ -331,8 +345,7 @@ export function joinChargesAt(trialEndsAt: number | null, now: number): number |
   return trialEndsAt !== null && trialEndsAt - now >= FIRST_CHARGE_MIN_LEAD_MS ? trialEndsAt : null;
 }
 
-/** The legal withdrawal period, from the start of the membership. */
-export const WITHDRAWAL_DAYS = 14;
+export { WITHDRAWAL_DAYS } from './terms.js';
 
 /**
  * What a withdrawal gives back of a period's charge: all of it when the
@@ -375,7 +388,7 @@ async function coolOff(deps: ActionDeps & { refund: (attemptId: string, amount: 
   for (let tries = 0; current !== null && current.status !== 'ended' && tries < 5; tries++) {
     const moved = await repo.move(current.id, current.version, { status: 'ended', paidThrough: current.paidThrough === null ? null : Math.min(current.paidThrough, now), renewsOn: null, cancelAtPeriodEnd: false, pauseFrom: null, priceMoveFrom: null, endsOn: null }, now);
     if (moved !== null) {
-      await mirrorMember(deps, entry, moved);
+      await mirrorMember(deps, entry, moved, { withdrawn: true });
       await sendEndingNotice(deps, entry, undefined, moved, { endsAt: now, refunded }).catch(() => 'skip');
       break;
     }
@@ -397,7 +410,7 @@ async function coolOff(deps: ActionDeps & { refund: (attemptId: string, amount: 
 export async function withdraw(deps: ActionDeps & { refund: (attemptId: string, amount: string, key: string) => Promise<boolean> }, entry: MembershipEntry, membership: Membership): Promise<ActionAnswer> {
   const now = (deps.now ?? Date.now)();
   const repo = membershipsRepo(deps.meta);
-  const inPeriod = now <= membership.createdAt + WITHDRAWAL_DAYS * 86_400_000;
+  const inPeriod = now <= withdrawUntil(membership);
   const cooling = membership.status === 'ended' || inPeriod ? null : await coolingOffPeriod(deps, entry, undefined, membership, now);
   if (membership.status === 'ended' || (!inPeriod && cooling === null)) return refused('NOT_NOW', 'The withdrawal period has passed.');
   if (cooling !== null) return coolOff(deps, entry, membership, cooling.period, now);
@@ -425,7 +438,7 @@ export async function withdraw(deps: ActionDeps & { refund: (attemptId: string, 
     // Ended now: no paid time runs past today, whatever was refunded.
     const moved = await repo.move(current.id, current.version, { status: 'ended', paidThrough: current.paidThrough === null ? null : Math.min(current.paidThrough, now), renewsOn: null, cancelAtPeriodEnd: false, pauseFrom: null, priceMoveFrom: null, endsOn: null }, now);
     if (moved !== null) {
-      await mirrorMember(deps, entry, moved);
+      await mirrorMember(deps, entry, moved, { withdrawn: true });
       // Under the UK rules the member is told at once that it ended, and what comes back (s.261 DMCCA).
       await sendEndingNotice(deps, entry, undefined, moved, { endsAt: now, refunded }).catch(() => 'skip');
       break;

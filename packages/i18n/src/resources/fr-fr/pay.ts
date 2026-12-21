@@ -163,6 +163,7 @@ export default {
     "leave": "Partir sans payer",
     "gone": "Ce paiement de démonstration ne peut pas être poursuivi. Revenez à la page de paiement.",
     "trialThen": "Essai gratuit jusqu’au {date}, puis {amount} par période.",
+    "startsOn": "Commence le {date} : les premiers {amount} sont prélevés ce jour-là, puis le même montant à chaque période.",
     "joiningFee": "Plus des frais d’inscription uniques de {amount}.",
     "dueToday": "Débité aujourd’hui : {amount}"
   },

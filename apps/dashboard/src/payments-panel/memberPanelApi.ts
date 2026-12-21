@@ -12,7 +12,7 @@ import { api, ApiError } from '../app/api.js';
 export const MEMBERSHIP_WAYS = ['provider', 'link', 'trial'] as const;
 export type MembershipWay = (typeof MEMBERSHIP_WAYS)[number];
 
-export const MEMBERSHIP_STATUSES = ['pending', 'trialing', 'active', 'past_due', 'lapsed', 'paused', 'cancelling', 'ended'] as const;
+export const MEMBERSHIP_STATUSES = ['pending', 'scheduled', 'trialing', 'active', 'past_due', 'lapsed', 'paused', 'cancelling', 'ended'] as const;
 export type MembershipStatus = (typeof MEMBERSHIP_STATUSES)[number];
 
 export const STAFF_ACTIONS = ['pause', 'resume', 'cancel', 'undo-cancel', 'change', 'upgrade', 'desk-payment', 'cancel-now', 'move-price', 'end-trial', 'record-cancel'] as const;
@@ -42,6 +42,8 @@ export interface MemberView {
   renewsOn: string | null;
   cancelAtPeriodEnd: boolean;
   trialEndsAt: string | null;
+  /** The day it starts and is first charged, where that is after the day it was joined. */
+  startsAt?: string | null;
   pauseFrom: string | null;
   priceMoveFrom: string | null;
   needsLook: boolean;

@@ -65,7 +65,7 @@ import { rowKeyOf } from '../payments/payables.js';
 import { DAY_MS, hashAddress } from '../public-api/claim-code.js';
 import type { PublicViews } from '../public-api/runtime.js';
 import { declaredNameColumn, greetingColumn, linkSubject, personByAddress, scopeOfKey, type LinkIdentity } from '../public-api/sign-in-link.js';
-import { cancelAtEnd, cancelTakesAt, type ActionDeps } from './actions.js';
+import { cancelAtEnd, CANCELLABLE_STATUSES, cancelTakesAt, type ActionDeps } from './actions.js';
 import { mirrorMember } from './mirror.js';
 import { readPlan } from './link.js';
 import { membersInDatabase } from './privacy.js';
@@ -80,7 +80,7 @@ export const CANCEL_FORM_PURPOSE = 'membership-cancel';
 export const CANCEL_FORM_RECEIPTS_DAY = 3;
 
 /** The statuses a cancel still changes: a live membership not already ending. */
-const CANCELLABLE: readonly Membership['status'][] = ['trialing', 'active', 'past_due', 'paused'];
+const CANCELLABLE = CANCELLABLE_STATUSES;
 
 export const cancelFormJobSchema = z
   .object({
@@ -213,7 +213,7 @@ function mailboxIdentity(scope: NonNullable<Awaited<ReturnType<typeof scopeOfKey
 /** When a cancelled membership ends: its minimum term's end where a service cancels it then, else what was paid (or the trial). */
 function endOf(membership: Membership, takesAt: number | null): number | null {
   if (membership.way === 'provider' && takesAt !== null && (membership.paidThrough === null || takesAt > membership.paidThrough)) return takesAt;
-  return membership.paidThrough ?? membership.trialEndsAt;
+  return membership.paidThrough ?? membership.trialEndsAt ?? membership.startsAt;
 }
 
 /** A serious-reason cancel kept for the owner's decision (`requests.ts`). `reason` and `address` come sealed. */
@@ -244,7 +244,7 @@ export async function cancelDeclared(
   const repo = membershipsRepo(actions.meta);
   const now = actions.now?.() ?? Date.now();
   if (membership.cancelAtPeriodEnd || membership.status === 'cancelling' || membership.endsOn !== null) {
-    return { outcome: 'ending', endsAt: membership.endsOn ?? membership.paidThrough ?? membership.trialEndsAt };
+    return { outcome: 'ending', endsAt: membership.endsOn ?? membership.paidThrough ?? membership.trialEndsAt ?? membership.startsAt };
   }
   if (!CANCELLABLE.includes(membership.status)) return { outcome: 'look', endsAt: null };
   const { plan, earliest, wished } = input;
@@ -414,7 +414,7 @@ export async function runCancelForm(deps: CancelFormDeps, job: CancelFormJob): P
       const membership = asked[0]!;
       const plan = await readPlan(deps.actions, entry, membership, membership.planKey);
       planName = plan?.name ?? null;
-      const done = await cancelDeclared(deps.actions, entry, membership, { plan, earliest: cancelTakesAt(membership, plan, addInterval), wished, by: 'form', receivedAt: job.receivedAt });
+      const done = await cancelDeclared(deps.actions, entry, membership, { plan, earliest: cancelTakesAt(membership, plan), wished, by: 'form', receivedAt: job.receivedAt });
       outcome = done.outcome;
       endsAt = done.endsAt;
       if (done.outcome !== 'look') matched = membership;

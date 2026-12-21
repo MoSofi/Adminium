@@ -448,6 +448,7 @@ export default {
       "ended": "已结束",
       "ending": "即将结束",
       "firstPayment": "等待首次付款",
+      "scheduled": "稍后开始",
       "lapsed": "已失效",
       "pastDue": "逾期",
       "paused": "已暂停",
@@ -461,6 +462,7 @@ export default {
     "test": "测试",
     "testBand": "测试会员资格 — 仅示例数据",
     "trialCard": "试用于 {date} 结束 · 首次扣款 {amount} · {way}",
+    "startsOn": "{date} 开始 · 首次收款 {amount} · 在此之前不收费，也不开放",
     "trialNoCard": "试用于 {date} 结束 · 尚未绑定卡",
     "undoCancel": {
       "body": "会员资格将照常于 {date} 续订。",

@@ -5645,6 +5645,7 @@ export default {
         "ended": "已結束",
         "ending": "即將結束",
         "firstPayment": "等待首次付款",
+        "scheduled": "稍後開始",
         "lapsed": "已失效",
         "pastDue": "逾期",
         "paused": "已暫停",

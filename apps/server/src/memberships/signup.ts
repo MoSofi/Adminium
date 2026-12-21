@@ -9,6 +9,9 @@
  *   2. a trial only once per person and app, by a keyed hash of the address
  *      they proved (lower case, `+tag` and Gmail's dots dropped), kept past
  *      an erase;
+ *      A person who may not ask for one, and did not ask to start inside the
+ *      withdrawal period, starts on the day after it where the app keeps a
+ *      start (`member.startsAt`): `scheduled`, first charged then;
  *   3. the live slot, taken before any call to a service: one live
  *      membership per customer and plan. A start while the same sign-up is
  *      still open is that sign-up again (its page answered once more, by its
@@ -18,7 +21,8 @@
  *   5. by way: `provider` → the service's customer, the price (kept, never
  *      edited) and the sign-up, whose page the member goes to; `trial`
  *      without a card → `trialing` at once, no service; `link` → the first
- *      period, due, which the route sends to the app's pay page.
+ *      period, due, which the route sends to the app's pay page (one that
+ *      starts later is `scheduled` at once: nothing is due before its day).
  *
  * A start that fails after the slot was taken ends its membership, so the
  * slot is free for the next try. A trial with a card whose first charge would
@@ -28,9 +32,10 @@ import { createHmac, hkdfSync } from 'node:crypto';
 
 import { addInterval, FIRST_CHARGE_MIN_LEAD_MS, isProviderError, type PaymentMode } from '@adminium/add-on-contracts';
 import type { MembershipEntry } from '@adminium/manifest';
-import { membershipsRepo, type Membership, type MembershipSettings, type MembershipWay } from '@adminium/meta';
+import { connectionTenantConfig, membershipsRepo, type Membership, type MembershipSettings, type MembershipWay } from '@adminium/meta';
 
-import type { SettleDeps } from './settle.js';
+import { settleMembership, type SettleDeps } from './settle.js';
+import { startAfterWithdrawal } from './terms.js';
 import { mirrorMember, mirrorNewMember, mirrorNewPeriod, mirrorPeriodState } from './mirror.js';
 import { amountPlus, quantityTimes, type MembershipPlan } from './plans.js';
 import { memberPageAllowed } from '../payments/subscription-providers.js';
@@ -73,6 +78,7 @@ export type StartRefusal = (typeof START_REFUSALS)[number];
 export type StartAnswer =
   | { ok: true; next: 'page'; membershipId: string; url: string }
   | { ok: true; next: 'trialing'; membershipId: string }
+  | { ok: true; next: 'scheduled'; membershipId: string; startsAt: number }
   | { ok: true; next: 'pay'; membershipId: string; periodsTable: string; periodKey: string }
   | { ok: false; code: StartRefusal; message: string };
 
@@ -114,7 +120,7 @@ async function writeTrialPeriod(deps: SignupDeps, entry: MembershipEntry, member
 }
 
 /** Starts a membership, or answers why not. A service that cannot be reached is a refusal: nothing is left half made. */
-export async function startMembership(deps: SignupDeps, input: StartRequest): Promise<StartAnswer> {
+export async function startMembership(deps: SignupDeps, input: StartRequest, opts: { again?: boolean } = {}): Promise<StartAnswer> {
   const now = deps.now ?? (() => Date.now());
   const repo = membershipsRepo(deps.meta);
   const { plan, entry, settings } = input;
@@ -134,6 +140,9 @@ export async function startMembership(deps: SignupDeps, input: StartRequest): Pr
   // 3. The slot, before any service is asked.
   const at = now();
   const trialEndsAt = trialOwed ? at + plan.trialDays * 86_400_000 : null;
+  // The start: at once, unless the app keeps a later one and the person did not ask for it at once. A free trial runs from now: nothing is paid in it.
+  const zone = (await connectionTenantConfig(deps.meta, input.connectionId).catch(() => null))?.timezone ?? 'UTC';
+  const startsAt = entry.member.startsAt !== undefined && trialEndsAt === null && input.legal?.earlyStart !== true ? startAfterWithdrawal(at, zone) : null;
   const service = input.way === 'trial' ? null : input.service;
   const mode = input.mode;
   const started = await repo.start(
@@ -157,14 +166,22 @@ export async function startMembership(deps: SignupDeps, input: StartRequest): Pr
       legalVersion: input.legal?.version ?? null,
       legalAcceptedAt: input.legal?.acceptedAt ?? null,
       earlyStart: input.legal?.earlyStart ?? false,
+      startsAt,
+      joiningFee: input.way === 'link' && startsAt !== null ? plan.joiningFee : null,
     },
     at,
   );
   if (!started.ok) {
     const holder = started.holder;
+    // The same person, another answer to "start at once": the page still open asks for the old one, so it is closed and asked for anew.
+    const other = holder === null ? 'same' : await otherStart(deps, entry, holder, startsAt !== null);
+    if (other === 'closed' && opts.again !== true) return await startMembership(deps, input, { again: true });
+    if (other === 'theirs') return refused('ALREADY_A_MEMBER', 'You hold this membership already.');
+    // Never the old page for the new answer: it would start, and charge, on another day than the one just agreed.
+    if (other !== 'same') return refused('SERVICE_AWAY', 'Memberships cannot be paid online now.');
     // The same sign-up, still open: its page once more, asked for as it was the first time (its first charge and places as kept), so the service knows it.
     if (holder !== null && holder.status === 'pending' && holder.way === 'provider' && input.way === 'provider' && holder.provider === service && holder.mode === mode && holder.signupRef !== null && (holder.signupExpiresAt === null || holder.signupExpiresAt > at)) {
-      const again = await signupPage(deps, { ...input, quantity: holder.quantity }, holder, { kept: holder.trialEndsAt });
+      const again = await signupPage(deps, { ...input, quantity: holder.quantity }, holder, holder.startsAt === null ? { kept: holder.trialEndsAt } : { startsAt: holder.startsAt });
       if (again !== null) return { ok: true, next: 'page', membershipId: holder.id, url: again };
     }
     return refused('ALREADY_A_MEMBER', 'You hold this membership already.');
@@ -186,6 +203,11 @@ export async function startMembership(deps: SignupDeps, input: StartRequest): Pr
       if (trialing !== null && settings.trialCredits && entry.periods.trials === true && trialEndsAt !== null) await writeTrialPeriod(deps, entry, trialing, trialEndsAt, at);
       return { ok: true, next: 'trialing', membershipId: membership.id };
     }
+    if (input.way === 'link' && startsAt !== null) {
+      const scheduled = await repo.move(membership.id, membership.version, { status: 'scheduled' }, at);
+      if (scheduled !== null) await mirrorMember(deps, entry, scheduled);
+      return { ok: true, next: 'scheduled', membershipId: membership.id, startsAt };
+    }
     if (input.way === 'link') {
       // A joining fee goes with the first charge: one payment, as a card member's first invoice carries it.
       const periodAmount = quantityTimes(plan.amount, input.quantity);
@@ -195,7 +217,7 @@ export async function startMembership(deps: SignupDeps, input: StartRequest): Pr
       await repo.movePeriod(period.id, ['due'], { periodKey }, at);
       return { ok: true, next: 'pay', membershipId: membership.id, periodsTable: entry.periods.table, periodKey };
     }
-    const url = await signupPage(deps, input, membership, { trialEndsAt });
+    const url = await signupPage(deps, input, membership, startsAt === null ? { trialEndsAt } : { startsAt });
     if (url === null) throw new SignupAway();
     if (trialEndsAt !== null) await repo.noteTrial(input.connectionId, input.appKey, hash, at);
     return { ok: true, next: 'page', membershipId: membership.id, url };
@@ -212,6 +234,35 @@ export async function startMembership(deps: SignupDeps, input: StartRequest): Pr
 }
 
 class SignupAway extends Error {}
+
+/**
+ * An open sign-up at a service made for another start than the one wanted
+ * now. `closed`: ended at the service and here, out of the way; one the
+ * service cannot end (a wallet's) is ended here, and is stopped and paid back
+ * if anybody finishes it (`stray.ts`). `theirs`: the member finished it
+ * meanwhile, in another tab: settled, and kept. `away`: neither could be told.
+ * `same`: no such sign-up.
+ */
+async function otherStart(deps: SignupDeps, entry: MembershipEntry, holder: Membership, later: boolean): Promise<'same' | 'closed' | 'theirs' | 'away'> {
+  if (entry.member.startsAt === undefined || holder.status !== 'pending' || holder.way !== 'provider' || holder.provider === null || holder.signupRef === null || holder.subscriptionRef !== null) return 'same';
+  if ((holder.startsAt !== null) === later) return 'same';
+  const lookup = await deps.subscriptionFor(holder.provider, holder.mode);
+  if (!lookup.ok) return 'away';
+  const open = await lookup.provider.signupStatus(holder.signupRef);
+  if (isProviderError(open)) return 'away';
+  if (open.status === 'completed') {
+    await settleMembership(deps, holder.id).catch(() => null);
+    return 'theirs';
+  }
+  if (open.status === 'open') {
+    const ended = await lookup.provider.endSignup(holder.signupRef);
+    if (isProviderError(ended) ? ended.code !== 'NOT_SUPPORTED' : ended.status === 'completed') return 'away';
+  }
+  const gone = await membershipsRepo(deps.meta).move(holder.id, holder.version, { status: 'ended' }, (deps.now ?? Date.now)());
+  if (gone === null) return 'away';
+  if (gone.memberKey !== null) await mirrorMember(deps, entry, gone).catch(() => 'missing');
+  return 'closed';
+}
 
 /**
  * Joining from a no-card trial: a sign-up at the service whose first charge
@@ -235,9 +286,10 @@ export async function joinFromTrial(deps: SignupDeps, input: Omit<StartRequest, 
  * its sign-up, each made once. Null when the service refuses. The first
  * charge is worked out from the trial's end (`trialEndsAt`), or is the one
  * the open sign-up was made with (`kept`): the same sign-up asked for again
- * must be asked for in the same words, or the service refuses it.
+ * must be asked for in the same words, or the service refuses it. One that
+ * starts later (`startsAt`) is first charged on that day, and is no trial.
  */
-async function signupPage(deps: SignupDeps, input: StartRequest, membership: Membership, charge: { trialEndsAt: number | null } | { kept: number | null }): Promise<string | null> {
+async function signupPage(deps: SignupDeps, input: StartRequest, membership: Membership, charge: { trialEndsAt: number | null } | { kept: number | null } | { startsAt: number }): Promise<string | null> {
   if (input.service === null) return null;
   const at = (deps.now ?? Date.now)();
   const repo = membershipsRepo(deps.meta);
@@ -267,7 +319,8 @@ async function signupPage(deps: SignupDeps, input: StartRequest, membership: Mem
     price = await repo.keepPrice(terms, made, at);
   }
   // A trial whose end is under two days away charges now: the service refuses a first charge closer than that.
-  const firstChargeAt = 'kept' in charge ? charge.kept : charge.trialEndsAt !== null && charge.trialEndsAt - at >= FIRST_CHARGE_MIN_LEAD_MS ? charge.trialEndsAt : null;
+  const starts = 'startsAt' in charge;
+  const firstChargeAt = 'startsAt' in charge ? charge.startsAt : 'kept' in charge ? charge.kept : charge.trialEndsAt !== null && charge.trialEndsAt - at >= FIRST_CHARGE_MIN_LEAD_MS ? charge.trialEndsAt : null;
   const signup = await service.startSignup({
     priceRef: price.priceRef,
     quantity: input.quantity,
@@ -275,6 +328,7 @@ async function signupPage(deps: SignupDeps, input: StartRequest, membership: Mem
     customerEmail: input.email,
     locale: input.locale,
     firstChargeAt,
+    ...(starts ? { firstChargeFor: 'start' as const } : {}),
     joiningFee: input.plan.joiningFee,
     successUrl: input.successUrl,
     cancelUrl: input.cancelUrl,
@@ -291,7 +345,7 @@ async function signupPage(deps: SignupDeps, input: StartRequest, membership: Mem
   }
   const current = (await repo.get(membership.id)) ?? membership;
   if (current.signupRef !== signup.signupRef || current.customerRef !== customer.customerRef || current.priceRef !== price.priceRef) {
-    await repo.move(current.id, current.version, { signupRef: signup.signupRef, signupExpiresAt: signup.expiresAt, customerRef: customer.customerRef, priceRef: price.priceRef, priceId: price.id, trialEndsAt: firstChargeAt }, at);
+    await repo.move(current.id, current.version, { signupRef: signup.signupRef, signupExpiresAt: signup.expiresAt, customerRef: customer.customerRef, priceRef: price.priceRef, priceId: price.id, ...(starts ? {} : { trialEndsAt: firstChargeAt }) }, at);
   }
   return signup.url;
 }

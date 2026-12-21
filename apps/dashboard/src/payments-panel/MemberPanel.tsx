@@ -263,6 +263,7 @@ function headLines(view: MemberPanelView, locale: string): { icon: LucideIcon; t
     if (m.way === 'trial') put('trial', Hourglass, 'payments:member.trialNoCard', 'Trial ends {date} · no card yet', { date: dayTimeOf(m.trialEndsAt, locale) });
     else put('trial', Hourglass, 'payments:member.trialCard', 'Trial ends {date} · first charge {amount} · {way}', { date: dayTimeOf(m.trialEndsAt, locale), amount: money(m.priceAmount), way: wayWord(m) });
   }
+  if (chip === 'scheduled' && m.startsAt != null) put('starts', Hourglass, 'payments:member.startsOn', 'Starts {date} · first charge {amount} · nothing is charged or open before', { date: dayOf(m.startsAt, locale), amount: money(m.priceAmount) });
   if (chip === 'ending') {
     if (m.paidThrough !== null) put('ends', CalendarX, 'payments:member.ends', 'Ends {date}: access until {last}.', { date: dayOf(m.paidThrough, locale), last: lastDayOf(m.paidThrough, locale) });
     else put('ends', CalendarX, 'payments:member.endsPlain', 'Ends at the end of its period.', {});

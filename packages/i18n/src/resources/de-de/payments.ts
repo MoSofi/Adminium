@@ -448,6 +448,7 @@ export default {
       "ended": "Beendet",
       "ending": "Endet",
       "firstPayment": "Wartet auf die erste Zahlung",
+      "scheduled": "Beginnt später",
       "lapsed": "Verfallen",
       "pastDue": "Überfällig",
       "paused": "Pausiert",
@@ -461,6 +462,7 @@ export default {
     "test": "Test",
     "testBand": "Test-Mitgliedschaft — nur Beispieldaten",
     "trialCard": "Testphase endet am {date} · erste Abbuchung {amount} · {way}",
+    "startsOn": "Beginnt am {date} · erste Zahlung {amount} · vorher wird nichts abgebucht und nichts freigeschaltet",
     "trialNoCard": "Testphase endet am {date} · noch keine Karte",
     "undoCancel": {
       "body": "Die Mitgliedschaft verlängert sich am {date} wie bisher.",

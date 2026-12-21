@@ -28,7 +28,6 @@
  * at the address on file: it ends then, because of a cancellation received
  * then, and signing in keeps it.
  */
-import { addInterval } from '@adminium/add-on-contracts';
 import type { MembershipEntry } from '@adminium/manifest';
 import { connectionTenantConfig, membershipsRepo, type DsnCrypto, type Membership, type MembershipCancelRequest, type MembershipPeriod, type MetaDb } from '@adminium/meta';
 
@@ -60,13 +59,13 @@ const refused = (message: string): Extract<ActionAnswer, { ok: false }> => ({ ok
  * paid period that ran then (else what is paid now), or of the minimum term.
  */
 export function earliestFromReceipt(
-  membership: Pick<Membership, 'paidThrough' | 'createdAt'>,
+  membership: Pick<Membership, 'paidThrough' | 'createdAt'> & Partial<Pick<Membership, 'startsAt'>>,
   plan: Pick<MembershipPlan, 'minimumPeriods' | 'interval' | 'intervalCount'> | null,
   periods: readonly Pick<MembershipPeriod, 'kind' | 'state' | 'startsAt' | 'endsAt'>[],
   receivedAt: number,
 ): number | null {
   const ran = periods.find((one) => one.kind === 'period' && (one.state === 'paid' || one.state === 'refunded') && one.startsAt <= receivedAt && one.endsAt > receivedAt);
-  return cancelTakesAt({ paidThrough: ran?.endsAt ?? membership.paidThrough, createdAt: membership.createdAt }, plan, addInterval);
+  return cancelTakesAt({ ...membership, paidThrough: ran?.endsAt ?? membership.paidThrough }, plan);
 }
 
 /** The app's clock. */

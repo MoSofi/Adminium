@@ -659,7 +659,8 @@ export interface PublicMembershipWays {
   trialCredits: boolean;
 }
 
-export type PublicMembershipStatus = 'pending' | 'trialing' | 'active' | 'past_due' | 'lapsed' | 'paused' | 'cancelling' | 'ended';
+/** `scheduled` (Adminium 0.4.6): joined, and starting on a later day (`startsAt`): it gives nothing and nothing is charged before. */
+export type PublicMembershipStatus = 'pending' | 'scheduled' | 'trialing' | 'active' | 'past_due' | 'lapsed' | 'paused' | 'cancelling' | 'ended';
 /** What a person may do with one membership now. `upgrade`: change plan at once (see `memberships.preview`). */
 export type PublicMembershipAction = 'pay' | 'cancel' | 'undo-cancel' | 'manage' | 'change' | 'upgrade' | 'join' | 'withdraw' | 'accept-price';
 
@@ -682,6 +683,11 @@ export interface PublicMembership {
   endsAt: string | null;
   /** When it was taken out. */
   startedAt: string;
+  /**
+   * The day it starts and is first charged, where that is after the day it was taken out (Adminium 0.4.6): a person
+   * who did not ask to start inside the withdrawal period, in an app that keeps a start. Null otherwise.
+   */
+  startsAt?: string | null;
   /** The payment service that charges it (an add-on's key), or null when it is paid by link or is a no-card trial. */
   service: string | null;
   /** When a past-due membership's grace ends under the business's rule; null outside a grace. */
@@ -722,7 +728,9 @@ export interface PublicMembershipPreview {
  *   that only found them by their details is refused `PUBLIC_CLAIM_LEVEL`.
  * - `start` owes a proof (solved here). It answers `next: 'page'` with the
  *   payment service's page (or the pay page) to send the person to, or
- *   `next: 'trialing'` when a no-card trial began at once.
+ *   `next: 'trialing'` when a no-card trial began at once. `next: 'scheduled'`
+ *   (Adminium 0.4.6): joined, nothing to pay before `startsAt`; a `page` may
+ *   carry a `startsAt` too, the day the service first charges.
  * - Coming back from the service's page, read `mine` again: a sign-up still
  *   open is asked how it stands before it answers.
  * - The actions answer `url`, a page to send the person to (the service's
@@ -742,7 +750,7 @@ export interface PublicMemberships {
    * reminder goes `reminderDays` before each renewal the rules name.
    */
   available(options?: { members?: string; signal?: AbortSignal }): Promise<{ plans: PublicMembershipPlan[]; ways: PublicMembershipWays; ukRules: boolean }>;
-  start(input: { members?: string; plan: string; way: 'provider' | 'trial' | 'link'; quantity?: number; legal?: { version: string; earlyStart: boolean }; locale?: string }): Promise<{ id: string; next: 'page' | 'trialing'; url: string | null }>;
+  start(input: { members?: string; plan: string; way: 'provider' | 'trial' | 'link'; quantity?: number; legal?: { version: string; earlyStart: boolean }; locale?: string }): Promise<{ id: string; next: 'page' | 'trialing' | 'scheduled'; url: string | null; startsAt?: string | null }>;
   mine(options?: { members?: string; signal?: AbortSignal }): Promise<{ member: boolean; memberships: PublicMembership[] }>;
   pay(id: string): Promise<{ url: string | null }>;
   cancel(id: string, options?: { locale?: string }): Promise<{ url: string | null }>;
@@ -3107,7 +3115,7 @@ export function createPublicClient(
         // Joining always owes a visitor's key a proof: solved first, never tried without.
         async start(input) {
           const proof = humanCheck === false ? {} : { [PROOF_HEADER]: await prove('pay-start') };
-          return (await request<{ data: { id: string; next: 'page' | 'trialing'; url: string | null } }>(`${base}/start`, post(input), proof)).data;
+          return (await request<{ data: { id: string; next: 'page' | 'trialing' | 'scheduled'; url: string | null; startsAt?: string | null } }>(`${base}/start`, post(input), proof)).data;
         },
         async mine(options) {
           return (await request<{ data: { member: boolean; memberships: PublicMembership[] } }>(`${base}/mine${tableQuery(options?.members)}`, signalled(options?.signal))).data;

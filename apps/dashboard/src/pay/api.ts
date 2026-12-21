@@ -141,6 +141,8 @@ export interface DemoCheckout {
   status: string;
   /** A membership's sign-up only: when the first period is charged (after a free trial), its joining fee, and what is charged today. */
   firstChargeAt?: number | null;
+  /** What that wait is for: a free trial, or a membership that starts then. */
+  firstChargeFor?: 'trial' | 'start';
   joiningFee?: string | null;
   dueToday?: string;
 }

@@ -42,7 +42,7 @@ import { MEMBERSHIPS_SETTLE_JOB } from './settle-job.js';
 import { mirrorMember, mirrorNewPeriod, mirrorPeriodState, type MirrorDeps } from './mirror.js';
 import { moneyStateOfAttempt } from './money.js';
 import { moveFor, readProviderState, type LookReason } from './states.js';
-import { entryOf, quantityTimes } from './plans.js';
+import { amountPlus, entryOf, quantityTimes } from './plans.js';
 
 export interface SettleDeps extends MirrorDeps {
   subscriptionFor: (key: string, mode: PaymentMode) => Promise<SubscriptionLookup>;
@@ -125,7 +125,9 @@ async function writePeriod(deps: SettleDeps, entry: MembershipEntry, membership:
       await repo.movePeriod(kept.id, ['due'], { state: 'paid', amount: period.amount }, at);
       return { look: 'noMoney', paidNow: period.kind !== 'fee' };
     }
-    if (period.kind === 'period' && !sameAmount(period.amount, quantityTimes(membership.priceAmount, membership.quantity))) look = 'amount';
+    // A joining fee rides on the first period: the price and the fee are what it was asked for.
+    const asked = quantityTimes(membership.priceAmount, membership.quantity);
+    if (period.kind === 'period' && !sameAmount(period.amount, period.joiningFee === null ? asked : amountPlus(asked, period.joiningFee))) look = 'amount';
     const attemptId = await paidAttempt(deps, entry.periods.table, membership, kept, period, at);
     await repo.movePeriod(kept.id, ['due'], { state: 'paid', amount: period.amount, attemptId, failureMessage: null }, at);
     await enqueueRecord(deps.enqueue, attemptId);
@@ -277,18 +279,22 @@ export async function settleMembership(deps: SettleDeps, membershipId: string): 
   }
 
   // 5. The status, read by date, then the mirror.
-  const paidThrough = paidThroughOf(await repo.periodsOf(membership.id));
+  const written = await repo.periodsOf(membership.id);
+  const paidThrough = paidThroughOf(written);
+  const firstPaid = written.find((one) => one.kind === 'period' && (one.state === 'paid' || one.state === 'disputed'))?.startsAt ?? null;
   const moved = await moveWith(
     deps,
     membership,
     (current) => {
-      let reading = readProviderState(state, paidThrough, now());
+      let reading = readProviderState(state, paidThrough, now(), { startsAt: current.startsAt });
       // A bank debit still on its way may yet be paid: no past-due move while one is.
       if (reading.status === 'past_due' && processing && current.status !== 'past_due') reading = { ...reading, status: current.status };
       // A pause booked from paid-through: the service pauses at once, but the member keeps the days paid; the daily job moves it on the day.
       if (reading.status === 'paused' && current.pauseFrom !== null && current.pauseFrom > now()) reading = { ...reading, status: current.status };
       return {
         ...moveFor(current, reading, paidThrough, settings, now()),
+        // The service charged the first period on another day than the one kept (a first charge moved in its dashboard, a rehearsal's): it starts when it was paid for.
+        ...(current.startsAt !== null && firstPaid !== null && firstPaid < current.startsAt ? { startsAt: firstPaid } : {}),
         ...(nextPaid && next !== null && current.nextPlanKey === next.planKey ? { planKey: next.planKey, priceId: next.id, priceRef: next.priceRef, priceAmount: next.amount, nextPlanKey: null } : {}),
         ...(look !== null && (!current.needsLook || current.needsLookReason !== look) ? { needsLook: true, needsLookReason: look } : {}),
       };

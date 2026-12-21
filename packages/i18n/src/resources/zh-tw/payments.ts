@@ -448,6 +448,7 @@ export default {
       "ended": "已結束",
       "ending": "即將結束",
       "firstPayment": "等待首次付款",
+      "scheduled": "稍後開始",
       "lapsed": "已失效",
       "pastDue": "逾期",
       "paused": "已暫停",
@@ -461,6 +462,7 @@ export default {
     "test": "測試",
     "testBand": "測試會員資格 — 僅範例數據",
     "trialCard": "試用於 {date} 結束 · 首次扣款 {amount} · {way}",
+    "startsOn": "{date} 開始 · 首次收款 {amount} · 在此之前不收費，也不開放",
     "trialNoCard": "試用於 {date} 結束 · 尚未綁定卡",
     "undoCancel": {
       "body": "會員資格將照常於 {date} 續訂。",

@@ -696,6 +696,8 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'roles.secondFactor',
   // A membership's withdrawal by what its plan sells (memberships/actions.ts withdrawalEnded; public-api/holds.ts firstAccessOf).
   'memberships.content',
+  // A membership that starts after the withdrawal period (memberships/terms.ts startAfterWithdrawal; memberships/signup.ts).
+  'memberships.startsAt',
   // A signed-in person's own data downloaded (routes/public/index.ts GET /public/account/data).
   'publicAccess.download',
   // A child of a list anyone reads (public-api/visible-with.ts visibilityOf, an open chain).

@@ -448,6 +448,7 @@ export default {
       "ended": "Terminée",
       "ending": "Se termine",
       "firstPayment": "En attente du premier paiement",
+      "scheduled": "Commence plus tard",
       "lapsed": "Expirée",
       "pastDue": "En retard",
       "paused": "En pause",
@@ -461,6 +462,7 @@ export default {
     "test": "Test",
     "testBand": "Adhésion de test — données fictives uniquement",
     "trialCard": "L’essai se termine le {date} · premier prélèvement {amount} · {way}",
+    "startsOn": "Commence le {date} · premier paiement {amount} · rien n’est prélevé ni ouvert avant",
     "trialNoCard": "L’essai se termine le {date} · pas encore de carte",
     "undoCancel": {
       "body": "L’adhésion se renouvelle le {date} comme avant.",

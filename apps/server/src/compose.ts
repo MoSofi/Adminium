@@ -607,6 +607,7 @@ import { pickUpRefunds, registerPaymentsRefundHandler } from './payments/refunds
 import { paymentRefundRoutes } from './routes/payments/refunds.js';
 import { anyLiveOn, paymentAddOnKeys, readerOnlyAddOnKeys, readyInMode } from './payments/ready.js';
 import { CARD_TERMINAL_CONTRACT, CARD_TERMINAL_VERSION, DEMO_PAYMENT_ORIGIN, PAYMENT_MODES, SUBSCRIPTION_PROVIDER_CONTRACT, SUBSCRIPTION_PROVIDER_VERSION, createDemoPaymentBackend, createDemoSubscriptionBackend, createDemoTerminalBackend, type PaymentMode } from '@adminium/add-on-contracts';
+import { createMembershipChanges } from './memberships/changes.js';
 import { endRemovedTestMembers, recordSampleMembers } from './memberships/sample.js';
 import { claimMembershipEvent } from './memberships/events.js';
 import { periodMoneyMoved } from './memberships/money.js';
@@ -3035,7 +3036,10 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   // What a webhook queues (settle), and the sweep that stands in for a webhook that never came.
   registerPaymentsSettleHandler(jobs.registry, { meta, checkout: paymentCheckout });
   // A membership's settle: what its service says, written into meta and the app's mirror.
+  // What ended or will pause, told to whatever was built on it (`memberships/changes.ts`): register with `.on` here.
+  const membershipChanges = createMembershipChanges({ meta, enqueue: (input) => jobs.enqueue(input), registry: jobs.registry });
   const membershipDeps = {
+    changes: membershipChanges,
     meta,
     sources: paymentSources,
     writes: recordWrites,
@@ -6007,7 +6011,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         cardTesting,
         // Memberships from an app's page: joining, what a member holds, and what they do themselves.
         memberships: {
-          signup: { meta, sources: paymentSources, writes: recordWrites, app, subscriptionFor: subscriptionLookup, enqueue: (input) => jobs.enqueue(input), secret: env.ADMINIUM_SECRET },
+          signup: { meta, sources: paymentSources, writes: recordWrites, app, changes: membershipChanges, subscriptionFor: subscriptionLookup, enqueue: (input) => jobs.enqueue(input), secret: env.ADMINIUM_SECRET },
           service: { meta, manifests: appManifests, runtime: () => addOnRuntime, subscriptionFor: subscriptionLookup, demo: true, policy: policyOf(app) },
           // The member's own refund, never a person on the staff's.
           refund: async (attemptId, amount, key) => await membershipRefund(paymentRefundDeps, { attemptId, amount, key, note: 'Withdrawn within the legal period.', requestedBy: null, byMember: true }),

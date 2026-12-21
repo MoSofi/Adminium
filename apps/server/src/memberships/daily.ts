@@ -14,6 +14,9 @@
  *     the rule in force, and ends once its grace (or, under lock, the 30 days a
  *     late payment may still come in) has passed;
  *   - a pay-link sign-up nobody paid ends after two days;
+ *   - a pay-link membership bought to start later gets its joining fee and its
+ *     first period due on that day (`link.ts`); one at a service is read from it
+ *     then, until it says its first charge was taken;
  *   - under the UK rules, a cancelled membership's end-of-contract notice,
  *     the reminders before a trial's first charge and before a renewal, and
  *     the renewal cooling-off notice go out (`uk.ts`);
@@ -39,7 +42,8 @@ import { membershipsRepo, type EnqueueJobInput, type Membership, type Membership
 import { z } from 'zod';
 
 import type { JobRegistry } from '../jobs/registry.js';
-import { renewLink, RENEW_DAYS_DEFAULT } from './link.js';
+import { billStart, renewLink, RENEW_DAYS_DEFAULT, startLink } from './link.js';
+import { beforeStart, termStart } from './terms.js';
 import { PRICE_SWAP_LEAD_MS, swapPrice } from './staff.js';
 import { mirrorMember, mirrorPeriodState } from './mirror.js';
 import { entryOf, ServiceAway, settleMembership, type SettleDeps } from './settle.js';
@@ -65,6 +69,8 @@ export type MembershipsDailyDeps = SettleDeps &
 
 export interface MembershipsDailyTally {
   ended: number;
+  /** Pay-link memberships that started on their day, billed. */
+  started: number;
   /** Pay-link renewals written due. */
   renewed: number;
   /** Booked pauses begun. */
@@ -82,7 +88,7 @@ export interface MembershipsDailyTally {
   failed: number;
 }
 
-type Due = 'end' | 'past-due' | 'settle' | 'renew' | 'pause' | 'price' | 'ends-on' | null;
+type Due = 'start' | 'end' | 'past-due' | 'settle' | 'renew' | 'pause' | 'price' | 'ends-on' | null;
 
 /** What time asks of one membership now. */
 export function dueOf(membership: Membership, now: number, renewDaysBefore: number | null = null): Due {
@@ -92,7 +98,9 @@ export function dueOf(membership: Membership, now: number, renewDaysBefore: numb
   if (way === 'provider') {
     if (status === 'pending') return stale ? (membership.signupRef === null ? 'end' : 'settle') : null;
     if (status === 'trialing') return membership.trialEndsAt !== null && membership.trialEndsAt <= now && (membership.subscriptionRef !== null || stale) ? 'settle' : null;
-    if (status === 'cancelling') return paidOut || membership.paidThrough === null ? 'settle' : null;
+    // Its first charge is taken on the day it starts: read from the service from then on, until it says so.
+    if (status === 'scheduled') return beforeStart(membership, now) ? null : 'settle';
+    if (status === 'cancelling') return !beforeStart(membership, now) && (paidOut || membership.paidThrough === null) ? 'settle' : null;
     if (status === 'past_due') return membership.graceEndsAt !== null && membership.graceEndsAt <= now ? 'settle' : null;
     // A pause booked from paid-through begins there, read from the service then.
     if (status === 'active' && membership.pauseFrom !== null && membership.pauseFrom <= now) return 'settle';
@@ -108,6 +116,7 @@ export function dueOf(membership: Membership, now: number, renewDaysBefore: numb
   }
   // A pay link: nobody charges it, so time alone moves it.
   if (status === 'pending') return membership.createdAt + STALE_PENDING_MS <= now ? 'end' : null;
+  if (status === 'scheduled') return beforeStart(membership, now) ? null : 'start';
   if (status === 'active') {
     // A pause booked from paid-through begins there.
     if (membership.pauseFrom !== null && membership.pauseFrom <= now) return 'pause';
@@ -117,10 +126,10 @@ export function dueOf(membership: Membership, now: number, renewDaysBefore: numb
     // Its next period, written due ahead of the end (once: the renewal finds it written).
     return !membership.cancelAtPeriodEnd && membership.paidThrough !== null && membership.paidThrough - (renewDaysBefore ?? RENEW_DAYS_DEFAULT) * DAY_MS <= now ? 'renew' : null;
   }
-  if (status === 'cancelling') return paidOut || membership.paidThrough === null ? 'end' : null;
+  if (status === 'cancelling') return !beforeStart(membership, now) && (paidOut || membership.paidThrough === null) ? 'end' : null;
   if (status === 'past_due') {
     // Under lock nothing is current, but a late payment may still bring the member back for the 30 days a rule may run.
-    const until = membership.graceEndsAt ?? (membership.paidThrough ?? membership.createdAt) + PROVIDER_RULE_CAP_MS;
+    const until = membership.graceEndsAt ?? (membership.paidThrough ?? termStart(membership)) + PROVIDER_RULE_CAP_MS;
     return until <= now ? 'end' : null;
   }
   return null;
@@ -158,6 +167,7 @@ export async function runMembershipsDaily(deps: MembershipsDailyDeps, connection
       const at = now();
       const kept = entries.get(`${membership.appKey}\u0000${membership.membersTable}`);
       if (kept === undefined || kept.entry === null) continue;
+      if (membership.pauseFrom !== null) await deps.changes?.tell(membership).catch(() => false);
       try {
         await stepOne(deps, kept.settings, kept.entry, membership, at, tally);
       } catch {
@@ -175,6 +185,8 @@ export async function runMembershipsDaily(deps: MembershipsDailyDeps, connection
     }
     if (page.length < PAGE) break;
   }
+  // What ended or was paused while nobody was told (a server stopped in between): the last three days' ends, every pause.
+  if (deps.changes !== undefined) for (const one of await repo.endedSince(connectionId, now() - 3 * DAY_MS)) await deps.changes.tell(one).catch(() => false);
   try {
     tally.decided += await carryOutRequests(deps, connectionId, now());
   } catch {
@@ -187,6 +199,8 @@ export async function runMembershipsDaily(deps: MembershipsDailyDeps, connection
 export async function stepOne(deps: MembershipsDailyDeps, settings: MembershipSettings, entry: MembershipEntry, membership: Membership, at: number, tally: MembershipsDailyTally): Promise<void> {
   const repo = membershipsRepo(deps.meta);
   const due = dueOf(membership, at, settings.renewDaysBefore);
+  // A start cut short between its move and its bill: billed now.
+  if (due === null && membership.way === 'link' && membership.status === 'past_due' && membership.startsAt !== null && membership.paidThrough === null) await billStart(deps, entry, membership, at);
   if (due === 'settle') {
     const outcome = await settleMembership(deps, membership.id).catch((error: unknown) => {
       if (error instanceof ServiceAway) return null;
@@ -194,6 +208,8 @@ export async function stepOne(deps: MembershipsDailyDeps, settings: MembershipSe
     });
     if (outcome === null) tally.away += 1;
     else tally.settled += 1;
+  } else if (due === 'start') {
+    if (await startLink(deps, entry, membership, at)) tally.started += 1;
   } else if (due === 'pause') {
     const paused = await repo.move(membership.id, membership.version, { status: 'paused', renewsOn: null }, at);
     if (paused !== null) {
@@ -220,7 +236,7 @@ export async function stepOne(deps: MembershipsDailyDeps, settings: MembershipSe
 }
 
 /** An empty tally. */
-export const noTally = (): MembershipsDailyTally => ({ ended: 0, renewed: 0, paused: 0, priced: 0, pastDue: 0, settled: 0, away: 0, notices: 0, decided: 0, failed: 0 });
+export const noTally = (): MembershipsDailyTally => ({ ended: 0, started: 0, renewed: 0, paused: 0, priced: 0, pastDue: 0, settled: 0, away: 0, notices: 0, decided: 0, failed: 0 });
 
 const payloadSchema = z.object({ connectionId: z.string().min(1).max(64) }).strict();
 

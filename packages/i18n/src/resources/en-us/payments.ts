@@ -448,6 +448,7 @@ export default {
       "ended": "Ended",
       "ending": "Ending",
       "firstPayment": "Waiting for the first payment",
+      "scheduled": "Starts later",
       "lapsed": "Lapsed",
       "pastDue": "Past due",
       "paused": "Paused",
@@ -461,6 +462,7 @@ export default {
     "test": "Test",
     "testBand": "Test membership — sample data only",
     "trialCard": "Trial ends {date} · first charge {amount} · {way}",
+    "startsOn": "Starts {date} · first charge {amount} · nothing is charged or open before",
     "trialNoCard": "Trial ends {date} · no card yet",
     "undoCancel": {
       "body": "The membership renews {date} as before.",

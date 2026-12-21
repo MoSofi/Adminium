@@ -51,7 +51,7 @@ import { isUniqueViolation } from '../../crud/decided-columns.js';
 import { HAND_REFERENCE_PREFIX } from '../../crud/write-service.js';
 import { ForbiddenError, NotFoundError, UnauthorizedError, ValidationFailedError } from '../../errors.js';
 import { grantKeyOn } from '../../installs/resolve.js';
-import { cancelAtEnd, changePlan, checkPortals, portalWarningsOf, previewUpgrade, undoCancel, type ActionAnswer, type ActionDeps } from '../../memberships/actions.js';
+import { cancelAtEnd, CANCELLABLE_STATUSES, changePlan, checkPortals, portalWarningsOf, previewUpgrade, undoCancel, type ActionAnswer, type ActionDeps } from '../../memberships/actions.js';
 import { readPlan } from '../../memberships/link.js';
 import { longTermPlans, planOf, type MembershipPlan } from '../../memberships/plans.js';
 import { entryOf } from '../../memberships/settle.js';
@@ -164,6 +164,8 @@ const memberView = z.object({
   renewsOn: z.string().nullable(),
   cancelAtPeriodEnd: z.boolean(),
   trialEndsAt: z.string().nullable(),
+  /** The day it starts and is first charged, where that is after the day it was joined; null otherwise. */
+  startsAt: z.string().nullable(),
   pauseFrom: z.string().nullable(),
   priceMoveFrom: z.string().nullable(),
   needsLook: z.boolean(),
@@ -351,6 +353,7 @@ export function viewOfMembership(one: Membership, at: number): z.infer<typeof me
     renewsOn: iso(one.renewsOn),
     cancelAtPeriodEnd: one.cancelAtPeriodEnd,
     trialEndsAt: iso(one.trialEndsAt),
+    startsAt: iso(one.startsAt),
     pauseFrom: iso(one.pauseFrom),
     priceMoveFrom: iso(one.priceMoveFrom),
     needsLook: one.needsLook,
@@ -374,7 +377,7 @@ function settingsViewOf(settings: MembershipSettings): z.infer<typeof settingsVi
 /** What each staff action asks for beyond the panel: a payment manager's right, or the front desk's. */
 export function staffActionsOf(membership: Membership, rights: { manage: boolean; desk: boolean }, settings?: Pick<MembershipSettings, 'upgradesAtOnce'> | null): (typeof STAFF_ACTIONS)[number][] {
   const out: (typeof STAFF_ACTIONS)[number][] = [];
-  const running = ['trialing', 'active', 'past_due', 'paused'].includes(membership.status);
+  const running = CANCELLABLE_STATUSES.includes(membership.status);
   if (membership.status === 'active' && !membership.cancelAtPeriodEnd && membership.pauseFrom === null && membership.way !== 'trial') out.push('pause');
   if (membership.status === 'paused' || membership.pauseFrom !== null) out.push('resume');
   if (running && !membership.cancelAtPeriodEnd) out.push('cancel');
@@ -540,7 +543,7 @@ export function membershipStaffRoutes(deps: MembershipStaffDeps): FastifyPluginA
         throw new ValidationFailedError('Choose what happens when a renewal fails first.', { field: 'failedRule', reason: 'rule-empty' });
       }
       if (change.enabled === false && settings.enabled) {
-        const live = (await repo.ofTable(settings, { statuses: ['active', 'trialing', 'past_due', 'paused'], limit: 200 })).filter((one) => one.way === 'provider' && !one.cancelAtPeriodEnd);
+        const live = (await repo.ofTable(settings, { statuses: CANCELLABLE_STATUSES, limit: 200 })).filter((one) => one.way === 'provider' && !one.cancelAtPeriodEnd);
         const count = live.length;
         if (count > 0) throw new ValidationFailedError(`${count === 1 ? '1 member pays' : `${String(count)} members pay`} through a payment service. End every membership at the end of its period first.`, { reason: 'live-members', count });
       }

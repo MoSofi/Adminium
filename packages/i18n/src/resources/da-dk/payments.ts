@@ -448,6 +448,7 @@ export default {
       "ended": "Afsluttet",
       "ending": "Slutter",
       "firstPayment": "Venter på første betaling",
+      "scheduled": "Starter senere",
       "lapsed": "Bortfaldet",
       "pastDue": "Forfalden",
       "paused": "På pause",
@@ -461,6 +462,7 @@ export default {
     "test": "Test",
     "testBand": "Testmedlemskab — kun eksempeldata",
     "trialCard": "Prøveperioden slutter {date} · første opkrævning {amount} · {way}",
+    "startsOn": "Starter {date} · første betaling {amount} · intet opkræves eller åbnes før",
     "trialNoCard": "Prøveperioden slutter {date} · intet kort endnu",
     "undoCancel": {
       "body": "Medlemskabet fornyes {date} som før.",

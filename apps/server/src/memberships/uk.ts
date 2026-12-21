@@ -53,6 +53,7 @@ import { dayText } from './moments.js';
 import type { MirrorDeps } from './mirror.js';
 import { isYearly, quantityTimes, renewalNoticeDays, type MembershipPlan } from './plans.js';
 import { DAY_MS, RENEW_DAYS_DEFAULT } from './states.js';
+import { minimumTermEnd, termStart } from './terms.js';
 
 export { remindsBefore, UK_RULES_FROM, ukCovers, ukHoldsAppMail, ukRulesOn } from './uk-hold.js';
 
@@ -139,9 +140,9 @@ export async function sendEndingNotice(
 }
 
 /** The end a cancelled membership comes to, as the notice names it: the later day asked for, else what was paid (or the trial). */
-export function endingOf(membership: Pick<Membership, 'endsOn' | 'paidThrough' | 'trialEndsAt' | 'status' | 'cancelAtPeriodEnd'>): number | null {
+export function endingOf(membership: Pick<Membership, 'endsOn' | 'paidThrough' | 'trialEndsAt' | 'status' | 'cancelAtPeriodEnd'> & Partial<Pick<Membership, 'startsAt'>>): number | null {
   if (!(membership.cancelAtPeriodEnd || membership.status === 'cancelling' || membership.endsOn !== null)) return null;
-  return membership.endsOn ?? membership.paidThrough ?? membership.trialEndsAt;
+  return membership.endsOn ?? membership.paidThrough ?? membership.trialEndsAt ?? membership.startsAt ?? null;
 }
 
 /** Two sums in one currency's decimals, added exactly. */
@@ -228,9 +229,9 @@ export const EARLY_REMINDER_DAYS = 60;
 export const COOLING_OFF_DAYS = 14;
 
 /** How many renewals from `renewal` on fall inside the minimum term: what doing nothing commits the member to (one at least). */
-function periodsLeft(membership: Pick<Membership, 'createdAt'>, plan: Pick<MembershipPlan, 'interval' | 'intervalCount' | 'minimumPeriods'>, renewal: number): number {
-  if (plan.minimumPeriods === null) return 1;
-  const end = addInterval(membership.createdAt, plan.interval, plan.intervalCount * plan.minimumPeriods);
+function periodsLeft(membership: Pick<Membership, 'createdAt' | 'startsAt'>, plan: Pick<MembershipPlan, 'interval' | 'intervalCount' | 'minimumPeriods'>, renewal: number): number {
+  const end = minimumTermEnd(membership, plan);
+  if (end === null) return 1;
   let count = 0;
   for (let at = renewal; at < end && count < WALK_CAP; at = addInterval(at, plan.interval, plan.intervalCount)) count += 1;
   return Math.max(1, count);
@@ -347,7 +348,7 @@ export async function coolingOffPeriod(
   const period = periods.sort((a, b) => b.startsAt - a.startsAt)[0]!;
   const afterTrial = membership.trialEndsAt !== null && Math.abs(period.startsAt - membership.trialEndsAt) < DAY_MS;
   // The first period of a membership with no trial is the sign-up's own withdrawal period, not a renewal.
-  const renewed = period.startsAt > membership.createdAt + DAY_MS;
+  const renewed = period.startsAt > termStart(membership) + DAY_MS;
   if (!afterTrial) {
     if (!renewed) return null;
     const plan = await readPlan(deps as never, entry, membership, membership.planKey).catch(() => null);

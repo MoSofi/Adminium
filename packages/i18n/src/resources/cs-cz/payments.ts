@@ -448,6 +448,7 @@ export default {
       "ended": "Skončilo",
       "ending": "Končí",
       "firstPayment": "Čeká na první platbu",
+      "scheduled": "Začíná později",
       "lapsed": "Propadlé",
       "pastDue": "Po splatnosti",
       "paused": "Pozastaveno",
@@ -461,6 +462,7 @@ export default {
     "test": "Test",
     "testBand": "Testovací členství — jen ukázková data",
     "trialCard": "Zkušební doba končí {date} · první platba {amount} · {way}",
+    "startsOn": "Začíná {date} · první platba {amount} · předtím se nic nestrhne ani neotevře",
     "trialNoCard": "Zkušební doba končí {date} · zatím bez karty",
     "undoCancel": {
       "body": "Členství se obnoví {date} jako dřív.",
