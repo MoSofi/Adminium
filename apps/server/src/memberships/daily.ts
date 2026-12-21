@@ -15,6 +15,8 @@
  *     the rule in force, and ends once its grace (or, under lock, the 30 days a
  *     late payment may still come in) has passed;
  *   - a pay-link sign-up nobody paid ends after two days;
+ *   - a plan of a fixed number of periods, all paid, whose service was never
+ *     told to stop, is told;
  *   - under the UK rules, a cancelled membership's end-of-contract notice,
  *     the reminders before a trial's first charge and before a renewal, and
  *     the renewal cooling-off notice go out (`uk.ts`);
@@ -44,7 +46,7 @@ import { cancelAtEnd } from './actions.js';
 import { renewLink, RENEW_DAYS_DEFAULT } from './link.js';
 import { PRICE_SWAP_LEAD_MS, swapPrice } from './staff.js';
 import { mirrorMember, mirrorPeriodState } from './mirror.js';
-import { entryOf, ServiceAway, settleMembership, type SettleDeps } from './settle.js';
+import { entryOf, lastPeriodPaid, ServiceAway, settleMembership, type SettleDeps } from './settle.js';
 import { DAY_MS, PROVIDER_RULE_CAP_MS, ruleOnPastDue } from './states.js';
 import { ukCovers, ukNoticesOf, type UkNoticeDeps } from './uk.js';
 import { sendUsPriceNotice } from './price-consent.js';
@@ -192,6 +194,14 @@ export async function stepOne(deps: MembershipsDailyDeps, settings: MembershipSe
   const repo = membershipsRepo(deps.meta);
   const due = dueOf(membership, at, settings.renewDaysBefore);
   if (due === 'settle') {
+    const outcome = await settleMembership(deps, membership.id).catch((error: unknown) => {
+      if (error instanceof ServiceAway) return null;
+      throw error;
+    });
+    if (outcome === null) tally.away += 1;
+    else tally.settled += 1;
+  } else if (due === null && membership.way === 'provider' && membership.status === 'active' && !membership.cancelAtPeriodEnd && membership.endsOn === null && (await lastPeriodPaid(repo, membership))) {
+    // Its fixed number of periods is paid and its service was not told: told now, not once it has charged another.
     const outcome = await settleMembership(deps, membership.id).catch((error: unknown) => {
       if (error instanceof ServiceAway) return null;
       throw error;

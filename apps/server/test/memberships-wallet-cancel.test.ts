@@ -80,3 +80,45 @@ for (const engine of META_ENGINES) {
     });
   });
 }
+
+for (const engine of META_ENGINES) {
+  describe.skipIf(!engine.available)(`a plan of a fixed number of periods [${engine.name}]`, () => {
+    let w: World;
+    afterEach(async () => {
+      await w.close();
+    });
+    const through = async (id: string, months: readonly number[]) => {
+      for (const count of months) {
+        w.clock.now = addInterval(T0, 'month', count) + 60_000;
+        await settleMembership(w.deps(), id);
+        await w.run();
+      }
+    };
+    const paid = async (id: string) => (await w.repo().periodsOf(id)).filter((period) => period.state === 'paid').length;
+
+    it.each(['card', 'wallet'] as const)('is charged that often and no more at a %s service', async (style) => {
+      w = await makeWorld(engine, { at: T0, style });
+      w.planRow({ max_periods: 3 });
+      const one = await w.joined({ legal: AT_ONCE, plan: w.plan({ maxPeriods: 3 }) });
+      await through(one.id, [1]);
+      expect(await w.get(one.id)).toMatchObject({ status: 'active', cancelAtPeriodEnd: false });
+      await through(one.id, [2, 3, 4]);
+      expect(await paid(one.id)).toBe(3);
+      expect((await w.get(one.id)).status).toBe('ended');
+    });
+
+    it('stops one already charged past its last period, at the end of what is paid', async () => {
+      w = await makeWorld(engine, { at: T0 });
+      // Joined with no such count, and charged on: the price's own count is what is read.
+      const one = await w.joined({ legal: AT_ONCE });
+      await through(one.id, [1, 2, 3]);
+      await w.meta.db.updateTable('adminium_membership_prices').set({ maxCycles: 3, cyclesEnforced: (w.meta.dialect === 'postgres' ? false : 0) as never }).where('id', '=', (await w.get(one.id)).priceId!).execute();
+      // Nobody writes: the hourly run finds it, before it is charged again.
+      expect(await w.run()).toMatchObject({ settled: 1, failed: 0 });
+      expect(await w.get(one.id)).toMatchObject({ status: 'cancelling', paidThrough: addInterval(T0, 'month', 4) });
+      await through(one.id, [4]);
+      expect(await paid(one.id)).toBe(4);
+      expect((await w.get(one.id)).status).toBe('ended');
+    });
+  });
+}

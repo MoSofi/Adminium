@@ -20,7 +20,8 @@
  *      is paid time, recorded nowhere, and flagged.
  *   4. MONEY. A charged period refunded in full (or its dispute lost) paid
  *      for nothing; one with an open dispute is flagged and still counts
- *      (`money.ts`).
+ *      (`money.ts`). A plan of a fixed number of periods is told to end after
+ *      the last one, where the service keeps no count of its own.
  *   5. MOVE. The status, read by date (`states.ts`), compare-and-set on the
  *      membership's version; then the app's member row is brought in step.
  *      Never into past due while a period's bank debit is still processing,
@@ -170,6 +171,14 @@ async function paidAttempt(deps: SettleDeps, periodsTable: string, membership: M
   return attempt.id;
 }
 
+/** Whether a plan of a fixed number of periods has been paid as often as it says, at a service that does not count them itself. */
+export async function lastPeriodPaid(repo: Pick<ReturnType<typeof membershipsRepo>, 'price' | 'periodsOf'>, membership: Pick<Membership, 'id' | 'priceId'>): Promise<boolean> {
+  const price = membership.priceId === null ? null : await repo.price(membership.priceId);
+  if (price === null || price.maxCycles === null || price.cyclesEnforced) return false;
+  const served = (await repo.periodsOf(membership.id)).filter((one) => one.kind === 'period' && (one.state === 'paid' || one.state === 'disputed' || one.state === 'refunded')).length;
+  return served >= price.maxCycles;
+}
+
 /** Asks the service how one membership stands and writes it down. */
 export async function settleMembership(deps: SettleDeps, membershipId: string): Promise<SettleOutcome> {
   const now = deps.now ?? (() => Date.now());
@@ -224,7 +233,7 @@ export async function settleMembership(deps: SettleDeps, membershipId: string): 
   }
 
   // 2. Check what the subscription still is.
-  const state = refOrThrow(await service.status(membership.subscriptionRef!));
+  let state = refOrThrow(await service.status(membership.subscriptionRef!));
   let look = lookAt(membership, state);
   if (look === 'binding') {
     await flag(deps, membership, look, now());
@@ -274,6 +283,11 @@ export async function settleMembership(deps: SettleDeps, membershipId: string): 
     if (kept.periodKey === null) continue;
     if (money === 'disputed') await mirrorPeriodState(deps, entry, membership.connectionId, kept.periodKey, 'disputed', 'paid');
     else if (money === 'paid' && kept.state === 'disputed') await mirrorPeriodState(deps, entry, membership.connectionId, kept.periodKey, 'paid', 'disputed');
+  }
+
+  // A plan of a fixed number of periods, at a service that keeps no count of its own: the last one paid, it is told to stop there.
+  if (state.status === 'active' && !state.cancelAtPeriodEnd && state.cancelAt === null && (await lastPeriodPaid(repo, membership))) {
+    state = refOrThrow(await service.cancel(membership.subscriptionRef!, { at: 'period_end' }));
   }
 
   // 5. The status, read by date, then the mirror.
