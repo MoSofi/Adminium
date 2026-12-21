@@ -831,6 +831,9 @@ function keysAsText(values: Row, given: Row, table: ResolvedTable): Row {
   return out;
 }
 
+/** Let what else waits for this thread run first: a long add on SQLite would answer nobody meanwhile. */
+const giveWay = (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
+
 /** Key types an identity sequence counts in. */
 const INTEGER_TYPES = new Set(['integer', 'bigint', 'smallint']);
 
@@ -2165,6 +2168,29 @@ export function createSampleDataService(deps: SampleDataDeps) {
           return null;
         };
         let done = 0;
+        /**
+         * The tables whose totals have moved since they were last settled: one just written, and each one a table just
+         * written adds up into, however far above. The rest stand as they were, and settling all of them before every
+         * table took a sample of two thousand rows two minutes.
+         */
+        const stale = new Set<string>();
+        /** The totals of some rows, a few at a time: everybody else waits on this thread, and on SQLite for its writes. */
+        const settleInSteps = async (parent: WriteTarget, rows: readonly { record: Row }[]): Promise<void> => {
+          for (let i = 0; i < rows.length; i += 25) {
+            await writes.settle('create', parent, rows.slice(i, i + 25).map((row) => ({ record: row.record, before: null })));
+            await giveWay();
+          }
+        };
+        const refOf = new Map(Object.entries(names).map(([ref, real]) => [safeTable(view, real)?.id, ref]));
+        const markStale = (table: ResolvedTable, ref: string, seen = new Set<string>()): void => {
+          if (seen.has(table.id)) return;
+          seen.add(table.id);
+          stale.add(ref);
+          for (const rollup of tableRulesFor({ view, table })?.rollupsInto ?? []) {
+            const parent = safeTable(view, rollup.parent);
+            if (parent !== null) markStale(parent, refOf.get(parent.id) ?? parent.id, seen);
+          }
+        };
         for (const table of bundle.tables) {
           // A shared table already holding real rows keeps these tables' sample rows out.
           if (skipped.has(table.ref)) continue;
@@ -2174,9 +2200,11 @@ export function createSampleDataService(deps: SampleDataDeps) {
            * reads the row as it stands. Settled again at the end, once
            * every child row is in.
            */
-          for (const { target: parent, rows } of totals.values()) {
-            await writes.settle('create', parent, rows.map((row) => ({ record: row.record, before: null })));
+          for (const [ref, { target: parent, rows }] of totals) {
+            if (!stale.has(ref)) continue;
+            await settleInSteps(parent, rows);
           }
+          stale.clear();
           // The first open times this table's rows are timed on, read with the rows written so far (hours, closures) in.
           const own = safeTable(view, names[table.ref] ?? table.ref);
           for (const ask of slotAsks({ ...bundle, tables: [table] })) {
@@ -2208,6 +2236,7 @@ export function createSampleDataService(deps: SampleDataDeps) {
           }
           const resolved = view.table(names[table.ref] ?? table.ref);
           const target = { connectionId, view, table: resolved, db, dialect: handle.dialect };
+          markStale(resolved, table.ref);
           /*
            * A table that keeps totals is settled once its rows are in. In an
            * owner's own bundle that covers every total: the rows that feed one
@@ -2464,6 +2493,7 @@ export function createSampleDataService(deps: SampleDataDeps) {
             if (moves.length > 0 || quizKeysFile !== undefined || pass.section !== undefined) wrote.push({ ref: table.ref, label, table: resolved, key, seq });
             added.push({ table: resolved, key });
             done += 1;
+            await giveWay();
             if (done % 25 === 0) opts.progress?.(20 + Math.round((done / total) * 70), `Wrote ${String(done)} of ${String(total)}`);
           }
         }
@@ -2474,13 +2504,14 @@ export function createSampleDataService(deps: SampleDataDeps) {
          * would take the new total for an edit and keep the row.
          */
         for (const { target, rows } of totals.values()) {
-          await writes.settle('create', target, rows.map((row) => ({ record: row.record, before: null })));
+          await settleInSteps(target, rows);
         }
         // Hashed only once every total is settled: a line's settle climbs into its order, after the order's own.
         for (const [ref, { target, rows }] of totals) {
           for (const row of rows) {
             const now = (await fetchByPk(db, target.table, row.key)) ?? row.record;
             const { rowHash, colHashes } = hashRow(now, target.table);
+            await giveWay();
             await db
               .updateTable(ledger as never)
               .set({ row_hash: rowHash, col_hashes: JSON.stringify({ ...colHashes, [LEDGER_DATES_AS_DAYS]: '1' }) } as never)

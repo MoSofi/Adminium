@@ -19,7 +19,7 @@ import type {
   SemanticTag,
   TableModel,
 } from '@adminium/engine';
-import { isLegacyCapacity, type BookingCalendar, type CapacityKind, type CapacityRule, type DeskTableKey, type FormulaExpr, type LeaveTableKey } from '@adminium/manifest';
+import { isLegacyCapacity, type BookingCalendar, type CapacityKind, type CapacityRule, type DeskTableKey, type FormulaExpr, type LeaveTableKey, type Timetable } from '@adminium/manifest';
 import { isChangeEffect, type CreateRequires, type LateMove, type Moment, type StateEffect, type TimedMove, type LinkedCondition, type SettingCondition, type StateCondition, type TimeCondition } from '@adminium/manifest';
 import type { SchemaOverride, StoredAdjust, StoredCheck, StoredPosting } from '@adminium/meta';
 
@@ -642,10 +642,11 @@ export interface TableQuizRule {
  * `shared` it; with `hours`, the resource has a row for the weekday and a
  * timed row lies inside it. `hours.table` is an id in the snapshot. A `day`
  * with `until` is a span of whole days, both counted; an empty `until` has
- * no end.
+ * no end. Two resources (a class's teacher and its room) are each judged on
+ * their own, for overlap alone.
  */
 export interface TableOccupiesRule {
-  resource: string;
+  resource: string | [string, string];
   start?: string;
   minutes?: string;
   end?: string;
@@ -655,6 +656,13 @@ export interface TableOccupiesRule {
   shared?: true;
   hours?: { table: string; resource: string; weekday: string; opens?: string; closes?: string };
 }
+
+/**
+ * `table.timetable`: dated rows made from weekly slots, as the manifest
+ * spells it (`packages/manifest/src/timetable.ts`), every table by its id in
+ * the snapshot.
+ */
+export type TableTimetableRule = Timetable;
 
 /** One table of times a person is away (`table.booking.busy`); `table` is an id in the snapshot. */
 export interface BookingBusySource {
@@ -905,6 +913,8 @@ export interface EffectiveTable extends Omit<TableModel, 'columns'> {
   booking?: TableBookingRule;
   /** A row takes a resource for a time (`table.occupies`). */
   occupies?: TableOccupiesRule;
+  /** Dated rows made from a weekly timetable (`table.timetable`). */
+  timetable?: TableTimetableRule;
   /** The table of leave requests (`table.leave`). */
   leave?: TableLeaveRule;
   /** The table of tickets (`table.desk`). */
@@ -1803,6 +1813,10 @@ export function applyOverrides(
       }
       case 'table.occupies': {
         if (table !== undefined) table.occupies = value as unknown as TableOccupiesRule;
+        break;
+      }
+      case 'table.timetable': {
+        if (table !== undefined) table.timetable = value as unknown as TableTimetableRule;
         break;
       }
       case 'table.leave': {

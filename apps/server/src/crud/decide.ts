@@ -10,8 +10,10 @@
  * decided here and written later, in a statement of its own, would be left
  * out of the undo entry and put back by nobody.
  *
- * Three rules live here: stamps, the booking rule's cancellation window
- * below, and a code renewed when its row changes hands (`crud/code-renew.ts`).
+ * Four rules live here: stamps, the booking rule's cancellation window
+ * below, a code renewed when its row changes hands (`crud/code-renew.ts`),
+ * and what a timetable adds to its rows (`timetable/fill.ts`), first of all:
+ * a stamp may count from a moment it works out.
  *
  * STAMPS (`column.stamp`): a value written when a row is created, when a
  * watched column changes to one of the rule's values, or when a column is
@@ -89,6 +91,7 @@ import { clearedByUndo, emptiedByUndo, keptByUndo, undoMoveOf } from './undo-mov
 import { dayOf } from './states.js';
 import { venueClock } from './venue-time.js';
 import type { RuleSettingsReader } from './rule-settings.js';
+import { fillTimetableRow } from '../timetable/fill.js';
 import { workingDaysValue } from './working-days.js';
 import { sameValue } from './write-values.js';
 import type { Row } from './mask.js';
@@ -115,6 +118,8 @@ export interface DecideContext {
   relations?: readonly Relation[] | undefined;
   /** What the connection's role may write: a renewed code it may not is refused by name. */
   rights?: TablePrivileges | null | undefined;
+  /** The timetable's own write (`WriteContext.timetable`): it marks nothing as changed by hand. */
+  timetable?: true | undefined;
   /** A file a person brings in: a stamp fills what a line leaves out (`WriteContext.stamps`). */
   stamps?: 'left-out' | undefined;
   /** The settings a rule reads (a working week, a cut-off): the app's own, by its key. */
@@ -151,6 +156,8 @@ const lateRule = (rules: TableRules | null): TableBookingRule | undefined => {
 export function needsStored(rules: TableRules | null): boolean {
   return (
     lateRule(rules) !== undefined ||
+    // A timetable's row: what a person changes of it is marked, against what it held.
+    rules?.timetable !== undefined ||
     // A booking's calendar revision is Adminium's alone: what a writer sends for it goes, on every change.
     revisionColumn(rules?.booking) !== undefined ||
     [...(rules?.stamps ?? []), ...(rules?.seals ?? [])].some((stamp) => stamp.on !== 'create') ||
@@ -196,7 +203,7 @@ export async function decideRow(
   // A strict stamp is the server's: what any writer sent for it is not theirs to say, and goes (a form sends back what it read).
   const own = withRevision(rules.booking, action, withoutStrictStamps(rules, values));
   if (action === 'update' && before === null) return own;
-  let out = own;
+  let out = rules.timetable === undefined ? own : await fillTimetableRow(rules.timetable, action, own, before, { db: context.db, table: context.table, relations: context.relations ?? [], zone: context.zone ?? 'UTC', now: context.now, own: context.timetable === true });
   const late = lateRule(rules);
   if (action === 'update' && late !== undefined) out = await decideLate(late, out, before!, context);
   if (action === 'update' && (rules.states?.late?.length ?? 0) > 0) out = await decideStatesLate(rules, out, before!, context);

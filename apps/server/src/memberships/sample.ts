@@ -79,6 +79,9 @@ const dayStart = (day: string, zone: string, after = false): number | null => {
   return wallTimeToInstant(`${next} 00:00`, zone)?.getTime() ?? null;
 };
 
+/** Let what else waits for this thread run between two rows. */
+const giveWay = (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
+
 /**
  * A sample's member rows recorded as Adminium's own memberships (plan 92 LA28, `sampleData.memberships`): each member
  * row the sample added becomes a test membership (paid by link: a sample has no card), as its row reads — its
@@ -104,7 +107,18 @@ export async function recordSampleMembers(
     const name = { connectionId, appKey: kept.appKey, membersTable: kept.membersTable };
     const memberRows = rows.filter((one) => one.table.id === kept.membersTable && one.table.primaryKey.length === 1);
     const periodRows = rows.filter((one) => one.table.primaryKey.length === 1 && (one.table.id === entry.periods.table || one.table.id.endsWith(`.${entry.periods.table}`)));
+    /** Each period row read once, by the member row it names: read again for every member, a sample of a hundred and thirty members took minutes. */
+    const periodsOf = new Map<string, { periodKey: string; line: Record<string, unknown> }[]>();
+    for (const period of periodRows) {
+      const periodKey = String(period.key[period.table.primaryKey[0]!]);
+      const line = await deps.sources.readRow(connectionId, entry.periods.table, periodKey);
+      if (line === null) continue;
+      const of = String(line[entry.periods.membership]);
+      periodsOf.set(of, [...(periodsOf.get(of) ?? []), { periodKey, line }]);
+      await giveWay();
+    }
     for (const added of memberRows) {
+      await giveWay();
       const memberKey = String(added.key[added.table.primaryKey[0]!]);
       const row = await deps.sources.readRow(connectionId, entry.members, memberKey);
       const told = (why: string) => deps.warn?.({ connectionId, table: kept.membersTable, row: memberKey }, `memberships: a sample member row is not recorded: ${why}`);
@@ -147,10 +161,7 @@ export async function recordSampleMembers(
       const paid = dayText(row[member.paidThrough]);
       const moved = await repo.move(started.membership.id, started.membership.version, { paidThrough: paid === null ? null : dayStart(paid, zone, true), renewsOn: momentOf(row[member.renewsAt]) });
       if (moved === null) continue;
-      for (const period of periodRows) {
-        const periodKey = String(period.key[period.table.primaryKey[0]!]);
-        const line = await deps.sources.readRow(connectionId, entry.periods.table, periodKey);
-        if (line === null || String(line[entry.periods.membership]) !== memberKey) continue;
+      for (const { periodKey, line } of periodsOf.get(memberKey) ?? []) {
         const state = periodStateOf(entry, line[entry.periods.state.column]);
         const start = dayText(line[entry.periods.start]);
         const end = dayText(line[entry.periods.end]);

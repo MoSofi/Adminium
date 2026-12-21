@@ -128,6 +128,8 @@ import { TreeCheckRefused } from '../../public-api/tree-checks.js';
 import { staffTreeRules } from './tree.js';
 import { declaredColumns, expectColumnOf, priceCheck, staffRetryKey } from './staff-quote.js';
 import { RuleNotBuiltError } from '../../crud/unbuilt-rules.js';
+import { timetableTables, timetableTarget } from '../../timetable/plan.js';
+import { previewTimetable, previewed, type TimetablePreview } from '../../timetable/preview.js';
 import { scrubRefusal, scrubUnreadRefusal } from './refusal-scrub.js';
 import { refusalTableOf } from '../../crud/refusal-table.js';
 import { clientKeySecret } from '../public/tree.js';
@@ -4092,9 +4094,27 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
         // The desk's booking summary: the nights a price by the night is made of.
         const nights = await quoteNights(ctx.db, tableRulesFor({ view: ctx.view, table: ctx.table }), tree.outcome.root, async () => (await connectionTenantConfig(meta, ctx.connectionId))?.currency ?? null, (column) => ctx.readTable.columns.get(column)?.secret === false && (ctx.readTable.columns.get(column)?.masked !== true || ctx.unmasked) && !readsHidden(ctx.readView, tableRulesFor({ view: ctx.view, table: ctx.table })?.perNight));
         const told = await answersFor((permission) => request.can(permission), tree.outcome.postings);
-        return { data: staffRow(ctx.dialect, tree.outcome.root, ctx.readTable, ctx.unmasked), children: shown, ...(nights === undefined ? {} : { nights }), ...(told === undefined ? {} : { postings: told }), ...(await pricedAs(request, ctx, tree.outcome.adjusted, tree.outcome.rows)), ...(await paidAs(request, ctx, treeRows(tree.outcome), tree.outcome.postings, true)) };
+        return { data: staffRow(ctx.dialect, tree.outcome.root, ctx.readTable, ctx.unmasked), children: shown, ...(nights === undefined ? {} : { nights }), ...(told === undefined ? {} : { postings: told }), ...(await pricedAs(request, ctx, tree.outcome.adjusted, tree.outcome.rows)), ...(await paidAs(request, ctx, treeRows(tree.outcome), tree.outcome.postings, true)), ...(await timetableOf(request, ctx, tree.outcome.root, true)) };
       },
     );
+
+    /**
+     * What the save of a weekly slot or a closure would do to the rows of its
+     * timetable, for a caller who may read those rows: their own places' rows,
+     * the rest as a count. Nothing for any other table.
+     */
+    async function timetableOf(request: FastifyRequest, ctx: DataContext, saved: Row, isNew: boolean): Promise<{ timetable?: TimetablePreview }> {
+      const found = timetableTables(ctx.view).flatMap((one) => {
+        const kind = previewed(one, ctx.table.id);
+        return kind === null ? [] : [{ ...one, kind }];
+      })[0];
+      if (found === undefined || !(await request.can(`table:${ctx.connectionId}:${found.table.id}:read`))) return {};
+      const zone = (await connectionTenantConfig(meta, ctx.connectionId))?.timezone ?? 'UTC';
+      const target = timetableTarget({ connectionId: ctx.connectionId, view: ctx.view, table: found.table, rule: found.rule, db: ctx.db, dialect: ctx.dialect, zone });
+      // A quote of a new row holds a key the save will not have: no stored row is taken for it.
+      const row = isNew ? { ...saved, ...Object.fromEntries(ctx.table.primaryKey.map((column) => [column, null])) } : saved;
+      return { timetable: await previewTimetable(target, found.kind, row, new Date(), (keys) => reachedKeys(ctx.rows, ctx.db, found.table.id, found.table.primaryKey[0]!, keys)) };
+    }
 
     /**
      * A STAFF FORM'S CHANGE TRIED FIRST — the desk's Edit of a booking: the
@@ -4189,7 +4209,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
           ctx.readTable.columns.get(column)?.secret === false && (ctx.readTable.columns.get(column)?.masked !== true || ctx.unmasked) && !readsHidden(ctx.readView, tableRulesFor({ view: ctx.view, table: ctx.table })?.perNight);
         const nights = await quoteNights(ctx.db, tableRulesFor({ view: ctx.view, table: ctx.table }), outcome.after, async () => (await connectionTenantConfig(meta, ctx.connectionId))?.currency ?? null, readable);
         const told = await answersFor((permission) => request.can(permission), outcome.postings);
-        return { data: staffRow(ctx.dialect, after, ctx.readTable, ctx.unmasked), children: shown, ...(nights === undefined ? {} : { nights }), ...(told === undefined ? {} : { postings: told }), ...(await pricedAs(request, ctx, outcome.adjusted)), ...(outcome.after === null || outcome.after === undefined ? {} : await paidAs(request, ctx, [{ table: ctx.table, row: outcome.after }], outcome.postings, true)) };
+        return { data: staffRow(ctx.dialect, after, ctx.readTable, ctx.unmasked), children: shown, ...(nights === undefined ? {} : { nights }), ...(told === undefined ? {} : { postings: told }), ...(await pricedAs(request, ctx, outcome.adjusted)), ...(outcome.after === null || outcome.after === undefined ? {} : await paidAs(request, ctx, [{ table: ctx.table, row: outcome.after }], outcome.postings, true)), ...(await timetableOf(request, ctx, outcome.after, false)) };
       },
     );
 

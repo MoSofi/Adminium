@@ -146,6 +146,7 @@ export interface JobsAndRealtimeOptions {
         widgetCache?: WidgetDataCache | undefined;
         /** The app outboxes an import tells of each row it makes (`jobs/import-run.ts`). */
         outbox?: ImportRunDeps['outbox'];
+        imported?: ImportRunDeps['imported'];
       }
     | undefined;
   /**
@@ -283,6 +284,7 @@ export async function registerJobsAndRealtime(
         writes: opts.dataIo.writes,
         widgetCache: opts.dataIo.widgetCache,
         outbox: opts.dataIo.outbox,
+        imported: opts.dataIo.imported,
       });
     }
     // report-run rides the SAME option: it drives the export-run handler

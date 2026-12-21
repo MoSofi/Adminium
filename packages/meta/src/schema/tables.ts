@@ -1972,6 +1972,18 @@ export interface AdminiumStudioRunsTable {
   finishedAt: Ts | null;
 }
 
+/** What a connection's weekly timetables still have to do (wave 0250): work while `wanted` is not `done`, or on a new day. */
+export interface AdminiumTimetableRunsTable {
+  connectionId: Id;
+  /** A new mark at every ask. */
+  wanted: string;
+  /** The mark the last run that finished had started with. */
+  done: string | null;
+  /** The venue's day of that run. */
+  day: string | null;
+  changedAt: Ts;
+}
+
 export interface AdminiumPictureUseTable {
   day: string;
   made: ColumnType<number, number | undefined, number>;
@@ -4022,6 +4034,7 @@ export interface MetaDB {
   adminium_assistant_use: AdminiumAssistantUseTable;
   adminium_picture_use: AdminiumPictureUseTable;
   adminium_studio_runs: AdminiumStudioRunsTable;
+  adminium_timetable_runs: AdminiumTimetableRunsTable;
   adminium_media_positions: AdminiumMediaPositionsTable;
   adminium_teams: AdminiumTeamsTable;
   adminium_team_members: AdminiumTeamMembersTable;
@@ -4320,4 +4333,5 @@ export const META_TABLE_NAMES = [
   'adminium_quiz_draws',
   'adminium_chat_available',
   'adminium_studio_runs',
+  'adminium_timetable_runs',
 ] as const satisfies readonly (keyof MetaDB)[];

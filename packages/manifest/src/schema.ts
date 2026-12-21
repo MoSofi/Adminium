@@ -34,6 +34,7 @@ import { leaveIssues, leaveSchema, type LeaveContext } from './leave-word.js';
 import { DESK_DECIDED } from './desk-shape.js';
 import { DESK_GRANT, deskIssues, deskSchema, type DeskContext } from './desk-word.js';
 import { occupiesIssues, occupiesSchema } from './occupies.js';
+import { timetableDecidedColumns, timetableIssues, timetableSchema, type Timetable } from './timetable.js';
 import { columnHistorySchema, removalIssues, removalSchema } from './removal.js';
 import { capacityIssues, capacitySchema, isLegacyCapacity, kindOf, rulesOf, viaIndexIssues, type Capacity } from './capacity.js';
 import { appDocumentIssues, appDocumentSchema, mappingIssues, type AppDocument } from './documents.js';
@@ -1401,6 +1402,8 @@ export const requiredTableSchema = z
     booking: bookingSchema.optional(),
     /** A row takes a resource for a time: no two overlap, and it lies within the resource's hours (see `occupies.ts`). */
     occupies: occupiesSchema.optional(),
+    /** Dated rows Adminium makes from a weekly timetable, and keeps in step with it (see `timetable.ts`). */
+    timetable: timetableSchema.optional(),
     /** The table of leave requests: counted days, dated lots and the kept tables only Adminium writes (see `leave-word.ts`). */
     leave: leaveSchema.optional(),
     /** The table of tickets: the desk's settings and lists, and the kept tables only the desk door writes (see `desk-word.ts`). */
@@ -3552,6 +3555,13 @@ export function appReferenceIssues(
       if (table.booking !== undefined) out.push({ path: at('occupies'), message: 'a table carries "booking" or "occupies", not both' });
       if (table.capacity !== undefined) out.push({ path: at('occupies'), message: 'a table carries "capacity" or "occupies", not both' });
     }
+    if (table.timetable !== undefined) {
+      out.push(...timetableIssues(table, table.timetable, index, m.kind ?? 'app', oneRowOf(m as OneRowManifest), at));
+      // When booking opens and until when a cancel is free is Adminium's to work out, never a writer's to say.
+      for (const column of timetableDecidedColumns(table.timetable)) decide(table.ref, column);
+      const first = m.requiredSchema.tables.findIndex((other) => other.timetable?.slots.table === table.timetable!.slots.table);
+      if (first !== t) out.push({ path: at('timetable', 'slots', 'table'), message: `the slots of "${table.timetable.slots.table}" already make the rows of "${m.requiredSchema.tables[first]!.ref}"` });
+    }
     out.push(...tableFormulaIssues(table.columns, (c, ...rest) => at('columns', c, ...rest)));
     if (table.states !== undefined) {
       out.push(
@@ -3613,6 +3623,7 @@ export function appReferenceIssues(
     }
     if (table.booking?.cancel?.flag !== undefined) filled.add(table.booking.cancel.flag);
     if (table.booking?.anyone?.flag !== undefined) filled.add(table.booking.anyone.flag);
+    if (table.timetable !== undefined) for (const column of timetableDecidedColumns(table.timetable)) filled.add(column);
     for (const late of table.states?.late ?? []) if (late.flag !== undefined) filled.add(late.flag);
     // A price rule's own columns on the table it is written on, and how long a posting of the row holds.
     if (table.adjust !== undefined) for (const column of adjustDecidedColumns(table.ref, table.adjust).get(table.ref) ?? []) filled.add(column);
@@ -3744,7 +3755,7 @@ export function appReferenceIssues(
  */
 const SETTING_KEYS: ReadonlySet<string> = new Set([
   'time', 'minutes', 'hours', 'days', 'perSlot', 'slotMinutes', 'windowDays', 'noticeMinutes', 'cancelHours', 'opens', 'closes',
-  'size', 'min', 'max', 'aheadDays', 'grid', 'from', 'startSetting', 'prefixSetting', 'enabledBy', 'fallback', 'setting',
+  'size', 'min', 'max', 'aheadDays', 'grid', 'from', 'startSetting', 'prefixSetting', 'enabledBy', 'fallback', 'setting', 'ahead',
 ]);
 const SETTING_LISTS: ReadonlySet<string> = new Set(['setting', 'requireSetting']);
 
@@ -3812,7 +3823,7 @@ function oneRowOf(m: OneRowManifest): (ref: string) => boolean {
     if (ref === settingsTable || ref === m.addOn?.settingsTable) return true;
     const table = tables.find((t) => t.ref === ref);
     if (table === undefined) return true; // a table the manifest lacks is refused where the rule is checked
-    if (table.states !== undefined || table.capacity !== undefined || table.booking !== undefined || table.occupies !== undefined || table.leave !== undefined || table.desk !== undefined) return false;
+    if (table.states !== undefined || table.capacity !== undefined || table.booking !== undefined || table.occupies !== undefined || table.timetable !== undefined || table.leave !== undefined || table.desk !== undefined) return false;
     if (table.columns.some((column) => column.type === 'fk')) return false;
     return !tables.some((other) => other.columns.some((column) => column.type === 'fk' && column.references === ref));
   };
@@ -4346,6 +4357,7 @@ export interface RequiredTableShape {
   capacity?: Capacity | undefined;
   booking?: z.infer<typeof bookingSchema> | undefined;
   occupies?: z.infer<typeof occupiesSchema> | undefined;
+  timetable?: Timetable | undefined;
   leave?: z.infer<typeof leaveSchema> | undefined;
   desk?: z.infer<typeof deskSchema> | undefined;
   connectedAccounts?: ConnectedAccountsRule | undefined;

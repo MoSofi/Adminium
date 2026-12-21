@@ -31954,6 +31954,165 @@
                 "schema": {
                   "type": "object",
                   "properties": {
+                    "timetable": {
+                      "type": "object",
+                      "properties": {
+                        "rows": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": [
+                                  "string",
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "what": {
+                                "type": "string",
+                                "enum": [
+                                  "made",
+                                  "moved",
+                                  "changed",
+                                  "removed",
+                                  "kept",
+                                  "refused"
+                                ]
+                              },
+                              "day": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "start": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "end": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "from": {
+                                "type": "object",
+                                "properties": {
+                                  "day": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "start": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "end": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "day",
+                                  "start",
+                                  "end"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "because": {
+                                "type": "string",
+                                "enum": [
+                                  "held",
+                                  "past",
+                                  "by-hand",
+                                  "made-by-hand"
+                                ]
+                              },
+                              "resource": {
+                                "type": "string"
+                              },
+                              "columns": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              "byHand": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              "held": {
+                                "type": "number"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "what",
+                              "day",
+                              "start",
+                              "end",
+                              "held"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "counts": {
+                          "type": "object",
+                          "properties": {
+                            "made": {
+                              "type": "number"
+                            },
+                            "moved": {
+                              "type": "number"
+                            },
+                            "changed": {
+                              "type": "number"
+                            },
+                            "removed": {
+                              "type": "number"
+                            },
+                            "kept": {
+                              "type": "number"
+                            },
+                            "refused": {
+                              "type": "number"
+                            },
+                            "held": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "made",
+                            "moved",
+                            "changed",
+                            "removed",
+                            "kept",
+                            "refused",
+                            "held"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "elsewhere": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "rows",
+                        "counts",
+                        "elsewhere"
+                      ],
+                      "additionalProperties": false
+                    },
                     "applied": {
                       "type": "array",
                       "items": {
@@ -32603,6 +32762,165 @@
                 "schema": {
                   "type": "object",
                   "properties": {
+                    "timetable": {
+                      "type": "object",
+                      "properties": {
+                        "rows": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": [
+                                  "string",
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "what": {
+                                "type": "string",
+                                "enum": [
+                                  "made",
+                                  "moved",
+                                  "changed",
+                                  "removed",
+                                  "kept",
+                                  "refused"
+                                ]
+                              },
+                              "day": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "start": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "end": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "from": {
+                                "type": "object",
+                                "properties": {
+                                  "day": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "start": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "end": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "day",
+                                  "start",
+                                  "end"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "because": {
+                                "type": "string",
+                                "enum": [
+                                  "held",
+                                  "past",
+                                  "by-hand",
+                                  "made-by-hand"
+                                ]
+                              },
+                              "resource": {
+                                "type": "string"
+                              },
+                              "columns": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              "byHand": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              "held": {
+                                "type": "number"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "what",
+                              "day",
+                              "start",
+                              "end",
+                              "held"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "counts": {
+                          "type": "object",
+                          "properties": {
+                            "made": {
+                              "type": "number"
+                            },
+                            "moved": {
+                              "type": "number"
+                            },
+                            "changed": {
+                              "type": "number"
+                            },
+                            "removed": {
+                              "type": "number"
+                            },
+                            "kept": {
+                              "type": "number"
+                            },
+                            "refused": {
+                              "type": "number"
+                            },
+                            "held": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "made",
+                            "moved",
+                            "changed",
+                            "removed",
+                            "kept",
+                            "refused",
+                            "held"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "elsewhere": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "rows",
+                        "counts",
+                        "elsewhere"
+                      ],
+                      "additionalProperties": false
+                    },
                     "applied": {
                       "type": "array",
                       "items": {

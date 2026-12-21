@@ -126,6 +126,25 @@ describe('a table whose rows take a resource for a time', () => {
     expect(said(app(bookings({ resource: 'space_id', day: 'day', hours: { table: 'bookings', resource: 'space_id', weekday: 'state' } })))).toContain('a table of their own');
   });
 
+  it('takes two resources for the same time, and asks for the release that runs them', () => {
+    const two = { resource: ['space_id', 'note'], start: 'starts_at', end: 'ends_at', countWhere: COUNTED };
+    expect(said(app(bookings(two), '0.4.6'))).toBe('');
+    expect(said(app(bookings({ resource: ['space_id', 'note'], day: 'day', until: 'last_day' }), '0.4.6'))).toBe('');
+    expect(installFloorWords(app(bookings(two))).map((found) => found.word)).toContain('table.occupies.two');
+    expect(said(app(bookings(two), '0.4.5'))).toContain('0.4.6');
+    expect(installFloorWords(app(bookings({ resource: 'space_id', day: 'day' }))).map((found) => found.word)).not.toContain('table.occupies.two');
+  });
+
+  it('refuses two resources that are one, are not there, are three, or come with one resource\'s hours', () => {
+    const two = (resource: unknown, more: Record<string, unknown> = {}) => said(app(bookings({ resource, day: 'day', ...more }), '0.4.6'));
+    expect(two(['space_id', 'space_id'])).toContain('two different columns');
+    expect(two(['space_id', 'room_id'])).toContain('"bookings" has no column "room_id"');
+    expect(two(['space_id', 'note', 'state'])).not.toBe('');
+    expect(two(['space_id'])).not.toBe('');
+    expect(two(['space_id', 'note'], { hours: HOURS })).toContain('judged for overlap alone');
+    expect(two(['space_id', 'note'], { hours: HOURS, shared: true })).toContain('judged for overlap alone');
+  });
+
   it('refuses a key it does not know', () => {
     expect(said(app(bookings({ resource: 'space_id', day: 'day', grid: 15 })))).not.toBe('');
   });

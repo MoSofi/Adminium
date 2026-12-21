@@ -1640,7 +1640,8 @@ export const overridePatchSchema = z.discriminatedUnion('op', [
     op: z.literal('table.occupies'),
     value: z
       .object({
-        resource: bookingName,
+        /** One resource, or the two a row takes at once. */
+        resource: z.union([bookingName, z.tuple([bookingName, bookingName])]),
         start: bookingName.optional(),
         minutes: bookingName.optional(),
         end: bookingName.optional(),
@@ -1650,6 +1651,41 @@ export const overridePatchSchema = z.discriminatedUnion('op', [
         countWhere: z.object({ column: bookingName, values: z.array(z.string().min(1)).min(1) }).strict().optional(),
         shared: z.literal(true).optional(),
         hours: z.object({ table: bookingTable, resource: bookingName, weekday: bookingName, opens: bookingName.optional(), closes: bookingName.optional() }).strict().optional(),
+      })
+      .strict(),
+  }),
+  /*
+   * Dated rows made from a weekly timetable (`table.timetable`): the app's
+   * word as its manifest checked it, every table it names by its id in the
+   * snapshot. The manifest package holds the shape; here only its bounds.
+   */
+  z.object({
+    op: z.literal('table.timetable'),
+    value: z
+      .object({
+        slots: z.record(z.string().min(1).max(32), z.string().min(1).max(256)),
+        time: z.object({ start: bookingName, end: bookingName, byHand: bookingName }).strict(),
+        carries: z.array(z.object({ byHand: bookingName, columns: z.array(z.object({ column: bookingName, from: bookingName }).strict()).min(1).max(8), kept: z.literal(true).optional() }).strict()).max(8).optional(),
+        person: z.object({ column: bookingName, from: bookingName, usual: bookingName }).strict().optional(),
+        ahead: z.union([z.number().int().min(1).max(52), z.object({ table: bookingTable, column: bookingName }).strict()]),
+        state: z.object({ column: bookingName, open: z.string().min(1), cancelled: z.string().min(1) }).strict(),
+        held: z.array(bookingName).min(1).max(4),
+        place: bookingName.optional(),
+        closures: z.object({ table: bookingTable, from: bookingName, to: bookingName, active: bookingName.optional(), place: bookingName.optional() }).strict().optional(),
+        refusals: z
+          .object({
+            table: bookingTable,
+            link: bookingName,
+            day: bookingName,
+            reason: bookingName,
+            reasons: z.array(z.object({ resource: bookingName, value: z.string().min(1) }).strict()).max(2),
+            other: z.string().min(1),
+            detail: bookingName.optional(),
+            seen: bookingName.optional(),
+          })
+          .strict(),
+        refresh: z.array(bookingName).min(1).max(4).optional(),
+        rules: z.array(z.record(z.string().min(1).max(32), z.unknown())).min(1).max(16).optional(),
       })
       .strict(),
   }),

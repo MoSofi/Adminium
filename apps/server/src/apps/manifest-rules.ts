@@ -78,7 +78,7 @@ import { canonicalJson } from './sample-data.js';
 import { FROM_TEMPLATE_TABLE_KEYS, deskValue, leaveValue, mapTableRefs } from './real-refs.js';
 import { fromTemplateRuleIssue } from '../crud/from-template.js';
 import { expiryNoticeRuleIssue } from '../privacy/records-expiring.js';
-import { adjustRuleIssue, belongsRuleIssue, checkRuleIssue, bookingRuleIssue, deskRuleIssue, leaveRuleIssue, membershipRuleIssue, occupiesRuleIssue, quizRuleIssue, formsPartRuleIssue, capacityRuleIssue, columnRuleIssue, keptColumnIssue, postingsRuleIssue, statesRuleIssue } from '../connections/column-rules-validation.js';
+import { adjustRuleIssue, belongsRuleIssue, checkRuleIssue, bookingRuleIssue, deskRuleIssue, leaveRuleIssue, membershipRuleIssue, occupiesRuleIssue, timetableRuleIssue, quizRuleIssue, formsPartRuleIssue, capacityRuleIssue, columnRuleIssue, keptColumnIssue, postingsRuleIssue, statesRuleIssue } from '../connections/column-rules-validation.js';
 import { applyOverrides, columnsShown } from '../connections/effective-schema.js';
 import { ValidationFailedError } from '../errors.js';
 import { shareCodesOn, type ShareCodes } from '../public-api/share-codes.js';
@@ -138,6 +138,7 @@ export type RuleOp =
   | 'table.capacity'
   | 'table.booking'
   | 'table.occupies'
+  | 'table.timetable'
   | 'table.leave'
   | 'table.desk'
   | 'table.membership'
@@ -176,6 +177,7 @@ const TABLE_OPS: ReadonlySet<RuleOp> = new Set([
   'table.capacity',
   'table.booking',
   'table.occupies',
+  'table.timetable',
   'table.leave',
   'table.desk',
   'table.membership',
@@ -394,6 +396,7 @@ export function tableOpsFor(table: {
   capacity?: unknown;
   booking?: unknown;
   occupies?: unknown;
+  timetable?: unknown;
   leave?: object | undefined;
   desk?: object | undefined;
   states?: unknown;
@@ -407,12 +410,14 @@ export function tableOpsFor(table: {
   fromTemplate?: object | undefined;
   expiryNotice?: { column: string; days: number } | undefined;
   removal?: object | undefined;
-}): { op: 'table.capacity' | 'table.booking' | 'table.occupies' | 'table.leave' | 'table.desk' | 'table.states' | 'table.postings' | 'table.adjust' | 'table.check' | 'table.belongs' | 'table.private' | 'table.access' | 'table.readLog' | 'table.fromTemplate' | 'table.expiryNotice' | 'table.removal'; value: Record<string, unknown> }[] {
+}): { op: 'table.capacity' | 'table.booking' | 'table.occupies' | 'table.timetable' | 'table.leave' | 'table.desk' | 'table.states' | 'table.postings' | 'table.adjust' | 'table.check' | 'table.belongs' | 'table.private' | 'table.access' | 'table.readLog' | 'table.fromTemplate' | 'table.expiryNotice' | 'table.removal'; value: Record<string, unknown> }[] {
   const out: ReturnType<typeof tableOpsFor> = [];
   for (const [op, value] of [
     ['table.capacity', table.capacity],
     ['table.booking', table.booking],
     ['table.occupies', table.occupies],
+    // Every table a timetable names sits under a key called `table`: made real with the rest.
+    ['table.timetable', table.timetable],
     ['table.leave', table.leave],
     ['table.desk', table.desk],
     ['table.states', table.states],
@@ -510,7 +515,8 @@ export function realRuleRefs(
   /** The app's key: a move kept for some of its roles names their role slugs, as the people who hold them do. */
   appKey?: string,
 ): { value: Record<string, unknown>; missing: string[] } {
-  if (NAMING_OPS.has(op)) return { value, missing: [] };
+  // An enum's words are keyed by its values, and a value may be called anything ("children", "table"): none of them is a table.
+  if (NAMING_OPS.has(op) || op === 'column.enumLabels') return { value, missing: [] };
   if (op === 'table.leave') return leaveValue(value, realId);
   if (op === 'table.desk') return deskValue(value, realId);
   // What a button sets is columns and their values, never a table: it is kept out of the mapping (a column may be called "table").
@@ -1152,7 +1158,7 @@ export async function writeManifestRules(input: {
         judged(issue);
         return;
       }
-    } else if (rule.op === 'table.capacity' || rule.op === 'table.booking' || rule.op === 'table.occupies' || rule.op === 'table.leave' || rule.op === 'table.desk' || rule.op === 'table.membership' || rule.op === 'table.quiz' || rule.op === 'table.formsPart' || rule.op === 'table.states' || rule.op === 'table.postings' || rule.op === 'table.adjust' || rule.op === 'table.check') {
+    } else if (rule.op === 'table.capacity' || rule.op === 'table.booking' || rule.op === 'table.occupies' || rule.op === 'table.timetable' || rule.op === 'table.leave' || rule.op === 'table.desk' || rule.op === 'table.membership' || rule.op === 'table.quiz' || rule.op === 'table.formsPart' || rule.op === 'table.states' || rule.op === 'table.postings' || rule.op === 'table.adjust' || rule.op === 'table.check') {
       const check =
         rule.op === 'table.capacity'
           ? capacityRuleIssue
@@ -1160,6 +1166,8 @@ export async function writeManifestRules(input: {
             ? bookingRuleIssue
             : rule.op === 'table.occupies'
               ? occupiesRuleIssue
+            : rule.op === 'table.timetable'
+              ? timetableRuleIssue
             : rule.op === 'table.leave'
               ? leaveRuleIssue
             : rule.op === 'table.desk'
@@ -1184,7 +1192,7 @@ export async function writeManifestRules(input: {
       }
     } else if (!NAMING_OPS.has(rule.op) && rule.op !== 'column.enumLabels' && rule.op !== 'column.pii' && rule.op !== 'column.secret' && column !== undefined) {
       const issue = columnRuleIssue(
-        rule.op as Exclude<RuleOp, 'column.enumLabels' | 'column.pii' | 'column.secret' | 'column.label' | 'column.yesNo' | 'column.semanticType' | 'table.capacity' | 'table.booking' | 'table.occupies' | 'table.leave' | 'table.desk' | 'table.membership' | 'table.quiz' | 'table.formsPart' | 'table.states' | 'table.postings' | 'table.adjust' | 'table.check' | 'table.belongs' | 'table.private' | 'table.access' | 'table.readLog' | 'table.fromTemplate' | 'table.expiryNotice' | 'table.label' | 'table.keyField' | 'table.removal' | 'column.hidden' | 'table.exclude' | 'table.switchedOff' | 'relation.add' | 'relation.remove' | 'relation.label'>,
+        rule.op as Exclude<RuleOp, 'column.enumLabels' | 'column.pii' | 'column.secret' | 'column.label' | 'column.yesNo' | 'column.semanticType' | 'table.capacity' | 'table.booking' | 'table.occupies' | 'table.timetable' | 'table.leave' | 'table.desk' | 'table.membership' | 'table.quiz' | 'table.formsPart' | 'table.states' | 'table.postings' | 'table.adjust' | 'table.check' | 'table.belongs' | 'table.private' | 'table.access' | 'table.readLog' | 'table.fromTemplate' | 'table.expiryNotice' | 'table.label' | 'table.keyField' | 'table.removal' | 'column.hidden' | 'table.exclude' | 'table.switchedOff' | 'relation.add' | 'relation.remove' | 'relation.label'>,
         rule.value,
         column,
         model,

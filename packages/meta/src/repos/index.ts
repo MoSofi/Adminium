@@ -116,4 +116,5 @@ export { REVIEW_APP_WIDTH, REVIEW_SUBJECT_KEY_WIDTH, REVIEW_SUBJECT_TABLE_WIDTH 
 export * from './memberships.js';
 export { MEMBERSHIP_APP_WIDTH, MEMBERSHIP_KEY_WIDTH, MEMBERSHIP_REF_WIDTH, MEMBERSHIP_TABLE_WIDTH } from '../migrations/0186_memberships.js';
 export * from './studio-runs.js';
+export * from './timetable-runs.js';
 export { STUDIO_RUN_ID_WIDTH } from '../migrations/0238_studio_runs.js';

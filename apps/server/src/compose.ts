@@ -384,6 +384,7 @@ import { createPayableSources } from './payments/payables.js';
 import { consentTableSource, createConsentService } from './consent/index.js';
 import { createIssueWatch, registerIssueHandler } from './issues/watch.js';
 import { createLinkFillWatch, registerLinkFillHandler } from './link-fill/watch.js';
+import { TIMETABLE_JITTER_MS, TIMETABLE_SCHEDULE_NAME, createTimetableWatch, enqueueTimetables, registerTimetableHandler } from './timetable/run.js';
 import { createPeopleConsent, type PeopleConsent } from './people/consent-writes.js';
 import { createTickConfirm } from './people/confirm-tick.js';
 import { publishPublicWrite } from './public-api/publish.js';
@@ -1477,6 +1478,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     },
     onRowsAdded: async (connectionId, manifest, rows) => {
       if (recordSampleMembersOnRows !== null) await recordSampleMembersOnRows(connectionId, manifest, rows);
+      // …and the classes of a sample's weekly timetable are made from its slots (`timetable/run.ts`).
+      if (app.hasDecorator('timetableRows')) await app.timetableRows.ask(connectionId);
     },
     store: appStore,
     appFiles,
@@ -2235,7 +2238,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     resolveUser: (req) => req.user ?? null,
     // Registers the export-run / import-run / report-run handlers on the shared
     // registry — the same instances the exports/imports routes receive below.
-    dataIo: { manager, storage, storageCrypto, writes: recordWrites, widgetCache: widgetDataCache, outbox: outboxProducers },
+    dataIo: { manager, storage, storageCrypto, writes: recordWrites, widgetCache: widgetDataCache, outbox: outboxProducers, imported: async (connectionId: string) => app.hasDecorator('timetableRows') ? app.timetableRows.ask(connectionId) : undefined },
     // The realtime hub authorizes a SUBSCRIBED USER, not a request, so it cannot
     // reuse `request.can()` (which caches per request and needs a principal on
     // one). It goes through the same resolver + the same decision function the
@@ -2421,6 +2424,18 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       await enqueueTimedMoves({ ...timedMoves, enqueue: (input: EnqueueJobInput) => jobs.enqueue(input) });
     },
     { jitterMs: TIMED_MOVES_JITTER_MS },
+  );
+  // The dated rows of a weekly timetable: asked for by what is written, and looked for once a minute, one job per connection at a time.
+  const timetables = { meta, manager, app, writes: recordWrites, log: app.log, viewFor: (connectionId: string) => publicViews.viewFor(connectionId) };
+  registerTimetableHandler(jobs.registry, timetables);
+  app.decorate('timetableRows', createTimetableWatch({ meta, viewFor: timetables.viewFor, enqueue: (input) => jobs.enqueue(input), warn: (fields, message) => app.log.warn(fields, message) }));
+  jobs.scheduler.registerSchedule(
+    TIMETABLE_SCHEDULE_NAME,
+    AUTOMATION_POLL_CRON,
+    async () => {
+      await enqueueTimetables({ ...timetables, enqueue: (input: EnqueueJobInput) => jobs.enqueue(input) });
+    },
+    { jitterMs: TIMETABLE_JITTER_MS },
   );
   // Payments: the job that records a payment exactly once, and the
   // pickup that queues it again for any attempt a dead job left behind.

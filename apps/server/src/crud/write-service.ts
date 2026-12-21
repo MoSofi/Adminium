@@ -100,7 +100,7 @@ import { applyTotals, engineReviewValues, hiddenHasReason, recountTotals, refuse
 import { capacityLockNames, touchesCapacity } from './capacity/judge.js';
 import { batchNeedsGuard, judgeRows, withLimitLocks } from './capacity/door.js';
 import { isKeptBusyTable } from './booking-busy.js';
-import { bookingColumn, bookingCounts, bookingDay, bookingLockName, bookingNeed, bookingRefusal, checkBooking, touchesBooking, withBookingLock } from './booking-guard.js';
+import { bookingColumn, bookingCounts, lockDays, bookingLockName, bookingLocks, bookingNeed, bookingRefusal, checkBooking, sameDays, touchesBooking, withBookingLock } from './booking-guard.js';
 import { raisedRevision } from './booking-revision.js';
 import { decideRow, hasStampsAfterFormulas, needsStored, stampFires, stampYields, stampsAfterFormulas, stampsAfterSettle, type DecideContext } from './decide.js';
 import { judgeChangeGuards } from './change-guards.js';
@@ -2417,6 +2417,7 @@ function decideContext(target: WriteTarget, context: WriteContext, now: Date, zo
     relations: target.view?.model?.relations,
     rights: target.rights,
     stamps: context.stamps,
+    timetable: context.timetable,
   };
 }
 
@@ -3654,6 +3655,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
           stored,
           rights: target.rights,
           linkFill: context.linkFill === true,
+          again: context.timetable === true,
           defaultOf: (column) => defaultOfColumn(rules, column, target, settingsReaderOn(opts.settings, target.connectionId)),
         },
       ),
@@ -3734,7 +3736,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
     zone: string | undefined,
     pk: Record<string, unknown>,
     values: Row,
-    setDay: (day: string | null) => void,
+    setDays: (days: readonly string[]) => void,
     write: (db: Db) => Promise<number>,
     rolls: boolean,
     mapError: ((error: unknown) => never) | undefined,
@@ -3743,14 +3745,14 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       const current = (await fetchByPk(target.db, target.table, pk)) ?? null;
       const need = current === null ? null : bookingNeed(booking, values, current);
       if (need === null) {
-        setDay(null);
+        setDays([]);
         return rolls ? await atomically(target, write) : await write(target.db);
       }
-      const day = bookingDay(booking, { ...current, ...values }, zone ?? 'UTC');
-      if (day === null) await guarded(() => Promise.reject(bookingRefusal('BOOKING_OUT_OF_RANGE', bookingColumn(booking))), mapError);
-      setDay(day);
+      const days = lockDays(booking, { ...current, ...values }, zone ?? 'UTC');
+      if (days.length === 0) await guarded(() => Promise.reject(bookingRefusal('BOOKING_OUT_OF_RANGE', bookingColumn(booking))), mapError);
+      setDays(days);
       try {
-        return await withBookingLock({ ...target, timezone: zone }, day!, write);
+        return await withBookingLock({ ...target, timezone: zone }, days, write);
       } catch (error) {
         if (!(error instanceof DayMoved) || attempt >= 2) throw error;
       }
@@ -4126,8 +4128,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       const rules = rulesOf(one.target);
       const booking = rules?.booking;
       if (booking === undefined || one.before === null || bookingNeed(booking, one.row, one.before) === null) continue;
-      const day = bookingDay(booking, one.row, (await zoneFor(rules, one.target)) ?? 'UTC');
-      if (day !== null) out.push({ name: bookingLockName(one.target, day), busy: 'BOOKING_BUSY' });
+      out.push(...bookingLocks(one.target, lockDays(booking, one.row, (await zoneFor(rules, one.target)) ?? 'UTC')));
     }
     return out;
   }
@@ -5044,10 +5045,10 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       };
       // A page published at an address: written under that address's lock, judged again there (`landing/seal.ts`).
       const write = slugLocked(target, given, writeRow);
-      let day: string | null = null;
+      let days: readonly string[] = [];
       if (booking !== undefined && need !== null) {
-        day = bookingDay(booking, checked, zone ?? 'UTC');
-        if (day === null) await guarded(() => Promise.reject(bookingRefusal('BOOKING_OUT_OF_RANGE', bookingColumn(booking))), input.mapError);
+        days = lockDays(booking, checked, zone ?? 'UTC');
+        if (days.length === 0) await guarded(() => Promise.reject(bookingRefusal('BOOKING_OUT_OF_RANGE', bookingColumn(booking))), input.mapError);
       }
       // A number without gaps is taken under the series' lock, held until the row commits.
       const series = numberLockName(target.table, checked);
@@ -5061,7 +5062,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
                   target,
                   async () => [
                     ...(limits ? await capacityLockNames(target.db, [{ target: { ...target, timezone: zone }, row: checked, before: null, prepared: true }]) : []),
-                    ...(day === null ? [] : [{ name: `${target.connectionId}|${target.table.id}|booking|${day}`, busy: 'BOOKING_BUSY' as const }]),
+                    ...bookingLocks(target, days),
                     ...(series === null ? [] : seriesOf(rules, target.table, checked).map((name) => ({ name, busy: 'NUMBER_BUSY' as const }))),
                     ...(leaveStep === null ? [] : await guardedValue(() => leave!.names(leaveStep, null), input.mapError)),
                     // (Every row a use could be of, looked up again at each attempt: an offer switched on a moment ago is in the next one.)
@@ -5091,8 +5092,8 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
                 write,
                 clock,
               )
-            : day !== null
-              ? withBookingLock({ ...target, timezone: zone }, day, write)
+            : days.length > 0
+              ? withBookingLock({ ...target, timezone: zone }, days, write)
               : series !== null && !inTransaction(target.db)
                 ? withNamedLock(target, series, 'NUMBER_BUSY', write)
                 : settles(rules) || series !== null || postingScope(rules) !== null || movesParent || checks.length > 0
@@ -5249,8 +5250,8 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       );
       // What the rule must check of the root (nothing for a row that holds no time), and the day it is locked by.
       const rootNeed = rootBooking === undefined ? null : bookingNeed(rootBooking, root.checked, null);
-      const rootDay = rootBooking === undefined || rootNeed === null ? null : bookingDay(rootBooking, root.checked, root.zone ?? 'UTC');
-      if (rootBooking !== undefined && rootNeed !== null && rootDay === null) {
+      const rootDays = rootBooking === undefined || rootNeed === null ? [] : lockDays(rootBooking, root.checked, root.zone ?? 'UTC');
+      if (rootBooking !== undefined && rootNeed !== null && rootDays.length === 0) {
         await at(rootRow.node, () => Promise.reject(bookingRefusal('BOOKING_OUT_OF_RANGE', bookingColumn(rootBooking))));
       }
       /*
@@ -5263,12 +5264,12 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
        * prepared (no lock could be named for it) is refused as before:
        * written one at a time.
        */
-      const placedDays = new Map<TreeRow, string | null>();
+      const placedDays = new Map<TreeRow, readonly string[]>();
       if (!dry) {
         for (const row of everyRow.slice(1)) {
           const booking = rulesOf(row.target)?.booking;
           if (booking === undefined) continue;
-          placedDays.set(row, bookingDay(booking, row.node.values, (await zoneFor(rulesOf(row.target), row.target)) ?? 'UTC'));
+          placedDays.set(row, lockDays(booking, row.node.values, (await zoneFor(rulesOf(row.target), row.target)) ?? 'UTC'));
         }
       }
       // Every column the tree's totals write in other rows, granted, before anything is written.
@@ -5352,8 +5353,8 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
         );
         return [
           ...limits,
-          ...(rootDay === null ? [] : [{ name: `${rootRow.target.connectionId}|${rootRow.target.table.id}|booking|${rootDay}`, busy: 'BOOKING_BUSY' as const }]),
-          ...[...placedDays.entries()].flatMap(([row, day]) => (day === null ? [] : [{ name: bookingLockName(row.target, day), busy: 'BOOKING_BUSY' as const }])),
+          ...bookingLocks(rootRow.target, rootDays),
+          ...[...placedDays.entries()].flatMap(([row, days]) => bookingLocks(row.target, days)),
           ...series,
           ...(input.locks ?? []),
           ...(leaveRoot === null ? [] : await at(rootRow.node, () => leave!.names({ ...leaveRoot, values: root.checked as Row }, null))),
@@ -5411,9 +5412,9 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
           const need = booking === undefined ? null : row === rootRow ? rootNeed : bookingNeed(booking, prepared.checked, null);
           // A row below judged under the lock named for it: one whose day is only known now, or another than it was sent with, was named no lock.
           if (row !== rootRow && booking !== undefined && need !== null) {
-            const day = bookingDay(booking, prepared.checked, prepared.zone ?? 'UTC');
-            if (day === null) throw bookingRefusal('BOOKING_OUT_OF_RANGE', bookingColumn(booking));
-            if (day !== placedDays.get(row)) throw new GuardedBatchError(row.target.table.name);
+            const days = lockDays(booking, prepared.checked, prepared.zone ?? 'UTC');
+            if (days.length === 0) throw bookingRefusal('BOOKING_OUT_OF_RANGE', bookingColumn(booking));
+            if (!sameDays(days, placedDays.get(row) ?? [])) throw new GuardedBatchError(row.target.table.name);
           }
           const leaveHere: LeaveStep | null = row === rootRow && leaveRoot !== null ? { ...leaveRoot, target: within, values: prepared.checked as Row } : null;
           const placed =
@@ -5790,8 +5791,8 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       if (rolls) await refuseUngrantedChain(target, rules?.rollupsInto ?? []);
       // Refused by name before anything is written, through the caller's own refusal (a public change's is opaque).
       if (following) await guarded(() => refuseUngrantedFollow(target, rules), input.mapError);
-      /** The day the booking lock was named by; the write refuses to go on under a different one. */
-      let lockedDay: string | null = null;
+      /** The days (or resources) the booking locks were named by; the write refuses to go on under different ones. */
+      let lockedDays: readonly string[] = [];
       // A table that hands rows to an add-on's ledger there to be asked: every change of it is written under one lock call, its row held,
       // and what the change crosses is judged on the row as held. A quote posts nothing.
       const about = { target, context };
@@ -5871,7 +5872,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
           if (need !== null) {
             // Another writer moved the row between the lock's naming and now:
             // start again under the day it will really hold.
-            if (!dry && bookingDay(booking, { ...prior, ...checkedValues }, zone ?? 'UTC') !== lockedDay) throw new DayMoved();
+            if (!dry && !sameDays(lockDays(booking, { ...prior, ...checkedValues }, zone ?? 'UTC'), lockedDays)) throw new DayMoved();
             const merged = { ...prior, ...checkedValues };
             const picked = await guardedValue(() => checkBooking(booking, within, { row: merged, before: prior, need, now }), input.mapError);
             if (Object.keys(picked).length > 0) written = brand({ ...checkedValues, ...picked });
@@ -6027,7 +6028,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
                 target,
                 async () => {
                   // A caller that reads through a scope of its own (a guest's) is shown no more of the row here than there.
-                  const current = posts !== null && input.load !== undefined ? await input.load() : posts !== null || pricing !== null || limits || effectLimits || leaveStep !== null ? ((await fetchByPk(target.db, target.table, pk)) ?? null) : null;
+                  const current = posts !== null && input.load !== undefined ? await input.load() : posts !== null || pricing !== null || booking !== undefined || limits || effectLimits || leaveStep !== null ? ((await fetchByPk(target.db, target.table, pk)) ?? null) : null;
                   const below = input.children === undefined ? [] : await input.children.names();
                   // The rows its effects move, as they will stand: their pools, and the rows they own.
                   const moved = effectLimits ? (await statement(() => effectRows(target.db, { ...target, timezone: zone }, context, clock, checkedValues, Promise.resolve(current)), input.mapError)).filter((effect) => keepsLimits(effect.rules)) : [];
@@ -6037,12 +6038,9 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
                   const bookedDays = await bookingLockNames(below);
                   const merged = { ...(current ?? before ?? {}), ...checkedValues };
                   const ledger: NamedLock[] = [];
-                  // The day a booked row will hold, named here for every change this call writes that is a posting table's or an order's.
-                  if (posts !== null || pricing !== null) {
-                    const day = booking === undefined || current === null || bookingNeed(booking, checkedValues, current) === null ? null : bookingDay(booking, merged, zone ?? 'UTC');
-                    lockedDay = day;
-                    if (day !== null) ledger.push({ name: `${target.connectionId}|${target.table.id}|booking|${day}`, busy: 'BOOKING_BUSY' });
-                  }
+                  // The day (or the resources) a booked row will hold, named with the rest: a class whose places are a limit's takes its room here too.
+                  lockedDays = booking === undefined || current === null || bookingNeed(booking, checkedValues, current) === null ? [] : lockDays(booking, merged, zone ?? 'UTC');
+                  ledger.push(...bookingLocks(target, lockedDays));
                   if (posts !== null) {
                     posting = await ledgerStep(
                       async () => {
@@ -6072,7 +6070,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
                     return await write(db);
                   } catch (error) {
                     // The booking's day moved under the lock: the one retry loop names everything again.
-                    if ((posts !== null || pricing !== null) && error instanceof DayMoved) throw new LockMoved('booking day');
+                    if (error instanceof DayMoved) throw new LockMoved('booking day');
                     throw error;
                   }
                 },
@@ -6081,8 +6079,8 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
             return posts === null && pricing === null && checks.length === 0 ? await locked() : await withDeciders([...new Set([...(posts ?? []), ...(pricing?.addOns ?? []), ...checks])].sort(), locked);
           }
           if (booking !== undefined) {
-            return await withDeciders(checks, () => bookedUpdate(booking, target, zone, pk, checkedValues, (day) => {
-              lockedDay = day;
+            return await withDeciders(checks, () => bookedUpdate(booking, target, zone, pk, checkedValues, (days) => {
+              lockedDays = days;
             }, write, rolls || quoted || checks.length > 0, input.mapError));
           }
           // A change whose design is asked about is one transaction: a refused design takes the change back with it.
@@ -6115,10 +6113,10 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       if (need === null) return {};
       const zone = await zoneFor(rules, target);
       const merged = { ...before, ...values };
-      const day = bookingDay(booking, merged, zone ?? 'UTC');
-      if (day === null) throw bookingRefusal('BOOKING_OUT_OF_RANGE', bookingColumn(booking));
+      const days = lockDays(booking, merged, zone ?? 'UTC');
+      if (days.length === 0) throw bookingRefusal('BOOKING_OUT_OF_RANGE', bookingColumn(booking));
       const held = heldNames(target.db);
-      if (!held.has(bookingLockName(target, day))) {
+      if (!days.every((day) => held.has(bookingLockName(target, day)))) {
         // Written where no day of the table was named (a path that holds no booking lock): one at a time, as ever.
         if (![...held].some((name) => name.startsWith(bookingLockName(target, '')))) throw new GuardedBatchError(target.table.name);
         // Named from a look before the lock: a row moved to another day since starts the write again, under the day it holds now.

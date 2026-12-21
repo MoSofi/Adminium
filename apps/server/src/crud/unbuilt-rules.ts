@@ -251,6 +251,10 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'app.seeds',
   // A row takes a resource for a time: no two overlap, within the resource's hours; held by the lock a booking's write holds.
   'table.occupies',
+  // …or two resources at once, each under its own lock (crud/booking-guard.ts plainNeed).
+  'table.occupies.two',
+  // Dated rows made from weekly slots by a job (timetable/run.ts), their moments worked out in every save (timetable/fill.ts).
+  'table.timetable',
   // A table of leave requests: held to its one door, which answers 501 for a person's write until the leave save is built (crud/write-service.ts, leave/gate.ts).
   'table.leave',
   // The setting behind HR's absence-by-team report and the Overview's figure by team (leave/figures.ts absenceByTeamOn).
