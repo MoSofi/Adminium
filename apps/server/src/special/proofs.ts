@@ -25,7 +25,7 @@ import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
 import type { Row } from '../crud/mask.js';
 import { readInstant } from '../crud/moments.js';
 import { loadSnapshotView } from '../data-io/snapshot-view.js';
-import { unquoted, removeSpecialRows, specialRowsWhere, type SpecialFilesDeps } from './rows.js';
+import { onSpecialRows, removeSpecialRows, specialRowsWhere, type SpecialFilesDeps } from './rows.js';
 
 const DAY_MS = 86_400_000;
 type Db = Kysely<SourceDatabase>;
@@ -77,7 +77,7 @@ export interface ProofDeps extends SpecialFilesDeps {
 
 /** The row a proof is for, by its key. */
 export async function proofTarget(db: Db, proof: ProofTable, key: string): Promise<Row | null> {
-  const rows = (await unquoted(proof.target, () => db.selectFrom(proof.target.id as never).selectAll().where(sql.ref(proof.target.primaryKey[0]!), '=', key as never).limit(1).execute())) as Row[];
+  const rows = (await onSpecialRows(proof.target, () => db.selectFrom(proof.target.id as never).selectAll().where(sql.ref(proof.target.primaryKey[0]!), '=', key as never).limit(1).execute())) as Row[];
   return rows[0] ?? null;
 }
 
@@ -131,7 +131,7 @@ export function createProofRows(deps: ProofDeps & { meta: MetaDb }) {
           if (proofs.length === 0) continue;
           const { db } = await deps.manager.data(connectionId);
           for (const proof of proofs) {
-            const rows = (await unquoted(proof.table, () => db.selectFrom(proof.table.id as never).selectAll().limit(5000).execute())) as Row[];
+            const rows = (await onSpecialRows(proof.table, () => db.selectFrom(proof.table.id as never).selectAll().limit(5000).execute())) as Row[];
             for (const row of rows) {
               if (isOpen(proof.rule, await proofTarget(db, proof, String(row[proof.rule.for])))) continue;
               gone += await removeSpecialRows(deps, { connectionId, table: proof.table, db }, [row]);

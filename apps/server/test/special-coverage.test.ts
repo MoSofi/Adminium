@@ -31,7 +31,7 @@ describe('special rows at the logged doors', () => {
 
   it('are touched beside the wall by the named files alone', () => {
     const touching = sources(SRC)
-      .filter((path) => /\b(unquoted|insertSpecial|removeSpecialRows|specialRowsWhere|emptySpecialTables)\(/.test(readFileSync(path, 'utf8')))
+      .filter((path) => /\b(onSpecialRows|insertSpecial|removeSpecialRows|specialRowsWhere|emptySpecialTables)\(/.test(readFileSync(path, 'utf8')))
       .map((path) => relative(SRC, path).replaceAll('\\', '/'))
       .filter((path) => path !== 'archive/create.ts')
       .sort();

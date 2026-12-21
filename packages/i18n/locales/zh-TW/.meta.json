@@ -49647,6 +49647,10 @@
     "status": "mt",
     "srcHash": "349b68cd2506"
   },
+  "studio.privacy.erase.goes.special": {
+    "status": "mt",
+    "srcHash": "e56e2ac84e4b"
+  },
   "studio.privacy.erase.goes.surfaceInvites": {
     "status": "mt",
     "srcHash": "6c98154470ec"

@@ -22,7 +22,7 @@ import type { ConnectionManager, SourceDatabase } from '../connections/manager.j
 import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
 import type { Row } from '../crud/mask.js';
 import { loadSnapshotView } from '../data-io/snapshot-view.js';
-import { unquoted, removeSpecialRows, type SpecialFilesDeps } from './rows.js';
+import { onSpecialRows, removeSpecialRows, type SpecialFilesDeps } from './rows.js';
 
 export interface SpecialPersonDeps extends SpecialFilesDeps {
   manager: Pick<ConnectionManager, 'data'>;
@@ -68,7 +68,7 @@ async function* rowsAbout(deps: SpecialPersonDeps, people: readonly PersonAt[]):
         // An add-on's: the person by their table's stored name, beside the key.
         else if (link === undefined && table.columns.has('person_table')) query = query.where(sql.ref(subject), '=', person.key as never).where(sql.ref('person_table'), '=', installs.refOf(connectionId, person.table));
         else continue;
-        rows.push(...((await unquoted(table, () => query.execute())) as Row[]));
+        rows.push(...((await onSpecialRows(table, () => query.execute())) as Row[]));
       }
       if (rows.length > 0) yield { connectionId, table, db, rows };
     }

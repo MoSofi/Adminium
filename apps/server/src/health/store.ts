@@ -34,7 +34,7 @@ import { monthsBefore } from '../forms/answers.js';
 import { jsonOf } from '../forms/catalog.js';
 import { ageOn, dayOf } from '../public-api/minors.js';
 import { localDate } from '../payments/record.js';
-import { insertSpecial, unquoted } from '../special/rows.js';
+import { insertSpecial, onSpecialRows } from '../special/rows.js';
 import type { HealthSetup } from './word.js';
 
 type Db = Kysely<SourceDatabase>;
@@ -102,7 +102,7 @@ export const maySee = (band: HealthBand, actor: HealthActor): boolean => actor.i
 
 /** The person's own row of answers, or null. */
 export async function answerOf(db: Db, setup: HealthSetup, personKey: string): Promise<Row | null> {
-  const rows = await unquoted(setup.answers, () =>
+  const rows = await onSpecialRows(setup.answers, () =>
     db
       .selectFrom(setup.answers.id as never)
       .selectAll()
@@ -120,10 +120,10 @@ const msOf = (value: unknown): number | null => readInstant(value)?.getTime() ??
 
 /** Takes a person's answers, and their consent after them, out of both tables. True when there was anything. */
 export async function dropAnswers(db: Db, setup: Pick<HealthSetup, 'answers' | 'consents' | 'word' | 'app' | 'peopleRef' | 'people'>, personKey: string): Promise<boolean> {
-  const gone = await unquoted(setup.answers, () =>
+  const gone = await onSpecialRows(setup.answers, () =>
     db.deleteFrom(setup.answers.id as never).where(sql.ref('app'), '=', setup.app).where(sql.ref('person_table'), '=', setup.peopleRef).where(sql.ref('person_key'), '=', personKey).executeTakeFirst(),
   );
-  const consent = await unquoted(setup.consents, () => db.deleteFrom(setup.consents.id as never).where(sql.ref(setup.word.consents.person), '=', keyValue(setup, personKey) as never).executeTakeFirst());
+  const consent = await onSpecialRows(setup.consents, () => db.deleteFrom(setup.consents.id as never).where(sql.ref(setup.word.consents.person), '=', keyValue(setup, personKey) as never).executeTakeFirst());
   return Number(gone.numDeletedRows) > 0 || Number(consent.numDeletedRows) > 0;
 }
 
@@ -138,7 +138,7 @@ async function putConsent(db: Db, dialect: Dialect, setup: HealthSetup, personKe
   const { consents } = setup.word;
   const answerColumn = setup.consents.columns.get(consents.answer);
   const id = answer[setup.answers.primaryKey[0]!];
-  await unquoted(setup.consents, () => db.deleteFrom(setup.consents.id as never).where(sql.ref(consents.person), '=', keyValue(setup, personKey) as never).execute());
+  await onSpecialRows(setup.consents, () => db.deleteFrom(setup.consents.id as never).where(sql.ref(consents.person), '=', keyValue(setup, personKey) as never).execute());
   await insertSpecial(db, dialect, setup.consents, {
     [consents.person]: keyValue(setup, personKey),
     [consents.answer]: answerColumn?.logicalType === 'text' || answerColumn?.logicalType === 'varchar' ? String(id) : id,
@@ -219,7 +219,7 @@ export async function agreeToAnswers(at: { db: Db; dialect: Dialect; setup: Heal
     if (row === null || filled(row['agreed_at']) || filled(row['given_by']) === (actor.is === 'guardian')) throw new HealthRefused('nothing');
     if (given.consent !== true) throw new HealthRefused('consent');
     if (given.version !== Number(row['consent_version'])) throw new HealthRefused('version');
-    const moved = await unquoted(setup.answers, () =>
+    const moved = await onSpecialRows(setup.answers, () =>
       db
         .updateTable(setup.answers.id as never)
         .set({ agreed_at: bindWriteValue(setup.answers.columns.get('agreed_at')!, now, at.dialect), confirmed_at: bindWriteValue(setup.answers.columns.get('confirmed_at')!, now, at.dialect) } as never)
@@ -256,7 +256,7 @@ export async function confirmAnswers(at: { db: Db; dialect: Dialect; setup: Heal
       given_by: actor.is === 'guardian' ? actor.key : null,
       confirmed_at: bindWriteValue(setup.answers.columns.get('confirmed_at')!, new Date(clock.now).toISOString(), at.dialect),
     };
-    const moved = await unquoted(setup.answers, () => db.updateTable(setup.answers.id as never).set(next as never).where(sql.ref(key), '=', row[key] as never).executeTakeFirst());
+    const moved = await onSpecialRows(setup.answers, () => db.updateTable(setup.answers.id as never).set(next as never).where(sql.ref(key), '=', row[key] as never).executeTakeFirst());
     // MySQL counts the rows it changed: a second press in the same second changes none, and is no refusal.
     if (Number(moved.numUpdatedRows) !== 1 && (await answerOf(db, setup, personKey)) === null) throw new HealthRefused('nothing');
     await putConsent(db, at.dialect, setup, personKey, { ...row, ...next }, clock.now);
