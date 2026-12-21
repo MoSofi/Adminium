@@ -989,6 +989,7 @@ export default {
     "ends": "您的會員資格將於 {endsOn} 結束，在此之前維持不變。",
     "look": "我們暫時無法將其對應到任何會員資格。工作人員會查看並與您聯繫。",
     "undo": "這不是您送出的，或是您改變主意了？請在此之前登入以保留您的會員資格。",
+    "undoNot": "它已在付款服務處結束，無法撤銷。這不是您送出的，或是您改變主意了？請與我們聯絡，或在其結束後重新加入。",
     "notice": "請保留此郵件以供查閱。",
     "footer": "{appName}",
     "endsLatest": "您的會員資格最遲於 {endsOn} 結束，在此之前維持不變。",
@@ -1543,11 +1544,12 @@ export default {
   "membershipFormEnding": {
     "name": "會員資格即將終止",
     "subject": "您的會員資格將於 {endsOn} 終止 — {appName}",
-    "preheader": "不是您本人？登入即可保留。",
+    "preheader": "因為我們收到了取消申請。",
     "heading": "您的會員資格將於 {endsOn} 終止",
     "ends": "由於我們在 {receivedAt} 收到了取消請求，您的會員資格將於 {endsOn} 終止。",
     "keepAccount": "不是您本人？請在此之前登入您的帳戶以保留。",
     "keep": "不是您本人？請在此之前登入 {page} 以保留。",
+    "keepNot": "不是您本人？它已在付款服務處結束，無法撤銷。請與我們聯絡，或在其結束後重新加入。",
     "footer": "{appName}"
   },
   "membershipPriceOffer": {

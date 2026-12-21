@@ -979,6 +979,7 @@
     "ends": "Votre abonnement prend fin le {endsOn}. D’ici là, rien ne change.",
     "look": "Nous n’avons pas pu la rattacher tout de suite à un abonnement. Quelqu’un va l’examiner et vous écrire.",
     "undo": "Vous ne l’avez pas envoyée, ou vous avez changé d’avis ? Connectez-vous avant cette date pour garder votre abonnement.",
+    "undoNot": "Il a pris fin auprès du service de paiement et cela ne peut pas être annulé. Vous ne l’avez pas envoyée, ou vous avez changé d’avis ? Écrivez-nous, ou abonnez-vous à nouveau une fois qu’il sera terminé.",
     "notice": "Conservez cet e-mail pour vos archives.",
     "footer": "{appName}",
     "endsLatest": "Votre abonnement prend fin le {endsOn} au plus tard. D’ici là, rien ne change.",
@@ -1533,11 +1534,12 @@
   "membershipFormEnding": {
     "name": "Abonnement bientôt terminé",
     "subject": "Votre abonnement prend fin le {endsOn} — {appName}",
-    "preheader": "Ce n’est pas vous ? Connectez-vous pour le conserver.",
+    "preheader": "En raison d’une résiliation que nous avons reçue.",
     "heading": "Votre abonnement prend fin le {endsOn}",
     "ends": "Votre abonnement prend fin le {endsOn} en raison d’une résiliation que nous avons reçue le {receivedAt}.",
     "keepAccount": "Ce n’est pas vous ? Connectez-vous à votre compte chez nous avant cette date pour le conserver.",
     "keep": "Ce n’est pas vous ? Connectez-vous sur {page} avant cette date pour le conserver.",
+    "keepNot": "Ce n’est pas vous ? Il a pris fin auprès du service de paiement et cela ne peut pas être annulé. Écrivez-nous, ou abonnez-vous à nouveau une fois qu’il sera terminé.",
     "footer": "{appName}"
   },
   "membershipPriceOffer": {

@@ -60,11 +60,11 @@ export async function refreshUntil(client: QueryClient, settingsId: string, done
   await client.invalidateQueries({ queryKey: [...MEMBERSHIPS_QUERY_KEY, 'members'] });
 }
 
-/** What taking back an end-every says: a paused membership it ended at once at its service still ends. */
+/** What taking back an end-every says: a membership it ended at once at its service (a paused one, one paid through PayPal) still ends. */
 export function endEveryUndoneText(atOnce: number): string {
   return atOnce === 0
     ? t('studio:payments.memberships.endEvery.undone', 'Taken back: the memberships it ended renew as before.')
-    : t('studio:payments.memberships.endEvery.undoneExcept', 'Taken back, except {count, plural, one {# paused membership: it ended at the payment service and still ends} other {# paused memberships: they ended at the payment service and still end}} when the paid days run out.', { count: atOnce });
+    : t('studio:payments.memberships.endEvery.undoneExcept', 'Taken back, except {count, plural, one {# membership: it ended at the payment service and still ends} other {# memberships: they ended at the payment service and still end}} when the paid days run out.', { count: atOnce });
 }
 
 /** Ending every membership has run: the table shows it asked and not taken back. */
@@ -278,9 +278,7 @@ export function EndEveryDialog({ table, onClose }: { table: MemberTable; onClose
                 <Info className="mt-0.5 size-[15px] shrink-0 text-info" aria-hidden="true" />
                 <span>{t('studio:payments.memberships.endEvery.how', 'Their access ends at the end of the period each one has paid for. Each member gets an e-mail.')}</span>
               </p>
-              {table.counts.paused + table.counts.pausing > 0 ? (
-                <Alert tone="warn" title={t('studio:payments.memberships.endEvery.pausedAtOnce', 'A paused membership paid by card ends at once at the payment service. Its paid days still run, but this cannot be taken back for it.')} />
-              ) : null}
+              <Alert tone="warn" title={t('studio:payments.memberships.endEvery.pausedAtOnce', 'A membership paid through PayPal ends at once at PayPal, and a paused one paid by card at its payment service. The paid days still run, but this cannot be taken back for them.')} />
               <FormField label={t('studio:payments.memberships.endEvery.until', 'Can be taken back until')} helper={t('studio:payments.memberships.atLeast', 'At least 3 days from today, so members can decide.')} error={tooSoon ? t('studio:payments.memberships.tooSoon', 'Choose a day at least 3 days from today.') : undefined}>
                 <DateInput value={day} min={earliest} onChange={(event) => setDay(event.target.value)} className="max-w-[220px]" data-testid="memberships-end-every-day" />
               </FormField>

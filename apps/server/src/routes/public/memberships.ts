@@ -31,7 +31,7 @@ import { z } from 'zod';
 
 import { audited, auditExempt } from '../../audit/coverage.js';
 import type { Row } from '../../crud/mask.js';
-import { cancelAtEnd, cancelTakesAt, changePlan, manageCard, previewUpgrade, servicePriceRef, undoCancel, withdraw, withdrawalEnded, WITHDRAWAL_DAYS, type ActionAnswer, type ActionDeps } from '../../memberships/actions.js';
+import { canTakeBack, cancelAtEnd, cancelTakesAt, changePlan, manageCard, previewUpgrade, servicePriceRef, undoCancel, withdraw, withdrawalEnded, WITHDRAWAL_DAYS, type ActionAnswer, type ActionDeps } from '../../memberships/actions.js';
 import { planOf, renewalNoticeDays, type MembershipPlan } from '../../memberships/plans.js';
 import { COOLING_OFF_DAYS, coolingOffPeriod, minimumTotal, UK_RULES_FROM, ukRulesOn } from '../../memberships/uk.js';
 import { acceptPrice, openOffer } from '../../memberships/price-consent.js';
@@ -310,7 +310,7 @@ export function registerMembershipsPublic(app: FastifyInstance, deps: Membership
     if (running && !membership.cancelAtPeriodEnd && membership.endsOn === null) out.push('cancel');
     // A card membership ended at once at its service (a paused one) keeps only its paid days: nothing to take back there.
     // A later end asked for on the cancel page (`ends_on`) is a cancel too, and taken back the same way.
-    if ((membership.cancelAtPeriodEnd || membership.endsOn !== null || (membership.status === 'cancelling' && membership.way !== 'provider')) && membership.status !== 'ended') out.push('undo-cancel');
+    if (canTakeBack(membership)) out.push('undo-cancel');
     if (membership.way === 'provider' && membership.customerRef !== null && service) out.push('manage');
     if (['active', 'trialing'].includes(membership.status) && !membership.cancelAtPeriodEnd) {
       out.push('change');

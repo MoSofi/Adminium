@@ -446,9 +446,10 @@ Draw a button for each entry of `actions`, and nothing else:
 | `withdraw` | Within 14 days of joining, or of a UK renewal cooling-off (`coolingOffUntil`). |
 | `accept-price` | A dearer price is offered and needs the member's yes (`priceOffer`, below). Adminium 0.4.4. |
 
-A member who pays through PayPal can be shown `upgrade`, but PayPal changes what a member pays only
-from the next period: `change(id, plan, 'now')` is then refused `not-an-upgrade`. Offer the change
-at the renewal when it is.
+PayPal changes what a member pays only from the next period, so a member who pays through it is not
+shown `upgrade` (from Adminium 0.4.7; before, `change(id, plan, 'now')` was refused
+`not-an-upgrade`). PayPal also ends a membership only at once: once such a member cancels, there is
+no `undo-cancel`, and the paid days still run.
 
 **A new price that needs a yes** (Adminium 0.4.4). Where a dearer price needs the member's consent
 (the Memberships setting, by default on for a shop in Germany: German courts do not read silence
@@ -512,7 +513,8 @@ and the payment managers are told whom to look up. An address gets at most three
 A membership cancelled on the cancel page is marked so on the member panel ("cancelled through the
 cancel page, without signing in", with the moment it arrived). Three days before it ends, the
 member is mailed at the address on file that it ends then, because of a cancellation received
-then, and that signing in keeps it: anyone who knows an address and a first name can use the page.
+then, and that signing in keeps it (or, paid through PayPal, that it cannot be taken back): anyone
+who knows an address and a first name can use the page.
 
 **A serious reason** (extraordinary cancellation). Adminium never decides it: the membership is
 cancelled at its earliest end all the same, as the member's fallback, and a request waits in

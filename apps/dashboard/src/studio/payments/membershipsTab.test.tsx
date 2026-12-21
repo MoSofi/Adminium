@@ -363,14 +363,14 @@ describe('MembershipsTab', () => {
     await waitFor(() => expect(sent(calls, 'POST', '/api/v1/payments/memberships/end-every')).toEqual([{ settingsId: 'mset_1', undo: true }]));
   });
 
-  it('says beforehand that a paused member paid by card ends at once, and after an undo that it still ends', async () => {
-    const { user, calls } = renderTab({ canManage: true, tables: [tableOf({ failedRule: 'lock' }, { current: 2, paused: 1 })] });
+  it('says beforehand which memberships end at once at their service, and after an undo that they still end', async () => {
+    const { user, calls } = renderTab({ canManage: true, tables: [tableOf({ failedRule: 'lock' }, { current: 2 })] });
     await user.click(await screen.findByTestId('memberships-end-every-mset_1'));
-    expect(screen.getByTestId('memberships-end-every').textContent).toContain('A paused membership paid by card ends at once at the payment service. Its paid days still run, but this cannot be taken back for it.');
+    expect(screen.getByTestId('memberships-end-every').textContent).toContain('A membership paid through PayPal ends at once at PayPal, and a paused one paid by card at its payment service. The paid days still run, but this cannot be taken back for them.');
     cleanup();
     const ran = renderTab({ canManage: true, tables: [tableOf({ failedRule: 'lock' }, { ending: 3 }, { at: '2026-12-10T09:00:00.000Z', count: 3, undone: false, undoUntil: inDays(4), atOnce: 1 })] }, { 'POST /api/v1/payments/memberships/end-every': { status: 200, body: { data: { queued: true } } } });
     await ran.user.click(await screen.findByTestId('memberships-ending-undo-mset_1'));
-    expect(await screen.findByText('Taken back, except 1 paused membership: it ended at the payment service and still ends when the paid days run out.')).toBeTruthy();
+    expect(await screen.findByText('Taken back, except 1 membership: it ended at the payment service and still ends when the paid days run out.')).toBeTruthy();
     expect(sent(calls, 'POST', '/api/v1/payments/memberships/end-every')).toEqual([]);
   });
 

@@ -335,7 +335,7 @@ for (const engine of META_ENGINES) {
       const end = Date.UTC(2027, 1, 5, 9);
       const member = await held({ renewal: end });
       const done = await cancelDeclared(deps(), mapping, member, { plan: null, earliest: end, wished: null, by: 'form', receivedAt: clock });
-      expect(done).toEqual({ outcome: 'cancelled', endsAt: end });
+      expect(done).toEqual({ outcome: 'cancelled', endsAt: end, final: false });
       expect((await repo().get(member.id))!).toMatchObject({ cancelledBy: 'form', cancelReceivedAt: clock, status: 'cancelling' });
       clock = end - 4 * DAY_MS;
       expect(await run()).toMatchObject({ notices: 0 });
@@ -345,7 +345,7 @@ for (const engine of META_ENGINES) {
       const [notice] = await mails('membership-form-ending');
       expect(notice!.to).toBe('mia@example.com');
       expect(notice!.text).toContain('because of a cancellation we received on January 5, 2027');
-      expect(notice!.text).toContain('Not you?');
+      expect(notice!.text).toContain('Not you? Sign in');
       // Taken back: the mark goes with it.
       expect(await undoCancel(deps(), mapping, (await repo().get(member.id))!)).toEqual({ ok: true });
       expect((await repo().get(member.id))!).toMatchObject({ cancelledBy: null, cancelReceivedAt: null });
