@@ -160,6 +160,13 @@ describe('a guarded recurring half', () => {
     for (const call of SUBSCRIPTION_CALLS) expect(typeof guarded[call], call).toBe('function');
   });
 
+  it('passes on what a service says of itself: one that changes prices from the next period only is never offered an upgrade at once', () => {
+    expect(guardSubscriptionProvider({ ...real, changesAtOnce: false }).changesAtOnce).toBe(false);
+    expect(guardSubscriptionProvider({ ...real, changesAtOnce: true }).changesAtOnce).toBe(true);
+    expect('changesAtOnce' in guardSubscriptionProvider(real)).toBe(false);
+    expect('changesAtOnce' in guardSubscriptionProvider({ ...real, changesAtOnce: 'no' as never })).toBe(false);
+  });
+
   it('turns a throw into a retryable refusal, logged by call name only', async () => {
     const logs: { message: string; fields: Record<string, unknown> }[] = [];
     const guarded = guardSubscriptionProvider(
