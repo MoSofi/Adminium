@@ -19,6 +19,7 @@ import { DESK_MIN } from './desk-shape.js';
 import { MEMBERSHIPS_MIN, MEMBERSHIP_PEOPLE_FLOOR } from './memberships.js';
 import { BEFORE_LEAD_MAX_EARLIER, OUTBOX_PRODUCERS_BEFORE, OUTBOX_PRODUCERS_EARLIER } from './outbox.js';
 import { placeholdersIn } from './placeholders.js';
+import { SPECIAL_FLOOR } from './special.js';
 
 export interface ManifestWord {
   /** The word as a refusal names it: `pages`, `requiredSchema.prefixed`, `column.addOnLink`. */
@@ -184,6 +185,7 @@ function openParent(entries: readonly unknown[], index: number, seen: ReadonlySe
 /** The words of plan 92's smaller asks: what an Adminium before {@link LEARNING_ASKS_FLOOR} does not read. */
 function learningAsksWords(document: Doc, out: ManifestWord[]): void {
   if (document['issues'] !== undefined) out.push({ word: 'issues', path: 'issues' });
+  if (document['health'] !== undefined) out.push({ word: 'health', path: 'health' });
   // One row per distinct key, and a month's first day (plan 92 LA56, 0.4.1).
   list(document['issues']).forEach((entry, i) => {
     if (!isDoc(entry)) return;
@@ -412,6 +414,12 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'table.occupies.two',
   // Dated rows made from a weekly timetable, kept in step with it, with the moments booking opens and closes worked out on each.
   'table.timetable',
+  // What the law protects most: one narrow, logged read, in nothing made from rows, and deleted for good; with one file a row, given by the person.
+  'table.special',
+  // Health questions people may answer about themselves, and when their answers go.
+  'health',
+  // The table of a forms add-on that keeps health answers apart.
+  'addOn.forms.health',
   'sequence.sample',
   'email.onlyWith',
   'email.onlyWithout',
@@ -1005,6 +1013,10 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'table.occupies.two': TIMETABLE_FLOOR,
   // Rows made from weekly slots so many weeks ahead: moved with their slot, left alone where changed by hand, refusals written down.
   'table.timetable': TIMETABLE_FLOOR,
+  // Rows no export, search, widget, rule, mail or assistant reads, and one door that writes down who opened whose.
+  'table.special': SPECIAL_FLOOR,
+  health: SPECIAL_FLOOR,
+  'addOn.forms.health': SPECIAL_FLOOR,
   // A running number the app's sample rows may take: the next real row follows them.
   'sequence.sample': '0.3.28',
   // The parts of an app its owner switches on and off, and everything that names one.
@@ -1521,6 +1533,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
     if (block['steps'] !== undefined) out.push({ word: 'addOn.steps', path: 'addOn.steps' });
     if (block['assistant'] !== undefined) out.push({ word: 'addOn.assistant', path: 'addOn.assistant' });
     if (block['forms'] !== undefined) out.push({ word: 'addOn.forms', path: 'addOn.forms' });
+    if (isDoc(block['forms']) && block['forms']['health'] !== undefined) out.push({ word: 'addOn.forms.health', path: 'addOn.forms.health' });
     if (block['chat'] !== undefined) out.push({ word: 'addOn.chat', path: 'addOn.chat' });
     if (block['landing'] !== undefined) out.push({ word: 'addOn.landing', path: 'addOn.landing' });
     if (isDoc(block['landing']) && block['landing']['format'] !== undefined) out.push({ word: 'addOn.landing.format', path: 'addOn.landing.format' });
@@ -1766,6 +1779,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
     if (table['occupies'] !== undefined) out.push({ word: 'table.occupies', path: `${at}.occupies` });
     if (isDoc(table['occupies']) && Array.isArray(table['occupies']['resource'])) out.push({ word: 'table.occupies.two', path: `${at}.occupies.resource` });
     if (table['timetable'] !== undefined) out.push({ word: 'table.timetable', path: `${at}.timetable` });
+    if (table['special'] !== undefined) out.push({ word: 'table.special', path: `${at}.special` });
     if (table['leave'] !== undefined) out.push({ word: 'table.leave', path: `${at}.leave` });
     if (isDoc(table['leave']) && table['leave']['absenceByTeam'] !== undefined) out.push({ word: 'table.leave.absenceByTeam', path: `${at}.leave.absenceByTeam` });
     if (table['desk'] !== undefined) out.push({ word: 'table.desk', path: `${at}.desk` });

@@ -583,6 +583,10 @@ import { sweepRecordClasses } from './retention/record-classes.js';
 import { moveHeldToAddress, sweepKeptHolders } from './privacy/held-values.js';
 import { installedCustomerKey } from './public-api/customer-key.js';
 import { sweepFormAnswers } from './forms/answers.js';
+import { sweepHealth } from './health/sweep.js';
+import { createProofRows } from './special/proofs.js';
+import { createSpecialRemover } from './special/remove.js';
+import { privacyNoticeReady } from './privacy/business.js';
 import { retireDeletedRow, retireDroppedTables, SHIPPING_LABELS_SWEEP_CRON, SHIPPING_LABELS_SWEEP_NAME, sweepLabelFiles } from './shipping/labels.js';
 import { ADD_ON_EXPIRE_SWEEP_CRON, ADD_ON_EXPIRE_SWEEP_NAME, sweepExpiredRows } from './add-ons/expire.js';
 import { mailNoticeRoutes } from './routes/mail-door/notices.js';
@@ -818,6 +822,9 @@ export const PRIVACY_EXPORTS_SWEEP_CRON = '30 3 * * *';
 /** Daily: a forms add-on's answers older than its keeping time are deleted with their files (`forms/answers.ts`). */
 export const FORM_ANSWERS_SWEEP_NAME = 'form-answers-sweep';
 export const FORM_ANSWERS_SWEEP_CRON = '45 3 * * *';
+/** Health answers and proofs past their time: every hour, so that nothing is kept a day longer than was said. */
+export const SPECIAL_SWEEP_NAME = 'special.sweep';
+export const SPECIAL_SWEEP_CRON = '20 * * * *';
 
 /** Daily: a chat add-on's conversations whose last message is older than its keeping time, with their messages and choices (`chat/transcripts.ts`). */
 export const CHAT_TRANSCRIPTS_SWEEP_NAME = 'chat-transcripts-sweep';
@@ -1716,6 +1723,22 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     secret: env.ADMINIUM_SECRET,
     tell: (trip, values, at) => tellUploadsRefused({ meta, hub: { publish: (channel, event, payload) => app.realtime.publish(channel, event, payload as never) } }, trip, values, at),
     log: app.log,
+  });
+  /*
+   * What the law protects most: health answers and proofs. Swept before the
+   * first request is answered (a restored backup may hold what was due since
+   * it was made), and every hour.
+   */
+  const specialRows = { meta, manager, storage, installs: () => addOnInstalls.fresh(), log: app.log };
+  const proofRows = createProofRows(specialRows);
+  app.decorate('proofRows', proofRows);
+  const sweepSpecial = async (): Promise<void> => {
+    const answers = await sweepHealth(specialRows);
+    const proofs = await proofRows.sweep();
+    if (Object.keys(answers).length > 0 || proofs > 0) app.log.info({ answers, proofs }, 'special rows sweep');
+  };
+  app.addHook('onReady', async () => {
+    await sweepSpecial().catch((error: unknown) => app.log.error({ err: error }, 'special rows: the pass at start failed; it runs again within the hour'));
   });
   const formsFiles = createFormsFiles({ uploads: publicUploads, installs: () => addOnInstalls.fresh(), data: (connectionId) => manager.data(connectionId), log: app.log });
   // A guest's file for an app's file column: held for the public write that names it, then that row's own.
@@ -2917,6 +2940,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     const swept = await sweepPrivacyExports(meta, storage, Date.now(), held.size === 0 ? undefined : (row) => held.has(row.address.hash));
     if (swept > 0) app.log.info({ swept }, 'privacy downloads sweep');
   });
+  // Health answers and proofs past their time (`health/sweep.ts`, `special/proofs.ts`).
+  jobs.scheduler.registerSchedule(SPECIAL_SWEEP_NAME, SPECIAL_SWEEP_CRON, sweepSpecial);
   // A label's file, 90 days after its last state. The booking and tracking number stay.
   jobs.scheduler.registerSchedule(SHIPPING_LABELS_SWEEP_NAME, SHIPPING_LABELS_SWEEP_CRON, async () => {
     const swept = await sweepLabelFiles({ meta, storage, now: Date.now, log: (message, fields) => app.log.warn(fields, message) });
@@ -3813,7 +3838,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       await api.register(
         schemaDdlRoutes({ manager, meta, crypto: dsnCryptoFromSecret(env.ADMINIUM_SECRET) }),
       );
-      await api.register(dataRoutes({ manager, meta, undoStore, files: fileReconciler, writes: recordWrites, secret: env.ADMINIUM_SECRET, hub: jobs.hub }));
+      await api.register(dataRoutes({ manager, meta, undoStore, files: fileReconciler, writes: recordWrites, removeSpecial: createSpecialRemover(specialRows), secret: env.ADMINIUM_SECRET, hub: jobs.hub }));
       // M7 data-io + reports/notifications: exports and imports share
       // the jobs pipeline wired above; scheduled reports ride the same registry
       // via the poll schedule below.
@@ -6035,6 +6060,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         // A customer's review of a row: the app's word and the add-on that keeps it, as installed now (`reviews/`).
         reviews: { installs: () => addOnInstalls.fresh(), readInstalls: () => addOnInstalls.recent() },
         quizzes: { installs: () => addOnInstalls.fresh() },
+        special: { installs: () => addOnInstalls.fresh(), vouched: doorVouched, noticeReady: () => privacyNoticeReady(meta), storage, uploads: publicUploads, columns: columnUploads, log: app.log },
         calendars: calendarSync,
         pay: publicPay,
         cardTesting,

@@ -17,11 +17,12 @@
  *    settings frozen at publish, `{ definition, settings }`) parses whole with
  *    the forms vocabulary's `parseForm`;
  *  - the privacy notice is set (a public form is refused until it is);
- *  - it is no quiz: neither the row's `kind` nor its published definition's
- *    says `quiz` (plan 92, D44). A quiz's questions leave the server only
- *    through an app's quiz door, after it opens (`quizzes/`); here a quiz is
- *    "not available" like a draft, by its slug, by its key, as a draft for
- *    its preview, and in every list of live forms staff pick from.
+ *  - it is no quiz and no health form: neither the row's `kind` nor its
+ *    published definition's says so. A quiz's questions leave the server only
+ *    through an app's quiz door, after it opens (`quizzes/`), and health
+ *    questions only to a person signed in to their app (`health/`); here both
+ *    are "not available" like a draft, by their slug, by their key, as a
+ *    draft for a preview, and in every list of live forms staff pick from.
  *
  * A `closed` row answers "closed" (the page shows the business's contact).
  * Everything else, a draft, a slug nobody has, an add-on switched off, a
@@ -130,12 +131,25 @@ function definitionKindOf(stored: unknown): unknown {
  * form while its published copy is still a quiz is one too.
  */
 export function isQuizRow(row: Record<string, unknown>): boolean {
-  if (row['kind'] === 'quiz') return true;
-  if (definitionKindOf(row['definition']) === 'quiz') return true;
+  return isKindOf(row, 'quiz');
+}
+
+/** Whether a forms row asks health questions, by the same three. Its door is `health/door.ts`, for people signed in to its app. */
+export function isHealthRow(row: Record<string, unknown>): boolean {
+  return isKindOf(row, 'health');
+}
+
+function isKindOf(row: Record<string, unknown>, kind: 'quiz' | 'health'): boolean {
+  if (row['kind'] === kind) return true;
+  if (definitionKindOf(row['definition']) === kind) return true;
   const published = jsonOf(row['published']);
   if (published === null || typeof published !== 'object' || Array.isArray(published)) return false;
-  return definitionKindOf((published as { definition?: unknown }).definition) === 'quiz';
+  return definitionKindOf((published as { definition?: unknown }).definition) === kind;
 }
+
+/** Whether no forms door serves the row, whatever its state: a quiz, or health questions. */
+const hasOwnDoor = (row: Record<string, unknown>): boolean => isQuizRow(row) || isHealthRow(row);
+const servedKind = (kind: string): boolean => kind !== 'quiz' && kind !== 'health';
 
 /** The primary-key column of one of the add-on's own tables, by the manifest. */
 function primaryKeyOf(manifest: AddOnManifest, ref: string): string | null {
@@ -178,7 +192,7 @@ export function createFormsCatalog(deps: FormsCatalogDeps) {
     if (!addOn.on || !(await vouched({ key: addOn.key, version: addOn.version, manifest: addOn.manifest }))) return unavailable;
     if (!(await privacyNoticeReady(deps.meta))) return unavailable;
     // A quiz is no form a door serves, whatever its state: not even "closed", which would say it is there.
-    if (isQuizRow(row)) return unavailable;
+    if (hasOwnDoor(row)) return unavailable;
     if (row['state'] === 'closed') return { state: 'closed' };
     if (row['state'] !== 'live') return unavailable;
     const slug = row['slug'];
@@ -187,7 +201,7 @@ export function createFormsCatalog(deps: FormsCatalogDeps) {
     if (published === null || typeof published !== 'object' || Array.isArray(published)) return unavailable;
     const { definition, settings } = published as { definition?: unknown; settings?: unknown };
     const parsed = parseForm(definition, settings);
-    if (!parsed.ok || parsed.form.definition.kind === 'quiz') return unavailable;
+    if (!parsed.ok || !servedKind(parsed.form.definition.kind)) return unavailable;
     const id = row[pk];
     if (typeof id !== 'string' && typeof id !== 'number' && typeof id !== 'bigint') return unavailable;
     return { state: 'live', live: { id: String(id), slug, addOn: addOn.key, connectionId: addOn.connectionId, form: parsed.form, installId: addOn.installId } };
@@ -299,7 +313,7 @@ export function createFormsCatalog(deps: FormsCatalogDeps) {
       }
       if (row === undefined) continue;
       // A quiz has no preview at the forms door: its questions are drawn only for a student's attempt.
-      if (isQuizRow(row)) return null;
+      if (hasOwnDoor(row)) return null;
       return { addOn: addOn.key, connectionId: addOn.connectionId, formsTable: tableId, definition: jsonOf(row['definition']), settings: jsonOf(row['settings']) };
     }
     return null;
@@ -322,7 +336,7 @@ export function createFormsCatalog(deps: FormsCatalogDeps) {
           .where(db.dynamic.ref('state'), '=', 'live')
           .execute()) as { slug?: unknown }[];
         // Only a slug the door serves: a reserved word is no form's address, and a quiz no form's.
-        for (const row of rows) if (isFormSlug(row.slug) && !isQuizRow(row as Record<string, unknown>)) out.push({ addOn: addOn.key, slug: row.slug });
+        for (const row of rows) if (isFormSlug(row.slug) && !hasOwnDoor(row as Record<string, unknown>)) out.push({ addOn: addOn.key, slug: row.slug });
       } catch {
         continue;
       }
@@ -356,11 +370,11 @@ export function createFormsCatalog(deps: FormsCatalogDeps) {
       }
       for (const row of rows) {
         const id = row[pk];
-        if ((typeof id !== 'string' && typeof id !== 'number' && typeof id !== 'bigint') || !isFormSlug(row['slug']) || isQuizRow(row)) continue;
+        if ((typeof id !== 'string' && typeof id !== 'number' && typeof id !== 'bigint') || !isFormSlug(row['slug']) || hasOwnDoor(row)) continue;
         const published = jsonOf(row['published']);
         if (published === null || typeof published !== 'object' || Array.isArray(published)) continue;
         const parsed = parseForm((published as { definition?: unknown }).definition, (published as { settings?: unknown }).settings);
-        if (!parsed.ok || parsed.form.definition.kind === 'quiz') continue;
+        if (!parsed.ok || !servedKind(parsed.form.definition.kind)) continue;
         const own = typeof row['name'] === 'string' ? row['name'].trim() : '';
         const definition = parsed.form.definition;
         const name = [...(own !== '' ? own : (definition.title[definition.defaultLanguage] ?? Object.values(definition.title)[0] ?? row['slug']))].slice(0, 200).join('');

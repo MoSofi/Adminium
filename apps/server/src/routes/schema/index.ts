@@ -592,14 +592,18 @@ export function schemaRoutes(deps: SchemaRoutesDeps): FastifyPluginAsyncZod {
         new Map(
           applyOverrides(model, rows.filter((row) => row.status === 'active')).tables.map((table) => [
             table.id,
-            { private: table.private === true, belongs: table.belongs ?? null, staff: table.columns.filter((column) => column.staff === true).map((column) => column.name).sort() },
+            { private: table.private === true, special: table.special ?? null, logged: table.readLog !== undefined && table.access === 'named', belongs: table.belongs ?? null, staff: table.columns.filter((column) => column.staff === true).map((column) => column.name).sort() },
           ]),
         );
       const whoseAfter = whoseRows(proposed);
       for (const [tableId, was] of whoseRows(before)) {
-        if (!was.private) continue;
+        if (!was.private && was.special === null) continue;
         const now = whoseAfter.get(tableId);
         if (now === undefined) continue;
+        if (was.special !== null && (!isDeepStrictEqual(now.special, was.special) || !isDeepStrictEqual(now.belongs, was.belongs) || !isDeepStrictEqual(now.staff, was.staff) || !now.logged)) {
+          throw new ForbiddenError(`${tableId} is special: its mark, its log, and whose its rows are, are not changed here.`, 'TABLE_FORBIDDEN', { table: tableId, reason: 'special' });
+        }
+        if (was.special !== null) continue;
         if (!now.private || !isDeepStrictEqual(now.belongs, was.belongs) || !isDeepStrictEqual(now.staff, was.staff)) {
           throw new ForbiddenError(`${tableId} is private: its mark, and whose its rows are, are not changed here.`, 'TABLE_FORBIDDEN', { table: tableId, reason: 'private' });
         }

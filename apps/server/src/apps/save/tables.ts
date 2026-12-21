@@ -831,16 +831,27 @@ const TABLE_RULES: readonly [op: string, key: keyof RequiredTable, unwrap: (valu
   ['table.private', 'private', (value) => (value['private'] === true ? true : undefined)],
   ['table.access', 'access', (value) => (value['access'] === 'named' ? 'named' : undefined)],
   ['table.readLog', 'readLog', (value) => (typeof value['subject'] === 'string' ? { subject: value['subject'] } : undefined)],
+  ['table.special', 'special', (value) => specialWord(value)],
   ['table.fromTemplate', 'fromTemplate', (value) => value],
   ['table.expiryNotice', 'expiryNotice', (value) => (typeof value['column'] === 'string' && typeof value['days'] === 'number' ? { column: value['column'], days: value['days'] } : undefined)],
   ['table.removal', 'removal', (value) => value],
 ];
+
+/** A stored `special` rule as the manifest spells it: the row a proof is for is found by the link alone. */
+function specialWord(value: Row): Row | undefined {
+  const proof = value['proof'];
+  if (!isRecord(proof)) return value;
+  const { table: _table, ...rest } = proof;
+  return { ...value, proof: rest };
+}
 
 function tableRules(c: Context, saved: SavedTable, out: Writable<RequiredTable>, ov: (op: string, column?: string) => Row | undefined): void {
   const table = saved.model;
   for (const [op, key, unwrap] of TABLE_RULES) {
     const stored = ov(op);
     if (stored === undefined) continue;
+    // Special brings its named access and its log with it: written out once.
+    if ((op === 'table.access' || op === 'table.readLog') && ov('table.special') !== undefined) continue;
     const drop = (why: string) => info(c, 'RULE_NOT_CARRIED', 'table', table.name, `"${table.name}" keeps its ${key} rule here only: ${why}.`, key);
     let raw = unwrap(stored);
     if (raw === undefined) continue;

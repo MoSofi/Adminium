@@ -1586,6 +1586,7 @@ export function quizRuleIssue(raw: unknown, table: TableModel): string | null {
 export function formsPartRuleIssue(raw: unknown, table: TableModel, model: DatabaseModel): string | null {
   const value = (raw ?? {}) as Value;
   if (value['part'] === 'forms') return table.columns.some((column) => column.name === 'kind') ? null : `${table.name} has no column "kind", which says a quiz.`;
+  if (value['part'] === 'health') return table.columns.some((column) => column.name === 'agreed_at') ? null : `${table.name} has no column "agreed_at", which says a health answer may be read.`;
   const link = value['link'];
   if (typeof link !== 'string' || !table.columns.some((column) => column.name === link)) return `${table.name} has no column ${JSON.stringify(link)}, which links an answer to its form.`;
   const forms = model.tables.find((candidate) => candidate.id === value['forms']);

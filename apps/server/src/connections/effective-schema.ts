@@ -604,12 +604,21 @@ export interface TableMembershipRule {
 }
 
 /**
+ * `table.special`: whose a row is, and for a table of proofs the row a file is
+ * for (`table`, by its id), who gives it and while what.
+ */
+export interface TableSpecialRule {
+  subject: string;
+  proof?: { table: string; file: string; for: string; person: string[]; open: { column: string; in: string[] }; from: string; days: number };
+}
+
+/**
  * `table.formsPart` (plan 92, LA18): a forms add-on's forms table, or its
  * answers table (with the forms table's id and the link to it). A quiz among
  * its rows (`kind` quiz), or an answer to one, is reached only through an
  * app's rows that link to it (a reach's `host`), or by the Super Admin.
  */
-export type TableFormsPartRule = { part: 'forms' } | { part: 'answers'; forms: string; link: string };
+export type TableFormsPartRule = { part: 'forms' } | { part: 'health' } | { part: 'answers'; forms: string; link: string };
 
 /**
  * Who made a row of a forms add-on's forms table (plan 92, LA34): the column
@@ -967,6 +976,8 @@ export interface EffectiveTable extends Omit<TableModel, 'columns'> {
   access?: 'named';
   /** Every open of a row is logged first; `subject` is the column naming whose record it is (`table.readLog`). */
   readLog?: { subject: string };
+  /** What the law protects most (`table.special`): read-logged too, written by Adminium's own doors alone, and in nothing made from rows. */
+  special?: TableSpecialRule;
   /** `table.removal`: a removal's reason is asked (or required), and the removed row's history kept (`crud/removals.ts`). */
   removal?: { reason?: true | 'required'; history?: true };
 }
@@ -1711,10 +1722,13 @@ function settleSecrets(
  * that acts for anyone else; taken out here, no door of that kind can name
  * one, whatever it was configured with before the table was marked. A
  * read-logged table goes too, but for the privacy action (`keepLogged`), which
- * must find a person's records and writes the log for what it hands over.
+ * must find a person's records and writes the log for what it hands over. A
+ * special table goes for that one too: a download names what is kept there
+ * and holds none of it, and an erasure takes it by its own path
+ * (`special/person.ts`).
  */
 export function withoutPrivateTables<M extends Pick<EffectiveModel, 'tables' | 'relations'>>(model: M, opts: { keepLogged?: boolean } = {}): M {
-  const held = new Set(model.tables.filter((table) => (opts.keepLogged === true ? table.private === true : closedToOthers(table))).map((table) => table.id));
+  const held = new Set(model.tables.filter((table) => (opts.keepLogged === true ? table.private === true || table.special !== undefined : closedToOthers(table))).map((table) => table.id));
   if (held.size === 0) return model;
   return {
     ...model,
@@ -1951,6 +1965,10 @@ export function applyOverrides(
       }
       case 'table.access': {
         if (table !== undefined) table.access = 'named';
+        break;
+      }
+      case 'table.special': {
+        if (table !== undefined) table.special = value as unknown as TableSpecialRule;
         break;
       }
       case 'table.readLog': {

@@ -145,7 +145,7 @@ import { momentVias } from './moments.js';
 import { refuseUnbuiltTable, RuleNotBuiltError } from './unbuilt-rules.js';
 import { allowanceRefusal } from '../leave/allowance.js';
 import { refuseLeaveWrite } from '../leave/gate.js';
-import { refuseDeskWrite } from '../desk/gate.js';
+import { refuseKeptWrite } from '../special/gate.js';
 import { refuseMembershipWrite, sameStored } from '../memberships/gate.js';
 import { refuseQuizWrite } from '../quizzes/gate.js';
 import { QUIZ_HELD_FORM_COLUMNS, type QuizFormsJudge } from '../quizzes/keys.js';
@@ -4788,7 +4788,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
 
     async check(action, target, context, given, checkOpts) {
       refuseLeaveWrite(target, context, 'other', opts.leave?.() !== undefined);
-      refuseDeskWrite(target, context);
+      refuseKeptWrite(target, context);
       refuseMembershipWrite(target, context, action === 'update' ? { action, values: given, stored: checkOpts?.stored } : { action });
       refuseQuizWrite(target, context, action === 'update' ? { action, values: given, stored: checkOpts?.stored } : { action });
       if (action === 'update') await refuseQuizFormChange(target, context, 'update', given.map((values, index) => ({ values, stored: checkOpts?.stored?.[index] })));
@@ -4920,7 +4920,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       const target = freshReads(await withRights(input.target));
       const leave = opts.leave?.();
       refuseLeaveWrite(target, context, input.leaveDoor === true ? 'single-create' : 'other', leave !== undefined);
-      refuseDeskWrite(target, context);
+      refuseKeptWrite(target, context);
       refuseMembershipWrite(target, context, { action: 'create' });
       refuseQuizWrite(target, context, { action: 'create' });
       await opts.holdsSourceDoor?.(target, context, { action: 'create', values: [input.values] });
@@ -5173,7 +5173,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       // A leave table takes a person's request at the root of a tree, and no row below one.
       const leave = opts.leave?.();
       for (const [index, row] of everyRow.entries()) refuseLeaveWrite(row.target, context, index === 0 && input.leaveDoor === true ? 'single-create' : 'other', leave !== undefined);
-      for (const row of everyRow) refuseDeskWrite(row.target, context);
+      for (const row of everyRow) refuseKeptWrite(row.target, context);
       for (const row of everyRow) refuseMembershipWrite(row.target, context, { action: 'create' });
       for (const row of everyRow) refuseQuizWrite(row.target, context, { action: 'create' });
       for (const row of everyRow) await opts.holdsSourceDoor?.(row.target, context, { action: 'create', values: [row.node.values] });
@@ -5669,7 +5669,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       const target = freshReads(await withRights(input.target));
       const leave = opts.leave?.();
       refuseLeaveWrite(target, context, 'other', leave !== undefined);
-      refuseDeskWrite(target, context);
+      refuseKeptWrite(target, context);
       refuseMembershipWrite(target, context, { action: 'update', values: [input.values], stored: [input.before] });
       refuseQuizWrite(target, context, { action: 'update', values: [input.values], stored: [input.before] });
       await refuseQuizFormChange(target, context, 'update', [{ match: pk, values: input.values, stored: input.before }]);
@@ -6199,7 +6199,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       const { context, pk } = input;
       const target = freshReads(input.target);
       refuseLeaveWrite(target, context, 'other', opts.leave?.() !== undefined);
-      refuseDeskWrite(target, context);
+      refuseKeptWrite(target, context);
       refuseMembershipWrite(target, context, { action: 'delete' });
       refuseQuizWrite(target, context, { action: 'delete' });
       await refuseQuizFormChange(target, context, 'delete', [{ match: pk }]);
@@ -6273,7 +6273,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
     async beforeEach(action, givenTarget, context, givenRows, beforeOpts) {
       const target = action === 'delete' ? givenTarget : await withRights(givenTarget);
       refuseLeaveWrite(target, context, 'other', opts.leave?.() !== undefined);
-      refuseDeskWrite(target, context);
+      refuseKeptWrite(target, context);
       refuseMembershipWrite(target, context, action === 'update' ? { action, values: givenRows.map((row) => row.values), stored: givenRows.map((row) => row.record) } : { action });
       refuseQuizWrite(target, context, action === 'update' ? { action, values: givenRows.map((row) => row.values), stored: givenRows.map((row) => row.record) } : { action });
       if (action !== 'create') await refuseQuizFormChange(target, context, action, givenRows.map((row) => ({ match: row.match, values: row.values, stored: row.record })));

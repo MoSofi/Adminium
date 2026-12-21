@@ -97,7 +97,7 @@ export function formSummaryRoutes(deps: FormSummaryRouteDeps): FastifyPluginAsyn
           .where(sql.ref(pk), '=', id as never)
           .executeTakeFirst()) as Row | undefined;
         // A quiz is no form of the add-on's pages: its answers are counted where its app scores them.
-        if (form === undefined || form['kind'] === 'quiz') throw new NotFoundError('This form is not there.', { addOn: key });
+        if (form === undefined || form['kind'] === 'quiz' || form['kind'] === 'health') throw new NotFoundError('This form is not there.', { addOn: key });
         const published = jsonOf(form['published']) as { definition?: unknown; settings?: unknown } | null | undefined;
         const parsed = published !== null && published !== undefined ? parseForm(published.definition, published.settings) : parseForm(jsonOf(form['definition']), jsonOf(form['settings']));
         if (!parsed.ok) throw new NotFoundError('This form cannot be read.', { addOn: key });

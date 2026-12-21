@@ -41,7 +41,7 @@ import { sql, type Expression, type Kysely, type RawBuilder, type SqlBool } from
 import { formMakerColumn, type BelongsWay, type EffectiveModel, type EffectiveTable } from '../connections/effective-schema.js';
 import type { SourceDatabase } from '../connections/manager.js';
 import type { PermissionSet } from '../rbac/resolver.js';
-import { aRoleWritesUnheld, hostReachesOf, rowReachesOf, type RowAction, type RowReach } from '../rbac/row-limits.js';
+import { aRoleWritesUnheld, hostReachesOf, ownReachesOf, rowReachesOf, type RowAction, type RowReach } from '../rbac/row-limits.js';
 import type { ResolvedTable } from './identifiers.js';
 import type { Row } from './mask.js';
 
@@ -455,7 +455,7 @@ class Build {
    */
   quiz(table: EffectiveTable, alias: string): Bool {
     const part = table.formsPart;
-    if (part === undefined) return never();
+    if (part === undefined || part.part === 'health') return never();
     if (part.part === 'forms') return sql<SqlBool>`(${this.ref(alias, 'kind')} is not null and ${this.ref(alias, 'kind')} = ${'quiz'})`;
     const forms = this.table(part.forms);
     // The forms table is not there to say: every answer is held as an answer to a quiz.
@@ -571,7 +571,7 @@ function heldTo(ctx: RowLimitContext, table: EffectiveTable, action: RowAction):
 export function writerReaches(ctx: RowLimitContext, tableId: string, write?: 'create' | 'update'): readonly RowReach[] | null {
   const table = ctx.model.tables.find((candidate) => candidate.id === tableId);
   if (table === undefined) return null;
-  if (table.private === true) return [{ reach: 'own' }];
+  if (table.private === true || table.special !== undefined) return [{ reach: 'own' }];
   if (ctx.set.superAdmin === true) return null;
   const held = rowReachesOf(ctx.set, ctx.connectionId, tableId, 'update') ?? rowReachesOf(ctx.set, ctx.connectionId, tableId, 'read');
   if (held === null || write === undefined) return held;
@@ -586,6 +586,7 @@ export function rowLimitFor(ctx: RowLimitContext, tableId: string, action: RowAc
   const table = ctx.model.tables.find((candidate) => candidate.id === tableId);
   // A table the model has not is no table to read: asked about by mistake, it reaches nothing rather than everything.
   if (table === undefined) return () => never();
+  if (table.special !== undefined) return specialHeld(ctx, table, action);
   // THE WALL. A read-logged table reads as empty, for everybody and everything, but through a door that logs first.
   if (table.readLog !== undefined && action === 'read' && ctx.loggedTable !== table.id) return () => never();
   if (ctx.nobody === true) {
@@ -620,6 +621,30 @@ export function rowLimitFor(ctx: RowLimitContext, tableId: string, action: RowAc
     };
   }
   return test;
+}
+
+/**
+ * THE TEST OF A SPECIAL TABLE (`table.special`): the read log's wall, and
+ * thicker. Nobody changes a row by hand. A row is read through the logged
+ * door alone, and there only by a signed-in person: the Super Admin, or
+ * somebody a role lets reach it as their own (its `belongs`, or an app's row
+ * that is theirs). An API key owns no row and is refused whatever its role,
+ * the Super Admin's included; so is a job, and a role that was given every row.
+ *
+ * Health answers that still wait for a second yes are nobody's to read.
+ */
+function specialHeld(ctx: RowLimitContext, table: EffectiveTable, action: RowAction): RowTest | null {
+  const me = ctx.set.reach?.userId ?? null;
+  if (action === 'update' || ctx.nobody === true || me === null) return () => never();
+  if (action === 'read' && ctx.loggedTable !== table.id) return () => never();
+  const waits = action === 'read' && table.formsPart?.part === 'health';
+  if (ctx.set.superAdmin === true) return waits ? (db, alias) => new Build(db, ctx).emptiness(table, alias, 'agreed_at', false) ?? never() : null;
+  const own = ownReachesOf(ctx.set, ctx.connectionId, table.id, action);
+  return (db, alias, reads) => {
+    const build = new Build(db, ctx, reads);
+    const agreed = waits ? (build.emptiness(table, alias, 'agreed_at', false) ?? never()) : always();
+    return every([any(own.map((reach) => build.role(table, alias, reach))), agreed]);
+  };
 }
 
 /**
@@ -745,6 +770,9 @@ export function assertNotPrivate(
   what: string,
 ): void {
   if (table === null || table === undefined) return;
+  if ((table as { special?: unknown }).special !== undefined || (table.table as { special?: unknown } | undefined)?.special !== undefined) {
+    throw new ForbiddenError(`${table.name ?? table.id} is special: its rows are read one at a time by the people a role lets reach them, and ${what}.`, 'TABLE_FORBIDDEN', { table: table.id, reason: 'special' });
+  }
   // A read-logged table likewise: none of these can write the log for what they hand on.
   if (table.readLog !== undefined || table.table?.readLog !== undefined) {
     throw new ForbiddenError(`${table.name ?? table.id} is read-logged: every open of it is logged, and ${what}.`, 'TABLE_FORBIDDEN', { table: table.id, reason: 'read-logged' });

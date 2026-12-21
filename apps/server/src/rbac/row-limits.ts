@@ -144,6 +144,17 @@ export function asksForTeam(limits: RowLimits | undefined): boolean {
 }
 
 /**
+ * Every reach that makes a row of the table this person's OWN, from any role:
+ * by the table's own ways, or through an app's row that is theirs. A wider
+ * reach of another role adds nothing and is not here: on a special table a
+ * grant of every row, however it came to be given, reaches none.
+ */
+export function ownReachesOf(set: { rowLimits?: RowLimits | undefined; named?: ReadonlySet<string> | undefined }, connectionId: string, tableId: string, action: RowAction): readonly RowReach[] {
+  const permission = `table:${connectionId}:${tableId}:${action}`;
+  return (set.rowLimits?.[action] ?? []).flatMap((role) => role.limited.filter((entry) => entry.reach.reach === 'own' && entry.reach.unowned !== true && grantApplies(entry.grant, permission, set.named)).map((entry) => entry.reach));
+}
+
+/**
  * Every reach through the app's own rows (`host`, plan 92 LA18) that this
  * person's `action` on a table carries, from any role, whether or not
  * another role grants the action plainly: on a forms add-on's tables a quiz
