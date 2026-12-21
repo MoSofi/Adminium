@@ -1,5 +1,33 @@
 # @adminium/server
 
+## 0.4.4
+
+### Patch Changes
+
+- b072fd6: A formula that reads a total's balance (an invoice open while its balance is not 0) is worked out again when the balance moves: when a payment is added or changed, and when the total it is taken from is changed by hand. Before, only a formula over the total itself was.
+- b072fd6: A formula compares two columns of its row with `same` (`formula.same`): two links naming one row, two numbers by value, or the same text, both filled. An `eq` or `neq` whose value names another column that its own column can never hold, which was always false and said nothing, is refused at install. Needs Adminium 0.4.4.
+- b072fd6: An import tells the app's outbox of each row it makes, as a row made anywhere else is: a file of invited people sends each one their invitation. A table no producer hears is written in chunks as before.
+- d4fc0db: Memberships finish their consumer-law fixes. A cancellation for a serious reason now waits in Studio → Payments → Memberships as a request that only an owner (Super Admin) reads and decides: accept it (end now with the unused part refunded, or on the day the member asked) or refuse it with a reason; the member is mailed the decision (`membership-cancel-decision`), and the ordinary end stands meanwhile. Staff record a cancellation that came by letter or e-mail on the member panel with the moment it arrived, which sets the end. A membership cancelled on the cancel page is marked so, and its member is mailed three days before the end that signing in keeps it (`membership-form-ending`); the page's new `member` field (the member's first name) tells apart two memberships one person pays for, and a membership whose member row holds the address is matched too. Under the UK subscription rules Adminium also sends the reminder before each renewal the rules name (every six months, every longer renewal, 60 days before a yearly one; `membership-renewal-reminder`) and the renewal cooling-off notice after a yearly renewal or a trial's first charge (`membership-cooling-off`), opens `withdraw` for those 14 days with a pro-rata refund, and holds the app's own mails these replace. Two new settings: a dearer price needs the member's yes (`priceConsent`, by default for a shop in Germany: the price is offered by `membership-price-offer` and moves only once the member calls `memberships.acceptPrice`), and the US second price notice 7 to 30 days before a new price is charged (`usNotices`, by default for a shop in the United States; `membership-price-notice`). `mine()` answers `priceOffer` and `coolingOffUntil`. Meta wave 0235.
+- b072fd6: A staff table may say whether each person has a second factor: `rules.secondFactor: { user }` on a yes/no column with a default (`column.secondFactor`). Adminium keeps it when the row is written and on every row naming the person when they set one up or take it off; it is read under the normal table grant, and a write that would change it is refused (`ADMINIUM_DECIDES`). Needs Adminium 0.4.4.
+- b072fd6: A buyer withdraws from their own purchase online. A payable's `withdraw` (`payments.withdraw`) names the withdrawal table and its link, the days counted from a moment of the purchase, the purchase's columns with what is given back and kept (worked out by the app), the right given up (a digital course started at once) and the move. `POST /public/records/:ref/:id/withdraw` (`payments.withdraw()` in the public client) writes the withdrawal row, moves the purchase so its gate closes, and starts a refund of that amount on its online payment; refused as `PUBLIC_WITHDRAW_REFUSED` (`window`, `no-right`, `not-paid`, `already`), somebody else's purchase is not there, and a browser that names an amount is refused. The legal kit's withdrawal builders take the table's name, so an app's own `withdrawals` table no longer clashes with them. Needs Adminium 0.4.4.
+- Updated dependencies [b072fd6]
+- Updated dependencies [d4fc0db]
+- Updated dependencies [b072fd6]
+- Updated dependencies [b072fd6]
+  - @adminium/manifest@0.4.4
+  - @adminium/meta@0.4.4
+  - @adminium/legal-kit@0.4.4
+  - @adminium/adapter-mysql@0.4.4
+  - @adminium/adapter-postgres@0.4.4
+  - @adminium/adapter-sqlite@0.4.4
+  - @adminium/add-on-contracts@0.4.4
+  - @adminium/engine@0.4.4
+  - @adminium/i18n@0.4.4
+  - @adminium/llm@0.4.4
+  - @adminium/schema-import@0.4.4
+  - @adminium/site@0.4.4
+  - @adminium/skin-kit@0.4.4
+
 ## 0.4.3
 
 ### Patch Changes
