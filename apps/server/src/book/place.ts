@@ -96,6 +96,9 @@ export interface Placed {
 /** The lock of one person's bookings: their week, their month, their other classes. */
 export const personLock = (at: BookAt, person: string): NamedLock => ({ name: `${at.connectionId}|${at.table.id}|book|person|${person}`, busy: 'CAPACITY_BUSY' });
 
+/** The person's, and whoever books for them: the places somebody holds unpaid are counted over everybody they book for. */
+const whoLocks = (at: BookAt, who: BookFor): NamedLock[] => [...new Set([who.person, who.caller])].map((one) => personLock(at, one));
+
 export const targetOf = (at: BookAt, db: Db): WriteTarget => ({ connectionId: at.connectionId, view: at.view, table: at.table, db, dialect: at.dialect, timezone: at.zone, committedReads: true });
 
 /** The write's context as the booking door's own: who pays is proved, with the pack the judge settled is theirs to spend. */
@@ -224,7 +227,7 @@ async function make(deps: BookDeps, input: PlaceInput, looked: { read: BookRead;
     },
     context,
     mode: 'save',
-    locks: [personLock(at, who.person)],
+    locks: whoLocks(at, who),
     replay: async (trx) => {
       const found = await madeBy(at, trx, who, input.key);
       return found === null ? null : { root: found, rows: [] };
@@ -310,7 +313,7 @@ async function takeBack(deps: BookDeps, input: PlaceInput, looked: { read: BookR
     before: was,
     values,
     context: doorContext(at, input.context, ask.by, null),
-    locks: [personLock(at, who.person)],
+    locks: whoLocks(at, who),
     // Still the late cancel that was looked at: not taken back by another press, and nobody has its place.
     refine: (query) => query.where((eb) => eb.and([eb(eb.ref(rule.state.column as never), '=', rule.state.late as never), eb(eb.ref(rule.stands as never), '=', 1 as never)])),
     skipIfNone: true,
