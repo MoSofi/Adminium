@@ -102,8 +102,6 @@ export interface HeldPack {
   reason: 'pack-cover' | 'pack-from' | 'pack-ends' | 'used-up' | 'pack' | null;
   /** The day it can be used from (`pack-from`). */
   from: string | null;
-  /** The first name of who bought it for the person, where the reader may be told. */
-  from_name?: string | undefined;
 }
 
 export interface TakenPlace {

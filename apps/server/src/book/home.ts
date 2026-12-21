@@ -11,7 +11,6 @@ import type { Kysely } from 'kysely';
 
 import type { SourceDatabase } from '../connections/manager.js';
 import { installedCustomerKey } from '../public-api/customer-key.js';
-import type { SnapshotView } from '../crud/identifiers.js';
 import type { WriteContext } from '../crud/write-context.js';
 import type { RecordWriteService } from '../crud/write-service.js';
 import { grantKeyOn } from '../installs/resolve.js';
