@@ -93,10 +93,13 @@ export async function isGuardian(at: BookAt, db: Kysely<SourceDatabase>, home: B
   return (await linkedStudent({ db: db as never, view: at.view, dialect: at.dialect }, home.guardians, guardian, person)) !== null;
 }
 
-/** The person's guardians now, by key. */
-export async function guardiansOf(at: BookAt, db: Kysely<SourceDatabase>, home: BookHome | null, person: string): Promise<string[]> {
+/** Who a person's links reach now, by key: their guardians, or (`children`) whom they follow. */
+async function linkedTo(at: BookAt, db: Kysely<SourceDatabase>, home: BookHome | null, person: string, whom: 'guardians' | 'children'): Promise<string[]> {
   const spec = home?.guardians;
   if (spec == null) return [];
-  const rows = await rowsOf({ db: db as never, view: at.view, dialect: at.dialect }, at.view.table(spec.table), [{ column: spec.student, op: 'eq', value: person as never }, reachingFilter(spec)], 20);
-  return [...new Set(rows.map((row) => String(row[spec.guardian])))];
+  const [by, to] = whom === 'guardians' ? [spec.student, spec.guardian] : [spec.guardian, spec.student];
+  const rows = await rowsOf({ db: db as never, view: at.view, dialect: at.dialect }, at.view.table(spec.table), [{ column: by, op: 'eq', value: person as never }, reachingFilter(spec)], 20);
+  return [...new Set(rows.map((row) => String(row[to])))];
 }
+export const guardiansOf = (at: BookAt, db: Kysely<SourceDatabase>, home: BookHome | null, person: string): Promise<string[]> => linkedTo(at, db, home, person, 'guardians');
+export const childrenOf = (at: BookAt, db: Kysely<SourceDatabase>, home: BookHome | null, person: string): Promise<string[]> => linkedTo(at, db, home, person, 'children');

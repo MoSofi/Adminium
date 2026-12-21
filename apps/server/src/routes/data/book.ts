@@ -32,8 +32,9 @@ import { z } from 'zod';
 
 import { audited, auditExempt } from '../../audit/coverage.js';
 import { cancelPlace } from '../../book/cancel.js';
-import { bookAt, minorOf, wayOf, type BookAt } from '../../book/facts.js';
-import { bookHome, guardiansOf, isGuardian, knowsOf, type BookHome } from '../../book/home.js';
+import { bookAt, marksOf, minorOf, wayOf, type BookAt } from '../../book/facts.js';
+import { blockOf } from '../../book/calendar.js';
+import { bookHome, childrenOf, guardiansOf, isGuardian, knowsOf, type BookHome } from '../../book/home.js';
 import { bookPlace, BookRefused, doorContext, lookAt, targetOf } from '../../book/place.js';
 import { namesOf, sheetOf } from '../../book/sheet.js';
 import { tellBooked } from '../../book/tell.js';
@@ -101,6 +102,10 @@ const staffSheetReply = z.object({
     person: z.string(),
     /** Who may stand behind the booking: the person, and their guardians, by key and name. */
     payers: z.array(z.object({ id: z.string(), name: z.string().nullable() })),
+    /** Whom they follow: a parent's address is typed for a child who has none. */
+    children: z.array(z.object({ id: z.string(), name: z.string().nullable() })),
+    /** Booking is stopped until, by these marks: setting them aside lifts it. */
+    block: z.object({ until: z.string(), marks: z.array(z.string()) }).nullable(),
     may: z.array(z.enum(BOOK_OVERRIDES)),
   }),
 });
@@ -143,12 +148,16 @@ export function bookStaffRoutes<Context extends BookContext>(instance: FastifyIn
     if (rows.length !== 1) throw new NotFoundError('Nobody has that address.');
     return String(rows[0]![at.people.key]);
   };
+  const peopleOf = async (ctx: Context, at: BookAt, keys: readonly string[]): Promise<Row[]> =>
+    keys.length === 0 ? [] : rowsOf({ db: ctx.db as never, view: at.view, dialect: at.dialect }, at.people.table, [{ column: at.people.key, op: 'in', value: [...new Set(keys)] as never }], 21);
+  const namedAs = (at: BookAt, row: Row): { id: string; name: string | null } => {
+    const name = at.rule.person.name === undefined ? null : row[at.rule.person.name];
+    return { id: String(row[at.people.key]), name: name === null || name === undefined ? null : String(name) };
+  };
   /** Who may stand behind a booking, the likeliest first: somebody of age for themself; a child's guardians before the child. */
   const payersOf = async (ctx: Context, at: BookAt, home: BookHome | null, person: string): Promise<{ id: string; name: string | null }[]> => {
-    const guardians = await guardiansOf(at, ctx.db, home, person);
-    const rows = await rowsOf({ db: ctx.db as never, view: at.view, dialect: at.dialect }, at.people.table, [{ column: at.people.key, op: 'in', value: [...new Set([person, ...guardians])] as never }], 21);
-    const named = at.rule.person.name;
-    const views = rows.map((row) => ({ id: String(row[at.people.key]), name: named === undefined || row[named] === null || row[named] === undefined ? null : String(row[named]) }));
+    const rows = await peopleOf(ctx, at, [person, ...(await guardiansOf(at, ctx.db, home, person))]);
+    const views = rows.map((row) => namedAs(at, row));
     const own = rows.find((row) => String(row[at.people.key]) === person);
     const child = own !== undefined && minorOf(home?.minor ?? null, own, Date.now(), at.zone) === true;
     return views.sort((a, b) => Number(a.id === person ? child : !child) - Number(b.id === person ? child : !child) || a.id.localeCompare(b.id));
@@ -173,7 +182,10 @@ export function bookStaffRoutes<Context extends BookContext>(instance: FastifyIn
       const knows = await knowsOf({ meta, writes }, at, ctx.db, home, context);
       const looked = await lookAt(at, ctx.db, knows, { session, person, caller }, 'desk');
       if (looked === null) throw new NotFoundError('Record not found.', { session });
-      return { data: { ...(await sheetOf(at, ctx.db, knows, looked.read, { by: 'desk' }, () => Promise.resolve(true))), person, payers: await payersOf(ctx, at, home, person), may: [...(at.rule.desk?.may ?? [])] } };
+      const marks = await marksOf(at, ctx.db, person, null);
+      const block = marks === null ? null : blockOf(marks.marks, marks.rule);
+      const children = (await peopleOf(ctx, at, await childrenOf(at, ctx.db, home, person))).map((row) => namedAs(at, row));
+      return { data: { ...(await sheetOf(at, ctx.db, knows, looked.read, { by: 'desk' }, () => Promise.resolve(true))), person, payers: await payersOf(ctx, at, home, person), children, block: block === null || block.until <= Date.now() ? null : { until: new Date(block.until).toISOString(), marks: block.marks }, may: [...(at.rule.desk?.may ?? [])] } };
     },
   );
 
