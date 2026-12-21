@@ -27,6 +27,12 @@ import { isShapePayable, payableCurrencySchema, returnToSchema, type SavedPayabl
  */
 export const MEMBERSHIPS_MIN = '0.4.0-rc.13';
 
+/**
+ * The first Adminium whose memberships know more than one person and more than one day: a start after the withdrawal
+ * period (`member.startsAt`). The release round sets the real version here, in this one edit.
+ */
+export const MEMBERSHIP_PEOPLE_FLOOR = '0.4.6';
+
 /** The most member tables one app maps. */
 export const MEMBERSHIPS_MAX = 4;
 
@@ -78,12 +84,24 @@ export const membershipMemberSchema = z
     status: z
       .object({
         column: refSchema,
-        values: z.object(Object.fromEntries(MEMBER_STATUSES.map((status) => [status, statusValue])) as Record<MemberStatus, typeof statusValue>).strict(),
+        values: z
+          .object({
+            ...(Object.fromEntries(MEMBER_STATUSES.map((status) => [status, statusValue])) as Record<MemberStatus, typeof statusValue>),
+            /** A membership made and starting on a later day (`startsAt`): held, not current, nothing charged yet. */
+            scheduled: statusValue.optional(),
+          })
+          .strict(),
       })
       .strict(),
     paidThrough: refSchema,
     renewsAt: refSchema,
     trialEndsAt: refSchema.nullable().optional(),
+    /**
+     * When a membership starts, where that is after the day it was made. Naming it turns the later start on: a member
+     * who does not ask to start inside the withdrawal period (`legal.earlyStart`) is `scheduled` until the day after
+     * it, and is first charged then. Without it every membership starts when it is made. Word `memberships.startsAt`.
+     */
+    startsAt: refSchema.optional(),
     /** When a pause booked by staff starts (the paid-through date), for the app's mail to tell it. */
     pausesAt: refSchema.nullable().optional(),
     /** When the plan's new price is charged (at least 30 days after it was moved), for the app's mail to tell it. */
@@ -149,6 +167,7 @@ export function membershipEngineColumns(entry: MembershipEntry): { members: read
     member.paidThrough,
     member.renewsAt,
     member.trialEndsAt,
+    member.startsAt,
     member.pausesAt,
     member.priceMovesAt,
     member.way,
@@ -279,8 +298,9 @@ export function membershipsIssues(m: MembershipsManifest, index: TableIndex): Re
     const status = column(members, member.status.column, 'choice', 'member', 'status', 'column');
     if (status !== undefined) {
       if (status.type !== 'enum') out.push({ path: at('member', 'status', 'column'), message: `"${members}.${member.status.column}" holds the membership's status: an enum column` });
-      values(members, member.status.column, Object.entries(member.status.values), 'member', 'status', 'values');
-      const mapped = Object.values(member.status.values);
+      const named = Object.entries(member.status.values).filter((one): one is [string, string] => one[1] !== undefined);
+      values(members, member.status.column, named, 'member', 'status', 'values');
+      const mapped = named.map(([, value]) => value);
       if (new Set(mapped).size !== mapped.length) out.push({ path: at('member', 'status', 'values'), message: 'each status of a membership is a value of its own' });
       // The engine moves the status; a state machine of the app's would refuse its moves, or let a person make one.
       if (index.table(members) !== undefined && tableOf(m, members)?.states?.column === member.status.column) {
@@ -290,6 +310,18 @@ export function membershipsIssues(m: MembershipsManifest, index: TableIndex): Re
     column(members, member.paidThrough, 'day', 'member', 'paidThrough');
     column(members, member.renewsAt, 'moment', 'member', 'renewsAt');
     column(members, member.trialEndsAt, 'moment', 'member', 'trialEndsAt');
+    const starts = column(members, member.startsAt, 'moment', 'member', 'startsAt');
+    if (starts !== undefined && starts.nullable !== true) out.push({ path: at('member', 'startsAt'), message: `"${members}.${member.startsAt!}" is empty for a membership that starts at once: it must be nullable` });
+    if (member.startsAt !== undefined && member.startsAt === member.trialEndsAt) out.push({ path: at('member', 'startsAt'), message: 'the day a membership starts and the day its trial ends are two columns' });
+    if (member.startsAt !== undefined && member.status.values.scheduled === undefined) {
+      out.push({ path: at('member', 'status', 'values', 'scheduled'), message: 'a membership that starts later is "scheduled" until then: name its value of the status column' });
+    }
+    if (member.startsAt === undefined && member.status.values.scheduled !== undefined) {
+      out.push({ path: at('member', 'startsAt'), message: 'a "scheduled" membership starts on a later day: name the column that holds it' });
+    }
+    if (member.startsAt !== undefined && member.legal === undefined) {
+      out.push({ path: at('member', 'startsAt'), message: "a later start is for a member who did not ask to start at once: keep what they asked in \"member.legal\"" });
+    }
     column(members, member.pausesAt, 'moment', 'member', 'pausesAt');
     column(members, member.priceMovesAt, 'moment', 'member', 'priceMovesAt');
     column(members, member.way, 'choice', 'member', 'way');

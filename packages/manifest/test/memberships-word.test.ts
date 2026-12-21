@@ -8,7 +8,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { installFloorWords, membershipEngineColumns, membershipEntrySchema, MEMBERSHIPS_MIN, outboxProducerSchema, validateManifest, WORD_FLOORS } from '../src/index.js';
+import { installFloorWords, membershipEngineColumns, membershipEntrySchema, MEMBERSHIPS_MIN, MEMBERSHIP_PEOPLE_FLOOR, outboxProducerSchema, validateManifest, WORD_FLOORS } from '../src/index.js';
 import { app, entry, withRenewalReminder, periodPayable, type Doc } from './memberships-fixture.js';
 
 const issues = (doc: Doc): string[] => {
@@ -118,6 +118,33 @@ describe('the memberships word', () => {
     const early = selling(['recorded']);
     (early['compatibility'] as Doc)['minAdminiumVersion'] = '0.4.0-rc.14';
     expect(found(early)).toContain('"memberships.content" is read by Adminium');
+  });
+
+  it('may start after the withdrawal period: a column of its own, a status of its own, and what the member asked', () => {
+    const values = (entry()['member'] as { status: { values: Doc } }).status.values;
+    const later = (member: Doc = {}, over: Doc = {}) => {
+      const doc = app([entry({ member: { ...(entry()['member'] as Doc), startsAt: 'starts_at', status: { column: 'status', values: { ...values, scheduled: 'scheduled' } }, ...member }, ...over })], { compatibility: { minAdminiumVersion: MEMBERSHIP_PEOPLE_FLOOR } });
+      columnsOf(doc, 'memberships').push({ ref: 'starts_at', type: 'timestamptz', nullable: true });
+      (columnOf(doc, 'memberships', 'status')['enum'] as string[]).push('scheduled');
+      return doc;
+    };
+    expect(issues(later())).toEqual([]);
+    expect(membershipEngineColumns(membershipEntrySchema.parse((later()['memberships'] as Doc[])[0])).members).toContain('starts_at');
+    expect(installFloorWords(later()).find((one) => one.word === 'memberships.startsAt')).toEqual({ word: 'memberships.startsAt', path: 'memberships.0.member.startsAt' });
+    const early = later();
+    (early['compatibility'] as Doc)['minAdminiumVersion'] = '0.4.5';
+    expect(found(early)).toContain(`"memberships.startsAt" is read by Adminium ${MEMBERSHIP_PEOPLE_FLOOR} and later`);
+    // Each half names the other.
+    expect(found(later({ status: { column: 'status', values } }))).toContain('is "scheduled" until then: name its value');
+    expect(found(later({ startsAt: undefined }))).toContain('name the column that holds it');
+    expect(found(later({ legal: undefined }))).toContain('keep what they asked in "member.legal"');
+    // Never the trial's own end, never a day, never a value another status has.
+    expect(found(later({ startsAt: 'trial_ends_at' }))).toContain('are two columns');
+    expect(found(later({ startsAt: 'paid_through' }))).toContain('"memberships.paid_through" must be a timestamptz column');
+    expect(found(later({ status: { column: 'status', values: { ...values, scheduled: 'pending' } } }))).toContain('each status of a membership is a value of its own');
+    const filled = later();
+    delete columnOf(filled, 'memberships', 'starts_at')['nullable'];
+    expect(found(filled)).toContain('it must be nullable');
   });
 
   it("may take a no-card trial's credits as a trial period, whose kind the column must take", () => {
