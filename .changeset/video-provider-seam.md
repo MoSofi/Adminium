@@ -1,7 +1,7 @@
 ---
-"@adminium/server": minor
-"@adminium/meta": minor
-"@adminium/public-client": minor
+"@adminium/server": patch
+"@adminium/meta": patch
+"@adminium/public-client": patch
 "@adminium/i18n": patch
 ---
 

@@ -1,5 +1,5 @@
 ---
-"@adminium/server": minor
+"@adminium/server": patch
 "@adminium/i18n": patch
 ---
 
