@@ -455,7 +455,7 @@ export interface PublicRoutesDeps {
   /** The quiz door (plan 92, LA4): what is installed, for a host's quiz word. Absent = no quiz door. */
   quizzes?: { installs: () => Promise<AddOnInstalls> } | undefined;
   /** Health questions, and proofs handed in for a row (`health.ts`, `proofs.ts`). Absent = neither door. */
-  special?: (Pick<HealthPublicDeps, 'installs' | 'vouched' | 'noticeReady'> & Pick<ProofPublicDeps, 'storage' | 'uploads' | 'columns' | 'log'>) | undefined;
+  special?: (Pick<HealthPublicDeps, 'installs' | 'vouched' | 'noticeReady'> & Pick<ProofPublicDeps, 'storage' | 'uploads' | 'columns' | 'log'> & { /** Takes what is kept apart about a person who deletes their details (`special/person.ts`). */ forget: (rows: readonly { connectionId: string; table: string; key: string }[]) => Promise<number> }) | undefined;
   /** The calendar sync: rows a forgetting blanked put a name in staff calendars, and are written again without it. */
   calendars?: { onErased(input: { address: string; rows: readonly { connectionId: string; table: string; key: string }[] }): Promise<unknown> } | undefined;
   /** Paying from an app's own screens (`payments/public-pay.ts`). Absent = this server takes no payments from the public API. */
@@ -8287,6 +8287,15 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
           } catch (error) {
             request.log.warn({ err: error }, 'a forgotten person\'s own links could not all be stopped');
             if (lostRace(error)) return busy(reply);
+            return fail(reply, 409, 'PUBLIC_WRITE_REFUSED', 'That write was refused.');
+          }
+        }
+        // What the law protects most goes before anything else, its files with it: refused as a whole while one will not go.
+        if (deps.special !== undefined && found.table.primaryKey.length === 1) {
+          try {
+            await deps.special.forget([{ connectionId: ok.key.connectionId, table: found.table.id, key: String(row[found.table.primaryKey[0]!]) }]);
+          } catch {
+            request.log.warn({ table: found.table.id }, 'a forgotten person\'s special rows could not all be removed');
             return fail(reply, 409, 'PUBLIC_WRITE_REFUSED', 'That write was refused.');
           }
         }

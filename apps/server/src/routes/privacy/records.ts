@@ -65,6 +65,8 @@ import { SUPER_ADMIN_SLUG, permissionSetAllows, type PermissionSet } from '../..
 import { effectiveDays, logFloorApplies, LOG_FLOOR_DAYS } from '../../retention/floors.js';
 import { refreshHoldKeys } from '../../retention/holds.js';
 import { classFigures, sweepRecordClasses, type ClassSweepDeps } from '../../retention/record-classes.js';
+import { quietly } from '../../special/rows.js';
+import { resolveTableRef, tableRefIndex } from '../../apps/table-ref.js';
 import { registerRecordsStatement } from './records-statement.js';
 
 export interface RecordKeepingDeps {
@@ -551,6 +553,21 @@ export function recordKeepingRoutes(deps: RecordKeepingDeps): FastifyPluginAsync
 
     const whoseKey = (row: ReadLogEntry): string => `${row.connectionId}\u0000${row.tableRef}\u0000${row.subjectKey ?? ''}`;
 
+    /** The people's table a special table's subject names: by its link, or, on an add-on's, by the table the row says. Null when it cannot be told. */
+    async function specialPeople(connectionId: string, tableRef: string, subjectKey: string): Promise<ResolvedTable | null> {
+      const view = await loadSnapshotView(meta, connectionId).catch(() => null);
+      const table = view?.linkTable(tableRef) ?? null;
+      const special = table?.table.special;
+      if (view === null || table === null || special === undefined) return null;
+      const link = view.model.relations.find((one) => one.through === null && one.from.tableId === table.id && one.from.columns.length === 1 && one.from.columns[0] === special.subject);
+      if (link !== undefined) return view.linkTable(link.to.tableId);
+      if (!table.columns.has('person_table')) return null;
+      const { db } = await manager.data(connectionId);
+      const [row] = (await quietly(table, () => db.selectFrom(table.id as never).select(sql.ref('person_table').as('ref') as never).where(sql.ref(special.subject), '=', subjectKey).limit(1).execute())) as { ref?: unknown }[];
+      const at = typeof row?.ref === 'string' ? resolveTableRef(await tableRefIndex(meta, connectionId, view.model), row.ref) : null;
+      return at === null ? null : view.linkTable(at.tableId);
+    }
+
     /** Whose each entry is by name, which app it is of, and which openers are the top administrator: each asked once. */
     async function whoseNames(set: PermissionSet, rows: readonly ReadLogEntry[]) {
       const views = new Map<string, Promise<SnapshotView | null>>();
@@ -570,6 +587,13 @@ export function recordKeepingRoutes(deps: RecordKeepingDeps): FastifyPluginAsync
         const view = await viewOf(row.connectionId, views);
         const table = view?.linkTable(row.tableRef) ?? null;
         const subject = table?.table.readLog?.subject;
+        if (view !== null && table === null) {
+          // A special table is in no view of this page. Whose the row is says the people's own table, never that one.
+          const people = await specialPeople(row.connectionId, row.tableRef, row.subjectKey);
+          const name = people === null ? null : await nameOfRow(view, row.connectionId, people, row.subjectKey, set);
+          if (name !== null) whose.set(key, name);
+          continue;
+        }
         if (view === null || table === null || subject === undefined) continue;
         const relation = view.model.relations.find((one) => one.from.tableId === table.id && one.from.columns.length === 1 && one.from.columns[0] === subject);
         const target = relation === undefined ? table : view.linkTable(relation.to.tableId);

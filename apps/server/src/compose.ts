@@ -227,7 +227,7 @@ import { recordActionsFor } from './leads/record-actions.js';
 import { createWebsiteReaderState, readerCallsOut } from './net/website-reader.js';
 import { FOUND_PEOPLE_SWEEP_CRON, FOUND_PEOPLE_SWEEP_NAME, sweepFoundPeople, type SweepDone } from './leads/sweep.js';
 import { createTellMail } from './leads/tell.js';
-import { erasePerson, type EraseScope, type MembershipErasure } from './privacy/erase.js';
+import { erasePerson, type EraseScope, type MembershipErasure, type SpecialErasure } from './privacy/erase.js';
 import { registerEraseAgainJob } from './privacy/erase-again.js';
 import { privacyScopeOf } from './privacy/scope.js';
 import { erasedNameOf, removedAtRequestOf } from './privacy/sources.js';
@@ -584,7 +584,9 @@ import { moveHeldToAddress, sweepKeptHolders } from './privacy/held-values.js';
 import { installedCustomerKey } from './public-api/customer-key.js';
 import { sweepFormAnswers } from './forms/answers.js';
 import { sweepHealth } from './health/sweep.js';
+import { eraseSpecialOf, specialHeldOf } from './special/person.js';
 import { createProofRows } from './special/proofs.js';
+import { forgetOlderCopies } from './special/older.js';
 import { createSpecialRemover } from './special/remove.js';
 import { privacyNoticeReady } from './privacy/business.js';
 import { retireDeletedRow, retireDroppedTables, SHIPPING_LABELS_SWEEP_CRON, SHIPPING_LABELS_SWEEP_NAME, sweepLabelFiles } from './shipping/labels.js';
@@ -1731,10 +1733,16 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
    */
   const specialRows = { meta, manager, storage, installs: () => addOnInstalls.fresh(), log: app.log };
   const proofRows = createProofRows(specialRows);
+  /** What is kept apart about a person, by their rows: counted for a preview and a download, taken by an erasure. */
+  const specialErasure: SpecialErasure = {
+    count: async (rows) => (await specialHeldOf(specialRows, rows)).reduce((sum, one) => sum + one.count, 0),
+    erase: async (rows) => Object.values(await eraseSpecialOf(specialRows, rows)).reduce((sum, n) => sum + n, 0),
+  };
   app.decorate('proofRows', proofRows);
   const sweepSpecial = async (): Promise<void> => {
     const answers = await sweepHealth(specialRows);
     const proofs = await proofRows.sweep();
+    await forgetOlderCopies(specialRows);
     if (Object.keys(answers).length > 0 || proofs > 0) app.log.info({ answers, proofs }, 'special rows sweep');
   };
   app.addHook('onReady', async () => {
@@ -2901,12 +2909,12 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     secret: env.ADMINIUM_SECRET,
     erase: (address, scope) =>
       erasePerson(
-        { meta, manager, consent, storage, secret: env.ADMINIUM_SECRET, signIns: (event) => app.publicIdentities.onRecordEvent(event), answerFiles: formsFiles.removeAnswerFiles, chatForget: (place, id) => chatStore.forget(place, id), reviewInstalls: () => addOnInstalls.fresh(), calendars: calendarSync, deskLinks: deskEraseLinks, desk: deskErasure, texts: sms.erasure, mailIn: mailInErasure, memberships: membershipErasure },
+        { meta, manager, consent, storage, secret: env.ADMINIUM_SECRET, signIns: (event) => app.publicIdentities.onRecordEvent(event), answerFiles: formsFiles.removeAnswerFiles, chatForget: (place, id) => chatStore.forget(place, id), reviewInstalls: () => addOnInstalls.fresh(), calendars: calendarSync, deskLinks: deskEraseLinks, desk: deskErasure, texts: sms.erasure, mailIn: mailInErasure, memberships: membershipErasure, special: specialErasure },
         address,
         scope,
       ),
   });
-  registerPrivacyExportHandler(jobs.registry, { meta, manager, consent, storage, secret: env.ADMINIUM_SECRET, reviewInstalls: () => addOnInstalls.fresh(), texts: sms.textExport, desk: deskExport, memberships: { exportOf: (address, apps, rows) => exportMemberships(membershipPrivacy, address, apps, rows) } });
+  registerPrivacyExportHandler(jobs.registry, { meta, manager, consent, storage, secret: env.ADMINIUM_SECRET, reviewInstalls: () => addOnInstalls.fresh(), texts: sms.textExport, desk: deskExport, memberships: { exportOf: (address, apps, rows) => exportMemberships(membershipPrivacy, address, apps, rows) }, special: specialErasure });
   // Files strangers sent that no write took: gone once their time is up. First, a guest's file a write held and did
   // not adopt (the process stopped between): made its row's own where the row names it, let go where none does.
   jobs.scheduler.registerSchedule(PUBLIC_UPLOADS_SWEEP_NAME, PUBLIC_UPLOADS_SWEEP_CRON, async () => {
@@ -4257,7 +4265,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           // …and the mail a person sent in, by their address.
           mailIn: mailInErasure,
           // …and their memberships: a live one cancelled at its period's end, its member row kept until then.
-          memberships: membershipErasure,
+          memberships: membershipErasure, special: specialErasure,
           mailConnected: async () => (await mailIn.hasSource?.()) ?? false,
           // A new counting level is used by this process's counter at once.
           counting: counting.counter,
@@ -5575,7 +5583,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         desk: deskErasure,
         texts: sms.erasure,
         mailIn: mailInErasure,
-        memberships: membershipErasure,
+        memberships: membershipErasure, special: specialErasure,
       },
       address,
       scope,
@@ -6060,7 +6068,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         // A customer's review of a row: the app's word and the add-on that keeps it, as installed now (`reviews/`).
         reviews: { installs: () => addOnInstalls.fresh(), readInstalls: () => addOnInstalls.recent() },
         quizzes: { installs: () => addOnInstalls.fresh() },
-        special: { installs: () => addOnInstalls.fresh(), vouched: doorVouched, noticeReady: () => privacyNoticeReady(meta), storage, uploads: publicUploads, columns: columnUploads, log: app.log },
+        special: { installs: () => addOnInstalls.fresh(), vouched: doorVouched, noticeReady: () => privacyNoticeReady(meta), forget: async (rows) => { const gone = await specialErasure.erase(rows); if ((await specialErasure.count(rows)) > 0) throw new Error('some of what is kept apart is still there'); return gone; }, storage, uploads: publicUploads, columns: columnUploads, log: app.log },
         calendars: calendarSync,
         pay: publicPay,
         cardTesting,
