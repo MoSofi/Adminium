@@ -265,14 +265,14 @@ export function periodPaidJob(attempt: Pick<PaymentAttempt, 'id'>): EnqueueJobIn
   return { kind: MEMBERSHIPS_PERIOD_PAID_JOB, payload: { attemptId: attempt.id }, dedupeKey: `memberships-period-paid:${attempt.id}`, maxAttempts: 8 };
 }
 
-/** `pauseFee`: what a payment that is no period's is offered to (`pauses.ts`). */
-export function registerPeriodPaidJob(registry: JobRegistry, deps: LinkDeps, pauseFee: (attemptId: string) => Promise<string>): void {
+/** `after`: what a payment is offered to next, with what came of it here: a pause's fee, a charge of a membership withdrawn from. */
+export function registerPeriodPaidJob(registry: JobRegistry, deps: LinkDeps, after: (attemptId: string, outcome: string) => Promise<string>): void {
   registry.registerJobHandler(
     MEMBERSHIPS_PERIOD_PAID_JOB,
     payloadSchema,
     async (payload) => {
       const outcome = await linkPeriodPaid(deps, payload.attemptId);
-      return { outcome: outcome === 'not-ours' ? await pauseFee(payload.attemptId) : outcome };
+      return { outcome: await after(payload.attemptId, outcome) };
     },
     { internal: true },
   );

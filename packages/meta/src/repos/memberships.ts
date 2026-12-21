@@ -103,6 +103,8 @@ export interface Membership extends MemberTableName {
   startsAt: number | null;
   /** The joining fee agreed, for a pay-link membership that starts later (wave 0260); null otherwise. */
   joiningFee: string | null;
+  /** That it ended by a withdrawal (wave 0263): from the contract, or from a renewal in its cooling-off; null for any other end. */
+  withdrawal: 'contract' | 'renewal' | null;
   /** The day a member's own pause ends, when it resumes by itself (wave 0261); null for a pause staff made, or none. */
   pauseUntil: number | null;
   /** What its pauses added to the minimum term, in milliseconds (wave 0261). Read it through the server's `minimumTermEnd`. */
@@ -187,6 +189,7 @@ export type MembershipMove = Partial<
     | 'startsAt'
     | 'pauseUntil'
     | 'termMovedBy'
+    | 'withdrawal'
     | 'needsLook'
     | 'needsLookReason'
   >
@@ -298,6 +301,10 @@ export interface MembershipCancelRequest extends MemberTableName {
   note: string | null;
   decidedBy: string | null;
   decidedAt: number | null;
+  /** The app's row that tells it of the request (wave 0262); null where it keeps none, or until it is made. */
+  rowKey: string | null;
+  /** What that row says; null while there is none. */
+  rowState: 'open' | 'decided' | null;
   doneAt: number | null;
   version: number;
   createdAt: number;
@@ -419,6 +426,7 @@ function membershipOf(row: Record<string, unknown>): Membership {
     cancelReceivedAt: numOrNull(row['cancelReceivedAt']),
     startsAt: numOrNull(row['startsAt']),
     joiningFee: (row['joiningFee'] as string | null) ?? null,
+    withdrawal: row['withdrawal'] === 'contract' || row['withdrawal'] === 'renewal' ? row['withdrawal'] : null,
     pauseUntil: numOrNull(row['pauseUntil']),
     termMovedBy: Number(row['termMovedBy'] ?? 0),
     payerKey: (row['payerKey'] as string | null) ?? null,
@@ -542,6 +550,8 @@ function requestOf(row: Record<string, unknown>): MembershipCancelRequest {
     decidedBy: (row['decidedBy'] as string | null) ?? null,
     decidedAt: numOrNull(row['decidedAt']),
     doneAt: numOrNull(row['doneAt']),
+    rowKey: (row['rowKey'] as string | null) ?? null,
+    rowState: row['rowState'] === 'open' || row['rowState'] === 'decided' ? row['rowState'] : null,
     version: Number(row['version']),
     createdAt: Number(row['createdAt']),
     updatedAt: Number(row['updatedAt']),
@@ -1350,6 +1360,26 @@ export function membershipsRepo(meta: MetaDb) {
       return rows.map((row) => requestOf(row as never));
     },
 
+    /** Requests whose app row does not say yet what they are: open ones with no row, decided ones whose row still reads open. */
+    async requestsToTell(connectionId: string, limit = 200): Promise<MembershipCancelRequest[]> {
+      const rows = await db
+        .selectFrom('adminium_membership_cancel_requests')
+        .selectAll()
+        .where('connectionId', '=', connectionId)
+        .where((eb) => eb.or([eb.and([eb('state', '=', 'open'), eb('rowState', 'is', null)]), eb.and([eb('state', '<>', 'open'), eb('rowState', '=', 'open')])]))
+        .orderBy('receivedAt', 'desc')
+        .orderBy('id', 'desc')
+        .limit(limit)
+        .execute();
+      return rows.map((row) => requestOf(row as never));
+    },
+
+    /** The app's row of a request, and what it now says. Never the request's own version: its decision is not touched. */
+    async requestTold(id: string, rowKey: string, rowState: 'open' | 'decided'): Promise<boolean> {
+      const result = await db.updateTable('adminium_membership_cancel_requests').set({ rowKey, rowState }).where('id', '=', id).executeTakeFirst();
+      return affected(result.numUpdatedRows) > 0;
+    },
+
     /** An accepted end carried out: once. */
     async requestDone(id: string, at: number = Date.now()): Promise<boolean> {
       const result = await db.updateTable('adminium_membership_cancel_requests').set({ doneAt: at, updatedAt: at }).where('id', '=', id).where('doneAt', 'is', null).executeTakeFirst();
@@ -1448,6 +1478,12 @@ export function membershipsRepo(meta: MetaDb) {
         .where('state', 'in', [...from])
         .executeTakeFirst();
       return affected(result.numUpdatedRows) > 0;
+    },
+
+    /** The memberships withdrawn from since `since` on a connection. */
+    async withdrawnSince(connectionId: string, since: number, limit = 200): Promise<Membership[]> {
+      const rows = await db.selectFrom('adminium_memberships').selectAll().where('connectionId', '=', connectionId).where('withdrawal', 'is not', null).where('endedAt', '>=', since).orderBy('endedAt', 'desc').limit(limit).execute();
+      return rows.map((row) => membershipOf(row as never));
     },
 
     /** The memberships that ended since `since` on a connection: the run's look at endings it did not make itself. */

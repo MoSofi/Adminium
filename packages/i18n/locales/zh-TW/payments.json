@@ -191,6 +191,8 @@
       "prices": "{app} 有 {n} 個會員資格使用在 {provider} 設定的價格，而不是它的方案。",
       "pastDue": "{app} 有 {n} 個會員資格已逾期。",
       "stuck": "有 {n} 個會員資格事件無法結算。",
+      "refundOwedTitle": "有一筆退款待支付",
+      "refundOwed": "{app} 的一名會員已撤回合約，但付款服務未退還 {amount}。請在 {date} 前以其他方式退還，例如銀行轉帳。",
       "endedTalking": "一個會員資格已在此結束，但它在 {provider} 的訂閱仍在傳送訊息。請確認 {provider} 已停止扣款。",
       "silent": "{provider} 上的會員資格已續訂，但沒有收到任何訊息。續訂現在透過查詢來發現，速度更慢。",
       "putRight": "{app} 有 {n} 列會員資料與其會員資格不再一致，已被更正。",

@@ -80,3 +80,21 @@ for (const engine of META_ENGINES) {
     });
   });
 }
+
+for (const engine of META_ENGINES) {
+  describe.skipIf(!engine.available)(`a plan of a fixed number of periods [${engine.name}]`, () => {
+    it.each(['card', 'wallet'] as const)('is charged that often and no more at a %s service', async (style) => {
+      const w = await makeWorld(engine, { at: T0, style });
+      w.planRow({ max_periods: 3 });
+      const one = await w.joined({ legal: AT_ONCE, plan: w.plan({ maxPeriods: 3 }) });
+      for (const months of [1, 2, 3, 4]) {
+        w.clock.now = addInterval(T0, 'month', months) + 60_000;
+        await settleMembership(w.deps(), one.id);
+        await w.run();
+      }
+      expect((await w.repo().periodsOf(one.id)).filter((period) => period.state === 'paid')).toHaveLength(3);
+      expect((await w.get(one.id)).status).toBe('ended');
+      await w.close();
+    });
+  });
+}

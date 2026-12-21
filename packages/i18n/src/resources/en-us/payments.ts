@@ -201,6 +201,8 @@ export default {
       "prices": "Memberships of {app} on a price set at {provider}, not one of its plans: {n}.",
       "pastDue": "Memberships of {app} past due: {n}.",
       "stuck": "Events about memberships that could not be settled: {n}.",
+      "refundOwedTitle": "A refund is owed",
+      "refundOwed": "A member of {app} withdrew, and the payment service did not give {amount} back. Pay it another way, by bank transfer for one, by {date}.",
       "endedTalking": "A membership ended here, and its subscription at {provider} still sends news. Check that {provider} stopped charging it.",
       "silent": "Memberships renewed at {provider} and no news came. Renewals are found by asking, more slowly.",
       "putRight": "Member rows of {app} that no longer said what their memberships do, now put right: {n}.",

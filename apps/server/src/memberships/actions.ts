@@ -29,10 +29,11 @@
  */
 import { FIRST_CHARGE_MIN_LEAD_MS, isProviderError, PAYMENT_MODES, PORTAL_WARNINGS, type PaymentMode, type PortalEnsured, type PortalWarning, type ProviderError, type SubscriptionProvider } from '@adminium/add-on-contracts';
 import type { MembershipEntry } from '@adminium/manifest';
-import { membershipsRepo, paymentSettingsRepo, type Membership, type MembershipSettings, type MetaDb } from '@adminium/meta';
+import { membershipsRepo, paymentAttemptsRepo, paymentSettingsRepo, type Membership, type MembershipPeriod, type MembershipSettings, type MetaDb } from '@adminium/meta';
 import { z } from 'zod';
 
-import { mirrorMember } from './mirror.js';
+import { giveBack, owedBack, type GiveBackDeps } from './give-back.js';
+import { mirrorMember, mirrorPeriodState } from './mirror.js';
 import { settleMembership, type SettleDeps } from './settle.js';
 import { differenceOf, readPlan, upgradeLinkNow, voidAhead } from './link.js';
 import { quantityTimes, type MembershipPlan } from './plans.js';
@@ -355,21 +356,7 @@ export function joinChargesAt(trialEndsAt: number | null, now: number): number |
 
 export { WITHDRAWAL_DAYS } from './terms.js';
 
-/**
- * What a withdrawal gives back of a period's charge: all of it when the
- * member did not ask to start before the withdrawal period ended, else the
- * unused part, pro rata to the day, in the amount's own decimals.
- */
-export function withdrawalRefund(period: { amount: string; startsAt: number; endsAt: number }, earlyStart: boolean, now: number): string {
-  if (!earlyStart) return period.amount;
-  const [whole = '0', fraction = ''] = period.amount.split('.');
-  const minor = BigInt(whole + fraction);
-  const span = BigInt(Math.max(1, Math.ceil((period.endsAt - period.startsAt) / 86_400_000)));
-  const left = BigInt(Math.max(0, Math.min(Number(span), Math.floor((period.endsAt - now) / 86_400_000))));
-  const back = (minor * left) / span;
-  const text = back.toString().padStart(fraction.length + 1, '0');
-  return fraction.length === 0 ? text : `${text.slice(0, -fraction.length)}.${text.slice(-fraction.length)}`;
-}
+export { withdrawalRefund } from './give-back.js';
 
 /**
  * Whether a member's right of withdrawal has ended at first access (plan 92 LA27, § 356(5) BGB): their plan sells
@@ -380,28 +367,55 @@ export function withdrawalEnded(membership: Pick<Membership, 'earlyStart' | 'fir
   return plan?.recorded === true && membership.earlyStart && membership.firstAccessAt !== null;
 }
 
-/** A renewal cooling-off used: ended now at the service and here, the renewed period's unused part given back. */
-async function coolOff(deps: ActionDeps & { refund: (attemptId: string, amount: string, key: string) => Promise<boolean> }, entry: MembershipEntry, membership: Membership, period: { id: string; attemptId: string | null; amount: string; startsAt: number; endsAt: number }, now: number): Promise<ActionAnswer> {
+/** Ends a membership now by a withdrawal, tells the app and, under the UK rules, the member (s.261 DMCCA), and closes the pay pages of what was still due. */
+async function endWithdrawn(deps: ActionDeps, entry: MembershipEntry, membership: Membership, withdrawal: 'contract' | 'renewal', now: number, giveBacks: (ended: Membership & { withdrawal: 'contract' | 'renewal' }) => Promise<string>): Promise<void> {
   const repo = membershipsRepo(deps.meta);
+  let current = await repo.get(membership.id);
+  for (let tries = 0; current !== null && current.status !== 'ended' && tries < 5; tries++) {
+    // Ended now: no paid time runs past today, whatever is refunded.
+    const moved = await repo.move(current.id, current.version, { status: 'ended', withdrawal, paidThrough: current.paidThrough === null ? null : Math.min(current.paidThrough, now), renewsOn: null, cancelAtPeriodEnd: false, pauseFrom: null, pauseUntil: null, priceMoveFrom: null, endsOn: null }, now);
+    if (moved === null) {
+      current = await repo.get(membership.id);
+      continue;
+    }
+    if (membership.way === 'link') {
+      for (const period of await repo.periodsOf(membership.id)) {
+        if (period.state === 'due' && (await repo.movePeriod(period.id, ['due'], { state: 'void' }, now)) && period.periodKey !== null) await mirrorPeriodState(deps, entry, membership.connectionId, period.periodKey, 'void');
+      }
+    }
+    // After the end is on record: a debit confirmed while this runs finds a withdrawn membership, and is given back too.
+    const refunded = await giveBacks({ ...moved, withdrawal });
+    await mirrorMember(deps, entry, moved, { withdrawn: true });
+    await sendEndingNotice(deps, entry, undefined, moved, { endsAt: now, refunded }).catch(() => 'skip');
+    return;
+  }
+}
+
+/** What was paid by now, asked back; the sum, for the member's notice. A charge not on record yet is asked back once it is (`give-back.ts`). */
+async function askBack(deps: WithdrawDeps, membership: Membership & { withdrawal: 'contract' | 'renewal' }, periods: readonly MembershipPeriod[], recorded: boolean, now: number): Promise<string> {
+  let refunded = '0';
+  for (const period of periods) {
+    if (period.attemptId === null || period.state !== 'paid') continue;
+    const amount = owedBack(membership, period, now, recorded);
+    if (amount === null) continue;
+    const attempt = await paymentAttemptsRepo(deps.meta).byId(period.attemptId);
+    const done = attempt === null ? 'owed' : await giveBack(deps, membership, period, attempt, amount);
+    if (done !== 'owed') refunded = addAmounts(refunded, amount);
+  }
+  return refunded;
+}
+
+export type WithdrawDeps = ActionDeps & GiveBackDeps;
+
+/** A renewal cooling-off used: ended now at the service and here, the renewed period's unused part given back. */
+async function coolOff(deps: WithdrawDeps, entry: MembershipEntry, membership: Membership, period: MembershipPeriod, now: number): Promise<ActionAnswer> {
   if (membership.way === 'provider') {
     const service = await serviceOf(deps, membership);
     if (service === null) return refused('SERVICE_AWAY', 'This cannot be done online now. Try again later.');
     const ended = await service.cancel(membership.subscriptionRef!, { at: 'now' });
     if (isProviderError(ended) && ended.code !== 'SUBSCRIPTION_ENDED') return refused('SERVICE_AWAY', 'This cannot be done online now. Try again later.');
   }
-  let refunded = '0';
-  const amount = withdrawalRefund(period, true, now);
-  if (period.attemptId !== null && !/^0+(\.0+)?$/.test(amount) && (await deps.refund(period.attemptId, amount, `mbc:${period.id}`.padEnd(20, 'x')))) refunded = amount;
-  let current = await repo.get(membership.id);
-  for (let tries = 0; current !== null && current.status !== 'ended' && tries < 5; tries++) {
-    const moved = await repo.move(current.id, current.version, { status: 'ended', paidThrough: current.paidThrough === null ? null : Math.min(current.paidThrough, now), renewsOn: null, cancelAtPeriodEnd: false, pauseFrom: null, priceMoveFrom: null, endsOn: null }, now);
-    if (moved !== null) {
-      await mirrorMember(deps, entry, moved, { withdrawn: true });
-      await sendEndingNotice(deps, entry, undefined, moved, { endsAt: now, refunded }).catch(() => 'skip');
-      break;
-    }
-    current = await repo.get(membership.id);
-  }
+  await endWithdrawn(deps, entry, membership, 'renewal', now, (gone) => askBack(deps, gone, [period], false, now));
   return { ok: true };
 }
 
@@ -409,49 +423,28 @@ async function coolOff(deps: ActionDeps & { refund: (attemptId: string, amount: 
  * Withdrawal within the legal period: ended now at the service and here,
  * and each paid period's charge, an upgrade's difference included, given
  * back (all of it, or the unused part when the member asked to start at
- * once) through the refund flow.
+ * once) through the refund flow. A bank debit still on its way then is given
+ * back once it is confirmed (`give-back.ts`).
  *
  * Under the UK rules a yearly renewal, or a trial's first charge, opens a
  * renewal cooling-off of 14 days (s.265 DMCCA): withdrawing then ends it now
  * and gives back the renewed period's unused part, day by day.
  */
-export async function withdraw(deps: ActionDeps & { refund: (attemptId: string, amount: string, key: string) => Promise<boolean> }, entry: MembershipEntry, membership: Membership): Promise<ActionAnswer> {
+export async function withdraw(deps: WithdrawDeps, entry: MembershipEntry, membership: Membership): Promise<ActionAnswer> {
   const now = (deps.now ?? Date.now)();
-  const repo = membershipsRepo(deps.meta);
   const inPeriod = now <= withdrawUntil(membership);
   const cooling = membership.status === 'ended' || inPeriod ? null : await coolingOffPeriod(deps, entry, undefined, membership, now);
   if (membership.status === 'ended' || (!inPeriod && cooling === null)) return refused('NOT_NOW', 'The withdrawal period has passed.');
   if (cooling !== null) return coolOff(deps, entry, membership, cooling.period, now);
-  // What the plan sells (LA27): recorded content gives no share back, and its right ends at first access with consent.
+  // What the plan sells: recorded content gives no share back, and its right ends at first access with consent.
   const plan = entry.plans.content == null ? null : await readPlan(deps, entry, membership, membership.planKey);
   if (withdrawalEnded(membership, plan)) return refused('RIGHT_ENDED', 'The right of withdrawal ended when the content was first opened, as agreed at sign-up.');
-  const recorded = plan?.recorded === true;
   if (membership.way === 'provider') {
     const service = await serviceOf(deps, membership);
     if (service === null) return refused('SERVICE_AWAY', 'This cannot be done online now. Try again later.');
     const ended = await service.cancel(membership.subscriptionRef!, { at: 'now' });
     if (isProviderError(ended) && ended.code !== 'SUBSCRIPTION_ENDED') return refused('SERVICE_AWAY', 'This cannot be done online now. Try again later.');
   }
-  let refunded = '0';
-  for (const period of await repo.periodsOf(membership.id)) {
-    // An upgrade's difference is part of what the member paid for the contract: given back as its period is.
-    if (period.attemptId === null || period.state !== 'paid' || period.kind === 'trial') continue;
-    // Recorded content not yet opened (or no consent to start at once): nothing was had, all of it back.
-    const amount = period.kind === 'fee' || recorded ? period.amount : withdrawalRefund(period, membership.earlyStart, now);
-    if (/^0+(\.0+)?$/.test(amount)) continue;
-    if (await deps.refund(period.attemptId, amount, `mbw:${period.id}`.padEnd(20, 'x'))) refunded = addAmounts(refunded, amount);
-  }
-  let current = await repo.get(membership.id);
-  for (let tries = 0; current !== null && current.status !== 'ended' && tries < 5; tries++) {
-    // Ended now: no paid time runs past today, whatever was refunded.
-    const moved = await repo.move(current.id, current.version, { status: 'ended', paidThrough: current.paidThrough === null ? null : Math.min(current.paidThrough, now), renewsOn: null, cancelAtPeriodEnd: false, pauseFrom: null, priceMoveFrom: null, endsOn: null }, now);
-    if (moved !== null) {
-      await mirrorMember(deps, entry, moved, { withdrawn: true });
-      // Under the UK rules the member is told at once that it ended, and what comes back (s.261 DMCCA).
-      await sendEndingNotice(deps, entry, undefined, moved, { endsAt: now, refunded }).catch(() => 'skip');
-      break;
-    }
-    current = await repo.get(membership.id);
-  }
+  await endWithdrawn(deps, entry, membership, 'contract', now, async (gone) => askBack(deps, gone, await membershipsRepo(deps.meta).periodsOf(membership.id), plan?.recorded === true, now));
   return { ok: true };
 }

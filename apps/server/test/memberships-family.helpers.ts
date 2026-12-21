@@ -5,11 +5,9 @@
  * pays and when one starts. Served through the real public door, with sign-in
  * by emailed link.
  */
-import { validateManifest, type AppManifest } from '@adminium/manifest';
 import { membershipsRepo, payableProfilesRepo, snapshotsRepo, type Membership, type MembershipSettingsChange, type MembershipStart } from '@adminium/meta';
 
 import { app as studio, entry, periodPayable, type Doc } from '../../../packages/manifest/test/memberships-fixture.js';
-import { installMemberships } from '../src/memberships/install.js';
 import { CANCEL_FORM_JOB_KIND } from '../src/memberships/cancel-form.js';
 import { installInvoicing, LEGS, type InvoicingHarness } from './invoicing-install.helpers.js';
 import { guest, mailReady } from './person-fixture.js';
@@ -24,7 +22,8 @@ export function familyManifest(edit: (doc: Doc) => void = () => undefined): Doc 
   const values = (base['status'] as { values: Doc }).values;
   const plans = { ...(entry()['plans'] as Doc), memberPause: { allowed: 'pause_on', longest: 'pause_max', aYear: 'pauses_a_year', fee: 'pause_fee', movesTerm: 'pause_moves' } };
   const pauses = { table: 'pauses', membership: 'membership_id', from: 'from_on', until: 'until_on', fee: 'fee', state: { column: 'state', unpaid: 'unpaid', booked: 'booked', running: 'running', over: 'over', dropped: 'dropped' } };
-  const doc = studio([entry({ plans, pauses, member: { ...base, payer: 'payer_id', startsAt: 'starts_at', status: { column: 'status', values: { ...values, scheduled: 'scheduled' } } } })], { compatibility: { minAdminiumVersion: '0.4.6' } });
+  const requests = { table: 'proofs', ref: 'ref', membership: 'membership_id', state: { column: 'state', open: 'open', decided: 'decided' } };
+  const doc = studio([entry({ plans, pauses, requests, member: { ...base, payer: 'payer_id', startsAt: 'starts_at', status: { column: 'status', values: { ...values, scheduled: 'scheduled' } } } })], { compatibility: { minAdminiumVersion: '0.4.6' } });
   const tables = (doc['requiredSchema'] as { tables: { ref: string; columns: Doc[] }[] }).tables;
   const table = (ref: string) => tables.find((one) => one.ref === ref)!;
   table('customers').columns.find((one) => one['ref'] === 'email')!['nullable'] = true;
@@ -51,6 +50,10 @@ export function familyManifest(edit: (doc: Doc) => void = () => undefined): Doc 
   });
   const pausePayable = periodPayable({ table: 'pauses', amount: { column: 'fee' }, status: { column: 'state', paid: 'booked', from: ['unpaid'] }, payableWhen: [{ column: 'state', eq: 'unpaid' }] });
   (doc['payments'] as { payables: Doc[] }).payables.push({ ...pausePayable, payments: { ...(pausePayable['payments'] as Doc), link: 'pause_id' } });
+  tables.push({
+    ref: 'proofs',
+    columns: [{ ref: 'id', type: 'int', role: 'pk' }, { ref: 'ref', type: 'text', maxLength: 64, unique: true }, { ref: 'membership_id', type: 'fk', references: 'memberships' }, { ref: 'state', type: 'enum', enum: ['open', 'decided'], default: 'open' }, { ref: 'file', type: 'text', maxLength: 200, nullable: true }],
+  });
   tables.push({
     ref: 'guardian_links',
     columns: [
@@ -109,13 +112,9 @@ export interface Family {
  * reach; Sam's to 2 is only invited.
  */
 export async function openFamily(dialect: Leg, edit?: (doc: Doc) => void): Promise<Family> {
-  const { memberships: _word, ...plain } = familyManifest(edit);
-  const h = await installInvoicing(dialect, plain);
-  const parsed = validateManifest(familyManifest(edit));
-  if (!parsed.ok) throw new Error(JSON.stringify(parsed.issues));
+  const h = await installInvoicing(dialect, familyManifest(edit));
   const tables = (JSON.parse(JSON.stringify((await snapshotsRepo(h.meta).latest(h.connectionId))!.schema)) as { tables: { id: string; name: string }[] }).tables;
   const tableId = (ref: string) => tables.find((one) => one.name === ref)?.id ?? ref;
-  await installMemberships({ meta: h.meta, manifest: parsed.manifest as AppManifest, connectionId: h.connectionId, realId: (ref) => (tables.some((one) => one.name === ref) ? tableId(ref) : null), payables: { written: ['payable:membership_periods', 'payable:pauses'], skipped: [] }, at: Date.now() });
   await mailReady(h.meta);
   await h.meta.db.updateTable('adminium_connections').set({ currency: 'EUR' }).where('id', '=', h.connectionId).execute();
   const yes = dialect === 'postgres' ? 'true' : '1';

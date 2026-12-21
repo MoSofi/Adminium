@@ -2604,6 +2604,8 @@ export interface AdminiumMembershipsTable {
   cancelReceivedAt: ColumnType<number | null, number | null | undefined, number | null>;
   /** When it starts (wave 0260), where that is not when it was made; null otherwise. */
   startsAt: ColumnType<number | null, number | null | undefined, number | null>;
+  /** Ended by a withdrawal (wave 0263): `contract`, `renewal`, or null. */
+  withdrawal: ColumnType<string | null, string | null | undefined, string | null>;
   /** The day a member's own pause ends (wave 0261); null for one staff made. */
   pauseUntil: ColumnType<number | null, number | null | undefined, number | null>;
   /** What its pauses added to the minimum term, in milliseconds (wave 0261). */
@@ -2749,6 +2751,9 @@ export interface AdminiumMembershipCancelRequestsTable {
   decidedBy: Id | null;
   decidedAt: Ts | null;
   /** When an accepted end was carried out. */
+  /** The app's row that tells it of the request (wave 0262), and what that row says: `open` or `decided`. */
+  rowKey: ColumnType<string | null, string | null | undefined, string | null>;
+  rowState: ColumnType<string | null, string | null | undefined, string | null>;
   doneAt: Ts | null;
   version: number;
   createdAt: Ts;

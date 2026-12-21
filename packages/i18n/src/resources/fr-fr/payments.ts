@@ -201,6 +201,8 @@ export default {
       "prices": "Adhésions de {app} à un prix fixé chez {provider}, et non à l’une de ses formules : {n}.",
       "pastDue": "Adhésions de {app} en retard de paiement : {n}.",
       "stuck": "Événements liés aux adhésions qui n’ont pas pu être réglés : {n}.",
+      "refundOwedTitle": "Un remboursement est dû",
+      "refundOwed": "Un membre de {app} s’est rétracté et le service de paiement n’a pas rendu {amount}. Remboursez ce montant autrement, par virement par exemple, d’ici le {date}.",
       "endedTalking": "Une adhésion a pris fin ici, mais son abonnement chez {provider} envoie encore des nouvelles. Vérifiez que {provider} ne le facture plus.",
       "silent": "Des adhésions ont été renouvelées chez {provider} sans qu’aucune nouvelle n’arrive. Les renouvellements sont retrouvés en interrogeant le service, plus lentement.",
       "putRight": "Lignes de membres de {app} qui ne correspondaient plus à leurs adhésions, désormais corrigées : {n}.",

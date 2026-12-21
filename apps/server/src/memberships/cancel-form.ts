@@ -67,7 +67,8 @@ import { DAY_MS, hashAddress } from '../public-api/claim-code.js';
 import type { PublicViews } from '../public-api/runtime.js';
 import { declaredNameColumn, greetingColumn, linkSubject, personByAddress, scopeOfKey, type LinkIdentity } from '../public-api/sign-in-link.js';
 import { cancelAtEnd, CANCELLABLE_STATUSES, cancelTakesAt, type ActionDeps } from './actions.js';
-import { mirrorMember } from './mirror.js';
+import { mirrorMember, type MirrorDeps } from './mirror.js';
+import { tellRequest } from './request-rows.js';
 import { readPlan } from './link.js';
 import { membersInDatabase } from './privacy.js';
 import { dayText, momentText } from './moments.js';
@@ -220,12 +221,16 @@ function endOf(membership: Membership, takesAt: number | null): number | null {
 
 /** A serious-reason cancel kept for the owner's decision (`requests.ts`). `reason` and `address` come sealed. */
 export async function recordSeriousRequest(
-  meta: MetaDb,
+  deps: MirrorDeps,
+  entry: Pick<MembershipEntry, 'members' | 'requests'>,
   membership: Membership,
   input: { source: MembershipCancelledBy; reason: string; address: string | null; locale: string; receivedAt: number; wishedOn: number | null; fallbackAt: number | null },
   at: number,
 ): Promise<MembershipCancelRequest> {
-  return membershipsRepo(meta).addCancelRequest({ membershipId: membership.id, connectionId: membership.connectionId, appKey: membership.appKey, membersTable: membership.membersTable, ...input }, at);
+  const request = await membershipsRepo(deps.meta).addCancelRequest({ membershipId: membership.id, connectionId: membership.connectionId, appKey: membership.appKey, membersTable: membership.membersTable, ...input }, at);
+  // The app hears that one opened, and nothing of it; the hourly run tells what could not be told now.
+  await tellRequest(deps, entry, membership, request).catch(() => false);
+  return request;
 }
 
 /** What a declared cancel came to: cancelled at `endsAt`, ending already, or not done. */
@@ -471,7 +476,7 @@ export async function runCancelForm(deps: CancelFormDeps, job: CancelFormJob): P
   } else if (reason !== null) {
     // Waiting in the owner's list, the reason and the address sealed as they came.
     if (matched !== null && job.reason !== null) {
-      await recordSeriousRequest(deps.meta, matched, { source: 'form', reason: job.reason, address: job.address, locale: job.locale, receivedAt: job.receivedAt, wishedOn: wished, fallbackAt: endsAt }, now).catch((error: unknown) =>
+      await recordSeriousRequest(deps.actions, entry!, matched, { source: 'form', reason: job.reason, address: job.address, locale: job.locale, receivedAt: job.receivedAt, wishedOn: wished, fallbackAt: endsAt }, now).catch((error: unknown) =>
         deps.logger?.warn({ err: error }, 'cancel form: the serious-reason request could not be kept'),
       );
     }

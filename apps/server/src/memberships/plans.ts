@@ -202,18 +202,19 @@ export function amountPlus(a: string, b: string): string {
 export async function entryOf(settings: MembershipSettings | null): Promise<MembershipEntry | null> {
   if (settings === null) return null;
   // The settings keep the word with its tables made real (`main.memberships`): checked as the app wrote it, then given its real tables back.
-  const kept = settings.mapping as { members?: unknown; plans?: { table?: unknown; currency?: unknown }; periods?: { table?: unknown }; pauses?: { table?: unknown } } | null;
+  const kept = settings.mapping as { members?: unknown; plans?: { table?: unknown; currency?: unknown }; periods?: { table?: unknown }; pauses?: { table?: unknown }; requests?: { table?: unknown } } | null;
   const real = (value: unknown): value is string => typeof value === 'string' && value.length > 0 && value.length <= 255;
   if (kept === null || typeof kept !== 'object' || !real(kept.members) || !real(kept.plans?.table) || !real(kept.periods?.table)) return null;
   if (kept.pauses !== undefined && !real(kept.pauses.table)) return null;
+  if (kept.requests !== undefined && !real(kept.requests.table)) return null;
   // A currency kept in a setting names its table made real too (`main.settings`): checked plain, given back after.
   const currency = kept.plans?.currency as { setting?: { table?: unknown } } | undefined;
   const settingTable = currency !== null && typeof currency === 'object' && currency.setting !== undefined ? currency.setting.table : undefined;
   if (settingTable !== undefined && !real(settingTable)) return null;
   const plainCurrency = settingTable === undefined ? kept.plans?.currency : { ...currency, setting: { ...currency!.setting, table: 'settings' } };
-  const parsed = membershipEntrySchema.safeParse({ ...kept, members: 'members', plans: { ...kept.plans, table: 'plans', currency: plainCurrency }, periods: { ...kept.periods, table: 'periods' }, ...(kept.pauses === undefined ? {} : { pauses: { ...kept.pauses, table: 'pauses' } }) });
+  const parsed = membershipEntrySchema.safeParse({ ...kept, members: 'members', plans: { ...kept.plans, table: 'plans', currency: plainCurrency }, periods: { ...kept.periods, table: 'periods' }, ...(kept.pauses === undefined ? {} : { pauses: { ...kept.pauses, table: 'pauses' } }), ...(kept.requests === undefined ? {} : { requests: { ...kept.requests, table: 'requests' } }) });
   if (!parsed.success) return null;
   const plans = { ...parsed.data.plans, table: kept.plans!.table as string };
   if (settingTable !== undefined && 'setting' in plans.currency) plans.currency = { setting: { ...plans.currency.setting, table: settingTable as string } };
-  return { ...parsed.data, members: kept.members, plans, periods: { ...parsed.data.periods, table: kept.periods!.table as string }, ...(parsed.data.pauses === undefined ? {} : { pauses: { ...parsed.data.pauses, table: kept.pauses!.table as string } }) };
+  return { ...parsed.data, members: kept.members, plans, periods: { ...parsed.data.periods, table: kept.periods!.table as string }, ...(parsed.data.pauses === undefined ? {} : { pauses: { ...parsed.data.pauses, table: kept.pauses!.table as string } }), ...(parsed.data.requests === undefined ? {} : { requests: { ...parsed.data.requests, table: kept.requests!.table as string } }) };
 }

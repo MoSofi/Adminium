@@ -30,7 +30,7 @@ export const MEMBERSHIPS_MIN = '0.4.0-rc.13';
 /**
  * The first Adminium whose memberships know more than one person and more than one day: a start after the withdrawal
  * period (`member.startsAt`), a payer who is not the member (`member.payer`), and a pause a member makes themself
- * (`plans.memberPause` with `pauses`). The release round sets the real version here, in this one edit.
+ * (`plans.memberPause` with `pauses`), and a serious-reason cancel told to the app (`requests`). The release round sets the real version here, in this one edit.
  */
 export const MEMBERSHIP_PEOPLE_FLOOR = '0.4.6';
 
@@ -154,6 +154,9 @@ export const membershipPeriodsSchema = z
   })
   .strict();
 
+/** The least a request's ref column must take. */
+const REQUEST_REF_MIN = 40;
+
 /** Where a member's pause stands, in the engine's words; each maps to a value of the app's state column. */
 export const MEMBER_PAUSE_STATES = ['booked', 'running', 'over', 'dropped'] as const;
 
@@ -178,6 +181,18 @@ export const membershipPausesSchema = z
   })
   .strict();
 
+export const membershipRequestsSchema = z
+  .object({
+    /** One row per serious-reason cancel, made and moved by the engine: what the app mails for a proof by, and deletes it by. */
+    table: refSchema,
+    /** The request's own ref: a unique text the engine writes. */
+    ref: refSchema,
+    membership: refSchema,
+    /** `open` until the owner decided, `decided` after, whichever way. Never the reason, nor the decision. */
+    state: z.object({ column: refSchema, open: statusValue, decided: statusValue }).strict(),
+  })
+  .strict();
+
 export const membershipEntrySchema = z
   .object({
     /** The member table: one row per membership. */
@@ -187,6 +202,8 @@ export const membershipEntrySchema = z
     periods: membershipPeriodsSchema,
     /** The pauses members make themselves; goes with `plans.memberPause`. */
     pauses: membershipPausesSchema.optional(),
+    /** Where the app is told that a serious-reason cancel opened, and that it was decided. Word `memberships.requests`. */
+    requests: membershipRequestsSchema.optional(),
     /** Where a member comes back to on the app's customer side, after paying or managing a card. */
     returnTo: returnToSchema,
   })
@@ -200,8 +217,8 @@ export const membershipsSchema = z.array(membershipEntrySchema).min(1).max(MEMBE
  * the member row, every mapped column of a period and of a pause. A row of any
  * is made and removed by the engine too; the app's other columns stay its own.
  */
-export function membershipEngineColumns(entry: MembershipEntry): { members: readonly string[]; periods: readonly string[]; pauses: readonly string[] } {
-  const { member, periods, pauses } = entry;
+export function membershipEngineColumns(entry: MembershipEntry): { members: readonly string[]; periods: readonly string[]; pauses: readonly string[]; requests: readonly string[] } {
+  const { member, periods, pauses, requests } = entry;
   const members = [
     member.customer,
     member.payer,
@@ -223,7 +240,7 @@ export function membershipEngineColumns(entry: MembershipEntry): { members: read
   const period = [periods.membership, periods.plan, periods.kind, periods.start, periods.end, periods.amount, periods.due, periods.state.column];
   const named = (list: readonly (string | null | undefined)[]) => [...new Set(list.filter((one): one is string => typeof one === 'string'))];
   const pause = pauses === undefined ? [] : [pauses.membership, pauses.from, pauses.until, pauses.fee, pauses.state.column];
-  return { members: named(members), periods: named(period), pauses: named(pause) };
+  return { members: named(members), periods: named(period), pauses: named(pause), requests: requests === undefined ? [] : named([requests.ref, requests.membership, requests.state.column]) };
 }
 
 /** What the word's checks read of the rest of the manifest. */
@@ -275,6 +292,7 @@ export function membershipsIssues(m: MembershipsManifest, index: TableIndex): Re
       ['plans', entry.plans.table],
       ['periods', entry.periods.table],
       ...(entry.pauses === undefined ? [] : ([['pauses', entry.pauses.table]] as const)),
+      ...(entry.requests === undefined ? [] : ([['requests', entry.requests.table]] as const)),
     ] as const) {
       const path = key === 'members' ? at('members') : at(key, 'table');
       if (index.table(table) === undefined) out.push({ path, message: `"${table}" is not a table of this app` });
@@ -418,12 +436,27 @@ export function membershipsIssues(m: MembershipsManifest, index: TableIndex): Re
 
     out.push(...memberPauseIssues(m, entry, at, { column, linkTo, values }));
 
+    // Told of a serious-reason cancel.
+    const { requests } = entry;
+    if (requests !== undefined) {
+      const ref = column(requests.table, requests.ref, 'text', 'requests', 'ref') as (ColumnShape & { unique?: boolean }) | undefined;
+      if (ref !== undefined && ref.unique !== true) out.push({ path: at('requests', 'ref'), message: `"${requests.table}.${requests.ref}" names one request: it must be unique` });
+      if (ref?.maxLength !== undefined && ref.maxLength < REQUEST_REF_MIN) out.push({ path: at('requests', 'ref'), message: `"${requests.table}.${requests.ref}" must take ${String(REQUEST_REF_MIN)} characters` });
+      linkTo(requests.table, requests.membership, members, 'requests', 'membership');
+      const stands = column(requests.table, requests.state.column, 'choice', 'requests', 'state', 'column');
+      if (stands !== undefined && stands.type !== 'enum') out.push({ path: at('requests', 'state', 'column'), message: `"${requests.table}.${requests.state.column}" says whether a request is decided: an enum column` });
+      values(requests.table, requests.state.column, [['open', requests.state.open], ['decided', requests.state.decided]], 'requests', 'state');
+      if (requests.state.open === requests.state.decided) out.push({ path: at('requests', 'state'), message: 'an open request and a decided one are two states' });
+      if (index.table(requests.table) !== undefined && tableOf(m, requests.table)?.states?.column === requests.state.column) out.push({ path: at('requests', 'state', 'column'), message: `"${requests.table}.${requests.state.column}" is moved by the engine: the table's states may not hold it` });
+    }
+
     // No stranger writes what only the engine writes.
     const engine = membershipEngineColumns(entry);
     for (const [key, table, list] of [
       ['member', members, engine.members],
       ['periods', periods.table, engine.periods],
       ...(entry.pauses === undefined ? [] : ([['pauses', entry.pauses.table, engine.pauses]] as const)),
+      ...(entry.requests === undefined ? [] : ([['requests', entry.requests.table, engine.requests]] as const)),
     ] as const) {
       const open = strangers(table);
       for (const ref of list) if (open.has(ref)) out.push({ path: at(key), message: `"${table}.${ref}" is written only by the engine, so no public entry may write it` });

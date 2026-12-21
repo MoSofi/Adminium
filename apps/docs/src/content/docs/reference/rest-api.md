@@ -1393,6 +1393,9 @@ POST /api/v1/public/memberships/preview
 POST /api/v1/public/memberships/join
 POST /api/v1/public/memberships/withdraw
 POST /api/v1/public/memberships/accept-price
+POST /api/v1/public/memberships/pause-preview
+POST /api/v1/public/memberships/pause
+POST /api/v1/public/memberships/resume
 GET /api/v1/public/texts/standing
 GET /api/v1/public/texts
 POST /api/v1/public/session/revoke-all

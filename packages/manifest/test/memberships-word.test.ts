@@ -217,6 +217,24 @@ describe('the memberships word', () => {
     expect(found(pausing({ pauses: { ...kept, table: 'membership_periods' } }))).toContain('is a table of another membership already');
   });
 
+  it('may be told of a serious-reason cancel by its ref, in a table only the engine writes', () => {
+    const told = { table: 'proofs', ref: 'ref', membership: 'membership_id', state: { column: 'state', open: 'open', decided: 'decided' } };
+    const telling = (requests: Doc = told, ref: Doc = {}) => {
+      const doc = app([entry({ requests })], { compatibility: { minAdminiumVersion: MEMBERSHIP_PEOPLE_FLOOR } });
+      tables(doc).push({ ref: 'proofs', columns: [{ ref: 'id', type: 'int', role: 'pk' }, { ref: 'ref', type: 'text', maxLength: 64, unique: true, ...ref }, { ref: 'membership_id', type: 'fk', references: 'memberships' }, { ref: 'state', type: 'enum', enum: ['open', 'decided'], default: 'open' }, { ref: 'note', type: 'text', maxLength: 80, nullable: true }] });
+      return doc;
+    };
+    expect(issues(telling())).toEqual([]);
+    expect(membershipEngineColumns(membershipEntrySchema.parse((telling()['memberships'] as Doc[])[0])).requests).toEqual(['ref', 'membership_id', 'state']);
+    expect(installFloorWords(telling()).find((one) => one.word === 'memberships.requests')).toEqual({ word: 'memberships.requests', path: 'memberships.0.requests' });
+    expect(found(telling(told, { unique: undefined }))).toContain('it must be unique');
+    expect(found(telling(told, { maxLength: 12 }))).toContain('must take 40 characters');
+    expect(found(telling({ ...told, state: { column: 'state', open: 'open', decided: 'open' } }))).toContain('are two states');
+    // There is no place in the word for a reason or a decision.
+    expect(found(telling({ ...told, reason: 'note' }))).toContain('memberships.0.requests');
+    expect(found(telling({ ...told, membership: 'id' }))).toContain('must be a link (fk)');
+  });
+
   it("may take a no-card trial's credits as a trial period, whose kind the column must take", () => {
     const withTrials = (kinds: string[]) => {
       const doc = app([entry({ periods: { ...(entry()['periods'] as Doc), trials: true } })], { compatibility: { minAdminiumVersion: '0.4.0-rc.14' } });

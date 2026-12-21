@@ -40,6 +40,7 @@ import { cancelDeclared, endOfDay, recordSeriousRequest } from './cancel-form.js
 import { readPlan } from './link.js';
 import { dayText, momentText } from './moments.js';
 import type { MembershipPlan } from './plans.js';
+import { tellRequest } from './request-rows.js';
 import { entryOf } from './settle.js';
 import { cancelNow, runningPeriod, unusedPart, type RefundFn } from './staff.js';
 import { DAY_MS } from './states.js';
@@ -128,7 +129,7 @@ export async function recordLetter(
   }
   if (input.kind !== 'extraordinary') return { ok: true, endsAt, request: false };
   const fresh = (await repo.get(membership.id)) ?? membership;
-  await recordSeriousRequest(deps.meta, fresh, { source: 'letter', reason: deps.crypto.encrypt(reason), address: null, locale: input.locale, receivedAt: input.receivedAt, wishedOn: wished, fallbackAt: fresh.status === 'ended' ? null : endsAt }, now);
+  await recordSeriousRequest(deps, entry, fresh, { source: 'letter', reason: deps.crypto.encrypt(reason), address: null, locale: input.locale, receivedAt: input.receivedAt, wishedOn: wished, fallbackAt: fresh.status === 'ended' ? null : endsAt }, now);
   const app = await appOf(deps, entry, membership).catch(() => ({ appName: membership.appKey }));
   await tellPaymentManagers(
     { meta: deps.meta, now: () => now, ...(deps.hub === undefined ? {} : { hub: deps.hub }) },
@@ -203,6 +204,8 @@ export async function decideRequest(
     endsAt = membership.status === 'ended' ? membership.endedAt : (endingOf(membership) ?? request.fallbackAt);
   }
   if (decided === null) return refused('This request changed meanwhile. Look again.');
+  // The app hears that it was decided, not how: what it kept for it goes.
+  await tellRequest(deps, entry, membership, decided).catch(() => false);
   await sendDecision(deps, entry, membership, decided, { endsAt, endedNow: decision.accept && decision.end === 'now', refund: decision.accept && refunded !== false ? decision.refund : null });
   return { ok: true, request: decided, refunded };
 }

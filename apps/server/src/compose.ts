@@ -617,6 +617,7 @@ import { registerMembershipsSettleHandler } from './memberships/settle.js';
 import { registerMembershipsStrayHandler } from './memberships/stray.js';
 import { enqueueMembershipsDaily, MEMBERSHIPS_DAILY_CRON, MEMBERSHIPS_DAILY_SCHEDULE, registerMembershipsDailyJob } from './memberships/daily.js';
 import { periodPaidJob, registerPeriodPaidJob } from './memberships/link.js';
+import { withdrawnChargePaid } from './memberships/give-back.js';
 import { pauseFeePaid } from './memberships/pauses.js';
 import { membershipStaffRoutes } from './routes/payments/memberships.js';
 import { plansInDatabase } from './memberships/staff.js';
@@ -3039,8 +3040,14 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   // A membership's settle: what its service says, written into meta and the app's mirror.
   // What ended or will pause, told to whatever was built on it (`memberships/changes.ts`): register with `.on` here.
   const membershipChanges = createMembershipChanges({ meta, enqueue: (input) => jobs.enqueue(input), registry: jobs.registry });
+  // The member's own refund, whenever its charge arrives (`memberships/give-back.ts`).
+  const withdrawalMoney = {
+    refund: async (attemptId: string, amount: string, key: string) => await membershipRefund(paymentRefundDeps, { attemptId, amount, key, note: 'Withdrawn within the legal period.', requestedBy: null, byMember: true }),
+    appName: async (connectionId: string, appKey: string) => (await appContact(meta, manager, appKey, connectionId).catch(() => null))?.name ?? appKey,
+  };
   const membershipDeps = {
     changes: membershipChanges,
+    withdrawnCharge: async (attemptId: string): Promise<unknown> => await withdrawnChargePaid({ meta, sources: paymentSources, writes: recordWrites, app, ...withdrawalMoney }, attemptId),
     meta,
     sources: paymentSources,
     writes: recordWrites,
@@ -3068,7 +3075,11 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     refund: async (attemptId: string, amount: string, key: string) =>
       await membershipRefund(paymentRefundDeps, { attemptId, amount, key, note: 'A serious reason accepted: the unused part of a membership ended on the day asked.', requestedBy: null, byMember: false }),
   });
-  registerPeriodPaidJob(jobs.registry, membershipDeps, (attemptId) => pauseFeePaid({ ...membershipDeps, refund: refundPauseFee }, attemptId));
+  registerPeriodPaidJob(jobs.registry, membershipDeps, async (attemptId, outcome) => {
+    if (outcome === 'not-ours') return pauseFeePaid({ ...membershipDeps, refund: refundPauseFee }, attemptId);
+    const back = await withdrawnChargePaid({ ...membershipDeps, ...withdrawalMoney }, attemptId);
+    return back === 'not-ours' || back === 'nothing' ? outcome : back;
+  });
   registerEndEveryJob(jobs.registry, membershipDeps);
   jobs.scheduler.registerSchedule(MEMBERSHIPS_DAILY_SCHEDULE, MEMBERSHIPS_DAILY_CRON, async () => {
     await enqueueMembershipsDaily(membershipDeps, (input) => jobs.enqueue(input), Date.now());

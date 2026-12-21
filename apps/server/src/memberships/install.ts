@@ -62,11 +62,13 @@ function storedEntry(entry: MembershipEntry, realId: (ref: string) => string | n
   const plans = real(entry.plans.table);
   const periods = real(entry.periods.table);
   const pauses = entry.pauses === undefined ? null : real(entry.pauses.table);
+  const requests = entry.requests === undefined ? null : real(entry.requests.table);
   for (const [ref, id] of [
     [entry.members, members],
     [entry.plans.table, plans],
     [entry.periods.table, periods],
     ...(entry.pauses === undefined ? [] : ([[entry.pauses.table, pauses]] as const)),
+    ...(entry.requests === undefined ? [] : ([[entry.requests.table, requests]] as const)),
   ] as const) {
     if (id === null) return { reason: `"${ref}" is not a table the install made` };
   }
@@ -83,6 +85,7 @@ function storedEntry(entry: MembershipEntry, realId: (ref: string) => string | n
       plans: { ...structuredClone(entry.plans), table: plans!, currency },
       periods: { ...structuredClone(entry.periods), table: periods! },
       ...(entry.pauses === undefined ? {} : { pauses: { ...structuredClone(entry.pauses), table: pauses! } }),
+      ...(entry.requests === undefined ? {} : { requests: { ...structuredClone(entry.requests), table: requests! } }),
     },
   };
 }
@@ -110,7 +113,7 @@ export async function installMemberships(input: InstallMembershipsInput): Promis
     const name = `memberships:${entry.members}`;
     const membersTable = input.realId(entry.members);
     // Every table is the app's own: one shared with another app, or taken over, is not the app's to sell memberships in.
-    const notOwn = [entry.members, entry.plans.table, entry.periods.table, ...(entry.pauses === undefined ? [] : [entry.pauses.table])]
+    const notOwn = [entry.members, entry.plans.table, entry.periods.table, ...(entry.pauses === undefined ? [] : [entry.pauses.table]), ...(entry.requests === undefined ? [] : [entry.requests.table])]
       .map((ref) => {
         const record = made.get(ref);
         if (record === undefined) return `"${ref}" is not a table this app made`;

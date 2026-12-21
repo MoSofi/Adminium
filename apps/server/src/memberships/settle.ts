@@ -20,7 +20,8 @@
  *      is paid time, recorded nowhere, and flagged.
  *   4. MONEY. A charged period refunded in full (or its dispute lost) paid
  *      for nothing; one with an open dispute is flagged and still counts
- *      (`money.ts`).
+ *      (`money.ts`). A plan of a fixed number of periods is told to end after
+ *      the last one, where the service keeps no count of its own.
  *   5. MOVE. The status, read by date (`states.ts`), compare-and-set on the
  *      membership's version; then the app's member row is brought in step.
  *      Never into past due while a period's bank debit is still processing,
@@ -49,6 +50,8 @@ export interface SettleDeps extends MirrorDeps {
   subscriptionFor: (key: string, mode: PaymentMode) => Promise<SubscriptionLookup>;
   enqueue: (input: { kind: string; payload: Record<string, unknown>; dedupeKey: string; maxAttempts: number }) => Promise<unknown>;
   now?: () => number;
+  /** A paid charge of a membership withdrawn from: given back, or owed (`give-back.ts`). */
+  withdrawnCharge?: (attemptId: string) => Promise<unknown>;
 }
 
 export type SettleOutcome = { state: 'gone' | 'not-provider' | 'pending' | 'held' } | { state: 'settled'; status: Membership['status']; periods: number };
@@ -227,7 +230,7 @@ export async function settleMembership(deps: SettleDeps, membershipId: string): 
   }
 
   // 2. Check what the subscription still is.
-  const state = refOrThrow(await service.status(membership.subscriptionRef!));
+  let state = refOrThrow(await service.status(membership.subscriptionRef!));
   let look = lookAt(membership, state);
   if (look === 'binding') {
     await flag(deps, membership, look, now());
@@ -270,6 +273,8 @@ export async function settleMembership(deps: SettleDeps, membershipId: string): 
   for (const kept of await repo.periodsOf(membership.id)) {
     if (kept.attemptId === null || (kept.state !== 'paid' && kept.state !== 'refunded' && kept.state !== 'disputed')) continue;
     const money = await moneyStateOfAttempt(deps.meta, kept.attemptId);
+    // Withdrawn from: a charge confirmed since, or one whose refund failed, is looked at again.
+    if (membership.withdrawal !== null && money === 'paid') await deps.withdrawnCharge?.(kept.attemptId);
     if (money === null || money === kept.state) continue;
     // When the bank opened the dispute, as the payment half keeps it, for the panel.
     const opened = money === 'disputed' && kept.disputedAt === null ? ((await paymentAttemptsRepo(deps.meta).byId(kept.attemptId))?.dispute?.at ?? now()) : null;
@@ -277,6 +282,13 @@ export async function settleMembership(deps: SettleDeps, membershipId: string): 
     if (kept.periodKey === null) continue;
     if (money === 'disputed') await mirrorPeriodState(deps, entry, membership.connectionId, kept.periodKey, 'disputed', 'paid');
     else if (money === 'paid' && kept.state === 'disputed') await mirrorPeriodState(deps, entry, membership.connectionId, kept.periodKey, 'paid', 'disputed');
+  }
+
+  // A plan of a fixed number of periods, at a service that keeps no count of its own: the last one paid, it is told to stop there.
+  if (state.status === 'active' && !state.cancelAtPeriodEnd && state.cancelAt === null && membership.priceId !== null) {
+    const price = await repo.price(membership.priceId);
+    const served = price?.maxCycles == null || price.cyclesEnforced ? 0 : (await repo.periodsOf(membership.id)).filter((one) => one.kind === 'period' && (one.state === 'paid' || one.state === 'disputed' || one.state === 'refunded')).length;
+    if (price?.maxCycles != null && !price.cyclesEnforced && served >= price.maxCycles) state = refOrThrow(await service.cancel(membership.subscriptionRef!, { at: 'period_end' }));
   }
 
   // 5. The status, read by date, then the mirror.

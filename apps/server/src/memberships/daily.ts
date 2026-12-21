@@ -53,6 +53,7 @@ import { entryOf, ServiceAway, settleMembership, type SettleDeps } from './settl
 import { DAY_MS, PROVIDER_RULE_CAP_MS, ruleOnPastDue } from './states.js';
 import { ukCovers, ukNoticesOf, type UkNoticeDeps } from './uk.js';
 import { sendUsPriceNotice } from './price-consent.js';
+import { tellRequests } from './request-rows.js';
 import { carryOutRequests, sendFormEnding } from './requests.js';
 import { stepPauses } from './pauses.js';
 import type { RefundFn } from './staff.js';
@@ -196,6 +197,12 @@ export async function runMembershipsDaily(deps: MembershipsDailyDeps, connection
     if (page.length < PAGE) break;
   }
   await stepPauses(deps, connectionId, tally);
+  tally.failed += (await tellRequests(deps, connectionId)).failed;
+  // A bank debit on its way when its member withdrew, with no word from the service since: asked again for two months.
+  for (const one of await repo.withdrawnSince(connectionId, now() - 60 * DAY_MS)) {
+    if (one.way !== 'provider' || !(await repo.periodsOf(one.id)).some((period) => period.state === 'due' && period.providerRef !== null)) continue;
+    await settleMembership(deps, one.id).catch(() => undefined);
+  }
   // What ended or was paused while nobody was told (a server stopped in between): the last three days' ends, every pause.
   if (deps.changes !== undefined) for (const one of await repo.endedSince(connectionId, now() - 3 * DAY_MS)) await deps.changes.tell(one).catch(() => false);
   try {

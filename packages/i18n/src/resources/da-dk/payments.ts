@@ -201,6 +201,8 @@ export default {
       "prices": "Medlemskaber i {app} med en pris sat hos {provider}, ikke en af appens planer: {n}.",
       "pastDue": "Forfaldne medlemskaber i {app}: {n}.",
       "stuck": "Hændelser om medlemskaber, der ikke kunne afregnes: {n}.",
+      "refundOwedTitle": "Der skyldes en refundering",
+      "refundOwed": "Et medlem af {app} har fortrudt, og betalingstjenesten gav ikke {amount} tilbage. Betal beløbet på en anden måde, f.eks. ved bankoverførsel, senest {date}.",
       "endedTalking": "Et medlemskab er afsluttet her, men dets abonnement hos {provider} sender stadig nyt. Tjek, at {provider} er holdt op med at trække betaling.",
       "silent": "Medlemskaber blev fornyet hos {provider}, men der kom ingen besked. Fornyelser findes nu ved at spørge, langsommere.",
       "putRight": "Medlemsrækker i {app}, der ikke længere svarede til deres medlemskaber, nu rettet: {n}.",

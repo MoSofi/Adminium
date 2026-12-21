@@ -22,6 +22,7 @@ import type { MembershipEntry } from '@adminium/manifest';
 import type { Membership, MembershipPause, MembershipPeriod, MetaDb } from '@adminium/meta';
 
 import type { FastifyInstance } from 'fastify';
+import type { Kysely } from 'kysely';
 
 import { afterRecordWrite } from '../crud/after-record-write.js';
 import type { Row } from '../crud/mask.js';
@@ -300,6 +301,50 @@ export async function mirrorPause(deps: MirrorDeps, entry: MembershipEntry, paus
   await writes.update({ target, pk, values, before, context: context(), announce: async (outcome) => (outcome.count === 0 ? undefined : announced(deps, at, 'update', pk, outcome.before ?? before, outcome.after)) });
   await rehashed(deps, at, pk);
   return true;
+}
+
+/** Makes a serious-reason request's row in the app's table, or moves the one there, and answers its key. One made before under the same ref is taken up. */
+export async function mirrorRequestRow(
+  deps: MirrorDeps,
+  entry: { members: string; requests: NonNullable<MembershipEntry['requests']> },
+  membership: Membership,
+  request: { ref: string; rowKey: string | null; state: 'open' | 'decided' },
+): Promise<string> {
+  const { requests } = entry;
+  const at = await found(deps, membership.connectionId, requests.table);
+  const { table, target } = at;
+  const writes = deps.writes ?? createWriteService(writeStores(deps.meta));
+  const values = prepared(table, { [requests.state.column]: requests.state[request.state] });
+  // The server stopped after the row was made and before its key was kept: the ref is unique, so it is found by it.
+  const rowKey = request.rowKey ?? (await rowByRef(at, requests.ref, request.ref));
+  if (rowKey !== null) {
+    const pk = pkOfRowKey(table, rowKey);
+    const before = pk === null ? null : await deps.sources.readRow(membership.connectionId, requests.table, rowKey);
+    if (pk !== null && before !== null && !Object.entries(values).every(([column, value]) => sameStored(value, before[column]))) {
+      await writes.update({ target, pk, values, before, context: context(), announce: async (outcome) => (outcome.count === 0 ? undefined : announced(deps, at, 'update', pk, outcome.before ?? before, outcome.after)) });
+    }
+    return rowKey;
+  }
+  const members = await found(deps, membership.connectionId, entry.members);
+  const memberPk = pkOfRowKey(members.table, membership.memberKey!);
+  const row = await writes.create({
+    target,
+    values: { ...prepared(table, { [requests.ref]: request.ref, [requests.membership]: memberPk === null ? membership.memberKey : Object.values(memberPk)[0] }), ...values },
+    context: context(),
+    announce: async (created) => {
+      const pk = pkOf(table, created);
+      if (membership.mode === 'test' && memberPk !== null) await listTestPeriod(deps, members, memberPk, at, pk).catch(warned(deps, 'memberships: a test request could not be entered as sample data'));
+      await announced(deps, at, 'create', pk, null, created);
+    },
+  });
+  return rowKeyOf(table, row);
+}
+
+async function rowByRef(at: Found, column: string, ref: string): Promise<string | null> {
+  const db = at.target.db as unknown as Kysely<Record<string, Record<string, unknown>>> | undefined;
+  if (db === undefined) return null;
+  const row = await db.selectFrom(at.table.id).selectAll().where((eb) => eb(db.dynamic.ref(column), '=', ref as never)).executeTakeFirst();
+  return row === undefined ? null : rowKeyOf(at.table, row as Row);
 }
 
 /**
