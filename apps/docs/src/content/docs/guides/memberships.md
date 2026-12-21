@@ -516,7 +516,7 @@ then, and that signing in keeps it: anyone who knows an address and a first name
 
 **A serious reason** (extraordinary cancellation). Adminium never decides it: the membership is
 cancelled at its earliest end all the same, as the member's fallback, and a request waits in
-Studio → Payments → Memberships → "Serious-reason cancellations". A serious reason is often a
+Admin → Payments → Memberships → "Serious-reason cancellations". A serious reason is often a
 medical one, so only the owners (Super Admins) read it and decide; the other payment managers see
 that one waits. The owner accepts it, ending the membership now (the unused part of the period
 refunded, pre-filled) or on the day the member asked, or refuses it, saying why: the ordinary end

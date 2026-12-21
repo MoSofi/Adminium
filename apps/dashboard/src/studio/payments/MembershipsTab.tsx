@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * Studio → Payments → Memberships.
+ * Admin → Payments → Memberships.
  *
  * One card per member table an installed app declares: its head with the
  * switch, the counts in mono where a zero still shows, "Needs a look" linking

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * Studio → Payments → Memberships, mounted bare with `fetch`
+ * Admin → Payments → Memberships, mounted bare with `fetch`
  * stubbed, so the claims are about what reaches the wire and what the person
  * reads:
  *

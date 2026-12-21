@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * Studio → Payments → Memberships, and the member panel an app's staff open.
+ * Admin → Payments → Memberships, and the member panel an app's staff open.
  *
  *   GET   /payments/memberships                 every member table: its settings and counts
  *   PATCH /payments/memberships/settings        the admin's switches for one member table

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * Studio → Payments → Memberships → cancellations for a serious reason.
+ * Admin → Payments → Memberships → cancellations for a serious reason.
  *
  * One line per request a member sent on the cancel page, or staff recorded
  * from a letter or an e-mail: when it arrived, how, the end asked and the

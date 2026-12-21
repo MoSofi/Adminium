@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * Studio → Payments → Memberships: the member tables, their switches and
+ * Admin → Payments → Memberships: the member tables, their switches and
  * counts, the bulk actions (`routes/payments/memberships.ts`). Typed by hand
  * after the route's zod shapes until the generated client carries them.
  */

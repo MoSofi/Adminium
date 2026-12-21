@@ -4094,7 +4094,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       await api.register(inboundEvents.doorRoutes());
       // Refunding a payment: what the dialog shows, and the confirm step.
       await api.register(paymentRefundRoutes(paymentRefundDeps));
-      // Studio → Payments → Memberships, and the member panel; a refund goes through the refund flow as the person who asked.
+      // Admin → Payments → Memberships, and the member panel; a refund goes through the refund flow as the person who asked.
       await api.register(
         membershipStaffRoutes({
           meta,
