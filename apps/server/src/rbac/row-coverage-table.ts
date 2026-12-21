@@ -805,6 +805,8 @@ export const ROW_COVERAGE: Readonly<Record<string, RowMark>> = {
   'POST /api/v1/payments/memberships/end-every': rows('system', "The payment managers' bulk end: every membership of a table, mirrored into the member rows as the system."),
   'POST /api/v1/payments/memberships/rehearse': rows('system', "A test membership walked on by a payment manager; its rows are written as the system."),
   'POST /api/v1/payments/memberships/trials-early': rows('system', "The payment managers' bulk move of trials; the member rows are written as the system."),
+  'GET /api/v1/payments/memberships/requests': noRows("The cancellations for a serious reason Adminium keeps for one member table; no row of the app's tables is read."),
+  'POST /api/v1/payments/memberships/request': rows('system', "An owner's decision on a serious reason: the membership it ends is mirrored into the member's rows as the system, and the address on file read as the system."),
   'POST /api/v1/payments/panel': rows('visible', 'One record as its reader reaches it; a row their row limits hide answers as one that is not there.'),
   'POST /api/v1/payments/record-payment': rows('visible', 'Recorded only on a record the person may change and reaches under their own row limits; written into its payments as a payment write.'),
   'POST /api/v1/payments/record-refund': rows('visible', 'Recorded only against a payment on a record the person may change and reaches under their own row limits; written as a dated money event and into its payments.'),
