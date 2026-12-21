@@ -15,17 +15,19 @@
  * Every secret here is an obviously fake value; a provider's shape is built
  * at run time.
  */
+import { generateKeyPairSync } from 'node:crypto';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import BetterSqlite3 from 'better-sqlite3';
 import type { AppManifest } from '@adminium/manifest';
-import { createSqliteMetaDb, firstRun, settingsRepo, type MetaDb } from '@adminium/meta';
+import { createSqliteMetaDb, firstRun, settingsRepo, videoRepo, type MetaDb } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { encryptSecret } from '../src/config/secrets.js';
 import { emailSecretKey } from '../src/email/config.js';
+import { storageCryptoFromSecret } from '../src/files/crypto.js';
 import { readContent } from '../src/apps/save/gates/content.js';
 import { collectKnownSecrets, scanForSecrets, type KnownSecret } from '../src/apps/save/gates/secrets.js';
 import { secretWarnings } from '../src/apps/save/gates/warnings.js';
@@ -48,6 +50,7 @@ describe('a hard refusal rests on real secrets', () => {
   let meta: MetaDb;
   let dir: string;
   let secrets: KnownSecret[];
+  const videoKey = generateKeyPairSync('ed25519').privateKey.export({ type: 'pkcs8', format: 'pem' }).toString();
 
   beforeAll(async () => {
     dir = await mkdtemp(join(tmpdir(), 'secret-reach-'));
@@ -61,6 +64,7 @@ describe('a hard refusal rests on real secrets', () => {
       from: 'orders@shop.corner.example.test',
       secure: false,
     });
+    await videoRepo(meta).keepSigningKey('adminium-video', 'key_1', storageCryptoFromSecret(TEST_SECRET).encrypt(videoKey), Date.now());
     await writeFile(join(dir, '.env'), `PUBLIC_SITE=${FAKE.site}\nSHOP_API_KEY=${FAKE.apiKey}\nDATABASE_URL=postgres://shop:${FAKE.dbPassword}@db-9.internal.example:5432/shop\nSHOP_NAME=Corner shop downtown\n`);
     await writeFile(join(dir, '.env.local'), `LOCAL_SECRET=${FAKE.localSecret}\n`);
     await writeFile(join(dir, '.env.production'), `SHOP_TOKEN=${FAKE.productionToken}\n`);
@@ -90,6 +94,11 @@ describe('a hard refusal rests on real secrets', () => {
     for (const value of [FAKE.apiKey, FAKE.dbPassword, FAKE.localSecret, FAKE.productionToken, FAKE.smtpPassword]) {
       expect(leaks(`const k = '${value}';`), value).toEqual([{ kind: 'secret', file: 'source/src/config.ts', line: 1 }]);
     }
+  });
+
+  it('refuses the video service\'s signing key, whole or its body on one line', () => {
+    const body = videoKey.split('\n').filter((line) => line !== '' && !line.startsWith('-----')).join('');
+    for (const text of [videoKey, `const k = '${body}';`]) expect(leaks(text)).toContainEqual(expect.objectContaining({ kind: 'secret', file: 'source/src/config.ts' }));
   });
 
   it('still asks about a known value in Save as app', () => {
