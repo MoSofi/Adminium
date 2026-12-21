@@ -22,6 +22,9 @@ import { auditRepo, rolesRepo, usersRepo, videoRepo } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { MEDIA_TOKEN_SLACK_MS } from '../src/public-api/media-token.js';
+import { readVideoPull, videoPullKey } from '../src/routes/video/index.js';
+import { TEST_SECRET } from './helpers.js';
+import { mp4 } from './media-files.js';
 import { adminPasswordHash, ADMIN_PASSWORD, sessionCookie } from './auth-helpers.js';
 import { installInvoicing, invoicingManifest, LEGS, writerFor, type InvoicingHarness } from './invoicing-install.helpers.js';
 import { servePublic, type Served } from './public-lane.helpers.js';
@@ -220,4 +223,52 @@ describe.each(LEGS)('a film on the video service — %s', (dialect, available) =
     expect((await hook(back.body, back.headers)).statusCode).toBe(200);
     expect((await link(1, ada)).statusCode).toBe(200);
   });
+
+  it.skipIf(!available)('hands a film already kept here to the service by a pull link an hour long', async () => {
+    const bytes = mp4(30, 4);
+    const up = await inject('POST', `/api/v1/files?filename=made.mp4&connectionId=${h.connectionId}`, bytes, { 'content-type': 'video/mp4' });
+    expect(up.statusCode, up.body).toBe(201);
+    const fileId = (up.json() as { data: { id: string } }).data.id;
+    // With no bucket and no public address the service could not reach it.
+    const nowhere = await inject('POST', '/api/v1/video/from-file', { connectionId: h.connectionId, table: tableId, column: 'film', recordId: '2', fileId });
+    expect(nowhere.statusCode).toBe(409);
+    expect((nowhere.json() as { error: { code: string } }).error.code).toBe('VIDEO_UNREACHABLE');
+    // The same instance at its public address.
+    const keyId = (h.reply['publicAccess'] as { keyId: string }).keyId;
+    const there = await servePublic(h, keyId, { ADMINIUM_DATA_DIR: dataDir, ADMINIUM_PUBLIC_ORIGIN: 'https://school.example.com', ...fake.env });
+    const res = await there.composed.app.inject({ method: 'POST', url: '/api/v1/video/from-file', headers: { cookie, host: 'school.example.com' }, payload: { connectionId: h.connectionId, table: tableId, column: 'film', recordId: '2', fileId } });
+    await there.close();
+    expect(res.statusCode, res.body).toBe(200);
+    const made = (res.json() as { data: { id: string; state: string; recordId: string } }).data;
+    expect(made).toMatchObject({ state: 'processing', recordId: '2' });
+    const asked = fake.calls.filter((call) => call.path === '/v1/assets').at(-1)!.body as { input_url: string; passthrough: string; title: string };
+    expect(asked.passthrough).toBe(made.id);
+    expect(asked.title).toBe('made.mp4');
+    // On this server's disk: a link to this server, for that one file.
+    const link = new URL(asked.input_url);
+    expect(link.origin).toBe('https://school.example.com');
+    const token = link.pathname.replace('/api/v1/integrations/video/pull/', '');
+    expect(readVideoPull(videoPullKey(TEST_SECRET), token, Date.now())).toBe(fileId);
+    expect(readVideoPull(videoPullKey(TEST_SECRET), token, Date.now() + 3_601_000)).toBeNull();
+    const pulled = await served.composed.app.inject({ method: 'GET', url: link.pathname });
+    expect(pulled.statusCode).toBe(200);
+    expect(pulled.headers['content-type']).toBe('video/mp4');
+    expect(pulled.rawPayload.equals(bytes)).toBe(true);
+    // A token changed by a byte, or for another file, serves nothing.
+    expect((await served.composed.app.inject({ method: 'GET', url: `${link.pathname.slice(0, -2)}xx` })).statusCode).toBe(404);
+    // The row takes the film it was made for.
+    const own = await inject('PATCH', `/api/v1/data/${h.connectionId}/${tableId}/2`, { values: { film: made.id } });
+    expect(own.statusCode, own.body).toBe(200);
+    expect(await auditRepo(h.meta).list({ action: 'video.from-file' })).toHaveLength(1);
+  });
+
+  it.skipIf(!available)('hands over no file that is not a video, nor one of another person’s', async () => {
+    const text = await inject('POST', `/api/v1/files?filename=a.vtt&connectionId=${h.connectionId}`, 'WEBVTT\n\n', { 'content-type': 'text/vtt' });
+    expect(text.statusCode, text.body).toBe(201);
+    const notVideo = await inject('POST', '/api/v1/video/from-file', { connectionId: h.connectionId, table: tableId, column: 'film', recordId: '2', fileId: (text.json() as { data: { id: string } }).data.id });
+    expect(notVideo.statusCode).toBe(404);
+    const unknown = await inject('POST', '/api/v1/video/from-file', { connectionId: h.connectionId, table: tableId, column: 'film', recordId: '2', fileId: 'file_01JZ0000000000000000000000' });
+    expect(unknown.statusCode).toBe(404);
+  });
 });
+

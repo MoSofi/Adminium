@@ -4102,6 +4102,10 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
               return found === undefined || found.file === undefined ? null : { name: column };
             },
             // The record there, and one the person's role reaches for this action.
+            meta,
+            storage,
+            publicOrigin: env.ADMINIUM_PUBLIC_ORIGIN,
+            secret: env.ADMINIUM_SECRET,
             reachesRecord: async (request, record, action) => {
               const view = await factsViewFor(meta, record.connectionId);
               if (view === null || !view.model.tables.some((one) => one.id === record.table)) return false;
@@ -4119,7 +4123,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
             },
           }),
         );
-        await api.register(videoWebhookRoutes({ video }));
+        await api.register(videoWebhookRoutes({ video, meta, storage, secret: env.ADMINIUM_SECRET }));
       }
       // Where a carrier calls back about a parcel: no session, the token in its address is the gate.
       await api.register(shippingWebhookRoutes({ meta, manifests: appManifests, secret: env.ADMINIUM_SECRET, enqueue: (input) => jobs.enqueue(input) }));

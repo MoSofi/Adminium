@@ -115,5 +115,6 @@ export default {
     "draftFailed": "Milo konnte daraus keine Seite schreiben. Versuchen Sie es noch einmal oder beschreiben Sie die Seite mit anderen Worten."
   },
   "VIDEO_HOURS_USED_UP": "Diese Schule hat ihre Videostunden für diesen Monat aufgebraucht. Fügen Sie auf der Seite „Abrechnung“ Stunden hinzu oder warten Sie auf den neuen Monat.",
-  "VIDEO_UNAVAILABLE": "Der Videodienst ist nicht erreichbar. Versuchen Sie es in einer Minute erneut."
+  "VIDEO_UNAVAILABLE": "Der Videodienst ist nicht erreichbar. Versuchen Sie es in einer Minute erneut.",
+  "VIDEO_UNREACHABLE": "Der Videodienst kann diese Datei nicht erreichen. Legen Sie Dateien in einem Bucket ab oder geben Sie diesem Server eine öffentliche Adresse."
 } as const;

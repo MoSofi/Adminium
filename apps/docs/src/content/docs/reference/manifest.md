@@ -6410,6 +6410,12 @@ The column takes only a film uploaded for that record. The link's reply then say
 `ready` its `hlsUrl` is the film's HLS address with a token the server signed, until `expiresAt`.
 Ask again before then and play on from the second reached. A file's link says `"kind": "file"`.
 
+A video already kept as a file (one Adminium Studio rendered, one uploaded before) goes to the
+service by a pull link instead: `POST /api/v1/video/from-file` with the same fields and the file's
+`fileId`. The service fetches the file itself, by a presigned address when the file is in a
+bucket, else by a link to this server signed for that file and an hour (this needs
+`ADMINIUM_PUBLIC_ORIGIN`). The reply's `id` goes into the column the same way.
+
 The public client's player does all of this for one column of one row
 (`@adminium/public-client/player`, with `@videojs/html` 10 in the app's own build):
 `mountPlayer(element, { client, target: { ref, rowId, column }, captions, title })` plays a file or

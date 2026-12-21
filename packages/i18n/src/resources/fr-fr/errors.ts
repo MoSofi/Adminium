@@ -115,5 +115,6 @@ export default {
     "draftFailed": "Milo n’a pas pu écrire de page à partir de cela. Réessayez, ou décrivez la page autrement."
   },
   "VIDEO_HOURS_USED_UP": "Cette école a utilisé ses heures de vidéo pour ce mois. Ajoutez des heures sur la page Facturation ou attendez le mois prochain.",
-  "VIDEO_UNAVAILABLE": "Le service vidéo est injoignable. Réessayez dans une minute."
+  "VIDEO_UNAVAILABLE": "Le service vidéo est injoignable. Réessayez dans une minute.",
+  "VIDEO_UNREACHABLE": "Le service vidéo ne peut pas atteindre ce fichier. Gardez les fichiers dans un bucket, ou donnez à ce serveur une adresse publique."
 } as const;

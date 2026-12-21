@@ -115,5 +115,6 @@ export default {
     "draftFailed": "Milo 無法據此寫出頁面。請重試，或換個說法描述這個頁面。"
   },
   "VIDEO_HOURS_USED_UP": "本校本月的影片時數已用完。請在「帳單」頁面新增時數，或等待下個月。",
-  "VIDEO_UNAVAILABLE": "無法連線至影片服務。請一分鐘後再試。"
+  "VIDEO_UNAVAILABLE": "無法連線至影片服務。請一分鐘後再試。",
+  "VIDEO_UNREACHABLE": "影片服務無法存取此檔案。請將檔案存放在儲存貯體中，或為此伺服器設定公開位址。"
 } as const;

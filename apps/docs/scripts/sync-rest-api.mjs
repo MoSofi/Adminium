@@ -256,6 +256,8 @@ const DESCRIPTIONS = {
     'window — checking a database for an Adminium store already in it and adopting that store',
   system: 'Version and instance information',
   users: 'People on the server — invite, suspend, delete, assign roles',
+  video:
+    'Films on the streaming video service, when the operator set one (`ADMINIUM_VIDEO_*`): an upload address for one record\'s file column, a film already kept here sent by pull link, and where a film stands',
   teams: 'Teams and who leads them: a lead reaches the rows of the people in the team',
   templates:
     'The templates list on adminium.dev — what Adminium Designer reads of a template before it offers a remix',

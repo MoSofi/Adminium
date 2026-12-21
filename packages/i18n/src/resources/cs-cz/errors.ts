@@ -115,5 +115,6 @@ export default {
     "draftFailed": "Milo z toho nedokázal napsat stránku. Zkuste to znovu nebo stránku popište jinými slovy."
   },
   "VIDEO_HOURS_USED_UP": "Tato škola vyčerpala své hodiny videa pro tento měsíc. Přidejte hodiny na stránce Fakturace, nebo počkejte na nový měsíc.",
-  "VIDEO_UNAVAILABLE": "Video služba není dostupná. Zkuste to znovu za minutu."
+  "VIDEO_UNAVAILABLE": "Video služba není dostupná. Zkuste to znovu za minutu.",
+  "VIDEO_UNREACHABLE": "Video služba se k tomuto souboru nedostane. Ukládejte soubory do bucketu, nebo dejte tomuto serveru veřejnou adresu."
 } as const;
