@@ -51,9 +51,9 @@
   },
   "devDependencies": {
     "@adminium/config": "workspace:*",
-    "@fontsource-variable/jetbrains-mono": "^5.3.0",
-    "@fontsource-variable/manrope": "^5.3.0",
-    "@fontsource/ibm-plex-sans-arabic": "^5.3.0",
+    "@fontsource-variable/jetbrains-mono": "^5.3.1",
+    "@fontsource-variable/manrope": "^5.3.2",
+    "@fontsource/ibm-plex-sans-arabic": "^5.3.1",
     "@tailwindcss/cli": "^4.3.5",
     "eslint": "catalog:",
     "tailwindcss": "^4.3.5",
