@@ -18,6 +18,7 @@ import {
 import { attachmentListConfigSchema, attachmentListDemoData } from './media-config.js';
 import type { AttachmentListConfig } from './media-config.js';
 import type { WidgetProps } from '../../registry/types.js';
+import { MadeWithAiChip, type FileMadeBy } from '../tables/made-chip.js';
 
 export { attachmentListConfigSchema, attachmentListDemoData };
 export type { AttachmentListConfig };
@@ -48,6 +49,8 @@ export interface Attachment {
    * the column still names.
    */
   heldIn?: { tag: string; note: string } | undefined;
+  /** That AI made the file, and with what: "Made with AI" beside its name. */
+  made?: FileMadeBy | null | undefined;
 }
 
 export interface AttachmentListProps {
@@ -121,6 +124,7 @@ export function AttachmentList({
                     {item.heldIn.tag}
                   </span>
                 )}
+                <MadeWithAiChip made={item.made} />
               </p>
               {size !== undefined && <MonoText className="text-caption text-fg-subtle">{size}</MonoText>}
               {item.heldIn === undefined ? null : <p className="text-caption text-fg-muted">{item.heldIn.note}</p>}

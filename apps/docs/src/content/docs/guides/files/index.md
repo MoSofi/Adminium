@@ -65,7 +65,7 @@ original filename.
 
 ### Turning it on
 
-**Studio → Pages → open a page → Columns.** Each column row says what the
+**Admin → Pages → open a page → Columns.** Each column row says what the
 column **Holds**: **Text**, **Picture** or **File**. The choice appears on
 `text` and `varchar` columns that hold a real value — not on a lookup, a
 reverse relation or a derived column, which have nothing to write to.
@@ -169,7 +169,7 @@ never attached to anything, and the daily sweep moves it to the trash after
 
 ### Turning them on
 
-**Studio → Pages → open a page → Files on each record.** The card appears on a
+**Admin → Pages → open a page → Files on each record.** The card appears on a
 records page that is bound to a table Adminium can resolve. (For the item's own
 picture, set a column to Picture under Columns instead.)
 
@@ -200,7 +200,7 @@ also sees a link under the list: **All files are on the Files page**.
 
 The page stops using it; the column and every file in it are left exactly as
 they are. Dropping a column is the one change Adminium cannot undo for you, so
-it stays a deliberate act in **Studio → Remap → Design**.
+it stays a deliberate act in **Admin → Remap → Design**.
 
 #### If your connection cannot be altered
 
@@ -289,7 +289,7 @@ preview is asked for: it is a document that can carry script.
 
 Files from outside (a form's file question, a guest's file for an app's column, a mail's attachment)
 can be handed to your own ClamAV before they are kept. Adminium does not install or run it: run
-`clamd` yourself, then set it up under **Studio → Storage → File scanning**, by its socket on this
+`clamd` yourself, then set it up under **Admin → Storage → File scanning**, by its socket on this
 server or by a host and port (`3310` is clamd's own). **Test** sends the standard anti-virus test
 file, so a scanner that answers but finds nothing is told apart from one that works. The card shows
 the last answer it had at once, and fills in a fresh one when the scanner replies, so a host that

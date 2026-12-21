@@ -334,6 +334,12 @@ export interface BootstrapData {
    */
   assistant?: { allowed: boolean; name: string };
   /**
+   * Whether an add-on's page may offer Adminium Studio: Studio is on for this
+   * server and this person holds `ai.make`. Optional only for fixtures
+   * predating it; absent reads as no.
+   */
+  studio?: { allowed: boolean };
+  /**
    * The session-bound CSRF token every mutating call echoes in
    * `x-adminium-csrf`. Optional here only so fixtures predating it keep
    * typechecking; the server always sends it (the field is required in the
@@ -480,7 +486,8 @@ export type SystemAction =
   | 'analytics.view'
   | 'translations.manage'
   | 'translations.ai'
-  | 'reviews.delete';
+  | 'reviews.delete'
+  | 'ai.make';
 
 /**
  * Does this session hold `system:<action>`? What the dashboard asks before it

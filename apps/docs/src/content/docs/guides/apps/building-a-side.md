@@ -402,7 +402,7 @@ What a customer may do is exactly the list the manifest grants.
 
 One install of an app can serve several **customer surfaces**: the open shop, a trade shop, a
 members' shop. They share the app's one customer side, its one back end and its one key. Each has
-its own domains, its own audience and its own skin, set by the owner on the app's page in Studio.
+its own domains, its own audience and its own skin, set by the owner on the app's page in Admin.
 An install that never adds one has exactly surface one, `main`, open to everyone, as before.
 
 `surface-config.json` says which surface it was served for:
@@ -638,7 +638,7 @@ script. When the path under the prefix (`/apps/maker/customer/p/our-story`, a la
 `/apps/maker/kiln/customer/p/our-story`, or `/p/our-story` on a domain mapped to the shop) names a live Landing
 page of that copy, on a surface open to everyone, your `index.html` is sent (`no-store`) with:
 
-- `<title>`: the page's title, a dash, then the site's name (the name the owner gave the app in Studio, else
+- `<title>`: the page's title, a dash, then the site's name (the name the owner gave the app in Admin, else
   your build's own `<title>`): `Our story — Birch Row`; the page's title alone when there is no name. The skin
   kit's `usePageHead` sets the same words when the page is drawn.
 - `<meta name="description">`, `og:title` and `og:description`: the page's own; your build's description is
@@ -670,7 +670,7 @@ as nothing new, and version 1 pages answer as above, so one build shows pages on
 ## Moving a copy to the site page format
 
 A copy made with "Make it yours" (or "Start with an app") never updates from its source, so on a server with
-sites it shows no Landing pages until it is rebuilt. Studio names each such copy. Ask the Designer "Move this
+sites it shows no Landing pages until it is rebuilt. Admin names each such copy. Ask the Designer "Move this
 copy to the new page format", or do it by hand, in the copy's own code:
 
 1. **The kit.** In `package.json`, take `@adminiumjs/skin-kit` `^1.3.0` (or later), and install.

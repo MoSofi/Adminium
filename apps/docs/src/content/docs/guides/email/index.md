@@ -72,7 +72,7 @@ reusable block and picked again in any template.
 The **Brand & sender** panel sets the brand name, the mark (twelve shipped
 marks, or your server's logo), the accent colour and the **from** name and
 address. The from address is chosen from the senders configured under
-*Studio → Settings → Email*; an address that is not configured cannot be
+*Admin → Settings → Email*; an address that is not configured cannot be
 picked, so a template can never send from an identity the relay would reject.
 
 ### Variables
@@ -146,12 +146,12 @@ The **Attachments** panel adds files to every send of the template:
 Images placed in the email itself come from the same library (or an `https`
 URL) and are embedded in the message rather than linked.
 
-Every send has a size cap, set under *Studio → Settings → Email*; a template
+Every send has a size cap, set under *Admin → Settings → Email*; a template
 whose attachments exceed it cannot be saved.
 
 ## Senders
 
-*Studio → Settings → Email* holds the SMTP relay and the list of **senders**
+*Admin → Settings → Email* holds the SMTP relay and the list of **senders**
 — the from addresses a template may use. The relay's own address is always
 the first sender; add more for a support desk or a newsletter identity.
 
@@ -164,7 +164,7 @@ A template can also name the sender it always goes as (**Send as**, in the
 ### Sending through Microsoft 365
 
 If your mail server is a Microsoft 365 host such as `smtp.office365.com` and you
-sign in with a username and password, **Studio → Settings → Email** shows a
+sign in with a username and password, **Admin → Settings → Email** shows a
 warning. Adminium signs in to SMTP with a password, and Microsoft is retiring
 that kind of sign-in, called SMTP AUTH Basic authentication.
 
@@ -209,7 +209,7 @@ requires modern sign-in for Outlook.com, so use another mail relay there.
 
 Password-reset and invitation emails carry a link back to Adminium. The
 address that link opens is **Address in email links** under
-*Studio → Settings → Email*: a scheme, a host and, if you need one, a port,
+*Admin → Settings → Email*: a scheme, a host and, if you need one, a port,
 such as `https://admin.example.com`. A path is refused.
 
 You rarely have to type it. While the field is empty, Adminium fills it in

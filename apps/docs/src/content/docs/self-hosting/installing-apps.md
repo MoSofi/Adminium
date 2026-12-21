@@ -7,7 +7,7 @@ sidebar:
 
 An **app** is a whole product Adminium hosts for you — an appointment desk, a client portal, a
 box office — served at `/apps/<key>/<side>/` and backed by tables in *your* database. Apps are
-installed and managed from **Studio → Hosted apps**.
+installed and managed from **Admin → Hosted apps**.
 
 Whatever an app's source, the way in is the same: its sha512 hash is verified against a pinned
 value, the archive is unpacked under hardened limits, its manifest is validated, and **every table
@@ -325,7 +325,7 @@ does not match the fingerprint you pasted cannot be installed.
 
 An app made in [a project of your own](/projects/apps/) runs from the project's folder under
 `adminium dev` and `adminium start`, with nothing to upload: the installed list marks it **From this
-project's folder**, and the folder, not Studio, installs, changes and removes it
+project's folder**, and the folder, not Admin, installs, changes and removes it
 ([Run it from the folder](/projects/apps/#run-it-from-the-folder)).
 
 To install it on another Adminium, it installs the same way as a sideloaded one.
@@ -369,7 +369,7 @@ app is installed, and a [storage destination](/self-hosting/env-vars/#adminium_s
 hold it. So on a host that empties the data directory on every deploy — DigitalOcean App Platform,
 or a container with no volume — **every installed app is lost at the next deploy**:
 
-- Studio lists it under **Installed apps** marked **Missing**, with a line saying its files are not
+- Admin lists it under **Installed apps** marked **Missing**, with a line saying its files are not
   on this server. The shelf shows the same badge in place of the green "Installed".
 - Its `/apps/…` addresses answer `503` with the code `APP_FILES_MISSING`. Before 0.3.0 they
   answered the dashboard's "page not found" page with **HTTP 200**, so an uptime check that read

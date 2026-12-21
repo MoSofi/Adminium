@@ -166,7 +166,7 @@ export async function syncProjectDatabases(opts: SyncProjectDatabasesOptions): P
     if (connection.projectKey !== null && !configured.has(connection.projectKey)) {
       log(
         `Database "${connection.projectKey}" is no longer in the project config. Its connection is kept; ` +
-          'remove it in Studio if you no longer need it.',
+          'remove it in Admin if you no longer need it.',
       );
     }
   }
@@ -211,7 +211,7 @@ async function introspectAndGenerate(
   } catch (error) {
     warn(
       `Database "${key}": connected, but the pages could not be generated (${describe(error)}). ` +
-        'Generate them from Studio → Connections.',
+        'Generate them from Admin → Connections.',
     );
     return 0;
   }

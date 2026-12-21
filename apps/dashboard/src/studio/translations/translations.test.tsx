@@ -353,7 +353,7 @@ describe('a package’s page', () => {
     await renderAt('/studio/translations/app%3Aloyalty');
     const page = await screen.findByTestId('translations-no-folder');
     expect(within(page).getByRole('heading').textContent).toBe('This app’s screens can’t be edited yet');
-    expect(page.textContent).toContain('Studio › Apps › Loyalty Stamps');
+    expect(page.textContent).toContain('Admin › Apps › Loyalty Stamps');
     expect(within(page).getByRole('button', { name: 'Open in Apps' })).toBeTruthy();
   });
 });

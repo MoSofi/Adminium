@@ -20,7 +20,9 @@
  * pipeline's version (`picture-store.ts`; a new file id is a new picture:
  * files are never rewritten), then streamed from there. The entity tag is the
  * hash of the bytes served — never of the original, which would confirm a
- * guess at it. At most two pictures are cleaned at once, and one per
+ * guess at it. A picture AI made is served with the "made with AI" mark
+ * written in after the cleaning (`files/made-mark.ts`), and its tag is that
+ * of the marked bytes. At most two pictures are cleaned at once, and one per
  * address; one past that waits for nobody and is told to come back.
  *
  * Every refusal is the caller's one 404: which rule said no is nobody's
@@ -30,7 +32,9 @@ import { createHash } from 'node:crypto';
 import type { Readable } from 'node:stream';
 
 import { PUBLIC_PICTURE_MAX_BYTES } from '@adminium/manifest';
+import type { FileMade } from '@adminium/meta';
 
+import { carriesMadeMark, markMade } from '../files/made-mark.js';
 import { rateAddress } from './limiter.js';
 
 /** Bumped when the cleaning changes: a new version is a new entity tag, and the cache starts again. */
@@ -389,6 +393,13 @@ export function cleanPicture(bytes: Buffer, mime: string): CleanPicture {
   return { bytes: cleaned.bytes, mime: type as PictureMime, etag, width: cleaned.width, height: cleaned.height };
 }
 
+/** A cleaned picture with the "made with AI" mark written in, when AI made it; tagged by the bytes served. Any other picture as it is. */
+export function markedPicture(picture: CleanPicture, made: FileMade | null): CleanPicture {
+  if (made === null || !carriesMadeMark({ made, mime: picture.mime })) return picture;
+  const bytes = markMade(picture.bytes, picture.mime, made);
+  return { ...picture, bytes, etag: `"${PICTURE_PIPELINE}-${createHash('sha256').update(bytes).digest('hex')}"` };
+}
+
 /** How long a picture is kept before it is asked again: an unpublished one stops showing within it. */
 export const PICTURE_MAX_AGE_SECONDS = 300;
 
@@ -459,8 +470,12 @@ export async function readCapped(stream: Readable, max: number): Promise<Buffer>
 export interface PictureCache {
   tagOf(fileId: string): string | undefined;
   remember(fileId: string, etag: string): void;
-  /** Clean one picture; null when no place came free in time for it, or too many of this address already wait. */
-  clean(fileId: string, address: string, load: () => Promise<{ bytes: Buffer; mime: string }>): Promise<CleanPicture | null>;
+  /**
+   * Clean one picture; null when no place came free in time for it, or too
+   * many of this address already wait. A picture whose file says AI made it
+   * (`made`) is marked so once cleaned.
+   */
+  clean(fileId: string, address: string, load: () => Promise<{ bytes: Buffer; mime: string; made?: FileMade | null }>): Promise<CleanPicture | null>;
 }
 
 export function createPictureCache(maxTags = 10_000, waitMs = PICTURE_WAIT_MS): PictureCache {
@@ -507,7 +522,7 @@ export function createPictureCache(maxTags = 10_000, waitMs = PICTURE_WAIT_MS): 
       cleaningFor.add(who);
       const work = (async () => {
         const source = await load();
-        const picture = cleanPicture(source.bytes, source.mime);
+        const picture = markedPicture(cleanPicture(source.bytes, source.mime), source.made ?? null);
         remember(fileId, picture.etag);
         return picture;
       })();

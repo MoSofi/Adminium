@@ -28,7 +28,7 @@
     "noteStripe": "Zaplatíte na stránce Stripe. Tento obchod vaši kartu nikdy neuvidí.",
     "notePaypal": "Zaplatíte na stránce PayPal. Tento obchod vaši kartu nikdy neuvidí.",
     "noteBoth": "Zaplatíte na stránce Stripe nebo PayPal. Tento obchod vaši kartu nikdy neuvidí.",
-    "staffNoWay": "Vidíte to jen vy: pro tento záznam není zapnutý žádný způsob online platby, a tak tato testovací stránka nabízí jen ukázkovou službu. Zapněte některý v Studio → Platby → Způsoby platby."
+    "staffNoWay": "Vidíte to jen vy: pro tento záznam není zapnutý žádný způsob online platby, a tak tato testovací stránka nabízí jen ukázkovou službu. Zapněte některý v Administraci → Platby → Způsoby platby."
   },
   "provider": {
     "stripe": "Stripe",

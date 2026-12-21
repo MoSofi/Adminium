@@ -70,7 +70,7 @@ taken back is unpaid again.
 - `clears` names 1–8 columns of the table, each once, that may be empty. It never names the state
   column, the key, or a column another rule writes (a stamp is emptied by `clearOnBack` instead).
   It is refused on a move not marked `undo`: `only a move marked undo empties columns as it goes`.
-  A states rule saved in Studio is held to the same checks.
+  A states rule saved in Admin is held to the same checks.
 - A move is taken by its target: the first listed from a state to another is the one made. A
   second move between the same two states is refused when either is marked `undo` or names
   `clears`: `another move from "picked_up" to "ready" comes first, so this one is never made`.

@@ -2,7 +2,7 @@
 
 # Set up texts: Connect the provider
 
-Open **Studio → Texts** and stay on the **Setup** tab.
+Open **Admin → Texts** and stay on the **Setup** tab.
 
 1. Choose **Twilio** or **Telnyx**.
 2. Copy the values from the provider's console:

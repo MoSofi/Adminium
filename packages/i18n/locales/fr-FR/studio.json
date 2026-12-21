@@ -107,6 +107,8 @@
       "on": "activé",
       "title": "Installés",
       "uninstall": "Désinstaller",
+      "fromHost": "Fourni par votre hébergeur",
+      "fromHostBody": "Votre hébergeur l’installe à chaque démarrage du serveur : il ne peut donc pas être désinstallé ici. Vous pouvez désactiver sa page.",
       "setUpInPayments": "Configurer dans Paiements",
       "paymentsWho": "Une personne ayant l’autorisation « Configurer les paiements » le configure dans Paiements.",
       "sourcesWhere": "Configurez ses sources sur son écran « Sources ».",
@@ -500,7 +502,7 @@
       "email": "Envoyer à",
       "noEmail": "À personne — garder sur la fiche",
       "noEmailSlot": "Ce type de document n'a pas de champ d'adresse : il ne peut pas être envoyé.",
-      "noSmtp": "Aucun serveur e-mail n'est configuré pour cet Adminium, rien ne peut donc être envoyé. Configurez-en un dans Studio → Paramètres → E-mail.",
+      "noSmtp": "Aucun serveur e-mail n'est configuré pour cet Adminium, rien ne peut donc être envoyé. Configurez-en un dans Administration → Paramètres → E-mail.",
       "stored": "Conservé sur la fiche, toujours."
     },
     "disabled": "désactivée",
@@ -695,7 +697,7 @@
     "openApp": "Ouvrir votre application",
     "run": "Générer le tableau de bord",
     "subtitle": "Une page par table incluse plus des tableaux de bord par domaine — intention :",
-    "successBody": "{pages} pages dans {groups} groupes de navigation — générées depuis votre schéma, modifiables dans le Studio.",
+    "successBody": "{pages} pages dans {groups} groupes de navigation — générées depuis votre schéma, modifiables dans l’Administration.",
     "successTitle": "Votre tableau de bord est prêt",
     "title": "Générez votre application",
     "blankBody": "Rien n’a été généré, comme vous l’avez demandé. Construisez votre première page à partir de cette connexion quand vous serez prêt.",
@@ -1880,7 +1882,7 @@
       "save": "Enregistrer les modifications",
       "saveFailed": "Impossible d’enregistrer les modifications",
       "schemaFailed": "Impossible de lister les tables",
-      "schemaFailedBody": "Cette connexion n’a peut-être pas encore été analysée. Lancez l’introspection depuis Studio → Connexions de données.",
+      "schemaFailedBody": "Cette connexion n’a peut-être pas encore été analysée. Lancez l’introspection depuis Administration → Connexions de données.",
       "title": "Modifier la page"
     },
     "empty": {
@@ -1947,9 +1949,9 @@
         "failed": "Cela n’a pas fonctionné",
         "partial": "Une des choses dont cette page a besoin ne peut pas être ajoutée pour vous ; elle restera donc incomplète.",
         "cannot": "Adminium ne peut pas ajouter celle-ci pour vous",
-        "cannotBody": "Cette page a besoin d’un lien vers une autre table, à configurer dans Studio → Schéma.",
+        "cannotBody": "Cette page a besoin d’un lien vers une autre table, à configurer dans Administration → Schéma.",
         "halfDone": "Les colonnes ont été ajoutées, mais Adminium n’a pas pu enregistrer leur signification",
-        "halfDoneBody": "Rien n’est à relancer — les colonnes existent. Définissez leur signification dans Studio → Schéma, ou demandez-le à un administrateur."
+        "halfDoneBody": "Rien n’est à relancer — les colonnes existent. Définissez leur signification dans Administration → Schéma, ou demandez-le à un administrateur."
       },
       "needs": "Pour construire cette page, la table a besoin de :",
       "noDdl": "Adminium ne peut pas modifier cette table pour vous",
@@ -1963,7 +1965,7 @@
       "slotOnly": "Rien dans cette table ne peut remplir sa zone « {slot} ».",
       "tag": {
         "title": "Utiliser une colonne que vous avez déjà",
-        "help": "Cela enregistre seulement ce que signifie la colonne. Votre base de données n’est pas modifiée et vous pouvez annuler dans Studio → Schéma.",
+        "help": "Cela enregistre seulement ce que signifie la colonne. Votre base de données n’est pas modifiée et vous pouvez annuler dans Administration → Schéma.",
         "action": "Utiliser cette colonne",
         "failed": "Cette colonne n’a pas pu être marquée"
       },
@@ -1982,9 +1984,9 @@
         "confirm": "Créer la table",
         "noDdl": "Adminium ne peut pas créer de table ici",
         "halfDone": "La table a été créée, mais Adminium n’a pas pu enregistrer la signification de ses colonnes",
-        "halfDoneBody": "Rien n’est à relancer — la table existe. Définissez la signification de ses colonnes dans Studio → Schéma, ou demandez-le à un administrateur.",
+        "halfDoneBody": "Rien n’est à relancer — la table existe. Définissez la signification de ses colonnes dans Administration → Schéma, ou demandez-le à un administrateur.",
         "notReread": "La table a été créée, mais Adminium n’a pas encore pu la relire",
-        "notRereadBody": "Rien n’est à relancer. Actualisez le schéma depuis Studio → Connexions de données, puis choisissez ici la nouvelle table."
+        "notRereadBody": "Rien n’est à relancer. Actualisez le schéma depuis Administration → Connexions de données, puis choisissez ici la nouvelle table."
       },
       "related": {
         "title": "Utiliser les dates d’une table liée",
@@ -2241,7 +2243,7 @@
     },
     "loadFailed": "Impossible de charger le projet",
     "mode": {
-      "dev": "Développement : le dossier et Studio restent synchronisés",
+      "dev": "Développement : le dossier et l’Administration restent synchronisés",
       "label": "Mode",
       "server": "Serveur : le dossier ne change qu’avec un déploiement"
     },
@@ -2457,13 +2459,13 @@
       "optionsAnything": "N’importe quoi",
       "optionsInline": "Ces valeurs",
       "optionsList": "Une liste",
-      "optionsListHelp": "Les listes elles-mêmes se modifient dans Studio → Listes.",
+      "optionsListHelp": "Les listes elles-mêmes se modifient dans Administration → Listes.",
       "optionsListLabel": "Liste",
       "optionsListUnavailable": "Les listes n’ont pas pu être lues.",
       "optionsMissingList": "{key} (absente de ce serveur)",
       "optionsPickList": "Choisir une liste…",
       "optionsSource": "Valeurs autorisées",
-      "optionsSourceHelp": "Une liste s’écrit une fois dans Studio et sert à toutes les colonnes qui la nomment.",
+      "optionsSourceHelp": "Une liste s’écrit une fois dans l’Administration et sert à toutes les colonnes qui la nomment.",
       "optionsValues": "Les valeurs",
       "decided": {
         "title": "Décidé par Adminium",
@@ -2605,7 +2607,7 @@
       "title": "Assistant"
     },
     "byo": {
-      "body": "Studio peut générer un prompt autonome à partir de votre schéma. Exécutez-le dans Claude Code, ChatGPT ou l’outil de votre choix, puis collez le JSON renvoyé dans l’assistant de connexion. Même validation, même revue, même résultat que la voie directe.",
+      "body": "Adminium peut générer un prompt autonome à partir de votre schéma. Exécutez-le dans Claude Code, ChatGPT ou l’outil de votre choix, puis collez le JSON renvoyé dans l’assistant de connexion. Même validation, même revue, même résultat que la voie directe.",
       "guarantee1": "Le prompt ne contient que votre schéma et des statistiques agrégées — jamais de données de lignes par défaut.",
       "guarantee2": "Aucun identifiant, URL d’instance ni justificatif n’y est intégré.",
       "guarantee3": "Les exécutions BYO ne font aucun appel réseau.",
@@ -3401,7 +3403,7 @@
     "title": "Analyse de votre schéma",
     "trust": "Nous ne faisons que lire votre schéma et vos données. Rien n’est modifié."
   },
-  "title": "Studio",
+  "title": "Administration",
   "translations": {
     "addLanguage": "Ajouter une langue",
     "added": {
@@ -3573,7 +3575,7 @@
       "authors": "Comment les auteurs ajoutent des traductions",
       "body": "Son auteur n’a pas encore déplacé ses mots dans un dossier translations/. Quand une mise à jour en apporte un, ses mots s’affichent ici, dans chaque langue de ce serveur, et vos modifications survivent dès lors à chaque mise à jour.",
       "openApps": "Ouvrir dans Apps",
-      "rename": "Les noms de ses tables, colonnes et pages peuvent toujours être renommés dans Studio › Apps › {name}.",
+      "rename": "Les noms de ses tables, colonnes et pages peuvent toujours être renommés dans Administration › Apps › {name}.",
       "title": "Les écrans de cette app ne peuvent pas encore être modifiés"
     },
     "noPackages": "Aucun paquet ne correspond à cette recherche.",
@@ -4453,7 +4455,7 @@
     "disableLine3": "Les tables, enregistrements et paramètres restent tels quels.",
     "crumb": "Apps",
     "sampleLedger": "La liste des enregistrements d’exemple d’Adminium",
-    "customerApiOff": "Ces pages s’ouvrent, mais elles ne peuvent rien lire ni enregistrer : l’API publique est désactivée. Activez-la dans Studio › Clés API.",
+    "customerApiOff": "Ces pages s’ouvrent, mais elles ne peuvent rien lire ni enregistrer : l’API publique est désactivée. Activez-la dans Administration › Clés API.",
     "customerNoAccess": "Ces pages s’ouvrent, mais elles ne peuvent rien lire ni enregistrer : l’application a été installée sans son accès public. Mettez-la à jour et autorisez-le.",
     "phone": "Application mobile",
     "phoneLine": "Cette application a une application mobile pour les clients. Adminium ne la sert à personne : elle s’exécute sur un téléphone et atteint, avec une clé à elle, ce que les invités peuvent atteindre. Désactiver les écrans clients l’arrête aussi.",
@@ -4564,7 +4566,7 @@
       "noEmailConfirmNetwork": "Une inscription ici est confirmée par e-mail, mais les fonctions réseau sont désactivées sur ce serveur : le lien de cet e-mail ne s’ouvrirait pas. Aucun e-mail ne part, et personne n’est inscrit tant qu’elles sont désactivées.",
       "noEmailConfirmDesktop": "Une inscription ici est confirmée par e-mail, mais l’application de bureau n’est pas joignable depuis Internet : le lien de cet e-mail ne s’ouvrirait pas. Aucun e-mail ne part, et personne n’est inscrit ici.",
       "noPublicAddress": "Cette application n’a pas d’adresse publique : aucun lien de connexion ne peut être envoyé. Associez un domaine à son côté client, ou définissez l’adresse publique du serveur.",
-      "currency": "Aucune devise n’est définie pour cette base de données : les montants de l’application s’affichent en dollars américains dans le tableau de bord et sans devise dans ses e-mails. Définissez-en une dans Studio › Connexions › Paramètres régionaux."
+      "currency": "Aucune devise n’est définie pour cette base de données : les montants de l’application s’affichent en dollars américains dans le tableau de bord et sans devise dans ses e-mails. Définissez-en une dans Administration › Connexions › Paramètres régionaux."
     },
     "createConfirmed": "Ajouter à {table} et recevoir un e-mail de confirmation",
     "phoneKey": "Donner à l’application mobile de l’app une clé à elle, pour ce que les invités peuvent déjà atteindre. Elle fonctionne depuis une application mobile, jamais depuis une page web."
@@ -8836,7 +8838,7 @@
       "emptyTitle": "{name} n’a pas encore d’informations sur l’entreprise.",
       "emptyBody": "Ses mentions légales, son formulaire de rétractation, sa page de paiement et ses reçus ne nomment aucun vendeur tant que vous ne remplissez pas ceci. Rien n’est jamais repris d’une autre application ni de ce serveur.",
       "fromAppTitle": "Lu dans les paramètres propres à {name}.",
-      "fromAppBody": "Enregistrez ici pour nommer plutôt l’entreprise depuis Studio : ces informations l’emportent alors sur les paramètres de l’application.",
+      "fromAppBody": "Enregistrez ici pour nommer plutôt l’entreprise depuis l’Administration : ces informations l’emportent alors sur les paramètres de l’application.",
       "who": "Qui vend ici",
       "whoSub": "Utilisé dans les mentions légales, le formulaire de rétractation, la page de paiement et les reçus. Par application : jamais repris d’une autre application.",
       "name": "Nom de l’entreprise",

@@ -91,7 +91,7 @@ Getting started text:
 > 2. Log in over SSH (or the Droplet console) as root. The login message shows the address. The setup password is in `/root/.digitalocean_passwords`. Keep a copy of that file: `ADMINIUM_SECRET` in it encrypts everything Adminium stores.
 > 3. Open `http://<your Droplet's IP>`, sign in to the setup prompt as `setup` with that password, and finish Adminium's wizard. Your PostgreSQL database is already connected.
 > 4. For HTTPS, point a domain's A record at the Droplet and run `adminium-droplet domain admin.example.com`.
-> 5. Email: DigitalOcean blocks outbound SMTP on ports 25, 465 and 587 on Droplets. Use a provider that listens on 2525 (Postmark, Brevo, Mailgun, SendGrid) in Studio → Settings → Email.
+> 5. Email: DigitalOcean blocks outbound SMTP on ports 25, 465 and 587 on Droplets. Use a provider that listens on 2525 (Postmark, Brevo, Mailgun, SendGrid) in Admin → Settings → Email.
 >
 > More: https://docs.adminium.dev/self-hosting/after-deploy/digitalocean-droplet/
 

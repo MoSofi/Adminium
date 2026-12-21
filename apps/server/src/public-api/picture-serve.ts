@@ -12,7 +12,8 @@
  *    from the tag in memory or the head of the cleaned copy (the caller's
  *    count runs between the two, as `beforeOpen`).
  *  - A cleaned copy is streamed; a picture never cleaned is cleaned now
- *    (bounded: two at once, one per address), kept, and sent.
+ *    (bounded: two at once, one per address), kept, and sent. A picture AI
+ *    made is kept and sent with the "made with AI" mark written in.
  */
 import type { StoredFile } from '@adminium/meta';
 import { MAIL_FILE_KIND, SHIPPING_LABEL_FILE_KIND } from '@adminium/meta';
@@ -94,7 +95,7 @@ export async function sendPictureFile(request: FastifyRequest, reply: FastifyRep
   try {
     picture = await cache.clean(file.id, request.ip, async () => {
       const opened = await storage.open(file);
-      return { bytes: await readCapped(opened.stream, PICTURE_MAX_BYTES), mime: file.mime };
+      return { bytes: await readCapped(opened.stream, PICTURE_MAX_BYTES), mime: file.mime, made: file.made };
     });
   } catch (error) {
     request.log.info({ fileId: file.id, reason: error instanceof Error ? error.message : String(error) }, 'a picture was not served');

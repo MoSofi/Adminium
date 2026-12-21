@@ -53,7 +53,7 @@ script. When the path under the prefix (`/apps/maker/customer/p/our-story`, a la
 `/apps/maker/kiln/customer/p/our-story`, or `/p/our-story` on a domain mapped to the shop) names a live Landing
 page of that copy, on a surface open to everyone, your `index.html` is sent (`no-store`) with:
 
-- `<title>`: the page's title, a dash, then the site's name (the name the owner gave the app in Studio, else
+- `<title>`: the page's title, a dash, then the site's name (the name the owner gave the app in Admin, else
   your build's own `<title>`): `Our story — Birch Row`; the page's title alone when there is no name. The skin
   kit's `usePageHead` sets the same words when the page is drawn.
 - `<meta name="description">`, `og:title` and `og:description`: the page's own; your build's description is

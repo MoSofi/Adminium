@@ -23,6 +23,7 @@ export const HOST_DECIDED_ENV: readonly string[] = [
   'ADMINIUM_BOOT_TOKEN',
   'ADMINIUM_STATIC_ROOT',
   'ADMINIUM_BUNDLED_ADD_ONS',
+  // The host's own add-ons (`ADMINIUM_OPERATOR_ADD_ONS`) are never a folder's to name either: on OPERATOR_DECIDED_ENV below.
   'ADMINIUM_BUNDLED_APPS',
   'ADMINIUM_BUNDLED_TEMPLATES',
   'ADMINIUM_DEMO_SEED_SCRIPT',

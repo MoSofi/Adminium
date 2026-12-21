@@ -101,7 +101,8 @@ export default {
     "analyticsView": "Zobrazit návštěvníky a to, co se počítá",
     "translationsManage": "Upravovat, importovat a exportovat překlady",
     "translationsAi": "Vyplňovat překlady pomocí AI",
-    "reviewsDelete": "Trvale mazat recenze"
+    "reviewsDelete": "Trvale mazat recenze",
+    "aiMake": "Vytvářet obsah pomocí AI"
   },
   "rename": {
     "failed": "Roli se nepodařilo přejmenovat",

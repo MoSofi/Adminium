@@ -213,7 +213,7 @@ async function sourceDatabase(dialect: Dialect, dataDir: string): Promise<{ dsn:
 let signIns = 0;
 
 /** `staticRoot`: a built dashboard to serve, for a look in a real browser. */
-export async function world(dialect: Dialect, opts: { staticRoot?: string; rateLimitScale?: number } = {}): Promise<World> {
+export async function world(dialect: Dialect, opts: { staticRoot?: string; rateLimitScale?: number; env?: Record<string, string>; compose?: Partial<Parameters<typeof composeServer>[0]> } = {}): Promise<World> {
   const dataDir = await mkdtemp(join(tmpdir(), 'row-limit-'));
   const meta = createSqliteMetaDb({ database: new BetterSqlite3(':memory:') });
   await firstRun(meta);
@@ -313,7 +313,7 @@ export async function world(dialect: Dialect, opts: { staticRoot?: string; rateL
 
   const runService = createRunService({ meta });
   const composed = await composeServer({
-    env: makeEnv({ HOST: '127.0.0.1', ADMINIUM_DATA_DIR: dataDir, ...(opts.rateLimitScale === undefined ? {} : { ADMINIUM_RATE_LIMIT_SCALE: String(opts.rateLimitScale) }) }),
+    env: makeEnv({ HOST: '127.0.0.1', ADMINIUM_DATA_DIR: dataDir, ...(opts.rateLimitScale === undefined ? {} : { ADMINIUM_RATE_LIMIT_SCALE: String(opts.rateLimitScale) }), ...opts.env }),
     metaStore: { meta, url: 'sqlite::memory:', engine: 'sqlite', source: 'embedded', close: async () => Promise.resolve() },
     manager,
     runService,
@@ -323,6 +323,7 @@ export async function world(dialect: Dialect, opts: { staticRoot?: string; rateL
     logger: false,
     telemetry: false,
     ...(opts.staticRoot === undefined ? {} : { staticRoot: opts.staticRoot }),
+    ...opts.compose,
   });
   const app = composed.app;
   await app.ready();

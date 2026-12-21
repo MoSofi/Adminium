@@ -117,6 +117,8 @@ export default {
       "on": "on",
       "title": "Installed",
       "uninstall": "Uninstall",
+      "fromHost": "Provided by your host",
+      "fromHostBody": "Your host installs it each time the server starts, so it can’t be uninstalled here. You can switch its page off.",
       "setUpInPayments": "Set up in Payments",
       "paymentsWho": "Someone with the “Set up payments” permission sets this up in Payments.",
       "sourcesWhere": "Set up its sources on its own Sources screen.",
@@ -510,7 +512,7 @@ export default {
       "email": "Email it to",
       "noEmail": "Nobody — keep it on the record",
       "noEmailSlot": "This kind of document has no address field, so it cannot be emailed.",
-      "noSmtp": "This Adminium has no email server set up yet, so nothing can be sent. Set one up in Studio → Settings → Email.",
+      "noSmtp": "This Adminium has no email server set up yet, so nothing can be sent. Set one up in Admin → Settings → Email.",
       "stored": "Kept on the record, always."
     },
     "disabled": "switched off",
@@ -705,7 +707,7 @@ export default {
     "openApp": "Open your app",
     "run": "Generate dashboard",
     "subtitle": "One page per included table plus dashboards per domain — intent:",
-    "successBody": "{pages} pages across {groups} navigation groups — generated from your schema, editable in Studio.",
+    "successBody": "{pages} pages across {groups} navigation groups — generated from your schema, editable in Admin.",
     "successTitle": "Your dashboard is ready",
     "title": "Generate your app",
     "blankBody": "Nothing was generated, exactly as you asked. Build your first page from this connection whenever you are ready.",
@@ -1890,7 +1892,7 @@ export default {
       "save": "Save changes",
       "saveFailed": "Changes could not be saved",
       "schemaFailed": "Tables could not be listed",
-      "schemaFailedBody": "This connection may not have been analysed yet. Run introspection from Studio → Data connections.",
+      "schemaFailedBody": "This connection may not have been analysed yet. Run introspection from Admin → Data connections.",
       "title": "Edit page"
     },
     "empty": {
@@ -1957,9 +1959,9 @@ export default {
         "failed": "That did not work",
         "partial": "One thing this page needs cannot be added for you, so it will still be incomplete afterwards.",
         "cannot": "Adminium cannot add this one for you",
-        "cannotBody": "This page needs a link to another table, which has to be set up in Studio → Schema.",
+        "cannotBody": "This page needs a link to another table, which has to be set up in Admin → Schema.",
         "halfDone": "The columns were added, but Adminium could not record what they mean",
-        "halfDoneBody": "Nothing needs running again — the columns exist. Set their meaning in Studio → Schema, or ask an administrator to."
+        "halfDoneBody": "Nothing needs running again — the columns exist. Set their meaning in Admin → Schema, or ask an administrator to."
       },
       "needs": "To build this page, the table needs:",
       "noDdl": "Adminium cannot change this table for you",
@@ -1973,7 +1975,7 @@ export default {
       "slotOnly": "Nothing on this table can fill its “{slot}” area.",
       "tag": {
         "title": "Use a column you already have",
-        "help": "This only records what the column means. Your database is not changed, and you can undo it in Studio → Schema.",
+        "help": "This only records what the column means. Your database is not changed, and you can undo it in Admin → Schema.",
         "action": "Use this column",
         "failed": "That column could not be marked"
       },
@@ -1992,9 +1994,9 @@ export default {
         "confirm": "Create the table",
         "noDdl": "Adminium cannot create a table here",
         "halfDone": "The table was created, but Adminium could not record what its columns mean",
-        "halfDoneBody": "Nothing needs running again — the table exists. Set its columns’ meaning in Studio → Schema, or ask an administrator to.",
+        "halfDoneBody": "Nothing needs running again — the table exists. Set its columns’ meaning in Admin → Schema, or ask an administrator to.",
         "notReread": "The table was created, but Adminium could not read it back yet",
-        "notRereadBody": "Nothing needs running again. Refresh the schema from Studio → Data connections, then choose the new table here."
+        "notRereadBody": "Nothing needs running again. Refresh the schema from Admin → Data connections, then choose the new table here."
       },
       "related": {
         "title": "Use the dates of a linked table",
@@ -2251,7 +2253,7 @@ export default {
     },
     "loadFailed": "The project could not be loaded",
     "mode": {
-      "dev": "Development: the folder and Studio stay in step",
+      "dev": "Development: the folder and Admin stay in step",
       "label": "Runs as",
       "server": "Server: the folder changes only with a deploy"
     },
@@ -2467,13 +2469,13 @@ export default {
       "optionsAnything": "Anything",
       "optionsInline": "These values",
       "optionsList": "A list",
-      "optionsListHelp": "Edit the lists themselves in Studio → Lists.",
+      "optionsListHelp": "Edit the lists themselves in Admin → Lists.",
       "optionsListLabel": "List",
       "optionsListUnavailable": "The lists could not be read.",
       "optionsMissingList": "{key} (not on this server)",
       "optionsPickList": "Choose a list…",
       "optionsSource": "Allowed values",
-      "optionsSourceHelp": "A list is written once in Studio and used by every column that names it.",
+      "optionsSourceHelp": "A list is written once in Admin and used by every column that names it.",
       "optionsValues": "The values",
       "decided": {
         "title": "Decided by Adminium",
@@ -2615,7 +2617,7 @@ export default {
       "title": "Assistant"
     },
     "byo": {
-      "body": "Studio can generate a self-contained prompt from your schema. Run it in Claude Code, ChatGPT, or any tool you like, then paste the JSON it returns back into the connect wizard. Same validation, same review, same result as the direct path.",
+      "body": "Adminium can generate a self-contained prompt from your schema. Run it in Claude Code, ChatGPT, or any tool you like, then paste the JSON it returns back into the connect wizard. Same validation, same review, same result as the direct path.",
       "guarantee1": "The prompt carries only your schema and aggregate stats — never row data by default.",
       "guarantee2": "No credentials, instance URL, or identifiers are embedded.",
       "guarantee3": "BYO runs make zero network calls.",
@@ -3411,7 +3413,7 @@ export default {
     "title": "Analyzing your schema",
     "trust": "We only read your schema and data. Nothing is modified."
   },
-  "title": "Studio",
+  "title": "Admin",
   "translations": {
     "addLanguage": "Add a language",
     "added": {
@@ -3583,7 +3585,7 @@ export default {
       "authors": "How authors add translations",
       "body": "Its author hasn’t moved its words into a translations/ folder. When an update brings one, its words show here, in every language this server has, and your edits from then on survive every update.",
       "openApps": "Open in Apps",
-      "rename": "Its table, column and page names can still be renamed in Studio › Apps › {name}.",
+      "rename": "Its table, column and page names can still be renamed in Admin › Apps › {name}.",
       "title": "This app’s screens can’t be edited yet"
     },
     "noPackages": "No package matches that search.",
@@ -4463,7 +4465,7 @@ export default {
     "disableLine3": "The tables, records and settings stay as they are.",
     "crumb": "Apps",
     "sampleLedger": "Adminium’s list of sample records",
-    "customerApiOff": "These pages open, but they cannot read or save anything: the public API is switched off. Switch it on under Studio › API keys.",
+    "customerApiOff": "These pages open, but they cannot read or save anything: the public API is switched off. Switch it on under Admin › API keys.",
     "customerNoAccess": "These pages open, but they cannot read or save anything: the app was installed without its public access. Update the app and allow it.",
     "phone": "Phone app",
     "phoneLine": "This app has a phone app for customers. Adminium serves it to nobody: it runs on a phone, and reaches what guests may reach with a key of its own. Switching the customer screens off stops it too.",
@@ -4574,7 +4576,7 @@ export default {
       "noEmailConfirmNetwork": "A sign-up here is confirmed by email, and network features are switched off on this server, so the link in that email would not open. No email goes, and nobody is signed up until they are on.",
       "noEmailConfirmDesktop": "A sign-up here is confirmed by email, and the desktop app can’t be reached from the internet, so the link in that email would not open. No email goes, and nobody is signed up here.",
       "noPublicAddress": "This app has no public address, so no sign-in link can be sent. Map a domain to its customer side, or set the server’s public address.",
-      "currency": "This database has no currency set, so the app’s money shows in US dollars on the dashboard and with no currency in its emails. Set one under Studio › Connections › Regional settings."
+      "currency": "This database has no currency set, so the app’s money shows in US dollars on the dashboard and with no currency in its emails. Set one under Admin › Connections › Regional settings."
     },
     "createConfirmed": "Add to {table}, and get a confirmation email",
     "phoneKey": "Give the app’s phone app a key of its own, for what guests may already reach. It works from a phone app, never from a web page."
@@ -8846,7 +8848,7 @@ export default {
       "emptyTitle": "{name} has no business identity yet.",
       "emptyBody": "Its legal notice, withdrawal form, pay page and receipts name no seller until you fill this in. It is never taken from another app or from this server.",
       "fromAppTitle": "Read from {name}’s own settings.",
-      "fromAppBody": "Save here to name the business from Studio instead: these details then win over the app’s settings.",
+      "fromAppBody": "Save here to name the business from Admin instead: these details then win over the app’s settings.",
       "who": "Who sells here",
       "whoSub": "Used on the legal notice, the withdrawal form, the pay page and receipts. Per app: never inherited from another app.",
       "name": "Business name",

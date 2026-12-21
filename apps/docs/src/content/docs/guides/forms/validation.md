@@ -34,7 +34,7 @@ In a wizard, a refusal jumps to the step holding it.
 
 ## Setting limits
 
-**Studio → Schema → a column → Rules → Limits.** Numbers take a smallest and a
+**Admin → Schema → a column → Rules → Limits.** Numbers take a smallest and a
 largest; text takes a shortest and a longest, and a pattern where the shape
 matters more than the length.
 

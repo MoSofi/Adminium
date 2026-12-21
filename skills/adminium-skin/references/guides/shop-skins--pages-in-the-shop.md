@@ -7,7 +7,7 @@ of page inside its own header and footer, in the skin's colours and faces. Both 
 and an app built on skin kit 1.1.
 
 **Landing pages you make on the dashboard.** With the Landing pages add-on attached to the shop's install and
-switched on there (in **Studio → Add-ons**, as for any add-on), every live page of that add-on can be
+switched on there (in **Admin → Add-ons**, as for any add-on), every live page of that add-on can be
 shown in the shop at its own address: the page's address there is the one you gave it in the editor. A draft or a
 page switched off is never shown, and a shop on another database shows only the pages attached to it. The shop's
 nav and footer can link to any of them (the app's own settings say which, and in what order). Two things are
@@ -48,4 +48,4 @@ address, another page of the skin (`{ "kind": "page", "key": "visiting" }`) or o
 digits and dashes, and is never one of the app's routes or screens, a legal page's word (`terms`, `privacy`,
 `legal-notice`, `imprint`, `withdrawal`…) or a sign-in's. When a Landing page and a skin's page share an address,
 the Landing page is shown: switch it off to show the skin's. A skin with pages needs an app that shows them: one
-written for kit 1.0, or a contract without pages, can't wear it, and Studio says why.
+written for kit 1.0, or a contract without pages, can't wear it, and Admin says why.

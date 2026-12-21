@@ -425,7 +425,7 @@ export function Topbar({
             {admin ? (
               <>
                 <DropdownMenuSeparator />
-                <DropdownMenuLabel>{t('topbar.studio', 'Studio')}</DropdownMenuLabel>
+                <DropdownMenuLabel>{t('topbar.studio', 'Admin')}</DropdownMenuLabel>
                 {/* `/studio` lists connections, which needs `connections.manage`. */}
                 {holdsSystemAction(bootstrap, 'connections.manage') ? (
                   <DropdownMenuItem icon={<Database />} onSelect={onOpenStudio}>

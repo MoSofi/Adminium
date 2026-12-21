@@ -289,7 +289,7 @@ version of the app does not overwrite it.
 | `precision` | no | `decimal` and `money` only: the digits kept in all, 1–65, beside `scale` (`decimal(10,2)` is `"precision": 10, "scale": 2`). At least the places after the point (4 when `scale` gives none). Without it a decimal is made with 19. Needs Adminium 0.3.49. |
 | `hidden` | no | `true` keeps the column off forms and lists; `false` shows it again. Installed as the column's hidden mark, which the operator may change. Needs Adminium 0.3.49. |
 | `yesNo` | no | `true`, on an `int` column: it holds a yes or a no (a `smallint` flag), and is read, written and shown as one on every engine. A `bool` column is one already. Needs Adminium 0.3.49. |
-| `relation` | no | On an `fk` column: `{ "label"?, "remove"?: true, "constraint"?: false }`, at least one of them. `label` (1–120 characters) is the link's own name. `remove` keeps the foreign key in the database but Adminium does not show the link. `"constraint": false` makes no foreign key: Adminium shows and follows the link itself, as for a link a person adds in Studio. Needs Adminium 0.3.49. |
+| `relation` | no | On an `fk` column: `{ "label"?, "remove"?: true, "constraint"?: false }`, at least one of them. `label` (1–120 characters) is the link's own name. `remove` keeps the foreign key in the database but Adminium does not show the link. `"constraint": false` makes no foreign key: Adminium shows and follows the link itself, as for a link a person adds in Admin. Needs Adminium 0.3.49. |
 | `default` | no | The value the database fills when an insert leaves the column out. See [Defaults](#defaults). |
 | `unique` | no | `true`: no two rows may hold the same value. Empty values do not count, so many rows may leave it empty. Not on the primary key, a `json` or a `blob` column; a `text` column needs `maxLength`, because MySQL cannot index unbounded text. |
 | `index` | no | `true`: a plain index on a foreign key a [limit](#capacity) or a [total](#totals-and-balances) counts by, so the count reads the rows it needs and not the whole table. Only on such a foreign key, and never on one that is `unique` already. |
@@ -440,7 +440,7 @@ change or delete is theirs from then on.
 | `stamp` | `{ "set", "on", "clearOnBack"?, "strict"?, "notEarlier"? }` | A value Adminium writes when something happens: the moment, who did it, or a deadline. See [Stamps](#stamps). |
 | `venueLocal` | `true` | A wall time given with no zone is read in the venue's time zone. |
 | `personal` | `true` or `false` | Whether the column is personal data, overriding the guess Adminium makes from the column's name. |
-| `secret` | `true` or `false` | Whether the column is a secret no response carries, to anyone, overriding the guess Adminium makes from the column's name (`api_token`, `password_hash`). An entry in [public access](#public-access) that names no `select` leaves a `secret` column out, and a `code` column too. `false` is written only on a table the app's install made: on a table it reuses, a rule that would show a secret or take a personal column's mask off is skipped, the check step says so, and only an operator can show the column, in Studio, as Super Admin. A `secret` the operator set in Studio wins over the app's. On a column of an add-on's shape, only `true`. |
+| `secret` | `true` or `false` | Whether the column is a secret no response carries, to anyone, overriding the guess Adminium makes from the column's name (`api_token`, `password_hash`). An entry in [public access](#public-access) that names no `select` leaves a `secret` column out, and a `code` column too. `false` is written only on a table the app's install made: on a table it reuses, a rule that would show a secret or take a personal column's mask off is skipped, the check step says so, and only an operator can show the column, in Admin, as Super Admin. A `secret` the operator set in Admin wins over the app's. On a column of an add-on's shape, only `true`. |
 
 Tones are the dashboard's badge colours: `neutral`, `accent`, `info`, `pos`, `warn` and `danger`.
 
@@ -464,7 +464,7 @@ Adminium writes, so every message the desk makes would be refused, or stuck. Its
 `validation` of the address a person types is fine. Nor may another column's rule read one of them
 where the read could refuse Adminium's write: a note `requiredWhen` the status is `sent`, a `formula`
 worked out from `effectAt`, a `notBefore` bound on `sentAt`. The install names the column, and a
-Studio save refuses the same rules on an installed outbox's columns.
+Admin save refuses the same rules on an installed outbox's columns.
 
 Every name a rule uses is checked against the manifest: `copy.via` must be a foreign key of the
 table, `rollup.via` must point back at this table, and so on. `normalize` is for `text` columns
@@ -583,7 +583,7 @@ table it points at that is not a `secret`.
   moment as a quote names it may still be named, as if the quote had come first.
 - **A rule that can no longer be read.** When the link's relation is gone, or a column a condition
   reads is no longer on the table, no row can be shown to meet the rule: every new link is refused,
-  and rows that already hold one keep it. Put the column back, or change the rule in Studio.
+  and rows that already hold one keep it. Put the column back, or change the rule in Admin.
 
 ##### A row that must match the row written
 
@@ -613,10 +613,10 @@ so a deal with no company yet matches no contact; an empty link is still taken. 
   the visit names.
 - The validator refuses a column the linked table does not have, a secret on either side, a hop
   through a column that is not a foreign key, the link compared with itself, and two columns that
-  can never hold one value (a number and a text). Studio checks that each column and link is
+  can never hold one value (a number and a text). Admin checks that each column and link is
   there.
 
-An operator may set the same rule on a column in Studio; Studio refuses one whose column is not a
+An operator may set the same rule on a column in Admin; Admin refuses one whose column is not a
 foreign key, or whose conditions name a column the linked table does not have. The screens are
 still the app's to filter: a picker that offers only active lines is kinder than a refusal.
 
@@ -669,7 +669,7 @@ must be met. A value sent back as the row holds it is no change and is not judge
   column (`rules.staff`) of the row or of the table a foreign key of it names, a person named
   twice or both `by` and `notBy`, and a guard on a column Adminium decides (`copy`, `sequence`,
   `code`, `rollup`, `stamp`, `formula`, `format`, `lookup`, `perNight`), which no writer changes.
-  Studio checks that each column and link is there. An app may add it to a column of a part of an
+  Admin checks that each column and link is there. An app may add it to a column of a part of an
   add-on's [shape](#tables-built-on-an-add-ons-shape).
 
 #### Files in a column
@@ -1984,14 +1984,14 @@ again when the line is written, holding the entry: an entry changed in between r
 A listed column Adminium works out (a formula) is kept too: a change to what it is worked out from
 is refused naming it. A total over the entry's own child rows (a rollup) is Adminium's, and moves.
 
-A `lockLinked` link is followed through its foreign key. Studio refuses to save states whose link
+A `lockLinked` link is followed through its foreign key. Admin refuses to save states whose link
 has none, or names a column the linked table does not have. If the link later stops leading
-anywhere Adminium can read (its relation removed in Studio, its foreign key or a kept column
+anywhere Adminium can read (its relation removed in Admin, its foreign key or a kept column
 dropped), the rule fails closed: a line may no longer be linked through it, and creating one or
 changing its link is refused `409` `RECORD_LOCKED` with `details.unresolved: true` and the link as
 `details.column`. Emptying the link, and every other change to the line, still goes through, and
 the columns that can still be followed stay kept. Put the relation back, or change the states in
-Studio, to bill through it again. A refusal names tables by their own names (`linkedFrom`,
+Admin, to bill through it again. A refusal names tables by their own names (`linkedFrom`,
 `parent`), never with a schema in front.
 
 A move that is not listed is not one the row may make. Columns Adminium keeps (totals, balances,
@@ -2370,7 +2370,7 @@ taken back is unpaid again.
 - `clears` names 1–8 columns of the table, each once, that may be empty. It never names the state
   column, the key, or a column another rule writes (a stamp is emptied by `clearOnBack` instead).
   It is refused on a move not marked `undo`: `only a move marked undo empties columns as it goes`.
-  A states rule saved in Studio is held to the same checks.
+  A states rule saved in Admin is held to the same checks.
 - A move is taken by its target: the first listed from a state to another is the one made. A
   second move between the same two states is refused when either is marked `undo` or names
   `clears`: `another move from "picked_up" to "ready" comes first, so this one is never made`.
@@ -3726,7 +3726,7 @@ A manifest cannot know the real table names or page ids, so it grants through pl
 | `addOn:<add-on key>:settings` | Edit that add-on's non-secret settings (the letterhead of an invoicing add-on). Only an add-on the app requires or suggests in [`addOns`](#add-ons). A holder who does not manage add-ons finds a row for it in the rail's Library group, opening `/add-on-settings/<add-on key>`: the add-on's own settings control (its `settings.add-on.panel` fill, such as the closed-days picker of Holiday Calendars) above the generated fields. Needs Adminium 0.3.47. |
 | `page:@<add-on page or panel id>:view` | See a page or a record panel of an add-on the app requires or suggests (`page:@customiser-line:view`). The id starts with the add-on's key. `view` only. Needs Adminium 0.3.44. A page of an add-on made only for certain apps (one whose `attaches` does not name the dashboard) is on the dashboard while one of those apps has it connected and switched on, at `/add-ons/<add-on key>/<page ref>`, from 0.3.47. A screens-only role that holds the grant fetches the files shipped beside that page (`/api/v1/add-ons/<add-on key>/pages/<page ref>/files/…`, a starter font its panel draws with), not the page itself. |
 | `privacy:@:people` | Find, download and erase a person's data, on the dashboard's privacy page (`/studio/privacy?tab=person`). See below. Needs Adminium 0.3.47. |
-| `legal:@:edit` | Write and publish this install's own [legal texts](#legal-texts) and its business identity, in Studio → Legal texts (`/studio/legal`); never another install's, and never the server's own set, which needs the privacy settings permission. Only an app's role, and only in an app with a `legal` block. The install check names each role that holds it, and an update that gives it to a role asks first. Needs Adminium 0.3.86. |
+| `legal:@:edit` | Write and publish this install's own [legal texts](#legal-texts) and its business identity, in Admin → Legal texts (`/studio/legal`); never another install's, and never the server's own set, which needs the privacy settings permission. Only an app's role, and only in an app with a `legal` block. The install check names each role that holds it, and an update that gives it to a role asks first. Needs Adminium 0.3.86. |
 | `holds:@:enrol` | Make the rows a public entry's [`holds`](/guides/apps/course-gates/#enrolling-the-source-door) reads (an enrolment, a credit, an accepted application, a class place), and move the columns it reads, from the dashboard, a bulk edit, an undo or an import. Without it such a write answers `403`. Only an app's role, and only in an app with an entry that holds by `rows`. Needs Adminium 0.4.0-rc.16. |
 
 `privacy:@:people` is given as the console key `system:privacy:people`: the role may search what
@@ -3915,7 +3915,7 @@ add-on's columns, never all of them. Nothing past it is ever written. The instal
 role's hold with its columns, and says what was asked for and not given. An update whose roles
 would hold more than the running version's (a new action, a new column, a column list that becomes
 every column) is refused with `ROLE_TABLES_WIDER` until the update is sent with
-`"roleTables": true`. The update's check in Studio shows what is new, and pressing Update sends it.
+`"roleTables": true`. The update's check in Admin shows what is new, and pressing Update sends it.
 
 ## Settings
 
@@ -4933,7 +4933,7 @@ longer ships.
 | `outbox.waiting` | Up to 16 text kinds a customer is waiting for right now ("your order is ready"). They may go outside the business's sending hours. Only a `service` text kind can be one. |
 | `outbox.recipient.textPhone` | `{ "via": "<outbox column>", "column": "<text column>" }`: text kinds go to the number on the row `via` links (an order's `mobile`, the number the person typed with the order's box), instead of the person's own. Consent and the stop list are judged for that number. A row that holds none: the person's own number. Needs Adminium 0.3.76. |
 | `outbox.columns.textReason` | A `text` column (40 characters or more) that Adminium fills, beside the sentence in `error`, with one code for each text row: `queued`, `waiting`, `sent`, `unknown`, `no-number`, `not-set-up` (no provider, no sender, or texts switched off), `no-consent`, `stopped`, `opted-out`, `unconfirmed-consent`, `daily-limit`, `sample`, `rehearsal`, and the other reasons a text is not sent. Read it instead of the sentence. Needs Adminium 0.3.76. |
-| `outbox.settings.textName` | A `text` column of the settings table: the name automatic texts give the business by (the "not read" answer, a STOP's confirmation, a country's opt-out line), such as a neutral name for a clinic. Empty: the sender name set in Studio → Texts, else the business's name. The name the emails are signed with (`settings.name`) is never used in a text. Needs Adminium 0.3.76. |
+| `outbox.settings.textName` | A `text` column of the settings table: the name automatic texts give the business by (the "not read" answer, a STOP's confirmation, a country's opt-out line), such as a neutral name for a clinic. Empty: the sender name set in Admin → Texts, else the business's name. The name the emails are signed with (`settings.name`) is never used in a text. Needs Adminium 0.3.76. |
 
 Every text kind has a class in `classes`, `service` or `marketing`. A `service` text needs the
 person's yes to service texts, a `marketing` one their yes to marketing texts. See
@@ -5193,7 +5193,7 @@ which `when` then watches. Needs Adminium 0.4.0-rc.17 (the word `issues`).
 ## Legal texts
 
 `legal` names the legal texts an app's customer side shows, so Adminium keeps them for each install
-of the app. The owner writes them in **Studio → Legal texts** and publishes them as numbered
+of the app. The owner writes them in **Admin → Legal texts** and publishes them as numbered
 versions; the app reads the newest one from the public API. Needs Adminium 0.3.86. See
 [Legal texts](/guides/legal-texts/) for what the owner sees.
 
@@ -5224,7 +5224,7 @@ What Adminium does with it:
 - **One number per install.** A version holds every text the install shows, so an order names one
   number. A published version is never changed or deleted, and uninstalling the app keeps its
   versions (no page shows them any more).
-- **The business.** The name, address, e-mail and phone the owner writes in Studio come first. While
+- **The business.** The name, address, e-mail and phone the owner writes in Admin come first. While
   the owner has written none, the columns `identity` names are read live from the install's own
   settings. Never another install's business, and never the server's.
 - **Open on every surface.** `GET /public/legal` answers the install's newest published version,
@@ -5280,11 +5280,11 @@ brings it copies them into Adminium once. Two sources are read:
 |---|---|
 | `settings` | `{ "table", "columns" }`: columns of the settings row, by kind (`text` columns, each a kind of `kinds`). They become version 1. |
 | `versions` | `{ "table", "number", "publishedAt", "publishedBy"?, "columns" }`: a table of numbered versions. `number` is an `int` or `bigint` column, `publishedAt` a `timestamptz` or `date` one, `publishedBy` a `text` or `enum` one. Each version is copied with its own number, date and publisher, so the record of what an old order was shown stays what it was. |
-| `identity` | The same shape as `legal.identity`: the business named by columns the earlier version kept, copied into Studio while Studio names none. |
+| `identity` | The same shape as `legal.identity`: the business named by columns the earlier version kept, copied into Admin while Admin names none. |
 
 The copy runs once per install (Adminium remembers it), skips empty texts and can run again without
-making anything twice. It never stops an install or an update: a failure is logged, shown in Studio
-and tried again on the next update. If the owner already published texts in Studio, the earlier
+making anything twice. It never stops an install or an update: a failure is logged, shown in Admin
+and tried again on the next update. If the owner already published texts in Admin, the earlier
 texts become drafts instead, and only for kinds the owner has no draft of.
 
 The copy runs after the update writes the starting rows (`seeds`) of the tables it brings, so a
@@ -5946,7 +5946,7 @@ prove. A tick asks for that with `confirm` (needs Adminium 0.3.83):
 | `confirm` | When the tick waits for the click |
 |---|---|
 | `true` | Always. |
-| `"by-country"` | Where the business is in the EU or the EEA (the 27 EU countries, Iceland, Liechtenstein and Norway). The business's country is the shop country its owner set (Studio › Payments › Pay page). With none set, the database's time zone tells it: a zone of one of those countries (`Europe/Berlin`, `Europe/Paris`, `Atlantic/Canary`, `Indian/Reunion`…) asks. With neither set, it asks. Elsewhere the tick counts at once, as without `confirm`. |
+| `"by-country"` | Where the business is in the EU or the EEA (the 27 EU countries, Iceland, Liechtenstein and Norway). The business's country is the shop country its owner set (Admin › Payments › Pay page). With none set, the database's time zone tells it: a zone of one of those countries (`Europe/Berlin`, `Europe/Paris`, `Atlantic/Canary`, `Indian/Reunion`…) asks. With neither set, it asks. Elsewhere the tick counts at once, as without `confirm`. |
 
 A tick that waits writes nothing to the consent log, and the write keeps its column off: a create
 writes `false`, and a change leaves the column as it was (a yes already there stays a yes, and is not
@@ -6110,7 +6110,7 @@ has a `via`.
 the install keeps about them (`GET /api/v1/public/account/data`, `downloadMyData()` in the client),
 with a code confirmed or a link pressed in the last ten minutes, else `403` `PUBLIC_CODE_STEP_UP`.
 The answer is a `.zip` with a JSON and a CSV file per kind of record: what the privacy download in
-Studio finds under the person's proved address, within this app's install only (their own row,
+Admin finds under the person's proved address, within this app's install only (their own row,
 the rows that name them, what the consent log holds of them). It is never kept by a browser or a
 cache, and the audit keeps the counts, never the rows. Needs Adminium 0.4.0-rc.17 (the word
 `publicAccess.download`).
@@ -6396,7 +6396,7 @@ minute or so, and reads it back with `GET /public/media/positions`. See
 [the REST API](/reference/rest-api/#films-recordings-and-captions). Needs Adminium 0.4.0-rc.16.
 
 A film kept on a video service (YouTube, Vimeo, Bunny, Mux, Wistia, Loom, Cloudflare Stream)
-plays in that service's own player in a frame. The owner switches each on in Studio › Settings ›
+plays in that service's own player in a frame. The owner switches each on in Admin › Settings ›
 Video players (`PUT /api/v1/settings/media`, `{ "players": ["vimeo"] }`); a customer page Adminium
 serves frames only the players switched on (within half a minute of the switch), and loads media
 from this server and its file stores.

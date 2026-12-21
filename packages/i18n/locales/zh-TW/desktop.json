@@ -281,14 +281,14 @@
     "passwordLength": "至少 {count, plural, other {# 個字元}}。",
     "passwordAgain": "再次輸入同一密碼",
     "passwordDiffer": "兩次輸入的密碼不一致。",
-    "secrets": "連線字串、郵件和 AI 金鑰不在檔案中。開啟後，需要重新填寫的連線會在 Studio 中標出。",
+    "secrets": "連線字串、郵件和 AI 金鑰不在檔案中。開啟後，需要重新填寫的連線會在管理後台中標出。",
     "opening": "正在建立專案…",
     "open": "開啟專案",
     "made": "已建立 {name}。{owner} 用新密碼登入。",
     "madeConnections": "已建立 {name}。{owner} 用新密碼登入。請為以下連線重新填寫連線字串：{connections}。",
     "refuse": {
       "fullArchive": "這是整台伺服器的封存檔，不是「匯出全部」檔案。請在伺服器上用 adminium archive restore 還原。",
-      "notAnExport": "此檔案不是「匯出全部」檔案。請在 Studio 的「設定」→「匯出全部」中建立。",
+      "notAnExport": "此檔案不是「匯出全部」檔案。請在管理後台的「設定」→「匯出全部」中建立。",
       "refused": "此檔案未通過檢查，因此沒有用它建立任何內容。",
       "failed": "無法開啟此檔案。"
     }

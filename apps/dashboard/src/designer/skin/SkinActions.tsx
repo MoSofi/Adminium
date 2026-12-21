@@ -59,7 +59,7 @@ export function SkinActions({ session, state, catalog }: { session: DesignerSess
     return act('use', async () => {
       const packed = await designerApi.packSkin(session.id, 'private');
       const uploaded = await designerApi.uploadSkin(Uint8Array.from(atob(packed.tarball), (ch) => ch.charCodeAt(0)), packed.integrity);
-      if (uploaded.held) return t('designer:skin.held', '{name} {version} is held until the server’s operator checks it. Once it passes, use it from Studio › Add-ons › Skins.', { name, version: packed.version });
+      if (uploaded.held) return t('designer:skin.held', '{name} {version} is held until the server’s operator checks it. Once it passes, use it from Admin › Add-ons › Skins.', { name, version: packed.version });
       await designerApi.useSkin(packed.key, packed.version, shops);
       await queries.invalidateQueries({ queryKey: ['designer', 'session', session.id, 'skin'] });
       return t('designer:skin.used', '{name} {version} is on {shop} now.', { name, version: packed.version, shop: shops.join(', ') });

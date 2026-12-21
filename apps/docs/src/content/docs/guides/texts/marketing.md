@@ -22,7 +22,7 @@ knows the law where your customers live.
 
 ## Send a marketing text
 
-Open **Studio → Texts → Marketing**.
+Open **Admin → Texts → Marketing**.
 
 1. Choose the **template**, the **people** (an app's table of people, or a saved view of it) and
    **when**: now, or at a time.

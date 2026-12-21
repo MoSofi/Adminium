@@ -54,7 +54,7 @@ export const skinPackCommand: Command = {
     writeFileSync(join(out, packed.fileName), packed.tarball);
     writeFileSync(join(out, `${packed.fileName}.integrity`), `${packed.integrity}\n`);
     io.out(`✓ ${join(out, packed.fileName)}\n  ${packed.integrity}`);
-    io.out(catalog ? 'Submit it at https://adminium.dev/skins/submit/' : 'Upload it in Studio › Add-ons, with the fingerprint above.');
+    io.out(catalog ? 'Submit it at https://adminium.dev/skins/submit/' : 'Upload it in Admin › Add-ons, with the fingerprint above.');
     return EXIT_OK;
   },
 };

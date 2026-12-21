@@ -5,7 +5,7 @@
 ### An app's public access warnings
 
 The same check lists, in `publicAccess.warnings`, what would stop the app's public access working
-though the install goes ahead. Each has a `code` and an English `message`; Studio words them itself.
+though the install goes ahead. Each has a `code` and an English `message`; Admin words them itself.
 
 | Code | Meaning |
 |---|---|

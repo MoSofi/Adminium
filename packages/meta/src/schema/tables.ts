@@ -372,6 +372,9 @@ export interface AdminiumFilesTable {
   // ── wave 0182 ─────────────────────────────────────────────────────────────
   /** What the owner's malware scanner said of a stranger's file: `clean`, `not-scanned`, or null (no scanner, or not a stranger's). */
   scan: string | null;
+  // ── wave 0237 ─────────────────────────────────────────────────────────────
+  /** That AI made the file, and with what: `{ by: 'ai', service, model, at, preset? }`; null for every other file. */
+  made: JsonColumn | null;
 }
 
 /** Where bytes may be written. */
@@ -1943,6 +1946,30 @@ export interface AdminiumMediaPositionsTable {
   seconds: number;
   durationSeconds: number | null;
   updatedAt: Ts;
+}
+
+/**
+ * An Adminium Studio run this server started (wave 0238): whose it is, and once a poll found it
+ * done, its results as kept here (each picture or file by its file id), answered to every later poll.
+ */
+export interface AdminiumStudioRunsTable {
+  /** Studio's id for the run. */
+  id: string;
+  userId: Id;
+  preset: string;
+  /** The app whose short table names the preset uses; null for a preset for any app. */
+  appKey: string | null;
+  /** The database its pictures and files are kept for. */
+  connectionId: Id | null;
+  /** `running` | `storing` | `done` | `failed` | `refused` | `expired`. */
+  state: string;
+  results: JsonColumn | null;
+  fileIds: JsonColumn | null;
+  notes: JsonColumn | null;
+  createdAt: Ts;
+  /** The poll keeping its results now (`storing`). */
+  claimedAt: Ts | null;
+  finishedAt: Ts | null;
 }
 
 export interface AdminiumPictureUseTable {
@@ -3994,6 +4021,7 @@ export interface MetaDB {
   adminium_assistant_turns: AdminiumAssistantTurnsTable;
   adminium_assistant_use: AdminiumAssistantUseTable;
   adminium_picture_use: AdminiumPictureUseTable;
+  adminium_studio_runs: AdminiumStudioRunsTable;
   adminium_media_positions: AdminiumMediaPositionsTable;
   adminium_teams: AdminiumTeamsTable;
   adminium_team_members: AdminiumTeamMembersTable;
@@ -4291,4 +4319,5 @@ export const META_TABLE_NAMES = [
   'adminium_quiz_keys',
   'adminium_quiz_draws',
   'adminium_chat_available',
+  'adminium_studio_runs',
 ] as const satisfies readonly (keyof MetaDB)[];

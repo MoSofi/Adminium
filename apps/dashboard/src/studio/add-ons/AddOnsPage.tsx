@@ -1242,6 +1242,11 @@ export function AddOnsPage() {
                   <span className="flex items-center gap-2">
                     <strong>{addOn.name}</strong>
                     <Badge tone="neutral">{addOn.version}</Badge>
+                    {addOn.providedByHost === true && (
+                      <Badge tone="neutral" data-part="add-on-from-host">
+                        {t('studio:addOns.installed.fromHost', 'Provided by your host')}
+                      </Badge>
+                    )}
                     {/* Before the badge, a wiped volume left this row reading
                         as a healthy install — down to "Connected", since the
                         credential row survives it. */}
@@ -1399,14 +1404,21 @@ export function AddOnsPage() {
                         {t('studio:addOns.installed.disconnect', 'Disconnect')}
                       </Button>
                     )}
-                    <Button
-                      size="sm"
-                      variant="destructiveSoft"
-                      disabled={busy}
-                      onClick={() => askUninstall(addOn)}
-                    >
-                      {t('studio:addOns.installed.uninstall', 'Uninstall')}
-                    </Button>
+                    {/* The host's own add-on is put back at every start: its page can be switched off, the add-on not removed. */}
+                    {addOn.providedByHost === true ? (
+                      <p className="text-xs text-fg-muted" data-testid={`add-on-${addOn.key}-from-host`}>
+                        {t('studio:addOns.installed.fromHostBody', 'Your host installs it each time the server starts, so it can’t be uninstalled here. You can switch its page off.')}
+                      </p>
+                    ) : (
+                      <Button
+                        size="sm"
+                        variant="destructiveSoft"
+                        disabled={busy}
+                        onClick={() => askUninstall(addOn)}
+                      >
+                        {t('studio:addOns.installed.uninstall', 'Uninstall')}
+                      </Button>
+                    )}
                   </div>
                 </li>
               ))}

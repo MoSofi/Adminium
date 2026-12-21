@@ -2,14 +2,14 @@
 
 # Page files: In `npm run dev`, the folder wins
 
-While `dev` runs, the folder is the master copy and Studio writes back into it:
+While `dev` runs, the folder is the master copy and Admin writes back into it:
 
 | | |
 |---|---|
 | You save a page or schema file | It is applied at once, and open pages reload. Adminium prints `Applied pages/contacts.json.` |
 | You delete a file | Its page is removed |
-| You edit a page in Studio | The change is saved and written to its file, touching only the lines that changed |
-| You create a page in Studio | A new file is written for it |
+| You edit a page in Admin | The change is saved and written to its file, touching only the lines that changed |
+| You create a page in Admin | A new file is written for it |
 | A command such as `apply-llm-response` changed something | It is written to its file, including changes made while `dev` was not running |
 | Both the file and the database changed | The file wins, and `dev` says so |
 | A file has a mistake | It is not applied, the last good version stays in use, and the reason names the file and the field |

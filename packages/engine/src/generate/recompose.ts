@@ -180,7 +180,7 @@ export function composeRequestedPage(
   const candidates = emitCandidates(composedEntry.table, composedEntry.classified, candidateCtx);
   const built = buildArchetypeEnvelope(
     table,
-    { template, score: 0, reasons: ['chosen in Studio → Pages'] },
+    { template, score: 0, reasons: ['chosen in Admin → Pages'] },
     candidates,
     { ...ctx, isRegistered },
   );

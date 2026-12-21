@@ -176,6 +176,14 @@ export const ROW_COVERAGE: Readonly<Record<string, RowMark>> = {
   'POST /api/v1/add-ons/plan': rows('system', 'An add-on is installed, updated and removed as the system, under the manifests grant.'),
   'DELETE /api/v1/add-ons/staged/:key/:version': noRows('An add-on\'s package, its files, its settings and its connection to an outside service: no source row.'),
   'POST /api/v1/add-ons/upload': noRows('An add-on\'s package, its files, its settings and its connection to an outside service: no source row.'),
+  // --- /ai/make
+  'POST /api/v1/ai/make/text': noRows('A reply to the page\'s own words, from this install\'s AI: no source row is read or written.'),
+  'POST /api/v1/ai/make/pictures': noRows('Pictures from the page\'s own words, kept as the person\'s own unattached uploads: no source row is read or written.'),
+  // --- /ai/studio
+  'GET /api/v1/ai/studio/presets': noRows('What Studio offers this server\'s apps and add-ons, asked of Studio: no source row.'),
+  'GET /api/v1/ai/studio/credits': noRows('The account\'s credits left, asked of Studio: no source row.'),
+  'POST /api/v1/ai/studio/runs': rows(['visible', 'list'], 'The record, and a row it links to, are read through the data routes as the person, one out of reach answering as one not there; the last rows that link to it are listed through the data routes as the person; a picture named is read through the record it hangs on. New rows Studio answers are not written here.'),
+  'GET /api/v1/ai/studio/runs/:id': noRows('A run of the person\'s own: its state asked of Studio, and its pictures kept as their own unattached uploads; no source row is read or written.'),
   // --- /api-docs
   'GET /api/v1/api-docs': noRows('The API\'s own description.'),
   // --- /api-keys

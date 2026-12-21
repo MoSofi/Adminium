@@ -17,7 +17,7 @@ One file holds the whole instance, as far as one file can:
 | Uploads kept on this server's disk (`<data dir>/files` and every `local` storage destination) | Uploads in S3 or WebDAV: they stay where they are, and the restored instance reads them there. |
 | Local SQLite databases you connected, copied safely while the server runs | Databases on other hosts. Back those up with their own tools (`pg_dump`, `mysqldump`). |
 | The project folder: Designer-built apps, sides and sites, pages, lists | The project's `.env` files, its `.adminium/` folder, `data/`, `node_modules/` and `.git/`. Copy `.env` yourself if you need it. A file that holds any of them was not made by Adminium, and a restore refuses it. |
-| A list of installed catalog apps and add-ons with their versions | The packages themselves: after a restore they show as **Missing** in Studio until they are downloaded again (from Studio, or all at once by the [operator endpoint](/self-hosting/operator-endpoint/#post-apiv1operatorreinstall)), and each is checked again when it is. |
+| A list of installed catalog apps and add-ons with their versions | The packages themselves: after a restore they show as **Missing** in Admin until they are downloaded again (from Admin, or all at once by the [operator endpoint](/self-hosting/operator-endpoint/#post-apiv1operatorreinstall)), and each is checked again when it is. |
 | Secrets (connection strings, mail and AI keys), still encrypted with `ADMINIUM_SECRET` | Sessions, password-reset and invitation links, add-on trust, the Designer's live switch, and **Allow databases on this server**. |
 
 The file holds password hashes and encrypted secrets: keep it as safe as the server.
@@ -67,7 +67,7 @@ After the restore:
 - API keys are dropped. Pass `--keep-api-keys` to keep them.
 - Connection strings, storage addresses and app domains are checked again, as if
   they were typed in. One that fails (a database on `localhost` in production,
-  say) is switched off and named; enter it again in Studio. Database, S3 and
+  say) is switched off and named; enter it again in Admin. Database, S3 and
   WebDAV hosts are looked up on the new server and follow its
   [`ADMINIUM_NETWORK_POLICY`](/self-hosting/env-vars/#adminium_network_policy);
   a database host also passes when the new server's
@@ -77,7 +77,7 @@ After the restore:
   [`ADMINIUM_STORAGE_DIRS`](/self-hosting/env-vars/#adminium_storage_dirs).
 - Local SQLite databases land in `<data dir>/databases/`, and their connections
   point there.
-- Download catalog apps and add-ons again from Studio → Add-ons, or have the
+- Download catalog apps and add-ons again from Admin → Add-ons, or have the
   [operator endpoint](/self-hosting/operator-endpoint/#post-apiv1operatorreinstall)
   fetch them all with `POST /api/v1/operator/reinstall` once the server is up.
 - Switch the Designer on again if you use it.
@@ -113,7 +113,7 @@ pages, guest links, customer sides and the public API all answer 404), mail off
 (the SMTP setting is not restored), the public API, every app's customer side and
 the Designer off, to look at an instance without running it. The pages are hidden
 by the same hold as the [operator endpoint's](/self-hosting/operator-endpoint/)
-hide switch, kept where no Studio setting reaches, so a Super Admin of the restored
+hide switch, kept where no Admin setting reaches, so a Super Admin of the restored
 instance cannot show them again; only `POST /api/v1/operator/public-pages` does.
 To run the instance, restore the archive again without `--hold`.
 
@@ -126,8 +126,8 @@ adminium import-zip ./adminium-export.zip --project-dir ./my-project
 
 The same contents without password hashes, secrets, API keys and tokens, and
 unsigned: a file to hand to someone, or to move your work to a server you set up
-from scratch. A Super Admin can also download it from Studio; see
-[Export everything from Studio](/self-hosting/export-everything/), which also
+from scratch. A Super Admin can also download it from Admin; see
+[Export everything from Admin](/self-hosting/export-everything/), which also
 says how the import gives you a password to sign in with.
 
 Not the same as [`export-zip`](/self-hosting/export-zip/), which carries eight

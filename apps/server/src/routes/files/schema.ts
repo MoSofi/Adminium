@@ -90,6 +90,12 @@ export const fileView = z.object({
    * the content route would refuse to show.
    */
   served: z.enum(['preview', 'download']).optional(),
+  /**
+   * That AI made the file, and with what (0237): the screen says "Made with
+   * AI" beside it, and a picture is served with that mark written in. Null
+   * for every other file.
+   */
+  made: z.object({ service: z.string(), model: z.string() }).nullable(),
 });
 export type FileView = z.infer<typeof fileView>;
 

@@ -38,7 +38,7 @@ advice: check what applies to your shop.
 
 | Permission | What it allows |
 |---|---|
-| **Set up payments** | Everything on **Studio → Payments**: keys, webhooks, ways to pay, what can be paid, the pay page. Open test links. |
+| **Set up payments** | Everything on **Admin → Payments**: keys, webhooks, ways to pay, what can be paid, the pay page. Open test links. |
 | **See payment activity and export it** | The **Activity** tab, read-only, and its CSV export. |
 | **Give refunds** | Refund a payment from a record's Payment panel or from Activity. Only a signed-in person, never an API key. |
 
@@ -52,7 +52,7 @@ not record a payment by hand on it.
 
 ## Set it up
 
-Open **Studio → Payments**. The page has five tabs: **Setup**, **Ways to pay**, **What can be
+Open **Admin → Payments**. The page has five tabs: **Setup**, **Ways to pay**, **What can be
 paid**, **Pay page** and **Activity**.
 
 ### Setup
@@ -205,7 +205,7 @@ Switching an app on or off changes more than its screens, when the app says so i
 
 ### Try an app as a customer
 
-Before you go live, walk an app's own checkout yourself. In **Studio → Payments → Apps that can take
+Before you go live, walk an app's own checkout yourself. In **Admin → Payments → Apps that can take
 payments**, **Try {app} as a customer** switches rehearsal on for you and opens the app's customer
 screens on this server's address. You need the right to set up payments. Rehearsal works whether
 or not the app is switched on, and ends by itself after four hours, or when you click **Stop
@@ -298,7 +298,7 @@ These notices go out in test mode too, marked "Test", so you can see them while 
 
 ## Activity
 
-**Studio → Payments → Activity** lists every payment and refund, test and live, with filters and a
+**Admin → Payments → Activity** lists every payment and refund, test and live, with filters and a
 CSV export. Rows that need a look are flagged, for example a payment that could not be written, a
 refund made at the service, or a dispute. A flag can be marked as checked with a note.
 
@@ -316,7 +316,7 @@ When an app's own screens start payments (an order a customer pays for at checko
   checkout from an app's screens.
 - **A pause.** When cards are declined from ten different addresses within the hour, payments
   started from apps' screens pause for an hour. The apps then offer their other ways to pay, links
-  you send keep working, and the people who set up payments are told. **Resume** in Studio →
+  you send keep working, and the people who set up payments are told. **Resume** in Admin →
   Payments ends the pause sooner.
 
 Adminium keeps a scrambled form of the address, never the address itself, and forgets it after

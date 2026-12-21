@@ -615,7 +615,7 @@ person may take. Your app adds nothing for it. Two rights decide the actions:
 |---|---|---|
 | `memberships:@:manage` (in an app role) | The front desk | The panel of a member whose row they can read, under their own row limits. Pause, resume, cancel at the end of the period and undo it, change the plan at the renewal, take a desk payment for a period due, record a cancellation by letter or e-mail. |
 | `payments.manage` (**Set up payments**) | Whoever manages payments | Everything above, and: switching memberships on and off and every setting, cancel now with a refund of the unused part, an upgrade at once for a pay-link member (Adminium 0.4.0-rc.14), moving a member to the plan's new price, ending a trial early, ending every no-card trial early, ending every membership, the test panel. |
-| `payments.view` (**See payment activity**) | | Reads Studio's Memberships tab. |
+| `payments.view` (**See payment activity**) | | Reads Admin's Memberships tab. |
 | Super Admin | The owners | Reads a serious reason and decides it (accept now or on the day asked, or refuse). |
 | Give refunds (`payments:@:refund` in an app role) | | Refunds a period, through the refund flow. |
 
@@ -652,7 +652,7 @@ reporting the manifest as invalid.
 
 ## Try it
 
-Before you ship, walk your app as a member in a rehearsal: in Studio → Payments, **Try {app} as a
+Before you ship, walk your app as a member in a rehearsal: in Admin → Payments, **Try {app} as a
 customer** ([Take payments](/guides/take-payments/#try-an-app-as-a-customer)). A membership started
 there is a test membership on sample rows, paid through a payment service's test mode or the demo
 service, and its member panel has a test panel that moves it to the next renewal, fails a renewal,

@@ -9,7 +9,7 @@
       "type": "string",
       "minLength": 1,
       "maxLength": 200,
-      "description": "What this list is called in Studio."
+      "description": "What this list is called in Admin."
     },
     "origin": {
       "description": "Where the list came from: \"custom\", or \"copy:<built-in key>\". Absent means custom.",

@@ -220,7 +220,7 @@ export default {
     "delete": "Delete",
     "close": "Close",
     "settings": "Settings",
-    "documentNote": "This step belongs to a document mapping. Change what it draws, and who it is emailed to, in Studio › Document mappings.",
+    "documentNote": "This step belongs to a document mapping. Change what it draws, and who it is emailed to, in Admin › Document mappings.",
     "wordsIs": "{link}: {addOn} says {state}",
     "wordsNot": "{link}: {addOn} does not say {state}",
     "wordsIn": "in stock",

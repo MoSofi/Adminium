@@ -31,7 +31,7 @@ later; uninstall it and install it again where you want it.
 
 ## The check, before anything is made
 
-Studio › Add-ons shows, before you confirm: the tables it creates, the pages and roles it adds,
+Admin › Add-ons shows, before you confirm: the tables it creates, the pages and roles it adds,
 its lists, whether its tables start with rows, and what it would open to the public. The install
 makes exactly that. If the database changed between the check and the install, the install stops
 and asks you to check again.
@@ -96,6 +96,8 @@ read or a write the role does not grant is refused the same way.
 | `useUpload(table, column)` | `upload(key, file, { name? })` puts a file into a file column of one of the add-on's own rows: the bytes are judged by the column's rule, then the row is saved with the file. Answers the reference the column holds, the file's id, name, type, size, and `removed`: what was taken out of an SVG. See [Files in its own columns](#files-in-its-own-columns). From Adminium 0.3.43. |
 | `useLiveTable(table, { enabled? })` | Follows one of the add-on's own tables: whenever a row of it is written, by anybody and through any door, the page's lists and rows of that table are read again. Only while the reader may read the table; nothing of the row is handed to the page. From Adminium 0.3.64. |
 | `openAssistant({ prompt? })` | Not a hook: a call for a button's press. Opens the assistant's panel beside the page, with `prompt` (cut to 4,000 characters) in its box for the person to read and send; nothing is sent by the call. Answers `false`, and opens nothing, for someone who may not use the assistant. From Adminium 0.3.64. |
+| `studio` | Not a hook: Adminium Studio's calls, where the server's operator switched Studio on. `studio.available` is true only there, for someone whose role has **Make content with AI**: ask it before offering anything (`studio` itself is absent before 0.4.5). `presets()` lists what Studio makes for the apps installed here, in the person's language, each with its inputs, the record columns it `reads` (of the record, a row it links to, the rows that link to it, or the one row of a settings table, never a secret or personal column), its outputs and its credits, and beside them `tables`: for each app and add-on installed here, its short table names as this database names them (`{ "ecommerce-shop": { "products": "ecommerce_shop_products" } }`), which a page uses in its record picker, a run's `record` and its saves; `credits()` what the account has left. `run({ preset, inputs, record? })` runs one: inputs are words or `{ fileId }` of a picture the person may read (at most the preset's `max_pictures`, 4 unless it says more and never past 8, 5 MiB each), `record` is `{ connectionId, table, id }` (the table by its real name, or the preset's short name). Only the columns the preset reads leave the server, as the person reads them, and pictures only cleaned. Texts come back as they were made; each picture, and each file that is no picture (a print PDF, an MP4 video, kept only where the server takes that kind), as the person's own new file (`fileId`), marked as made with AI, which a save puts into a column; `notes` say what was changed on the way, or a file that was not kept. A long job answers 202 with its id and `poll_after` (and `queued: true` while it waits its turn): `poll(id)` until it is no longer `running`. A job's results are kept on the server the first time a poll finds it done, for its person alone, after a restart too, for a week. A refusal is thrown with the server's `code` and Studio's own `message` (`STUDIO_NO_CREDITS` carries `billing_url` in `details`, for an "Add credits" button). |
+| `ai` | Not a hook: own-key AI, through this server's own AI connection and picture maker, for someone whose role has **Make content with AI** (`ai` itself is absent before 0.4.5). `ai.text({ prompt, system?, schema?, maxTokens? })` answers a prompt (at most 32,000 characters; a system text at most 8,000; at most 8,000 tokens back) on the person's daily AI allowance, the one the assistant counts; with a JSON `schema` (its root an object, at most 16 KB) the reply comes back as `json`, checked against it and asked again once when it does not fit. `ai.pictures({ prompt, shape?, count?, connectionId? })` makes up to 4 pictures with the picture service chosen for the Designer, on the same daily counts, each kept as the person's own new file (`fileId`), marked as made with AI. No picture goes in: the services take words only. A refusal is thrown with the server's `code` (`AI_ALLOWANCE_USED` carries `resetsAt` in `details`). |
 
 The parts are `Card`, `Grid`, `Stack`, `Sheet` (with `SheetHeader`, `SheetBody`, `SheetFooter`),
 `StickyBar`, `Divider`, `Skeleton`, `DataTable`, `Stat`, `KeyValueList`, `StatusPill`,
@@ -198,7 +200,7 @@ them a second time, and removing sample data never touches them.
 
 ## Updating
 
-An update may add tables, columns and indexes to the add-on's own tables. Studio shows what it
+An update may add tables, columns and indexes to the add-on's own tables. Admin shows what it
 adds first when it changes a table or would open something new to the public. While an update
 runs the add-on does nothing; when it stops part way, press Update again.
 
@@ -327,7 +329,7 @@ columns on the install check, under the add-on's row ("…'s roles get 6 of its 
 update that would let its roles do more with an add-on's tables shows what is new and asks before
 it is given. An add-on update that narrows its `appGrants` narrows what the apps' roles hold at
 once; one that widens them lists each app's role that would get more, and asks before it is given
-(Studio's **Update** button allows it; through the API, `"roleTables": true`, or the update is
+(Admin's **Update** button allows it; through the API, `"roleTables": true`, or the update is
 refused with `ROLE_TABLES_WIDER`).
 
 ## Rules, tabs and stock words
@@ -358,7 +360,7 @@ An add-on may ask for two kinds of public access. Neither is opened by installin
 
 The entries leave an app's key the moment the add-on stops being there for that app: when you
 switch it off for the app, uninstall it, or update it to a version that drops the entry. Switching
-it back on does not put them back by itself; Studio asks.
+it back on does not put them back by itself; Admin asks.
 
 See [An app's public access](/guides/apps/public-access/#what-an-add-on-adds) for how this looks
 from the app's side.

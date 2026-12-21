@@ -2,7 +2,7 @@
 
 # Take payments: Set it up
 
-Open **Studio → Payments**. The page has five tabs: **Setup**, **Ways to pay**, **What can be
+Open **Admin → Payments**. The page has five tabs: **Setup**, **Ways to pay**, **What can be
 paid**, **Pay page** and **Activity**.
 
 ### Setup

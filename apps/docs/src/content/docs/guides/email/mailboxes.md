@@ -127,7 +127,7 @@ it stops and asks someone to bring them in or start from now.
 
 This server's own mail (password resets, invitations, receipts, and every
 app's mail) can go out through a Microsoft or Google sign-in instead of an SMTP
-password. In **Studio → Settings → Email**, choose **Sign in with Microsoft**
+password. In **Admin → Settings → Email**, choose **Sign in with Microsoft**
 or **Sign in with Google**, and sign in as the account mail is to go out as.
 
 It uses the same app as your mailboxes, with one more permission: `Mail.Send`

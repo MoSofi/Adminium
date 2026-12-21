@@ -52,7 +52,7 @@ adminium generate-prompt --connection prod-db | pbcopy
 
 The prompt is self-contained: a `=== SYSTEM ===` section and a `=== USER ===`
 section, everything the model needs, no Adminium-specific tooling required at
-the other end. It is byte-identical to what the Studio's BYO screen shows and to
+the other end. It is byte-identical to what Admin's BYO screen shows and to
 what the direct-API path would have sent — one prompt, three front doors.
 
 ### 2. Paste it into your model
@@ -193,7 +193,7 @@ adminium apply-llm-response --run run_01HQ8F2K3M --file ./resp.3.json --chunk 3
 Chunks accumulate against the run. Exit `3` on an incomplete run is correct, not
 an error: the chunk landed, and there is nothing to apply yet.
 
-## Doing this in the Studio instead
+## Doing this in Admin instead
 
 Settings → AI → BYO shows the same prompt with a copy button and a textarea to
 paste the reply into, then the same diff with checkboxes and a confidence

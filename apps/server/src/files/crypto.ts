@@ -48,7 +48,7 @@ export class StorageSecretMismatchError extends Error {
         '\n' +
         'Either:\n' +
         '  • set ADMINIUM_SECRET back to the value used when this destination was saved, or\n' +
-        '  • open Studio → Storage and enter the credentials again.\n' +
+        '  • open Admin → Storage and enter the credentials again.\n' +
         '\n' +
         'Files on this server’s own disk are unaffected — they need no credential. Nothing\n' +
         'in the remote bucket or server has been changed; only Adminium’s stored copy of\n' +

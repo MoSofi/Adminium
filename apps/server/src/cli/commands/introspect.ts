@@ -65,7 +65,7 @@ export const introspectCommand: Command = {
     const connectionId = stringFlag(values.connection);
     if (connectionId === undefined) {
       throw new CliError('--connection <id> is required.', {
-        hint: 'List your connections in Studio, or check `adminium introspect --help`.',
+        hint: 'List your connections in Admin, or check `adminium introspect --help`.',
       });
     }
     const timeoutMs = numberFlag(values.timeout, 'timeout', introspectCommand.name);

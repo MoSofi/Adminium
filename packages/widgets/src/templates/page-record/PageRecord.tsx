@@ -172,6 +172,8 @@ export interface RecordAttachment {
   createdAt: number;
   /** Same-origin path — never a destination's public URL. */
   contentPath: string;
+  /** That AI made it, and with what: "Made with AI" beside its name. */
+  made?: { service: string; model: string } | null | undefined;
 }
 
 /**
@@ -903,6 +905,7 @@ function AttachmentsPanel({
               size: file.sizeBytes,
               mime: file.mime,
               url: file.contentPath,
+              made: file.made,
               // A file a column of the record names is changed in that field: here it has no Delete.
               ...(column === undefined
                 ? {}

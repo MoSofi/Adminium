@@ -57,9 +57,9 @@ later refines it — the snapshot updates, your customizations survive.
 
 ## Importing
 
-Through the Studio: **Connect → Import a schema file**, then drop the file in.
+Through Admin: **Connect → Import a schema file**, then drop the file in.
 
-The schema-file path is a Studio and API flow. The
+The schema-file path is an Admin and API flow. The
 [`adminium introspect`](/reference/cli/#introspect) CLI command works over an
 existing connection; it does not take a file.
 

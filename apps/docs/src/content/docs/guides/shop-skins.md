@@ -48,7 +48,7 @@ has one install per database, and each can wear its own skin package, under its 
 ```
 
 An add-on you upload carries the publisher `local` and a key that starts `local-`. One version of a key runs
-on a server, so each partner's skin has a key of its own. Upload it in **Studio → Add-ons**, install it on the
+on a server, so each partner's skin has a key of its own. Upload it in **Admin → Add-ons**, install it on the
 shop's database and attach it to the app there. One skin package per shop: detach the old one first.
 
 ## What Adminium checks, and when
@@ -57,7 +57,7 @@ Every time a shop's page asks for its configuration, the server works out whethe
 worn: it is switched on, the contract it was written for fits the app build being served (the same major
 version, a minor no newer), every file is of an allowed type and size, and `skin.json` passes the skin kit's
 checks against that app's contract. The answer is never stored. When it is no, the shop shows its own look,
-and the package's row in Studio says which shop wears it and, for one that doesn't, where in the package the
+and the package's row in Admin says which shop wears it and, for one that doesn't, where in the package the
 problem is and why ("skin.json › home.featured: unknown prop `badge`").
 
 The shopper's browser checks again before it draws a block, filters the CSS through its own parser, and falls
@@ -94,7 +94,7 @@ of page inside its own header and footer, in the skin's colours and faces. Both 
 and an app built on skin kit 1.1.
 
 **Landing pages you make on the dashboard.** With the Landing pages add-on attached to the shop's install and
-switched on there (in **Studio → Add-ons**, as for any add-on), every live page of that add-on can be
+switched on there (in **Admin → Add-ons**, as for any add-on), every live page of that add-on can be
 shown in the shop at its own address: the page's address there is the one you gave it in the editor. A draft or a
 page switched off is never shown, and a shop on another database shows only the pages attached to it. The shop's
 nav and footer can link to any of them (the app's own settings say which, and in what order). Two things are
@@ -135,7 +135,7 @@ address, another page of the skin (`{ "kind": "page", "key": "visiting" }`) or o
 digits and dashes, and is never one of the app's routes or screens, a legal page's word (`terms`, `privacy`,
 `legal-notice`, `imprint`, `withdrawal`…) or a sign-in's. When a Landing page and a skin's page share an address,
 the Landing page is shown: switch it off to show the skin's. A skin with pages needs an app that shows them: one
-written for kit 1.0, or a contract without pages, can't wear it, and Studio says why.
+written for kit 1.0, or a contract without pages, can't wear it, and Admin says why.
 
 ## Checking a skin before you upload it
 

@@ -13,7 +13,7 @@ An add-on may ask for two kinds of public access. Neither is opened by installin
 
 The entries leave an app's key the moment the add-on stops being there for that app: when you
 switch it off for the app, uninstall it, or update it to a version that drops the entry. Switching
-it back on does not put them back by itself; Studio asks.
+it back on does not put them back by itself; Admin asks.
 
 See [An app's public access](https://docs.adminium.dev/guides/apps/public-access/#what-an-add-on-adds) for how this looks
 from the app's side.

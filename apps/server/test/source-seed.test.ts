@@ -340,6 +340,6 @@ describe('generation that fails after a healthy connection', () => {
 
     expect(result.kind).toBe('seeded');
     expect(await settingsRepo(h.meta).get('system.sourceSeededAt')).not.toBeNull();
-    expect(h.lines.err.join('\n')).toContain('Studio → Connections');
+    expect(h.lines.err.join('\n')).toContain('Admin → Connections');
   });
 });

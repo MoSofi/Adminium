@@ -43,9 +43,9 @@ else has touched it.
 
 The derived dialog is deliberately plain. When a table wants something else —
 sections, a different order, a wizard, a field the table does not have a column
-for — [design the form](/guides/forms/designing-a-form/) in Studio. Until you
+for — [design the form](/guides/forms/designing-a-form/) in Admin. Until you
 save one, the dialog follows your table; after you save one, it follows your
-design, and Studio tells you which columns your design leaves out.
+design, and Admin tells you which columns your design leaves out.
 
 ## Read next
 

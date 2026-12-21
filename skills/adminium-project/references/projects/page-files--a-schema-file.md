@@ -38,4 +38,4 @@ again, so they would be noise in a diff. Your own corrections, including one
 that turns a proposed mask off, are written.
 
 `"status": "disabled"` keeps a row in the file while turning it off — the same
-thing as switching it off in Studio.
+thing as switching it off in Admin.

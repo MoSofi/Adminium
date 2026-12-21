@@ -10,7 +10,7 @@ template, to the phone number in a column of the record the rule runs for.
 
 ## Add the step
 
-1. Connect a provider first, in **Studio → Texts**. Until then, the step says so.
+1. Connect a provider first, in **Admin → Texts**. Until then, the step says so.
 2. In the rule's flow, add a step and choose **Send text**.
 3. Choose the **Text template**. Only templates an installed app brought are offered.
 4. Choose the **Phone number column** of the record.

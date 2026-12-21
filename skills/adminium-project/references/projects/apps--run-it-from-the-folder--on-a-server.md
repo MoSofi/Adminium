@@ -24,7 +24,7 @@ Which of the two a server is depends on how the process was started, never on a 
 server into a developer's machine.
 
 An add-on an app requires has to be on the server for either of them to use it: uploaded in
-**Studio → Add-ons**, downloaded from the catalogue, or bundled — each `<key>-<version>.tgz` beside
+**Admin → Add-ons**, downloaded from the catalogue, or bundled — each `<key>-<version>.tgz` beside
 its `.tgz.integrity` in an `add-ons-bundle/` folder in the project
 ([Installing add-ons](https://docs.adminium.dev/self-hosting/installing-add-ons/#adminium_bundled_add_ons)). Without it the app
 is not applied, and the message names the add-on.
@@ -58,7 +58,7 @@ started on it warns the same way.
 A server with no `adminium.config.ts` at all (a trial, or a hosted installation: an
 [operator project](https://docs.adminium.dev/self-hosting/env-vars/), `ADMINIUM_OPERATOR_PROJECT`) has nothing to set
 `publicAccess` in, and its folder is written by Adminium Designer. There a person allows it instead:
-the app's page under **Studio → Apps** has a **Public access** card that lists what the app's
+the app's page under **Admin → Apps** has a **Public access** card that lists what the app's
 customer screens would do, with **Allow this public access**. It needs the permission to manage API
 keys, opens at once, and is taken back in the same place. The yes is for the list that was shown:
 when the app later asks for more, it is applied without the more, customers go on with what was

@@ -202,7 +202,7 @@ belongs here is the package shape:
   pagination depends on it.
 - **`copyMetaStore`** moves the entire store to a different database in one
   transaction, coercing types from the *target's* introspected columns. It is
-  how the Studio relocates a meta store that already exists.
+  how Admin relocates a meta store that already exists.
 
 Three details that read as arbitrary until you know the reason: `id` is
 `varchar(36)` rather than `char(36)` on Postgres because `bpchar` blank-pads and

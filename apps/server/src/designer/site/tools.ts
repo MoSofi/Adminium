@@ -620,7 +620,7 @@ export function createSiteTools(deps: SiteToolsDeps, appKey: string): DesignerTo
     {
       name: 'add_setting',
       description:
-        'Add a setting the person fills in Studio, or change the one with its "key" (snake_case): "type", "label" and "help" in their words, "default", "enum" for a choice. Parts and links read it by key (an address, opening hours, a phone number).',
+        'Add a setting the person fills in Admin, or change the one with its "key" (snake_case): "type", "label" and "help" in their words, "default", "enum" for a choice. Parts and links read it by key (an address, opening hours, a phone number).',
       inputSchema: {
         type: 'object',
         properties: {

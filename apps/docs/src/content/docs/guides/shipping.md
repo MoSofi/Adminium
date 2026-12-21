@@ -19,7 +19,7 @@ real parcel.
 ## Set it up
 
 1. Install the Shippo add-on and attach it to the app.
-2. Open **Shipping** in the Studio (`/studio/shipping`). You need the right to manage shipping.
+2. Open **Shipping** in Admin (`/studio/shipping`). You need the right to manage shipping.
 3. Pick the app, paste a Shippo key and press **Check**. Start with a test key.
 4. Choose the label size, and set spending limits if packers will buy labels.
 5. Copy the webhook address into your Shippo settings. It is shown in full once, then masked.

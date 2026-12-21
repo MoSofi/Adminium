@@ -117,6 +117,8 @@ export default {
       "on": "an",
       "title": "Installiert",
       "uninstall": "Deinstallieren",
+      "fromHost": "Von Ihrem Hoster bereitgestellt",
+      "fromHostBody": "Ihr Hoster installiert es bei jedem Start des Servers, daher lässt es sich hier nicht deinstallieren. Sie können seine Seite ausschalten.",
       "setUpInPayments": "In Zahlungen einrichten",
       "paymentsWho": "Eingerichtet wird das in Zahlungen, von jemandem mit der Berechtigung „Zahlungen einrichten“.",
       "sourcesWhere": "Richten Sie seine Quellen auf seinem eigenen Bildschirm „Quellen“ ein.",
@@ -510,7 +512,7 @@ export default {
       "email": "Senden an",
       "noEmail": "An niemanden — nur am Datensatz behalten",
       "noEmailSlot": "Diese Belegart hat kein Adressfeld und kann daher nicht versendet werden.",
-      "noSmtp": "Für dieses Adminium ist noch kein E-Mail-Server eingerichtet, es kann also nichts versendet werden. Richten Sie einen unter Studio → Einstellungen → E-Mail ein.",
+      "noSmtp": "Für dieses Adminium ist noch kein E-Mail-Server eingerichtet, es kann also nichts versendet werden. Richten Sie einen unter Verwaltung → Einstellungen → E-Mail ein.",
       "stored": "Bleibt immer am Datensatz."
     },
     "disabled": "ausgeschaltet",
@@ -705,7 +707,7 @@ export default {
     "openApp": "App öffnen",
     "run": "Dashboard generieren",
     "subtitle": "Eine Seite pro einbezogener Tabelle plus Dashboards je Domäne — Zweck:",
-    "successBody": "{pages} Seiten in {groups} Navigationsgruppen — aus Ihrem Schema generiert, im Studio bearbeitbar.",
+    "successBody": "{pages} Seiten in {groups} Navigationsgruppen — aus Ihrem Schema generiert, in der Verwaltung bearbeitbar.",
     "successTitle": "Ihr Dashboard ist bereit",
     "title": "Generieren Sie Ihre App",
     "blankBody": "Es wurde nichts generiert, genau wie gewünscht. Bauen Sie Ihre erste Seite aus dieser Verbindung, wann immer Sie bereit sind.",
@@ -1890,7 +1892,7 @@ export default {
       "save": "Änderungen speichern",
       "saveFailed": "Änderungen konnten nicht gespeichert werden",
       "schemaFailed": "Tabellen konnten nicht aufgelistet werden",
-      "schemaFailedBody": "Diese Verbindung wurde möglicherweise noch nicht analysiert. Starten Sie die Introspektion unter Studio → Datenverbindungen.",
+      "schemaFailedBody": "Diese Verbindung wurde möglicherweise noch nicht analysiert. Starten Sie die Introspektion unter Verwaltung → Datenverbindungen.",
       "title": "Seite bearbeiten"
     },
     "empty": {
@@ -1957,9 +1959,9 @@ export default {
         "failed": "Das hat nicht geklappt",
         "partial": "Eines, was diese Seite braucht, kann nicht für Sie angelegt werden — sie bleibt danach also unvollständig.",
         "cannot": "Das kann Adminium nicht für Sie anlegen",
-        "cannotBody": "Diese Seite braucht eine Verknüpfung zu einer anderen Tabelle, die unter Studio → Schema eingerichtet werden muss.",
+        "cannotBody": "Diese Seite braucht eine Verknüpfung zu einer anderen Tabelle, die unter Verwaltung → Schema eingerichtet werden muss.",
         "halfDone": "Die Spalten wurden angelegt, aber Adminium konnte ihre Bedeutung nicht festhalten",
-        "halfDoneBody": "Es muss nichts erneut ausgeführt werden — die Spalten sind da. Legen Sie ihre Bedeutung unter Studio → Schema fest, oder bitten Sie eine Administratorin darum."
+        "halfDoneBody": "Es muss nichts erneut ausgeführt werden — die Spalten sind da. Legen Sie ihre Bedeutung unter Verwaltung → Schema fest, oder bitten Sie eine Administratorin darum."
       },
       "needs": "Für diese Seite braucht die Tabelle:",
       "noDdl": "Adminium kann diese Tabelle nicht für Sie ändern",
@@ -1973,7 +1975,7 @@ export default {
       "slotOnly": "Nichts in dieser Tabelle kann den Bereich „{slot}“ füllen.",
       "tag": {
         "title": "Eine vorhandene Spalte verwenden",
-        "help": "Damit wird nur festgehalten, was die Spalte bedeutet. Ihre Datenbank bleibt unverändert, und Sie können es unter Studio → Schema rückgängig machen.",
+        "help": "Damit wird nur festgehalten, was die Spalte bedeutet. Ihre Datenbank bleibt unverändert, und Sie können es unter Verwaltung → Schema rückgängig machen.",
         "action": "Diese Spalte verwenden",
         "failed": "Diese Spalte konnte nicht markiert werden"
       },
@@ -1992,9 +1994,9 @@ export default {
         "confirm": "Tabelle anlegen",
         "noDdl": "Adminium kann hier keine Tabelle anlegen",
         "halfDone": "Die Tabelle wurde angelegt, aber Adminium konnte die Bedeutung ihrer Spalten nicht speichern",
-        "halfDoneBody": "Nichts muss erneut ausgeführt werden — die Tabelle existiert. Legen Sie die Bedeutung ihrer Spalten unter Studio → Schema fest oder bitten Sie eine Administratorin bzw. einen Administrator darum.",
+        "halfDoneBody": "Nichts muss erneut ausgeführt werden — die Tabelle existiert. Legen Sie die Bedeutung ihrer Spalten unter Verwaltung → Schema fest oder bitten Sie eine Administratorin bzw. einen Administrator darum.",
         "notReread": "Die Tabelle wurde angelegt, aber Adminium konnte sie noch nicht wieder einlesen",
-        "notRereadBody": "Nichts muss erneut ausgeführt werden. Aktualisieren Sie das Schema unter Studio → Datenverbindungen und wählen Sie dann hier die neue Tabelle."
+        "notRereadBody": "Nichts muss erneut ausgeführt werden. Aktualisieren Sie das Schema unter Verwaltung → Datenverbindungen und wählen Sie dann hier die neue Tabelle."
       },
       "related": {
         "title": "Die Daten einer verknüpften Tabelle verwenden",
@@ -2251,7 +2253,7 @@ export default {
     },
     "loadFailed": "Das Projekt konnte nicht geladen werden",
     "mode": {
-      "dev": "Entwicklung: Ordner und Studio bleiben im Gleichschritt",
+      "dev": "Entwicklung: Ordner und Verwaltung bleiben im Gleichschritt",
       "label": "Läuft als",
       "server": "Server: Der Ordner ändert sich nur mit einem Deployment"
     },
@@ -2467,13 +2469,13 @@ export default {
       "optionsAnything": "Beliebig",
       "optionsInline": "Diese Werte",
       "optionsList": "Eine Liste",
-      "optionsListHelp": "Die Listen selbst bearbeiten Sie unter Studio → Listen.",
+      "optionsListHelp": "Die Listen selbst bearbeiten Sie unter Verwaltung → Listen.",
       "optionsListLabel": "Liste",
       "optionsListUnavailable": "Die Listen konnten nicht gelesen werden.",
       "optionsMissingList": "{key} (nicht auf diesem Server)",
       "optionsPickList": "Liste wählen…",
       "optionsSource": "Erlaubte Werte",
-      "optionsSourceHelp": "Eine Liste wird einmal in Studio geschrieben und von jeder Spalte verwendet, die sie nennt.",
+      "optionsSourceHelp": "Eine Liste wird einmal in der Verwaltung geschrieben und von jeder Spalte verwendet, die sie nennt.",
       "optionsValues": "Die Werte",
       "decided": {
         "title": "Von Adminium festgelegt",
@@ -2615,7 +2617,7 @@ export default {
       "title": "Assistent"
     },
     "byo": {
-      "body": "Studio kann aus Ihrem Schema einen eigenständigen Prompt erzeugen. Führen Sie ihn in Claude Code, ChatGPT oder einem beliebigen Tool aus und fügen Sie das zurückgegebene JSON wieder in den Verbindungsassistenten ein. Gleiche Validierung, gleiche Prüfung, gleiches Ergebnis wie der direkte Weg.",
+      "body": "Adminium kann aus Ihrem Schema einen eigenständigen Prompt erzeugen. Führen Sie ihn in Claude Code, ChatGPT oder einem beliebigen Tool aus und fügen Sie das zurückgegebene JSON wieder in den Verbindungsassistenten ein. Gleiche Validierung, gleiche Prüfung, gleiches Ergebnis wie der direkte Weg.",
       "guarantee1": "Der Prompt enthält nur Ihr Schema und aggregierte Statistiken — standardmäßig nie Zeilendaten.",
       "guarantee2": "Keine Anmeldedaten, keine Instanz-URL, keine Kennungen sind eingebettet.",
       "guarantee3": "BYO-Läufe machen keinerlei Netzwerkaufrufe.",
@@ -3411,7 +3413,7 @@ export default {
     "title": "Ihr Schema wird analysiert",
     "trust": "Wir lesen nur Ihr Schema und Ihre Daten. Nichts wird verändert."
   },
-  "title": "Studio",
+  "title": "Verwaltung",
   "translations": {
     "addLanguage": "Sprache hinzufügen",
     "added": {
@@ -3583,7 +3585,7 @@ export default {
       "authors": "Wie Autoren Übersetzungen hinzufügen",
       "body": "Der Autor hat die Wörter noch nicht in einen Ordner translations/ verschoben. Sobald ein Update einen mitbringt, erscheinen die Wörter hier, in jeder Sprache dieses Servers, und Ihre Änderungen überstehen ab dann jedes Update.",
       "openApps": "In Apps öffnen",
-      "rename": "Tabellen-, Spalten- und Seitennamen lassen sich weiterhin unter Studio › Apps › {name} umbenennen.",
+      "rename": "Tabellen-, Spalten- und Seitennamen lassen sich weiterhin unter Verwaltung › Apps › {name} umbenennen.",
       "title": "Die Bildschirme dieser App lassen sich noch nicht bearbeiten"
     },
     "noPackages": "Kein Paket passt zu dieser Suche.",
@@ -4463,7 +4465,7 @@ export default {
     "disableLine3": "Tabellen, Datensätze und Einstellungen bleiben, wie sie sind.",
     "crumb": "Apps",
     "sampleLedger": "Adminiums Liste der Beispieldatensätze",
-    "customerApiOff": "Diese Seiten öffnen sich, können aber nichts lesen oder speichern: Die öffentliche API ist ausgeschaltet. Schalten Sie sie unter Studio › API-Schlüssel ein.",
+    "customerApiOff": "Diese Seiten öffnen sich, können aber nichts lesen oder speichern: Die öffentliche API ist ausgeschaltet. Schalten Sie sie unter Verwaltung › API-Schlüssel ein.",
     "customerNoAccess": "Diese Seiten öffnen sich, können aber nichts lesen oder speichern: Die App wurde ohne ihren öffentlichen Zugriff installiert. Aktualisieren Sie die App und erlauben Sie ihn.",
     "phone": "Handy-App",
     "phoneLine": "Diese App hat eine Handy-App für Kunden. Adminium liefert sie an niemanden aus: Sie läuft auf einem Handy und erreicht mit einem eigenen Schlüssel, was Gäste erreichen dürfen. Wer die Kundenansichten abschaltet, hält auch sie an.",
@@ -4574,7 +4576,7 @@ export default {
       "noEmailConfirmNetwork": "Eine Anmeldung hier wird per E-Mail bestätigt, aber die Netzwerkfunktionen sind auf diesem Server ausgeschaltet, daher würde sich der Link in dieser E-Mail nicht öffnen. Es geht keine E-Mail raus, und bis sie eingeschaltet sind, wird niemand angemeldet.",
       "noEmailConfirmDesktop": "Eine Anmeldung hier wird per E-Mail bestätigt, aber die Desktop-App ist aus dem Internet nicht erreichbar, daher würde sich der Link in dieser E-Mail nicht öffnen. Es geht keine E-Mail raus, und hier wird niemand angemeldet.",
       "noPublicAddress": "Diese App hat keine öffentliche Adresse, daher kann kein Anmeldelink gesendet werden. Ordnen Sie ihrer Kundenseite eine Domain zu oder legen Sie die öffentliche Adresse des Servers fest.",
-      "currency": "Für diese Datenbank ist keine Währung festgelegt. Beträge der App erscheinen daher im Dashboard in US-Dollar und in ihren E-Mails ohne Währung. Legen Sie eine unter Studio › Verbindungen › Regionale Einstellungen fest."
+      "currency": "Für diese Datenbank ist keine Währung festgelegt. Beträge der App erscheinen daher im Dashboard in US-Dollar und in ihren E-Mails ohne Währung. Legen Sie eine unter Verwaltung › Verbindungen › Regionale Einstellungen fest."
     },
     "createConfirmed": "Zu {table} hinzufügen und eine Bestätigungs-E-Mail erhalten",
     "phoneKey": "Der Handy-App der App einen eigenen Schlüssel geben, für das, was Gäste schon erreichen dürfen. Er funktioniert aus einer Handy-App, nie von einer Webseite aus."
@@ -8846,7 +8848,7 @@ export default {
       "emptyTitle": "{name} hat noch keine Angaben zum Unternehmen.",
       "emptyBody": "Ihr Impressum, ihr Widerrufsformular, ihre Zahlungsseite und ihre Belege nennen keinen Verkäufer, bis Sie dies ausfüllen. Es wird nie von einer anderen App oder von diesem Server übernommen.",
       "fromAppTitle": "Aus den eigenen Einstellungen von {name} gelesen.",
-      "fromAppBody": "Speichern Sie hier, um das Unternehmen stattdessen aus Studio zu benennen: Diese Angaben haben dann Vorrang vor den Einstellungen der App.",
+      "fromAppBody": "Speichern Sie hier, um das Unternehmen stattdessen aus der Verwaltung zu benennen: Diese Angaben haben dann Vorrang vor den Einstellungen der App.",
       "who": "Wer hier verkauft",
       "whoSub": "Verwendet im Impressum, im Widerrufsformular, auf der Zahlungsseite und in den Belegen. Pro App: nie von einer anderen App übernommen.",
       "name": "Firmenname",

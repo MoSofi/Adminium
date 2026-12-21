@@ -31,6 +31,7 @@ import { AppToastProvider } from '../pages/toasts.js';
 import { hasStudioAccess } from '../studio/StudioGuard.js';
 import { PageActionsProvider } from './PageActionsProvider.js';
 import { AssistantBubble } from './AssistantBubble.js';
+import { setStudioAvailable } from '../add-ons/studioAvailable.js';
 /* Lazy: a `?`-triggered help modal is never on the first-paint path, and the
    entry-chunk ratchet (scripts/check-entry-budget.mjs) is the right place to
    pay for that. Rendered only once opened, so no Suspense fallback is needed —
@@ -82,6 +83,11 @@ export function AppShell() {
   const { data: bootstrap } = useSuspenseQuery(bootstrapQuery());
   // The tab's workspace, for every "Shown in" list and picker. The menu calls "Other databases" `other`; "Shown in" calls it `~other`.
   const tabGroup = useCurrentGroup(bootstrap);
+  // Whether an add-on's page may offer Adminium Studio (`host.data.studio.available`), said before its chunk loads.
+  const studioAllowed = bootstrap.studio?.allowed === true;
+  useEffect(() => {
+    setStudioAvailable(studioAllowed);
+  }, [studioAllowed]);
   const shownInWorkspace = tabGroup.current === null ? null : tabGroup.current.id === OTHER_GROUP ? OTHER_DATABASES : tabGroup.current.id;
   // A cached read the capabilities provider already made: no second request.
   const systemInfo = useQuery(systemInfoQuery()).data;
@@ -298,7 +304,7 @@ export function AppShell() {
         manager.register({
           id: 'go-studio',
           group: 'Navigation',
-          label: t('shortcuts.studio', 'Go to Studio'),
+          label: t('shortcuts.studio', 'Go to Admin'),
           keys: ['G', 'then', 'S'],
           handler: () => void navigate({ to: '/studio' }),
         }),

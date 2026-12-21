@@ -208,7 +208,7 @@ on a public IP, not sharing credentials with anything.
 
 The shipped compose file gets this right: `meta-db` uses `expose`, not `ports`.
 
-When you move the meta store from the setup wizard or Studio, the connection
+When you move the meta store from the setup wizard or Admin, the connection
 string you type is checked like a source database's: no query parameter that
 names another host or a socket (`?host=`, `?hostaddr=`, `?socketPath=`), and
 never a cloud metadata address, whether it is typed or a name answers with

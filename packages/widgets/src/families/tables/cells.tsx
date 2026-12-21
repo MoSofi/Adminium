@@ -22,6 +22,7 @@ import {
 } from './column-spec.js';
 import type { GridColumnSpec, GridRow } from './column-spec.js';
 import { useCustomCellRenderer } from './custom-cells.js';
+import { MadeWithAiChip, type FileMadeBy } from './made-chip.js';
 import { isSafeHref } from '../chrome/chrome-lib.js';
 import { parseRefList } from '../../page-config/file-refs.js';
 import type { WidgetEvent } from '../../registry/types.js';
@@ -92,6 +93,8 @@ export interface ResolvedFile {
   sizeBytes: number;
   /** Same-origin path. NEVER a destination's public URL — the CSP blocks it. */
   contentPath: string;
+  /** That AI made it, and with what: shown as "Made with AI" beside it. Absent or null for every other file. */
+  made?: FileMadeBy | null | undefined;
 }
 
 export const MASKED_PLACEHOLDER = '•••';
@@ -276,6 +279,7 @@ function FileCell({
       <span data-part="cell-file-size" className="shrink-0 text-xs text-fg-subtle">
         {formatBytes(file.sizeBytes)}
       </span>
+      <MadeWithAiChip made={file.made} className="no-underline" />
       <span className="sr-only">{t?.('ui:widgets.tables.fileDownload', 'Download') ?? 'Download'}</span>
     </a>
   );

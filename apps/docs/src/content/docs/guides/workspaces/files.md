@@ -21,7 +21,7 @@ place in the order, and no people, secrets or history, as for any app file.
 
 ## Saving a workspace
 
-**Save workspace** is on the workspace's row of the Workspaces card, on **Studio → Data
+**Save workspace** is on the workspace's row of the Workspaces card, on **Admin → Data
 connections**. It needs **Install and manage apps and add-ons**, and is offered on a workspace that
 has databases.
 
@@ -59,7 +59,7 @@ version**.
 
 ## Installing a workspace file
 
-On **Studio → Hosted apps**, choose **Install an app** and upload the file. A file named
+On **Admin → Hosted apps**, choose **Install an app** and upload the file. A file named
 `*.workspace.tgz` opens **Install a workspace file**. Any other name that turns out to be a workspace
 file is handed over to it too.
 

@@ -34,7 +34,7 @@ body:
       options:
         - Introspection / schema import
         - Generated app (CRUD, pages, widgets)
-        - Studio / editing
+        - Admin / editing
         - Dashboards / charts
         - LLM assist
         - Theming / i18n

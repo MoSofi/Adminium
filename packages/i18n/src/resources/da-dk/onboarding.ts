@@ -86,7 +86,7 @@ export default {
     "next": {
       "blank": "Din server er klar. Tilføj en side, når du vil — der blev ikke genereret noget, præcis som du bad om.",
       "connected": "Din server er klar. Siderne lavet ud fra din database ligger på dashboardet.",
-      "connectedNoPages": "Din server er klar. Din database er forbundet; tilføj sider fra Studio, når du vil.",
+      "connectedNoPages": "Din server er klar. Din database er forbundet; tilføj sider fra Administration, når du vil.",
       "generate": "Din server er klar. Nu vælger vi tabellerne og genererer dine sider.",
       "ready": "Din server er klar."
     },

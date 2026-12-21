@@ -86,7 +86,7 @@ export default {
     "next": {
       "blank": "Ihr Server ist bereit. Legen Sie eine Seite an, wann immer Sie möchten — es wurde nichts generiert, genau wie gewünscht.",
       "connected": "Ihr Server ist bereit. Die aus Ihrer Datenbank erstellten Seiten finden Sie im Dashboard.",
-      "connectedNoPages": "Ihr Server ist bereit. Ihre Datenbank ist verbunden; legen Sie Seiten im Studio an, wann immer Sie möchten.",
+      "connectedNoPages": "Ihr Server ist bereit. Ihre Datenbank ist verbunden; legen Sie Seiten in der Verwaltung an, wann immer Sie möchten.",
       "generate": "Ihr Server ist bereit. Als Nächstes wählen wir die Tabellen aus und generieren Ihre Seiten.",
       "ready": "Ihr Server ist bereit."
     },

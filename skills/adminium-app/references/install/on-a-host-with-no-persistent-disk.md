@@ -7,7 +7,7 @@ app is installed, and a [storage destination](https://docs.adminium.dev/self-hos
 hold it. So on a host that empties the data directory on every deploy — DigitalOcean App Platform,
 or a container with no volume — **every installed app is lost at the next deploy**:
 
-- Studio lists it under **Installed apps** marked **Missing**, with a line saying its files are not
+- Admin lists it under **Installed apps** marked **Missing**, with a line saying its files are not
   on this server. The shelf shows the same badge in place of the green "Installed".
 - Its `/apps/…` addresses answer `503` with the code `APP_FILES_MISSING`. Before 0.3.0 they
   answered the dashboard's "page not found" page with **HTTP 200**, so an uptime check that read

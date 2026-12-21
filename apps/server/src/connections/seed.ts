@@ -230,7 +230,7 @@ async function runSeed(opts: SeedSourceConnectionOptions): Promise<SeedSourceCon
     // can fix in the product — Studio generates from a connected connection.
     warn(
       `Connected to ${masked}, but could not generate the dashboard: ${describe(error)}\n` +
-        'Generate it from Studio → Connections when you are ready.',
+        'Generate it from Admin → Connections when you are ready.',
     );
   }
 

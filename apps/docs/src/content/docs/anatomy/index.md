@@ -157,7 +157,7 @@ How would you like to set this up?
 
 **The browser door** asks nothing further. It boots the server immediately,
 prints the URL, spawns your platform's opener (`open` / `cmd /c start` /
-`xdg-open`), and hands the rest of setup to the Studio wizard in the browser.
+`xdg-open`), and hands the rest of setup to the Admin wizard in the browser.
 `--no-open` skips the launch and prints "Open that URL to continue" instead.
 
 **The terminal door** runs the whole flow as a questionnaire: pick an intent →
@@ -219,7 +219,7 @@ The end result, in one picture:
 ```
                     ┌──────────────────────────────────────────┐
    Browser ────────►│  one SPA build (@adminium/dashboard)     │
-                    │  Studio  +  Generated App                │
+                    │  Admin  +  Generated App                 │
                     └────────────────┬─────────────────────────┘
                         REST /api/v1 · WS /ws · SSE /api/v1/events
                     ┌────────────────┴─────────────────────────┐
@@ -294,7 +294,7 @@ surface, its internal decisions, and the rules that keep it in its lane — see
 | App | What it is |
 |---|---|
 | `server` | The Fastify server and the `adminium` CLI. **This is the published npm package.** |
-| `dashboard` | The React SPA — Studio *and* the Generated App in one build. Private; ships as static files inside `server`. |
+| `dashboard` | The React SPA — Admin *and* the Generated App in one build. Private; ships as static files inside `server`. |
 | `desktop` | The Electron shell. Runs the same server in a `utilityProcess`. |
 | `docs` | This site (Astro Starlight). |
 | `e2e` | The Playwright matrix. |
@@ -357,7 +357,7 @@ configuration against literally the same Zod objects.
 
 ## 5. Schema to app
 
-This is the pipeline the wizard runs, and the one the Studio re-runs whenever
+This is the pipeline the wizard runs, and the one Admin re-runs whenever
 you ask it to.
 
 ### Introspect
@@ -559,14 +559,14 @@ Three rules make that safe rather than a second source of truth:
 - **`adminium_project_files` remembers each file's hash as last applied**, plus
   when a change on this server was first seen. Comparing the file, the database
   and that row is how the server knows whether a file is new, a page was edited
-  here, or both happened — the last being the conflict Studio offers two buttons
+  here, or both happened — the last being the conflict Admin offers two buttons
   for.
 - **Hashes compare meaning, not text.** Key order, formatting, `$schema`,
   restated defaults and row order are all ignored, so a file edited by hand
   still counts as equal to Adminium's own copy.
 
 Which side wins depends on how the process runs: in `adminium dev` the folder
-does, and Studio edits are written back into it; on a server the deploy does,
+does, and Admin edits are written back into it; on a server the deploy does,
 and an edit made there is kept and flagged until someone pulls it. The
 `auto`-tier masks above are deliberately **not** written to files: every install
 derives its own from its own snapshot.
@@ -659,9 +659,9 @@ grants.
 ## 9. From stored config to pixels
 
 The SPA is one build serving every surface. There is no build flag separating
-Studio from the Generated App — both are ordinary routes in one code-based
+Admin from the Generated App — both are ordinary routes in one code-based
 TanStack Router tree, mounted in the same shell. The only difference is a role
-check that renders a `forbidden` state instead of the Studio screen.
+check that renders a `forbidden` state instead of the Admin screen.
 
 Boot is deliberately ordered:
 

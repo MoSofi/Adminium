@@ -52,7 +52,7 @@ upgrade.
 
 Fly does not block outbound SMTP. Fly's addresses have no reverse DNS, so send
 through a provider rather than directly: set it in
-**Studio → Settings → Email** with port 465 or 587.
+**Admin → Settings → Email** with port 465 or 587.
 
 ## A domain of your own
 
@@ -65,7 +65,7 @@ fly certs check admin.example.com
 Point the domain at the app (A and AAAA records, or a CNAME to
 `<app>.fly.dev` for a subdomain), wait for `fly certs check` to report the
 certificate, then change **Address in email links** in
-**Studio → Settings → Email** to `https://admin.example.com`.
+**Admin → Settings → Email** to `https://admin.example.com`.
 
 ## AI keys
 

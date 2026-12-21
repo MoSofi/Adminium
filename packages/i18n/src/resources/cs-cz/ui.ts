@@ -1709,7 +1709,9 @@ export default {
         "added": "Fotka přidána.",
         "refused": "Fotka nebyla ponechána: {reason}",
         "removed": "Fotka {n} odebrána."
-      }
+      },
+      "madeWithAi": "Vytvořeno pomocí AI",
+      "madeWithAiBy": "Vytvořeno pomocí AI ({service}, {model})"
     },
     "download": {
       "png": "PNG",

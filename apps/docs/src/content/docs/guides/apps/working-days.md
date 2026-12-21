@@ -161,4 +161,4 @@ one worked out in the browser.
 - Closures are read over 800 calendar days from `from`. A count that would run past them is refused
   `out-of-range`, never guessed.
 - Negative days are refused.
-- The rule has no editor in the Studio yet: write it in the manifest.
+- The rule has no editor in Admin yet: write it in the manifest.

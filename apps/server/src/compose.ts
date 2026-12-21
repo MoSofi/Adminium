@@ -81,6 +81,8 @@ import {
   isRowHeld,
   readLogRepo,
   sweepRunsRepo,
+  STUDIO_RUN_KEEP_MS,
+  studioRunsRepo,
   translationsRepo,
   type HeldKeys,
   shippingBookingsRepo,
@@ -248,6 +250,7 @@ import { createDocumentPipeline } from './documents/compose.js';
 import { onMappingRulesChanged, syncTriggersForAddOn } from './documents/trigger-sync.js';
 import { documentRoutes } from './routes/documents/index.js';
 import { adoptInvoicesAddOn } from './add-ons/adopt-invoices.js';
+import { keepOperatorAddOns, operatorAddOnKeys, operatorAddOnsDir } from './add-ons/operator.js';
 import {
   createAddOnStore,
   installedNotInStore,
@@ -344,6 +347,7 @@ import { createSpool } from './files/spool.js';
 import { createFileStore } from './files/store.js';
 import { FOLDER_SOURCE, createAppInstallService, type AppRoutesDeps } from './apps/install-service.js';
 import type { InstallCore } from './add-ons/install-core.js';
+import type { AddOnInstallerDeps } from './add-ons/install.js';
 import { createSampleDataService, findSampleApp, ledgersListing, registerSampleDataHandler, sampleKeyOf, sampleKeysOf, type SampleDataDeps } from './apps/sample-data.js';
 import { enqueueLeaveDaily, LEAVE_DAILY_CRON, LEAVE_DAILY_SCHEDULE, registerLeaveDailyJob, type LeaveDailyDeps } from './leave/daily.js';
 import { enqueueLeaveWeekly, LEAVE_WEEKLY_CRON, LEAVE_WEEKLY_SCHEDULE, registerLeaveWeeklyJob } from './leave/weekly.js';
@@ -489,6 +493,9 @@ import type { ResolveCatalogTemplate } from './templates/remix.js';
 import type { OfferedTemplate } from './designer/offer-template.js';
 import { exportsRoutes } from './routes/exports/index.js';
 import { filesRoutes } from './routes/files/index.js';
+import { aiMakeRoutes } from './routes/ai-make/index.js';
+import { aiStudioRoutes } from './routes/ai-studio/index.js';
+import { studioConfig } from './ai-studio/config.js';
 import { generateRoutes } from './routes/generate/index.js';
 import { importsRoutes } from './routes/imports/index.js';
 import { invoicesRoutes } from './routes/invoices/index.js';
@@ -932,6 +939,8 @@ export interface ComposeServerOptions {
   pictureSeams?: Pick<SafeFetchOptions, 'resolve' | 'connect'> | undefined;
   /** A test's own picture makers: given what the real one would be built with. */
   pictureMakerSeam?: import('./llm/connections.js').AiConnectionsDeps['createPictureMaker'] | undefined;
+  /** Tests only: how long Adminium Studio is waited for (`routes/ai-studio`), so a slow fake times out quickly. */
+  studioSeam?: Pick<import('./routes/ai-studio/index.js').AiStudioRoutesDeps, 'readTimeoutMs' | 'runTimeoutMs' | 'fetch'> | undefined;
   /**
    * For tests only: the certificate authority the operator's connect service is checked against (a fake one
    * serves a certificate of its own), and a shorter redeem timeout. There is no setting for this.
@@ -953,6 +962,8 @@ export interface ComposeServerOptions {
   chatSeams?: { answerer?: ChatAnswerer | undefined; ai?: (() => Promise<ChatAi>) | undefined; drafts?: Pick<AiConnections, 'default' | 'refusal' | 'client'> | undefined } | undefined;
   /** For tests only: the AI connections a landing page's draft is written with (`routes/landing`). There is no setting for this. */
   landingSeams?: { drafts?: Pick<AiConnections, 'default' | 'refusal' | 'client'> | undefined } | undefined;
+  /** Tests: the AI an add-on page's own-key words and pictures go through (`routes/ai-make`). */
+  aiMakeSeams?: { connections?: import('./routes/ai-make/index.js').AiMakeRoutesDeps['connections'] | undefined } | undefined;
   /**
    * For tests only: how a mailbox is dialled (a local fake on its own port, with its own certificate authority), how its
    * host is checked, and the transport "Send a test" sends through (`email/mailbox`). There is no setting for this.
@@ -2080,6 +2091,20 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       })
     ).map((line) => ({ key: line.key, name: line.name, line: line.line, state: line.state }));
   /*
+   * The host's own add-ons (`ADMINIUM_OPERATOR_ADD_ONS`, `add-ons/operator.ts`): seeded and installed
+   * after the bundled set, never in its place; null when the host names no folder. The add-on routes
+   * read its filenames to refuse an uninstall of one.
+   */
+  const operatorAddOnsFolder = operatorAddOnsDir(env.ADMINIUM_OPERATOR_ADD_ONS);
+  /*
+   * What installs an operator add-on that keeps no tables but installs on a database (its roles, say):
+   * the app install core and the add-on schema target, handed over once the routes below have made them.
+   */
+  let onADatabaseReady: (deps: Pick<AddOnInstallerDeps, 'core' | 'schemaTarget'>) => void = () => undefined;
+  const onADatabase = new Promise<Pick<AddOnInstallerDeps, 'core' | 'schemaTarget'>>((settle) => {
+    onADatabaseReady = settle;
+  });
+  /*
    * Kept, not voided: the boot-time runtime build waits for it (see
    * `rebuildAddOnRuntime` below), and so does the missing-package report.
    */
@@ -2127,7 +2152,27 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           );
         }
       } catch (err: unknown) {
-        app.log.warn({ err }, 'could not adopt the invoices add-on; install it from Studio');
+        app.log.warn({ err }, 'could not adopt the invoices add-on; install it from Admin');
+      }
+
+      /*
+       * THE OPERATOR'S OWN ADD-ONS: installed, or brought to the newest version their folder
+       * carries, on every boot. Each one's failure is its own log line; the boot goes on.
+       */
+      if (operatorAddOnsFolder !== null) {
+        try {
+          const kept = await keepOperatorAddOns({
+            meta,
+            store: addOnStore,
+            credentialCrypto: addOnCredentialCryptoFromSecret(env.ADMINIUM_SECRET),
+            dir: operatorAddOnsFolder,
+            log: (level, message, data) => app.log[level](data ?? {}, message),
+            onADatabase: () => onADatabase,
+          });
+          if (kept.failed.length > 0) app.log.error({ failed: kept.failed }, 'operator add-ons failed to seed');
+        } catch (err: unknown) {
+          app.log.error({ err }, 'could not keep the operator’s add-ons');
+        }
       }
     })
     .catch((err: unknown) => {
@@ -3888,6 +3933,23 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         }),
       );
       /*
+       * Adminium Studio, forwarded: an add-on page's presets, credits and runs, as the person,
+       * behind `ai.make`. Registered whether or not Studio is on: off, each route answers 404 `STUDIO_OFF`.
+       */
+      await api.register(
+        aiStudioRoutes({
+          meta,
+          storage,
+          config: studioConfig(env),
+          uploadMaxBytes: caps?.uploadMaxBytes ?? null,
+          // The files routes' own read rule: a picture is sent only by someone who may read it.
+          hiddenFile: hiddenFileCheck(meta, manager),
+          reachesRecord: fileRecordCheck(meta, manager),
+          privateFile: privateFileCheck(meta, manager),
+          ...(opts.studioSeam === undefined ? {} : opts.studioSeam),
+        }),
+      );
+      /*
        * Documents — the register, its bytes and the mappings.
        *
        * Registered UNCONDITIONALLY, like the add-on routes above and for the
@@ -4471,6 +4533,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       // One service for the folder's apps, the Designer and the add-on installer: it keeps no state between calls.
       const appService = createAppInstallService(appDeps);
       installCore = appService.core;
+      onADatabaseReady({ core: () => installCore, schemaTarget: addOnInstaller.schemaTarget });
       /*
        * The apps the project folder carries are installed and re-applied by
        * the same service the routes above install with, as a caller with no
@@ -5221,6 +5284,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           schemaTarget: addOnInstaller.schemaTarget,
           movePages: addOnInstaller.movePages,
           catalog: addOnCatalog,
+          // The host's own add-ons: an admin may switch their pages off, never uninstall them.
+          operatorAddOns: () => operatorAddOnKeys(operatorAddOnsFolder),
         }),
       );
       /*
@@ -5876,6 +5941,22 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           catalog: formsCatalog,
           endings: landingEndings,
           ai: { connections: opts.landingSeams?.drafts ?? aiConnections, offHere: chatAiOffHere(() => false, env.ADMINIUM_AI_OPERATOR_SCOPE ?? null, (connectionId) => aiConnections.isOperator(connectionId)) },
+        }),
+      );
+      /*
+       * An add-on page's own-key words and pictures (`routes/ai-make`), as the person, behind `ai.make`:
+       * the person's own work, so a trial lets it run (the operator's AI kept to dashboards does not).
+       */
+      const makeCatalog = createCatalogClient({ meta, networkFeatures: env.ADMINIUM_NETWORK_FEATURES });
+      await api.register(
+        aiMakeRoutes({
+          meta,
+          storage,
+          connections: opts.aiMakeSeams?.connections ?? aiConnections,
+          offHere: (connection) => env.ADMINIUM_AI_OPERATOR_SCOPE === 'dashboard' && aiConnections.isOperator(connection.id),
+          networkFeatures: () => makeCatalog.networkFeaturesAllowed(),
+          uploadMaxBytes: caps?.uploadMaxBytes ?? null,
+          warn: (fields, message) => app.log.warn(fields, message),
         }),
       );
       // Its funnels' visit steps: a site's pages, product views and counted clicks, per day (`routes/landing/visits.ts`).
@@ -6647,6 +6728,13 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     } catch (error) {
       app.log.warn({ err: error }, 'retention sweep: translations purge failed');
     }
+    // Adminium Studio's runs a week after they were made (0238): a long job is polled within hours.
+    let studioRuns: number | null = null;
+    try {
+      studioRuns = await studioRunsRepo(meta).gc(at - STUDIO_RUN_KEEP_MS);
+    } catch (error) {
+      app.log.warn({ err: error }, 'retention sweep: Studio runs purge failed');
+    }
     // Last: what each app said it keeps, a class at a time. One that fails is said, and the others go on.
     const classes = await sweepRecordClasses({ meta, crypto: addOnCredentialCryptoFromSecret(env.ADMINIUM_SECRET), manager, log: app.log, bundle: leaveBundle }, at, held);
     const failedClass = Object.values(classes).some((one) => one.failed);
@@ -6671,6 +6759,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         shortKept,
         documentBytes,
         translationWords,
+        studioRuns,
         jobsDays,
         auditLogDays,
         automationRunsDays,

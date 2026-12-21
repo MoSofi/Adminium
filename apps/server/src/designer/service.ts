@@ -820,7 +820,7 @@ export function createDesigner(host: DesignerHost): Designer {
    */
   const accessWaits = new Set<string>();
   const ACCESS_WAITS =
-    '- The app’s customer screens can read and save nothing yet: nobody has allowed its public access, and only a person can, on the app’s own page in Adminium (Studio → Apps → this app → “Public access”), where the server lists what would open. ' +
+    '- The app’s customer screens can read and save nothing yet: nobody has allowed its public access, and only a person can, on the app’s own page in Adminium (Admin → Apps → this app → “Public access”), where the server lists what would open. ' +
     'Nothing in the app’s files changes this, so change nothing for it: tell the person, in a sentence, that this is where they allow it.';
 
   /** Each site app's folder as its last apply in this process left it, its document aside (`appFolderMark`). */

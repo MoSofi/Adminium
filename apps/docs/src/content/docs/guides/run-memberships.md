@@ -32,14 +32,14 @@ business.
 - For memberships paid by Stripe or PayPal: the add-on release that takes memberships (add-ons
   1.0.46 or later), and the extra permissions and webhook events below.
 - An installed app that sells memberships, and its plans written in its plans table.
-- Your legal texts, the withdrawal information among them, in **Studio → Legal texts**
+- Your legal texts, the withdrawal information among them, in **Admin → Legal texts**
   ([Legal texts](/guides/legal-texts/)).
 
 ## Who may do what
 
 | Permission | What it allows |
 |---|---|
-| **Set up payments** | Everything on **Studio → Payments → Memberships**: switching memberships on and off, every setting, ending trials early, ending every membership. On a member: everything the front desk may, and cancel now, an upgrade at once, moving to the plan's new price, ending a trial early, the test panel. |
+| **Set up payments** | Everything on **Admin → Payments → Memberships**: switching memberships on and off, every setting, ending trials early, ending every membership. On a member: everything the front desk may, and cancel now, an upgrade at once, moving to the plan's new price, ending a trial early, the test panel. |
 | **See payment activity** | Reads the Memberships tab and members' panels. |
 | **Give refunds** | Refunds a period from a member's panel. |
 | The app's members right (the app gives it to a role, such as Bookings' front desk) | Opens the panel of a member whose row they can read. Pause and resume, cancel at the end of the period and undo it, change the plan at the next renewal, take a desk payment. |
@@ -48,7 +48,7 @@ Every action is a signed-in person's, never an API key's, and is kept in the aud
 
 ## Switch memberships on
 
-Open **Studio → Payments → Memberships**. Each installed app that sells memberships has a card,
+Open **Admin → Payments → Memberships**. Each installed app that sells memberships has a card,
 with counts of current members, trials, past due, lapsed, paused, ending, sign-ups open and those
 that need a look. Memberships arrive switched off, with nothing chosen.
 
@@ -221,7 +221,7 @@ until someone looks.
 ## Fees
 
 Adminium takes no fee. Stripe charges its card fees on each period, and Stripe Billing adds a share
-of what members pay (0.7% at the time of writing), charged by Stripe to your account; Studio says so
+of what members pay (0.7% at the time of writing), charged by Stripe to your account; Admin says so
 on the card when Stripe is connected. PayPal charges its usual fees on each payment. Check your own
 Stripe and PayPal pricing.
 
@@ -278,7 +278,7 @@ A refund made in the Stripe or PayPal dashboard is read back and recorded too.
 
 When a member joins, the app shows your terms and withdrawal information and records the version
 they accepted, when, and whether they asked to start before the withdrawal period ends. Write those
-texts in **Studio → Legal texts** ([Legal texts](/guides/legal-texts/)). They are yours: Adminium
+texts in **Admin → Legal texts** ([Legal texts](/guides/legal-texts/)). They are yours: Adminium
 keeps and shows them, and does not check what they say.
 
 Members can always cancel without signing in, through the app's cancel form. Each gets a receipt at
@@ -313,7 +313,7 @@ data export lists their memberships and periods, without the service's reference
 
 ## Test memberships
 
-Walk the whole thing as a customer before you go live. In **Studio → Payments**, **Try {app} as a
+Walk the whole thing as a customer before you go live. In **Admin → Payments**, **Try {app} as a
 customer** turns rehearsal on for you ([Take payments](/guides/take-payments/#try-an-app-as-a-customer)).
 A membership you start then is a **test membership**: its rows in the app are your sample data, it
 counts only for you while you rehearse, and **Remove sample data** ends it. Live members are never

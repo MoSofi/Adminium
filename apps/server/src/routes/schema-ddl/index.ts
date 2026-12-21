@@ -96,7 +96,7 @@ export function schemaDdlRoutes(deps: SchemaDdlRoutesDeps): FastifyPluginAsyncZo
       // D23 / O7: never an API key.
       if (request.apiKeyPrincipal !== null) {
         throw new ForbiddenError(
-          'Schema changes cannot be made with an API key. Sign in to the Studio to edit your schema.',
+          'Schema changes cannot be made with an API key. Sign in to Admin to edit your schema.',
           'FORBIDDEN',
         );
       }

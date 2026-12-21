@@ -70,8 +70,10 @@ the translator actually read would already be gone.
 - Use logical CSS properties, always —
   [tokens only, no `style` props](/anatomy/decisions/tokens-only/) covers why a
   physical direction is a bug in Arabic.
-- Some things are never translated: `Adminium`, `Studio`, SQL keywords,
+- Some things are never translated: `Adminium`, SQL keywords,
   `adminium_*` table names, HTTP methods, format badges, keyboard shortcuts.
+  The admin console's name is translated: Admin, Verwaltung, Administration
+  (fr-FR, da-DK), Administrace, 管理后台, 管理後台, لوحة الإدارة.
 - A string that names something the user can act on may also need an accessible
   name. Those keys are on a list the server refuses to blank, checked by
   `pnpm a11y-keys-check`.

@@ -35,7 +35,7 @@ One provider account serves the whole server.
 
 ## Connect the provider
 
-Open **Studio → Texts** and stay on the **Setup** tab.
+Open **Admin → Texts** and stay on the **Setup** tab.
 
 1. Choose **Twilio** or **Telnyx**.
 2. Copy the values from the provider's console:
@@ -185,7 +185,7 @@ See [Text templates](/guides/texts/templates/).
 
 | Permission | What it allows |
 |---|---|
-| **Set up text messages** | Everything on **Studio → Texts**: keys, sender, limits, hours, templates, test texts, each app's replies switch. Settle a text that reads **Unknown**. |
+| **Set up text messages** | Everything on **Admin → Texts**: keys, sender, limits, hours, templates, test texts, each app's replies switch. Settle a text that reads **Unknown**. |
 | **Find, download and erase a person's data** | Read **Activity** and the do-not-text list, and record a stop request. |
 | **Read customers' texts**, **Answer customers' texts** | The conversations. See [Conversations and replies](/guides/texts/conversations/). |
 

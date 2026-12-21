@@ -151,7 +151,7 @@ Adminium or to anyone else.
 **A business established in the EU, the EEA, the UK or Switzerland** is warned beside each lowering
 and in the dialog: "Your business is in the EU, the EEA, the UK or Switzerland. The GDPR, and
 possibly your own country's cookie rules, still apply to visitors elsewhere. Lowering this is your
-decision as the controller." The business's country is the shop country set under **Studio ›
+decision as the controller." The business's country is the shop country set under **Admin ›
 Payments › Pay page**; with none set, no warning is shown. The warning does not stop you; see [Legal notes on counting visits](/guides/privacy/legal-notes/).
 
 ## The banner

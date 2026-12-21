@@ -363,6 +363,10 @@ export const SYSTEM_ACTION_KEYS = [
   // Apart from `llm.run`, which picks a connection or a model: a translator may fill words without choosing what pays.
   'translations.ai',
   'reviews.delete',
+  // Making texts and pictures with Adminium Studio's presets from an add-on's page (`/api/v1/ai/studio/*`): the
+  // record columns a preset names and the person's pictures go to adminium.app, and each run spends the account's AI
+  // credits. Admin and Super Admin hold it; an owner may give it to Editors. Saving a result is the table's own write.
+  'ai.make',
 ] as const;
 export type SystemActionKey = (typeof SYSTEM_ACTION_KEYS)[number];
 export const systemActionKeySchema = z.enum(SYSTEM_ACTION_KEYS);

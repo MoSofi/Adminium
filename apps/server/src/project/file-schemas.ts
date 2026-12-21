@@ -92,7 +92,7 @@ export const schemaFileSchema = z
 export const listFileSchema = z
   .object({
     $schema: z.string().optional(),
-    name: z.string().min(1).max(200).describe('What this list is called in Studio.'),
+    name: z.string().min(1).max(200).describe('What this list is called in Admin.'),
     origin: z
       .string()
       .max(140)

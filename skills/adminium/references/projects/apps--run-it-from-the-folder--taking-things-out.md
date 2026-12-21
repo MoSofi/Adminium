@@ -8,7 +8,7 @@ When the manifest no longer declares something, the next apply deals with it:
 
 | Taken out of the manifest | What happens |
 |---|---|
-| a page | Removed. A page somebody edited in Studio is kept, as an ordinary page of yours |
+| a page | Removed. A page somebody edited in Admin is kept, as an ordinary page of yours |
 | a role | Removed with its grants. The terminal says how many people and API keys held it |
 | all of its emails, or all of its documents | Removed, as an uninstall removes them |
 | what the customer side may reach | Taken back from the app's key at once |
@@ -17,7 +17,7 @@ When the manifest no longer declares something, the next apply deals with it:
 | a column that now holds less (a shorter text, an option taken away, a value now required) | Never changed in the database. The rows that no longer fit are counted and stay as they are; new writes follow the new rule |
 
 Nothing that holds data is dropped on the way. The rest of the manifest is applied, and the question
-waits in **Studio → Hosted apps**, under the app:
+waits in **Admin → Hosted apps**, under the app:
 
 ```
 apps/repairs/ no longer declares these, and they hold data. Nothing was removed.
@@ -27,7 +27,7 @@ apps/repairs/ no longer declares these, and they hold data. Nothing was removed.
 
 **Keep the data** leaves the table or column in the database and takes it out of the app; the same
 manifest does not ask again. **Remove them** drops them, with their data, and takes a second click
-and a Super Admin. The same question can be read and answered without Studio:
+and a Super Admin. The same question can be read and answered without Admin:
 `GET /api/v1/project/apps/<key>/removals`, and `POST` the same address with `{ "accept": true }` or
 `{ "accept": false }`.
 

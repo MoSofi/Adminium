@@ -43,6 +43,7 @@ export {
 } from './column-spec.js';
 export { servedChoicesOf, withChoices, type ChoiceWords } from './choices.js';
 export { CellValue, MASKED_PLACEHOLDER, cellAlignClass, type CellContext, type ResolvedFile } from './cells.js';
+export { MadeWithAiChip, type FileMadeBy } from './made-chip.js';
 export {
   CustomCellProvider,
   useCustomCellRenderer,

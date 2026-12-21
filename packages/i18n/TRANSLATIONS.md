@@ -65,9 +65,14 @@ packages/i18n/
   软件/軟體, 登录/登入, 用户/使用者, 默认/預設, 保存/儲存).
 - **fr-FR** uses typographic apostrophes (’) and a no-break space before
   `? ! : ;`.
-- **Never translated:** `Adminium`, `Studio`, SQL keywords, `adminium_*` table
-  names, HTTP methods, file-format badges (PDF/CSV/XLSX), keyboard shortcut
-  labels (`⌘K`, `G then D`).
+- **Never translated:** `Adminium`, SQL keywords, `adminium_*` table names,
+  HTTP methods, file-format badges (PDF/CSV/XLSX), keyboard shortcut labels
+  (`⌘K`, `G then D`).
+- **The admin console's name** is translated, in every path such as
+  "Admin → Settings → AI": en-US Admin, de-DE Verwaltung, fr-FR and da-DK
+  Administration, cs-CZ Administrace, zh-CN 管理后台, zh-TW 管理後台,
+  ar-EG لوحة الإدارة. Its code name (`studio`: the namespace, `/studio/…`
+  addresses, file names) stays.
 - Sentence case in every language that has case.
 
 ## Adding a locale

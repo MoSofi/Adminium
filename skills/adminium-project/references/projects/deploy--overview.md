@@ -10,6 +10,6 @@ A project deploys like any other Node application, in one of two shapes:
   systemd or whatever runs your other services.
 
 Either way the folder is read-only in production: a server applies the page
-files it was deployed with and never writes them. Edits people make in Studio on
+files it was deployed with and never writes them. Edits people make in Admin on
 that server are kept and flagged, so you can
 [pull them back](https://docs.adminium.dev/projects/pull-and-check/) into the repository.

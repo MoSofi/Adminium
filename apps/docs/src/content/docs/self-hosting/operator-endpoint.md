@@ -111,7 +111,7 @@ curl -X POST -H "Authorization: Bearer $ADMINIUM_OPERATOR_TOKEN" \
 ```
 
 `reason` (up to 500 characters) is required to hide them. The instance's owner
-reads it in Studio; nobody else does. `{"hidden": false}` shows them again. The
+reads it in Admin; nobody else does. `{"hidden": false}` shows them again. The
 reply is the new state: `{ "data": { "hidden", "reason", "changedAt" } }`.
 
 While they are hidden:
@@ -124,11 +124,11 @@ While they are hidden:
   **This page is unavailable.** with the instance's logo and name if it has its
   own, `noindex`, no script and nothing that names Adminium. It never shows your
   reason. A script, a stylesheet or an API call gets the JSON `404` envelope;
-- **staff pages keep working**: the dashboard, Studio, sign-in, an app's staff
+- **staff pages keep working**: the dashboard, Admin, sign-in, an app's staff
   side, the staff API, and the payment and mail services' callbacks;
-- **Studio says so** on every one of its pages, with your reason: "Your public
+- **Admin says so** on every one of its pages, with your reason: "Your public
   pages are hidden by the operator. Reason: … Reply to the operator's email if
-  this is a mistake." Each customer side in Studio → Apps carries a **Hidden**
+  this is a mistake." Each customer side in Admin → Apps carries a **Hidden**
   chip.
 
 Which page is public is not a list you have to keep up to date: every route of
@@ -203,7 +203,7 @@ reads it.
 ## `POST /api/v1/operator/reinstall`
 
 Download again every catalog app and add-on that is installed but whose files
-are not on this server, so it stops showing as **Missing** in Studio without
+are not on this server, so it stops showing as **Missing** in Admin without
 anybody pressing **Download**. That is the state after
 [`adminium archive restore`](/self-hosting/archive/#restore-on-another-server),
 which brings the installs back but never their packages, and after a deploy
@@ -229,7 +229,7 @@ server lacks, at the version that is installed:
 }
 ```
 
-- Each package goes through what Studio's **Download** does for a Missing
+- Each package goes through what Admin's **Download** does for a Missing
   install: the catalog's row for exactly that version (the catalog is read once
   when the server has none cached, as after a restore), its minimum Adminium
   version, the download, and the check against the catalog's fingerprint before
@@ -241,7 +241,7 @@ server lacks, at the version that is installed:
 - One package that cannot come back never fails the call: it is in `failed`
   with a `reason`, such as `UNKNOWN_APP` or `UNKNOWN_ADD_ON` (the catalog no
   longer offers that version: an uploaded package never was in it; upload it
-  again in Studio), `REQUIRES_NEWER_ADMINIUM`, `INTEGRITY_MISMATCH`, or
+  again in Admin), `REQUIRES_NEWER_ADMINIUM`, `INTEGRITY_MISMATCH`, or
   `CATALOG_DISABLED` (the online list is switched off on this server, or
   `ADMINIUM_NETWORK_FEATURES` is off). An app the project folder carries has no
   package and is never listed.
@@ -251,7 +251,7 @@ server lacks, at the version that is installed:
 
 Each call is in the audit log (`operator.packages.reinstalled`, by "Server
 operator", with your address), and so is each package it fetched, under the
-same actions Studio's Download writes (`app.staged`, `add-on.staged`, …), also
+same actions Admin's Download writes (`app.staged`, `add-on.staged`, …), also
 by "Server operator".
 
 ## Signed instance events

@@ -254,7 +254,7 @@ export function TemplateFitPanel({
             <span className="text-[11.5px] text-fg-muted">
               {t(
                 'studio:pages.fit.tag.help',
-                'This only records what the column means. Your database is not changed, and you can undo it in Studio → Schema.',
+                'This only records what the column means. Your database is not changed, and you can undo it in Admin → Schema.',
               )}
             </span>
           </div>

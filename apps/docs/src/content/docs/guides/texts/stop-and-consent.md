@@ -99,7 +99,7 @@ put it there, `never` for an erased person.
 
 ## The do-not-text list
 
-**Studio → Texts → Do-not-text list** shows every stopped number, why and since when:
+**Admin → Texts → Do-not-text list** shows every stopped number, why and since when:
 
 - **Replied STOP**;
 - **Reported by the provider**, when Twilio or Telnyx says the person opted out with them;

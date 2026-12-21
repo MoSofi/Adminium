@@ -27,7 +27,7 @@ export const appTryCommand: Command = {
   usage: 'adminium app try [key] [--add-ons <dir>] [--keep] [--json]',
   describe:
     'Packs the app, then starts a fresh Adminium in a temp folder with an empty\n' +
-    'SQLite database and does what a person would do in Studio, through the same\n' +
+    'SQLite database and does what a person would do in Admin, through the same\n' +
     'routes: upload the package, check the tables, install, add the sample data.\n' +
     'It then opens each side and every file its page names, reads a table as the\n' +
     'signed-in person, and asks the public API for what the manifest grants and\n' +

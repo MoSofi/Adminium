@@ -313,8 +313,8 @@ export class ConnectionDisabledError extends AppError {
       503,
       'CONNECTION_DISABLED',
       connectionName === undefined
-        ? 'This connection is paused. Resume it in Studio → Data connections to load data again.'
-        : `The connection “${connectionName}” is paused. Resume it in Studio → Data connections to load data again.`,
+        ? 'This connection is paused. Resume it in Admin → Data connections to load data again.'
+        : `The connection “${connectionName}” is paused. Resume it in Admin → Data connections to load data again.`,
       { connectionId },
     );
   }
@@ -329,7 +329,7 @@ export class PartOffError extends AppError {
   override readonly name = 'PartOffError';
 
   constructor(appKey: string, module: string) {
-    super(409, 'PART_OFF', `This part of "${appKey}" is switched off. Switch it on in Studio → Apps.`, { appKey, module });
+    super(409, 'PART_OFF', `This part of "${appKey}" is switched off. Switch it on in Admin → Apps.`, { appKey, module });
   }
 }
 
@@ -348,8 +348,8 @@ export class AppUnavailableError extends AppError {
       503,
       reason === 'app-disabled' ? 'APP_DISABLED' : 'SURFACE_OFF',
       reason === 'app-disabled'
-        ? `The app "${appKey}" is switched off. Switch it on again in Studio → Apps.`
-        : `The ${side} screens of "${appKey}" are switched off. Switch them on again in Studio → Apps.`,
+        ? `The app "${appKey}" is switched off. Switch it on again in Admin → Apps.`
+        : `The ${side} screens of "${appKey}" are switched off. Switch them on again in Admin → Apps.`,
       { appKey, side },
     );
   }

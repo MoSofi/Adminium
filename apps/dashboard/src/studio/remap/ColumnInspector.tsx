@@ -670,7 +670,7 @@ export function ColumnInspector({ model, table, column, buffer, fieldError, shap
               label={t('studio:remap.rules.optionsSource', 'Allowed values')}
               helper={t(
                 'studio:remap.rules.optionsSourceHelp',
-                'A list is written once in Studio and used by every column that names it.',
+                'A list is written once in Admin and used by every column that names it.',
               )}
             >
               <Select
@@ -702,7 +702,7 @@ export function ColumnInspector({ model, table, column, buffer, fieldError, shap
                 helper={
                   optionLists.isError
                     ? t('studio:remap.rules.optionsListUnavailable', 'The lists could not be read.')
-                    : t('studio:remap.rules.optionsListHelp', 'Edit the lists themselves in Studio \u2192 Lists.')
+                    : t('studio:remap.rules.optionsListHelp', 'Edit the lists themselves in Admin \u2192 Lists.')
                 }
               >
                 <Select

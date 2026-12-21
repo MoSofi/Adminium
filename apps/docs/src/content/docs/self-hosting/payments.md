@@ -9,7 +9,7 @@ From Adminium 0.3.32. How to set payments up in the dashboard is in
 [Take payments](/guides/take-payments/).
 
 Online payments need two things from the internet: customers open the pay page on your server, and
-Stripe or PayPal call your server back to say how a payment went. **Studio → Payments → Setup**
+Stripe or PayPal call your server back to say how a payment went. **Admin → Payments → Setup**
 checks what it can from inside, under **Can customers reach this server?**, and names the first
 thing that rules online payments out.
 
@@ -34,7 +34,7 @@ already on their way still finish.
 
 ## Where customers pay
 
-**Studio → Payments → Pay page → Where customers pay** chooses the address in every pay link: your
+**Admin → Payments → Pay page → Where customers pay** chooses the address in every pay link: your
 staff address, or one of your customer addresses ([an app on its own domain](/self-hosting/app-domains/)). A customer address
 is better when you would rather not show the staff address to the public. The webhook uses the same
 address. Until you choose one, both use this server's public address (**Address in email links** in
@@ -58,7 +58,7 @@ https://<your pay address>/api/v1/payments/webhook/<service>/<mode>
 - **Keep the server's clock right.** A webhook signature carries a time, and Stripe refuses one more
   than five minutes off. The Setup tab warns when this server's clock is more than a minute away
   from the service's. Run NTP.
-- **When you change the address**, Studio warns you and names the webhook addresses to update at
+- **When you change the address**, Admin warns you and names the webhook addresses to update at
   Stripe and PayPal. Until you do, payments are still found by Adminium's own checks, but late.
 
 Adminium answers a webhook at once and does the work in a job. An event that is not about one of

@@ -1048,7 +1048,7 @@ export async function publicAccessWarnings(
     out.push({
       code: 'NO_CURRENCY',
       message:
-        'This database has no currency set, so the app’s money shows in US dollars on the dashboard and with no currency in its emails. Set one under Studio › Connections › Regional settings.',
+        'This database has no currency set, so the app’s money shows in US dollars on the dashboard and with no currency in its emails. Set one under Admin › Connections › Regional settings.',
     });
   }
   return out;

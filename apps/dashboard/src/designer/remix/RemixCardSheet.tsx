@@ -155,7 +155,7 @@ export function RemixCardSheet({
           ))}
           {card.sampleRows === 0 ? null : (
             <Row icon={<CopyPlus className="size-4" />} label={t('designer:remix.sample', 'Sample rows')}>
-              {t('designer:remix.sampleRows', '{count} made-up rows to try it with. You can remove them in Studio.', { count: card.sampleRows })}
+              {t('designer:remix.sampleRows', '{count} made-up rows to try it with. You can remove them in Admin.', { count: card.sampleRows })}
             </Row>
           )}
         </ul>

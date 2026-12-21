@@ -44,6 +44,13 @@ const DESCRIPTIONS = {
     'A person’s private calendar link on a booking table: whether you may renew it, the link itself for its own ' +
     'person only, and a new link that ends the old one. Each route asks your reach on that person’s row',
   about: 'Build version, edition, and the update check',
+  ai:
+    'Adminium Studio for an add-on’s page, where the operator switched it on: its presets for the apps installed, ' +
+    'the account’s credits, a run on a record and the person’s pictures (only the columns a preset reads leave the ' +
+    'server; the pictures and files it makes are kept as the person’s own files) and a long job’s state; and words ' +
+    'and pictures made with the install’s own AI (a reply or a JSON object that fits a schema, on the person’s ' +
+    'daily allowance; pictures on the Designer’s day, kept as the person’s own files). Each route needs ai.make, as ' +
+    'a signed-in person',
   analytics:
     'What strangers saw, for staff who hold the analytics grant: each day’s counts, top things, where visitors came ' +
     'from, about how many different visitors each day had and the months kept forever; what is counted about them ' +
@@ -211,7 +218,7 @@ const DESCRIPTIONS = {
     'A project folder on the server that runs one — which pages and schema customizations ' +
     'differ from the deployed files, settling a page changed on both sides, the changed ' +
     'copies `adminium pull --from` writes into the project, running the project’s actions, ' +
-    'the built files of its own pages and widgets, and what Studio shows about the project',
+    'the built files of its own pages and widgets, and what Admin shows about the project',
   public: 'The scoped public API for customer- and staff-facing pages (off by default)',
   'public-api': 'Turn the public API on or off, and see whether this instance opted in',
   'public-scopes': 'Define what a public key may read — resources, columns, filters and time zone',
@@ -233,7 +240,7 @@ const DESCRIPTIONS = {
   surfaces: 'Hosted app surfaces — placement in the dashboard, and attaching your own domains',
   settings: 'Instance settings — defaults, branding, email, security, telemetry',
   sites:
-    'A site app as Studio shows it: whether it is published and at which revision, the tables and columns anyone ' +
+    'A site app as Admin shows it: whether it is published and at which revision, the tables and columns anyone ' +
     'may see on it, and the tables its forms write into',
   sms:
     'Text messages: the business’s own Twilio or Telnyx account, its sender, the daily limit and sending hours, ' +
@@ -257,7 +264,7 @@ const DESCRIPTIONS = {
     'in several workspaces or in none, and deleting a workspace leaves its databases where they are. Save workspace makes one app per database and downloads them as one file',
   people: 'Names and ids of staff, for picking somebody (an owner, a hand-over)',
   payments:
-    'Studio → Payments: connect a payment service with your own keys, choose the ways to pay and ' +
+    'Admin → Payments: connect a payment service with your own keys, choose the ways to pay and ' +
     'their rules, mark tables payable, set the pay page and make pay links. Setup changes need ' +
     'payments.manage and a signed-in person (never an API key); payments.view reads only.',
   privacy:

@@ -1709,7 +1709,9 @@ export default {
         "added": "Billedet er tilføjet.",
         "refused": "Billedet blev ikke gemt: {reason}",
         "removed": "Billede {n} er fjernet."
-      }
+      },
+      "madeWithAi": "Lavet med AI",
+      "madeWithAiBy": "Lavet med AI ({service}, {model})"
     },
     "download": {
       "png": "PNG",

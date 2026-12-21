@@ -47,7 +47,7 @@ it.
 `ADMINIUM_STORAGE_URL` is required here, not optional, and it has to exist
 before the first boot: point it at a Space or any other S3-compatible bucket.
 One more thing the missing disk costs you: **apps and add-ons you install are
-lost on every deploy**, because their packages live in the data folder. Studio
+lost on every deploy**, because their packages live in the data folder. Admin
 still lists them and the boot log names each one. If you install any, use a host
 with a disk, or build your own image carrying those packages —
 [`deploy/README.md`](https://github.com/MoSofi/Adminium/blob/main/deploy/README.md)

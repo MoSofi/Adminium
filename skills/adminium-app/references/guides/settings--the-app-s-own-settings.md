@@ -6,5 +6,5 @@ An app can declare settings of its own, such as a business type. Each one is a c
 with the app's label, its choices and a line of help. A change saves at once, and the app's screens
 read it the next time they load.
 
-**App names** on **Studio → Hosted apps** renames the app: in its own screens and in the sidebar.
+**App names** on **Admin → Hosted apps** renames the app: in its own screens and in the sidebar.
 Leave it empty to use the name the app was built with.

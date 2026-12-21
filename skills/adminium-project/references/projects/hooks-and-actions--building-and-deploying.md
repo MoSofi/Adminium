@@ -13,6 +13,6 @@ stay imports, so they must be installed where the server runs. The project's
 Docker image copies the project folder without its `node_modules`, so keep
 them out of hooks and actions that you deploy that way.
 
-On a server, a file that fails to load is skipped and listed in **Studio →
+On a server, a file that fails to load is skipped and listed in **Admin →
 Settings → Project**; the rest keep working. How to get the project onto a
 server at all: [Deploy a project](https://docs.adminium.dev/projects/deploy/).

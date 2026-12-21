@@ -1,11 +1,11 @@
 ---
-title: Export everything from Studio
+title: Export everything from Admin
 description: Download one file with everything made in an installation, then move it to another server with adminium import-zip, or open it in the desktop app.
 sidebar:
   order: 11
 ---
 
-**Studio → Server settings → Export everything** downloads one file with
+**Admin → Server settings → Export everything** downloads one file with
 everything made in this installation. Only a Super Admin sees it.
 
 ## What the file holds
@@ -57,12 +57,12 @@ printf '%s\n' "$NEW_PASSWORD" | adminium import-zip ./export.zip --owner you@exa
 ```
 
 Sign in with that address and password. Everyone else signs in through
-**Forgot password**, once mail is set up. Then, in Studio:
+**Forgot password**, once mail is set up. Then, in Admin:
 
 - enter connection strings, mail settings and AI keys again;
-- download catalog apps and add-ons again from **Studio → Add-ons**;
+- download catalog apps and add-ons again from **Admin → Add-ons**;
 - point each `local` storage destination at a folder on this server, in
-  **Studio → Settings → Storage**. The file never decides where on the new server files go:
+  **Admin → Settings → Storage**. The file never decides where on the new server files go:
   those destinations come back switched off, and the files that were in them
   are in `<data dir>/files`, where Adminium reads them.
 
@@ -91,7 +91,7 @@ opening it chooses. A project folder that came in the file gets a new `.env`
 (a new key, each database's variable pointed at the SQLite file that came with
 it), never the original one. The file carries no connection strings, mail
 settings or AI keys. Connections that came without theirs show as **Draft** in
-**Studio → Connections**, and the app names them: open each and enter its
+**Admin → Connections**, and the app names them: open each and enter its
 connection string again.
 
 ## Database rows

@@ -680,7 +680,7 @@ export function createRemovals(deps: RemovalDeps) {
           outcome.kept.push(realTableOf(record));
           input.log(
             `kept "${realTableOf(record)}": ${
-              !mine ? 'the app did not make it' : declined ? 'that was the answer' : 'removing data is done from `adminium dev` or Studio'
+              !mine ? 'the app did not make it' : declined ? 'that was the answer' : 'removing data is done from `adminium dev` or Admin'
             }.`,
           );
         } else if (rows === 0) {
@@ -704,7 +704,7 @@ export function createRemovals(deps: RemovalDeps) {
                 ? 'the app did not make that table, or does not use it alone'
                 : declined
                   ? 'that was the answer'
-                  : 'removing data is done from `adminium dev` or Studio'
+                  : 'removing data is done from `adminium dev` or Admin'
             }.`,
           );
           if (mine) staying.push({ table: realTableOf(record), column });

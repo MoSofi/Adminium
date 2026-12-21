@@ -23,6 +23,7 @@
  * runtime guard that could rot.
  */
 import { createHash } from 'node:crypto';
+import { Readable } from 'node:stream';
 
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
@@ -155,6 +156,7 @@ import { addOnSettingsParams, addOnSettingsReply, publicAddOnSettings } from '..
 import { createClassroomIndex, seatsFor, type ClassroomIndex } from '../../public-api/classrooms.js';
 import { readFileList } from '../../files/column-values.js';
 import { fileIdAsked, fileIdOf, privateFileHeaders, privateFileParams, privateFileQuery } from '../../public-api/private-file.js';
+import { carriesMadeMark, madeMarkTag, readMarked } from '../../files/made-mark.js';
 import { mediaKey } from '../../public-api/media-token.js';
 import { createDurationCache } from '../../files/media-duration.js';
 import { registerMedia, type MediaFileOf } from './media.js';
@@ -6317,13 +6319,16 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         if (mail === null) return none();
         let opened;
         try {
-          opened = await storage.open(file);
+          // A picture AI made leaves with the "made with AI" mark written in (`files/made-mark.ts`).
+          const marked = await readMarked(storage, file, request.log);
+          opened = marked === null ? await storage.open(file) : { stream: Readable.from([marked]), sizeBytes: marked.length };
         } catch {
           return none();
         }
         await touchKey(ok.key.keyId);
         reply.headers({
           ...privateFileHeaders(file, { download: mail === 'download' }),
+          ...(carriesMadeMark(file) ? { etag: madeMarkTag(file.sha256) } : {}),
           'content-length': String(opened.sizeBytes),
           // A person's own file (an ID, a form they sent), read with their session: kept by no browser, as their rows are not.
           ...(ok.session === null ? {} : { 'cache-control': 'no-store' }),

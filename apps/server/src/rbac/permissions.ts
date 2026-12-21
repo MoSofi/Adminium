@@ -139,6 +139,9 @@ export const PERMISSIONS = {
   // Deleting a customer's review for good, with a reason: no undo, so the Super Admin and Admin alone unless granted.
   // Publishing, hiding and replying stay the reviews table's own update.
   reviewsDelete: 'system:reviews:delete',
+  // Making texts and pictures with Adminium Studio's presets (`/api/v1/ai/studio/*`): a record's named columns and the
+  // person's pictures leave the server, and each run spends the account's AI credits.
+  aiMake: 'system:ai:make',
 } as const;
 
 /**

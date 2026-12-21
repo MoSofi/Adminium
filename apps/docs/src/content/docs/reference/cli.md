@@ -28,9 +28,9 @@ You can also run the CLI from a
 (`node apps/server/dist/cli/index.js`) or through the
 [Docker image](/getting-started/docker/), whose entrypoint is the same CLI.
 
-CLI subcommands call the same services the Studio's HTTP routes call — one code
+CLI subcommands call the same services Admin's HTTP routes call — one code
 path, two front doors. A run created by `generate-prompt` is the same kind of row
-the Studio creates; an introspection from the CLI is the same snapshot.
+Admin creates; an introspection from the CLI is the same snapshot.
 
 ## Global options
 
@@ -98,7 +98,7 @@ installed package, so an editor can complete it. Pages that installed add-ons
 and apps bring are not written to files.
 
 In [`dev`](#dev) the files are the master copy. On a server they change only
-with a deploy: [`start`](#start) applies them, and pages edited in Studio there
+with a deploy: [`start`](#start) applies them, and pages edited in Admin there
 are kept until you [`pull`](#pull) them.
 
 ---
@@ -186,7 +186,7 @@ A change to a file anywhere under `apps/` checks and rebuilds the
 server installs a new app, applies a changed manifest in place (the app keeps
 serving, and its rows stay), and an open screen of the app reloads. An app that
 does not build is named with its file and field, and keeps what it had. What
-holds data and was taken out of a manifest is never dropped on the way: Studio
+holds data and was taken out of a manifest is never dropped on the way: Admin
 asks.
 
 Under `dev` the server listens on this computer only: `HOST` defaults to
@@ -201,8 +201,8 @@ customer side answers 404 "Route not found" to everything.
 The [project files](#project-files) are the master copy while it runs:
 
 - a saved page or schema file is applied at once, and open dashboards reload;
-- an edit made in Studio, or by a command such as `apply-llm-response`, is
-  written to its file, and a page created or deleted in Studio creates or
+- an edit made in Admin, or by a command such as `apply-llm-response`, is
+  written to its file, and a page created or deleted in Admin creates or
   deletes its file;
 - deleting a file deletes its page;
 - when a file and the database both changed, the file wins, and `dev` says so;
@@ -286,7 +286,7 @@ adminium pages restore-v1 <install> [--data-dir <dir>] [--meta-url <dsn>]
 ```
 
 When a Landing pages add-on's new version moved its pages to the site format, each page's version 1
-copy was kept. `restore-v1` writes them back to the install's pages (its id, as Studio › Add-ons
+copy was kept. `restore-v1` writes them back to the install's pages (its id, as Admin › Add-ons
 shows it), keeping their dates: the way back for an install put on an older version of its add-on.
 It prints how many pages it wrote back, and the pages that are no longer there. See
 [the site format](/reference/manifest/#landing-pages).
@@ -468,7 +468,7 @@ adminium app try [key] [--add-ons <dir>] [--keep] [--json]
 
 Packs the app, then proves the package installs and is served. It starts a
 fresh Adminium in a temp folder, with an empty SQLite database and nothing
-listening on a port, and does what a person does in Studio through the same
+listening on a port, and does what a person does in Admin through the same
 routes: uploads the package with its fingerprint, checks the tables, installs,
 and adds the sample data. It then:
 
@@ -511,7 +511,7 @@ bytes. A link or a hidden file in `seeds/` is refused, and so is a package
 larger than an upload takes (32 MB). The project's hooks and actions are not
 part of an app package.
 
-Install the file from **Studio → Hosted apps → Install an app**: upload it and
+Install the file from **Admin → Hosted apps → Install an app**: upload it and
 check it against the fingerprint on the review. See [Installing apps](/self-hosting/installing-apps/).
 The package also carries the app's source, stripped of anything that runs when it is built.
 
@@ -615,7 +615,7 @@ adminium skin pack [folder] [--catalog] [--out <dir>]
 
 Reviews the folder and packs it only when nothing must be fixed. A shop's own
 package keeps the folder's `manifest.json`, or is given one with a `local-`
-key and the publisher `local`; upload it in Studio › Add-ons with the
+key and the publisher `local`; upload it in Admin › Add-ons with the
 fingerprint written beside it. With `--catalog` it is a submission for the
 form at adminium.dev, packed without a manifest.
 
@@ -985,12 +985,12 @@ Inside a project, `start` also:
 - connects the databases the config lists, and ignores `ADMINIUM_SOURCE_URL`;
 - applies the [project files](#project-files). A file changed since the last
   start is applied, unless its page was also changed on this server. That page
-  keeps the server's version, and Studio → Pages marks it until you
-  [`pull`](#pull) it and deploy. Studio also offers to keep the server copy or
+  keeps the server's version, and Admin → Pages marks it until you
+  [`pull`](#pull) it and deploy. Admin also offers to keep the server copy or
   use the project's. A file with a mistake is not applied, and the log says why;
 - loads the project's [hooks and actions](/projects/hooks-and-actions/)
   from the build before it accepts requests. A file that does not load is
-  skipped and listed in Studio → Settings → Project;
+  skipped and listed in Admin → Settings → Project;
 - installs each [app the build carries](/projects/apps/#on-a-server), or
   applies it again when its manifest changed since the last start, before it
   accepts requests. On a server it gives an app no public access unless
@@ -1196,12 +1196,12 @@ transaction: a bundle that fails halfway leaves no half-restored instance behind
 | `--local-owner` | off | Export file: `--owner` is also this computer's owner, whom the desktop app signs in without a password |
 | `--json` | off | Export file: say the outcome, or the refusal, as one line of JSON |
 
-`import-zip` also reads the **Export everything** file (from Studio, or
+`import-zip` also reads the **Export everything** file (from Admin, or
 `adminium archive create --export`) into a fresh instance. The file carries no
 passwords, so the import gives one Super Admin a new one: asked twice in a
 terminal, or read with `--password-stdin`. Everyone else signs in through a
 password reset; connection strings, mail and AI keys are entered again. See
-[Export everything from Studio](/self-hosting/export-everything/).
+[Export everything from Admin](/self-hosting/export-everything/).
 
 With `--json` an export file's import prints one line of JSON instead of
 sentences: with `--dry-run`, what the file holds and its Super Admins (so an app
@@ -1260,7 +1260,7 @@ start.
 | `--export` | off | `create`: leave out password hashes, secrets, keys and tokens; the file is read back by [`import-zip`](#import-zip) |
 | `--without-your-database` | off | `create`: leave out the connection string of the user's own database (`ADMINIUM_YOUR_DATABASE`); `restore` lists it as a draft, and the next boot fills it from the environment |
 | `--project-dir <folder>` | `ADMINIUM_PROJECT_DIR` | `restore`: where the project folder goes (new or empty) |
-| `--hold` | off | `restore`: public pages hidden (the operator's hold, which Studio cannot lift), mail off, the Designer off |
+| `--hold` | off | `restore`: public pages hidden (the operator's hold, which Admin cannot lift), mail off, the Designer off |
 | `--keep-api-keys` | off | `restore`: keep the archive's API keys |
 | `--drop-secrets` | off | `restore`: restore under a different `ADMINIUM_SECRET`, without the encrypted secrets |
 | `--dry-run` | off | `restore`: check everything, write nothing |

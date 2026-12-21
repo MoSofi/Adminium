@@ -105,7 +105,7 @@
   },
   "addOns.notInstalled.body": {
     "status": "mt",
-    "srcHash": "180d86ecbcf2"
+    "srcHash": "0e7d60fe4e8c"
   },
   "addOns.notInstalled.title": {
     "status": "mt",
@@ -3129,7 +3129,7 @@
   },
   "automations.insp.documentNote": {
     "status": "mt",
-    "srcHash": "76d3fd9e4f7b"
+    "srcHash": "fc81340ea6a9"
   },
   "automations.insp.duplicate": {
     "status": "mt",
@@ -6805,7 +6805,7 @@
   },
   "common.builder.binding.noSnapshotBody": {
     "status": "mt",
-    "srcHash": "ac84eabf651c"
+    "srcHash": "2d974d28a876"
   },
   "common.builder.binding.noSnapshotTitle": {
     "status": "mt",
@@ -10833,7 +10833,7 @@
   },
   "common.shortcuts.studio": {
     "status": "mt",
-    "srcHash": "0e645f5e531f"
+    "srcHash": "a8feb04749f6"
   },
   "common.shortcuts.subtitle": {
     "srcHash": "229a782cec8c",
@@ -10985,7 +10985,7 @@
   },
   "common.states.connectionPaused.body": {
     "status": "mt",
-    "srcHash": "e452dd27acf9"
+    "srcHash": "85232e331012"
   },
   "common.states.connectionPaused.secondary": {
     "status": "mt",
@@ -11025,7 +11025,7 @@
   },
   "common.states.emptyNoPages.body": {
     "status": "mt",
-    "srcHash": "bf6d39a30413"
+    "srcHash": "30b1a41340bd"
   },
   "common.states.emptyNoPages.title": {
     "status": "mt",
@@ -11157,7 +11157,7 @@
   },
   "common.states.partOff.body": {
     "status": "mt",
-    "srcHash": "4b51ba8211c4"
+    "srcHash": "1c5293abc7c3"
   },
   "common.states.partOff.secondary": {
     "status": "mt",
@@ -12144,8 +12144,8 @@
     "status": "mt"
   },
   "common.topbar.studio": {
-    "status": "src",
-    "srcHash": "5b23bd71b38c"
+    "status": "mt",
+    "srcHash": "4e7afebcfbae"
   },
   "common.topbar.theme": {
     "srcHash": "dcd2ecea1553",
@@ -14253,11 +14253,11 @@
   },
   "designer.banner.preview": {
     "status": "mt",
-    "srcHash": "bdf5ef30f425"
+    "srcHash": "3ad09d079910"
   },
   "designer.banner.previewNoRole": {
     "status": "mt",
-    "srcHash": "cb06f7b19fe9"
+    "srcHash": "385de6a3f448"
   },
   "designer.brand": {
     "status": "src",
@@ -16257,7 +16257,7 @@
   },
   "designer.card.addOnHereSends": {
     "status": "mt",
-    "srcHash": "8067c8376eb7"
+    "srcHash": "168c85bbd8a3"
   },
   "designer.card.addOnInstall": {
     "status": "mt",
@@ -16273,7 +16273,7 @@
   },
   "designer.card.addOnSends": {
     "status": "mt",
-    "srcHash": "a29f877504bc"
+    "srcHash": "235637f485cd"
   },
   "designer.card.addOnSwitchOn": {
     "status": "mt",
@@ -16301,7 +16301,7 @@
   },
   "designer.card.appOpen": {
     "status": "mt",
-    "srcHash": "7cc723789891"
+    "srcHash": "702a7413ac17"
   },
   "designer.card.appOwn": {
     "status": "mt",
@@ -16309,7 +16309,7 @@
   },
   "designer.card.appSends": {
     "status": "mt",
-    "srcHash": "ade762ed6f1e"
+    "srcHash": "c109865e22b1"
   },
   "designer.card.appUse": {
     "status": "mt",
@@ -16461,11 +16461,11 @@
   },
   "designer.card.skinsOpen": {
     "status": "mt",
-    "srcHash": "3ac3b668fa3f"
+    "srcHash": "93ddd069e4d9"
   },
   "designer.card.skinsSends": {
     "status": "mt",
-    "srcHash": "fca2f62c7400"
+    "srcHash": "d4c50f197e49"
   },
   "designer.card.template": {
     "status": "mt",
@@ -19401,7 +19401,7 @@
   },
   "designer.remix.sampleRows": {
     "status": "mt",
-    "srcHash": "b3cbbfb564d5"
+    "srcHash": "453f4676fcf4"
   },
   "designer.remix.sends": {
     "status": "mt",
@@ -19685,7 +19685,7 @@
   },
   "designer.skin.apiOffBody": {
     "status": "mt",
-    "srcHash": "f5f279285a3d"
+    "srcHash": "8742209f2bd7"
   },
   "designer.skin.apiOffOpen": {
     "status": "mt",
@@ -19845,7 +19845,7 @@
   },
   "designer.skin.held": {
     "status": "mt",
-    "srcHash": "b5a2c493d9c9"
+    "srcHash": "e93b9f462f1d"
   },
   "designer.skin.hexAria": {
     "status": "mt",
@@ -20125,7 +20125,7 @@
   },
   "designer.skin.useOpenSkins": {
     "status": "mt",
-    "srcHash": "ff1248c2e9a4"
+    "srcHash": "6451e113633b"
   },
   "designer.skin.useOperatorNote": {
     "status": "mt",
@@ -20157,7 +20157,7 @@
   },
   "designer.skin.useSwitchOn": {
     "status": "mt",
-    "srcHash": "87662721af00"
+    "srcHash": "5111431156d6"
   },
   "designer.skin.useWhere": {
     "status": "mt",
@@ -21849,7 +21849,7 @@
   },
   "desktop.export.refuse.notAnExport": {
     "status": "mt",
-    "srcHash": "eb6f3e895200"
+    "srcHash": "ddea74c64857"
   },
   "desktop.export.refuse.refused": {
     "status": "mt",
@@ -21857,7 +21857,7 @@
   },
   "desktop.export.secrets": {
     "status": "mt",
-    "srcHash": "d1c62a9f9c95"
+    "srcHash": "df4c3d7fe0cd"
   },
   "desktop.found.data": {
     "status": "mt",
@@ -28381,7 +28381,7 @@
   },
   "onboarding.done.next.connectedNoPages": {
     "status": "mt",
-    "srcHash": "a65c5fa978a3"
+    "srcHash": "59482c4a1d91"
   },
   "onboarding.done.next.generate": {
     "status": "mt",
@@ -29185,7 +29185,7 @@
   },
   "pay.ways.staffNoWay": {
     "status": "mt",
-    "srcHash": "0e07caa9083e"
+    "srcHash": "262471ed9a58"
   },
   "pay.ways.stripe": {
     "status": "mt",
@@ -32243,6 +32243,10 @@
     "status": "mt",
     "srcHash": "0ffd21b5b828"
   },
+  "roles.permission.aiMake": {
+    "status": "mt",
+    "srcHash": "f6523be0e690"
+  },
   "roles.permission.analyticsView": {
     "status": "mt",
     "srcHash": "2c93659520e4"
@@ -33078,6 +33082,14 @@
   "studio.addOns.installed.emptyTitle": {
     "status": "src",
     "srcHash": "94f5a84fa81b"
+  },
+  "studio.addOns.installed.fromHost": {
+    "status": "mt",
+    "srcHash": "20d88c8bf969"
+  },
+  "studio.addOns.installed.fromHostBody": {
+    "status": "mt",
+    "srcHash": "74db198f19f7"
   },
   "studio.addOns.installed.held": {
     "status": "mt",
@@ -34933,7 +34945,7 @@
   },
   "studio.appPublicAccess.warning.currency": {
     "status": "mt",
-    "srcHash": "47ab49609a2f"
+    "srcHash": "272406643ddd"
   },
   "studio.appPublicAccess.warning.noEmail": {
     "status": "mt",
@@ -35105,7 +35117,7 @@
   },
   "studio.appSettings.customerApiOff": {
     "status": "mt",
-    "srcHash": "913b4cd389b0"
+    "srcHash": "3c3a1e7bfa48"
   },
   "studio.appSettings.customerConfigDecides": {
     "status": "mt",
@@ -36637,7 +36649,7 @@
   },
   "studio.documents.delivery.noSmtp": {
     "status": "mt",
-    "srcHash": "72496d6729cd"
+    "srcHash": "b6e1e426f806"
   },
   "studio.documents.delivery.stored": {
     "status": "mt",
@@ -38244,7 +38256,7 @@
     "status": "mt"
   },
   "studio.generate.successBody": {
-    "srcHash": "1ca3be923f39",
+    "srcHash": "7e9a8fb6ff7d",
     "status": "mt"
   },
   "studio.generate.successTitle": {
@@ -40897,7 +40909,7 @@
   },
   "studio.legal.identity.fromAppBody": {
     "status": "mt",
-    "srcHash": "c5c28fc8c3a3"
+    "srcHash": "eaf0bbbfbe7e"
   },
   "studio.legal.identity.fromAppTitle": {
     "status": "mt",
@@ -45261,7 +45273,7 @@
   },
   "studio.pages.editor.schemaFailedBody": {
     "status": "mt",
-    "srcHash": "4938edf3840d"
+    "srcHash": "6991c225d1de"
   },
   "studio.pages.editor.title": {
     "status": "mt",
@@ -45461,7 +45473,7 @@
   },
   "studio.pages.fit.columns.cannotBody": {
     "status": "mt",
-    "srcHash": "dfca5a129cea"
+    "srcHash": "9db18a0774c8"
   },
   "studio.pages.fit.columns.confirm": {
     "status": "mt",
@@ -45477,7 +45489,7 @@
   },
   "studio.pages.fit.columns.halfDoneBody": {
     "status": "mt",
-    "srcHash": "8f545e665dc6"
+    "srcHash": "18452ff229be"
   },
   "studio.pages.fit.columns.help": {
     "status": "mt",
@@ -45557,7 +45569,7 @@
   },
   "studio.pages.fit.table.halfDoneBody": {
     "status": "mt",
-    "srcHash": "79949f470e91"
+    "srcHash": "2bebeb6c88e0"
   },
   "studio.pages.fit.table.help": {
     "status": "mt",
@@ -45589,7 +45601,7 @@
   },
   "studio.pages.fit.table.notRereadBody": {
     "status": "mt",
-    "srcHash": "c358563e2086"
+    "srcHash": "7f74a34d4479"
   },
   "studio.pages.fit.table.open": {
     "status": "mt",
@@ -45621,7 +45633,7 @@
   },
   "studio.pages.fit.tag.help": {
     "status": "mt",
-    "srcHash": "91dc03221ba3"
+    "srcHash": "a0de77b4c95d"
   },
   "studio.pages.fit.tag.title": {
     "status": "mt",
@@ -51497,7 +51509,7 @@
   },
   "studio.project.mode.dev": {
     "status": "mt",
-    "srcHash": "970566832e32"
+    "srcHash": "8443be4f9ec6"
   },
   "studio.project.mode.label": {
     "status": "mt",
@@ -52397,7 +52409,7 @@
   },
   "studio.remap.rules.optionsListHelp": {
     "status": "mt",
-    "srcHash": "86f501b8a113"
+    "srcHash": "7ff3f58e8bd9"
   },
   "studio.remap.rules.optionsListLabel": {
     "status": "mt",
@@ -52421,7 +52433,7 @@
   },
   "studio.remap.rules.optionsSourceHelp": {
     "status": "mt",
-    "srcHash": "136219ed3f1f"
+    "srcHash": "9218259d188a"
   },
   "studio.remap.rules.optionsValues": {
     "status": "mt",
@@ -54484,7 +54496,7 @@
     "srcHash": "6f905197fb4e"
   },
   "studio.settingsAi.byo.body": {
-    "srcHash": "743b71c41138",
+    "srcHash": "6bd2a8a9001d",
     "status": "mt"
   },
   "studio.settingsAi.byo.guarantee1": {
@@ -60588,8 +60600,8 @@
     "srcHash": "045962c8a557"
   },
   "studio.title": {
-    "status": "src",
-    "srcHash": "5b23bd71b38c"
+    "status": "mt",
+    "srcHash": "4e7afebcfbae"
   },
   "studio.translations.addLanguage": {
     "status": "mt",
@@ -61485,7 +61497,7 @@
   },
   "studio.translations.noFolder.rename": {
     "status": "mt",
-    "srcHash": "138992b035c9"
+    "srcHash": "91dd264c953d"
   },
   "studio.translations.noFolder.title": {
     "status": "mt",
@@ -69602,6 +69614,14 @@
   "ui.widgets.feeds.unreadBadge.unitLabel": {
     "srcHash": "1b9aebd6c04d",
     "status": "mt"
+  },
+  "ui.widgets.files.madeWithAi": {
+    "status": "mt",
+    "srcHash": "f0934bf89ddd"
+  },
+  "ui.widgets.files.madeWithAiBy": {
+    "status": "mt",
+    "srcHash": "636193138ff3"
   },
   "ui.widgets.files.notAllowed": {
     "status": "mt",

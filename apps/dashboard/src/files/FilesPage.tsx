@@ -90,6 +90,7 @@ import {
   Spinner,
   cn,
 } from '@adminium/ui';
+import { MadeWithAiChip } from '@adminium/widgets';
 import { tagForLocale, type LocaleId } from '@adminium/i18n';
 import {
   Clock,
@@ -874,7 +875,10 @@ function FilesTable(props: FilesTableProps): ReactNode {
                   data-testid="files-row-inspect"
                 >
                   <span className="truncate font-semibold text-fg">{file.filename}</span>
-                  <MonoText className="truncate text-caption text-fg-subtle">{file.mime}</MonoText>
+                  <span className="flex min-w-0 items-center gap-2">
+                    <MonoText className="truncate text-caption text-fg-subtle">{file.mime}</MonoText>
+                    <MadeWithAiChip made={file.made} />
+                  </span>
                 </button>
               </td>
               <td className="whitespace-nowrap px-4 py-2.5 text-fg-muted">{formatBytes(file.sizeBytes)}</td>
@@ -1132,6 +1136,7 @@ function FilesGrid({
               <div className="flex min-w-0 items-center gap-2">
                 <FileTypeIcon file={file} />
                 <span className="min-w-0 flex-1 truncate text-body-sm font-semibold text-fg">{file.filename}</span>
+                <MadeWithAiChip made={file.made} compact />
               </div>
               <span className="truncate text-caption text-fg-muted">
                 {`${formatBytes(file.sizeBytes)} · ${formatStamp(file.createdAt, localeTag)}`}

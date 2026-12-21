@@ -25,7 +25,7 @@ From then on, save a file and it is applied while the server runs. Nothing resta
 | a new folder under `apps/` | The new app is installed |
 
 A change that cannot be applied — a column that must hold a value no two rows may share, while two
-rows already do — leaves the app running exactly as it was. The terminal says what stopped it, Studio
+rows already do — leaves the app running exactly as it was. The terminal says what stopped it, Admin
 marks the app **Not applied** with the same sentence, and the same files are not tried again until
 you change them (or restart). A manifest that does not check is said with its file and field, as
 [`app check`](https://docs.adminium.dev/projects/apps/#check-it) would say it, and the app keeps what it had.
@@ -35,8 +35,8 @@ once a second whether the app was rebuilt. That works on a customer screen too, 
 in. A screen that should do something other than reload calls `stopReloading()` and passes its own
 listener to `onAppChanged(listener)`. A packed app never asks.
 
-Studio lists the app as **From this project's folder**, and the folder decides what it is: Studio does
+Admin lists the app as **From this project's folder**, and the folder decides what it is: Admin does
 not install, update or uninstall it while `apps/<key>/` is there, and a package may not be uploaded
 under its key (`KEY_IN_PROJECT`). Deleting the folder does not uninstall it — a branch checked out
 from before the app existed would otherwise take its pages and roles with it. The app stays
-installed, marked **Folder gone**, until you uninstall it in Studio.
+installed, marked **Folder gone**, until you uninstall it in Admin.

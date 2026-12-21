@@ -134,6 +134,8 @@ const SYSTEM_PERMISSION_META: Record<
   'translations.ai': { label: 'Fill translations with AI', category: 'operations' },
   // `data`: a customer's review taken off for good.
   'reviews.delete': { label: 'Delete reviews for good', category: 'data' },
+  // `operations` beside `assistant.use`: a model doing work on request, here on Adminium Studio and its credits.
+  'ai.make': { label: 'Make content with AI', category: 'operations' },
 };
 
 /** `users.manage` → `system:users:manage` (spells the dot as a colon). */

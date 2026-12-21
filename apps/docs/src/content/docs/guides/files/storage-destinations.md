@@ -42,12 +42,12 @@ destination is what fixes it, for files of **every** kind.
 
 Set the destination **before the first boot** if you can, with
 [`ADMINIUM_STORAGE_URL`](/self-hosting/env-vars/) — the window between "the
-container came up" and "somebody opened Studio" is exactly when the first export
+container came up" and "somebody opened Admin" is exactly when the first export
 runs.
 
 ## The three kinds of destination
 
-Configure them in **Studio → Settings → Storage** (`/studio/storage`, needs the
+Configure them in **Admin → Settings → Storage** (`/studio/storage`, needs the
 `storage.manage` permission), or seed the first one from the environment.
 
 | Kind | What it is | What it needs |
@@ -92,7 +92,7 @@ provider's console if it differs.
 :::
 
 Each recipe is: what to create on the host, then either the values you type into
-Studio, or the single `ADMINIUM_STORAGE_URL` that seeds the same thing on first
+Admin, or the single `ADMINIUM_STORAGE_URL` that seeds the same thing on first
 boot.
 
 ### Fly.io + Tigris — nothing to configure
@@ -137,7 +137,7 @@ and [Installing add-ons](/self-hosting/installing-add-ons/#on-a-host-with-no-per
 ADMINIUM_STORAGE_URL: s3://my-space?endpoint=https://nyc3.digitaloceanspaces.com&region=nyc3&pathStyle=0&accessKey=DO00EXAMPLE&secretKey=...&publicBaseUrl=https://my-space.nyc3.cdn.digitaloceanspaces.com
 ```
 
-Or, in Studio, choose the **DigitalOcean Spaces** provider preset and fill in:
+Or, in Admin, choose the **DigitalOcean Spaces** provider preset and fill in:
 endpoint `https://<region>.digitaloceanspaces.com`, region `<region>`,
 path-style addressing **off**, bucket = the Space's name.
 
@@ -169,7 +169,7 @@ ADMINIUM_STORAGE_URL: s3://my-bucket?region=eu-west-1&accessKey=AKIA...&secretKe
 
 Leave `endpoint` out: for AWS itself the endpoint is derived from the region as
 `https://s3.<region>.amazonaws.com`, and addressing is virtual-host by default.
-In Studio this is the **AWS S3** preset, with the endpoint field left blank.
+In Admin this is the **AWS S3** preset, with the endpoint field left blank.
 
 ### Cloudflare R2
 
@@ -184,7 +184,7 @@ unusually for a managed provider, and the endpoint says why. R2's S3 origin is
 scoped to your *account* rather than to a bucket, so a bucket is addressed as a
 path under `<account-id>.r2.cloudflarestorage.com`; virtual-host addressing
 would ask for `<bucket>.<account-id>.r2.cloudflarestorage.com`, which is a
-different host. The **Cloudflare R2** preset in Studio sets both the region and
+different host. The **Cloudflare R2** preset in Admin sets both the region and
 the switch for you.
 
 Add a custom domain as `publicBaseUrl` if the bucket is public.

@@ -8,9 +8,9 @@ Each side shows its address, with **Copy**: its domain when one is attached, oth
 staff screens. The customer side has **Preview**, which opens the
 customer screens in a new tab.
 
-To give the customer side a domain, use the **Domains** card on **Studio → Hosted apps**: enter
+To give the customer side a domain, use the **Domains** card on **Admin → Hosted apps**: enter
 the host, pick the surface, and **Save domains**. A host already mapped to another app is refused,
-and so is the host you are using to reach Studio. DNS, the reverse proxy and certificates are set
+and so is the host you are using to reach Admin. DNS, the reverse proxy and certificates are set
 up as in [An app surface on its own domain](https://docs.adminium.dev/self-hosting/app-domains/).
 
 ### What a customer domain serves

@@ -1709,7 +1709,9 @@ export default {
         "added": "Foto hinzugefügt.",
         "refused": "Das Foto wurde nicht übernommen: {reason}",
         "removed": "Foto {n} entfernt."
-      }
+      },
+      "madeWithAi": "Mit KI erstellt",
+      "madeWithAiBy": "Mit KI erstellt ({service}, {model})"
     },
     "download": {
       "png": "PNG",

@@ -75,7 +75,7 @@ adminium skin pack [folder] [--catalog] [--out <dir>]
 
 Reviews the folder and packs it only when nothing must be fixed. A shop's own
 package keeps the folder's `manifest.json`, or is given one with a `local-`
-key and the publisher `local`; upload it in Studio › Add-ons with the
+key and the publisher `local`; upload it in Admin › Add-ons with the
 fingerprint written beside it. With `--catalog` it is a submission for the
 form at adminium.dev, packed without a manifest.
 

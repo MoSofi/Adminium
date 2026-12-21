@@ -47,6 +47,8 @@ export interface FileDto {
   contentPath: string;
   /** What the record holding it is called, as this reader's grid names it: on a "used in" list only. */
   recordLabel?: string | undefined;
+  /** That AI made it, and with what: shown as "Made with AI" beside it. Null for every other file. */
+  made?: { service: string; model: string } | null | undefined;
 }
 
 export interface UploadFileInput {

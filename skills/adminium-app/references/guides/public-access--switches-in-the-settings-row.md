@@ -3,7 +3,7 @@
 # An app's public access: Switches in the settings row
 
 An app can tie public writes to yes/no values in its settings row, such as **online booking** or
-**new patients online**, so the business can switch them without touching Studio:
+**new patients online**, so the business can switch them without touching Admin:
 
 - While a switch is off, every write through its entry is refused `403` `PUBLIC_SWITCHED_OFF`.
   Reads keep working, so the page can say why and offer the phone.

@@ -1571,7 +1571,9 @@ export default {
         "added": "Photo added.",
         "refused": "The photo was not kept: {reason}",
         "removed": "Photo {n} taken out."
-      }
+      },
+      "madeWithAi": "Made with AI",
+      "madeWithAiBy": "Made with AI ({service}, {model})"
     },
     "download": {
       "png": "PNG",

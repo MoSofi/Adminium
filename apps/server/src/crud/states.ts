@@ -474,7 +474,7 @@ function refuseUnresolvedLink(table: ResolvedTable, row: Row, changed?: readonly
       const value = row[link];
       if (value === null || value === undefined || (changed !== undefined && !changed.includes(link))) continue;
       throw new RecordLocked(
-        `${table.name}.${link} cannot be linked now: the rows it points at are to be kept as they are, and the table or a column that rule names is not in the database's schema. Put the link back, or change the ${parent.name} states in Studio.`,
+        `${table.name}.${link} cannot be linked now: the rows it points at are to be kept as they are, and the table or a column that rule names is not in the database's schema. Put the link back, or change the ${parent.name} states in Admin.`,
         { table: table.name, column: link, unresolved: true },
       );
     }

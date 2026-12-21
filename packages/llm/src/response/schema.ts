@@ -216,7 +216,7 @@ export const VERSION_MISMATCH_CODE = 'LLM_VERSION_MISMATCH' as const;
 /** Rendered verbatim in the paste UI when a response targets an unknown
  * contract. */
 export const VERSION_MISMATCH_HINT =
-  'Regenerate the prompt in Studio (Settings → AI) — this response was produced for an unsupported contract version.';
+  'Regenerate the prompt in Admin (Settings → AI) — this response was produced for an unsupported contract version.';
 
 export interface VersionSupported {
   ok: true;

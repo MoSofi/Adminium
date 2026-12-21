@@ -22,12 +22,12 @@ Inside a project, `start` also:
 - connects the databases the config lists, and ignores `ADMINIUM_SOURCE_URL`;
 - applies the [project files](https://docs.adminium.dev/reference/cli/#project-files). A file changed since the last
   start is applied, unless its page was also changed on this server. That page
-  keeps the server's version, and Studio → Pages marks it until you
-  [`pull`](https://docs.adminium.dev/reference/cli/#pull) it and deploy. Studio also offers to keep the server copy or
+  keeps the server's version, and Admin → Pages marks it until you
+  [`pull`](https://docs.adminium.dev/reference/cli/#pull) it and deploy. Admin also offers to keep the server copy or
   use the project's. A file with a mistake is not applied, and the log says why;
 - loads the project's [hooks and actions](https://docs.adminium.dev/projects/hooks-and-actions/)
   from the build before it accepts requests. A file that does not load is
-  skipped and listed in Studio → Settings → Project;
+  skipped and listed in Admin → Settings → Project;
 - installs each [app the build carries](https://docs.adminium.dev/projects/apps/#on-a-server), or
   applies it again when its manifest changed since the last start, before it
   accepts requests. On a server it gives an app no public access unless

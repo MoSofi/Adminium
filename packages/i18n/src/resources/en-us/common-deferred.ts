@@ -134,7 +134,7 @@ export default {
       "noConnectionTitle": "This page has no database connection",
       "noDateColumns": "This table has no date or timestamp column.",
       "noFilters": "No filters — every row in the table is counted.",
-      "noSnapshotBody": "Tables and columns come from the connection’s last introspection. Run introspection in Studio, then reopen this editor.",
+      "noSnapshotBody": "Tables and columns come from the connection’s last introspection. Run introspection in Admin, then reopen this editor.",
       "noSnapshotTitle": "No schema snapshot for this connection",
       "op": {
         "between": "is between",

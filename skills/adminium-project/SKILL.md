@@ -1,6 +1,6 @@
 ---
 name: adminium-project
-description: Work in an Adminium project folder — the code-first way to run Adminium — beyond an app's own files. Use for adminium.config.ts and databases, page and schema files, custom dashboard pages and widgets written in React, hooks that run before or after a record is saved, actions that add a button running your code, pulling Studio changes into files, checking and deploying a project.
+description: Work in an Adminium project folder — the code-first way to run Adminium — beyond an app's own files. Use for adminium.config.ts and databases, page and schema files, custom dashboard pages and widgets written in React, hooks that run before or after a record is saved, actions that add a button running your code, pulling Admin changes into files, checking and deploying a project.
 license: MIT
 ---
 
@@ -29,7 +29,7 @@ Read `references/projects/folder--*.md` for the whole tree. In short:
 ## Choosing between them
 
 - A list, a form, a filter, a saved view, a dashboard of numbers: a **page file**, or made in
-  Studio and pulled. Not code.
+  Admin and pulled. Not code.
 - A screen in the dashboard that the page templates cannot draw: a **page in `pages/*.tsx`**,
   using the UI kit from `@adminiumjs/adminium/ui`.
 - A value shown differently in a table, or a custom card: a **widget**.

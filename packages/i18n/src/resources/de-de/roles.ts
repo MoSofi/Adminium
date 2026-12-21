@@ -101,7 +101,8 @@ export default {
     "analyticsView": "Besucher sehen und was gezählt wird",
     "translationsManage": "Übersetzungen bearbeiten, importieren und exportieren",
     "translationsAi": "Übersetzungen mit KI füllen",
-    "reviewsDelete": "Bewertungen endgültig löschen"
+    "reviewsDelete": "Bewertungen endgültig löschen",
+    "aiMake": "Inhalte mit KI erstellen"
   },
   "rename": {
     "failed": "Die Rolle konnte nicht umbenannt werden",

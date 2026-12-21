@@ -327,7 +327,7 @@ export async function preflight(input: PreflightInput): Promise<PreflightResult>
           ? 'Audit history and import history keep the OLD name on purpose (they are a record of ' +
             'what happened). Notification links and file attachments pointing here will not resolve.'
           : 'Pages that name this column — in their columns, filters or bindings — keep the OLD ' +
-            'name and need rebinding in Studio → Pages. Audit and import history keep it on purpose.',
+            'name and need rebinding in Admin → Pages. Audit and import history keep it on purpose.',
       refs: [],
     });
   }

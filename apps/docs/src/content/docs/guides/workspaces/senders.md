@@ -8,11 +8,11 @@ Two businesses on one server should not mail their customers under one name. A
 records then goes from Kiln's address, with Kiln's name, and Fernhill's from Fernhill's.
 
 A workspace with no sender uses the server's sender, as before: the one set under
-**Studio → Settings → Email** (see [Senders](/guides/email/#senders)).
+**Admin → Settings → Email** (see [Senders](/guides/email/#senders)).
 
 ## Setting a workspace's sender
 
-On **Studio → Data connections**, the Workspaces card has **Sender** on each workspace's row. It
+On **Admin → Data connections**, the Workspaces card has **Sender** on each workspace's row. It
 needs **Manage database connections**. The sheet lists where this server can send from, then four
 fields:
 
@@ -37,7 +37,7 @@ sheet lists them as "Any address at:" a list of domains, and "Or exactly:" singl
 come from three places:
 
 - the server's SMTP From address;
-- the **senders** listed under **Studio → Settings → Email**;
+- the **senders** listed under **Admin → Settings → Email**;
 - the domains the server holds a DKIM key for.
 
 The rules:

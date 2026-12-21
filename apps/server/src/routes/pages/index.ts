@@ -927,7 +927,7 @@ export function pagesRoutes(deps: PagesRoutesDeps): FastifyPluginAsyncZod {
       const snapshot = await snapshotsRepo(deps.meta).latest(connectionId);
       if (snapshot === null) {
         throw new ValidationFailedError(
-          'This connection has not been analysed yet. Run introspection from Studio → Data connections first.',
+          'This connection has not been analysed yet. Run introspection from Admin → Data connections first.',
           { connectionId },
         );
       }

@@ -110,7 +110,7 @@ rows carry a database, a **Workspaces** column of chips:
 - files;
 - data exports;
 - the audit log;
-- Studio's page list;
+- Admin's page list;
 - email templates and report layouts (through ["Shown in"](#shown-in)).
 
 **People, Teams and Roles never filter**: they belong to the whole server. **Data connections always
@@ -123,7 +123,7 @@ answers `404`.
 
 ## Managing workspaces
 
-Workspaces are managed on **Studio → Data connections**, and every change needs **Manage database
+Workspaces are managed on **Admin → Data connections**, and every change needs **Manage database
 connections**. Every change is audited and reaches everyone's menu at once, without a reload.
 
 - **The Workspaces card** has a row per workspace: its tile, its name, "2 databases · fernhill,

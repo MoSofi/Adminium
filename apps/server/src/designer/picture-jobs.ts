@@ -219,6 +219,35 @@ export interface PictureJobs {
   settled(job: string): Promise<void>;
 }
 
+/** The picture service chosen for this install, as it stands now: usable, or why not. */
+export type ResolvedPictureMaker =
+  | { state: 'ok'; maker: PictureMaker; info: PictureMakerInfo; model: string; provider: string }
+  | { state: Exclude<MakerState, 'ok' | 'switched-off'>; chosen: { id: string; model: string } | null };
+
+/**
+ * The install's picture maker as the Designer resolves it: the service someone who may set up AI
+ * chose (`designer.pictures.maker`), offered now, behind the same key it was chosen with. Also what
+ * an add-on page's own-key pictures go through (`routes/ai-make`).
+ */
+export async function resolvePictureMaker(deps: { settings: Pick<SettingsRepo, 'get'>; connections: Pick<AiConnections, 'pictureMakers' | 'pictureMaker'>; networkFeatures: () => boolean }): Promise<ResolvedPictureMaker> {
+  const chosen = await deps.settings.get('designer.pictures.maker');
+  if (chosen === null) return { state: 'none', chosen: null };
+  const available = await deps.connections.pictureMakers();
+  if (!available.some((one) => one.id === chosen.id)) {
+    // Not offered now: a cloud service while this server calls nothing outside, or a connection taken away or changed.
+    return { state: !deps.networkFeatures() && chosen.provider !== 'ollama' ? 'off' : 'changed', chosen };
+  }
+  let resolved: Awaited<ReturnType<AiConnections['pictureMaker']>>;
+  try {
+    resolved = await deps.connections.pictureMaker(chosen.id as PictureMakerId, chosen.model);
+  } catch {
+    return { state: 'off', chosen };
+  }
+  // Another key, address or provider behind the same connection: nobody chose to pay with it.
+  if (resolved.keyHash !== chosen.keyHash) return { state: 'changed', chosen };
+  return { state: 'ok', maker: resolved.maker, info: resolved.info, model: chosen.model, provider: chosen.provider };
+}
+
 export function createPictureJobs(deps: PictureJobsDeps): PictureJobs {
   const now = deps.now ?? (() => Date.now());
   const sessionsDir = join(deps.root, DESIGNER_DIR, 'sessions');
@@ -336,28 +365,13 @@ export function createPictureJobs(deps: PictureJobsDeps): PictureJobs {
   };
 
   /** The chosen service as it stands now: usable, or why not. */
-  const resolve = async (): Promise<
-    | { state: 'ok'; maker: PictureMaker; info: PictureMakerInfo; model: string; provider: string }
-    | { state: Exclude<MakerState, 'ok' | 'switched-off'>; chosen: { id: string; model: string } | null }
-  > => {
-    const chosen = await deps.settings.get('designer.pictures.maker');
-    if (chosen === null) return { state: 'none', chosen: null };
-    const available = await deps.connections.pictureMakers();
-    if (!available.some((one) => one.id === chosen.id)) {
-      // Not offered now: a cloud service while this server calls nothing outside, or a connection taken away or changed.
-      return { state: !deps.networkFeatures() && chosen.provider !== 'ollama' ? 'off' : 'changed', chosen };
-    }
-    let resolved: Awaited<ReturnType<AiConnections['pictureMaker']>>;
-    try {
-      resolved = await deps.connections.pictureMaker(chosen.id as PictureMakerId, chosen.model);
-    } catch {
-      return { state: 'off', chosen };
-    }
-    // Another key, address or provider behind the same connection: nobody chose to pay with it.
-    if (resolved.keyHash !== chosen.keyHash) return { state: 'changed', chosen };
+  const resolve = async (): Promise<ResolvedPictureMaker> => {
+    const resolved = await resolvePictureMaker(deps);
+    if (resolved.state !== 'ok') return resolved;
+    const chosen = { id: resolved.info.id, model: resolved.model };
     if (noRoute.has(chosen.id)) return { state: 'not-here', chosen };
     if (modelGone.has(`${chosen.id}\u0000${chosen.model}`)) return { state: 'model-gone', chosen };
-    return { state: 'ok', maker: resolved.maker, info: resolved.info, model: chosen.model, provider: chosen.provider };
+    return resolved;
   };
 
   const modelsOf = async (id: PictureMakerId): Promise<{ models: string[]; listed: 'ok' | 'unreachable' }> => {

@@ -203,7 +203,7 @@ export default {
     "userMenu": "Kontomenü",
     "profile": "Profil",
     "preferences": "Einstellungen",
-    "studio": "Studio",
+    "studio": "Verwaltung",
     "dataConnections": "Datenverbindungen",
     "workspaceSettings": "Server-Einstellungen",
     "help": "Hilfe-Center",
@@ -242,7 +242,7 @@ export default {
     "panel": "Kürzel-Übersicht anzeigen",
     "search": "Suche fokussieren",
     "sidebar": "Seitenleiste umschalten",
-    "studio": "Zu Studio wechseln",
+    "studio": "Zur Verwaltung wechseln",
     "theme": "Hell / Dunkel umschalten",
     "then": "dann",
     "footerPre": "Drücken Sie",
@@ -320,7 +320,7 @@ export default {
     },
     "emptyNoPages": {
       "title": "Noch keine Seiten",
-      "body": "Eine Datenbank ist verbunden, aber daraus wurden noch keine Seiten erstellt. Erstellen Sie sie im Studio oder installieren Sie eine App."
+      "body": "Eine Datenbank ist verbunden, aber daraus wurden noch keine Seiten erstellt. Erstellen Sie sie in der Verwaltung oder installieren Sie eine App."
     },
     "emptyWithheld": {
       "title": "Noch keine Seiten mit Ihnen geteilt",
@@ -340,17 +340,17 @@ export default {
     },
     "connectionPaused": {
       "title": "Diese Verbindung ist pausiert",
-      "body": "Ein Administrator hat die Datenbank hinter dieser Seite pausiert, deshalb werden gerade keine Daten geladen. Es wurde nichts gelöscht – alles ist wieder da, sobald die Verbindung unter Studio → Datenverbindungen fortgesetzt wird.",
+      "body": "Ein Administrator hat die Datenbank hinter dieser Seite pausiert, deshalb werden gerade keine Daten geladen. Es wurde nichts gelöscht – alles ist wieder da, sobald die Verbindung unter Verwaltung → Datenverbindungen fortgesetzt wird.",
       "secondary": "Zurück"
     },
     "appDisabled": {
       "title": "Diese App ist ausgeschaltet",
-      "body": "Die App wurde ausgeschaltet. Nichts wurde gelöscht – schalten Sie sie unter Studio → Apps ein.",
+      "body": "Die App wurde ausgeschaltet. Nichts wurde gelöscht – schalten Sie sie unter Verwaltung → Apps ein.",
       "secondary": "Zurück"
     },
     "screensOff": {
       "title": "Diese Bildschirme sind ausgeschaltet",
-      "body": "Die Mitarbeiterbildschirme dieser App wurden ausgeschaltet. Nichts wurde gelöscht – schalten Sie sie unter Studio → Apps ein.",
+      "body": "Die Mitarbeiterbildschirme dieser App wurden ausgeschaltet. Nichts wurde gelöscht – schalten Sie sie unter Verwaltung → Apps ein.",
       "secondary": "Zurück"
     },
     "appExternal": {
@@ -360,7 +360,7 @@ export default {
     },
     "partOff": {
       "title": "Dieser Teil der App ist ausgeschaltet",
-      "body": "Ein Admin hat diesen Teil der App ausgeschaltet. Es wurde nichts gelöscht — schalten Sie ihn in Studio → Apps unter „Teile“ wieder ein.",
+      "body": "Ein Admin hat diesen Teil der App ausgeschaltet. Es wurde nichts gelöscht — schalten Sie ihn unter Verwaltung → Apps im Bereich „Teile“ wieder ein.",
       "secondary": "Zurück"
     },
     "partsOff": {
@@ -922,7 +922,7 @@ export default {
       "noConnectionTitle": "Diese Seite hat keine Datenbankverbindung",
       "noDateColumns": "Diese Tabelle hat keine Datums- oder Zeitstempelspalte.",
       "noFilters": "Keine Filter — jede Zeile der Tabelle wird gezählt.",
-      "noSnapshotBody": "Tabellen und Spalten stammen aus der letzten Introspektion der Verbindung. Führen Sie die Introspektion in Studio aus und öffnen Sie diesen Editor dann erneut.",
+      "noSnapshotBody": "Tabellen und Spalten stammen aus der letzten Introspektion der Verbindung. Führen Sie die Introspektion in der Verwaltung aus und öffnen Sie diesen Editor dann erneut.",
       "noSnapshotTitle": "Kein Schema-Schnappschuss für diese Verbindung",
       "op": {
         "between": "liegt zwischen",

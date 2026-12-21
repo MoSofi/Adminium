@@ -14,7 +14,7 @@ The move empties `paid_method` whether or not the writer sends it. A writer may 
 send it as `null`; a value is refused `409` `STATE_MOVE_REFUSED` with `details.clears:
 "paid_method"`. `clears` is allowed only on a move marked `undo`, names 1–8 columns that may be
 empty, and never the state column, the key or a column another rule writes. A states rule saved in
-Studio is held to the same checks. A second move from `picked_up` to `ready` beside the undo is
+Admin is held to the same checks. A second move from `picked_up` to `ready` beside the undo is
 refused, since the first listed is the one made.
 
 **A locked state.** An order is often locked once it is picked up (`lock.when` includes

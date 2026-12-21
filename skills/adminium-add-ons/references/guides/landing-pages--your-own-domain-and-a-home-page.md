@@ -2,7 +2,7 @@
 
 # The Landing pages add-on: Your own domain and a home page
 
-A page also answers on every host you map to forms and pages. On **Studio → Hosted apps**, the
+A page also answers on every host you map to forms and pages. On **Admin → Hosted apps**, the
 **Domains** card attaches a host; choose **Forms and pages** for it, and pick its **Home page**, a
 live form or page. That host then serves your forms and pages, and its `/` opens the home page.
 It serves no part of the dashboard. DNS and your proxy are set up as for an app's own domain (see

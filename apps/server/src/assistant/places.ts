@@ -86,7 +86,7 @@ export const ASSISTANT_PLACES: readonly AssistantPlace[] = Object.freeze([
   { path: '/studio/pages', guard: 'pages.manage', name: 'Pages', what: 'Create, edit, reorder, hide and delete pages; a page\'s columns, filters, layout and place in the sidebar.' },
   { path: '/studio/documents', guard: 'manifests.manage', name: 'Document mappings', what: 'Which table and columns an invoice or other document is drawn from, and its numbering.' },
   { path: '/studio/lists', guard: 'studio', name: 'Lists', what: 'The answers a column accepts (option lists), named once and used from anywhere.' },
-  { path: '/studio/settings', guard: 'studio|settings.manage', name: 'Server settings', what: 'The server\'s own settings: its name and branding, email sending (SMTP), sign-in rules, retention, and the doors to the other Studio screens.' },
+  { path: '/studio/settings', guard: 'studio|settings.manage', name: 'Server settings', what: 'The server\'s own settings: its name and branding, email sending (SMTP), sign-in rules, retention, and the doors to the other Admin screens.' },
   { path: '/studio/settings/ai', guard: 'llm.run', name: 'AI settings', what: 'The AI provider and model, the assistant\'s name, whether it may read rows, and the daily allowance per person.' },
   { path: '/studio/settings/project', guard: 'studio', name: 'Project', what: 'The project folder this server runs, and the code it loaded.' },
   { path: '/studio/public-api', guard: 'api-keys.manage', name: 'Public API', what: 'Endpoints and keys that let your own customer or staff pages read this database, through a scope you define.' },

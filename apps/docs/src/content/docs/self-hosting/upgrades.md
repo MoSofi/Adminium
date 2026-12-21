@@ -186,7 +186,7 @@ What you see, in the order it happens:
 - **After the engine update alone.** Landing pages keep working at `/x/pages/`, drawn in the
   site format from the pages you have. The Landing pages editor keeps saving. **Each app not yet
   updated for the site format shows no Landing pages in its shop** until you update it; it keeps
-  its skin, and the skin's own pages still show. Studio names those apps, and any copy of an app
+  its skin, and the skin's own pages still show. Admin names those apps, and any copy of an app
   that must be rebuilt.
 - **After the Landing pages add-on's update** (the version that keeps its pages in the site
   format, which needs 0.3.96): its stored pages are rewritten in the site format, with their

@@ -1257,7 +1257,7 @@ export async function connectCustomer(options: ConnectOptions & { baseUrl?: stri
     throw new SideError(
       status === 404
         // Where it is allowed differs (the app's own page, an update's check, the project's config): the app's page says which.
-        ? en('This app is not open to customers yet: nobody has allowed its public access. Its page in Adminium, under Studio → Apps, says how to allow it.')
+        ? en('This app is not open to customers yet: nobody has allowed its public access. Its page in Adminium, under Admin → Apps, says how to allow it.')
         : en('This app is not installed on this Adminium, or its screens are switched off.'),
       null,
       status,

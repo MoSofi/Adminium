@@ -215,6 +215,22 @@ describe('the grid chip', () => {
     expect(container.querySelector('[data-part="cell-file-size"]')?.textContent).toBe('8.2 KB');
   });
 
+  it('says "Made with AI" beside a file AI made, with the service and model on hover, and nothing beside any other', () => {
+    const made = resolved({ filename: 'pear.png', mime: 'image/png', made: { service: 'openai', model: 'gpt-image-1' } });
+    const spec = column({ file: { ref: 'url' } });
+    const { container } = render(<CellValue column={spec} row={row} context={{ files: new Map([[row.pdf_url, made]]) }} />);
+    const chip = container.querySelector('[data-part="file-made"]');
+    expect(chip?.textContent).toBe('Made with AI');
+    expect(chip?.getAttribute('title')).toBe('Made with AI (openai, gpt-image-1)');
+    cleanup();
+    const plain = render(<CellValue column={spec} row={row} context={{ files: new Map([[row.pdf_url, resolved({ made: null })]]) }} />);
+    expect(plain.container.querySelector('[data-part="file-made"]')).toBeNull();
+    cleanup();
+    // The form's field says it too.
+    const field = render(<FileField column={spec} value={row.pdf_url} onChange={() => undefined} upload={vi.fn() as never} resolved={made} />);
+    expect(field.container.querySelector('[data-part="file-made"]')?.textContent).toBe('Made with AI');
+  });
+
   it('renders a SAME-ORIGIN thumbnail for a small inline image, and a chip past the cap', () => {
     const image = resolved({ filename: 'logo.png', mime: 'image/png', sizeBytes: 12_000 });
     const spec = column({ name: 'logo_url', file: { ref: 'url', inline: true } });

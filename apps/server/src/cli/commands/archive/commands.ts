@@ -142,13 +142,13 @@ function reportRestore(io: CliIo, result: RestoreArchiveResult, where: { dataDir
   );
   if (manifest.packages.length > 0) {
     io.out(
-      `${String(manifest.packages.length)} catalog app(s) and add-on(s) to download again: Studio shows them as Missing until then (` +
+      `${String(manifest.packages.length)} catalog app(s) and add-on(s) to download again: Admin shows them as Missing until then (` +
         manifest.packages.map((pkg) => `${pkg.key}@${pkg.version}`).slice(0, 8).join(', ') +
         (manifest.packages.length > 8 ? ', …' : '') +
         ').',
     );
     if (!result.dryRun) {
-      io.out('Once the server is up, Studio → Add-ons downloads them, or the operator endpoint’s POST /api/v1/operator/reinstall fetches them all.');
+      io.out('Once the server is up, Admin → Add-ons downloads them, or the operator endpoint’s POST /api/v1/operator/reinstall fetches them all.');
     }
   }
   if (manifest.external.length > 0) {
@@ -415,7 +415,7 @@ export function writeProjectEnv(projectRoot: string, result: Pick<RestoreArchive
     const name = oneLine(database.name);
     entries.push(
       database.file === null
-        ? { key, value: '', comment: [`"${database.key}" (${name}) came without its connection string: set it here, or in Studio.`] }
+        ? { key, value: '', comment: [`"${database.key}" (${name}) came without its connection string: set it here, or in Admin.`] }
         : { key, value: sqliteUrlFor(projectRoot, database.file), comment: [`"${database.key}" (${name}): the SQLite file that came in the export.`] },
     );
   }

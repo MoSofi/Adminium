@@ -6,7 +6,7 @@
 |---|---|---|
 | `references/errors/overview.md` | Error codes | 455 |
 | `references/errors/the-two-envelopes.md` | The two envelopes | 2266 |
-| `references/errors/public-api-codes.md` | Public API codes | 7683 |
+| `references/errors/public-api-codes.md` | Public API codes | 7682 |
 | `references/errors/public-api-codes-2.md` | Public API codes (part 2) | 2438 |
 | `references/errors/public-api-codes--a-lost-race.md` | Public API codes — A lost race | 1481 |
 | `references/errors/public-api-codes--full-sold-out-no-room.md` | Public API codes — Full, sold out, no room | 1963 |
@@ -33,7 +33,7 @@
 | `references/errors/staff-and-api-key-write-codes--uploads-the-operator-checks.md` | Staff and API-key write codes — Uploads the operator checks | 1748 |
 | `references/errors/codes-met-outside-a-request--an-email-that-is-not-sent.md` | Codes met outside a request — An email that is not sent | 758 |
 | `references/errors/codes-met-outside-a-request--an-app-s-install-check.md` | Codes met outside a request — An app's install check | 3098 |
-| `references/errors/codes-met-outside-a-request--an-app-s-public-access-warnings.md` | Codes met outside a request — An app's public access warnings | 1752 |
+| `references/errors/codes-met-outside-a-request--an-app-s-public-access-warnings.md` | Codes met outside a request — An app's public access warnings | 1751 |
 | `references/errors/codes-met-outside-a-request--uploading-installing-and-updating-an-app.md` | Codes met outside a request — Uploading, installing and updating an app | 4274 |
 | `references/errors/codes-met-outside-a-request--an-app-on-several-databases.md` | Codes met outside a request — An app on several databases | 1861 |
 | `references/errors/codes-met-outside-a-request--customer-surfaces.md` | Codes met outside a request — Customer surfaces | 2706 |
@@ -44,5 +44,5 @@
 | `references/errors/codes-met-outside-a-request--workspace-files.md` | Codes met outside a request — Workspace files | 3410 |
 | `references/errors/codes-met-outside-a-request--workspaces-and-their-senders.md` | Codes met outside a request — Workspaces and their senders | 1117 |
 | `references/errors/codes-met-outside-a-request--installing-updating-and-removing-an-add-on.md` | Codes met outside a request — Installing, updating and removing an add-on | 2633 |
-| `references/errors/codes-met-outside-a-request--saving-an-endpoint-in-studio.md` | Codes met outside a request — Saving an endpoint in Studio | 4623 |
+| `references/errors/codes-met-outside-a-request--saving-an-endpoint-in-admin.md` | Codes met outside a request — Saving an endpoint in Admin | 4619 |
 | `references/errors/codes-met-outside-a-request--saving-an-invoice-made-on-the-invoices-page.md` | Codes met outside a request — Saving an invoice made on the Invoices page | 1188 |

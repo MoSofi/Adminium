@@ -5,7 +5,7 @@ sidebar:
   order: 4
 ---
 
-Whether you use the setup wizard, the Studio UI, or the REST API, the connect
+Whether you use the setup wizard, Admin UI, or the REST API, the connect
 flow is the same set of decisions running through the same services. Here is
 what each one is actually asking.
 
@@ -75,7 +75,7 @@ cannot write cannot host them. The full decision tree:
 [Where to put the meta store](/self-hosting/meta-store/).
 
 :::note[Why the CLI asks this first]
-In the Studio, the meta question comes late — the Studio is already running, so
+In Admin, the meta question comes late — Admin is already running, so
 a meta store already exists and the question is about where it should live
 *going forward*. The CLI has no such luxury: nothing can be persisted, not even
 the connection row, until a meta store is open. So the `adminium` wizard resolves

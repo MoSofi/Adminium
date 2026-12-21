@@ -60,4 +60,4 @@ add-on's columns, never all of them. Nothing past it is ever written. The instal
 role's hold with its columns, and says what was asked for and not given. An update whose roles
 would hold more than the running version's (a new action, a new column, a column list that becomes
 every column) is refused with `ROLE_TABLES_WIDER` until the update is sent with
-`"roleTables": true`. The update's check in Studio shows what is new, and pressing Update sends it.
+`"roleTables": true`. The update's check in Admin shows what is new, and pressing Update sends it.

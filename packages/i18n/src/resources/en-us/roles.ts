@@ -101,7 +101,8 @@ export default {
     "analyticsView": "See visitors and what is counted",
     "translationsManage": "Edit, import and export translations",
     "translationsAi": "Fill translations with AI",
-    "reviewsDelete": "Delete reviews for good"
+    "reviewsDelete": "Delete reviews for good",
+    "aiMake": "Make content with AI"
   },
   "rename": {
     "failed": "Could not rename the role",

@@ -2,7 +2,7 @@
 
 # Pages and widgets: Starting from a generated page
 
-To change a generated page beyond what Studio offers, turn its page file into a
+To change a generated page beyond what Admin offers, turn its page file into a
 page of code:
 
 ```bash

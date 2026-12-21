@@ -4,7 +4,7 @@
 
 An **app** is a whole product Adminium hosts for you — an appointment desk, a client portal, a
 box office — served at `/apps/<key>/<side>/` and backed by tables in *your* database. Apps are
-installed and managed from **Studio → Hosted apps**.
+installed and managed from **Admin → Hosted apps**.
 
 Whatever an app's source, the way in is the same: its sha512 hash is verified against a pinned
 value, the archive is unpacked under hardened limits, its manifest is validated, and **every table

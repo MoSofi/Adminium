@@ -6,7 +6,7 @@ description: Read and answer the texts customers send back, who may see them, ea
 From Adminium 0.3.76.
 
 When a customer replies to a text, the reply can be kept in a conversation that staff read and
-answer on **Studio → Texts → Conversations**. Each app decides whether its replies are read at all.
+answer on **Admin → Texts → Conversations**. Each app decides whether its replies are read at all.
 
 Replies reach Adminium only on a server with a public `https` address. A server without one sends,
 but never hears an answer, and the page says so. See
@@ -48,7 +48,7 @@ reading. An API key never reads or answers a customer's text.
 
 ## Each app's replies switch
 
-Each app has a switch for its replies, under **Studio → Texts**. It starts where the app says:
+Each app has a switch for its replies, under **Admin → Texts**. It starts where the app says:
 **Clinic starts with it off**, because patients may text symptoms. You need **Set up text messages**
 to change it.
 
@@ -63,7 +63,7 @@ When an app's replies are **off**:
 
 The answer, a STOP's confirmation and a country's opt-out line name the business by the name chosen
 for texts: the app's own name for texts (a neutral name a clinic saves, `outbox.settings.textName`),
-else the sender name set in Studio → Texts, else the business's name. The name an app's emails are
+else the sender name set in Admin → Texts, else the business's name. The name an app's emails are
 signed with is never used in a text.
 
 A reply to no app is treated as off when any installed app's replies are off. A server that runs a

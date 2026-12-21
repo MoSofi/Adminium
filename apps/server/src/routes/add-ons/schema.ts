@@ -161,6 +161,11 @@ export const addOnDto = z.object({
    * Studio says to upload it again under a `local-` key. Absent otherwise.
    */
   uploadedNotLocal: z.literal(true).optional(),
+  /**
+   * The server's host provides it (`ADMINIUM_OPERATOR_ADD_ONS`): installed and kept up to date at
+   * every boot, never uninstalled by an admin (its page can still be switched off). Absent otherwise.
+   */
+  providedByHost: z.literal(true).optional(),
   /** Held for the server operator's check (`ADMINIUM_PACKAGE_REVIEW=operator`): not served to visitors until it passes. Absent otherwise. */
   review: packageReviewDto.optional(),
   /** A shop's own skin package: the app it skins and the contract it is written for. Absent otherwise. */

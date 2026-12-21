@@ -761,7 +761,7 @@ async function askForTables(io: CliIo, available: readonly string[]): Promise<st
   if (available.length === 0) return [];
 
   const mode = await io.select('Which tables should the admin panel cover?', [
-    { label: `All ${String(available.length)} of them`, hint: 'You can narrow this later in Studio.' },
+    { label: `All ${String(available.length)} of them`, hint: 'You can narrow this later in Admin.' },
     { label: 'Let me pick a subset' },
   ]);
   if (mode === 0) return [...available];

@@ -115,3 +115,5 @@ export { QUIZ_ADD_ON_WIDTH, QUIZ_APP_WIDTH, QUIZ_ATTEMPT_KEY_WIDTH, QUIZ_ATTEMPT
 export { REVIEW_APP_WIDTH, REVIEW_SUBJECT_KEY_WIDTH, REVIEW_SUBJECT_TABLE_WIDTH } from '../migrations/0185_review_moderation.js';
 export * from './memberships.js';
 export { MEMBERSHIP_APP_WIDTH, MEMBERSHIP_KEY_WIDTH, MEMBERSHIP_REF_WIDTH, MEMBERSHIP_TABLE_WIDTH } from '../migrations/0186_memberships.js';
+export * from './studio-runs.js';
+export { STUDIO_RUN_ID_WIDTH } from '../migrations/0238_studio_runs.js';

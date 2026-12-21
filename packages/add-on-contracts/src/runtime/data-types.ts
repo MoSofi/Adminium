@@ -337,6 +337,253 @@ export interface UseLiveTableResult {
   connected: boolean;
 }
 
+/**
+ * Adminium Studio (`host.data.studio`, from Adminium 0.4.5; absent before): presets that make texts and
+ * pictures for a record, run on adminium.app with the account's AI credits. Every call is the signed-in
+ * person's, who needs "Make content with AI" (`ai.make`); what a preset reads of a record is the
+ * columns its `reads` name and nothing else, as the person reads them. The answers are Studio's own
+ * (`studio-api@1`), passed on: the fields typed here are the ones a page needs.
+ */
+export interface StudioPresetInput {
+  id: string;
+  /** `choice`: one of `options` (a shape, a length), sent as its value; left empty, the first is meant. */
+  kind: 'text' | 'picture' | 'choice';
+  label: string;
+  required: boolean;
+  options?: readonly { value: string; label: string }[];
+  /** A text's most characters. */
+  max?: number;
+  multiline?: boolean;
+  /** A picture's largest size, and the types taken (`image/jpeg`…). */
+  maxBytes?: number;
+  types?: readonly string[];
+}
+
+export interface StudioPreset {
+  /** `<app>/<preset>`, e.g. `ecommerce-shop/product-texts`. */
+  id: string;
+  /**
+   * The app it is for, as installed here (`ecommerce-shop@0.3.1`); for a preset offered whatever
+   * apps there are, the add-on that keeps its results (`media@0.1.0`), or `*`.
+   */
+  app: string;
+  kind: 'run' | 'job';
+  label: string;
+  description: string;
+  /** What a done run charges, shown before it runs (for a run counted by the second, the least it costs). */
+  credits: number;
+  /** The page asks the person before it runs, naming the credits (an AI video clip). */
+  confirm?: boolean;
+  /** A run counted by the second (an AI clip): the credits a second, and the input that says how many seconds. */
+  credits_per_second?: number;
+  seconds_input?: string;
+  /** For paid plans only; `available` is false on a trial (the page says why instead of the button). */
+  paid_only?: boolean;
+  available?: boolean;
+  /** The most pictures one run takes (4; a slide video 8). */
+  max_pictures?: number;
+  inputs: readonly StudioPresetInput[];
+  /**
+   * The record columns it reads: the first entry is the record's own table; then a row it links to
+   * (`via`), the last rows that link to it (`of`), or the one row of a settings table (`single`, of
+   * the add-on `addOn` names where an app has a table of that name too). Tables are named by their
+   * app's short names (`lessons`, Media's `media`), as in its manifest.
+   */
+  reads: readonly { table: string; columns: readonly string[]; as?: string; via?: string; of?: string; last?: number; single?: true; addOn?: string }[];
+  /** What it makes, and where each result can be saved. */
+  outputs: readonly { field: string; kind: 'text' | 'number' | 'list' | 'picture' | 'file' | 'rows'; label: string; to: StudioOutputTarget }[];
+}
+
+/**
+ * Where a result can be saved: a column of the record (or of a row it reaches); the record's send
+ * flow, as a draft; new rows (a `rows` result: each table it may add to, with the columns it may
+ * set); or only as part of the new rows of the `rows` output named (`inRows`).
+ */
+export type StudioOutputTarget =
+  | { table: string; column: string }
+  | { email: 'subject' | 'body' }
+  | { rows: readonly { table: string; columns: readonly string[] }[] }
+  | { inRows: string };
+
+/**
+ * A row a run hands back to be created. Nothing is written by the run: the page saves the rows in
+ * list order, as the person, when they save, each through the normal save.
+ */
+export interface StudioNewRow {
+  /** The row's name inside the run, so a later row can point at it. */
+  ref: string;
+  /** The table, as this database names it (an add-on that prefixes its tables: `media_media`). */
+  table: string;
+  values: Record<string, unknown>;
+  /** Columns set to the id of a row saved before it: an earlier row's `ref`, or `$record` for the run's record. */
+  links?: Record<string, string>;
+  /** Columns that take a picture or a file of the run: the file id it was kept as (the person's own, not yet in any record). */
+  files?: Record<string, string>;
+}
+
+/**
+ * A preset's short table names as this database names them, by app or add-on key: for each app and
+ * add-on installed here, each short name its install made (`products`) to the real table
+ * (`ecommerce_shop_products`). Only the tables of installed packages; a package with none has an
+ * empty map. A page names the real table in its record picker, a run's `record` and its saves.
+ */
+export type StudioTableNames = { [appOrAddOnKey: string]: { [shortName: string]: string } };
+
+export interface StudioPresets {
+  lang: string;
+  presets: readonly StudioPreset[];
+  /** The short table names of each app and add-on here, as this database names them. */
+  tables: StudioTableNames;
+}
+
+export interface StudioCredits {
+  tier: 'trial' | 'paid';
+  credits_left: number;
+  payg: { on: boolean; left: number };
+  resets_at: string | null;
+  free_run: boolean;
+  /** Where credits are added (adminium.app's billing page). */
+  billing_url: string;
+}
+
+/**
+ * A result of a run: words, numbers and lists as made (an empty text is left out); a picture, or a
+ * file that is no picture (a print PDF, an MP4 video), kept as the person's own new file, not yet in
+ * any record; new rows to save, in order.
+ */
+export type StudioResult =
+  | { field: string; kind: 'text'; value: string }
+  | { field: string; kind: 'number'; value: number }
+  | { field: string; kind: 'list'; value: unknown[] }
+  | { field: string; kind: 'rows'; value: readonly StudioNewRow[] }
+  | { field: string; kind: 'picture'; fileId: string; mime: string; contentPath: string; made: { service: string; model: string } }
+  | { field: string; kind: 'file'; fileId: string; mime: string; name: string; sizeBytes: number; contentPath: string; made: { service: string; model: string } };
+
+/**
+ * A run, or a long job's state. A job (a print file, a video) is answered at once without results
+ * (`job`, `poll_after`): `poll` it, no sooner than `poll_after` seconds, until it is no longer
+ * `running`. A job still waiting for its turn reads `running` with `queued: true`.
+ */
+export interface StudioRun {
+  id: string;
+  preset: string;
+  kind?: 'run' | 'job';
+  state: 'running' | 'done' | 'failed' | 'refused';
+  /** The preset's list, and what was charged (0 for the free run or a run that failed). */
+  credits: number;
+  charged: number;
+  free: boolean;
+  error: string | null;
+  /** A long job's id (the run's own), while it is one. */
+  job?: string;
+  /** A job waiting for its turn, not yet started. */
+  queued?: boolean;
+  /** Seconds to wait before the next poll, while the job runs. */
+  poll_after?: number;
+  /** A done job whose results Studio no longer keeps, and this server never saw. */
+  expired?: boolean;
+  /** What was changed on the way (a text trimmed to its limit), and a file this server did not keep. */
+  notes?: readonly string[];
+  /** Present once the run is done. */
+  results?: readonly StudioResult[];
+}
+
+export interface StudioRunInput {
+  preset: string;
+  /** By the preset's input ids: words, or `{ fileId }` of a picture the person may read (at most the preset's `max_pictures`, 5 MiB each). */
+  inputs?: Record<string, string | number | boolean | null | { fileId: string }>;
+  /** The record the preset reads. `table` is its table's name, `id` its key. */
+  record?: { connectionId: string; table: string; id: string | number };
+  /** The database the pictures are kept for when no record is named. */
+  connectionId?: string;
+}
+
+/**
+ * A refusal as a page shows it, thrown by each call: `STUDIO_OFF`, `FORBIDDEN`, `STUDIO_NO_CREDITS`
+ * (with `billing_url` in `details`: an "Add credits" button), `STUDIO_BUSY`, `STUDIO_TIMEOUT`…, and
+ * Studio's own sentence in `message`.
+ */
+export interface StudioError extends DataError {
+  status: number;
+}
+
+export interface AddOnStudio {
+  /** Studio is on for this server and the person may use it: offer it only then. */
+  readonly available: boolean;
+  presets: () => Promise<StudioPresets>;
+  credits: () => Promise<StudioCredits>;
+  /** Runs a preset. A long job answers its state without results: `poll` it until it is done (`poll_after`). */
+  run: (input: StudioRunInput) => Promise<StudioRun>;
+  poll: (runId: string) => Promise<StudioRun>;
+}
+
+/**
+ * Own-key AI for an add-on's page (`host.data.ai`, from Adminium 0.4.5; absent before): words and
+ * pictures made with this install's own AI connection and picture maker, as the signed-in person,
+ * who needs "Make content with AI" (`ai.make`). Nothing of a record is read: the page sends its own
+ * words. No picture goes in (the providers take words only).
+ */
+export interface AiTextInput {
+  /** What the model is told it is and does; at most 8,000 characters. */
+  system?: string;
+  /** At most 32,000 characters. */
+  prompt: string;
+  /**
+   * A JSON schema the reply must fit (its root `"type": "object"`, at most 16 KB): said to the model,
+   * its reply checked, and asked again once when it does not fit. Checked: `type`, `properties`,
+   * `required`, `additionalProperties: false`, `items`, `enum`, `const`, the lengths, item counts
+   * and number bounds.
+   */
+  schema?: Record<string, unknown>;
+  /** The reply's most tokens, at most 8,000 (2,000 when left out). */
+  maxTokens?: number;
+}
+
+export interface AiTextResult {
+  text: string;
+  /** With a schema: the reply as its object, checked against it. */
+  json?: Record<string, unknown>;
+  /** Asked again once because the first reply did not fit the schema. */
+  repaired: boolean;
+  /** Spent of the person's daily AI allowance (the one the assistant counts). */
+  tokens: number;
+  model: string;
+}
+
+export interface AiPicturesInput {
+  /** What the picture shows: cut to 600 characters. */
+  prompt: string;
+  shape?: 'square' | 'wide' | 'tall';
+  /** 1 to 4. */
+  count?: number;
+  /** The database the pictures are kept for, so they can go into its columns. */
+  connectionId?: string;
+}
+
+export interface AiPicturesResult {
+  /** Each the person's own new file, not yet in any record, marked as made with AI. */
+  pictures: readonly { fileId: string; mime: string; width: number; height: number; contentPath: string; made: { service: string; model: string } }[];
+  asked: number;
+  refused: number;
+  failed: number;
+  /** The day's pictures left, the person's and everybody's on this server. */
+  left: { mine: number; all: number };
+}
+
+/**
+ * A refusal as a page shows it, thrown by each call: `FORBIDDEN` (no `ai.make`), `AI_UNAVAILABLE`,
+ * `AI_ALLOWANCE_USED` (`resetsAt` in `details`), `AI_OUTPUT_INVALID`, `AI_PICTURES_UNAVAILABLE`,
+ * `AI_PICTURE_ALLOWANCE`, `AI_PICTURE_REFUSED`…
+ */
+export interface AiError extends DataError {
+  status: number;
+}
+
+export interface AddOnAi {
+  text: (input: AiTextInput) => Promise<AiTextResult>;
+  pictures: (input: AiPicturesInput) => Promise<AiPicturesResult>;
+}
+
 /** The data kit's hooks, by name. */
 export interface AddOnDataHooks {
   useRecords: (table: string, options?: UseRecordsOptions) => UseRecordsResult;
@@ -375,6 +622,17 @@ export interface AddOnDataHooks {
    * it from a button's press.
    */
   openAssistant: (options?: { prompt?: string }) => boolean;
+  /**
+   * Adminium Studio (from Adminium 0.4.5; absent before): its presets, the account's credits, a
+   * run and a long job's poll. Plain calls, not hooks. A page asks `studio?.available` before it
+   * offers anything.
+   */
+  studio: AddOnStudio;
+  /**
+   * Own-key AI (from Adminium 0.4.5; absent before): words and pictures made with this install's own
+   * AI, as the person. Plain calls, not hooks; a page checks `ai` is there before it offers them.
+   */
+  ai?: AddOnAi;
 }
 
 /**

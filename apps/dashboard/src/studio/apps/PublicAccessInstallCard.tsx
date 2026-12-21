@@ -150,7 +150,7 @@ function warningText(code: string, message: string, reason?: string): string {
     case 'NO_CURRENCY':
       return t(
         'studio:appPublicAccess.warning.currency',
-        'This database has no currency set, so the app’s money shows in US dollars on the dashboard and with no currency in its emails. Set one under Studio › Connections › Regional settings.',
+        'This database has no currency set, so the app’s money shows in US dollars on the dashboard and with no currency in its emails. Set one under Admin › Connections › Regional settings.',
       );
     default:
       return message;

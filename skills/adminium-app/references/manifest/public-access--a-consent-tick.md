@@ -41,7 +41,7 @@ prove. A tick asks for that with `confirm` (needs Adminium 0.3.83):
 | `confirm` | When the tick waits for the click |
 |---|---|
 | `true` | Always. |
-| `"by-country"` | Where the business is in the EU or the EEA (the 27 EU countries, Iceland, Liechtenstein and Norway). The business's country is the shop country its owner set (Studio › Payments › Pay page). With none set, the database's time zone tells it: a zone of one of those countries (`Europe/Berlin`, `Europe/Paris`, `Atlantic/Canary`, `Indian/Reunion`…) asks. With neither set, it asks. Elsewhere the tick counts at once, as without `confirm`. |
+| `"by-country"` | Where the business is in the EU or the EEA (the 27 EU countries, Iceland, Liechtenstein and Norway). The business's country is the shop country its owner set (Admin › Payments › Pay page). With none set, the database's time zone tells it: a zone of one of those countries (`Europe/Berlin`, `Europe/Paris`, `Atlantic/Canary`, `Indian/Reunion`…) asks. With neither set, it asks. Elsewhere the tick counts at once, as without `confirm`. |
 
 A tick that waits writes nothing to the consent log, and the write keeps its column off: a create
 writes `false`, and a change leaves the column as it was (a yes already there stays a yes, and is not

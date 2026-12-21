@@ -45,7 +45,7 @@ export const appPackCommand: Command = {
     'manifest as one manifest.json, each built side, seeds/, and the app folder as\n' +
     'source/ without what runs (build.json, tool configs, package.json scripts),\n' +
     'so a server with a project folder can make it editable there. Install it from\n' +
-    'Studio → Hosted apps → Install an app: upload the file and paste the\n' +
+    'Admin → Hosted apps → Install an app: upload the file and paste the\n' +
     'fingerprint. Hooks and actions are not part of an app package.',
   flags,
 
@@ -69,7 +69,7 @@ export const appPackCommand: Command = {
     io.out(`  size:        ${String(Math.ceil(packed.tarball.byteLength / 1024))} kB`);
     io.out(`  fingerprint: ${packed.integrity}`);
     io.out('');
-    io.out('Install it: Studio → Hosted apps → Install an app. Upload the file and paste the fingerprint.');
+    io.out('Install it: Admin → Hosted apps → Install an app. Upload the file and paste the fingerprint.');
     const addOns = (done.built.check.manifest?.addOns?.requires ?? []).length > 0 ? ' --add-ons <folder>' : '';
     io.out(`Or prove it installs first:  npx @adminiumjs/adminium app try ${packed.key}${addOns}`);
     return EXIT_OK;

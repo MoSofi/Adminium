@@ -14,7 +14,7 @@
 | `references/manifest/requiredschema--table-names-and-prefixed.md` | requiredSchema — Table names and `prefixed` | 1246 |
 | `references/manifest/requiredschema--what-the-plan-does-with-each-table.md` | requiredSchema — What the plan does with each table | 3104 |
 | `references/manifest/requiredschema--tables.md` | requiredSchema — Tables | 5792 |
-| `references/manifest/requiredschema--columns.md` | requiredSchema — Columns | 7389 |
+| `references/manifest/requiredschema--columns.md` | requiredSchema — Columns | 7388 |
 | `references/manifest/requiredschema--columns-2.md` | requiredSchema — Columns (part 2) | 3978 |
 | `references/manifest/requiredschema--column-rules.md` | requiredSchema — Column rules | 7635 |
 | `references/manifest/requiredschema--column-rules-2.md` | requiredSchema — Column rules (part 2) | 7723 |
@@ -37,10 +37,10 @@
 | `references/manifest/requiredschema--booking-2.md` | requiredSchema — Booking (part 2) | 2165 |
 | `references/manifest/requiredschema--a-resource-and-a-time.md` | requiredSchema — A resource and a time | 5609 |
 | `references/manifest/requiredschema--states.md` | requiredSchema — States | 7604 |
-| `references/manifest/requiredschema--states-2.md` | requiredSchema — States (part 2) | 7489 |
+| `references/manifest/requiredschema--states-2.md` | requiredSchema — States (part 2) | 7486 |
 | `references/manifest/requiredschema--states-3.md` | requiredSchema — States (part 3) | 7516 |
 | `references/manifest/requiredschema--states-4.md` | requiredSchema — States (part 4) | 7411 |
-| `references/manifest/requiredschema--states-5.md` | requiredSchema — States (part 5) | 5797 |
+| `references/manifest/requiredschema--states-5.md` | requiredSchema — States (part 5) | 5796 |
 | `references/manifest/requiredschema--buttons-on-a-record.md` | requiredSchema — Buttons on a record | 3020 |
 | `references/manifest/requiredschema--postings.md` | requiredSchema — Postings | 4425 |
 | `references/manifest/requiredschema--a-price-an-add-on-lowers.md` | requiredSchema — A price an add-on lowers | 3110 |
@@ -65,7 +65,7 @@
 | `references/manifest/whose-a-row-is.md` | Whose a row is | 7502 |
 | `references/manifest/whose-a-row-is-2.md` | Whose a row is (part 2) | 7175 |
 | `references/manifest/whose-a-row-is-3.md` | Whose a row is (part 3) | 4494 |
-| `references/manifest/roles.md` | Roles | 7641 |
+| `references/manifest/roles.md` | Roles | 7640 |
 | `references/manifest/roles-2.md` | Roles (part 2) | 5033 |
 | `references/manifest/roles--a-role-that-needs-a-second-factor.md` | Roles — A role that needs a second factor | 1340 |
 | `references/manifest/roles--a-role-on-an-add-on-s-tables.md` | Roles — A role on an add-on's tables | 4461 |

@@ -69,7 +69,7 @@ services:
       #
       # It runs ONCE. A connection you delete later is not rebuilt on the next
       # `up`, and an instance that already has connections ignores this. If the
-      # DSN is wrong the server still starts, records the error where Studio
+      # DSN is wrong the server still starts, records the error where Admin
       # shows it, and retries on the next boot — so you fix it here, not in the
       # database.
       #

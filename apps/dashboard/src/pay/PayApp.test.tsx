@@ -297,7 +297,7 @@ describe('the pay page', () => {
     answers[`/pay/api/${TOKEN}`] = pageOf({ test: true, ways: [{ source: 'demo', method: 'card', label: null, details: null }, BANK] });
     await show({ kind: 'link', token: TOKEN });
     expect((await screen.findByTestId('pay-staff-no-way')).textContent).toBe(
-      'Only you see this: no way to pay online is switched on for this record, so this test page offers only the demo service. Switch one on in Studio → Payments → Ways to pay.',
+      'Only you see this: no way to pay online is switched on for this record, so this test page offers only the demo service. Switch one on in Admin → Payments → Ways to pay.',
     );
     cleanup();
     // A real service is on: nothing to say. A live page never says it (customers read it).

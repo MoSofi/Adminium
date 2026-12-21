@@ -864,11 +864,11 @@ export function AddOnCard({
         {off
           ? t(
               'designer:card.addOnOffSends',
-              'The list of adminium.dev is off on this server. Switching it on asks adminium.dev for the list, now and once a day, which tells it this server’s address, the time and its Adminium version. Nothing is downloaded yet: if the add-on is in the list, you are asked again, by its name and version. Studio → Add-ons switches the list off again.',
+              'The list of adminium.dev is off on this server. Switching it on asks adminium.dev for the list, now and once a day, which tells it this server’s address, the time and its Adminium version. Nothing is downloaded yet: if the add-on is in the list, you are asked again, by its name and version. Admin → Add-ons switches the list off again.',
             )
           : here
-            ? t('designer:card.addOnHereSends', 'Nothing is downloaded. It is installed on this server, as Studio → Add-ons would install it.')
-            : t('designer:card.addOnSends', 'It is downloaded from adminium.dev, which names this add-on and its version to adminium.dev, and installed on this server, as Studio → Add-ons would install it.')}
+            ? t('designer:card.addOnHereSends', 'Nothing is downloaded. It is installed on this server, as Admin → Add-ons would install it.')
+            : t('designer:card.addOnSends', 'It is downloaded from adminium.dev, which names this add-on and its version to adminium.dev, and installed on this server, as Admin → Add-ons would install it.')}
       </p>
       {closed && !answered ? (
         <p className="m-0 text-[12.5px] font-semibold text-fg-muted">{t('designer:card.noAnswer', 'No answer was given.')}</p>
@@ -921,7 +921,7 @@ export function AppOfferCard({
         </p>
       )}
       <p className="m-0 text-pretty text-[12.5px] leading-normal text-fg-muted">
-        {t('designer:card.appSends', 'It is a published app, whole and tested. You install it in Studio → Apps, where you choose its add-ons and sample data. Nothing is built here, so none of your AI is spent on it.')}
+        {t('designer:card.appSends', 'It is a published app, whole and tested. You install it in Admin → Apps, where you choose its add-ons and sample data. Nothing is built here, so none of your AI is spent on it.')}
         {card.copy === true ? ` ${t('designer:card.appCopy', 'To change it afterwards, copy it into this project from the Designer’s home (“Start with an app”).')}` : null}
       </p>
       {closed && !answered ? (
@@ -931,7 +931,7 @@ export function AppOfferCard({
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             <p className="m-0 text-[12.5px] font-semibold text-fg-muted">{t('designer:card.appYes', 'You chose {name}.', { name: card.name })}</p>
             <a href={appsPagePath(card.key)} className={SECONDARY}>
-              {t('designer:card.appOpen', 'Open Studio → Apps')}
+              {t('designer:card.appOpen', 'Open Admin → Apps')}
               <ArrowRight aria-hidden="true" className="size-[14px] rtl:-scale-x-100" />
             </a>
           </div>
@@ -1030,7 +1030,7 @@ export function SkinsOfferCard({
   const chosen = picked === null || picked === undefined ? undefined : card.skins.find((skin) => skin.key === picked.key);
   return (
     <CardShell cardId={card.id} icon={<LayoutGrid className="size-[15px]" />} title={t('designer:card.skins', '{count, plural, one {A skin already fits this shop} other {# skins already fit this shop}}', { count: card.skins.length })}>
-      <p className="m-0 text-pretty text-[12.5px] leading-normal text-fg-muted">{t('designer:card.skinsSends', 'Taking one spends none of your AI. A skin from the catalog is installed in Studio › Add-ons › Skins first.')}</p>
+      <p className="m-0 text-pretty text-[12.5px] leading-normal text-fg-muted">{t('designer:card.skinsSends', 'Taking one spends none of your AI. A skin from the catalog is installed in Admin › Add-ons › Skins first.')}</p>
       <ul className="m-0 flex list-none flex-col gap-2 p-0">
         {card.skins.map((skin) => (
           <li key={skin.key} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-[10px] border border-border px-2.5 py-2">
@@ -1068,7 +1068,7 @@ export function SkinsOfferCard({
             <p className="m-0 text-[12.5px] font-semibold text-fg-muted">{t('designer:card.appYes', 'You chose {name}.', { name: chosen.name })}</p>
             {picked?.action === 'use' ? (
               <a href={SKINS_PAGE} className={SECONDARY}>
-                {t('designer:card.skinsOpen', 'Open Studio › Add-ons › Skins')}
+                {t('designer:card.skinsOpen', 'Open Admin › Add-ons › Skins')}
                 <ArrowRight aria-hidden="true" className="size-[14px] rtl:-scale-x-100" />
               </a>
             ) : null}

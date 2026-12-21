@@ -123,4 +123,4 @@ line is the same on PostgreSQL, MySQL and SQLite to the last cent.
 - A band is its column's only filler: no `copy`, `default` or `lookup` beside it.
 - A band's number may not read what is copied through its own link (the band would decide itself).
 - `scope` takes one or two columns; bound columns hold the same type and link the same table.
-- The band rule has no editor in the Studio yet: write it in the manifest.
+- The band rule has no editor in Admin yet: write it in the manifest.
