@@ -7,7 +7,8 @@
  * the key; two first plays at once make one key, and a second process's
  * spare key is given back; "sign out everywhere" names the person by a
  * keyed hash only; a half-set environment leaves the seam off and says so;
- * the service's origin goes into a customer page's policy and no other.
+ * the service's origin goes into a customer page's policy, and into a staff
+ * page's `connect-src` alone.
  */
 import { generateKeyPairSync, verify } from 'node:crypto';
 
@@ -231,9 +232,20 @@ describe('a customer page’s policy with a video service', () => {
     const policy = createMediaPolicy({ players: async () => [], storeOrigins: async () => [], videoOrigin: 'https://media.example' });
     const base = "default-src 'self'; connect-src 'self'";
     expect(await policy.apply('/apps/learning/customer/lessons/1', base)).toContain("connect-src 'self' https://media.example");
-    expect(await policy.apply('/apps/learning/staff', base)).toBe(base);
     expect(await policy.apply('/studio', base)).toBe(base);
     const none = createMediaPolicy({ players: async () => [], storeOrigins: async () => [], videoOrigin: null });
     expect(await none.apply('/apps/learning/customer', base)).not.toContain('media.example');
+    expect(await none.apply('/apps/learning/staff/', base)).toBe(base);
+  });
+
+  it('on a staff page in connect-src alone: a lesson editor uploads its film to the service', async () => {
+    const policy = createMediaPolicy({ players: async () => ['vimeo'], storeOrigins: async () => ['https://bucket.example'], videoOrigin: 'https://media.example' });
+    const base = "default-src 'self'; img-src 'self' data:; connect-src 'self' blob:";
+    for (const path of ['/apps/learning/staff', '/apps/learning/staff/lesson-editor/7', '/apps/learning/north/staff/']) {
+      expect(await policy.apply(path, base), path).toBe("default-src 'self'; img-src 'self' data:; connect-src 'self' blob: https://media.example");
+    }
+    // No page of the engine's own policy (a sandboxed file) and no path that only looks like one.
+    expect(await policy.apply('/apps/learning/staff/', "default-src 'none'")).toBe("default-src 'none'");
+    for (const path of ['/apps/learning/staffing', '/apps/learning', '/studio/apps/learning/staff/']) expect(await policy.apply(path, base), path).toBe(base);
   });
 });

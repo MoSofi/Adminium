@@ -1380,7 +1380,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
    */
   /*
    * The streaming video service (`ADMINIUM_VIDEO_*`, `video-provider@1`): a media column's `vid_` films are uploaded
-   * to it and played from it. Its origin is added to a customer page's policy from the environment only.
+   * to it and played from it. Its origin is added from the environment only: to a customer page's policy, where films play,
+   * and to a staff page's `connect-src`, where they are uploaded from.
    */
   const videoProvider = videoProviderFrom(env, { warn: (message) => app.log.warn(message) });
   const video = videoProvider === null ? undefined : createVideoService({ meta, crypto: storageCrypto, provider: videoProvider, secret: env.ADMINIUM_SECRET, warn: (message) => app.log.warn(message) });
