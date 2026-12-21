@@ -4,6 +4,10 @@
 
 | File | What it covers | Bytes |
 |---|---|---|
+| `references/manifest/emails--held-messages.md` | Emails — Held messages | 4100 |
+| `references/manifest/emails--emailtemplates.md` | Emails — emailTemplates | 7452 |
+| `references/manifest/emails--emailtemplates-2.md` | Emails — emailTemplates (part 2) | 7601 |
+| `references/manifest/texts.md` | Texts | 1894 |
 | `references/manifest/texts--texttemplates.md` | Texts — textTemplates | 2108 |
 | `references/manifest/texts--text-kinds-in-the-outbox.md` | Texts — Text kinds in the outbox | 3005 |
 | `references/manifest/texts--textreplies.md` | Texts — textReplies | 819 |
@@ -17,7 +21,7 @@
 | `references/manifest/legal-texts.md` | Legal texts | 7712 |
 | `references/manifest/shipping.md` | Shipping | 5707 |
 | `references/manifest/public-access.md` | Public access | 2048 |
-| `references/manifest/public-access-2.md` | Public access (part 2) | 7355 |
+| `references/manifest/public-access-2.md` | Public access (part 2) | 7704 |
 | `references/manifest/public-access-3.md` | Public access (part 3) | 7748 |
 | `references/manifest/public-access-4.md` | Public access (part 4) | 5411 |
 | `references/manifest/public-access--filters.md` | Public access — Filters | 1201 |
@@ -77,7 +81,5 @@
 | `references/manifest/a-self-made-app--columns-under-their-own-names.md` | A self-made app — Columns under their own names | 932 |
 | `references/manifest/a-self-made-app--apps-requires.md` | A self-made app — `apps.requires` | 1407 |
 | `references/manifest/a-self-made-app--instance.md` | A self-made app — `instance` | 2455 |
-| `references/manifest/a-self-made-app--reports-invoicelayouts-and-scheduledreports.md` | A self-made app — `reports`, `invoiceLayouts` and `scheduledReports` | 1310 |
-| `references/manifest/a-self-made-app--payments.md` | A self-made app — `payments` | 7832 |
 
 More: `references/manifest/INDEX-3.md`
