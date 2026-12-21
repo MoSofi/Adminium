@@ -1163,13 +1163,28 @@ export const SETTINGS_REGISTRY = {
   // loader from, and nothing else: never the public API's origins, never the
   // credentialed CORS list. At most fifty. Not portable: it names staff by
   // their ids on this install, and another install's websites are its own.
-  'publicPages.websites': def<{ origin: string; addedBy: string | null; addedAt: number }[]>(
+  //
+  // A website may hold one signed-in visitors' key (`identityKey`): the
+  // public half of an Ed25519 pair the website signs its visitors' chat
+  // identities with, as SPKI DER in base64url. Only the Privacy page's own
+  // route writes it (`forms/websites.ts`), and it goes with its website. An
+  // engine older than the key strips it on its next change of the list.
+  'publicPages.websites': def<{ origin: string; addedBy: string | null; addedAt: number; identityKey?: { spki: string; addedBy: string | null; addedAt: number } | null | undefined }[]>(
     z
       .array(
         z.object({
           origin: z.string().max(255).refine((value) => value.startsWith('https://') && isHttpOrigin(value), 'must be an https origin with no path, such as https://shop.example'),
           addedBy: z.string().min(1).max(64).nullable(),
           addedAt: z.number().int().nonnegative(),
+          identityKey: z
+            .object({
+              // An Ed25519 SPKI is 44 bytes: 59 characters of base64url. A little room, no more.
+              spki: z.string().regex(/^[A-Za-z0-9_-]{40,120}$/),
+              addedBy: z.string().min(1).max(64).nullable(),
+              addedAt: z.number().int().nonnegative(),
+            })
+            .nullable()
+            .optional(),
         }),
       )
       .max(50)

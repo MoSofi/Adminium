@@ -17,6 +17,7 @@ import { encryptSecret } from '../src/config/secrets.js';
 import { readInstant } from '../src/crud/moments.js';
 import { bindWriteValue } from '../src/crud/write-values.js';
 import type { SourceDatabase } from '../src/connections/manager.js';
+import { trustedDigestKey } from '../src/desk/trusted.js';
 import { createDeskCustomerDoor, type DeskCustomerDoor } from '../src/desk/customer.js';
 import { createDeskIntake } from '../src/desk/intake.js';
 import { createDeskCustomerMail, deskMailLocale, type DeskCustomerMail } from '../src/desk/mail/customer-mail.js';
@@ -131,7 +132,7 @@ for (const [dialect, available] of LEGS) {
         },
       });
       mail.joinLinkMail(customerMail.link);
-      door = createDeskCustomerDoor({ meta: s.meta, intake, links: mail.links, ownAddress: (address) => mail.ownAddress(address), mailReady: (target) => customerMail.ready(target), now: () => clock });
+      door = createDeskCustomerDoor({ meta: s.meta, digestKey: trustedDigestKey('a-test-secret-of-some-length-0123456789'), intake, links: mail.links, ownAddress: (address) => mail.ownAddress(address), mailReady: (target) => customerMail.ready(target), now: () => clock });
       door.joinConfirmMail(customerMail.confirm);
       desk = { ...(await mail.target(reader))!, key: reader };
       const scope = await publicScopesRepo(s.meta).create({ connectionId: s.connectionId, side: 'customer', name: 'portal', timezone: 'Europe/Berlin', document: '{}' });

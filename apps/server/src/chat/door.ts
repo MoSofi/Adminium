@@ -15,14 +15,39 @@
  *  - a message: the token, the conversation's caps, the message; with the
  *    answerer, it is asked; "Talk to a person" hands it over (`asked`);
  *  - a poll: the messages after a cursor, the state, the hours, and the
- *    visitor's heartbeat. A poll with nothing new reads none of the add-on's
+ *    visitor's heartbeat. While the chat's `needs_someone` is on, config,
+ *    start and poll also say `here`: whether someone is there to answer now
+ *    (`presence.ts`). `open` is the hours alone, whoever is there: with
+ *    nobody there in hours, the answerer still answers and the chat waits
+ *    for a person. A poll with nothing new reads none of the add-on's
  *    tables (`store.ts` keeps what it needs);
  *  - details: the name, the e-mail and the language the visitor gives, at
  *    most ten changes an hour; one that changes nothing writes nothing;
  *  - a question outside hours: one proof, a waiting conversation, and the
  *    row the app opened to it (`question.ts`). No mail goes to the address;
- *  - close: the visitor ends the chat.
+ *  - close: the visitor ends the chat;
+ *  - identify: a signed-in visitor's identity for a conversation already
+ *    going (see SIGNED-IN VISITORS below).
  *
+ * ─── SIGNED-IN VISITORS ────────────────────────────────────────────────────
+ * A listed website holding a key (`forms/websites.ts`) may vouch for a person
+ * signed in on its own pages, with a short-lived signed token its page hands
+ * the window (`identity.ts`). It is read at `start`, at an outside-hours
+ * `question` and at `identify`, and spent once. A conversation it proves is
+ * marked with the website, the account, and when it was first and last
+ * proved; the address proved becomes its `email`, which the window can no
+ * longer change. A token that fails any check is ignored without a word: the
+ * chat goes on as a stranger's. Being signed in is a fact about a moment:
+ *  - the window asks again on every restore of a kept conversation, and
+ *    every ten minutes while it is open: the same account proves it again
+ *    (`verified`); another account, or no token at all, is a `mismatch`, and
+ *    the window drops the kept conversation and starts afresh;
+ *  - a signed-in conversation not proved for {@link PROOF_LAPSE_MS} is lost
+ *    to the window that holds its token (whoever now holds that tab), until
+ *    the same account proves it again;
+ *  - a ticket made from it is vouched for only while its last proof is
+ *    fresh (`identity.ts` `VOUCH_WITHIN_MS`).
+ * The caps and the human check are the same for everybody.
  * A body is cut to what a person typed: NFC, control characters but line
  * breaks and tabs removed, trimmed, then 1 to 2,000 characters (counted as
  * the visitor sees them, by code point). "Came from" is the page's origin,
@@ -43,7 +68,8 @@ import { strangerBusiness } from '../forms/view.js';
 import { HOUR_MS } from '../public-api/anonymous-caps.js';
 import { normaliseAddress } from '../public-api/claim-code.js';
 import { rateAddress } from '../public-api/limiter.js';
-import type { ListedWebsites } from '../forms/websites.js';
+import type { ListedWebsiteKeys, ListedWebsites } from '../forms/websites.js';
+import { storedPublicOrigin } from '../email/door-reach.js';
 import { linkFreeText, NAME_RULE } from '../public-api/plain-text.js';
 import { checkProof, PROOF_DIFFICULTY, proofKey } from '../public-api/proof.js';
 import type { ChatAi } from './ai.js';
@@ -52,12 +78,14 @@ import { ANSWERER_MESSAGES, answererAnswers, answerText, automaticLanguage, HAND
 import { chatAiAddressKey, type ChatCapRefusal, type ChatCaps } from './caps.js';
 import type { ChatCatalog, LiveChat } from './catalog.js';
 import { hoursAt, knownZone, type HoursNow } from './hours.js';
+import type { ChatPresence } from './presence.js';
 import { chatSubjectOf } from '../desk/chat.js';
 import { becomeRow, type ChatQuestionDeps, type QuestionField } from './question.js';
 import type { ChatTickets } from './tickets.js';
 import { chatLanguageOf, chatLanguages, visitorLanguage, wordsIn, type ChatSettings } from './settings.js';
+import { identityProofExpiry, identityProofId, identityProofKey, readChatIdentity, type ChatIdentity, type IdentityTally } from './identity.js';
 import { offeredLanguages, publicI18n } from '../i18n/public-words.js';
-import { STAFF_ONLY_EVENTS, SYSTEM_LINES, compareKeys, type ChatConversation, type ChatMessage, type ChatState, type ChatStore } from './store.js';
+import { STAFF_ONLY_EVENTS, SYSTEM_LINES, compareKeys, keepsIdentities, type ChatConversation, type ChatMessage, type ChatState, type ChatStore } from './store.js';
 import { chatTokenKey, chatTokenRefusal, makeChatToken, readChatToken, type ChatClaim } from './token.js';
 
 /** The longest "came from" kept: the conversations contract's width. */
@@ -66,6 +94,13 @@ export const CAME_FROM_MAX = 2048;
 export const HEARTBEAT_EVERY_MS = 60_000;
 /** The most messages one poll hands back; the window asks again from the last. */
 export const POLL_LIMIT = 200;
+/**
+ * How long a signed-in conversation goes on without being proved again: the
+ * window proves it every ten minutes while it is open, so two missed proofs
+ * and a little room. Past it, the token of the tab that holds it reads as
+ * lost, until the same account proves it again (`identify`).
+ */
+export const PROOF_LAPSE_MS = 25 * 60_000;
 /** The longest name and e-mail kept (the conversations contract's widths). */
 const NAME_MAX = 200;
 const EMAIL_MAX = 320;
@@ -159,6 +194,8 @@ export interface WireHours {
   open: boolean;
   closesAt: string | null;
   nextOpen: HoursNow['nextOpen'];
+  /** Only while the chat's `needs_someone` is on: someone is there to answer now. */
+  here?: boolean;
 }
 
 /** A door answer: a status and a body. */
@@ -193,6 +230,12 @@ export interface ChatDoorDeps {
   ai: () => Promise<ChatAi>;
   /** The business's listed websites ("Your websites"): a "came from" keeps its path only on one of them. None by default. */
   websites?: ListedWebsites;
+  /** The listed websites' signed-in visitors' keys; absent, no identity is ever taken. */
+  identityKeys?: ListedWebsiteKeys | undefined;
+  /** Where refused identities are counted, for the settings page. */
+  identityTally?: IdentityTally | undefined;
+  /** Whether someone is there to answer a chat (`presence.ts`); absent, `here` is never said. */
+  presence?: Pick<ChatPresence, 'someoneHere'> | undefined;
   /** Whether the chat's day of automatic answers still has tokens left; the answerer's tally by default. */
   budgetLeft?: (chat: LiveChat, at: number) => Promise<boolean>;
   now?: () => number;
@@ -238,6 +281,13 @@ export function createChatDoor(deps: ChatDoorDeps) {
   }
 
   const wireHours = (hours: HoursNow): WireHours => ({ open: hours.open, closesAt: hours.closesAt, nextOpen: hours.nextOpen });
+
+  /** The hours as a window is told them, with `here` while the chat asks for it. A presence that cannot be read is nobody there. */
+  async function hoursFor(chat: LiveChat, hours: HoursNow, at: number): Promise<WireHours> {
+    const wired = wireHours(hours);
+    if (!chat.settings.needsSomeone || deps.presence === undefined) return wired;
+    return { ...wired, here: await deps.presence.someoneHere(chat, at).catch(() => false) };
+  }
 
   /** The chat's default language: the workspace's own, as a chat names languages. */
   async function defaultLanguageOf(): Promise<FormLanguage> {
@@ -312,8 +362,12 @@ export function createChatDoor(deps: ChatDoorDeps) {
   /** The keyed hash of a request's address, as the answerer counts it (under its own key, never the caps' value): never the address. */
   const addressHash = (ip: string): string => createHmac('sha256', addressSecret).update(rateAddress(ip)).digest('hex');
 
-  /** A token read and held to its conversation; the conversation (written: never closed) or a refusal. */
-  async function heldToken(chat: LiveChat, raw: unknown, write: boolean, at: number): Promise<{ claim: ChatClaim; conversation: ChatConversation } | DoorReply> {
+  /** A signed-in conversation not proved again for too long: its window's token reads as lost until the account proves it (see the header). */
+  const proofLapsed = (conversation: Pick<ChatConversation, 'verifiedAccount' | 'verifiedLastAt'>, at: number): boolean =>
+    conversation.verifiedAccount !== null && (conversation.verifiedLastAt ?? 0) < at - PROOF_LAPSE_MS;
+
+  /** A token read and held to its conversation; the conversation (written: never closed) or a refusal. `proving`: the identify call, which a lapsed proof does not stop. */
+  async function heldToken(chat: LiveChat, raw: unknown, write: boolean, at: number, proving = false): Promise<{ claim: ChatClaim; conversation: ChatConversation } | DoorReply> {
     // A token of another install of this add-on is lost here: never read against this install's rows.
     const claim = readChatToken(tokenSecret, await thisInstall(), raw, chat);
     if (claim === null) return LOST;
@@ -321,8 +375,41 @@ export function createChatDoor(deps: ChatDoorDeps) {
     const refusal = chatTokenRefusal(claim, conversation, { now: at, write });
     if (refusal === 'closed') return CLOSED;
     if (refusal !== null || conversation === null) return LOST;
+    if (!proving && proofLapsed(conversation, at)) return LOST;
     return { claim, conversation };
   }
+
+  /** This chat's address, as a website's token names it: null while the server has no public address. */
+  async function audienceOf(chat: LiveChat): Promise<string | null> {
+    const origin = await storedPublicOrigin(meta).catch(() => null);
+    return origin === null ? null : `${origin}/x/chat/${chat.addOn}`;
+  }
+
+  /**
+   * A signed-in visitor's identity, read and spent once: null when there is
+   * none, it fails a check, or it was spent before (each refusal counted for
+   * the settings page, never told to the visitor). `site`: the website the
+   * window is linked to, as the window says it. The caller supplies it: a
+   * direct call to the door may name any listed website, so matching it to
+   * `iss` only keeps an honest frame from taking a token meant for another
+   * website. It is no defence; the signature and the listed key are.
+   */
+  async function identityOf(chat: LiveChat, raw: unknown, site: unknown, at: number): Promise<ChatIdentity | null> {
+    if (raw === undefined || raw === null || deps.identityKeys === undefined) return null;
+    const refuse = (reason: Parameters<IdentityTally['count']>[1]): null => {
+      deps.identityTally?.count(chat.addOn, reason, at);
+      return null;
+    };
+    if (!keepsIdentities(chat)) return refuse('columns');
+    const read = readChatIdentity(raw, { keys: await deps.identityKeys().catch(() => new Map()), audience: await audienceOf(chat), now: at, site });
+    if (!read.ok) return refuse(read.reason);
+    const fresh = await proofs.spend({ id: identityProofId(read.identity), keyId: identityProofKey(chat.addOn), purpose: 'chat-identity', expiresAt: identityProofExpiry(read.identity) }, at);
+    return fresh ? read.identity : refuse('replay');
+  }
+
+  /** What the window is told of a signed-in visitor: the address it may not change. */
+  const signedInOf = (conversation: Pick<ChatConversation, 'verifiedAccount' | 'email'>): { signedIn: { email: string } } | Record<string, never> =>
+    conversation.verifiedAccount !== null && conversation.email !== null ? { signedIn: { email: conversation.email } } : {};
 
   /** A conversation became real (a second message, its details, a question): the breaker counts it, once. Never fails the write. */
   async function counted(chat: LiveChat, conversationId: string, at: number): Promise<void> {
@@ -428,7 +515,7 @@ export function createChatDoor(deps: ChatDoorDeps) {
           // The words people changed for the window, in its language, and this server's languages.
           ...(await publicI18n(meta, language, CHAT_NAMESPACES)),
           theme: chat.settings.theme,
-          ...wireHours(hours),
+          ...(await hoursFor(chat, hours, at)),
           timeZone: await zoneOf(chat),
           welcome: wordsIn(chat.settings.welcome, language, defaultLanguage),
           outsideWords: wordsIn(chat.settings.outsideWords, language, defaultLanguage),
@@ -448,7 +535,7 @@ export function createChatDoor(deps: ChatDoorDeps) {
     unavailable: notAvailable,
 
     /** A new conversation, with the visitor's first message (see the header). */
-    async start(request: FastifyRequest, chat: LiveChat, sent: { language?: unknown; cameFrom?: unknown; body?: unknown; website?: unknown } | null): Promise<DoorReply> {
+    async start(request: FastifyRequest, chat: LiveChat, sent: { language?: unknown; cameFrom?: unknown; body?: unknown; website?: unknown; identity?: unknown; site?: unknown } | null): Promise<DoorReply> {
       const at = now();
       if (!(await spendProof(chat, request.headers['x-adminium-proof'], at))) return { status: 403, body: { state: 'proof' } };
       if (sent === null) return { status: 400, body: { state: 'refused', errors: { '*': 'shape' } } };
@@ -457,7 +544,7 @@ export function createChatDoor(deps: ChatDoorDeps) {
       const hours = await hoursOf(chat, at);
       // The trap: answered as a start is, and nothing written or counted; its token opens nothing.
       if (typeof sent.website === 'string' && sent.website.trim() !== '') {
-        return { status: 200, body: { state: 'started', token: await tokenFor(chat, NO_CONVERSATION, at), conversation: { state: 'waiting', language }, messages: [], cursor: '0', ...wireHours(hours) } };
+        return { status: 200, body: { state: 'started', token: await tokenFor(chat, NO_CONVERSATION, at), conversation: { state: 'waiting', language }, messages: [], cursor: '0', ...(await hoursFor(chat, hours, at)) } };
       }
       const body = cleanBody(sent.body);
       if (body === null) return { status: 400, body: { state: 'refused', errors: { body: 'length' } } };
@@ -465,9 +552,13 @@ export function createChatDoor(deps: ChatDoorDeps) {
       if (!charged.ok) return charged.cap === 'paused' ? notAvailable() : tooMany(charged);
       const { automatic } = await automaticNow(chat, hours, at);
       const state: ChatState = automatic ? 'bot' : 'waiting';
+      // A signed-in visitor: their address, and their name when the website gave one, from the start. (`site` is the
+      // caller's word, a frame-only check: see `identityOf`.)
+      const identity = await identityOf(chat, sent.identity, sent.site, at);
+      const proved = identity === null ? {} : { email: identity.email, name: identity.name, verified: { site: identity.site, account: identity.account } };
       let started: Awaited<ReturnType<ChatStore['start']>>;
       try {
-        started = await store.start(chat, { state, language, cameFrom: await cameFrom(sent.cameFrom), outsideHours: !hours.open, first: { kind: 'visitor', body } }, { at });
+        started = await store.start(chat, { state, language, cameFrom: await cameFrom(sent.cameFrom), outsideHours: !hours.open, ...proved, first: { kind: 'visitor', body } }, { at });
       } catch (error) {
         await charged.release().catch(() => undefined);
         throw error;
@@ -482,7 +573,8 @@ export function createChatDoor(deps: ChatDoorDeps) {
           conversation: { state: started.conversation.state, language },
           messages: await wire(chat, started.conversation, started.messages, at),
           cursor: first.id,
-          ...wireHours(hours),
+          ...signedInOf(started.conversation),
+          ...(await hoursFor(chat, hours, at)),
         },
       };
     },
@@ -529,9 +621,9 @@ export function createChatDoor(deps: ChatDoorDeps) {
       if (claim === null) return LOST;
       const latest = await store.latest(chat, claim.conversation);
       // A closed conversation is still read (the window shows who closed it), until it lapses.
-      if (latest === null || chatTokenRefusal(claim, latest, { now: at, write: false }) !== null) return LOST;
+      if (latest === null || chatTokenRefusal(claim, latest, { now: at, write: false }) !== null || proofLapsed(latest, at)) return LOST;
       if (latest.state !== 'closed') await store.heartbeat(chat, claim.conversation, at, HEARTBEAT_EVERY_MS).catch(() => undefined);
-      const hours = wireHours(await hoursOf(chat, at));
+      const hours = await hoursFor(chat, await hoursOf(chat, at), at);
       const staff = latest.state === 'open' && latest.takenBy !== null;
       if (compareKeys(latest.lastId, cursor) <= 0) return { status: 200, body: { state: latest.state, staff, messages: [], cursor, ...hours } };
       const messages = await store.since(chat, claim.conversation, cursor, POLL_LIMIT);
@@ -561,8 +653,10 @@ export function createChatDoor(deps: ChatDoorDeps) {
         language = typeof sent.language === 'string' ? languages.find((one) => one.toLowerCase() === sent.language!.toString().toLowerCase()) : undefined;
         if (language === undefined) errors.language = 'language';
       }
-      if (Object.keys(errors).length > 0) return { status: 400, body: { state: 'refused', errors } };
       const was = held.conversation;
+      // A signed-in visitor's address is the one their website proved: the window cannot change it.
+      if (was.verifiedAccount !== null && email !== undefined && email !== was.email) errors.email = 'locked';
+      if (Object.keys(errors).length > 0) return { status: 400, body: { state: 'refused', errors } };
       const patch = {
         ...(name === undefined || name === was.name ? {} : { name }),
         ...(email === undefined || email === was.email ? {} : { email }),
@@ -588,27 +682,51 @@ export function createChatDoor(deps: ChatDoorDeps) {
      * table to it, the row it becomes, together (`question.ts`). No mail is
      * ever sent to the address typed.
      */
-    async question(request: FastifyRequest, chat: LiveChat, sent: { question?: unknown; name?: unknown; email?: unknown; language?: unknown; cameFrom?: unknown; website?: unknown } | null): Promise<DoorReply> {
+    async question(
+      request: FastifyRequest,
+      chat: LiveChat,
+      sent: { question?: unknown; name?: unknown; email?: unknown; language?: unknown; cameFrom?: unknown; website?: unknown; identity?: unknown; site?: unknown } | null,
+    ): Promise<DoorReply> {
       const at = now();
       if (!(await spendProof(chat, request.headers['x-adminium-proof'], at))) return { status: 403, body: { state: 'proof' } };
       if (sent === null) return { status: 400, body: { state: 'refused', errors: { '*': 'shape' } } };
       const hours = await hoursOf(chat, at);
-      if (hours.open) return { status: 409, body: { state: 'in-hours', ...wireHours(hours) } };
+      if (hours.open) return { status: 409, body: { state: 'in-hours', ...(await hoursFor(chat, hours, at)) } };
       const defaultLanguage = await defaultLanguageOf();
       const language = visitorLanguage(sent.language, await languagesOf(chat, defaultLanguage), defaultLanguage);
       // The trap: answered as a question is, and nothing written or counted.
       if (typeof sent.website === 'string' && sent.website.trim() !== '') return { status: 200, body: { state: 'sent', token: await tokenFor(chat, NO_CONVERSATION, at) } };
       const errors: Partial<Record<QuestionField, string>> = {};
       const question = cleanBody(sent.question);
-      const name = nameOf(sent.name);
-      const email = emailOf(sent.email);
+      const typedName = nameOf(sent.name);
+      const typed = emailOf(sent.email);
+      // Read before the fields are judged (not yet spent): a signed-in visitor's address is their website's, and none need be typed.
+      const offered = sent.identity !== undefined && sent.identity !== null;
       if (question === null) errors.question = 'length';
-      if (name === undefined) errors.name = 'text';
-      if (email === undefined || email === null) errors.email = 'email';
+      if (typedName === undefined) errors.name = 'text';
+      if (typed === undefined || (typed === null && !offered)) errors.email = 'email';
       if (Object.keys(errors).length > 0) return { status: 400, body: { state: 'refused', errors } };
       const charged = await caps.chargeStart(chat.addOn, request.ip, at);
       if (!charged.ok) return charged.cap === 'paused' ? notAvailable() : tooMany(charged);
-      const conversation = { state: 'waiting' as const, language, cameFrom: await cameFrom(sent.cameFrom), outsideHours: true, name: name ?? null, email: email!, first: { kind: 'visitor' as const, body: question! } };
+      // `site` is the caller's word, a frame-only check: see `identityOf`.
+      const identity = offered ? await identityOf(chat, sent.identity, sent.site, at) : null;
+      // An identity that was refused, with no address typed: refused as a missing address is, and the hour's start given back.
+      if (identity === null && (typed === null || typed === undefined)) {
+        await charged.release().catch(() => undefined);
+        return { status: 400, body: { state: 'refused', errors: { email: 'email' } } };
+      }
+      const email = identity?.email ?? typed!;
+      const name = typedName ?? identity?.name ?? null;
+      const conversation = {
+        state: 'waiting' as const,
+        language,
+        cameFrom: await cameFrom(sent.cameFrom),
+        outsideHours: true,
+        name,
+        email,
+        ...(identity === null ? {} : { verified: { site: identity.site, account: identity.account } }),
+        first: { kind: 'visitor' as const, body: question! },
+      };
       let started: Awaited<ReturnType<ChatStore['start']>> | null = null;
       // The app the settings send chats to (else the first): an app that keeps a desk takes the question as a ticket.
       const choice = deps.tickets === undefined ? null : ((await deps.tickets.chosen(chat).catch(() => null))?.chosen ?? null);
@@ -621,14 +739,14 @@ export function createChatDoor(deps: ChatDoorDeps) {
           request.log.warn({ err: error, addOn: chat.addOn, app: choice.app }, 'chat door: a question left outside hours could not become a ticket; it is kept as a conversation alone');
         }
         await counted(chat, alone.conversation.id, at);
-        return { status: 200, body: { state: 'sent', token: await tokenFor(chat, alone.conversation, at) } };
+        return { status: 200, body: { state: 'sent', token: await tokenFor(chat, alone.conversation, at), ...signedInOf(alone.conversation) } };
       }
       try {
         const became = await becomeRow(
           deps.questions,
           request,
           chat,
-          { question: question!, name: name ?? null, email: email!, language },
+          { question: question!, name, email, language },
           async (db, row) => {
             started = await store.start(chat, conversation, { at, on: db });
             await store.link(chat, started.conversation.id, row, { on: db });
@@ -658,7 +776,70 @@ export function createChatDoor(deps: ChatDoorDeps) {
       const done = started as Awaited<ReturnType<ChatStore['start']>>;
       // A question carries an address: a real conversation, as the breaker counts them.
       await counted(chat, done.conversation.id, at);
-      return { status: 200, body: { state: 'sent', token: await tokenFor(chat, done.conversation, at) } };
+      return { status: 200, body: { state: 'sent', token: await tokenFor(chat, done.conversation, at), ...signedInOf(done.conversation) } };
+    },
+
+    /**
+     * A signed-in visitor's identity for a conversation already going: on a
+     * restore of a kept conversation, and every ten minutes while it is open
+     * (see SIGNED-IN VISITORS in the header). `identity` may be null: the
+     * website said nobody is signed in.
+     *  - `verified`: the conversation is this account's, proved now (the
+     *    first time, or again);
+     *  - `mismatch`: it was proved for an account, and this is not that
+     *    account, or nobody: the window drops it and starts afresh;
+     *  - `saved`: a stranger's conversation, and it stays one.
+     * A conversation already made a row of an app is proved only when the
+     * address it holds is none or this one: its ticket's lines never change
+     * address halfway.
+     */
+    async identify(chat: LiveChat, sent: { token?: unknown; identity?: unknown; site?: unknown } | null, header: unknown): Promise<DoorReply> {
+      const at = now();
+      const held = await heldToken(chat, sent?.token ?? header, true, at, true);
+      if (isReply(held)) return held;
+      const was = held.conversation;
+      // `site` is the caller's word, a frame-only check: see `identityOf`.
+      const identity = await identityOf(chat, sent?.identity, sent?.site, at);
+      const answer = async (state: 'verified' | 'mismatch' | 'saved', conversation: ChatConversation): Promise<DoorReply> => ({
+        status: 200,
+        body: {
+          state,
+          conversation: { state: conversation.state, language: conversation.language },
+          ...(state === 'verified' ? signedInOf(conversation) : {}),
+          ...(state === 'mismatch' ? {} : { token: await tokenFor(chat, conversation, at) }),
+        },
+      });
+      if (was.verifiedAccount !== null) {
+        if (identity === null || identity.site !== was.verifiedSite || identity.account !== was.verifiedAccount || identity.email !== was.email) {
+          // Not this account now (signed out, another person, a refused token): the server forgets the last proof, so no
+          // ticket is vouched for from it and its window's token reads as lost, until the same account proves it again.
+          const cleared = was.verifiedLastAt === null ? was : ((await store.update(chat, was.id, { verifiedLastAt: null })) ?? was);
+          return answer('mismatch', cleared);
+        }
+        const proved = await store.update(chat, was.id, { verifiedLastAt: at });
+        return proved === null ? LOST : answer('verified', proved);
+      }
+      if (identity === null) return answer('saved', was);
+      if (was.becameKey !== null && was.email !== null && was.email !== identity.email) return answer('saved', was);
+      const charged = await caps.chargeDetails(chat.addOn, was.id, at);
+      if (!charged.ok) return charged.cap === 'paused' ? notAvailable() : tooMany(charged);
+      const proved = await store.update(chat, was.id, {
+        email: identity.email,
+        ...(was.name === null && identity.name !== null ? { name: identity.name } : {}),
+        verifiedSite: identity.site,
+        verifiedAccount: identity.account,
+        // The boundary of "before sign-in", past the second a line written now is kept as: a database that keeps seconds
+        // alone (MySQL) rounds a moment to the nearest one, so an earlier line is kept at most at `round(at)`. A line of
+        // the next moments may read "before sign-in": never the other way round.
+        verifiedAt: Math.round(at / 1000) * 1000 + 1000,
+        verifiedLastAt: at,
+      });
+      if (proved === null) {
+        await charged.release().catch(() => undefined);
+        return LOST;
+      }
+      await counted(chat, proved.id, at);
+      return answer('verified', proved);
     },
 
     /** The visitor ends the chat. */

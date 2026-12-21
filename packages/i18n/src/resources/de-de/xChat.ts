@@ -35,7 +35,8 @@ export default {
     "needQuestion": "Schreiben Sie zuerst Ihre Frage.",
     "question": "Ihre Frage",
     "save": "Speichern",
-    "send": "Senden"
+    "send": "Senden",
+    "signedIn": "Angemeldet als {email}. Wenn Sie diese Seite schließen, antworten wir dorthin."
   },
   "close": "Chat schließen",
   "closed": "Dieser Chat wurde geschlossen · {time}",
@@ -59,7 +60,8 @@ export default {
   "hide": "Chat ausblenden",
   "hours": {
     "openUntil": "Heute geöffnet bis {time}",
-    "opens": "{day, select, today {Öffnet heute um {time}} tomorrow {Öffnet morgen um {time}} date {Öffnet am {date} um {time}} other {Öffnet am {weekday} um {time}}}"
+    "opens": "{day, select, today {Öffnet heute um {time}} tomorrow {Öffnet morgen um {time}} date {Öffnet am {date} um {time}} other {Öffnet am {weekday} um {time}}}",
+    "nobody": "Gerade ist niemand erreichbar. Wir antworten Ihnen, sobald jemand da ist."
   },
   "hoursEnded": {
     "next": "{day, select, today {Die Öffnungszeit von {business} endete um {closing}. Vielleicht antwortet trotzdem noch jemand; sonst antworten wir heute ab {time}.} tomorrow {Die Öffnungszeit von {business} endete um {closing}. Vielleicht antwortet trotzdem noch jemand; sonst antworten wir morgen ab {time}.} date {Die Öffnungszeit von {business} endete um {closing}. Vielleicht antwortet trotzdem noch jemand; sonst antworten wir am {date} ab {time}.} other {Die Öffnungszeit von {business} endete um {closing}. Vielleicht antwortet trotzdem noch jemand; sonst antworten wir am {weekday} ab {time}.}}",

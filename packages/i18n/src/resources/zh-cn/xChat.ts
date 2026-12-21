@@ -35,7 +35,8 @@ export default {
     "needQuestion": "请先写下您的问题。",
     "question": "您的问题",
     "save": "保存",
-    "send": "发送"
+    "send": "发送",
+    "signedIn": "已以 {email} 登录。如果你关闭此页面，我们会回复到这个地址。"
   },
   "close": "关闭对话",
   "closed": "此对话已关闭 · {time}",
@@ -59,7 +60,8 @@ export default {
   "hide": "隐藏对话",
   "hours": {
     "openUntil": "今天营业至 {time}",
-    "opens": "{day, select, today {今天 {time} 开始营业} tomorrow {明天 {time} 开始营业} date {{date} {time} 开始营业} other {{weekday} {time} 开始营业}}"
+    "opens": "{day, select, today {今天 {time} 开始营业} tomorrow {明天 {time} 开始营业} date {{date} {time} 开始营业} other {{weekday} {time} 开始营业}}",
+    "nobody": "现在没有工作人员。有人到岗后会尽快回复您。"
   },
   "hoursEnded": {
     "next": "{day, select, today {{business} 的营业时间已于 {closing} 结束。仍可能有人回复；否则我们会在今天 {time} 之后回复。} tomorrow {{business} 的营业时间已于 {closing} 结束。仍可能有人回复；否则我们会在明天 {time} 之后回复。} date {{business} 的营业时间已于 {closing} 结束。仍可能有人回复；否则我们会在 {date} {time} 之后回复。} other {{business} 的营业时间已于 {closing} 结束。仍可能有人回复；否则我们会在{weekday} {time} 之后回复。}}",

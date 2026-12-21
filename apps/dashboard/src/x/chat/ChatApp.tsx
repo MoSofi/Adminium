@@ -31,7 +31,7 @@ import { ChatWindow } from './ChatWindow.js';
 import { readKept } from './keep.js';
 import { addChatWords } from './words.js';
 import { linkChatToLoader, type ChatLink, type HostView } from './link.js';
-import { useChatSession } from './session.js';
+import { hoursOf, useChatSession } from './session.js';
 import './chat.css';
 
 /** The accents an install may have: anything else is the default. */
@@ -116,11 +116,22 @@ function ChatLive(props: { route: ChatRoute; door: ChatDoorClient; config: ChatC
   const chat = useChatSession({
     addOn: route.addOn,
     door: props.door,
-    hours: { open: config.open, closesAt: config.closesAt, nextOpen: config.nextOpen },
+    hours: hoursOf(config),
     language: tag,
     preview: route.preview === true,
     page: () => link.current?.page() ?? null,
     giveBack: (text) => setDraft((held) => (held.trim() === '' ? text : held)),
+    // Who is signed in on the website: asked of its loader alone, in a website's frame.
+    // (Read after a turn: the link is made by an effect of this same render, after the session's own.)
+    ...(frame
+      ? {
+          who: async () => {
+            await Promise.resolve();
+            return (await link.current?.who()) ?? { token: null, provider: false };
+          },
+          site: () => link.current?.parentOrigin() ?? null,
+        }
+      : {}),
   });
   const { session } = chat;
   const sheet = session.open && view.width < SHEET_BELOW;
@@ -132,6 +143,8 @@ function ChatLive(props: { route: ChatRoute; door: ChatDoorClient; config: ChatC
       view: setView,
       open: () => chat.setOpen(true),
       close: () => chat.setOpen(false),
+      // The website's person signed out: the conversation kept for them goes.
+      forget: () => chat.forget(),
     });
     return () => link.current?.stop();
   }, []);
@@ -205,7 +218,7 @@ function ChatLive(props: { route: ChatRoute; door: ChatDoorClient; config: ChatC
         onLanguage={(next) => void language(next)}
         onToggle={chat.setOpen}
         onInHours={() => {
-          void props.onReload().then((read) => chat.setHours({ open: read.open, closesAt: read.closesAt, nextOpen: read.nextOpen }));
+          void props.onReload().then((read) => chat.setHours(hoursOf(read)));
         }}
         draft={draft}
         setDraft={setDraft}

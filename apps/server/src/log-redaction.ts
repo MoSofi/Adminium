@@ -152,6 +152,9 @@ export const SECRET_FIELD_NAMES_CANONICAL: readonly string[] = [
   'phone',
   'e164',
   'mobile',
+  // A signed-in visitor's chat identity (`chat/identity.ts`), as the chat door's body carries it: a signed
+  // address and name, as good as a proof until it is spent.
+  'identity',
 ];
 
 /**

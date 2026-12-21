@@ -38843,6 +38843,10 @@
     "status": "mt",
     "srcHash": "34b67a6631d1"
   },
+  "studio.hostedApps.install.deskGrants.intake": {
+    "status": "mt",
+    "srcHash": "80b450417d99"
+  },
   "studio.hostedApps.install.deskGrants.macros": {
     "status": "mt",
     "srcHash": "654871baf0b9"
@@ -51118,6 +51122,62 @@
   "studio.privacy.websites.embedLine": {
     "status": "mt",
     "srcHash": "43959625a585"
+  },
+  "studio.privacy.websites.key.add": {
+    "status": "mt",
+    "srcHash": "730531cafe3c"
+  },
+  "studio.privacy.websites.key.bad": {
+    "status": "mt",
+    "srcHash": "9fb461ecd763"
+  },
+  "studio.privacy.websites.key.cancel": {
+    "status": "mt",
+    "srcHash": "77dfd2135f4d"
+  },
+  "studio.privacy.websites.key.failed": {
+    "status": "mt",
+    "srcHash": "d8007ee9cec3"
+  },
+  "studio.privacy.websites.key.help": {
+    "status": "mt",
+    "srcHash": "8da941edb2b0"
+  },
+  "studio.privacy.websites.key.label": {
+    "status": "mt",
+    "srcHash": "345099caf935"
+  },
+  "studio.privacy.websites.key.none": {
+    "status": "mt",
+    "srcHash": "8e882fec3c81"
+  },
+  "studio.privacy.websites.key.remove": {
+    "status": "mt",
+    "srcHash": "582d9a78d21a"
+  },
+  "studio.privacy.websites.key.removeLabel": {
+    "status": "mt",
+    "srcHash": "0bff92487c26"
+  },
+  "studio.privacy.websites.key.removed": {
+    "status": "mt",
+    "srcHash": "0deec8d23ede"
+  },
+  "studio.privacy.websites.key.replace": {
+    "status": "mt",
+    "srcHash": "a7cf7b25a703"
+  },
+  "studio.privacy.websites.key.save": {
+    "status": "mt",
+    "srcHash": "f5216b3af802"
+  },
+  "studio.privacy.websites.key.saved": {
+    "status": "mt",
+    "srcHash": "1631340bef8f"
+  },
+  "studio.privacy.websites.key.set": {
+    "status": "mt",
+    "srcHash": "ebb6ad909985"
   },
   "studio.privacy.websites.line.address": {
     "status": "mt",
@@ -71883,6 +71943,10 @@
     "status": "src",
     "srcHash": "9bc2575c3930"
   },
+  "xChat.card.signedIn": {
+    "status": "mt",
+    "srcHash": "b18cfa9f81fd"
+  },
   "xChat.close": {
     "status": "mt",
     "srcHash": "eb376184348e"
@@ -71938,6 +72002,10 @@
   "xChat.hide": {
     "status": "mt",
     "srcHash": "904a0e4cec72"
+  },
+  "xChat.hours.nobody": {
+    "status": "mt",
+    "srcHash": "dab9b466deee"
   },
   "xChat.hours.openUntil": {
     "status": "mt",

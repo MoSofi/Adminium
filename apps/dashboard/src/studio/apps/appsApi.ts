@@ -1021,7 +1021,7 @@ export interface AppInstallPlan {
   /** The roles that would hold a right on the app's own labels, one entry per role and right. */
   shippingGrants?: { role: string; roleName: string; action: 'book' | 'cancel' | 'customs'; added?: true }[];
   /** The roles that would do more at the desk than answer a ticket, one entry per role and right. */
-  deskGrants?: { role: string; roleName: string; action: 'assign' | 'merge' | 'release' | 'macros' | 'reports' | 'settings'; added?: true }[];
+  deskGrants?: { role: string; roleName: string; action: 'assign' | 'merge' | 'release' | 'macros' | 'reports' | 'settings' | 'intake'; added?: true }[];
   /**
    * What each role would hold of the tables of the add-ons the app names, with
    * the columns of each action, cut to each add-on's own words. Absent when

@@ -974,6 +974,7 @@
         "release": "{roles} mohou pustit zadrženou poštu na podporu.",
         "macros": "{roles} mohou upravovat uložené odpovědi podpory.",
         "reports": "{roles} mohou číst přehledy podpory.",
+        "intake": "Klíč vytvořený z {roles} může na podporu zakládat požadavky z jiné služby, za lidi, které tam přihlásila, i za hosty, kteří je potvrdí e-mailem. Nic nečte.",
         "settings": "{roles} mohou měnit nastavení podpory."
       }
     },
@@ -6038,6 +6039,22 @@
         "copyLabel": "Zkopírovat kód",
         "strict": "Pokud váš web nastavuje zásady zabezpečení obsahu, povolte {origin} v jeho script-src a frame-src.",
         "show": "Zobrazit skutečnou obrazovku"
+      },
+      "key": {
+        "none": "Přihlášení návštěvníci: žádný klíč",
+        "set": "Přihlášení návštěvníci: klíč nastaven",
+        "add": "Přidat klíč",
+        "replace": "Nahradit",
+        "remove": "Odebrat klíč",
+        "removeLabel": "Odebrat klíč webu {url}",
+        "label": "Veřejný klíč webu",
+        "help": "Kdokoli se soukromým klíčem tohoto webu může chatu říct, kdo je návštěvník. Vložte jen veřejný klíč, který vám web dá.",
+        "save": "Uložit klíč",
+        "cancel": "Zrušit",
+        "saved": "Klíč uložen",
+        "removed": "Klíč odebrán",
+        "failed": "Klíč se neuložil. Zkuste to znovu.",
+        "bad": "Toto není veřejný klíč Ed25519. Vložte celý blok, který začíná -----BEGIN PUBLIC KEY-----."
       }
     },
     "reach": {

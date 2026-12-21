@@ -75,10 +75,19 @@ describe('an add-on\'s chat', () => {
 
   it('refuses a table without a column the engine reads', () => {
     for (const part of CHAT_PARTS) {
-      for (const name of Object.keys(CHAT_COLUMNS[part])) {
+      for (const [name, want] of Object.entries(CHAT_COLUMNS[part])) {
+        if (want.optional === true) continue;
         const doc = changed((d) => (tableOf(d, part).columns = tableOf(d, part).columns.filter((column) => column['ref'] !== name)));
         expect(issuesOf(doc).join('\n'), `${part}.${name}`).toContain(`"${part}" holds the ${part}, so it has a column "${name}"`);
       }
+    }
+  });
+
+  it('takes a conversations table without the signed-in visitor columns added later', () => {
+    // An older Live chat has none of them: it still installs, and its chats are not marked signed in.
+    for (const name of ['verified_site', 'verified_account', 'verified_at', 'verified_last_at']) {
+      expect(CHAT_COLUMNS.conversations[name]?.optional, name).toBe(true);
+      expect(issuesOf(changed((d) => (tableOf(d, 'conversations').columns = tableOf(d, 'conversations').columns.filter((column) => column['ref'] !== name)))).join('\n'), name).toBe('');
     }
   });
 
@@ -142,7 +151,7 @@ describe('an add-on\'s chat', () => {
 
   it('takes a settings table without the columns added later, and holds one that has them to their kind', () => {
     // An older add-on has neither: it still installs, and its chats go where they went before.
-    for (const name of ['takes_app', 'holidays']) {
+    for (const name of ['takes_app', 'holidays', 'needs_someone']) {
       expect(CHAT_SETTINGS_COLUMNS[name]?.optional, name).toBe(true);
       expect(issuesOf(changed((d) => (tableOf(d, 'chat_settings').columns = tableOf(d, 'chat_settings').columns.filter((column) => column['ref'] !== name)))).join('\n'), name).toBe('');
     }
@@ -150,13 +159,18 @@ describe('an add-on\'s chat', () => {
       issuesOf(
         changed((d) => {
           const columns = tableOf(d, 'chat_settings').columns;
-          columns.push({ ref: 'takes_app', type: 'text', maxLength: 80, nullable: true }, { ref: 'holidays', type: 'text', maxLength: 120, nullable: true });
+          columns.push(
+            { ref: 'takes_app', type: 'text', maxLength: 80, nullable: true },
+            { ref: 'holidays', type: 'text', maxLength: 120, nullable: true },
+            { ref: 'needs_someone', type: 'bool', default: false },
+          );
           edit(columns);
         }),
       ).join('\n');
     expect(withBoth(() => undefined)).toBe('');
     expect(withBoth((columns) => (columns.find((column) => column['ref'] === 'takes_app')!['nullable'] = false))).toContain('"chat_settings.takes_app" is written empty until there is something to put in it: make it nullable');
     expect(withBoth((columns) => (columns.find((column) => column['ref'] === 'holidays')!['type'] = 'int'))).toContain('"chat_settings.holidays" is read and written by Adminium as text');
+    expect(withBoth((columns) => (columns.find((column) => column['ref'] === 'needs_someone')!['type'] = 'text'))).toContain('"chat_settings.needs_someone" is read and written by Adminium as bool');
   });
 
   it('lets Adminium alone write the conversations, the messages and the choices', () => {

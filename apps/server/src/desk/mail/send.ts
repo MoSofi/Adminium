@@ -41,6 +41,7 @@ import { withNamedLocks } from '../../crud/capacity/locks.js';
 import { instantOf } from '../../crud/states.js';
 import { deskDoorRows, flagOf, textOf, wholeOf, type DeskDoorPlace } from '../door-rows.js';
 import { ticketLock } from '../locks.js';
+import { eventData } from '../trusted.js';
 import type { DeskDelivery } from './delivery.js';
 import type { DeskInbox } from './inbound.js';
 import type { DeskMailKeys } from './keys.js';
@@ -78,6 +79,14 @@ const OWN_TEMPLATE: Readonly<Record<DeskOwnMail, string>> = {
   solved: DESK_SOLVED_TEMPLATE_KEY,
   survey: DESK_SURVEY_TEMPLATE_KEY,
 };
+
+/** Whether a ticket was opened through the trusted door: its history's first line says so (`desk/intake.ts`). */
+async function throughTrustedDoor(rows: ReturnType<typeof deskDoorRows>, ticketId: string): Promise<boolean> {
+  const [created] = await rows.where('events', { ticket_id: ticketId, kind: 'created' }, 1);
+  const data = eventData(created?.['data']);
+  // The trusted door's, or a chat a website proved signed in (`intake.chat`): either is mailed to an address nobody pressed a link for.
+  return data['via'] === 'intake' || (data['via'] === 'chat' && data['proof'] === 'signed-in');
+}
 
 /**
  * The retry key a desk's own message is written under, which makes it once:
@@ -313,7 +322,10 @@ export function createDeskMailSend(deps: DeskMailSendDeps): DeskMailSend {
         reply: String(message['body'] ?? ''),
         above,
         code: textOf(ticket['code']) ?? ticketId,
-        subject: textOf(ticket['subject']) ?? '',
+        // A request another service sent through the trusted door, or a proven chat's question, is acknowledged in the desk's
+        // own words alone: what its caller typed never rides in the mail (a leaked key, or a stolen session, would make the
+        // desk's sender carry anybody's text).
+        subject: own === 'received' && (await throughTrustedDoor(rows, ticketId)) ? '' : (textOf(ticket['subject']) ?? ''),
         postal: sender.postal ?? (await postalAddressOf(deps.meta)) ?? business,
         ...(await ownValues(placeOf(target), rows, own, ticket, message, settings ?? null, locale, i18n.t)),
       };

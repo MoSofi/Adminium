@@ -33,6 +33,7 @@ describe('what a role may do at the desk', () => {
           { ...BOSS, action: 'macros' },
           { ...BOSS, action: 'reports' },
           { ...BOSS, action: 'settings' },
+          { role: 'helpdesk-intake', roleName: 'Intake', action: 'intake' },
         ]}
       />,
     );
@@ -45,6 +46,7 @@ describe('what a role may do at the desk', () => {
       'Boss can edit the desk’s saved replies.',
       'Boss can read the desk’s reports.',
       'Boss can change the desk’s settings.',
+      'A key made from Intake can open requests at the desk from another service, for people it has signed in and for guests who confirm by email. It reads nothing.',
     ]);
   });
 

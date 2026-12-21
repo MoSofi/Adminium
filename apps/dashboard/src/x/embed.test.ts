@@ -143,7 +143,8 @@ describe('the website loader', () => {
 
   it('is one small file as it is served, no framework, no import', async () => {
     const served = await websiteLoaderOf(SOURCE);
-    expect(Buffer.byteLength(served)).toBeLessThan(4096);
+    // 5 KiB: the signed-in visitors' hand-over took it past 4 KiB (4.6 KiB served, 2.4 KiB gzipped).
+    expect(Buffer.byteLength(served)).toBeLessThan(5120);
     expect(served.startsWith('/* SPDX-License-Identifier: MIT */')).toBe(true);
     expect(SOURCE.replace(/\/\*[\s\S]*?\*\//g, '')).not.toMatch(/\bimport\b|\brequire\(/);
     expect(SOURCE).not.toMatch(/document\.cookie|localStorage|sessionStorage/);
@@ -243,6 +244,103 @@ describe('the website loader: a chat', () => {
     expect(api.unread).toBe(2);
     message({ type: 'adminium:unread', n: 5 }, 'https://evil.example', win);
     expect(api.unread).toBe(2);
+  });
+
+  describe('who is signed in', () => {
+    type Identity = { chat: { identity: (provider: unknown) => void; forget: () => void } };
+    const api = (): Identity['chat'] => (window as unknown as { adminium: Identity }).adminium.chat;
+    const identities = (win: FakeWindow) => win.sent.filter((sent) => (sent.message as { type: string }).type === 'adminium:identity');
+
+    beforeEach(() => {
+      // The chat alone on the page: no form's frame beside it.
+      document.body.replaceChildren();
+    });
+
+    it('asks the site’s provider only when its own chat frame asks, and sends the token to that frame alone, at this server’s origin', async () => {
+      run(CHAT);
+      const [win] = windowsOf([chatFrame()]);
+      const provider = vi.fn(async () => 'aaa.bbb.ccc');
+      api().identity(provider);
+      // Another origin, a window it did not draw: never asked.
+      message({ type: 'adminium:who', n: 1 }, 'https://evil.example', win);
+      message({ type: 'adminium:who', n: 1 }, ORIGIN, fakeWindow());
+      expect(provider).not.toHaveBeenCalled();
+      message({ type: 'adminium:who', n: 1 }, ORIGIN, win);
+      await vi.waitFor(() => expect(identities(win!)).toHaveLength(1));
+      expect(provider).toHaveBeenCalledTimes(1);
+      expect(identities(win!)[0]).toEqual({ message: { type: 'adminium:identity', n: 1, token: 'aaa.bbb.ccc', provider: true, busy: false }, origin: ORIGIN });
+    });
+
+    it('with no provider, or with a form or an app of this server drawn on the page, says nobody is signed in and asks nothing', async () => {
+      run(CHAT);
+      const [win] = windowsOf([chatFrame()]);
+      message({ type: 'adminium:who', n: 1 }, ORIGIN, win);
+      expect(identities(win!)[0]!.message).toEqual({ type: 'adminium:identity', n: 1, token: null, provider: false, busy: false });
+      const provider = vi.fn(async () => 'aaa.bbb.ccc');
+      api().identity(provider);
+      const spot = document.createElement('div');
+      spot.setAttribute('data-adminium-form', 'newsletter');
+      document.body.append(spot);
+      (window as unknown as { adminium: { forms: { scan: () => void } } }).adminium.forms.scan();
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      message({ type: 'adminium:who', n: 2 }, ORIGIN, win);
+      expect(provider).not.toHaveBeenCalled();
+      expect(identities(win!)[1]!.message).toEqual({ type: 'adminium:identity', n: 2, token: null, provider: false, busy: false });
+      expect(warn).toHaveBeenCalled();
+    });
+
+    it('a form’s frame asking is never answered: only the chat frame may ask', async () => {
+      const spot = document.createElement('div');
+      spot.setAttribute('data-adminium-form', 'newsletter');
+      document.body.append(spot);
+      run(CHAT);
+      const form = frames().find((frame) => frame.src.includes('/x/forms/'))!;
+      const [formWin] = windowsOf([form]);
+      const provider = vi.fn(async () => 'aaa.bbb.ccc');
+      api().identity(provider);
+      message({ type: 'adminium:who', n: 1 }, ORIGIN, formWin);
+      expect(provider).not.toHaveBeenCalled();
+      expect(formWin!.sent).toEqual([]);
+    });
+
+    it('asks once at a time and six times a minute at most, and waits three seconds for an answer', async () => {
+      vi.useFakeTimers();
+      try {
+        run(CHAT);
+        const [win] = windowsOf([chatFrame()]);
+        let answer: (token: string) => void = () => undefined;
+        const provider = vi.fn(() => new Promise<string>((resolve) => (answer = resolve)));
+        api().identity(provider);
+        message({ type: 'adminium:who', n: 1 }, ORIGIN, win);
+        message({ type: 'adminium:who', n: 2 }, ORIGIN, win);
+        expect(identities(win!)[0]!.message).toEqual({ type: 'adminium:identity', n: 2, token: null, provider: true, busy: true });
+        answer('aaa.bbb.ccc');
+        await vi.advanceTimersByTimeAsync(0);
+        expect(identities(win!)[1]!.message).toMatchObject({ n: 1, token: 'aaa.bbb.ccc' });
+        // A provider that never answers: nobody, after three seconds.
+        message({ type: 'adminium:who', n: 3 }, ORIGIN, win);
+        await vi.advanceTimersByTimeAsync(3_000);
+        expect(identities(win!)[2]!.message).toEqual({ type: 'adminium:identity', n: 3, token: null, provider: true, busy: false });
+        for (let n = 4; n <= 8; n += 1) {
+          message({ type: 'adminium:who', n }, ORIGIN, win);
+          await vi.advanceTimersByTimeAsync(3_000);
+        }
+        expect(provider).toHaveBeenCalledTimes(6);
+        expect(identities(win!).at(-1)!.message).toMatchObject({ n: 8, busy: true });
+        await vi.advanceTimersByTimeAsync(60_000);
+        message({ type: 'adminium:who', n: 9 }, ORIGIN, win);
+        expect(provider).toHaveBeenCalledTimes(7);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('tells the chat frame alone that the site’s person signed out', () => {
+      run(CHAT);
+      const [win] = windowsOf([chatFrame()]);
+      api().forget();
+      expect(win!.sent).toEqual([{ message: { type: 'adminium:forget' }, origin: ORIGIN }]);
+    });
   });
 });
 

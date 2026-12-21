@@ -63,7 +63,9 @@ const DESCRIPTIONS = {
   desk:
     'A support desk’s reads on an app’s ticket table: the open tickets you reach, banded and ordered by the ' +
     'server’s clock with each view’s count, and the desk’s figures over a period for a holder of its reports right. ' +
-    'A table that is not a desk, or one you may not read, is not there',
+    'A table that is not a desk, or one you may not read, is not there. `requests` is the desk’s trusted door: another ' +
+    'service opens a request there with a key whose role holds the desk’s `intake` right alone, for a person it signed ' +
+    'in or for a guest who confirms by email',
   legal:
     'The legal texts an app’s customers read (legal notice, privacy notice, terms, withdrawal information), ' +
     'per install beside the server’s own set: every scope you may write with what each shows and whose it is, ' +

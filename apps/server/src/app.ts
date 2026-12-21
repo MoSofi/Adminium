@@ -97,6 +97,8 @@ export const REDACT_PATHS: readonly string[] = [
   '*.newPassword',
   '*.currentPassword',
   '*.token',
+  // A signed-in visitor's chat identity (`chat/identity.ts`): an address and a name, and as good as a proof until it is spent.
+  '*.identity',
   '*.secret',
   '*.apiKey',
   '*.dsn',

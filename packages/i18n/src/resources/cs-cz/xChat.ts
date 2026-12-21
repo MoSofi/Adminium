@@ -35,7 +35,8 @@ export default {
     "needQuestion": "Nejdřív napište svůj dotaz.",
     "question": "Váš dotaz",
     "save": "Uložit",
-    "send": "Odeslat"
+    "send": "Odeslat",
+    "signedIn": "Přihlášen jako {email}. Pokud stránku zavřete, odpovíme na tuto adresu."
   },
   "close": "Zavřít chat",
   "closed": "Tento chat byl uzavřen · {time}",
@@ -59,7 +60,8 @@ export default {
   "hide": "Skrýt chat",
   "hours": {
     "openUntil": "Dnes otevřeno do {time}",
-    "opens": "{day, select, today {Otevíráme dnes v {time}} tomorrow {Otevíráme zítra v {time}} date {Otevíráme {date} v {time}} other {Další otevření: {weekday} v {time}}}"
+    "opens": "{day, select, today {Otevíráme dnes v {time}} tomorrow {Otevíráme zítra v {time}} date {Otevíráme {date} v {time}} other {Další otevření: {weekday} v {time}}}",
+    "nobody": "Momentálně tu nikdo není. Odpovíme, jakmile někdo dorazí."
   },
   "hoursEnded": {
     "next": "{day, select, today {Otevírací doba firmy {business} skončila v {closing}. Člověk může ještě odpovědět; jinak odpovíme dnes po {time}.} tomorrow {Otevírací doba firmy {business} skončila v {closing}. Člověk může ještě odpovědět; jinak odpovíme zítra po {time}.} date {Otevírací doba firmy {business} skončila v {closing}. Člověk může ještě odpovědět; jinak odpovíme {date} po {time}.} other {Otevírací doba firmy {business} skončila v {closing}. Člověk může ještě odpovědět; jinak odpovíme při dalším otevření ({weekday} v {time}).}}",

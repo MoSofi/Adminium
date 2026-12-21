@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MIT
 /**
  * The install check's word on what the app's roles may do at its desk beyond
- * answering a ticket (`desk:@:assign|merge|release|macros|reports|settings`):
+ * answering a ticket (`desk:@:assign|merge|release|macros|reports|settings|intake`):
  * handing tickets to others, merging them, letting held mail through, the
- * macros, the reports and the desk's settings. Said by role name before
+ * macros, the reports and the desk's settings, and a key's right to open
+ * requests from another service. Said by role name before
  * anyone agrees; an update that adds one says it again on its review.
  */
 import { ShieldAlert } from 'lucide-react';
@@ -11,9 +12,9 @@ import { ShieldAlert } from 'lucide-react';
 import { t } from '../../i18n/t.js';
 import { namesList } from './addOnWords.js';
 
-export type DeskRight = 'assign' | 'merge' | 'release' | 'macros' | 'reports' | 'settings';
+export type DeskRight = 'assign' | 'merge' | 'release' | 'macros' | 'reports' | 'settings' | 'intake';
 
-export const DESK_RIGHTS: readonly DeskRight[] = ['assign', 'merge', 'release', 'macros', 'reports', 'settings'];
+export const DESK_RIGHTS: readonly DeskRight[] = ['assign', 'merge', 'release', 'macros', 'reports', 'settings', 'intake'];
 
 /** One right, said with the roles that hold it. */
 export function deskRightSentence(action: DeskRight, roles: string): string {
@@ -22,6 +23,7 @@ export function deskRightSentence(action: DeskRight, roles: string): string {
   if (action === 'release') return t('studio:hostedApps.install.deskGrants.release', '{roles} can let held mail through to the desk.', { roles });
   if (action === 'macros') return t('studio:hostedApps.install.deskGrants.macros', '{roles} can edit the desk’s saved replies.', { roles });
   if (action === 'reports') return t('studio:hostedApps.install.deskGrants.reports', '{roles} can read the desk’s reports.', { roles });
+  if (action === 'intake') return t('studio:hostedApps.install.deskGrants.intake', 'A key made from {roles} can open requests at the desk from another service, for people it has signed in and for guests who confirm by email. It reads nothing.', { roles });
   return t('studio:hostedApps.install.deskGrants.settings', '{roles} can change the desk’s settings.', { roles });
 }
 

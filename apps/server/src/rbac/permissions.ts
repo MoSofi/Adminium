@@ -262,14 +262,15 @@ export function appLeaveReportPermission(grantKey: string): string {
 const APP_LEAVE_REPORT_REF_PREFIX = 'leave-report/';
 
 /** What only some of a desk's staff may do, for ONE install: named so an app's role can be given each alone. */
-export const DESK_ACTIONS = ['assign', 'merge', 'release', 'macros', 'reports', 'settings'] as const;
+export const DESK_ACTIONS = ['assign', 'merge', 'release', 'macros', 'reports', 'settings', 'intake'] as const;
 export type DeskAction = (typeof DESK_ACTIONS)[number];
 
 /**
- * `desk:<grantKey>:assign|merge|release|macros|reports|settings`: what a help
- * desk's verbs ask of a person beyond reaching the ticket — assigning it to
+ * `desk:<grantKey>:assign|merge|release|macros|reports|settings|intake`: what a
+ * help desk's verbs ask of a person beyond reaching the ticket — assigning it to
  * anyone, merging, releasing held mail, the team's shared saved replies, the
- * reports, and which inbox a mailbox feeds. Keyed by install (`grantKeyOf`), as
+ * reports, and which inbox a mailbox feeds — and, for a key alone, opening its
+ * requests through the trusted door (`routes/desk/intake.ts`). Keyed by install (`grantKeyOf`), as
  * an app's role is given it (`desk:@:merge`), and stored like the refund right,
  * as an `app` row whose ref holds a `/` no app key can. Concrete only, so no
  * wildcard ever reaches it. Each right is still judged with the person's row
@@ -278,7 +279,7 @@ export type DeskAction = (typeof DESK_ACTIONS)[number];
 export function appDeskPermission(grantKey: string, action: DeskAction): string {
   return `desk:${grantKey}:${action}`;
 }
-const APP_DESK_REF = /^desk-(assign|merge|release|macros|reports|settings)\/(.+)$/;
+const APP_DESK_REF = /^desk-(assign|merge|release|macros|reports|settings|intake)\/(.+)$/;
 
 /**
  * `legal:<grantKey>:edit`: write and publish one install's legal texts and

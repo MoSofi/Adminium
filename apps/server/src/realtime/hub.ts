@@ -197,9 +197,14 @@ export async function authorizeChannel(
  * throwing sink never breaks fan-out to its siblings (it is dropped).
  */
 export class RealtimeHub {
+  /** The clock a connection's end is stamped by (a test's own). */
+  constructor(private readonly clock: () => number = Date.now) {}
+
   private readonly channels = new Map<string, Set<RealtimeSink>>();
   /** Each person's open sockets and streams, by how to close them. */
   private readonly connections = new Map<string, Set<() => void>>();
+  /** When each person's last open connection ended (a page closed or reloaded), while they hold none. */
+  private readonly released = new Map<string, number>();
 
   /** Registers one open connection of a person; returns what to call when it ends. */
   holdConnection(userId: string, close: () => void): () => void {
@@ -209,12 +214,34 @@ export class RealtimeHub {
       this.connections.set(userId, held);
     }
     held.add(close);
+    this.released.delete(userId);
+    let done = false;
     return () => {
+      if (done) return;
+      done = true;
       const set = this.connections.get(userId);
       if (set === undefined) return;
       set.delete(close);
-      if (set.size === 0) this.connections.delete(userId);
+      if (set.size === 0) {
+        this.connections.delete(userId);
+        this.released.set(userId, this.clock());
+      }
     };
+  }
+
+  /** Whether this process holds an open socket or stream of the person now (a dashboard page of theirs is open). */
+  isConnected(userId: string): boolean {
+    return (this.connections.get(userId)?.size ?? 0) > 0;
+  }
+
+  /**
+   * When the person's last open connection here ended, while they hold none
+   * (a reload closes one page's socket a moment before the next opens);
+   * null when they hold one now, or none ended since this process started.
+   */
+  lastReleasedAt(userId: string): number | null {
+    if (this.isConnected(userId)) return null;
+    return this.released.get(userId) ?? null;
   }
 
   /**
@@ -225,6 +252,8 @@ export class RealtimeHub {
   closeUserConnections(userId: string): number {
     const held = [...(this.connections.get(userId) ?? [])];
     this.connections.delete(userId);
+    // Stopped, not gone for a moment: no grace counts them as there.
+    this.released.delete(userId);
     for (const close of held) {
       try {
         close();
@@ -286,5 +315,6 @@ export class RealtimeHub {
   close(): void {
     this.channels.clear();
     this.connections.clear();
+    this.released.clear();
   }
 }

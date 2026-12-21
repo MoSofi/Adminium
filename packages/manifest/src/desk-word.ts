@@ -71,11 +71,15 @@ export const deskSchema = z
   .strict();
 export type DeskRule = z.infer<typeof deskSchema>;
 
-/** The rights a role of an app with a desk may be given: what only some of its staff may do. */
-export const DESK_RIGHTS = ['assign', 'merge', 'release', 'macros', 'reports', 'settings'] as const;
+/**
+ * The rights a role of an app with a desk may be given: what only some of its staff may do. `intake` is a key's
+ * alone: it opens requests through the trusted door (`POST /api/v1/desk/…/requests`, a person signed in elsewhere,
+ * or a guest who confirms by mail) and reads nothing.
+ */
+export const DESK_RIGHTS = ['assign', 'merge', 'release', 'macros', 'reports', 'settings', 'intake'] as const;
 export type DeskRight = (typeof DESK_RIGHTS)[number];
 /** A desk right as an app's role writes it. */
-export const DESK_GRANT = /^desk:@:(assign|merge|release|macros|reports|settings)$/;
+export const DESK_GRANT = /^desk:@:(assign|merge|release|macros|reports|settings|intake)$/;
 
 export interface DeskIssue {
   path: (string | number)[];

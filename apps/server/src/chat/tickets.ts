@@ -30,6 +30,10 @@ import type { SourceDatabase } from '../connections/manager.js';
 import { chatTopics, isActiveDeskAgent, type DeskChat, type DeskChatLine, type DeskChatOf, type DeskChatSource } from '../desk/chat.js';
 import { deskReaderKey } from '../desk/mail/inbound.js';
 import type { DeskTarget } from '../desk/mail/rows.js';
+import type { DeskLinks } from '../desk/mail/links.js';
+import { deskCustomerKeyOf } from '../desk/customer-key.js';
+import { DeskTrustedLimitError } from '../desk/trusted.js';
+import { VOUCH_WITHIN_MS } from './identity.js';
 import type { FormsScopes, FormsTable } from '../forms/scope.js';
 import { appKeyOfTable } from '../leave/runtime.js';
 import { NO_SECRETS } from '../privacy/sources.js';
@@ -54,8 +58,45 @@ export interface ChatTicketsDeps {
   /** The tables apps open to a chat (the chat door's scopes). */
   scopes: FormsScopes;
   installs: () => Promise<AddOnInstalls>;
+  /** Where a proven visitor's receipt is counted under their address's day (the trusted door's count); absent, none is sent. */
+  links?: Pick<DeskLinks, 'countTrusted'> | undefined;
   log?: { warn(fields: Record<string, unknown>, message: string): void } | undefined;
+  now?: () => number;
 }
+
+/**
+ * Whether a ticket made from this conversation now is vouched for: a website
+ * proved the visitor signed in to its address, and proved it again a moment
+ * ago (`identity.ts` `VOUCH_WITHIN_MS`). A proof older than that vouches for
+ * nothing: the ticket is the visitor's typed address's, unconfirmed.
+ */
+export function provenNow(conversation: Pick<ChatConversation, 'verifiedSite' | 'verifiedLastAt' | 'email'>, at: number): { site: string } | null {
+  if (conversation.verifiedSite === null || conversation.verifiedLastAt === null || conversation.email === null) return null;
+  return at - conversation.verifiedLastAt < VOUCH_WITHIN_MS ? { site: conversation.verifiedSite } : null;
+}
+
+/** The line that marks where a website proved the visitor signed in: the visitor's lines above it came before. */
+export const SIGNED_IN_LINE_ID = 'signed-in';
+
+/**
+ * A conversation's lines with the sign-in mark among them, at the moment of
+ * the first proof, when any visitor line came before it; as they are
+ * otherwise. The mark is a line of its own on the ticket ("Signed in at
+ * <website> here: the visitor's lines above were written before sign-in"),
+ * so a person reading the ticket never takes those lines for the signed-in
+ * person's.
+ */
+export function withSignInMark(lines: readonly DeskChatLine[], conversation: Partial<Pick<ChatConversation, 'verifiedAt' | 'verifiedSite'>>): DeskChatLine[] {
+  const at = conversation.verifiedAt ?? null;
+  const site = conversation.verifiedSite ?? null;
+  if (at === null || site === null || !beforeSignIn(lines, at)) return [...lines];
+  const mark: DeskChatLine = { id: SIGNED_IN_LINE_ID, kind: 'system', mark: 'signed-in', body: `Signed in at ${site} here: the visitor's lines above were written before sign-in.`, at };
+  const after = lines.findIndex((line) => line.at >= at);
+  return after < 0 ? [...lines, mark] : [...lines.slice(0, after), mark, ...lines.slice(after)];
+}
+
+/** Whether any visitor line was written before the first proof. */
+const beforeSignIn = (lines: readonly Pick<DeskChatLine, 'kind' | 'at'>[], at: number): boolean => lines.some((line) => line.kind === 'visitor' && line.at < at);
 
 /** A chat's line as a desk keeps it. */
 /** The chat a line is copied from, as the desk keys it. */
@@ -127,7 +168,7 @@ export function createChatTickets(deps: ChatTicketsDeps) {
       addOn: chat.addOn,
       conversationId: conversation.id,
       address: conversation.email,
-      lines: await linesOf(chat, conversation.id),
+      lines: withSignInMark(await linesOf(chat, conversation.id), conversation),
       linked: null,
       link: async (place, ticketId) => {
         const became = { table: refOf(tableId), key: ticketId };
@@ -152,10 +193,10 @@ export function createChatTickets(deps: ChatTicketsDeps) {
   }
 
   /** Copies what a linked ticket does not keep yet; 0 when the chat is linked to no ticket. */
-  async function catchUp(chat: LiveChat, conversation: Pick<ChatConversation, 'id' | 'email' | 'becameTable' | 'becameKey'>): Promise<number> {
+  async function catchUp(chat: LiveChat, conversation: Pick<ChatConversation, 'id' | 'email' | 'becameTable' | 'becameKey'> & Partial<Pick<ChatConversation, 'verifiedAt' | 'verifiedSite'>>): Promise<number> {
     const linked = await linkedDesk(chat, conversation);
     if (linked === null) return 0;
-    return deps.desk.keep(linked.target, linked.ticketId, chatOf(chat, conversation), await linesOf(chat, conversation.id));
+    return deps.desk.keep(linked.target, linked.ticketId, chatOf(chat, conversation), withSignInMark(await linesOf(chat, conversation.id), conversation));
   }
 
   return {
@@ -183,6 +224,11 @@ export function createChatTickets(deps: ChatTicketsDeps) {
     ): Promise<{ ticketId: string; code: string | null; lines: number; became: { table: string; key: string } }> {
       const installs = await deps.installs();
       const source = await sourceOf(chat, conversation, (tableId) => installs.refOf(chat.connectionId, tableId), target.tableId);
+      const at = (deps.now ?? Date.now)();
+      // Vouched for only when every line of the visitor's came after the sign-in: lines a stranger may have typed in the
+      // same tab never ride on a confirmed ticket. Otherwise the ticket is an unconfirmed one, confirmed by mail as usual.
+      const proven = conversation.verifiedAt !== null && beforeSignIn(source.lines, conversation.verifiedAt) ? null : provenNow(conversation, at);
+      const links = deps.links;
       const made = await deps.desk.make(target.desk, source, {
         subject: input.subject,
         body: input.body,
@@ -191,6 +237,23 @@ export function createChatTickets(deps: ChatTicketsDeps) {
         topicId: input.topicId,
         language: conversation.language,
         byUserId: input.byUserId,
+        ...(proven === null ? {} : { proven }),
+        // A question left by a proven visitor: its receipt counts under the address's day, as a trusted request's does.
+        ...(proven === null || input.byUserId !== null || links === undefined || conversation.email === null
+          ? {}
+          : {
+              receipt: async () => {
+                const keyId = await deskCustomerKeyOf(deps.meta, target.desk);
+                if (keyId === null) return false;
+                try {
+                  await links.countTrusted({ keyId, apiKeyId: `chat:${chat.addOn}`, address: conversation.email!, retryKey: `chat:${chat.addOn}:${conversation.id}`, at });
+                  return true;
+                } catch (error) {
+                  if (error instanceof DeskTrustedLimitError) return false;
+                  throw error;
+                }
+              },
+            }),
       });
       const became = source.linked ?? { table: installs.refOf(chat.connectionId, target.tableId), key: made.ticketId };
       deps.store.announceLinked(chat, conversation.id, became);

@@ -157,10 +157,8 @@ export const authPlugin = fp<AuthPluginOptions>(
         const bearer = authorization.slice('Bearer '.length).trim();
         if (bearer.startsWith(API_KEY_PREFIX)) {
           const key = await apiKeysRepo(context.meta).findValidByTokenHash(hashToken(bearer), now);
-          if (key !== null) {
-            request.apiKey = key;
-            await apiKeysRepo(context.meta).touchLastUsed(key.id, now);
-          }
+          // Its `last_used_at` is the rbac hook's to write, at most once a minute (`plugins/rbac.ts`), with this row.
+          if (key !== null) request.apiKey = key;
           return;
         }
       }

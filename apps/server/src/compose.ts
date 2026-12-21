@@ -136,6 +136,7 @@ import { createMailErasure, createMailFiles, createMailInboundChannel, createMai
 import { createMailboxWiring, type MailboxWiringDeps } from './email/mailbox/index.js';
 import { createResendWiring, type ResendWiringDeps } from './email/resend/index.js';
 import { createDeskCustomerDoor } from './desk/customer.js';
+import { trustedDigestKey } from './desk/trusted.js';
 import { createDeskCustomerMail } from './desk/mail/customer-mail.js';
 import { createDeskErasure } from './desk/erase.js';
 import { createDeskExport } from './desk/export.js';
@@ -175,7 +176,7 @@ import { createColumnUploads } from './public-uploads/columns.js';
 import { rowNamingFile } from './files/row-naming.js';
 import { tellUploadsRefused } from './public-uploads/notices.js';
 import { formsFilesRoutes } from './routes/forms-files/index.js';
-import { listedWebsitesOf } from './forms/websites.js';
+import { listedWebsiteKeysOf, listedWebsitesOf } from './forms/websites.js';
 import { framingWebsites } from './trial/operator-hosts.js';
 import { formsDoorRoutes } from './routes/forms-door/index.js';
 import { xConsentRoutes } from './routes/x-consent/index.js';
@@ -206,6 +207,8 @@ import { chatAiRoutes } from './routes/chat-ai/index.js';
 import { createChatCaps, type ChatCaps } from './chat/caps.js';
 import { createChatCatalog, type ChatCatalog, type LiveChat } from './chat/catalog.js';
 import { createChatDoor, type ChatDoor } from './chat/door.js';
+import { createIdentityTally } from './chat/identity.js';
+import { createChatPresence, type ChatPresence } from './chat/presence.js';
 import { chatSettingsLink, tellChatPaused } from './chat/notices.js';
 import { createChatStore, type ChatStore } from './chat/store.js';
 import { createChatStaff, type ChatStaff } from './chat/staff.js';
@@ -550,6 +553,7 @@ import { leaveRoutes } from './routes/leave/index.js';
 import { createDeskClockWatch, registerDeskClocksJob } from './desk/clocks.js';
 import { deskRoutes } from './routes/desk/index.js';
 import { deskVerbRoutes } from './routes/desk/verbs.js';
+import { deskIntakeRoutes } from './routes/desk/intake.js';
 import { leaveReportRoutes } from './routes/leave/report.js';
 import { peopleAccountsRoutes } from './routes/people-accounts/index.js';
 import { peopleImportRoutes } from './routes/people-accounts/import.js';
@@ -967,7 +971,7 @@ export interface ComposedServer {
    * conversations and messages, its caps and its door (`chat/`). The staff
    * routes write through the same store, so a visitor's poll hears them.
    */
-  chat: { catalog: ChatCatalog; store: ChatStore; caps: ChatCaps; door: ChatDoor; staff: ChatStaff; waiting: ChatWaiting; tickets: ChatTickets | null };
+  chat: { catalog: ChatCatalog; store: ChatStore; caps: ChatCaps; door: ChatDoor; staff: ChatStaff; waiting: ChatWaiting; tickets: ChatTickets | null; presence: ChatPresence };
   /**
    * The people an add-on's sources found (`leads/people.ts`): keeping them
    * (what the lead door calls, with the staff member's request), what keeping
@@ -2575,6 +2579,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   // The customer's side of every desk: their requests in the portal, the web form, and the help centre's search.
   const deskCustomers = createDeskCustomerDoor({
     meta,
+    // A trusted request's digest, under the server's own key.
+    digestKey: trustedDigestKey(env.ADMINIUM_SECRET),
     intake: deskIntake,
     links: deskMail.links,
     ownAddress: (address) => deskMail.ownAddress(address),
@@ -3614,6 +3620,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       await api.register(leaveRoutes({ meta, manager, writes: recordWrites, secret: env.ADMINIUM_SECRET, viewFor: (connectionId) => factsViewFor(meta, connectionId), feed: leaveFeed }));
       await api.register(deskRoutes({ meta, manager, viewFor: (connectionId) => factsViewFor(meta, connectionId), deskExport }));
       await api.register(deskVerbRoutes({ meta, manager, viewFor: (connectionId) => factsViewFor(meta, connectionId), staff: deskStaff, macros: deskMacros, held: deskHeld, merge: deskMerge, spam: deskSpam, cc: deskCc, confirmAsk: deskConfirmAsk }));
+      // Another service's requests at a desk, by a key with the desk's intake right alone.
+      await api.register(deskIntakeRoutes({ meta, viewFor: (connectionId) => factsViewFor(meta, connectionId), target: (readerKey) => deskMail.target(readerKey), door: deskCustomers }));
       if (desktopSession !== null) {
         await api.register(desktopSessionRoutes({ meta, ...desktopSession }));
       }
@@ -5730,7 +5738,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       };
     },
   };
-  chatTickets = createChatTickets({ meta, store: chatStore, desk: deskChat, target: (readerKey) => deskMail.target(readerKey), scopes: chatScopes, installs: () => addOnInstalls.fresh(), log: app.log });
+  chatTickets = createChatTickets({ meta, store: chatStore, desk: deskChat, target: (readerKey) => deskMail.target(readerKey), scopes: chatScopes, installs: () => addOnInstalls.fresh(), links: deskMail.links, log: app.log });
   /*
    * The automatic answerer (`chat/answerer.ts`): off in a trial and on the
    * operator's AI kept to dashboards; every choice it makes goes into the
@@ -5762,10 +5770,21 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       if (chat !== null) await chatStore.logChoice(chat, row);
     },
   });
+  // Who is there to answer a chat: each agent's "Available" switch, and whether a page of theirs is open (`chat/presence.ts`).
+  const chatPresence = createChatPresence({ meta, hub: () => (app.hasDecorator('realtime') ? app.realtime : null) });
+  // Signed-in visitors: a website vouches only while it may frame the chat here, and holds a key (`chat/identity.ts`).
+  const websiteKeys = listedWebsiteKeysOf(meta);
+  const chatIdentityKeys = async () => {
+    const [keys, framing] = await Promise.all([websiteKeys(), formsWebsites()]);
+    return new Map([...keys].filter(([origin]) => framing.includes(origin)));
+  };
+  const chatIdentityTally = createIdentityTally();
   const chatDoor = createChatDoor({
     meta,
     secret: env.ADMINIUM_SECRET,
     catalog: chatCatalog,
+    // While a chat's `needs_someone` is on, its window is told whether someone is there.
+    presence: chatPresence,
     store: chatStore,
     caps: chatCaps,
     // A question left outside hours becomes a row through an app's `chat` entry, under the forms door's rules.
@@ -5784,6 +5803,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     tickets: chatTickets,
     // "Came from" keeps a page's path only on one of the business's own listed websites.
     websites: formsWebsites,
+    identityKeys: chatIdentityKeys,
+    identityTally: chatIdentityTally,
   });
   await app.register(addOnFrameRoutes({ meta, store: addOnStore, vouched: doorVouched, websites: formsWebsites }));
   await app.register(
@@ -5837,6 +5858,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           reach: { networkFeatures: env.ADMINIUM_NETWORK_FEATURES, desktop: env.ADMINIUM_RUNTIME === 'desktop', trustProxy: env.ADMINIUM_TRUST_PROXY },
           tickets: chatTickets,
           handed: (chat, conversationId, to, byName) => chatWaiting.handed(chat, conversationId, to, byName),
+          presence: chatPresence,
+          identity: { keys: chatIdentityKeys, tally: chatIdentityTally },
         }),
       );
       /*
@@ -6972,7 +6995,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     bridgePairingCode: bridge?.pairingCode ?? null,
     packagesSeeded: Promise.all([appSeed, addOnSeed]).then(() => undefined),
     addOnsLoaded,
-    chat: { catalog: chatCatalog, store: chatStore, caps: chatCaps, door: chatDoor, staff: chatStaff, waiting: chatWaiting, tickets: chatTickets },
+    chat: { catalog: chatCatalog, store: chatStore, caps: chatCaps, door: chatDoor, staff: chatStaff, waiting: chatWaiting, tickets: chatTickets, presence: chatPresence },
     leads: { deps: leadsPeopleDeps, keep: (input) => keepFoundPeople(leadsPeopleDeps, input), sweep: sweepLeads, step: companyFillDeps },
     calendarSync,
   };

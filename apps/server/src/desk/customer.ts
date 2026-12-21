@@ -23,11 +23,20 @@
  * to the intake's `form`: a guest's waits for its confirm press, whose link is
  * mailed by the desk's mail ({@link DeskCustomerDoor.joinConfirmMail}).
  *
+ * Another service's request comes through the trusted door ({@link
+ * DeskCustomerDoor.trusted}), sent by a key with the desk's `intake` right:
+ * for a person it signed in (worked at once, their customer confirmed, the
+ * "received" mail sent), or for a guest (exactly the web form's guest: a
+ * confirm mail under the customer side's key). It answers only whether it was
+ * written, whether it waits for its press, and its code once it does not.
+ *
  * A form or a reply may bring files the customer sent first (`web-files.ts`):
  * named by their upload ids, written as the message's files rows, refused
  * (`files`) when one is not theirs to name. A file of the thread is found
  * for its download only through a message the thread shows.
  */
+import { domainToASCII } from 'node:url';
+
 import { LOCALES } from '@adminium/i18n';
 import { DESK_CUSTOMER_STATES, DESK_TICKET_COLUMNS } from '@adminium/manifest';
 import type { MetaDb } from '@adminium/meta';
@@ -38,12 +47,14 @@ import type { Row } from '../crud/mask.js';
 import { readInstant } from '../crud/moments.js';
 import { AppError, ValidationFailedError } from '../errors.js';
 import { normaliseAddress } from '../public-api/claim-code.js';
+import { deskCustomerKeyOf } from './customer-key.js';
 import { deskDoorRows, flagOf, textOf, wholeOf, type DeskDoorPlace, type DeskDoorRows } from './door-rows.js';
 import type { DeskIntakeVerb, DeskTicketChange } from './intake.js';
 import { ticketLock } from './locks.js';
 import type { DeskLinks } from './mail/links.js';
 import type { DeskTarget } from './mail/rows.js';
 import { DeskMoveRefusedError, moveTicketState, solvedAtOf } from './state.js';
+import { eventData, trustedDigest, trustedFactsNote, trustedRetryKey, type DeskTrustedFacts, type DeskTrustedProof } from './trusted.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** The reopen window when the desk's settings row says none. */
@@ -126,6 +137,26 @@ export interface DeskFormInput {
   files?: readonly string[] | undefined;
 }
 
+/** A request another service sends through the trusted door, as the route hands it on. */
+export interface DeskTrustedInput {
+  /** The caller's own id for it: a repeat writes nothing more. */
+  eventId: string;
+  proof: DeskTrustedProof;
+  email: string;
+  name: string | null;
+  subject: string;
+  body: string;
+  topicId: string | null;
+  language: string | null;
+  facts: DeskTrustedFacts | null;
+  /** A guest's waiting request: its confirm mail sent again, by the same event. */
+  resend: boolean;
+}
+
+export type DeskTrustedOutcome =
+  | { ok: true; created: boolean; waitsForConfirm: boolean; code: string | null; /** For the audit alone: the route never answers it. */ ticketId: string }
+  | { ok: false; reason: 'mail' | 'topic' | 'language' | 'address' | 'event' };
+
 export type DeskFormOutcome =
   | { ok: true; code: string | null; ticketId: string; created: boolean; waitsForConfirm: boolean }
   | { ok: false; reason: 'off' | 'mail' | 'topic' | 'column' | 'language' | 'address' | 'files' };
@@ -147,7 +178,11 @@ export interface DeskRequestFile {
 export interface DeskCustomerDoorDeps {
   meta: MetaDb;
   intake: Pick<DeskIntakeVerb, 'form' | 'reply'>;
-  links: Pick<DeskLinks, 'startConfirm' | 'rotateTicketLinks'>;
+  links: Pick<DeskLinks, 'startConfirm' | 'rotateTicketLinks' | 'countTrusted'>;
+  /** The key a trusted request's digest is made under (`trusted.ts` `trustedDigestKey`). */
+  digestKey: Buffer;
+  /** The key the desk's customer side is served under (`customer-key.ts`); null while it has none. */
+  customerKey?: ((target: DeskTarget) => Promise<string | null>) | undefined;
   /** Whether an address is one of the desk's own: a request is never taken from it. */
   ownAddress(address: string): Promise<boolean>;
   /** Whether this desk can mail its customers now (a sender that works, and an address for its links): a guest's request needs its confirm mail. */
@@ -174,18 +209,37 @@ export interface DeskCustomerDoor {
   withdraw(target: DeskTarget & { key: string }, retryKey: string): Promise<boolean>;
   /** The mail a guest's confirm link goes out in joins here; until then a guest's request is refused before it is written. */
   joinConfirmMail(send: DeskConfirmMail): void;
+  /**
+   * A request through the trusted door (see the header), by the key that sent
+   * it. A day's number past is a {@link DeskTrustedLimitError}.
+   */
+  trusted(target: DeskTarget & { key: string }, input: DeskTrustedInput, who: { apiKeyId: string; label: string }): Promise<DeskTrustedOutcome>;
+  /** Whether the trusted door would take each kind of request now: a signed-in person's needs the customer side's key; a guest's, its confirm mail too. */
+  trustedReady(target: DeskTarget): Promise<{ signedIn: boolean; guest: boolean }>;
 }
 
 /** A message's files refused by the intake: one named is not one sent for it, or no longer waiting. */
 /**
  * A typed address as one bare address, lower case, or null when it is not
  * one: a name around it (`Ana <ana@x>`), a list (`a@x, b@x`), a quoted part
- * or a comment is refused, never read for whichever address it seems to hold.
+ * or a comment is refused, never read for whichever address it seems to hold;
+ * so is a character nobody sees. Its domain is the one the DNS spells
+ * (punycode), so an address has one spelling to count and to match.
  */
 export function bareAddressOf(typed: string): string | null {
-  const normal = normaliseAddress(typed);
-  if (/[<>,;:"()[\]\\]/.test(normal) || normal.length > 254) return null;
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normal) ? normal : null;
+  // Its compatibility form first: a full-width or styled letter is the letter it looks like.
+  const folded = typed.normalize('NFKC');
+  // Nothing a reader cannot see: printable ASCII and the letters, marks and digits of any script, and no other character
+  // (a zero-width space, a direction mark), so one mailbox is never two addresses to a count.
+  if (/[^\x20-\x7E\p{L}\p{M}\p{N}]/u.test(folded)) return null;
+  const normal = normaliseAddress(folded);
+  if (/[<>,;:"()[\]\\]/.test(normal)) return null;
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normal)) return null;
+  // The domain as the DNS spells it: `bücher.de` and `xn--bcher-kva.de` are one domain.
+  const at = normal.lastIndexOf('@');
+  const domain = domainToASCII(normal.slice(at + 1));
+  const bare = `${normal.slice(0, at)}@${domain}`;
+  return domain === '' || bare.length > 254 ? null : bare;
 }
 
 const filesRefused = (error: unknown): boolean => error instanceof ValidationFailedError && (error.details as { reason?: unknown } | undefined)?.reason === 'DESK_FILES';
@@ -217,6 +271,39 @@ function formColumnOk(rows: DeskDoorRows, target: DeskTarget, column: string): b
 export function createDeskCustomerDoor(deps: DeskCustomerDoorDeps): DeskCustomerDoor {
   const now = deps.now ?? Date.now;
   let confirmMail: DeskConfirmMail | null = null;
+  const customerKey = deps.customerKey ?? ((target: DeskTarget) => deskCustomerKeyOf(deps.meta, target));
+
+  /** Where a trusted request with this retry key landed, and what was sent the first time. */
+  interface TrustedLanded {
+    /** The request it opened, by the first message's own record of it, wherever a merge took the message since. */
+    openedId: string;
+    /** That request as it stands; null when it is gone. */
+    ticket: Row | null;
+    /** Merged into another, or gone: its code is not this caller's to be told any more. */
+    moved: boolean;
+    /** The digest its first history line keeps; null once an erase emptied it, or the line is gone. */
+    digest: string | null;
+  }
+
+  async function trustedLanded(rows: DeskDoorRows, retryKey: string): Promise<TrustedLanded | null> {
+    const [message] = await rows.where('messages', { retry_key: retryKey }, 1);
+    if (message === undefined) return null;
+    // A merge moves the message and keeps where it came from (`merged_from`): the request it opened is that one.
+    const openedId = textOf(message['merged_from']) ?? String(message['ticket_id']);
+    const ticket = await rows.byId('tickets', openedId);
+    const [created] = await rows.where('events', { ticket_id: openedId, kind: 'created' }, 1);
+    const data = eventData(created?.['data']);
+    const moved = ticket === null || textOf(ticket['merged_into']) !== null || String(message['ticket_id']) !== openedId;
+    return { openedId, ticket, moved, digest: data['via'] === 'intake' && typeof data['digest'] === 'string' ? data['digest'] : null };
+  }
+
+  /** The answer of a trusted request, from the ticket as it stands: its code only once it no longer waits for its press, and never once it moved. */
+  function trustedAnswer(landed: TrustedLanded, created: boolean): DeskTrustedOutcome {
+    const { ticket } = landed;
+    if (ticket === null || landed.moved) return { ok: true, created, waitsForConfirm: false, code: null, ticketId: landed.openedId };
+    const waits = ticket['address_state'] === 'pending';
+    return { ok: true, created, waitsForConfirm: waits, code: waits ? null : textOf(ticket['code']), ticketId: String(ticket['id']) };
+  }
 
   async function announce(changes: readonly DeskTicketChange[]): Promise<void> {
     for (const change of changes) {
@@ -509,6 +596,65 @@ export function createDeskCustomerDoor(deps: DeskCustomerDoorDeps): DeskCustomer
 
     joinConfirmMail(send) {
       confirmMail = send;
+    },
+
+    async trustedReady(target) {
+      const keyed = (await customerKey(target)) !== null;
+      return { signedIn: keyed, guest: keyed && confirmMail !== null && (await deps.mailReady(target)) };
+    },
+
+    async trusted(target, input, who) {
+      const rows = deskDoorRows(placeOf(target));
+      const email = bareAddressOf(input.email);
+      if (email === null || (await deps.ownAddress(email))) return { ok: false, reason: 'address' };
+      const name = input.name ?? null;
+      const proven = input.proof === 'signed-in';
+      const facts = proven ? input.facts : null;
+      const retryKey = trustedRetryKey(who.apiKeyId, input.eventId);
+      const digest = trustedDigest(deps.digestKey, { proof: input.proof, email, name, subject: input.subject, body: input.body, topicId: input.topicId, language: input.language, facts });
+      const keyId = await customerKey(target);
+
+      /** A repeat of an event: the first answer, when it carried the same words; a guest's confirm mail again when asked. */
+      const repeated = async (landed: TrustedLanded): Promise<DeskTrustedOutcome> => {
+        // A request merged away or gone is answered as written, with no code: what it carried may since be another's.
+        if (landed.moved && (landed.digest === null || landed.digest === digest)) return trustedAnswer(landed, false);
+        if (landed.digest !== digest) return { ok: false, reason: 'event' };
+        const { ticket } = landed;
+        if (input.resend && ticket !== null && ticket['address_state'] === 'pending' && ticket['state'] === 'new' && keyId !== null) await sendConfirm(target, String(ticket['id']), keyId);
+        return trustedAnswer(landed, false);
+      };
+      const before = await trustedLanded(rows, retryKey);
+      if (before !== null) return repeated(before);
+
+      // The topic: one of the desk's, active; a trusted caller may name one the public form does not offer.
+      if (input.topicId !== null) {
+        const topic = await rows.byId('topics', input.topicId);
+        if (topic === null || (topic['active'] !== undefined && topic['active'] !== null && !flagOf(topic['active']))) return { ok: false, reason: 'topic' };
+      }
+      if (input.language !== null && !LANGUAGES.includes(input.language)) return { ok: false, reason: 'language' };
+      // No customer side, no confirm: a guest's request could never be worked, and a signed-in one has no page to go to.
+      if (keyId === null) return { ok: false, reason: 'mail' };
+      if (!proven && (confirmMail === null || !(await deps.mailReady(target)))) return { ok: false, reason: 'mail' };
+      const at = now();
+      const count = () => deps.links.countTrusted({ keyId, apiKeyId: who.apiKeyId, address: proven ? email : null, retryKey, at });
+
+      const made = await deps.intake.form(target, {
+        subject: input.subject,
+        body: input.body,
+        name,
+        email,
+        topicId: input.topicId,
+        language: input.language,
+        customerId: null,
+        retryKey,
+        trusted: { proven, apiKeyId: who.apiKeyId, label: who.label, proof: input.proof, digest, facts: facts === null ? null : trustedFactsNote(who.label, facts), count },
+      });
+      const landed = await trustedLanded(rows, retryKey);
+      // Another call with the same event wrote it first: answered as a repeat is. Gone since: written, and no code.
+      if (landed === null) return { ok: true, created: made.created, waitsForConfirm: false, code: null, ticketId: made.ticketId };
+      if (!made.created) return repeated(landed);
+      if (!proven) await sendConfirm(target, made.ticketId, keyId);
+      return trustedAnswer(landed, true);
     },
   };
 

@@ -259,6 +259,8 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'table.desk',
   // A desk's rights for an app's roles (rbac/permissions.ts appDeskPermission), read by the desk's verbs.
   'roles.desk',
+  // A key's desk right that opens requests through the trusted door (routes/desk/intake.ts), and reads nothing.
+  'roles.deskIntake',
   // A running number a sample's rows may take: only the check of a sample file reads the mark, the write path already numbers them.
   'sequence.sample',
   // The parts of an app: a switch per part, read wherever something of a part is served or run.

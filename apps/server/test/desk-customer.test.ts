@@ -15,6 +15,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { deskManifest, helpDeskTables } from '../../../packages/manifest/test/ticket-desk-fixture.js';
 import type { SourceDatabase } from '../src/connections/manager.js';
 import { bindWriteValue } from '../src/crud/write-values.js';
+import { trustedDigestKey } from '../src/desk/trusted.js';
 import { createDeskCustomerDoor, type DeskCustomerDoor } from '../src/desk/customer.js';
 import { createDeskEraseLinks } from '../src/desk/erase-links.js';
 import { createDeskHelp, HELP_MISS_KEEP_DAYS, missQueryOf, type DeskHelp } from '../src/desk/help.js';
@@ -96,7 +97,7 @@ for (const [dialect, available] of LEGS) {
       });
       intake = createDeskIntake({ meta: s.meta, addressKey: (address) => mail.keys.addressKey(address), now: () => clock });
       mail.joinIntake(intake);
-      door = createDeskCustomerDoor({ meta: s.meta, intake, links: mail.links, ownAddress: (address) => mail.ownAddress(address), mailReady: async () => ready, now: () => clock });
+      door = createDeskCustomerDoor({ meta: s.meta, digestKey: trustedDigestKey('a-test-secret-of-some-length-0123456789'), intake, links: mail.links, ownAddress: (address) => mail.ownAddress(address), mailReady: async () => ready, now: () => clock });
       door.joinConfirmMail(async ({ ticketId, token }) => void sent.push({ ticketId, token }));
       help = createDeskHelp({ meta: s.meta, now: () => clock });
       desk = { ...(await mail.target(reader))!, key: reader };

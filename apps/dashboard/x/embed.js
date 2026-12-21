@@ -49,6 +49,18 @@
  * page's size and side, and once, the page it is on (origin and path, never
  * the query).
  *
+ * SIGNED-IN VISITORS. A site whose own visitors sign in may tell the chat
+ * who is signed in: `adminium.chat.identity(provider)`, where `provider` is
+ * the site's own `() => Promise<string | null>` that fetches a short-lived
+ * signed token from the site itself (never in a URL). The loader calls it
+ * only when the chat frame asks (`who`), at most one call at a time and six
+ * a minute, waits three seconds for it, and posts the token to the chat
+ * frame alone, at this server's origin. It asks nothing while any form or
+ * app frame of this server is drawn on the page: those pages share the chat
+ * frame's origin, so the chat would be told nobody is signed in.
+ * `adminium.chat.forget()` (on the site's sign-out) has the chat drop the
+ * conversation it kept.
+ *
  * Served minified (`vite.x.config.ts`); this is its source.
  */
 (function () {
@@ -77,6 +89,11 @@
   var sheet = null;
   // The page's overflow while a sheet holds it still; null when it is not held.
   var held = null;
+  // The chat's frame, the site's identity provider, the times it was asked in the last minute, and whether a call is out.
+  var chat = null;
+  var provider = null;
+  var asked = [];
+  var asking = 0;
 
   function attr(el, name) {
     return el.getAttribute('data-' + name) || '';
@@ -212,6 +229,39 @@
       });
   }
 
+  /**
+   * The chat asked who is signed in: the site's provider, once at a time and
+   * six times a minute, answered to the chat frame alone. `busy`: not asked
+   * now (the chat keeps what it has); `provider` false: this page hands no
+   * identity over (or another frame of this server is drawn on it).
+   */
+  function who(n) {
+    var now = Date.now();
+    var done = 0;
+    var end = (token, given, busy) => {
+      if (!done) say(chat, 'identity', { n: n, token: typeof token == 'string' && token.length <= 2048 ? token : null, provider: given, busy: busy });
+      done = 1;
+    };
+    asked = asked.filter((at) => now - at < 60000);
+    if (!provider || drawn.length > 1) {
+      if (provider && w.console) console.warn('adminium: no sign-in for the chat beside a form or an app');
+      return end(null, false, false);
+    }
+    if (asking || asked.length > 5) return end(null, true, true);
+    asking = 1;
+    asked.push(now);
+    var back = (token) => {
+      if (!done) asking = 0;
+      end(token, true, false);
+    };
+    setTimeout(back, 3000);
+    try {
+      Promise.resolve(provider()).then(back, () => back(null));
+    } catch (e) {
+      back(null);
+    }
+  }
+
   /** A message from a frame this copy drew, of the server's own origin. */
   function hear(one, data) {
     var type = data.type;
@@ -261,6 +311,8 @@
         // Back to the frame, unless it holds focus already (the chat then gave it to its launcher).
         else if (d.activeElement !== f) f.focus();
       } else if (type === 'unread' && data.n === +data.n && !one.a) api.chat.unread = data.n;
+      // Who is signed in: asked by the chat's own frame alone, never a form's or an app's.
+      else if (type === 'who' && one === chat && data.n === +data.n) who(data.n);
     }
   }
 
@@ -290,12 +342,16 @@
 
   var addOn = script && script.getAttribute('data-adminium-chat');
   if (addOn && SLUG.test(addOn) && !api.chat) {
-    var chat = frameOf('/x/chat/' + addOn + '?' + query(), script, addOn);
+    chat = frameOf('/x/chat/' + addOn + '?' + query(), script, addOn);
     overPage(chat);
     api.chat = {
       open: opener('open', chat),
       close: opener('close', chat),
       unread: 0,
+      identity: (given) => {
+        provider = typeof given == 'function' ? given : null;
+      },
+      forget: opener('forget', chat),
     };
   }
 

@@ -165,7 +165,13 @@ export const rbacPlugin = fp<RbacPluginOptions>(
       const key = parseBearerApiKey(request.headers.authorization);
       if (key === null) return;
       const at = now();
-      const row = await apiKeys.findValidByTokenHash(hashApiKey(key), at);
+      const hash = hashApiKey(key);
+      // The auth plugin read this very key already on this request: its row is used again, never looked up twice.
+      const known = request.apiKey;
+      const row =
+        known !== null && known !== undefined && known.tokenHash === hash && known.revokedAt === null && (known.expiresAt === null || known.expiresAt > at)
+          ? known
+          : await apiKeys.findValidByTokenHash(hash, at);
       if (row === null) {
         throw new UnauthorizedError('UNAUTHENTICATED', 'Invalid, expired, or revoked API key.');
       }

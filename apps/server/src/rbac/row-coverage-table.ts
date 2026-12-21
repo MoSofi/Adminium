@@ -66,6 +66,8 @@ export const ROW_COVERAGE: Readonly<Record<string, RowMark>> = {
   'GET /api/v1/desk/:connectionId/:table/customers': rows('list', 'For whoever reads the customers table: the reader\'s row test on it decides who is listed, and their row test on the ticket table decides which open tickets are counted; personal columns are masked as their role reads them.'),
   'POST /api/v1/desk/:connectionId/:table/customers/:id/export-notes': rows('system', "The notes on one customer's tickets, read as the privacy search does, under the privacy action on this desk's app: their download holds them whatever rows the asker's role reaches."),
   'POST /api/v1/desk/:connectionId/:table/customers/:id/export-facts': rows('system', "Counts of one customer's tickets, read as the privacy search does, under the privacy action on this desk's app: what their download will hold."),
+  'POST /api/v1/desk/:connectionId/:table/requests': rows('system', "The trusted door: a key with the desk's intake right alone opens a request as the desk's own intake does, finding or making the requester's customer, and answers nothing of any row but the new request's code."),
+  'GET /api/v1/desk/:connectionId/:table/requests': rows('safe', "Whether the trusted door would take each kind of request now: the customer side's key and the desk's mail, never a row."),
   'GET /api/v1/desk/:connectionId/:table/me': rows('safe', 'Who the signed-in person is on the desk: their own agent row by their user id, their teams and which desk rights their role holds; no ticket is read.'),
   'POST /api/v1/desk/:connectionId/:table/tickets/:ticket/reply': rows(['visible', 'link'], DESK_VERB),
   'POST /api/v1/desk/:connectionId/:table/tickets/:ticket/notes': rows(['visible', 'link'], DESK_VERB),
@@ -242,6 +244,8 @@ export const ROW_COVERAGE: Readonly<Record<string, RowMark>> = {
   'POST /api/v1/chat/:addOn/conversations/:id/hand': rows('visible', 'One conversation the person reaches for update; one out of reach answers as one not there. The colleague it goes to must reach it for update too.'),
   'GET /api/v1/chat/:addOn/conversations/:id/people': rows('visible', 'One conversation the person reaches for update; only colleagues who reach it for update are named, by their names alone.'),
   'GET /api/v1/chat/:addOn/inbox': rows(['list', 'safe'], 'The row test is ANDed into the list, its three counts and every page. A search over the messages matches only within conversations the person reaches, and only those conversations\' keys go out.'),
+  'GET /api/v1/chat/:addOn/available': noRows('Who switched "Available" on a chat, and whether a dashboard page of theirs is open: switches in the meta store and their sessions, by names alone; no row of the chat is read.'),
+  'POST /api/v1/chat/:addOn/available': noRows('The person\'s own "Available" switch on a chat, in the meta store: no row of the chat is read or written.'),
   'GET /api/v1/chat/:addOn/holidays': rows('safe', 'Public holidays are the same for everyone, and the chat\'s one settings row is read for a reader of its settings table: only the set it closes on goes out.'),
   // Export everything: the file copies each local SQLite source whole. Only a Super Admin, who is held to no rows, may ask.
   'POST /api/v1/export/zip': rows('all', 'Super Admin only: the file carries local SQLite sources whole, so nobody held to some rows reaches it.'),
@@ -907,6 +911,7 @@ export const ROW_COVERAGE: Readonly<Record<string, RowMark>> = {
   'GET /api/v1/privacy/websites': noRows('The websites that may show a form in a frame: a setting, no source row.'),
   'POST /api/v1/privacy/websites': noRows('Adds to the websites that may show a form in a frame: a setting, no source row.'),
   'POST /api/v1/privacy/websites/remove': noRows('Takes a website off that list: a setting, no source row.'),
+  'POST /api/v1/privacy/websites/identity-key': noRows('Sets or removes a listed website\'s signed-in visitors\' key: a setting, no source row.'),
   // --- /project
   'GET /api/v1/project/actions': noRows('A project folder\'s files, its apps and what it would remove: no source row is read.'),
   'POST /api/v1/project/actions/:id': rows(['visible', 'system'], 'The rows chosen are read as the caller; what the owner\'s code then reads is the system\'s, and a private table is not handed to it.'),

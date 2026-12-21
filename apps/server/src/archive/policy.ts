@@ -52,6 +52,8 @@ export const NEVER_ARCHIVED_TABLES: readonly string[] = [
   // What a website chat's automatic answerer spent today, and which addresses asked it: never set back by a file.
   'adminium_chat_ai_days',
   'adminium_chat_ai_addresses',
+  // Who said they are there to answer a website chat now: a restore starts with nobody switched on.
+  'adminium_chat_available',
   // The visitors who said yes to "Per visitor" and the pages they saw: an archive would keep them past an
   // erasure and past their months. A restore starts with none (the view counts, business figures, are archived).
   'adminium_visitors',

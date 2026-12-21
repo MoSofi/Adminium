@@ -14,6 +14,8 @@
  *   GET  /chat/:addOn/conversations/:id/link      the ticket the chat is linked to, as it stands now
  *   POST /chat/:addOn/conversations/:id/hand      "Hand over": the chat is a colleague's now
  *   GET  /chat/:addOn/conversations/:id/people    the colleagues who may answer this chat
+ *   GET  /chat/:addOn/available                   my "Available" switch, who is there, whether anyone is
+ *   POST /chat/:addOn/available                   my "Available" switch on or off
  *   GET  /chat/:addOn/targets                     the apps a chat may become a row of, and which one it goes to
  *   GET  /chat/:addOn/tickets                     the open tickets an "Add to a ticket" search finds
  *   GET  /chat/:addOn/inbox                       a page of the inbox, its order and its counts
@@ -38,6 +40,8 @@
  *    change); adding to one, reaching that ticket under the person's row
  *    limits (the search finds only those). The desk itself writes it;
  *  - a hand-over: to a colleague who may answer the chat and reaches it;
+ *  - who is there: who may read the conversations; switching oneself
+ *    "Available": who may answer them (`chat/presence.ts`);
  *  - a draft: also `system:assistant:use`, while the chat's Milo drafting is on;
  *  - the status, the pause and resume: who may read, and who may change, the
  *    chat's settings. The status asks for nothing more: a settings manager
@@ -60,6 +64,8 @@ import { readAnswers } from '../../chat/answering.js';
 import type { ChatCaps } from '../../chat/caps.js';
 import type { ChatCatalog, LiveChat } from '../../chat/catalog.js';
 import { chatZoneOf, cleanBody } from '../../chat/door.js';
+import { IDENTITY_REFUSALS, type IdentityTally } from '../../chat/identity.js';
+import { keyFingerprint, readWebsites, type ListedWebsiteKeys } from '../../forms/websites.js';
 import { draftChatReply } from '../../chat/draft.js';
 import { planEnquiry } from '../../chat/enquiry.js';
 import { holidaySetsOf, holidaysTable } from '../../chat/holidays.js';
@@ -71,8 +77,9 @@ import { canReadPii } from '../../crud/mask.js';
 import { rowRefinement } from '../../crud/row-limit.js';
 import { chatLanguageOf, chatLanguages } from '../../chat/settings.js';
 import { offeredLanguages } from '../../i18n/public-words.js';
+import type { ChatPresence } from '../../chat/presence.js';
 import type { ChatActor, ChatStaff, ChatStaffRefusal } from '../../chat/staff.js';
-import { boundKey, SYSTEM_LINES, type ChatConversation, type ChatStore } from '../../chat/store.js';
+import { boundKey, keepsIdentities, SYSTEM_LINES, type ChatConversation, type ChatStore } from '../../chat/store.js';
 import { createAsPerson } from '../../crud/as-person.js';
 import { fetchVisible, rowLimitFor } from '../../crud/row-limit.js';
 import { rowLimitContextOf } from '../../crud/row-limit-context.js';
@@ -103,7 +110,26 @@ export interface ChatStaffRoutesDeps {
   tickets?: ChatTickets | undefined;
   /** A colleague handed a chat is told it is theirs. */
   handed?: ((chat: LiveChat, conversationId: string, to: string, byName: string) => Promise<void>) | undefined;
+  /** Each agent's "Available" switch and who is there; absent, the available routes are not served. */
+  presence?: Pick<ChatPresence, 'people' | 'mine' | 'set'> | undefined;
+  /** The websites that may vouch for a signed-in visitor, and the day's refusals; absent, the status read says nothing of them. */
+  identity?: { keys: ListedWebsiteKeys; tally: IdentityTally } | undefined;
   now?: () => number;
+}
+
+/** What the settings page shows of signed-in visitors: the websites that vouch now (listed, framing, a key), never a key itself. */
+async function identityStatus(meta: MetaDb, chat: LiveChat, publicOrigin: string | null, identity: { keys: ListedWebsiteKeys; tally: IdentityTally }, at: number) {
+  const [keys, listed] = await Promise.all([identity.keys(), readWebsites(meta)]);
+  return {
+    columns: keepsIdentities(chat),
+    audience: publicOrigin === null ? null : `${publicOrigin}/x/chat/${chat.addOn}`,
+    websites: listed.flatMap((site) =>
+      site.identityKey === undefined || site.identityKey === null || !keys.has(site.origin)
+        ? []
+        : [{ origin: site.origin, fingerprint: keyFingerprint(site.identityKey.spki), addedAt: new Date(site.identityKey.addedAt).toISOString() }],
+    ),
+    refusals: identity.tally.day(chat.addOn, at),
+  };
 }
 
 const params = z.object({ addOn: z.string().min(1).max(80) });
@@ -124,6 +150,8 @@ export const chatConversationView = z.object({
   lastStaffAt: z.string().nullable(),
   closedAt: z.string().nullable(),
   became: z.object({ table: z.string(), key: z.string() }).nullable(),
+  /** A signed-in visitor: the website that vouched, and when it first and last proved them; null: a stranger. */
+  verified: z.object({ site: z.string(), at: z.string(), lastAt: z.string().nullable() }).nullable(),
 });
 
 export const chatMessageView = z.object({
@@ -190,6 +218,15 @@ export const chatStatusReply = z.object({
     businessName: z.string(),
     /** The zone the chat's hours are in: its own, else its database's, else UTC. */
     timeZone: z.string(),
+    /** Signed-in visitors: whether the chat can keep them, the address a website's token names, the websites with a key, and the day's refused identities by reason. */
+    identity: z
+      .object({
+        columns: z.boolean(),
+        audience: z.string().nullable(),
+        websites: z.array(z.object({ origin: z.string(), fingerprint: z.string(), addedAt: z.string() })),
+        refusals: z.array(z.object({ reason: z.enum(IDENTITY_REFUSALS), count: z.number().int() })),
+      })
+      .optional(),
   }),
 });
 
@@ -279,6 +316,20 @@ export const chatTicketsReply = z.object({
         last: z.object({ side: z.string(), body: z.string(), at: z.string().nullable() }).nullable(),
       }),
     ),
+  }),
+});
+
+export const chatAvailableBody = z.object({ available: z.boolean() });
+export const chatAvailableReply = z.object({
+  data: z.object({
+    /** The person's own switch, and whether they count as there now. */
+    mine: z.object({ available: z.boolean(), here: z.boolean() }),
+    /** The colleagues whose switch is on and who may answer the chat, by name, each with whether they are there now. */
+    people: z.array(person.extend({ here: z.boolean() })),
+    /** Someone is there to answer: what the window's `here` says while the setting is on. */
+    someone: z.boolean(),
+    /** The chat's "Show as open only while someone is available" (`needs_someone`). */
+    needsSomeone: z.boolean(),
   }),
 });
 
@@ -877,6 +928,81 @@ export function chatStaffRoutes(deps: ChatStaffRoutesDeps): FastifyPluginAsyncZo
       },
     );
 
+    if (deps.presence !== undefined) {
+      const presence = deps.presence;
+
+      /** The switch and who is there, as both available routes answer it. */
+      const availableOf = async (chat: LiveChat, me: string): Promise<z.infer<typeof chatAvailableReply>['data']> => {
+        const at = now();
+        const people = [];
+        let someone = false;
+        for (const one of await presence.people(chat, at)) {
+          if (!one.answers) continue;
+          someone ||= one.here;
+          const named = await staff.person(one.userId);
+          if (named !== null) people.push({ ...named, here: one.here });
+        }
+        return {
+          mine: await presence.mine(chat, me, at),
+          people: people.sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id)),
+          someone,
+          needsSomeone: chat.settings.needsSomeone,
+        };
+      };
+
+      app.get(
+        '/chat/:addOn/available',
+        {
+          preHandler: [app.requireAuth],
+          schema: {
+            tags,
+            summary: 'Who is there to answer a website chat',
+            description:
+              'The person\'s own "Available" switch, the colleagues whose switch is on and who may answer the chat (each with whether a dashboard page of theirs is open, or they made a request, in the last 10 minutes), whether anyone is there, and whether the chat shows it to visitors (`needs_someone`). For someone who may read the chat\'s conversations.',
+            params,
+            querystring: query,
+            response: { 200: chatAvailableReply },
+          },
+        },
+        async (request) => {
+          const chat = await chatOf(request.params.addOn, request.query.install);
+          const actor = actorOf(request);
+          if (!(await request.can(`table:${chat.connectionId}:${chat.conversations.table.id}:read`))) {
+            throw new ForbiddenError('Only someone who may read the chat’s conversations reads this.', 'TABLE_FORBIDDEN', { reason: 'chat-read' });
+          }
+          return { data: await availableOf(chat, actor.id) };
+        },
+      );
+
+      app.post(
+        '/chat/:addOn/available',
+        {
+          preHandler: [app.requireAuth],
+          config: write,
+          schema: {
+            tags,
+            summary: 'Switch "Available" for a website chat',
+            description:
+              'The person\'s own switch, on or off. While it is on and a dashboard page of theirs is open (or they made a request in the last 10 minutes), the chat counts them as there to answer. Only for someone who may answer the chat\'s conversations; nobody switches a colleague.',
+            params,
+            querystring: query,
+            body: chatAvailableBody,
+            response: { 200: chatAvailableReply },
+          },
+        },
+        async (request) => {
+          const chat = await chatOf(request.params.addOn, request.query.install);
+          const actor = actorOf(request);
+          if (!(await request.can(`table:${chat.connectionId}:${chat.conversations.table.id}:update`))) {
+            throw new ForbiddenError('Only someone who may answer the chat’s conversations does this.', 'TABLE_FORBIDDEN', { reason: 'chat-update' });
+          }
+          await presence.set(chat, actor.id, request.body.available, now());
+          await audit(request, chat, 'chat.available', null, { available: request.body.available });
+          return { data: await availableOf(chat, actor.id) };
+        },
+      );
+    }
+
     app.get(
       '/chat/:addOn/inbox',
       {
@@ -1016,6 +1142,7 @@ export function chatStaffRoutes(deps: ChatStaffRoutesDeps): FastifyPluginAsyncZo
               defaultLanguage: language,
               businessName: await businessName(meta, { origin: status.publicOrigin }),
               timeZone,
+              ...(deps.identity === undefined ? {} : { identity: await identityStatus(meta, chat, status.publicOrigin, deps.identity, now()) }),
             },
           };
         },

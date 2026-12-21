@@ -172,6 +172,11 @@ class FakeDoor implements ChatDoorClient {
     return { state: 'sent' as const, message, conversation: { state: this.state }, token: 'tok' };
   }
 
+  async identify() {
+    this.calls.push('identify');
+    return { state: 'saved' as const, conversation: { state: this.state, language: 'en-US' }, token: 'tok' };
+  }
+
   async poll(_token: string, after: string) {
     this.calls.push(`poll:${after}`);
     if (this.pollNext !== null) return this.pollNext();
@@ -446,6 +451,23 @@ describe('the conversation', () => {
     await screen.findByText('do you take away our old desks?');
     return panel;
   }
+
+  it('a visitor their website signed in is thanked at the address it proved, never asked for one; only their name may change', async () => {
+    door.state = 'waiting';
+    door.startNext = () => {
+      const message = door.add('visitor', 'my invoice is wrong');
+      return { token: 'tok', conversation: { state: 'waiting', language: 'en-US' }, messages: [message], cursor: message.id, ...door.hours, signedIn: { email: 'marta@lumen.example' } } as never;
+    };
+    await show();
+    const panel = await openPanel();
+    await say('my invoice is wrong');
+    expect(await within(panel).findByText('Signed in as marta@lumen.example. We’ll reply there if you close this page.')).toBeInTheDocument();
+    expect(within(panel).queryByLabelText('Your e-mail (optional)')).toBeNull();
+    await userEvent.type(within(panel).getByLabelText('Your name (optional)'), 'Marta');
+    await userEvent.click(within(panel).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(door.detailsSent).toEqual([{ name: 'Marta' }]));
+    expect(await line(panel, 'Thanks, Marta. If you leave, we’ll reply to marta@lumen.example.')).toBeInTheDocument();
+  });
 
   it('marks an automatic answer, with Talk to a person under the latest while answers run; Talk hands it to a person', async () => {
     const panel = await startChat();
@@ -880,5 +902,62 @@ describe('the badge in the dark', () => {
     // The dark rule's ink, else the light rule's (what the dark theme would inherit).
     const ink = /\.xc\[data-theme="dark"\]\s+\.xc-badge\s*\{[^}]*?\bcolor:\s*(#[0-9a-f]{6})/i.exec(css)?.[1] ?? /\.xc-badge\s*\{[^}]*?\bcolor:\s*(#[0-9a-f]{6})/i.exec(css)?.[1];
     expect(contrast(ink!, darkRed!)).toBeGreaterThanOrEqual(4.5);
+  });
+});
+
+describe('whether someone is there (only when the chat says it)', () => {
+  const NOBODY = 'Nobody is available right now. Someone will answer as soon as they’re in.';
+  const headerOf = (panel: HTMLElement): string => (panel.querySelector('.xc-hours')?.textContent ?? '').replace(/\s+/g, ' ').trim();
+
+  it('says plainly that nobody is available in hours with nobody there, over the welcome, and the chat still starts', async () => {
+    door.reply = config({ here: false, welcome: 'Ask us anything about desks.' });
+    door.hours = { ...OPEN, here: false };
+    await show();
+    const panel = await openPanel();
+    expect(headerOf(panel)).toBe(NOBODY);
+    expect(panel.textContent).not.toContain('Ask us anything about desks.');
+    // Nobody there is not "closed": the box is there, and a message starts the chat with the answers.
+    await say('do you take away our old desks?');
+    expect(await screen.findByText('do you take away our old desks?')).toBeInTheDocument();
+    expect(within(panel).queryByRole('button', { name: /Send your question/ })).toBeNull();
+  });
+
+  it('says what it always said when someone is there, or when the chat does not say', async () => {
+    for (const here of [true, undefined]) {
+      door = new FakeDoor();
+      door.reply = config(here === undefined ? {} : { here });
+      await show();
+      const panel = await openPanel();
+      expect(headerOf(panel), String(here)).toMatch(/^Open today until /);
+      cleanup();
+    }
+  });
+
+  it('follows each poll: someone comes in, and the header says the hours again', async () => {
+    door.reply = config({ here: false });
+    door.hours = { ...OPEN, here: false };
+    await show();
+    const panel = await openPanel();
+    await say('anyone there?');
+    await screen.findByText('anyone there?');
+    expect(headerOf(panel)).toBe(NOBODY);
+    door.hours = { ...OPEN, here: true };
+    await pollNow();
+    await waitFor(() => expect(headerOf(panel)).toMatch(/^Open today until /));
+  });
+
+  it('outside hours says when it opens, never that nobody is available', async () => {
+    door.reply = config({ ...CLOSED, automatic: false, here: false });
+    await show();
+    const panel = await openPanel();
+    expect(headerOf(panel)).toBe('Opens tomorrow at 9:00');
+  });
+
+  it('says it in the visitor’s language', async () => {
+    door.reply = config({ here: false, language: 'de-DE', languages: ['en-US', 'de-DE'] });
+    await show({ tag: 'de-DE' });
+    await userEvent.click(await screen.findByRole('button', { name: /^Chat mit Meridian/ }));
+    const panel = await screen.findByRole('dialog');
+    expect(headerOf(panel)).toBe('Gerade ist niemand erreichbar. Wir antworten Ihnen, sobald jemand da ist.');
   });
 });

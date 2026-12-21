@@ -35,7 +35,8 @@ export default {
     "needQuestion": "Write your question first.",
     "question": "Your question",
     "save": "Save",
-    "send": "Send"
+    "send": "Send",
+    "signedIn": "Signed in as {email}. We’ll reply there if you close this page."
   },
   "close": "Close chat",
   "closed": "This chat was closed · {time}",
@@ -59,7 +60,8 @@ export default {
   "hide": "Hide chat",
   "hours": {
     "openUntil": "Open today until {time}",
-    "opens": "{day, select, today {Opens today at {time}} tomorrow {Opens tomorrow at {time}} date {Opens on {date} at {time}} other {Opens {weekday} at {time}}}"
+    "opens": "{day, select, today {Opens today at {time}} tomorrow {Opens tomorrow at {time}} date {Opens on {date} at {time}} other {Opens {weekday} at {time}}}",
+    "nobody": "Nobody is available right now. Someone will answer as soon as they’re in."
   },
   "hoursEnded": {
     "next": "{day, select, today {{business}’s hours ended at {closing}. A person may still answer; if not, we’ll reply after {time} today.} tomorrow {{business}’s hours ended at {closing}. A person may still answer; if not, we’ll reply after {time} tomorrow.} date {{business}’s hours ended at {closing}. A person may still answer; if not, we’ll reply on {date} after {time}.} other {{business}’s hours ended at {closing}. A person may still answer; if not, we’ll reply on {weekday} after {time}.}}",

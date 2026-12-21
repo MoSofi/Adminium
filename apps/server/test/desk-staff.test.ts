@@ -201,6 +201,9 @@ for (const [dialect, available] of LEGS) {
       const again = await reply('ana', id, { body: 'Hi again', version: 2, retryKey: 'reply-key-0001' });
       expect(data<{ again: boolean; message: string }>(again)).toMatchObject({ again: true, message: answer.message });
       expect((await rows('ticket_messages', `ticket_id = '${String(id)}' AND side = 'agent'`)).length).toBe(1);
+      // A retry key longer than a message keeps is refused before anything is written, on every engine alike.
+      expect(said(await reply('ana', id, { body: 'Too long a key', version: 2, retryKey: 'r'.repeat(65) }))).toBe('422 VALIDATION_FAILED');
+      expect((await rows('ticket_messages', `ticket_id = '${String(id)}' AND side = 'agent'`)).length).toBe(1);
       // Taken by the relay: its round stops as of the reply, and the kept Solved is taken.
       await accepted(answer.message);
       expect((await one('tickets', id))['state']).toBe('solved');

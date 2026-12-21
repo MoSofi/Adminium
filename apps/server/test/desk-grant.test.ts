@@ -5,7 +5,7 @@
  * is never given one, an app with no desk table cannot give one, and an
  * update that adds one is asked about.
  */
-import { installFloorWords, WORD_FLOORS, type Manifest } from '@adminium/manifest';
+import { DESK_INTAKE_FLOOR, installFloorWords, WORD_FLOORS, type Manifest } from '@adminium/manifest';
 import { describe, expect, it } from 'vitest';
 
 import { deskGrantsOf, grantsAdded, roleIssues } from '../src/apps/manifest-roles.js';
@@ -73,5 +73,16 @@ describe('the desk rights', () => {
   it('ask for the release that reads them', () => {
     expect(WORD_FLOORS['roles.desk']).toBeDefined();
     expect(installFloorWords(app(['desk:@:assign']) as never).map((one) => one.word)).toContain('roles.desk');
+    // The trusted door's right came later: a release of its own.
+    expect(installFloorWords(app(['desk:@:intake']) as never).map((one) => one.word)).toContain('roles.deskIntake');
+    expect(installFloorWords(app(['desk:@:intake']) as never).map((one) => one.word)).not.toContain('roles.desk');
+    expect(WORD_FLOORS['roles.deskIntake']).toBe(DESK_INTAKE_FLOOR);
+  });
+
+  it('give a key the trusted door alone: intake is shown on the install check, and no other right comes with it', () => {
+    expect(deskGrantsOf(app(['desk:@:intake']))).toEqual([{ role: 'helpdesk-lead', roleName: 'Lead', action: 'intake' }]);
+    const intake = appDeskPermission('helpdesk', 'intake');
+    for (const other of DESK_ACTIONS.filter((action) => action !== 'intake')) expect(isGranted(new Set([intake]), appDeskPermission('helpdesk', other))).toBe(false);
+    expect(isGranted(new Set([intake]), 'app:helpdesk:staff')).toBe(false);
   });
 });

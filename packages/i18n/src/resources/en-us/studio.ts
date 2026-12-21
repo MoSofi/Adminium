@@ -984,6 +984,7 @@ export default {
         "release": "{roles} can let held mail through to the desk.",
         "macros": "{roles} can edit the desk’s saved replies.",
         "reports": "{roles} can read the desk’s reports.",
+        "intake": "A key made from {roles} can open requests at the desk from another service, for people it has signed in and for guests who confirm by email. It reads nothing.",
         "settings": "{roles} can change the desk’s settings."
       }
     },
@@ -6048,6 +6049,22 @@ export default {
         "copyLabel": "Copy the snippet",
         "strict": "If your website sets a content security policy, allow {origin} in its script-src and frame-src.",
         "show": "Show the real screen"
+      },
+      "key": {
+        "none": "Signed-in visitors: no key",
+        "set": "Signed-in visitors: key set",
+        "add": "Add a key",
+        "replace": "Replace",
+        "remove": "Remove key",
+        "removeLabel": "Remove the key of {url}",
+        "label": "The website’s public key",
+        "help": "Anyone with this website’s private key can tell the chat who a visitor is. Paste only the public key the website gives you.",
+        "save": "Save key",
+        "cancel": "Cancel",
+        "saved": "Key saved",
+        "removed": "Key removed",
+        "failed": "The key was not saved. Try again.",
+        "bad": "That isn’t an Ed25519 public key. Paste the whole block that starts with -----BEGIN PUBLIC KEY-----."
       }
     },
     "reach": {

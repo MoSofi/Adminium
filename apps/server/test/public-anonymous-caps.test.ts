@@ -94,6 +94,9 @@ describe('anonymous caps', () => {
     expect(mailboxOf('A.na@gmail.com'.toLowerCase())).toBe('ana@gmail.com');
     // Dots are a real difference on any other domain.
     expect(mailboxOf('a.na@example.com')).toBe('a.na@example.com');
+    // A domain as the DNS spells it, and a full-width letter as the letter.
+    expect(mailboxOf('x@bücher.de')).toBe('x@xn--bcher-kva.de');
+    expect(mailboxOf('ｘ@xn--bcher-kva.de')).toBe('x@xn--bcher-kva.de');
     expect(capValue(' Ana+2@Example.COM ')).toBe('ana@example.com');
   });
 

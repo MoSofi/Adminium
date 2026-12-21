@@ -345,6 +345,8 @@ export interface ListedWebsite {
   /** Who listed it; null once they are no longer known. */
   addedBy: { id: string; name: string } | null;
   addedAt: number;
+  /** Its signed-in visitors' key, by its fingerprint (never the key itself); null or absent: none. */
+  identityKey?: { fingerprint: string; addedBy: { id: string; name: string } | null; addedAt: number } | null;
 }
 
 export interface WebsitesList {
@@ -394,4 +396,9 @@ export async function addWebsites(lines: string[]): Promise<WebsitesList> {
 
 export async function removeWebsite(origin: string): Promise<WebsitesList> {
   return (await api.post<{ data: WebsitesList }>('/api/v1/privacy/websites/remove', { origin })).data;
+}
+
+/** A website's signed-in visitors' key: a PEM block or the key in base64 sets or replaces it; null removes it. A 422 is not an Ed25519 public key. */
+export async function setWebsiteKey(origin: string, key: string | null): Promise<WebsitesList> {
+  return (await api.post<{ data: WebsitesList }>('/api/v1/privacy/websites/identity-key', { origin, key })).data;
 }

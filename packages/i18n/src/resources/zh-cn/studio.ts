@@ -984,6 +984,7 @@ export default {
         "release": "{roles}可以把被拦下的邮件放行到客服台。",
         "macros": "{roles}可以编辑客服台的已存回复。",
         "reports": "{roles}可以查看客服台的报表。",
+        "intake": "用{roles}创建的密钥可以从另一项服务向客服台提交请求，代该服务已登录的人提交，也代通过邮件确认的访客提交。它什么都不能读取。",
         "settings": "{roles}可以更改客服台的设置。"
       }
     },
@@ -6048,6 +6049,22 @@ export default {
         "copyLabel": "复制代码片段",
         "strict": "如果您的网站设置了内容安全策略，请在 script-src 和 frame-src 中允许 {origin}。",
         "show": "显示真实页面"
+      },
+      "key": {
+        "none": "已登录访客：没有密钥",
+        "set": "已登录访客：已设置密钥",
+        "add": "添加密钥",
+        "replace": "替换",
+        "remove": "移除密钥",
+        "removeLabel": "移除 {url} 的密钥",
+        "label": "网站的公钥",
+        "help": "任何持有此网站私钥的人都能告诉聊天访客是谁。只粘贴网站给你的公钥。",
+        "save": "保存密钥",
+        "cancel": "取消",
+        "saved": "密钥已保存",
+        "removed": "密钥已移除",
+        "failed": "密钥未保存。请重试。",
+        "bad": "这不是 Ed25519 公钥。请粘贴以 -----BEGIN PUBLIC KEY----- 开头的完整内容。"
       }
     },
     "reach": {

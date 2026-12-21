@@ -120,14 +120,14 @@ Forty-eight namespaces. Counts are operations, not paths.
 | `/api/v1/branding/*` | 4 | Instance name, colours and logo (read is public; writes are admin) |
 | `/api/v1/calendar-feed/*` | 2 | A person’s private calendar link on a booking table: whether you may renew it, the link itself for its own person only, and a new link that ends the old one. Each route asks your reach on that person’s row |
 | `/api/v1/calendar-sync/*` | 6 | A person’s connected calendar as the desk uses it: its state, the calendars read, busy times with no words, "Sync now", and clashes with a booking and keeping them. Each route asks the person’s reach on the row, and an API key acts for nobody here |
-| `/api/v1/chat/*` | 21 | A website chat, for staff: whether its automatic answers can call an AI service and a question tried on them; the visitor on the page or gone; taking, replying (also mailed to a visitor who left an address and the page), closing and reopening a conversation; an enquiry made from it under the person’s own create; a reply drafted by Milo; everything its settings page shows; and the breaker’s pause on new chats |
+| `/api/v1/chat/*` | 23 | A website chat, for staff: whether its automatic answers can call an AI service and a question tried on them; the visitor on the page or gone; taking, replying (also mailed to a visitor who left an address and the page), closing and reopening a conversation; an enquiry made from it under the person’s own create; a reply drafted by Milo; everything its settings page shows; and the breaker’s pause on new chats |
 | `/api/v1/connect/*` | 3 | Connect Supabase: the one-time hand-off from an operator's connect service (ADMINIUM_SUPABASE_CONNECT_URL). Start, the return with its one-time code, and the password for an existing project |
 | `/api/v1/connected-accounts/*` | 4 | A person’s own outside account on a row of an app (a team member’s calendar): its state, connecting it, a one-time link sent to the address on the row or copied, and ending the connection. Each route asks the person’s reach on that row and the app’s named action, and an API key acts for nobody here |
 | `/api/v1/connections/*` | 30 | Databases Adminium is pointed at — CRUD, connection test, introspection, schema snapshots, diffs, overrides, and generation |
 | `/api/v1/consent/*` | 7 | Consent and the do-not-email list — the list itself (search, add, remove), and a record's consent: its standing per purpose, its history, recording a yes, "Replied" and "They said no" |
 | `/api/v1/data/*` | 26 | Rows in your database — list, read, create, update, delete, bulk write, undo, and inbound references |
 | `/api/v1/designer/*` | 2 | Adminium Designer on a server people reach — whether it is allowed and switched on, and the switch itself (a Super Admin, with their password). The Designer’s own routes exist only while the server runs it |
-| `/api/v1/desk/*` | 32 | A support desk’s reads on an app’s ticket table: the open tickets you reach, banded and ordered by the server’s clock with each view’s count, and the desk’s figures over a period for a holder of its reports right. A table that is not a desk, or one you may not read, is not there |
+| `/api/v1/desk/*` | 34 | A support desk’s reads on an app’s ticket table: the open tickets you reach, banded and ordered by the server’s clock with each view’s count, and the desk’s figures over a period for a holder of its reports right. A table that is not a desk, or one you may not read, is not there. `requests` is the desk’s trusted door: another service opens a request there with a key whose role holds the desk’s `intake` right alone, for a person it signed in or for a guest who confirms by email |
 | `/api/v1/documents/*` | 14 | Documents drawn from your own records — the register of what was issued, the bytes behind each one, and the mappings that say which columns make which document. A document keeps a frozen copy of what it was drawn from, so editing or deleting the source row never changes an invoice somebody already has. Reading one needs read access to every table its mapping uses; a caller without all of them is told the document exists and not what is in it. |
 | `/api/v1/email/*` | 9 | The marketing mail settings — each sender’s DKIM key and DNS checks, where replies go, and the addresses a mail service calls to report bounces and spam (no reply ever carries a key or a secret) |
 | `/api/v1/email-audience/*` | 8 | A campaign to the people of a table — the tables you may send to, their saved views, the first send’s review of people ticked before records were kept, the owner’s switch for existing customers, and a table’s e-mail settings (whether campaigns may mail it, its address and name columns) |
@@ -162,7 +162,7 @@ Forty-eight namespaces. Counts are operations, not paths.
 | `/api/v1/people` | 1 | Names and ids of staff, for picking somebody (an owner, a hand-over) |
 | `/api/v1/permissions` | 1 | The permission catalog every role is built from |
 | `/api/v1/presence` | 1 | Someone is using this dashboard: an empty answer the dashboard asks for once a minute while its person is active, only where the operator set ADMINIUM_PRESENCE=on, for a proxy that counts any request as use |
-| `/api/v1/privacy/*` | 40 | A person’s data by their e-mail address — finding everything kept about them, downloading it as a .zip of JSON and CSV, erasing them in place (with a preview of what goes and what stays), and how long things are kept — plus the privacy notice (business name, notice address), the sender’s postal address and visitor counting (Off, Counts only or Per visitor, and the visitor banner’s words). Needs privacy.manage (only the Super Admin holds it unless granted) and a signed-in person; the postal address needs settings.manage. |
+| `/api/v1/privacy/*` | 41 | A person’s data by their e-mail address — finding everything kept about them, downloading it as a .zip of JSON and CSV, erasing them in place (with a preview of what goes and what stays), and how long things are kept — plus the privacy notice (business name, notice address), the sender’s postal address and visitor counting (Off, Counts only or Per visitor, and the visitor banner’s words). Needs privacy.manage (only the Super Admin holds it unless granted) and a signed-in person; the postal address needs settings.manage. |
 | `/api/v1/project/*` | 13 | A project folder on the server that runs one — which pages and schema customizations differ from the deployed files, settling a page changed on both sides, the changed copies `adminium pull --from` writes into the project, running the project’s actions, the built files of its own pages and widgets, and what Studio shows about the project |
 | `/api/v1/public/*` | 102 | The scoped public API for customer- and staff-facing pages (off by default) |
 | `/api/v1/public-api/*` | 3 | Turn the public API on or off, and see whether this instance opted in |
@@ -526,6 +526,8 @@ GET /api/v1/chat/{addOn}/conversations/{id}/link
 GET /api/v1/chat/{addOn}/tickets
 POST /api/v1/chat/{addOn}/conversations/{id}/hand
 GET /api/v1/chat/{addOn}/conversations/{id}/people
+GET /api/v1/chat/{addOn}/available
+POST /api/v1/chat/{addOn}/available
 GET /api/v1/chat/{addOn}/inbox
 GET /api/v1/chat/{addOn}/holidays
 POST /api/v1/chat/{addOn}/conversations/{id}/draft
@@ -671,6 +673,8 @@ POST /api/v1/desk/{connectionId}/{table}/tickets/{ticket}/spam
 POST /api/v1/desk/{connectionId}/{table}/tickets/{ticket}/not-spam
 GET /api/v1/desk/{connectionId}/{table}/allowed
 DELETE /api/v1/desk/{connectionId}/{table}/allowed/{held}
+GET /api/v1/desk/{connectionId}/{table}/requests
+POST /api/v1/desk/{connectionId}/{table}/requests
 ```
 
 ### `/documents`
@@ -1251,6 +1255,7 @@ GET /api/v1/privacy/websites
 POST /api/v1/privacy/websites
 GET /api/v1/privacy/embeds
 POST /api/v1/privacy/websites/remove
+POST /api/v1/privacy/websites/identity-key
 GET /api/v1/privacy/postal-address
 PUT /api/v1/privacy/postal-address
 POST /api/v1/privacy/find

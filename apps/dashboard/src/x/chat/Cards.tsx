@@ -43,6 +43,8 @@ export function HandCard(props: {
   name: string;
   email: string;
   saved: boolean;
+  /** The address the visitor's website proved: shown, never asked for or changed. */
+  signedIn?: string | null;
   newTab: string;
   /** What the door's "too many" asks the visitor to wait, in words. */
   waitWords: (retryAfter: number | null) => string;
@@ -70,7 +72,7 @@ export function HandCard(props: {
     event.preventDefault();
     if (busy) return;
     const n = name.trim();
-    const e = email.trim();
+    const e = props.signedIn ?? email.trim();
     if (n === '' && e === '') return setError(t('xChat:card.needOne', 'Add your name or e-mail first.'));
     if (e !== '' && !looksLikeEmail(e)) return setError(t('xChat:card.badEmail', 'Enter an e-mail like name@company.example'));
     setBusy(true);
@@ -132,25 +134,29 @@ export function HandCard(props: {
               }}
             />
           </Field>
-          <Field id={`${id}-email`} label={t('xChat:card.emailOptional', 'Your e-mail (optional)')}>
-            <input
-              id={`${id}-email`}
-              type="email"
-              dir="ltr"
-              autoComplete="email"
-              placeholder="name@company.example"
-              value={email}
-              aria-invalid={error === '' ? 'false' : 'true'}
-              aria-describedby={error === '' ? helper : `${helper} ${errorId}`}
-              onChange={(event) => {
-                setEmail(event.target.value);
-                setError('');
-              }}
-            />
-            <p id={helper} className="xc-helper">
-              {t('xChat:card.helper', 'So we can reply if you close this page.')}
-            </p>
-          </Field>
+          {props.signedIn ? (
+            <SignedInLine email={props.signedIn} />
+          ) : (
+            <Field id={`${id}-email`} label={t('xChat:card.emailOptional', 'Your e-mail (optional)')}>
+              <input
+                id={`${id}-email`}
+                type="email"
+                dir="ltr"
+                autoComplete="email"
+                placeholder="name@company.example"
+                value={email}
+                aria-invalid={error === '' ? 'false' : 'true'}
+                aria-describedby={error === '' ? helper : `${helper} ${errorId}`}
+                onChange={(event) => {
+                  setEmail(event.target.value);
+                  setError('');
+                }}
+              />
+              <p id={helper} className="xc-helper">
+                {t('xChat:card.helper', 'So we can reply if you close this page.')}
+              </p>
+            </Field>
+          )}
           {error === '' ? null : (
             <p id={errorId} role="alert" className="xc-error">
               {error}
@@ -165,6 +171,16 @@ export function HandCard(props: {
   );
 }
 
+/** The address a visitor's website proved, in place of the e-mail field: the reply goes there. */
+function SignedInLine({ email }: { email: string }): ReactNode {
+  const t = useT();
+  return (
+    <p className="xc-helper" dir="auto">
+      {t('xChat:card.signedIn', 'Signed in as {email}. We’ll reply there if you close this page.', { email })}
+    </p>
+  );
+}
+
 /** The away sentence's words, and what "after …" says once a question is sent. */
 export interface AwayWords {
   text: string;
@@ -176,6 +192,8 @@ export function AwayCard(props: {
   words: AwayWords;
   /** The address the reply goes to, once the question is sent (kept while the window is closed and opened again). */
   sentTo: string | null;
+  /** The person signed in on the visitor's website: no e-mail is asked for, and the reply goes to theirs. */
+  signedIn?: string | null;
   newTab: string;
   /** What the door's "too many" asks the visitor to wait, in words. */
   waitWords: (retryAfter: number | null) => string;
@@ -203,10 +221,11 @@ export function AwayCard(props: {
     event?.preventDefault();
     if (status === 'checking') return;
     const q = question.trim();
-    const e = email.trim();
+    const signed = props.signedIn ?? null;
+    const e = signed === null ? email.trim() : '';
     if (q === '') return setError(t('xChat:card.needQuestion', 'Write your question first.'));
-    if (e === '') return setError(t('xChat:card.needEmail', 'Enter your e-mail so we can reply.'));
-    if (!looksLikeEmail(e)) return setError(t('xChat:card.badEmail', 'Enter an e-mail like name@company.example'));
+    if (signed === null && e === '') return setError(t('xChat:card.needEmail', 'Enter your e-mail so we can reply.'));
+    if (signed === null && !looksLikeEmail(e)) return setError(t('xChat:card.badEmail', 'Enter an e-mail like name@company.example'));
     setError('');
     setStatus('checking');
     const result = await props.onSend({ question: q, name: name.trim(), email: e });
@@ -274,22 +293,26 @@ export function AwayCard(props: {
           }}
         />
       </Field>
-      <Field id={`${id}-email`} label={t('xChat:card.email', 'Your e-mail')}>
-        <input
-          id={`${id}-email`}
-          type="email"
-          dir="ltr"
-          autoComplete="email"
-          placeholder="name@company.example"
-          value={email}
-          aria-invalid={error === '' ? 'false' : 'true'}
-          aria-describedby={error === '' ? undefined : errorId}
-          onChange={(event) => {
-            setEmail(event.target.value);
-            setError('');
-          }}
-        />
-      </Field>
+      {props.signedIn ? (
+        <SignedInLine email={props.signedIn} />
+      ) : (
+        <Field id={`${id}-email`} label={t('xChat:card.email', 'Your e-mail')}>
+          <input
+            id={`${id}-email`}
+            type="email"
+            dir="ltr"
+            autoComplete="email"
+            placeholder="name@company.example"
+            value={email}
+            aria-invalid={error === '' ? 'false' : 'true'}
+            aria-describedby={error === '' ? undefined : errorId}
+            onChange={(event) => {
+              setEmail(event.target.value);
+              setError('');
+            }}
+          />
+        </Field>
+      )}
       {error === '' ? null : (
         <p id={errorId} role="alert" className="xc-error">
           {error}

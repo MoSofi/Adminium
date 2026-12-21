@@ -56,6 +56,7 @@ import type { DeskConfirmAsk } from '../../desk/confirm-ask.js';
 import type { DeskHeld } from '../../desk/held.js';
 import type { DeskMacros } from '../../desk/macros.js';
 import type { DeskMerge } from '../../desk/merge.js';
+import { DESK_RETRY_KEY_MOST } from '../../desk/intake.js';
 import { holdsDeskRight } from '../../desk/rights.js';
 import type { DeskSpam } from '../../desk/spam.js';
 import type { DeskDone, DeskPlace, DeskStaff, DeskStaffChange } from '../../desk/staff.js';
@@ -84,7 +85,7 @@ const words = z.string().min(1).max(100_000);
 const fileIds = z.array(key).max(10).default([]);
 const handState = z.enum(['open', 'waiting', 'on_hold', 'solved']);
 
-const replyBody = z.object({ body: words, version: z.number().int().min(0), then: handState.nullable().default(null), retryKey: z.string().min(8).max(100).nullable().default(null), files: fileIds }).strict();
+const replyBody = z.object({ body: words, version: z.number().int().min(0), then: handState.nullable().default(null), retryKey: z.string().min(8).max(DESK_RETRY_KEY_MOST).nullable().default(null), files: fileIds }).strict();
 const repliedReply = z.object({ data: z.object({ message: z.string(), delivery: z.string(), again: z.boolean() }) });
 const okReply = z.object({ data: z.record(z.string(), z.unknown()) });
 const macroLine = z.object({
@@ -375,7 +376,7 @@ export function deskVerbRoutes(deps: DeskVerbRouteDeps): FastifyPluginAsyncZod {
               reply: z
                 .object({
                   version: z.number().int().min(0),
-                  retryKey: z.string().min(8).max(100).nullable().default(null),
+                  retryKey: z.string().min(8).max(DESK_RETRY_KEY_MOST).nullable().default(null),
                   body: words.optional(),
                   files: fileIds,
                   // The person's own "send and set": null sets none; left out, the saved reply's state is taken.

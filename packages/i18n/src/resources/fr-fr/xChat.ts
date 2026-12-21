@@ -35,7 +35,8 @@ export default {
     "needQuestion": "Écrivez d’abord votre question.",
     "question": "Votre question",
     "save": "Enregistrer",
-    "send": "Envoyer"
+    "send": "Envoyer",
+    "signedIn": "Connecté en tant que {email}. Si vous fermez cette page, nous répondrons à cette adresse."
   },
   "close": "Fermer la discussion",
   "closed": "Cette discussion a été fermée · {time}",
@@ -59,7 +60,8 @@ export default {
   "hide": "Masquer la discussion",
   "hours": {
     "openUntil": "Ouvert aujourd’hui jusqu’à {time}",
-    "opens": "{day, select, today {Ouvre aujourd’hui à {time}} tomorrow {Ouvre demain à {time}} date {Ouvre le {date} à {time}} other {Ouvre {weekday} à {time}}}"
+    "opens": "{day, select, today {Ouvre aujourd’hui à {time}} tomorrow {Ouvre demain à {time}} date {Ouvre le {date} à {time}} other {Ouvre {weekday} à {time}}}",
+    "nobody": "Personne n’est disponible pour le moment. Quelqu’un vous répondra dès son arrivée."
   },
   "hoursEnded": {
     "next": "{day, select, today {Les horaires de {business} se sont terminés à {closing}. Une personne peut encore répondre ; sinon, nous répondrons aujourd’hui après {time}.} tomorrow {Les horaires de {business} se sont terminés à {closing}. Une personne peut encore répondre ; sinon, nous répondrons demain après {time}.} date {Les horaires de {business} se sont terminés à {closing}. Une personne peut encore répondre ; sinon, nous répondrons le {date} après {time}.} other {Les horaires de {business} se sont terminés à {closing}. Une personne peut encore répondre ; sinon, nous répondrons {weekday} après {time}.}}",

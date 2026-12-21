@@ -431,6 +431,9 @@ export const RATE_BUCKETS = {
   // and each download writes a file of it. A person answering access requests
   // looks up a few addresses an hour; these stop a script walking a list.
   'privacy-find': { max: 120, timeWindowMs: 3_600_000, keyBy: 'principal' },
+  // A desk's trusted door (`routes/desk/intake.ts`): requests another service opens with its key, by that key. Each
+  // key is also held to a day's number, and each signed-in person's mailbox to a few a day (`desk/trusted.ts`).
+  'desk-intake': { max: 120, timeWindowMs: 3_600_000, keyBy: 'principal' },
   'privacy-export': { max: 30, timeWindowMs: 3_600_000, keyBy: 'principal' },
   // Erasing a person: rare, deliberate, and it walks every people table and the audit log.
   'privacy-erase': { max: 30, timeWindowMs: 3_600_000, keyBy: 'principal' },

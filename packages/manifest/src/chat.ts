@@ -109,6 +109,18 @@ export const CHAT_COLUMNS: Readonly<Record<ChatPart, Readonly<Record<string, Cha
     became_key: text(200, true),
     /** How many automatic answers the conversation has had. */
     automatic_count: whole(),
+    /**
+     * A visitor signed in on a listed website, as that website vouched for
+     * them (a signed token): the website's origin and its account id, when it
+     * was first proved (visitor lines before it were written before sign-in),
+     * and when last. The address proved is the conversation's `email`.
+     * Optional: an older add-on has no such columns, and its chat takes no
+     * identity until all four are there.
+     */
+    verified_site: optional(text(255, true)),
+    verified_account: optional(text(64, true)),
+    verified_at: optional(moment(true)),
+    verified_last_at: optional(moment(true)),
   },
   messages: {
     conversation_id: link('conversations'),
@@ -185,6 +197,14 @@ export const CHAT_SETTINGS_COLUMNS: Readonly<Record<string, ChatColumn>> = {
    * Optional: an older add-on has no such column.
    */
   holidays: optional(text(CHAT_HOLIDAYS_MAX, true)),
+  /**
+   * The chat says whether someone is there to answer now: while it is on,
+   * the window's config and polls carry `here` (an agent with "Available" on
+   * at a dashboard in the last ten minutes), and in hours with nobody there
+   * the window says so. Off: as before the column. Optional: an older add-on
+   * has no such column.
+   */
+  needs_someone: optional(bool()),
 };
 
 /** The parts only Adminium writes: staff write the answers. */
