@@ -168,6 +168,55 @@ describe('the memberships word', () => {
     expect(found(paidFor({ payer: 'customer_id' }))).toContain('the member and who pays are two columns');
   });
 
+  it('may let a member pause by the rules of their plan: the rules, the table and the fee’s payable, each needing the others', () => {
+    const word = { allowed: 'pause_on', longest: 'pause_max', aYear: 'pauses_a_year', fee: 'pause_fee', movesTerm: 'pause_moves' };
+    const kept = { table: 'pauses', membership: 'membership_id', from: 'from_on', until: 'until_on', fee: 'fee', state: { column: 'state', unpaid: 'unpaid', booked: 'booked', running: 'running', over: 'over', dropped: 'dropped' } };
+    const paying = periodPayable({ table: 'pauses', amount: { column: 'fee' }, status: { column: 'state', paid: 'booked', from: ['unpaid'] }, payableWhen: [{ column: 'state', eq: 'unpaid' }] });
+    const pausing = (over: { rules?: Doc | null; pauses?: Doc | null; plans?: Doc; payable?: Doc | null } = {}) => {
+      const plans = { ...(entry()['plans'] as Doc), ...(over.rules === null ? {} : { memberPause: over.rules ?? word }), ...over.plans };
+      const doc = app([entry({ plans, ...(over.pauses === null ? {} : { pauses: over.pauses ?? kept }) })], { compatibility: { minAdminiumVersion: MEMBERSHIP_PEOPLE_FLOOR } });
+      columnsOf(doc, 'membership_plans').push({ ref: 'pause_on', type: 'bool', default: false }, { ref: 'pause_max', type: 'int', nullable: true }, { ref: 'pauses_a_year', type: 'int', nullable: true }, { ref: 'pause_fee', type: 'decimal', scale: 2, nullable: true }, { ref: 'pause_moves', type: 'bool', default: false });
+      columnsOf(doc, 'payments').push({ ref: 'pause_id', type: 'fk', references: 'pauses', nullable: true });
+      tables(doc).push({
+        ref: 'pauses',
+        columns: [
+          { ref: 'id', type: 'int', role: 'pk' },
+          { ref: 'membership_id', type: 'fk', references: 'memberships' },
+          { ref: 'from_on', type: 'date' },
+          { ref: 'until_on', type: 'date' },
+          { ref: 'fee', type: 'decimal', scale: 2, default: 0 },
+          { ref: 'paid', type: 'decimal', scale: 2, default: 0, rules: { rollup: { from: 'payments', via: 'pause_id', sum: 'amount' } } },
+          { ref: 'due', type: 'decimal', scale: 2, default: 0, rules: { formula: { max: [0, { sub: ['fee', 'paid'] }] } } },
+          { ref: 'state', type: 'enum', enum: ['unpaid', 'booked', 'running', 'over', 'dropped'], default: 'booked' },
+        ],
+      });
+      if (over.payable !== null) (doc['payments'] as { payables: Doc[] }).payables.push({ ...(over.payable ?? paying), payments: { ...(paying['payments'] as Doc), link: 'pause_id' } });
+      return doc;
+    };
+    expect(issues(pausing())).toEqual([]);
+    expect(membershipEngineColumns(membershipEntrySchema.parse((pausing()['memberships'] as Doc[])[0])).pauses).toEqual(['membership_id', 'from_on', 'until_on', 'fee', 'state']);
+    expect(installFloorWords(pausing()).find((one) => one.word === 'memberships.memberPause')).toEqual({ word: 'memberships.memberPause', path: 'memberships.0.plans.memberPause' });
+    expect(found(pausing({ pauses: null }))).toContain('keeps each pause in a table of the app');
+    expect(found(pausing({ rules: null }))).toContain('say by which columns of a plan they may');
+    // The fee: the plan's, the pause's, the state it waits in and what it is paid through.
+    const { fee: _fee, ...free } = word;
+    expect(found(pausing({ rules: free }))).toContain('both or neither');
+    const { unpaid: _unpaid, ...never } = kept.state;
+    expect(found(pausing({ pauses: { ...kept, state: never } }))).toContain('waits for it in a state of its own');
+    expect(found(pausing({ payable: null }))).toContain('a pause\'s fee is paid through it');
+    expect(found(pausing({ payable: { ...paying, status: { column: 'state', paid: 'over', from: ['unpaid'] } } }))).toContain('moves "state" from "unpaid" to "booked"');
+    expect(found(pausing({ payable: { ...paying, payableWhen: [{ column: 'state', eq: 'booked' }] } }))).toContain('may be paid only while "state" is "unpaid"');
+    const flat = pausing();
+    delete columnOf(flat, 'pauses', 'due')['rules'];
+    expect(found(flat)).toContain('a formula of "fee" and its payments');
+    // Without a fee none of it is asked.
+    const { fee: _kept, ...plain } = kept;
+    expect(issues(pausing({ rules: free, pauses: { ...plain, state: never }, payable: null }))).toEqual([]);
+    expect(found(pausing({ plans: { minimumPeriods: null } }))).toContain('map "plans.minimumPeriods"');
+    expect(found(pausing({ rules: { ...word, longest: 'pause_on' } }))).toContain('"membership_plans.pause_on" must be a whole-number column');
+    expect(found(pausing({ pauses: { ...kept, table: 'membership_periods' } }))).toContain('is a table of another membership already');
+  });
+
   it("may take a no-card trial's credits as a trial period, whose kind the column must take", () => {
     const withTrials = (kinds: string[]) => {
       const doc = app([entry({ periods: { ...(entry()['periods'] as Doc), trials: true } })], { compatibility: { minAdminiumVersion: '0.4.0-rc.14' } });
