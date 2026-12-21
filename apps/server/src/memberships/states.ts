@@ -70,8 +70,10 @@ export interface ProviderReading {
  * is the end of what the member paid for as the engine holds it (its paid
  * periods, less a refunded or lost one).
  */
-export function readProviderState(state: Pick<SubscriptionState, 'status' | 'currentPeriodEnd' | 'firstChargeAt' | 'cancelAtPeriodEnd' | 'cancelAt' | 'pausedBy'>, paidThrough: number | null, now: number, opts: { staffEndedNow?: boolean } = {}): ProviderReading {
-  const ahead = paidThrough !== null && paidThrough > now;
+export function readProviderState(state: Pick<SubscriptionState, 'status' | 'currentPeriodEnd' | 'firstChargeAt' | 'cancelAtPeriodEnd' | 'cancelAt' | 'pausedBy'>, paidThrough: number | null, now: number, opts: { staffEndedNow?: boolean; trialEndsAt?: number | null } = {}): ProviderReading {
+  // A trial cancelled at a service that ends only at once runs to its own end here.
+  const until = paidThrough ?? opts.trialEndsAt ?? null;
+  const ahead = until !== null && until > now;
   const ending = state.cancelAtPeriodEnd || state.cancelAt !== null;
   const renewsOn = ending || state.status === 'ended' || state.status === 'lapsed' || state.status === 'paused' ? null : state.currentPeriodEnd;
   const reading = (status: MembershipStatus, trialEndsAt: number | null = null): ProviderReading => ({ status, renewsOn: status === 'pending' ? null : renewsOn, cancelAtPeriodEnd: ending, trialEndsAt });
