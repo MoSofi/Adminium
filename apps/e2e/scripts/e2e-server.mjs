@@ -328,6 +328,11 @@ try {
             ADMINIUM_VIDEO_API_KEY: process.env.E2E_VIDEO_API_KEY ?? '',
             ADMINIUM_VIDEO_WEBHOOK_SECRET: process.env.E2E_VIDEO_WEBHOOK_SECRET ?? '',
           }),
+      // The address a video service fetches a file kept here from; and Adminium Studio, when a run brings one.
+      ...(process.env.E2E_PUBLIC_ORIGIN === undefined ? {} : { ADMINIUM_PUBLIC_ORIGIN: process.env.E2E_PUBLIC_ORIGIN }),
+      ...(process.env.E2E_STUDIO_URL === undefined
+        ? {}
+        : { NODE_ENV: process.env.NODE_ENV, ADMINIUM_STUDIO_URL: process.env.E2E_STUDIO_URL, ADMINIUM_STUDIO_KEY: process.env.E2E_STUDIO_KEY ?? '' }),
     },
     { port: PORT, host: HOST, dataDir: tempDir },
   );
@@ -492,7 +497,8 @@ try {
       method,
       url,
       ...(payload === undefined ? {} : { payload }),
-      ...(cookie === undefined ? {} : { headers: { cookie } }),
+      // A server given its own address answers on that host only.
+      headers: { host: `${HOST}:${PORT}`, ...(cookie === undefined ? {} : { cookie }) },
     });
     let json = null;
     try {
