@@ -61,10 +61,12 @@ function storedEntry(entry: MembershipEntry, realId: (ref: string) => string | n
   const members = real(entry.members);
   const plans = real(entry.plans.table);
   const periods = real(entry.periods.table);
+  const pauses = entry.pauses === undefined ? null : real(entry.pauses.table);
   for (const [ref, id] of [
     [entry.members, members],
     [entry.plans.table, plans],
     [entry.periods.table, periods],
+    ...(entry.pauses === undefined ? [] : ([[entry.pauses.table, pauses]] as const)),
   ] as const) {
     if (id === null) return { reason: `"${ref}" is not a table the install made` };
   }
@@ -80,6 +82,7 @@ function storedEntry(entry: MembershipEntry, realId: (ref: string) => string | n
       members: members!,
       plans: { ...structuredClone(entry.plans), table: plans!, currency },
       periods: { ...structuredClone(entry.periods), table: periods! },
+      ...(entry.pauses === undefined ? {} : { pauses: { ...structuredClone(entry.pauses), table: pauses! } }),
     },
   };
 }
@@ -107,7 +110,7 @@ export async function installMemberships(input: InstallMembershipsInput): Promis
     const name = `memberships:${entry.members}`;
     const membersTable = input.realId(entry.members);
     // Every table is the app's own: one shared with another app, or taken over, is not the app's to sell memberships in.
-    const notOwn = [entry.members, entry.plans.table, entry.periods.table]
+    const notOwn = [entry.members, entry.plans.table, entry.periods.table, ...(entry.pauses === undefined ? [] : [entry.pauses.table])]
       .map((ref) => {
         const record = made.get(ref);
         if (record === undefined) return `"${ref}" is not a table this app made`;
@@ -124,6 +127,13 @@ export async function installMemberships(input: InstallMembershipsInput): Promis
     if (!input.payables.written.includes(payable)) {
       const why = input.payables.skipped.find((one) => one.entry === payable)?.reason ?? 'it was not set up';
       result.skipped.push({ entry: name, reason: `its periods cannot be paid: the payable "${entry.periods.table}" was refused (${why})` });
+      await off(membersTable);
+      continue;
+    }
+    // …and a pause with a fee through the app's payable on the pauses.
+    if (entry.pauses?.fee !== undefined && !input.payables.written.includes(`payable:${entry.pauses.table}`)) {
+      const why = input.payables.skipped.find((one) => one.entry === `payable:${entry.pauses!.table}`)?.reason ?? 'it was not set up';
+      result.skipped.push({ entry: name, reason: `the fee of a pause cannot be paid: the payable "${entry.pauses.table}" was refused (${why})` });
       await off(membersTable);
       continue;
     }

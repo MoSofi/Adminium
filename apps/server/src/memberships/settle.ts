@@ -41,6 +41,7 @@ import type { SubscriptionLookup } from '../payments/subscription-providers.js';
 import { MEMBERSHIPS_SETTLE_JOB } from './settle-job.js';
 import { mirrorMember, mirrorNewPeriod, mirrorPeriodState, type MirrorDeps } from './mirror.js';
 import { moneyStateOfAttempt } from './money.js';
+import { declinedResume } from './pause-rows.js';
 import { moveFor, readProviderState, type LookReason } from './states.js';
 import { amountPlus, entryOf, quantityTimes } from './plans.js';
 
@@ -282,6 +283,8 @@ export async function settleMembership(deps: SettleDeps, membershipId: string): 
   const written = await repo.periodsOf(membership.id);
   const paidThrough = paidThroughOf(written);
   const firstPaid = written.find((one) => one.kind === 'period' && (one.state === 'paid' || one.state === 'disputed'))?.startsAt ?? null;
+  // A pause its card did not end, still paused at the service: behind here, and tried again (`pauses.ts`).
+  const stayed = state.status === 'paused' ? await declinedResume(deps.meta, membership) : null;
   const moved = await moveWith(
     deps,
     membership,
@@ -290,6 +293,7 @@ export async function settleMembership(deps: SettleDeps, membershipId: string): 
       // A bank debit still on its way may yet be paid: no past-due move while one is.
       if (reading.status === 'past_due' && processing && current.status !== 'past_due') reading = { ...reading, status: current.status };
       // A pause booked from paid-through: the service pauses at once, but the member keeps the days paid; the daily job moves it on the day.
+      if (reading.status === 'paused' && stayed !== null && current.pauseFrom === null && (current.status === 'past_due' || current.status === 'lapsed')) reading = { ...reading, status: current.status };
       if (reading.status === 'paused' && current.pauseFrom !== null && current.pauseFrom > now()) reading = { ...reading, status: current.status };
       return {
         ...moveFor(current, reading, paidThrough, settings, now()),

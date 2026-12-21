@@ -663,6 +663,12 @@ export interface SubscriptionProvider {
    * offers an upgrade at once to its members. Left out, a change at once is taken.
    */
   readonly changesAtOnce?: boolean;
+  /**
+   * `true` for a provider whose `resume` brings back a pause that has begun by charging a fresh period then (Stripe).
+   * Only its members may pause by themselves, since such a pause ends on a day with nobody there to act. Left out, or
+   * `false` (PayPal resumes by a new sign-up; a service whose pause is not one to one with a period), staff alone pause.
+   */
+  readonly resumesAtOnce?: boolean;
   /** Whether the key can do what memberships need; `missing` names each permission in the provider's own words. */
   checkCredentials(): Promise<CredentialCheck | ProviderError>;
   ensureCustomer(input: CustomerInput): Promise<CustomerEnsured | ProviderError>;

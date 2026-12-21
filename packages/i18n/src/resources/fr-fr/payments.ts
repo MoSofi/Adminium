@@ -388,6 +388,7 @@ export default {
     },
     "pausedSince": "En pause depuis le {date}",
     "pausesFrom": "En pause à partir du {date}. Rien n’est facturé jusqu’à ce que quelqu’un reprenne.",
+    "pausesUntil": "En pause du {date} au {until}, à la demande du membre. Reprend d’elle-même.",
     "periods": "Périodes",
     "periodsLabel": "Périodes de cette adhésion",
     "priceMove": "Passe au nouveau prix de la formule à partir du {date}",

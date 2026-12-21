@@ -70,5 +70,5 @@ export function refuseMembershipWrite(target: MembershipGateTarget, context: Pic
     if (touched.every((column) => payment.has(column))) return;
     throw new ForbiddenError('A membership is changed through its own actions.', 'MEMBERSHIP_DOOR_ONLY', { table: target.table.id, columns: touched });
   }
-  throw new ForbiddenError(rule.role === 'members' ? 'A member is added and removed through memberships.' : "A membership's periods are written by memberships alone.", 'MEMBERSHIP_DOOR_ONLY', { table: target.table.id, action: write.action });
+  throw new ForbiddenError(rule.role === 'members' ? 'A member is added and removed through memberships.' : rule.role === 'pauses' ? "A membership's pauses are written by memberships alone." : "A membership's periods are written by memberships alone.", 'MEMBERSHIP_DOOR_ONLY', { table: target.table.id, action: write.action });
 }

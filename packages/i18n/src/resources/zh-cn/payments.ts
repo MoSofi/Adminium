@@ -388,6 +388,7 @@ export default {
     },
     "pausedSince": "自 {date} 起暂停",
     "pausesFrom": "将自 {date} 起暂停。在有人恢复之前不会扣款。",
+    "pausesUntil": "应会员要求，自 {date} 暂停至 {until}，之后自动恢复。",
     "periods": "周期",
     "periodsLabel": "此会员资格的周期",
     "priceMove": "自 {date} 起改为方案的新价格",

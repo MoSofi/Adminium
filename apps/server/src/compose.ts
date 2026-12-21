@@ -617,6 +617,7 @@ import { registerMembershipsSettleHandler } from './memberships/settle.js';
 import { registerMembershipsStrayHandler } from './memberships/stray.js';
 import { enqueueMembershipsDaily, MEMBERSHIPS_DAILY_CRON, MEMBERSHIPS_DAILY_SCHEDULE, registerMembershipsDailyJob } from './memberships/daily.js';
 import { periodPaidJob, registerPeriodPaidJob } from './memberships/link.js';
+import { pauseFeePaid } from './memberships/pauses.js';
 import { membershipStaffRoutes } from './routes/payments/memberships.js';
 import { plansInDatabase } from './memberships/staff.js';
 import { registerEndEveryJob } from './memberships/end-every.js';
@@ -3056,6 +3057,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     keepRows: (address, apps) => liveMemberRowsOf(membershipPrivacy, address, apps),
     forget: (address, apps, rows) => forgetMemberships(membershipPrivacy, address, apps, rows),
   };
+  // The fee of a pause that never began.
+  const refundPauseFee = async (attemptId: string, amount: string, key: string) => await membershipRefund(paymentRefundDeps, { attemptId, amount, key, note: 'The fee of a pause that did not begin.', requestedBy: null, byMember: false });
   registerMembershipsSettleHandler(jobs.registry, membershipDeps);
   registerMembershipsStrayHandler(jobs.registry, membershipDeps);
   // The moves time makes: trials and cancellings ending, pay links falling due, stale sign-ups (`memberships/daily.ts`).
@@ -3065,7 +3068,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     refund: async (attemptId: string, amount: string, key: string) =>
       await membershipRefund(paymentRefundDeps, { attemptId, amount, key, note: 'A serious reason accepted: the unused part of a membership ended on the day asked.', requestedBy: null, byMember: false }),
   });
-  registerPeriodPaidJob(jobs.registry, membershipDeps);
+  registerPeriodPaidJob(jobs.registry, membershipDeps, (attemptId) => pauseFeePaid({ ...membershipDeps, refund: refundPauseFee }, attemptId));
   registerEndEveryJob(jobs.registry, membershipDeps);
   jobs.scheduler.registerSchedule(MEMBERSHIPS_DAILY_SCHEDULE, MEMBERSHIPS_DAILY_CRON, async () => {
     await enqueueMembershipsDaily(membershipDeps, (input) => jobs.enqueue(input), Date.now());
@@ -6015,6 +6018,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           service: { meta, manifests: appManifests, runtime: () => addOnRuntime, subscriptionFor: subscriptionLookup, demo: true, policy: policyOf(app) },
           // The member's own refund, never a person on the staff's.
           refund: async (attemptId, amount, key) => await membershipRefund(paymentRefundDeps, { attemptId, amount, key, note: 'Withdrawn within the legal period.', requestedBy: null, byMember: true }),
+          refundPause: refundPauseFee,
           currencyOf: (connectionId) => paymentSources.connectionCurrency(connectionId),
           settingOf: async (connectionId, table, column) => (await paymentSources.setting?.(connectionId, table, column)) ?? null,
           // A cancel form that matched no membership by itself: the payment managers look it up.

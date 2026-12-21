@@ -59,7 +59,7 @@ const refused = (message: string): Extract<ActionAnswer, { ok: false }> => ({ ok
  * paid period that ran then (else what is paid now), or of the minimum term.
  */
 export function earliestFromReceipt(
-  membership: Pick<Membership, 'paidThrough' | 'createdAt'> & Partial<Pick<Membership, 'startsAt'>>,
+  membership: Pick<Membership, 'paidThrough' | 'createdAt'> & Partial<Pick<Membership, 'startsAt' | 'termMovedBy' | 'pauseUntil'>>,
   plan: Pick<MembershipPlan, 'minimumPeriods' | 'interval' | 'intervalCount'> | null,
   periods: readonly Pick<MembershipPeriod, 'kind' | 'state' | 'startsAt' | 'endsAt'>[],
   receivedAt: number,

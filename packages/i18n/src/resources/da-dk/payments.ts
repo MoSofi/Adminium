@@ -388,6 +388,7 @@ export default {
     },
     "pausedSince": "På pause siden {date}",
     "pausesFrom": "Sættes på pause fra {date}. Der opkræves intet, før nogen genoptager.",
+    "pausesUntil": "På pause fra {date} til {until} efter medlemmets ønske. Fortsætter af sig selv.",
     "periods": "Perioder",
     "periodsLabel": "Dette medlemskabs perioder",
     "priceMove": "Flyttes til planens nye pris fra {date}",

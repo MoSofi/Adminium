@@ -35,6 +35,8 @@ export interface MembershipPlan {
   minimumPeriods: number | null;
   /** It sells recorded content only (`plans.content`, plan 92 LA27): no share back, and the right of withdrawal ends at first access with consent. */
   recorded?: boolean;
+  /** By what rules its member may pause it themself; null when they may not. Lengths in whole periods. */
+  pause?: { shortest: number; longest: number; aYear: number; noticeDays: number; fee: string | null; movesTerm: boolean } | null;
 }
 
 function text(value: unknown): string | null {
@@ -64,6 +66,23 @@ function yes(value: unknown): boolean {
   return value === true || value === 1 || value === 1n || (typeof value === 'string' && ['true', 't', '1', 'yes', 'y', 'on'].includes(value.trim().toLowerCase()));
 }
 
+/** The rules a plan's row gives for a member's own pause: none where it is not allowed, or says no length or no number a year. */
+function pauseRulesOf(word: MembershipEntry['plans']['memberPause'], row: Row, currency: string): MembershipPlan['pause'] & object | null {
+  if (word === undefined || !yes(row[word.allowed])) return null;
+  const longest = whole(row[word.longest], 1, 60);
+  const aYear = whole(row[word.aYear], 1, 60);
+  const shortest = word.shortest === undefined || row[word.shortest] == null ? 1 : whole(row[word.shortest], 1, 60);
+  if (longest === null || aYear === null || shortest === null || shortest > longest) return null;
+  return {
+    shortest,
+    longest,
+    aYear,
+    noticeDays: word.notice === undefined || row[word.notice] == null ? 0 : (whole(row[word.notice], 0, 365) ?? 0),
+    fee: word.fee === undefined || row[word.fee] == null ? null : amountIn(row[word.fee], currency),
+    movesTerm: word.movesTerm !== undefined && yes(row[word.movesTerm]),
+  };
+}
+
 /** The plan a row of the plans table is, or null when it does not read whole. `currency` is the one the mapping names, read already. */
 export function planOf(entry: Pick<MembershipEntry, 'plans'>, key: string, row: Row, currency: string | null): MembershipPlan | null {
   const plans = entry.plans;
@@ -79,6 +98,7 @@ export function planOf(entry: Pick<MembershipEntry, 'plans'>, key: string, row: 
   const fee = plans.joiningFee == null || row[plans.joiningFee] == null ? null : amountIn(row[plans.joiningFee], resolved);
   const maxPeriods = plans.maxPeriods == null || row[plans.maxPeriods] == null ? null : whole(row[plans.maxPeriods], 1, 999);
   const minimumPeriods = plans.minimumPeriods == null || row[plans.minimumPeriods] == null ? null : whole(row[plans.minimumPeriods], 1, 999);
+  const pause = pauseRulesOf(plans.memberPause, row, resolved);
   return {
     key,
     name: name.slice(0, 200),
@@ -92,6 +112,7 @@ export function planOf(entry: Pick<MembershipEntry, 'plans'>, key: string, row: 
     joiningFee: fee,
     maxPeriods,
     minimumPeriods,
+    ...(pause === null ? {} : { pause }),
     recorded: plans.content != null && plans.content.recorded.includes(text(row[plans.content.column]) ?? ''),
   };
 }
@@ -181,17 +202,18 @@ export function amountPlus(a: string, b: string): string {
 export async function entryOf(settings: MembershipSettings | null): Promise<MembershipEntry | null> {
   if (settings === null) return null;
   // The settings keep the word with its tables made real (`main.memberships`): checked as the app wrote it, then given its real tables back.
-  const kept = settings.mapping as { members?: unknown; plans?: { table?: unknown; currency?: unknown }; periods?: { table?: unknown } } | null;
+  const kept = settings.mapping as { members?: unknown; plans?: { table?: unknown; currency?: unknown }; periods?: { table?: unknown }; pauses?: { table?: unknown } } | null;
   const real = (value: unknown): value is string => typeof value === 'string' && value.length > 0 && value.length <= 255;
   if (kept === null || typeof kept !== 'object' || !real(kept.members) || !real(kept.plans?.table) || !real(kept.periods?.table)) return null;
+  if (kept.pauses !== undefined && !real(kept.pauses.table)) return null;
   // A currency kept in a setting names its table made real too (`main.settings`): checked plain, given back after.
   const currency = kept.plans?.currency as { setting?: { table?: unknown } } | undefined;
   const settingTable = currency !== null && typeof currency === 'object' && currency.setting !== undefined ? currency.setting.table : undefined;
   if (settingTable !== undefined && !real(settingTable)) return null;
   const plainCurrency = settingTable === undefined ? kept.plans?.currency : { ...currency, setting: { ...currency!.setting, table: 'settings' } };
-  const parsed = membershipEntrySchema.safeParse({ ...kept, members: 'members', plans: { ...kept.plans, table: 'plans', currency: plainCurrency }, periods: { ...kept.periods, table: 'periods' } });
+  const parsed = membershipEntrySchema.safeParse({ ...kept, members: 'members', plans: { ...kept.plans, table: 'plans', currency: plainCurrency }, periods: { ...kept.periods, table: 'periods' }, ...(kept.pauses === undefined ? {} : { pauses: { ...kept.pauses, table: 'pauses' } }) });
   if (!parsed.success) return null;
   const plans = { ...parsed.data.plans, table: kept.plans!.table as string };
   if (settingTable !== undefined && 'setting' in plans.currency) plans.currency = { setting: { ...plans.currency.setting, table: settingTable as string } };
-  return { ...parsed.data, members: kept.members, plans, periods: { ...parsed.data.periods, table: kept.periods!.table as string } };
+  return { ...parsed.data, members: kept.members, plans, periods: { ...parsed.data.periods, table: kept.periods!.table as string }, ...(parsed.data.pauses === undefined ? {} : { pauses: { ...parsed.data.pauses, table: kept.pauses!.table as string } }) };
 }

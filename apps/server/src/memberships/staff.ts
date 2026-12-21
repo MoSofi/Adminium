@@ -27,6 +27,7 @@ import type { PayableSources } from '../payments/payables.js';
 import type { ActionAnswer, ActionDeps } from './actions.js';
 import { differenceOf, periodPaid, readPlan, voidAhead, writeDue } from './link.js';
 import { mirrorMember, mirrorPeriodState } from './mirror.js';
+import { pauseLeft } from './pause-rows.js';
 import type { MembershipPlan } from './plans.js';
 import { settleMembership } from './settle.js';
 import { DAY_MS } from './states.js';
@@ -53,8 +54,8 @@ async function moved(deps: ActionDeps, entry: MembershipEntry, membership: Membe
   return after;
 }
 
-/** Pause from paid-through: no charge at the renewal, the paid days kept. */
-export async function pauseMembership(deps: ActionDeps, entry: MembershipEntry, membership: Membership): Promise<ActionAnswer> {
+/** Pause from paid-through: no charge at the renewal, the paid days kept. `own`: a member's own pause (`pauses.ts`), with the day it ends. */
+export async function pauseMembership(deps: ActionDeps, entry: MembershipEntry, membership: Membership, own: { pauseUntil: number; termMovedBy: number } | null = null): Promise<ActionAnswer> {
   const at = (deps.now ?? Date.now)();
   if (membership.status !== 'active' || membership.cancelAtPeriodEnd || membership.pauseFrom !== null || membership.paidThrough === null) return refused('NOT_NOW', 'Only a running membership can be paused.');
   if (membership.way === 'trial') return refused('NOT_SUPPORTED', 'A trial cannot be paused.');
@@ -67,7 +68,7 @@ export async function pauseMembership(deps: ActionDeps, entry: MembershipEntry, 
     // A renewal written ahead is not charged.
     await voidAhead(deps, entry, membership, at);
   }
-  const after = await moved(deps, entry, membership, { pauseFrom: membership.paidThrough, renewsOn: null }, at);
+  const after = await moved(deps, entry, membership, { pauseFrom: membership.paidThrough, renewsOn: null, ...own }, at);
   if (after === null) return refused('NOT_NOW', CHANGED);
   if (membership.way === 'provider') await settleMembership(deps, membership.id).catch(() => undefined);
   return { ok: true };
@@ -79,24 +80,40 @@ export async function pauseMembership(deps: ActionDeps, entry: MembershipEntry, 
  * (the service is asked to resume at the renewal). One begun starts a
  * fresh period now: the provider charges it, a pay-link member gets it due,
  * with no paid time until it is paid. A provider whose charge for it fails
- * keeps the subscription paused, and staff are told so.
+ * keeps the subscription paused, and staff are told so. `startsAt`: the day a
+ * pay-link member's fresh period is for, where the pause ended earlier than
+ * this moment.
  */
-export async function resumeMembership(deps: ActionDeps, entry: MembershipEntry, membership: Membership, plan: MembershipPlan | null): Promise<ActionAnswer> {
+export async function resumeMembership(deps: ActionDeps, entry: MembershipEntry, membership: Membership, plan: MembershipPlan | null, opts: { startsAt?: number } = {}): Promise<ActionAnswer> {
+  const answer = await resumeIt(deps, entry, membership, plan, opts);
+  // A pause the member had made is over with it, whoever ended it.
+  if (answer.ok) await pauseLeft(deps, entry, membership, (deps.now ?? Date.now)());
+  return answer;
+}
+
+async function resumeIt(deps: ActionDeps, entry: MembershipEntry, membership: Membership, plan: MembershipPlan | null, opts: { startsAt?: number }): Promise<ActionAnswer> {
   const at = (deps.now ?? Date.now)();
   const begun = membership.status === 'paused';
   if (!begun && membership.pauseFrom === null) return refused('NOT_NOW', 'This membership is not paused.');
-  if (membership.way === 'provider' && !begun) {
+  // Booked from a later renewal: no service was told yet.
+  const ahead = !begun && membership.paidThrough !== null && membership.pauseFrom! > membership.paidThrough;
+  if (membership.way === 'provider' && !begun && !ahead) {
     const service = await serviceOf(deps, membership);
     if (service === null) return refused('SERVICE_AWAY', AWAY);
     const answer = await service.resume(membership.subscriptionRef!, { idempotencyKey: `mbu:${membership.id}:${String(membership.version)}`, at: 'renewal' });
     // The paid period ended at the service meanwhile: the pause has begun there, and resuming charges a fresh period.
-    if (isProviderError(answer)) return answer.code === 'INVALID_REQUEST' ? refused('NOT_NOW', 'The pause has begun: resume the membership instead.') : refused('SERVICE_AWAY', AWAY);
-    const after = await moved(deps, entry, membership, { pauseFrom: null, renewsOn: membership.paidThrough }, at);
+    if (isProviderError(answer)) {
+      if (answer.code !== 'INVALID_REQUEST') return refused('SERVICE_AWAY', AWAY);
+      // Never paused there (it could not be reached when the pause was booked): nothing to take back but here.
+      const stands = await service.status(membership.subscriptionRef!);
+      if (isProviderError(stands) || stands.status !== 'active') return refused('NOT_NOW', 'The pause has begun: resume the membership instead.');
+    }
+    const after = await moved(deps, entry, membership, { pauseFrom: null, pauseUntil: null, renewsOn: membership.paidThrough }, at);
     if (after === null) return refused('NOT_NOW', CHANGED);
     await settleMembership(deps, membership.id).catch(() => undefined);
     return { ok: true };
   }
-  if (membership.way === 'provider') {
+  if (membership.way === 'provider' && !ahead) {
     const service = await serviceOf(deps, membership);
     if (service === null) return refused('SERVICE_AWAY', AWAY);
     // A declined try writes its failed period, so a try again with another card is a new ask, not the old answer replayed.
@@ -108,20 +125,21 @@ export async function resumeMembership(deps: ActionDeps, entry: MembershipEntry,
       await settleMembership(deps, membership.id).catch(() => undefined);
       return refused('NOT_NOW', begun ? 'The card was declined: the membership stays paused.' : 'The card was declined: the pause stays booked.');
     }
-    const after = await moved(deps, entry, membership, { pauseFrom: null }, at);
+    const after = await moved(deps, entry, membership, { pauseFrom: null, pauseUntil: null }, at);
     if (after === null) return refused('NOT_NOW', CHANGED);
     await settleMembership(deps, membership.id).catch(() => undefined);
     return { ok: true };
   }
   if (!begun) {
-    const after = await moved(deps, entry, membership, { pauseFrom: null, renewsOn: membership.paidThrough }, at);
+    const after = await moved(deps, entry, membership, { pauseFrom: null, pauseUntil: null, renewsOn: membership.paidThrough }, at);
     return after === null ? refused('NOT_NOW', CHANGED) : { ok: true };
   }
   if (plan === null) return refused('NOT_NOW', "The member's plan cannot be read now.");
   // A pay-link member: a fresh period from now, due now, under the rule in force.
-  const after = await moved(deps, entry, membership, { status: 'past_due', pauseFrom: null, paidThrough: at, renewsOn: at, rule: null, graceEndsAt: null }, at);
+  const starts = opts.startsAt ?? at;
+  const after = await moved(deps, entry, membership, { status: 'past_due', pauseFrom: null, pauseUntil: null, paidThrough: starts, renewsOn: starts, rule: null, graceEndsAt: null }, at);
   if (after === null) return refused('NOT_NOW', CHANGED);
-  const period = await writeDue(deps, entry, after, { kind: 'period', amount: amountOf(after), startsAt: at, endsAt: addInterval(at, plan.interval, plan.intervalCount) }, at);
+  const period = await writeDue(deps, entry, after, { kind: 'period', amount: amountOf(after), startsAt: starts, endsAt: addInterval(starts, plan.interval, plan.intervalCount) }, at);
   return period?.periodKey == null ? { ok: true } : { ok: true, pay: { periodsTable: entry.periods.table, periodKey: period.periodKey } };
 }
 

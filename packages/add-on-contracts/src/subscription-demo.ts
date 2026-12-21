@@ -1519,6 +1519,7 @@ export function createDemoSubscriptionProvider(context: PaymentProviderContext):
   return {
     key: DEMO_PAYMENT_KEY,
     mode: context.mode,
+    resumesAtOnce: true,
     async checkCredentials(): Promise<CredentialCheck | ProviderError> {
       const body = await call(context, 'GET', '/account');
       if (isError(body)) return body;

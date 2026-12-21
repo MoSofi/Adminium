@@ -167,6 +167,8 @@ const memberView = z.object({
   /** The day it starts and is first charged, where that is after the day it was joined; null otherwise. */
   startsAt: z.string().nullable(),
   pauseFrom: z.string().nullable(),
+  /** The day a member's own pause ends and it resumes by itself; null for one staff made. */
+  pauseUntil: z.string().nullable(),
   priceMoveFrom: z.string().nullable(),
   needsLook: z.boolean(),
   needsLookReason: z.string().nullable(),
@@ -355,6 +357,7 @@ export function viewOfMembership(one: Membership, at: number): z.infer<typeof me
     trialEndsAt: iso(one.trialEndsAt),
     startsAt: iso(one.startsAt),
     pauseFrom: iso(one.pauseFrom),
+    pauseUntil: iso(one.pauseUntil),
     priceMoveFrom: iso(one.priceMoveFrom),
     needsLook: one.needsLook,
     needsLookReason: one.needsLookReason,

@@ -41,14 +41,14 @@ export async function scheduledFor(meta: MetaDb, input: { table: MemberTableName
 
 /**
  * Whether a membership that is current now still gives what it gives at a
- * later `moment` (a class next week), as far as is known now: not once a
- * booked pause has begun, and not past the end of one that is ending. One that
+ * later `moment` (a class next week), as far as is known now: not within a
+ * booked pause, and not past the end of one that is ending. One that
  * renews is taken to renew.
  */
 export function coversMoment(membership: Membership, now: number, moment: number): boolean {
   if (!isCurrent(membership, now)) return false;
   if (moment <= now) return true;
-  if (membership.pauseFrom !== null && moment >= membership.pauseFrom) return false;
+  if (membership.pauseFrom !== null && moment >= membership.pauseFrom && (membership.pauseUntil === null || moment < membership.pauseUntil)) return false;
   // A later end asked for on the cancel page: it renews until then.
   if (membership.endsOn !== null) return moment < membership.endsOn;
   if (membership.status === 'cancelling' || membership.cancelAtPeriodEnd || membership.status === 'paused') {

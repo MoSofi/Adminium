@@ -378,6 +378,7 @@
     },
     "pausedSince": "自 {date} 起暫停",
     "pausesFrom": "將自 {date} 起暫停。在有人恢復之前不會扣款。",
+    "pausesUntil": "應會員要求，自 {date} 暫停至 {until}，之後自動恢復。",
     "periods": "週期",
     "periodsLabel": "此會員資格的週期",
     "priceMove": "自 {date} 起改為方案的新價格",

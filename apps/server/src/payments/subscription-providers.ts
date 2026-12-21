@@ -139,7 +139,13 @@ export function guardSubscriptionProvider(inner: SubscriptionProvider, log?: Pay
     return parsed.data;
   }
 
-  const guarded: Record<string, unknown> = { key: inner.key, mode: inner.mode };
+  const guarded: Record<string, unknown> = {
+    key: inner.key,
+    mode: inner.mode,
+    // What it says of itself, as it says it: anything but a plain yes or no is as if it said nothing.
+    ...(typeof inner.changesAtOnce === 'boolean' ? { changesAtOnce: inner.changesAtOnce } : {}),
+    ...(typeof inner.resumesAtOnce === 'boolean' ? { resumesAtOnce: inner.resumesAtOnce } : {}),
+  };
   // Every call the contract names, so none can reach a caller unchecked.
   for (const call of SUBSCRIPTION_CALLS) {
     const method = inner[call] as (...args: unknown[]) => Promise<unknown>;

@@ -388,6 +388,7 @@ export default {
     },
     "pausedSince": "Paused since {date}",
     "pausesFrom": "Pauses from {date}. Nothing is charged until someone resumes.",
+    "pausesUntil": "Pauses from {date} to {until}, asked for by the member. It resumes by itself.",
     "periods": "Periods",
     "periodsLabel": "Periods of this membership",
     "priceMove": "Moves to the plan's new price from {date}",

@@ -388,6 +388,7 @@ export default {
     },
     "pausedSince": "Pausiert seit {date}",
     "pausesFrom": "Pausiert ab {date}. Es wird nichts berechnet, bis jemand fortsetzt.",
+    "pausesUntil": "Pausiert vom {date} bis {until}, vom Mitglied gewünscht. Läuft danach von selbst weiter.",
     "periods": "Zeiträume",
     "periodsLabel": "Zeiträume dieser Mitgliedschaft",
     "priceMove": "Wechselt ab {date} auf den neuen Tarifpreis",

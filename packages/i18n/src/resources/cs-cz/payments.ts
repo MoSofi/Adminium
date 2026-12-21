@@ -388,6 +388,7 @@ export default {
     },
     "pausedSince": "Pozastaveno od {date}",
     "pausesFrom": "Pozastaví se od {date}. Nic se neúčtuje, dokud ho někdo neobnoví.",
+    "pausesUntil": "Pozastaveno od {date} do {until} na žádost člena. Pak se samo obnoví.",
     "periods": "Období",
     "periodsLabel": "Období tohoto členství",
     "priceMove": "Přechází na novou cenu tarifu od {date}",

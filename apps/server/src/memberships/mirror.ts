@@ -19,7 +19,7 @@
  * them all. A live membership's rows are never listed.
  */
 import type { MembershipEntry } from '@adminium/manifest';
-import type { Membership, MembershipPeriod, MetaDb } from '@adminium/meta';
+import type { Membership, MembershipPause, MembershipPeriod, MetaDb } from '@adminium/meta';
 
 import type { FastifyInstance } from 'fastify';
 
@@ -250,6 +250,56 @@ export async function mirrorNewPeriod(deps: MirrorDeps, entry: MembershipEntry, 
     },
   });
   return rowKeyOf(table, row);
+}
+
+type PauseRow = Pick<MembershipPause, 'fromAt' | 'untilAt' | 'fee' | 'state'>;
+
+/** A pause as the app's row holds it: its first and last day, what it costs, and where it stands. */
+export function pauseValues(pauses: NonNullable<MembershipEntry['pauses']>, pause: PauseRow, timeZone: string): Row {
+  return {
+    [pauses.from]: localDate(pause.fromAt, timeZone),
+    [pauses.until]: localDate(Math.max(pause.fromAt, pause.untilAt - 1), timeZone),
+    ...(pauses.fee === undefined ? {} : { [pauses.fee]: pause.fee ?? '0' }),
+    [pauses.state.column]: pauses.state[pause.state],
+  };
+}
+
+/** Makes a pause's row in the app's table and answers its key. */
+export async function mirrorNewPause(deps: MirrorDeps, entry: MembershipEntry, membership: Membership, pause: PauseRow): Promise<string> {
+  const pauses = entry.pauses;
+  if (membership.memberKey === null || pauses === undefined) throw new Error('This app keeps no pauses.');
+  const members = await found(deps, membership.connectionId, entry.members);
+  const memberPk = pkOfRowKey(members.table, membership.memberKey);
+  const at = await found(deps, membership.connectionId, pauses.table);
+  const { table, target } = at;
+  const writes = deps.writes ?? createWriteService(writeStores(deps.meta));
+  const row = await writes.create({
+    target,
+    values: prepared(table, { [pauses.membership]: memberPk === null ? membership.memberKey : Object.values(memberPk)[0], ...pauseValues(pauses, pause, target.timezone ?? 'UTC') }),
+    context: context(),
+    announce: async (created) => {
+      const pk = pkOf(table, created);
+      if (membership.mode === 'test' && memberPk !== null) await listTestPeriod(deps, members, memberPk, at, pk).catch(warned(deps, 'memberships: a test pause could not be entered as sample data'));
+      await announced(deps, at, 'create', pk, null, created);
+    },
+  });
+  return rowKeyOf(table, row);
+}
+
+/** Brings a pause's row to where the pause stands, its days with it. False when the row is gone. */
+export async function mirrorPause(deps: MirrorDeps, entry: MembershipEntry, pause: PauseRow & Pick<MembershipPause, 'connectionId' | 'pauseKey'>, state: MembershipPause['state']): Promise<boolean> {
+  if (entry.pauses === undefined || pause.pauseKey === null) return false;
+  const at = await found(deps, pause.connectionId, entry.pauses.table);
+  const { table, target } = at;
+  const pk = pkOfRowKey(table, pause.pauseKey);
+  const before = pk === null ? null : await deps.sources.readRow(pause.connectionId, entry.pauses.table, pause.pauseKey);
+  if (pk === null || before === null) return false;
+  const { [entry.pauses.fee ?? '']: _fee, ...values } = prepared(table, pauseValues(entry.pauses, { ...pause, state }, target.timezone ?? 'UTC'));
+  if (Object.entries(values).every(([column, value]) => sameStored(value, before[column]))) return true;
+  const writes = deps.writes ?? createWriteService(writeStores(deps.meta));
+  await writes.update({ target, pk, values, before, context: context(), announce: async (outcome) => (outcome.count === 0 ? undefined : announced(deps, at, 'update', pk, outcome.before ?? before, outcome.after)) });
+  await rehashed(deps, at, pk);
+  return true;
 }
 
 /**

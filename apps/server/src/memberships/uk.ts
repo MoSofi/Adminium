@@ -53,7 +53,7 @@ import { dayText } from './moments.js';
 import type { MirrorDeps } from './mirror.js';
 import { isYearly, quantityTimes, renewalNoticeDays, type MembershipPlan } from './plans.js';
 import { DAY_MS, RENEW_DAYS_DEFAULT } from './states.js';
-import { minimumTermEnd, termStart } from './terms.js';
+import { minimumTermEndsOn, termStart } from './terms.js';
 
 export { remindsBefore, UK_RULES_FROM, ukCovers, ukHoldsAppMail, ukRulesOn } from './uk-hold.js';
 
@@ -229,8 +229,8 @@ export const EARLY_REMINDER_DAYS = 60;
 export const COOLING_OFF_DAYS = 14;
 
 /** How many renewals from `renewal` on fall inside the minimum term: what doing nothing commits the member to (one at least). */
-function periodsLeft(membership: Pick<Membership, 'createdAt' | 'startsAt'>, plan: Pick<MembershipPlan, 'interval' | 'intervalCount' | 'minimumPeriods'>, renewal: number): number {
-  const end = minimumTermEnd(membership, plan);
+function periodsLeft(membership: Pick<Membership, 'createdAt' | 'startsAt' | 'termMovedBy' | 'paidThrough' | 'pauseUntil'>, plan: Pick<MembershipPlan, 'interval' | 'intervalCount' | 'minimumPeriods'>, renewal: number): number {
+  const end = minimumTermEndsOn(membership, plan);
   if (end === null) return 1;
   let count = 0;
   for (let at = renewal; at < end && count < WALK_CAP; at = addInterval(at, plan.interval, plan.intervalCount)) count += 1;
@@ -268,9 +268,10 @@ export async function sendRenewalReminder(
   membership: Membership,
   now: number,
 ): Promise<'sent' | 'skip'> {
-  if (membership.status !== 'active' || membership.way === 'trial' || membership.cancelAtPeriodEnd || membership.endsOn !== null || membership.pauseFrom !== null) return 'skip';
+  if (membership.status !== 'active' || membership.way === 'trial' || membership.cancelAtPeriodEnd || membership.endsOn !== null) return 'skip';
   const renewal = membership.renewsOn ?? membership.paidThrough;
-  if (renewal === null || renewal <= now || !ukCovers(membership)) return 'skip';
+  // A pause from this renewal: nothing renews. From a later one, this renewal is charged as ever.
+  if (renewal === null || (membership.pauseFrom !== null && membership.pauseFrom <= renewal) || renewal <= now || !ukCovers(membership)) return 'skip';
   // Far from any window: nothing to read.
   if (now < renewal - EARLY_REMINDER_DAYS * DAY_MS) return 'skip';
   const plan = await readPlan(deps, entry, membership, membership.planKey).catch(() => null);

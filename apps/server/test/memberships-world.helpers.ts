@@ -57,6 +57,8 @@ export interface World {
   memberRow(membership: Membership): Row;
   /** Started, its sign-up finished at the demo's page, settled. */
   joined(over?: Partial<StartRequest>): Promise<Membership>;
+  /** A payment of one row of the app's, recorded as the record job does it. */
+  attempt(tableName: string, rowKey: string, amount: string): Promise<string>;
   /** The oldest due period of a pay-link membership paid online. */
   payDue(membership: Membership, kind?: string): Promise<string>;
   run(): ReturnType<typeof runMembershipsDaily>;
@@ -94,6 +96,7 @@ export async function makeWorld(engine: MetaEngine, options: WorldOptions): Prom
     [mapping.members, []],
     [mapping.periods.table, []],
     [mapping.plans.table, [planRow]],
+    ...(mapping.pauses === undefined ? [] : ([[mapping.pauses.table, []]] as [string, Row[]][])),
   ]);
   const written: World['written'] = [];
   let next = 100;
@@ -188,8 +191,11 @@ export async function makeWorld(engine: MetaEngine, options: WorldOptions): Prom
     payDue: async (membership, kind) => {
       const due = (await repo().periodsOf(membership.id)).filter((one) => one.state === 'due' && (kind === undefined || one.kind === kind))[0];
       if (due === undefined) throw new Error('nothing is due');
-      const made = await paymentAttemptsRepo(meta).create({ provider: 'demo', mode: 'live', accountId: null, payable: { kind: 'profile', connectionId, tableName: mapping.periods.table, rowKey: due.periodKey! }, payableLabel: 'Period', amount: due.amount, currency: due.currency, linkId: null, nonce: `w${String((paid += 1))}`.padEnd(22, 'x'), createdBy: null });
-      return linkPeriodPaid(world.deps(), made!.id);
+      return linkPeriodPaid(world.deps(), await world.attempt(mapping.periods.table, due.periodKey!, due.amount));
+    },
+    attempt: async (tableName, rowKey, amount) => {
+      const made = await paymentAttemptsRepo(meta).create({ provider: 'demo', mode: 'live', accountId: null, payable: { kind: 'profile', connectionId, tableName, rowKey }, payableLabel: 'Period', amount, currency: 'EUR', linkId: null, nonce: `w${String((paid += 1))}`.padEnd(22, 'x'), createdBy: null });
+      return made!.id;
     },
     run: () => runMembershipsDaily(world.deps(), connectionId),
     close: () => handle.destroy(),

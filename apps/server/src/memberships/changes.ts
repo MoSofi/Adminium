@@ -58,7 +58,7 @@ export interface MembershipChanges {
 export function changeOf(membership: Membership, how: { withdrawn?: boolean } = {}): MembershipChange | null {
   const base = { membershipId: membership.id, connectionId: membership.connectionId, appKey: membership.appKey, membersTable: membership.membersTable, memberKey: membership.memberKey, personKey: membership.customerKey, mode: membership.mode };
   if (membership.status === 'ended') return { ...base, what: 'ended', withdrawn: how.withdrawn === true, from: membership.endedAt ?? membership.updatedAt, until: null };
-  if (membership.pauseFrom !== null) return { ...base, what: 'pause', withdrawn: false, from: membership.pauseFrom, until: null };
+  if (membership.pauseFrom !== null) return { ...base, what: 'pause', withdrawn: false, from: membership.pauseFrom, until: membership.pauseUntil };
   return null;
 }
 

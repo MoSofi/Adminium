@@ -44,6 +44,8 @@ export interface MemberView {
   trialEndsAt: string | null;
   /** The day it starts and is first charged, where that is after the day it was joined. */
   startsAt?: string | null;
+  /** The day a member's own pause ends; null for one staff made. */
+  pauseUntil?: string | null;
   pauseFrom: string | null;
   priceMoveFrom: string | null;
   needsLook: boolean;

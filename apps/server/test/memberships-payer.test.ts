@@ -86,13 +86,13 @@ describe.each(LEGS)('a membership a guardian pays for — %s', (dialect, availab
   });
 
   it.skipIf(!available)('is read by the teenager who holds it, and changed by them in no way at all', async () => {
-    const ida = await f.member({ customerKey: '4', payerKey: '1' });
+    const ida = await f.member({ customerKey: '4', payerKey: '1', memberKey: await f.memberRow(4, 1) });
     const version = ida.version;
     await f.repo().offerPrice({ membershipId: ida.id, amount: '35.00', previous: '30.00', currency: 'EUR', movesFrom: ida.paidThrough!, offeredBy: null });
     const hers = await mine(s.ida);
     expect(hers.member).toBe(true);
     expect(hers.memberships).toEqual([expect.objectContaining({ id: ida.id, for: null, paidByOther: true, current: true, actions: [], service: null, priceOffer: null })]);
-    for (const [path, more] of [['pay', {}], ['cancel', {}], ['undo-cancel', {}], ['manage', {}], ['change', { plan: '7', when: 'renewal' }], ['preview', { plan: '7' }], ['join', {}], ['withdraw', {}], ['accept-price', {}]] as const) {
+    for (const [path, more] of [['pay', {}], ['cancel', {}], ['undo-cancel', {}], ['manage', {}], ['change', { plan: '7', when: 'renewal' }], ['preview', { plan: '7' }], ['join', {}], ['withdraw', {}], ['accept-price', {}], ['pause-preview', {}], ['pause', {}], ['resume', {}]] as const) {
       const res = await post(s.ida, path, { id: ida.id, ...more });
       expect(res.statusCode, `${path}: ${res.body}`).toBe(403);
       expect(res.json(), path).toMatchObject({ error: { code: 'PUBLIC_MEMBERSHIP_REFUSED', params: { reason: 'not-payer' } } });
@@ -107,6 +107,39 @@ describe.each(LEGS)('a membership a guardian pays for — %s', (dialect, availab
     expect((await post(s.gus, 'cancel', { id: ida.id })).statusCode).toBe(200);
     expect((await post(s.gus, 'undo-cancel', { id: ida.id })).statusCode).toBe(200);
     expect(await f.repo().get(ida.id)).toMatchObject({ status: 'active', cancelAtPeriodEnd: false });
+  });
+
+  it.skipIf(!available)('is paused by who pays, after reading what the pause would be, with its fee paid first', async () => {
+    const ida = (await f.repo().forCustomer(f.name(), '4')).find((one) => one.live)!;
+    const his = async () => (await mine(s.gus)).memberships.find((one) => one.id === ida.id)! as Line & { pause: Record<string, unknown> | null };
+    expect((await his()).actions).toContain('pause');
+    const preview = async (periods?: number) => post(s.gus, 'pause-preview', { id: ida.id, ...(periods === undefined ? {} : { periods }) });
+    const told = (await preview(2)).json() as { data: Record<string, unknown> };
+    expect(told.data).toMatchObject({ from: new Date(ida.paidThrough!).toISOString(), periods: 2, shortest: 1, longest: 2, left: 1, fee: null, currency: 'EUR', movesTerm: true, termEndsAt: expect.any(String), termEndsAfter: expect.any(String), quote: expect.stringMatching(/^[0-9a-f]{32}$/) });
+    expect(Date.parse(told.data['termEndsAfter'] as string)).toBeGreaterThan(Date.parse(told.data['termEndsAt'] as string));
+    expect((await preview(3)).json()).toMatchObject({ error: { code: 'PUBLIC_MEMBERSHIP_REFUSED', params: { reason: 'not-now' } } });
+    // Half an answer, and another pause's quote.
+    expect((await post(s.gus, 'pause', { id: ida.id, periods: 1 })).statusCode).toBe(400);
+    expect((await post(s.gus, 'pause', { id: ida.id, periods: 1, quote: told.data['quote'] })).statusCode).toBe(409);
+    const made = await post(s.gus, 'pause', { id: ida.id, periods: 2, quote: told.data['quote'] });
+    expect(made.statusCode, made.body).toBe(200);
+    expect(await his()).toMatchObject({ pause: { state: 'booked', movesTerm: true, fee: null } });
+    expect((await his()).actions).toEqual(expect.arrayContaining(['resume', 'cancel']));
+    // Ida reads that hers pauses, and still may do nothing.
+    expect((await mine(s.ida)).memberships.find((one) => one.id === ida.id)).toMatchObject({ actions: [], pause: { state: 'booked' } });
+    const stored = await f.h.rows('select * from pauses order by id');
+    expect(stored.map((one) => [one['state'], Number(one['fee']), Number(one['membership_id'])])).toEqual([['booked', 0, Number(ida.memberKey)]]);
+    expect((await post(s.gus, 'resume', { id: ida.id })).statusCode).toBe(200);
+    expect(await f.repo().get(ida.id)).toMatchObject({ status: 'active', pauseFrom: null, pauseUntil: null, termMovedBy: 0 });
+    // With a fee and no payment service on: nothing to pay it with, so it is refused, and waits unpaid.
+    await f.h.rows('update membership_plans set pause_fee = 5.00');
+    const withFee = (await preview(1)).json() as { data: { quote: string; fee: string } };
+    expect(withFee.data.fee).toBe('5.00');
+    expect((await post(s.gus, 'pause', { id: ida.id, periods: 1, quote: withFee.data.quote })).statusCode).toBe(503);
+    expect(await his()).toMatchObject({ pause: { state: 'unpaid', fee: '5.00' }, actions: expect.arrayContaining(['pay-pause', 'resume']) });
+    expect((await f.repo().get(ida.id))!.pauseFrom).toBeNull();
+    expect((await post(s.gus, 'resume', { id: ida.id })).statusCode).toBe(200);
+    expect((await f.h.rows('select state from pauses order by id')).map((one) => one['state'])).toEqual(['dropped', 'dropped']);
   });
 
   it.skipIf(!available)('is ended on the cancel page by who pays for it, never by who only holds it', async () => {
@@ -139,9 +172,7 @@ describe.each(LEGS)('a membership a guardian pays for — %s', (dialect, availab
     const deps = { meta: f.h.meta, sources, manager: f.h.manager, subscriptionFor: async () => ({ ok: false as const, code: 'NOT_INSTALLED' as const, message: 'no' }), enqueue: async () => undefined } as never;
     const old = (await f.repo().forCustomer(f.name(), '4')).filter((one) => one.live);
     for (const one of old) await f.repo().move(one.id, one.version, { status: 'ended' });
-    const made = await f.h.rows(`insert into memberships (customer_id, payer_id, email, plan_id, status, way) values (4, 1, 'gus@example.com', 7, 'active', 'link') ${dialect === 'mysql' ? '' : 'returning id'}`);
-    const key = String(dialect === 'mysql' ? (await f.h.rows('select max(id) as id from memberships'))[0]!['id'] : made[0]!['id']);
-    const ida = await f.member({ customerKey: '4', payerKey: '1', memberKey: key });
+    const ida = await f.member({ customerKey: '4', payerKey: '1', memberKey: await f.memberRow(4, 1) });
     const idaRows = [{ connectionId: f.h.connectionId, table: people, key: '4' }];
     const hers = await exportMemberships(deps, 'ida@example.com', null, idaRows);
     expect(hers.filter((one) => one['status'] === 'active')).toEqual([expect.objectContaining({ plan: '7', paidBySomebodyElse: true })]);

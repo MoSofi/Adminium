@@ -446,12 +446,14 @@ export function tableOpsFor(table: {
  * them. Null for a table the word does not name. Column names only, so
  * nothing in it needs making real.
  */
-export function membershipRuleFor(manifest: Pick<AppManifest, 'memberships'>, ref: string): { role: 'members' | 'periods'; columns: string[]; paymentMoves?: string[] } | null {
+export function membershipRuleFor(manifest: Pick<AppManifest, 'memberships'>, ref: string): { role: 'members' | 'periods' | 'pauses'; columns: string[]; paymentMoves?: string[] } | null {
   for (const entry of manifest.memberships ?? []) {
     const engine = membershipEngineColumns(entry);
     if (entry.members === ref) return { role: 'members', columns: [...engine.members] };
     // A period is paid and refunded through its payable: the record and refund jobs move its state.
     if (entry.periods.table === ref) return { role: 'periods', columns: [...engine.periods], paymentMoves: [entry.periods.state.column] };
+    // A pause is booked by its fee's payment, through its own payable.
+    if (entry.pauses?.table === ref) return { role: 'pauses', columns: [...engine.pauses], ...(entry.pauses.fee === undefined ? {} : { paymentMoves: [entry.pauses.state.column] }) };
   }
   return null;
 }

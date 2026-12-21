@@ -33,11 +33,35 @@ export function beforeStart(membership: Partial<Pick<Membership, 'startsAt'>>, n
   return membership.startsAt != null && membership.startsAt > now;
 }
 
-/** The end of the minimum term, or null for a plan with none. */
-export function minimumTermEnd(membership: Pick<Membership, 'createdAt'> & Partial<Pick<Membership, 'startsAt'>>, plan: Pick<MembershipPlan, 'minimumPeriods' | 'interval' | 'intervalCount'> | null): number | null {
+type TermOf = Pick<Membership, 'createdAt'> & Partial<Pick<Membership, 'startsAt' | 'termMovedBy' | 'paidThrough' | 'pauseUntil'>>;
+
+/** The end of the minimum term, the days its pauses added to it included; null for a plan with none. */
+export function minimumTermEnd(membership: TermOf, plan: Pick<MembershipPlan, 'minimumPeriods' | 'interval' | 'intervalCount'> | null): number | null {
   if (plan?.minimumPeriods == null) return null;
-  return addInterval(termStart(membership), plan.interval, plan.intervalCount * plan.minimumPeriods);
+  return addInterval(termStart(membership), plan.interval, plan.intervalCount * plan.minimumPeriods) + (membership.termMovedBy ?? 0);
 }
+
+/** Months are not all as long: a moved term's end this near a period's end is that period's end. */
+const SAME_END_MS = 4 * DAY_MS;
+
+/**
+ * The day the minimum term is over as the member is billed: once a pause has
+ * moved it, the end of the period it falls in, so nobody pays for a period
+ * they are let go in the middle of. The same as {@link minimumTermEnd} for a
+ * term no pause moved.
+ */
+export function minimumTermEndsOn(membership: TermOf, plan: Pick<MembershipPlan, 'minimumPeriods' | 'interval' | 'intervalCount'> | null): number | null {
+  const end = minimumTermEnd(membership, plan);
+  if (end === null || (membership.termMovedBy ?? 0) === 0) return end;
+  // Periods run from the end of what is paid, or from the day a pause ends.
+  let at = Math.max(membership.pauseUntil ?? 0, membership.paidThrough ?? 0);
+  // Over already, before what is paid ends: nothing left to line up.
+  if (at === 0 || at >= end) return end;
+  for (let step = 0; at < end - Math.min(SAME_END_MS, lengthOf(plan!) / 4) && step < 2000; step += 1) at = addInterval(at, plan!.interval, plan!.intervalCount);
+  return at;
+}
+
+const lengthOf = (plan: Pick<MembershipPlan, 'interval' | 'intervalCount'>): number => addInterval(0, plan.interval, plan.intervalCount);
 
 /** Until when a member may withdraw from the contract itself: the 14 days, and as long as it has not begun. */
 export function withdrawUntil(membership: Pick<Membership, 'createdAt'> & Partial<Pick<Membership, 'startsAt'>>): number {

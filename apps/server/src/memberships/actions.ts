@@ -36,11 +36,11 @@ import { mirrorMember } from './mirror.js';
 import { settleMembership, type SettleDeps } from './settle.js';
 import { differenceOf, readPlan, upgradeLinkNow, voidAhead } from './link.js';
 import { quantityTimes, type MembershipPlan } from './plans.js';
-import { beforeStart, minimumTermEnd, withdrawUntil } from './terms.js';
+import { beforeStart, minimumTermEndsOn, withdrawUntil } from './terms.js';
 import { addAmounts, coolingOffPeriod, sendEndingNotice } from './uk.js';
 import { memberPageAllowed, type SubscriptionLookup } from '../payments/subscription-providers.js';
 
-export const ACTION_REFUSALS = ['NOT_NOW', 'NOT_SUPPORTED', 'SERVICE_AWAY', 'SAME_PLAN', 'NOT_AN_UPGRADE', 'RIGHT_ENDED'] as const;
+export const ACTION_REFUSALS = ['NOT_NOW', 'NOT_SUPPORTED', 'SERVICE_AWAY', 'SAME_PLAN', 'NOT_AN_UPGRADE', 'RIGHT_ENDED', 'PAUSES_USED'] as const;
 export type ActionRefusal = (typeof ACTION_REFUSALS)[number];
 export type ActionAnswer = { ok: true; url?: string | null; pay?: { periodsTable: string; periodKey: string } } | { ok: false; code: ActionRefusal; message: string };
 
@@ -136,10 +136,10 @@ export async function servicePriceRef(
 }
 
 /** The moment a cancel takes effect: the paid period's end (the start, of one not begun), or the minimum term's when later. */
-export function cancelTakesAt(membership: Pick<Membership, 'paidThrough' | 'createdAt'> & Partial<Pick<Membership, 'startsAt'>>, plan: Pick<MembershipPlan, 'minimumPeriods' | 'interval' | 'intervalCount'> | null): number | null {
+export function cancelTakesAt(membership: Pick<Membership, 'paidThrough' | 'createdAt'> & Partial<Pick<Membership, 'startsAt' | 'termMovedBy' | 'pauseUntil'>>, plan: Pick<MembershipPlan, 'minimumPeriods' | 'interval' | 'intervalCount'> | null): number | null {
   // One that has not begun and binds nobody ends on the day it would have: nothing was charged.
   const through = membership.paidThrough ?? membership.startsAt ?? null;
-  const minimumEnd = minimumTermEnd(membership, plan);
+  const minimumEnd = minimumTermEndsOn(membership, plan);
   if (minimumEnd === null) return through;
   return through === null ? minimumEnd : Math.max(through, minimumEnd);
 }
@@ -169,8 +169,11 @@ export async function cancelAtEnd(deps: ActionDeps, entry: MembershipEntry, memb
   const later = takesAt !== null && reached !== null && takesAt > reached;
   // A subscription paused (or paused ahead of a booked pause) bills nothing more, and a service ends it only at once: the days paid, if any, are kept here as cancelling.
   const atOnce = (membership.status === 'paused' || membership.pauseFrom !== null) && !later;
-  let answer = await service.cancel(membership.subscriptionRef!, { at: atOnce ? 'now' : later ? takesAt : 'period_end' });
-  if (isProviderError(answer) && answer.code === 'NOT_SUPPORTED') {
+  // Paused and bound past the pause: it comes back, is charged to the end of its term, and the service is told then.
+  const pausedOn = (membership.status === 'paused' || membership.pauseFrom !== null) && later;
+  let answer = pausedOn ? ({ ok: false, code: 'NOT_SUPPORTED' } as ProviderError) : await service.cancel(membership.subscriptionRef!, { at: atOnce ? 'now' : later ? takesAt : 'period_end' });
+  // One behind at its service that takes no later end (a pause its card did not end) ends there at once too.
+  if (isProviderError(answer) && (answer.code === 'NOT_SUPPORTED' || (answer.code === 'INVALID_REQUEST' && membership.status === 'past_due'))) {
     // A service that ends subscriptions only at once. Bound to a later end: kept here, and the hourly run tells it once the period that reaches it is paid.
     if (later) {
       const held = await repo.move(membership.id, membership.version, { endsOn: takesAt }, now);
