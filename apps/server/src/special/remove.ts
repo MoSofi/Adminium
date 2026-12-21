@@ -13,7 +13,7 @@ import type { Row } from '../crud/mask.js';
 import { dropAnswers } from '../health/store.js';
 import { healthOf, type HealthSetup } from '../health/word.js';
 import type { SpecialPersonDeps } from './person.js';
-import { removeSpecialRows } from './rows.js';
+import { removeSpecialRows, wipedForGood } from './rows.js';
 
 export type SpecialRemover = (connectionId: string, table: ResolvedTable, row: Row) => Promise<boolean>;
 
@@ -37,7 +37,7 @@ export function createSpecialRemover(deps: SpecialPersonDeps): SpecialRemover {
   return async (connectionId, table, row) => {
     const { db } = await deps.manager.data(connectionId);
     const health = await healthAt(connectionId, table, row);
-    if (health !== null) return db.transaction().execute((trx) => dropAnswers(trx as unknown as typeof db, health.setup, health.person));
+    if (health !== null) return wipedForGood(db, () => db.transaction().execute((trx) => dropAnswers(trx as unknown as typeof db, health.setup, health.person)));
     return (await removeSpecialRows(deps, { connectionId, table, db }, [row])) > 0;
   };
 }

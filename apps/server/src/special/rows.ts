@@ -16,7 +16,7 @@ import { randomUUID } from 'node:crypto';
 
 import type { Dialect } from '@adminium/engine';
 import { filesRepo, type MetaDb, type StoredFile } from '@adminium/meta';
-import { sql, type Kysely } from 'kysely';
+import { sql, SqliteAdapter, type Kysely } from 'kysely';
 
 import type { SourceDatabase } from '../connections/manager.js';
 import type { ResolvedTable } from '../crud/identifiers.js';
@@ -41,6 +41,22 @@ export async function onSpecialRows<T>(table: Pick<ResolvedTable, 'name'>, run: 
     if (isUniqueViolation(error) || isWriteConflict(error)) throw new ConflictError('It changed while you were changing it; look again.', 'WRITE_CONFLICT', { retry: true });
     throw new AppError(500, 'INTERNAL', `A row of ${table.name} could not be written or read.`, {});
   }
+}
+
+/**
+ * SQLITE KEEPS WHAT IT DELETES in the free pages of its file, and the page as
+ * it was in the journal beside it, until something else is written there. So
+ * a removal from a special table is told to write zeros over it, and the
+ * journal is folded into the file once the removal stands. Best effort: a
+ * reader at work puts the second off to the next removal. PostgreSQL and
+ * MySQL tidy up in their own time, which the docs say.
+ */
+export async function wipedForGood<T>(db: Db, run: () => Promise<T>): Promise<T> {
+  const sqlite = db.getExecutor().adapter instanceof SqliteAdapter;
+  if (sqlite) await sql`pragma secure_delete = on`.execute(db);
+  const out = await run();
+  if (sqlite) await sql`pragma wal_checkpoint(truncate)`.execute(db).catch(() => undefined);
+  return out;
 }
 
 const MINTED: ReadonlySet<string> = new Set(['uuid', 'text', 'varchar']);
@@ -101,7 +117,7 @@ export async function removeSpecialRows(deps: SpecialFilesDeps, at: { connection
     }
     let query = at.db.deleteFrom(at.table.id as never);
     for (const column of at.table.primaryKey) query = query.where(sql.ref(column), '=', row[column] as never);
-    const result = await onSpecialRows(at.table, () => query.executeTakeFirst());
+    const result = await wipedForGood(at.db, () => onSpecialRows(at.table, () => query.executeTakeFirst()));
     gone += Number(result.numDeletedRows) > 0 ? 1 : 0;
   }
   return gone;

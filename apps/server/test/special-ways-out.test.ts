@@ -369,6 +369,31 @@ describe.each(LEGS)('the ways out of a special table — %s', (dialect, availabl
     expect(line!.actorId).toBe(w.staff['olga']!.id);
   });
 
+  it.skipIf(!available)('an add-on taken off leaves no answers behind, though its tables stay', async () => {
+    expect((await w.me('PUT', '/health', 'lena', ANSWERS)).statusCode).toBe(200);
+    const { emptyAbandoned } = await import('../src/special/older.js');
+    const deps = { meta: w.h.meta, manager: w.h.manager, storage: { remove: async () => undefined } };
+    expect(await emptyAbandoned(deps)).toBe(0);
+    const records = w.h.meta.db.updateTable('adminium_app_tables').where('appKey', '=', 'forms').where('ref', '=', 'health_answers');
+    await records.set({ state: 'released' } as never).execute();
+    expect(await emptyAbandoned(deps)).toBe(1);
+    expect(await w.rows('health_answers')).toEqual([]);
+    await records.set({ state: 'created' } as never).execute();
+    // The consent that is left points at nothing, and says that somebody gave some: the pass takes it too.
+    await w.sweep();
+    expect(await w.rows('health_consents')).toEqual([]);
+  });
+
+  it.skipIf(!available)('what was kept of a table before its mark goes from the log and the removed rows', async () => {
+    const { forgetOlderCopies } = await import('../src/special/older.js');
+    const entity = { connectionId: w.h.connectionId, table: w.id['health_consents']!, pk: { id: 9 }, label: '9' };
+    await auditRepo(w.h.meta).append({ actorKind: 'user', actorId: w.staff['mia']!.id, actorLabel: 'mia', category: 'data', action: 'record.update', connectionId: w.h.connectionId, entity, changes: { before: { note: MARKER }, after: {} } });
+    expect(await w.metaText()).toContain(MARKER);
+    expect(await forgetOlderCopies({ meta: w.h.meta, storage: { remove: async () => undefined } })).toBe(1);
+    const [line] = await auditRepo(w.h.meta).list({ action: 'record.update', limit: 1 });
+    expect(line).toMatchObject({ actorLabel: 'mia', changes: null });
+  });
+
   it.skipIf(!available)('and nothing the server keeps of itself, or logged, ever held what was said', async () => {
     // Before they went, everything above ran: the audit log, the jobs, the notices, the undo store, the log lines.
     const kept = await w.metaText();

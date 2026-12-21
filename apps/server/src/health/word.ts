@@ -57,7 +57,7 @@ export interface HealthSetup {
   asks: boolean;
 }
 
-export type HealthOf = { state: 'here'; setup: HealthSetup } | { state: 'none' } /** The app says it, and a table of it is not there or not marked. */ | { state: 'broken' };
+export type HealthOf = { state: 'here'; setup: HealthSetup } | { state: 'none' } /** The app says it, and a table of it is not there or not marked; `alone`: its consents, where the add-on that kept the answers is not installed here at all. */ | { state: 'broken'; alone?: ResolvedTable | undefined };
 
 /**
  * An app's health questions on one database. `none` is said only of an app
@@ -86,7 +86,9 @@ export async function healthOf(meta: MetaDb, installs: AddOnInstalls, view: Snap
   const declared = read.manifest.requiredSchema?.tables.find((one) => one.ref === word.consents.table);
   const peopleRef = declared?.columns.find((column) => column.ref === word.consents.person)?.references;
   const people = peopleRef === undefined ? null : table(peopleRef);
-  const forms = (await formsAddOnsOn(meta, connectionId, view, await storedFormsAddOns(meta))).find((one) => one.key === word.addOn);
+  const stored = await storedFormsAddOns(meta);
+  const forms = (await formsAddOnsOn(meta, connectionId, view, stored)).find((one) => one.key === word.addOn);
+  if (consents?.table.special !== undefined && !(await manifestsRepo(meta, NO_SECRETS).list('add-on')).some((one) => one.row.manifestKey === word.addOn && one.row.connectionId === connectionId)) return { state: 'broken', alone: consents };
   if (consents === null || people === null || forms === undefined || forms.health === null || forms.forms === null) return { state: 'broken' };
   if (consents.table.special === undefined || forms.health.table.special === undefined || people.primaryKey.length !== 1 || forms.health.primaryKey.length !== 1) return { state: 'broken' };
   const installed = installs.installed(connectionId, word.addOn);

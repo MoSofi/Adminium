@@ -586,7 +586,7 @@ import { sweepFormAnswers } from './forms/answers.js';
 import { sweepHealth } from './health/sweep.js';
 import { eraseSpecialOf, specialHeldOf } from './special/person.js';
 import { createProofRows } from './special/proofs.js';
-import { forgetOlderCopies } from './special/older.js';
+import { emptyAbandoned, forgetOlderCopies } from './special/older.js';
 import { createSpecialRemover } from './special/remove.js';
 import { privacyNoticeReady } from './privacy/business.js';
 import { retireDeletedRow, retireDroppedTables, SHIPPING_LABELS_SWEEP_CRON, SHIPPING_LABELS_SWEEP_NAME, sweepLabelFiles } from './shipping/labels.js';
@@ -1743,7 +1743,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     const answers = await sweepHealth(specialRows);
     const proofs = await proofRows.sweep();
     await forgetOlderCopies(specialRows);
-    if (Object.keys(answers).length > 0 || proofs > 0) app.log.info({ answers, proofs }, 'special rows sweep');
+    const abandoned = await emptyAbandoned(specialRows);
+    if (Object.keys(answers).length > 0 || proofs > 0 || abandoned > 0) app.log.info({ answers, proofs, abandoned }, 'special rows sweep');
   };
   app.addHook('onReady', async () => {
     await sweepSpecial().catch((error: unknown) => app.log.error({ err: error }, 'special rows: the pass at start failed; it runs again within the hour'));

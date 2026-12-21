@@ -158,14 +158,25 @@ export async function registerProofsPublic(app: FastifyInstance, deps: ProofPubl
         });
         if (!taken.ok) return refused(UPLOAD_REFUSAL_STATUS[taken.code], taken.code);
         const values: Row = { [proof.rule.file]: taken.upload.id };
+        /** A file that did not come to a row is not left waiting a day for one. */
+        const letGo = async (): Promise<void> => {
+          const left = await deps.uploads.open(taken.upload.id).catch(() => null);
+          if (left === null) return;
+          await deps.storage.remove(left.file).catch(() => undefined);
+          await filesRepo(deps.meta).purge(left.file.id).catch(() => undefined);
+        };
         const hold = await deps.columns.hold(proof.connectionId, [{ table: proof.table, uploads: new Set([proof.rule.file]), values }]);
-        if (!hold.ok) return refused(409, 'closed');
+        if (!hold.ok) {
+          await letGo();
+          return refused(409, 'closed');
+        }
         try {
           // One file a row: an earlier one goes first, its bytes with it.
           await dropProof(deps, proof, db, found.key);
           await insertSpecial(db, dialect, proof.table, { ...values, [proof.rule.for]: found.key, [proof.subject]: found.person });
         } catch (error) {
           await hold.held.release();
+          await letGo();
           if (error instanceof ConflictError) return refused(409, 'changed');
           throw error;
         }

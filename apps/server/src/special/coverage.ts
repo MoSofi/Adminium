@@ -41,6 +41,7 @@ export const SPECIAL_ROW_FILES: readonly string[] = [
   'routes/privacy/records.ts',
   'routes/public/proofs.ts',
   'special/archive.ts',
+  'special/older.ts',
   'special/person.ts',
   'special/proofs.ts',
   'special/remove.ts',

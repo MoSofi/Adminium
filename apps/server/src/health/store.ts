@@ -34,7 +34,7 @@ import { monthsBefore } from '../forms/answers.js';
 import { jsonOf } from '../forms/catalog.js';
 import { ageOn, dayOf } from '../public-api/minors.js';
 import { localDate } from '../payments/record.js';
-import { insertSpecial, onSpecialRows } from '../special/rows.js';
+import { insertSpecial, onSpecialRows, wipedForGood } from '../special/rows.js';
 import type { HealthSetup } from './word.js';
 
 type Db = Kysely<SourceDatabase>;
@@ -178,7 +178,7 @@ export async function giveAnswers(at: { db: Db; dialect: Dialect; setup: HealthS
   const personKey = String(at.person[setup.people.primaryKey[0]!]);
   const agreed = band !== 'both';
   const now = new Date(clock.now).toISOString();
-  await at.db.transaction().execute(async (trx) => {
+  await wipedForGood(at.db, () => at.db.transaction().execute(async (trx) => {
     const db = trx as unknown as Db;
     await dropAnswers(db, setup, personKey);
     await insertSpecial(db, at.dialect, setup.answers, {
@@ -200,7 +200,7 @@ export async function giveAnswers(at: { db: Db; dialect: Dialect; setup: HealthS
     const stored = await answerOf(db, setup, personKey);
     if (stored === null) throw new HealthRefused('nothing');
     await putConsent(db, at.dialect, setup, personKey, stored, clock.now);
-  });
+  }));
   return { agreed, version: health.version };
 }
 
@@ -268,7 +268,7 @@ export async function confirmAnswers(at: { db: Db; dialect: Dialect; setup: Heal
 export async function withdrawAnswers(at: { db: Db; setup: HealthSetup; person: Row; own: number; clock: HealthClock }, actor: HealthActor): Promise<boolean> {
   if (!maySee(bandOf(at.setup, at.person, at.own, at.clock), actor)) throw new HealthRefused('self-only');
   const personKey = String(at.person[at.setup.people.primaryKey[0]!]);
-  return at.db.transaction().execute((trx) => dropAnswers(trx as unknown as Db, at.setup, personKey));
+  return wipedForGood(at.db, () => at.db.transaction().execute((trx) => dropAnswers(trx as unknown as Db, at.setup, personKey)));
 }
 
 // ─── when their time is up ───────────────────────────────────────────────────

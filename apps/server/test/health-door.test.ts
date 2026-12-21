@@ -4,6 +4,9 @@
  * yes they need, who of the staff reads them and on which days, and when they
  * go. Every reader is asked as the role itself.
  */
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 import { readLogRepo } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -220,6 +223,14 @@ describe.each(LEGS)('health answers — %s', (dialect, available) => {
     expect(await consentOf(1)).toBeUndefined();
     expect(await listed('anna')).toEqual([]);
     expect((await w.me('DELETE', '/health', 'lena')).json()['data']).toEqual({ withdrawn: false });
+    // On SQLite, out of the file itself: not left in a free page of it, or in the journal beside it.
+    if (dialect === 'sqlite') {
+      expect((await w.me('DELETE', '/health?for=3', 'jana')).json()['data'].withdrawn).toBe(true);
+      expect((await w.me('DELETE', '/health', 'tom')).json()['data'].withdrawn).toBe(true);
+      for (const name of readdirSync(w.h.dataDir).filter((file) => file.startsWith('source.db'))) expect(readFileSync(join(w.h.dataDir, name)).includes(MARKER), name).toBe(false);
+      await give('tom');
+      await give('jana', { for: '3' });
+    }
     // A child's guardian takes theirs back too; the person themself always may, whatever their age.
     expect((await w.me('DELETE', '/health?for=3', 'jana')).json()['data'].withdrawn).toBe(true);
     expect((await w.me('DELETE', '/health', 'tom')).json()['data'].withdrawn).toBe(true);

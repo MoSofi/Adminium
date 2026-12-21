@@ -590,8 +590,10 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
       if (typeof row !== 'object' || row === null || Array.isArray(row)) return row;
       return { ...Object.fromEntries(table.primaryKey.map((column) => [column, (row as Row)[column]])), _handedOver: true };
     };
-    app.addHook('preSerialization', async (request, _reply, payload) => {
+    app.addHook('preSerialization', async (request, reply, payload) => {
       const ctx = limitedOf.get(request);
+      // A special row is kept by no browser and no proxy: each look at it asks, and is written down.
+      if (ctx?.table.table?.special !== undefined) void reply.header('cache-control', 'no-store');
       // Only the logged doors show a logged row, and a write is not one of them.
       if (ctx !== undefined && request.method !== 'GET' && ctx.table.table.readLog !== undefined && typeof payload === 'object' && payload !== null) {
         const reply = payload as { data?: unknown; children?: unknown };

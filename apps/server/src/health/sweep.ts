@@ -26,7 +26,7 @@ import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
 import type { Row } from '../crud/mask.js';
 import { loadSnapshotView } from '../data-io/snapshot-view.js';
 import { formsAddOnsOn, storedFormsAddOns } from '../forms/installed.js';
-import { onSpecialRows } from '../special/rows.js';
+import { onSpecialRows, wipedForGood } from '../special/rows.js';
 import { dropAnswers, dueOf, type HealthDue } from './store.js';
 import { healthOf, type HealthSetup } from './word.js';
 
@@ -108,17 +108,17 @@ export async function sweepHealth(deps: HealthSweepDeps): Promise<Partial<Record
             const setup = await setupOf(app);
             if (setup === 'broken') continue;
             if (setup === 'gone') {
-              await onSpecialRows(answers, () => db.deleteFrom(answers.id as never).where(sql.ref(key), '=', row[key] as never).execute());
+              await wipedForGood(db, () => onSpecialRows(answers, () => db.deleteFrom(answers.id as never).where(sql.ref(key), '=', row[key] as never).execute()));
               await took('app-gone', app, answers, personKey);
               continue;
             }
             const person = await db.selectFrom(setup.people.id as never).select(sql.ref(setup.people.primaryKey[0]!).as('key') as never).where(sql.ref(setup.people.primaryKey[0]!), '=', personKey as never).executeTakeFirst();
             const why: Why | null = person === undefined || row['person_table'] !== setup.peopleRef ? 'person-gone' : await dueOf(db, setup, row, { now, timezone });
             if (why === null) continue;
-            await db.transaction().execute(async (trx) => {
+            await wipedForGood(db, () => db.transaction().execute(async (trx) => {
               if (row['person_table'] === setup.peopleRef) await dropAnswers(trx as unknown as Kysely<SourceDatabase>, setup, personKey);
               else await onSpecialRows(answers, () => trx.deleteFrom(answers.id as never).where(sql.ref(key), '=', row[key] as never).execute());
-            });
+            }));
             await took(why, app, setup.consents, personKey);
           } catch (error) {
             deps.log?.warn({ err: { message: error instanceof Error ? error.message : 'error' }, app, connectionId }, 'health: one person’s answers could not be looked at; tried again within the hour');
@@ -127,14 +127,35 @@ export async function sweepHealth(deps: HealthSweepDeps): Promise<Partial<Record
         if (page.length < PAGE) break;
         after = page[page.length - 1]![key];
       }
-      // A consent with no answers behind it (an add-on taken off and put back, a table restored by itself) reaches nothing and says that somebody gave some.
-      for (const setup of setups.values()) if (typeof setup === 'object') await dropLooseConsents(db, setup);
     }
   }
+  await dropLooseConsents(deps, installs);
   return out;
 }
 
-async function dropLooseConsents(db: Kysely<SourceDatabase>, setup: HealthSetup): Promise<void> {
+/**
+ * A consent with no answers behind it (an add-on taken off, a table restored
+ * by itself) reaches nothing, and still says that somebody gave some: gone,
+ * on every database with an app that asks health questions.
+ */
+async function dropLooseConsents(deps: HealthSweepDeps, installs: AddOnInstalls): Promise<void> {
+  const asking = await deps.meta.db.selectFrom('adminium_manifests').select(['manifestKey', 'connectionId']).where('kind', '=', 'app').where('status', 'in', ['installed', 'disabled']).execute();
+  for (const { manifestKey, connectionId } of asking) {
+    if (connectionId === null) continue;
+    try {
+      const view = await loadSnapshotView(deps.meta, connectionId);
+      const found = await healthOf(deps.meta, installs, view, manifestKey);
+      if (found.state === 'none' || (found.state === 'broken' && found.alone === undefined)) continue;
+      const { db } = await deps.manager.data(connectionId);
+      if (found.state === 'broken') await onSpecialRows(found.alone!, () => db.deleteFrom(found.alone!.id as never).execute());
+      else await looseOf(db, found.setup);
+    } catch (error) {
+      deps.log?.warn({ err: { message: error instanceof Error ? error.name : 'error' }, app: manifestKey, connectionId }, 'health: consents with no answers could not be looked for; tried again within the hour');
+    }
+  }
+}
+
+async function looseOf(db: Kysely<SourceDatabase>, setup: HealthSetup): Promise<void> {
   const answersKey = setup.answers.primaryKey[0]!;
   const rows = (await onSpecialRows(setup.consents, () => db.selectFrom(setup.consents.id as never).select([sql.ref(setup.consents.primaryKey[0]!).as('key'), sql.ref(setup.word.consents.answer).as('answer')] as never).execute())) as Row[];
   if (rows.length === 0) return;
