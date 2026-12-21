@@ -281,6 +281,10 @@ export type ListingWhile = z.infer<typeof listingWhileSchema>;
  *    and `while` a column of the listing it counts only while it holds one of
  *    some values, or while it is empty or not (`isNull`): a member row whose
  *    `ended_at` is set lists nobody;
+ *    `near` counts it around the day of a moment the listing holds (`{ "column":
+ *    "starts_at", "daysBefore": 1, "daysAfter": 0 }`: from the day before a
+ *    class to its last minute), on the business's own calendar, whatever the
+ *    time of the class.
  *    In place of `user`, `via`: a link of the listing, and the people of the
  *    row it points at are the people of this row while the listing counts —
  *    a person is a teacher's while they hold a place in a class of the
@@ -291,6 +295,9 @@ export type ListingWhile = z.infer<typeof listingWhileSchema>;
  * who looks after it: a leaver's leave days stay theirs, so a hand-over neither
  * counts nor moves it. It holds the person directly and is never set by a writer.
  */
+/** A listing counted only around the day of a moment it holds: from so many days before that day to so many after it. */
+const listingNearSchema = z.object({ column: refSchema, daysBefore: z.number().int().min(0).max(31), daysAfter: z.number().int().min(0).max(31) }).strict();
+
 export const belongsWaySchema = z.union([
   z.object({ column: refSchema, person: refSchema.optional(), set: z.enum(STAFF_SET_RULES).optional(), identity: z.literal(true).optional() }).strict(),
   z
@@ -305,6 +312,7 @@ export const belongsWaySchema = z.union([
           via: refSchema.optional(),
           from: refSchema.optional(),
           to: refSchema.optional(),
+          near: listingNearSchema.optional(),
           while: listingWhileSchema.optional(),
         })
         .strict(),
@@ -724,6 +732,11 @@ export function belongsIssues<C extends ColumnShape>(tables: readonly BelongsTab
           const found = index.column(through.table, ref);
           if (found === undefined) out.push({ path: [...at, 'through', key], message: `"${through.table}" has no column "${ref}"` });
           else if (!DATES.includes(found.type)) out.push({ path: [...at, 'through', key], message: `"${through.table}.${ref}" is not a date` });
+        }
+        if (through.near !== undefined) {
+          const found = index.column(through.table, through.near.column);
+          if (found === undefined) out.push({ path: [...at, 'through', 'near', 'column'], message: `"${through.table}" has no column "${through.near.column}"` });
+          else if (found.type !== 'timestamptz') out.push({ path: [...at, 'through', 'near', 'column'], message: `"${through.table}.${through.near.column}" is not a moment (timestamptz): a listing between two days says "from" and "to"` });
         }
         // Counts only while a column of the listing holds some values, or is empty (or not).
         const when = through.while;

@@ -1949,6 +1949,12 @@ export function belongsRuleIssue(raw: unknown, table: TableModel, model: Databas
         // A day, never a time of day: the listing counts on the business's calendar day.
         if (dated.logicalType !== 'date') return `A listing counts from one day to another; ${JSON.stringify(through[key])} of ${list.name} is ${dated.logicalType}.`;
       }
+      const near = through['near'] as { column?: unknown } | undefined;
+      if (near !== undefined) {
+        const moment = list.columns.find((c) => c.name === near.column);
+        if (moment === undefined) return `${JSON.stringify(near.column)} is not a column of ${list.name}.`;
+        if (moment.logicalType !== 'timestamptz' && moment.logicalType !== 'timestamp') return `A listing counted around a moment names one; ${JSON.stringify(near.column)} of ${list.name} is ${moment.logicalType}.`;
+      }
       // Counts only while a column of the listing holds some values, or is empty: a column it has.
       const when = through['while'] as { column?: unknown } | undefined;
       if (when !== undefined && !has(list, when.column)) return `${JSON.stringify(when.column)} is not a column of ${list.name}.`;

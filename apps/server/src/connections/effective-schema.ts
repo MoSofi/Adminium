@@ -995,7 +995,7 @@ export interface EffectiveTable extends Omit<TableModel, 'columns'> {
  */
 export type BelongsWay =
   | { column: string; person?: string; set?: 'self' | 'team' | 'anyone'; identity?: true }
-  | { through: { table: string; link: string; on?: string; user?: string; person?: string; via?: string; from?: string; to?: string; while?: ListingWhile } }
+  | { through: { table: string; link: string; on?: string; user?: string; person?: string; via?: string; from?: string; to?: string; near?: { column: string; daysBefore: number; daysAfter: number }; while?: ListingWhile } }
   | { via: string };
 
 /** What a listing row must hold to count: one of some values in a column of it, or that column empty (or not). */

@@ -44,6 +44,8 @@ import type { PermissionSet } from '../rbac/resolver.js';
 import { aRoleWritesUnheld, hostReachesOf, ownReachesOf, rowReachesOf, type RowAction, type RowReach } from '../rbac/row-limits.js';
 import type { ResolvedTable } from './identifiers.js';
 import type { Row } from './mask.js';
+import { wallTimeToInstant } from './venue-time.js';
+import { bindWriteValue } from './write-values.js';
 
 export type { RowAction };
 
@@ -76,6 +78,8 @@ export interface RowLimitContext {
   model: Pick<EffectiveModel, 'tables' | 'relations' | 'dialect'>;
   /** The business's calendar day, `YYYY-MM-DD`: the day a dated listing (cover for a colleague) is judged on. */
   today: string;
+  /** The business's time zone, for a listing counted around the day of a moment. Absent: UTC. */
+  zone?: string | undefined;
   /**
    * Nobody is asking: a job with no requester, a tool with no person behind
    * it. Such a read reaches no row of a table that says whose its rows are
@@ -145,10 +149,26 @@ function amongPacked(ref: RawBuilder<unknown>, ids: readonly string[], dialect: 
   return sql<SqlBool>`${ref} in (select value from json_each(${packed}))`;
 }
 
+/**
+ * "This moment's day is near today": today is from `daysBefore` days before it
+ * to `daysAfter` days after it. Asked of the stored moment itself, between two
+ * midnights of the business's own calendar, so a day the clocks change is a
+ * day like any other and an index on the column is used.
+ */
+export function nearToday(ref: RawBuilder<unknown>, near: { daysBefore: number; daysAfter: number }, on: { today: string; zone: string; dialect: string; /** How the column keeps a moment: with its zone, or as this server's wall clock (SQLite). */ kind: string }): RawBuilder<SqlBool> {
+  const midnight = (days: number): unknown => {
+    const day = new Date(Date.parse(`${on.today}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+    return bindWriteValue({ logicalType: on.kind } as never, wallTimeToInstant(`${day}T00:00:00`, on.zone)!.toISOString(), on.dialect as never);
+  };
+  return sql<SqlBool>`(${ref} is not null and ${ref} >= ${midnight(-near.daysAfter)} and ${ref} < ${midnight(near.daysBefore + 1)})`;
+}
+
 /** A column that holds somebody: not empty, in either of the two ways text is empty. */
 const holdsSomeone = (ref: RawBuilder<unknown>): Bool => sql<SqlBool>`(${ref} is not null and ${ref} <> '')`;
 
 const TEXT_TYPES: ReadonlySet<string> = new Set(['text', 'varchar', 'enum', 'uuid']);
+/** The kinds a moment is kept as. */
+export const MOMENTS: ReadonlySet<string> = new Set(['timestamptz', 'timestamp']);
 const WHOLE_NUMBER_TYPES: ReadonlySet<string> = new Set(['integer', 'bigint']);
 const NUMBER_TYPES: ReadonlySet<string> = new Set(['integer', 'bigint', 'decimal', 'float']);
 
@@ -309,6 +329,14 @@ class Build {
       const between = sql<SqlBool>`(${this.ref(inner, column)} is null or ${this.ref(inner, column)} ${sign} ${this.ctx.today})`;
       conditions.push(between);
       own.push(between);
+    }
+    // …or around the day of a moment it holds (a class, from the day before it): between two midnights of the business's own.
+    if (way.near !== undefined) {
+      const column = list.columns.find((candidate) => candidate.name === way.near!.column);
+      if (column === undefined || !MOMENTS.has(column.logicalType)) return null;
+      const around = nearToday(this.ref(inner, way.near.column), way.near, { today: this.ctx.today, zone: this.ctx.zone ?? 'UTC', dialect: this.ctx.model.dialect, kind: column.logicalType });
+      conditions.push(around);
+      own.push(around);
     }
     // …and only while a column of it holds what the way names: a member row whose end is set lists nobody.
     if (way.while !== undefined) {

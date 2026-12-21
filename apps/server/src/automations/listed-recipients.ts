@@ -23,10 +23,11 @@
  * name: that is the rule being wrong, not the row being empty.
  */
 import { closedToOthers } from '../connections/closed-to-others.js';
-import { usersRepo } from '@adminium/meta';
+import { connectionTenantConfig, usersRepo } from '@adminium/meta';
 import { sql, type SqlBool } from 'kysely';
 
 import type { EffectiveTable } from '../connections/effective-schema.js';
+import { MOMENTS, nearToday } from '../crud/row-limit.js';
 import { venueDayOf } from '../crud/row-limit-context.js';
 import { opensRecord } from './record-link.js';
 import { ActionFailure, type ActionContext } from './actions/types.js';
@@ -90,6 +91,14 @@ export async function listedIdsOf(ctx: Pick<ActionContext, 'meta' | 'source' | '
       if (list.columns.find((candidate) => candidate.name === column)?.logicalType !== 'date') throw new ActionFailure(`${listed}.${column} is not a date column, so who is listed today cannot be read.`);
       q = q.where(sql<SqlBool>`(${sql.ref(`adm_l.${column}`)} is null or ${sql.ref(`adm_l.${column}`)} ${sign} ${today})`);
     }
+  }
+  // …or around the day of a moment it holds, by the row limit's own test.
+  const near = (through as { near?: { column: string; daysBefore: number; daysAfter: number } }).near;
+  if (near !== undefined) {
+    const kind = list.columns.find((candidate) => candidate.name === near.column)?.logicalType ?? '';
+    if (!MOMENTS.has(kind)) throw new ActionFailure(`${listed}.${near.column} is not a moment, so who is listed around it cannot be read.`);
+    const zone = (await connectionTenantConfig(ctx.meta, source.connectionId))?.timezone ?? 'UTC';
+    q = q.where(nearToday(sql.ref(`adm_l.${near.column}`), near, { today: await venueDayOf(ctx.meta, source.connectionId, new Date(ctx.now)), zone, dialect: source.view.model.dialect, kind }));
   }
   // …and only while a column of it holds what the way names, as a row limit reads it: a member row whose end is set lists nobody.
   const whilst = (through as { while?: { column: string; in?: readonly unknown[]; isNull?: boolean } }).while;

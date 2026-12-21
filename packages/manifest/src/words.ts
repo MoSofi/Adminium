@@ -442,6 +442,8 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'table.fromTemplate',
   'table.expiryNotice',
   'belongs.throughPrivate',
+  // A listing counted around the day of a moment it holds.
+  'belongs.near',
   'belongs.identity',
   'table.leave',
   'table.leave.absenceByTeam',
@@ -990,6 +992,7 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'table.readLog': '0.3.80',
   // A row hung on a private row, reached by a person that private row's own `belongs` names.
   'belongs.throughPrivate': '0.3.35',
+  'belongs.near': SPECIAL_FLOOR,
   // A table built on a shape holding its create to a condition on a column the app added.
   'shape.create': '0.3.35',
   // What an app's role may be given of an add-on's table: the add-on's ceiling, cut to at every grant.
@@ -1752,6 +1755,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
     if (table['belongs'] !== undefined) out.push({ word: 'table.belongs', path: `${at}.belongs` });
     list(table['belongs']).forEach((way, w) => {
       if (isDoc(way) && isDoc(way['through']) && way['through']['while'] !== undefined) out.push({ word: 'listing.while', path: `${at}.belongs.${String(w)}.through.while` });
+      if (isDoc(way) && isDoc(way['through']) && way['through']['near'] !== undefined) out.push({ word: 'belongs.near', path: `${at}.belongs.${String(w)}.through.near` });
       if (isDoc(way) && way['identity'] !== undefined) out.push({ word: 'belongs.identity', path: `${at}.belongs.${String(w)}.identity` });
     });
     if (table['private'] !== undefined) out.push({ word: 'table.private', path: `${at}.private` });

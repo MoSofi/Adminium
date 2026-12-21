@@ -6068,7 +6068,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         // A customer's review of a row: the app's word and the add-on that keeps it, as installed now (`reviews/`).
         reviews: { installs: () => addOnInstalls.fresh(), readInstalls: () => addOnInstalls.recent() },
         quizzes: { installs: () => addOnInstalls.fresh() },
-        special: { installs: () => addOnInstalls.fresh(), vouched: doorVouched, noticeReady: () => privacyNoticeReady(meta), forget: async (rows) => { const gone = await specialErasure.erase(rows); if ((await specialErasure.count(rows)) > 0) throw new Error('some of what is kept apart is still there'); return gone; }, storage, uploads: publicUploads, columns: columnUploads, log: app.log },
+        special: { installs: () => addOnInstalls.fresh(), vouched: doorVouched, noticeReady: (installId) => privacyNoticeReady(meta, installId), forget: async (rows) => { const gone = await specialErasure.erase(rows); if ((await specialErasure.count(rows)) > 0) throw new Error('some of what is kept apart is still there'); return gone; }, storage, uploads: publicUploads, columns: columnUploads, log: app.log },
         calendars: calendarSync,
         pay: publicPay,
         cardTesting,

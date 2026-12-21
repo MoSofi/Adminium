@@ -49,8 +49,8 @@ export interface HealthPublicDeps {
   installs(): Promise<AddOnInstalls>;
   /** Whether a forms add-on's package may serve questions here (`forms/vouched.ts`). */
   vouched?: ((pkg: { key: string; version: string }) => boolean | Promise<boolean>) | undefined;
-  /** Whether the instance's privacy notice is set: nothing is asked before it is. */
-  noticeReady(): Promise<boolean>;
+  /** Whether a privacy notice is set, the server's or this install's own: nothing is asked before one is. */
+  noticeReady(installId: string): Promise<boolean>;
   gate(request: FastifyRequest, reply: FastifyReply, limit: PublicLimit): Promise<Ok | null>;
   fail(reply: FastifyReply, status: number, code: PublicErrorCode, message: string, params?: Record<string, unknown>): FastifyReply;
   preflight(request: FastifyRequest, reply: FastifyReply): Promise<null>;
@@ -173,7 +173,7 @@ export function registerHealthPublic(app: FastifyInstance, deps: HealthPublicDep
       person = rows[0];
       actor = { is: 'guardian', key: myKey };
     }
-    const form = (await deps.noticeReady()) ? await healthFormOf(db, setup) : null;
+    const form = (await deps.noticeReady(setup.installId)) ? await healthFormOf(db, setup) : null;
     return { ok, setup, db, dialect, person, personKey: String(person[keyColumn]), actor, own: await ownAge(db, setup), clock: { now: now(), timezone: ok.key.scope.timezone }, form };
   }
 

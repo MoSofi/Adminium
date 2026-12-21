@@ -237,7 +237,8 @@ function proofIssues(table: SpecialTable, proof: SpecialProof, index: TableIndex
   const file = table.columns.find((column) => column.ref === proof.file);
   if (file === undefined) out.push({ path: at('file'), message: `"${table.ref}" has no column "${proof.file}"` });
   else if ((file.rules as { file?: { multiple?: unknown } } | undefined)?.file === undefined) out.push({ path: at('file'), message: `"${table.ref}.${proof.file}" is no file column (rules.file)` });
-  else if ((file.rules as { file: { multiple?: unknown } }).file.multiple !== undefined) out.push({ path: at('file'), message: `one file a row: "${table.ref}.${proof.file}" holds several` });
+  else if ((file.rules as { file: { multiple?: unknown; maxCount?: unknown } }).file.multiple !== undefined || (file.rules as { file: { maxCount?: unknown } }).file.maxCount !== undefined) out.push({ path: at('file'), message: `one file a row: "${table.ref}.${proof.file}" holds several` });
+  else if ((file.rules as { file: { upload?: unknown } }).file.upload === undefined) out.push({ path: at('file'), message: `"${table.ref}.${proof.file}" takes no file from outside: say which kinds (rules.file.upload)` });
   const link = table.columns.find((column) => column.ref === proof.for);
   if (link === undefined || link.type !== 'fk' || link.references === undefined || index.table(link.references) === undefined) {
     out.push({ path: at('for'), message: `"${table.ref}.${proof.for}" is not a link to one of the app's tables: a proof is for one row` });

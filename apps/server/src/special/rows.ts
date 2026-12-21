@@ -23,6 +23,7 @@ import type { ResolvedTable } from '../crud/identifiers.js';
 import type { Row } from '../crud/mask.js';
 import { pkLabel } from '../crud/records.js';
 import { bindWriteValue } from '../crud/write-values.js';
+import { isWriteConflict } from '../crud/db-errors.js';
 import { isUniqueViolation } from '../crud/decided-columns.js';
 import { AppError, ConflictError } from '../errors.js';
 import { fileIdsIn } from '../files/column-values.js';
@@ -36,7 +37,8 @@ export async function quietly<T>(table: Pick<ResolvedTable, 'name'>, run: () => 
     return await run();
   } catch (error) {
     if (error instanceof AppError) throw error;
-    if (isUniqueViolation(error)) throw new ConflictError('It changed while you were changing it; look again.', 'WRITE_CONFLICT', { retry: true });
+    // Two at once: the database let one through.
+    if (isUniqueViolation(error) || isWriteConflict(error)) throw new ConflictError('It changed while you were changing it; look again.', 'WRITE_CONFLICT', { retry: true });
     throw new AppError(500, 'INTERNAL', `A row of ${table.name} could not be written or read.`, {});
   }
 }

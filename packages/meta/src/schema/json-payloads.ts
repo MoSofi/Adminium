@@ -1091,6 +1091,8 @@ const storedBelongsWay = z.union([
           via: ruleColumn.optional(),
           from: ruleColumn.optional(),
           to: ruleColumn.optional(),
+          // Counts around the day of a moment it holds, on the business's calendar.
+          near: z.object({ column: ruleColumn, daysBefore: z.number().int().min(0).max(31), daysAfter: z.number().int().min(0).max(31) }).strict().optional(),
           // Counts only while a column of the listing holds one of some values, or is empty (or not).
           while: z
             .union([

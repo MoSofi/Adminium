@@ -41,6 +41,8 @@ const NO_SECRETS = {
 export interface HealthSetup {
   connectionId: string;
   app: string;
+  /** The app's install here (`adminium_manifests.id`): whose privacy notice counts. */
+  installId: string;
   word: Health;
   /** The app's people, its consents, and the answers in the forms add-on. */
   people: ResolvedTable;
@@ -94,6 +96,7 @@ export async function healthOf(meta: MetaDb, installs: AddOnInstalls, view: Snap
     setup: {
       connectionId,
       app: appKey,
+      installId: entry.row.id,
       word,
       people,
       consents,
