@@ -29,7 +29,7 @@ export const MEMBERSHIPS_MIN = '0.4.0-rc.13';
 
 /**
  * The first Adminium whose memberships know more than one person and more than one day: a start after the withdrawal
- * period (`member.startsAt`). The release round sets the real version here, in this one edit.
+ * period (`member.startsAt`), and a payer who is not the member (`member.payer`). The release round sets the real version here, in this one edit.
  */
 export const MEMBERSHIP_PEOPLE_FLOOR = '0.4.6';
 
@@ -79,6 +79,13 @@ export const membershipMemberSchema = z
   .object({
     customer: refSchema,
     email: refSchema,
+    /**
+     * Who pays, where that is not the member: a child's guardian, a row of the same table as "customer", empty when
+     * the member pays for themself. Naming it lets a guardian join for a child they follow: the child is the member,
+     * the guardian the contract's other side, whose address the row keeps and whose alone the card, the plan and the
+     * end are. Word `memberships.payer`.
+     */
+    payer: refSchema.optional(),
     plan: refSchema,
     nextPlan: refSchema.nullable().optional(),
     status: z
@@ -160,6 +167,7 @@ export function membershipEngineColumns(entry: MembershipEntry): { members: read
   const { member, periods } = entry;
   const members = [
     member.customer,
+    member.payer,
     member.email,
     member.plan,
     member.nextPlan,
@@ -184,7 +192,7 @@ export function membershipEngineColumns(entry: MembershipEntry): { members: read
 export interface MembershipsManifest {
   memberships?: readonly MembershipEntry[] | undefined;
   requiredSchema: { tables: readonly { ref: string; states?: { column?: string } | undefined; columns: readonly (ColumnShape & { unique?: boolean | undefined })[] }[] };
-  publicAccess?: readonly { table: string; writable?: readonly string[] | undefined; defaults?: Readonly<Record<string, unknown>> | undefined }[] | undefined;
+  publicAccess?: readonly { table: string; writable?: readonly string[] | undefined; defaults?: Readonly<Record<string, unknown>> | undefined; guardians?: unknown }[] | undefined;
   payments?: { payables?: readonly SavedPayableEntry[] | undefined } | undefined;
 }
 
@@ -288,6 +296,16 @@ export function membershipsIssues(m: MembershipsManifest, index: TableIndex): Re
     const members = entry.members;
     const customer = column(members, member.customer, 'link', 'member', 'customer');
     if (customer !== undefined && customer.type === 'fk' && customer.references === undefined) out.push({ path: at('member', 'customer'), message: `"${members}.${member.customer}" must link to the app's customers` });
+    const payer = column(members, member.payer, 'link', 'member', 'payer');
+    if (payer !== undefined) {
+      if (member.payer === member.customer) out.push({ path: at('member', 'payer'), message: 'the member and who pays are two columns' });
+      if (payer.type === 'fk' && customer?.type === 'fk' && payer.references !== customer.references) out.push({ path: at('member', 'payer'), message: `"${members}.${member.payer!}" must link to "${customer.references ?? ''}", as the member does` });
+      if (payer.nullable !== true) out.push({ path: at('member', 'payer'), message: `"${members}.${member.payer!}" is empty for a member who pays for themself: it must be nullable` });
+      // Somebody else pays only through a guardian's own door: an app whose people have none could never fill it.
+      if (!(m.publicAccess ?? []).some((one) => one.table === customer?.references && one.guardians !== undefined)) {
+        out.push({ path: at('member', 'payer'), message: `a guardian pays for a child they follow: name "guardians" on the entry "${customer?.references ?? ''}" sign in through` });
+      }
+    }
     column(members, member.email, 'text', 'member', 'email');
     linkTo(members, member.plan, plans.table, 'member', 'plan');
     if (member.nextPlan !== null && member.nextPlan !== undefined) {

@@ -126,6 +126,7 @@ export async function recordSampleMembers(
       const started = await repo.start({
         ...name,
         customerKey,
+        payerKey: member.payer === undefined || row[member.payer] == null || String(row[member.payer]) === customerKey ? null : String(row[member.payer]),
         memberKey,
         way: row[member.way] === 'trial' ? 'trial' : 'link',
         provider: null,

@@ -29,8 +29,9 @@
  * (or its minimum term's), exactly as the member's own cancel does, and the
  * address is told at once: when the cancellation reached the business, and
  * when the membership ends, and that signing in keeps it. A membership whose
- * member row holds the address is theirs too (a parent paying for a child,
- * the child the customer): two of one plan are told apart by the member's
+ * member row holds the address, or that they pay for, is theirs too (a parent
+ * paying for a child, the child the customer). One that somebody else pays for
+ * is not its member's to cancel: two of one plan are told apart by the member's
  * first name, never listed on the page. Anything else (no such person, a
  * name that does not agree, two memberships the form does not tell apart) is
  * not guessed at: the address is told someone will look at it, and the
@@ -72,6 +73,7 @@ import { membersInDatabase } from './privacy.js';
 import { dayText, momentText } from './moments.js';
 import type { MembershipPlan } from './plans.js';
 import { entryOf } from './settle.js';
+import { payerOf } from './who.js';
 
 export const CANCEL_FORM_JOB_KIND = 'public.membership-cancel-form';
 /** The challenge purpose a receipt is counted under: never a link, never a code. */
@@ -292,7 +294,10 @@ export async function matchedMemberships(
   const name = { connectionId: input.settings.connectionId, appKey: input.settings.appKey, membersTable: input.settings.membersTable };
   const live = (one: Membership) => one.mode === 'live' && one.status !== 'ended' && one.status !== 'pending';
   const held = new Map<string, Membership>();
-  if (input.personKey !== null && input.named) for (const one of await repo.forCustomer(name, input.personKey)) if (live(one)) held.set(one.id, one);
+  if (input.personKey !== null && input.named) {
+    // Theirs to end: what they pay for, their own or a child's. A child's own address never ends what a guardian pays for.
+    for (const one of [...(await repo.forCustomer(name, input.personKey)), ...(await repo.forPayer(name, input.personKey))]) if (live(one) && payerOf(one) === input.personKey) held.set(one.id, one);
+  }
   // A member row holding the address: the payer's own address on a child's membership.
   const keys = await membersInDatabase({ sources: deps.actions.sources, manager: deps.manager }, name.connectionId, name.membersTable, input.entry.member.email, input.address.trim().toLowerCase()).catch(() => []);
   for (const key of keys) {

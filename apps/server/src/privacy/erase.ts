@@ -149,8 +149,8 @@ export interface MembershipErasure {
   preview(address: string, apps: AppScope): Promise<{ connectionId: string; table: string; count: number }[]>;
   /** The member rows kept whole: each live membership's. */
   keepRows(address: string, apps: AppScope): Promise<TheirRow[]>;
-  /** Cancels the live ones at their period's end, marks them, and empties the ended ones. */
-  forget(address: string, apps: AppScope): Promise<{ kept: number; emptied: number }>;
+  /** Cancels the live ones at their period's end, marks them, and empties the ended ones; `rows`, the person's own, find those somebody else pays for. */
+  forget(address: string, apps: AppScope, rows: readonly TheirRow[]): Promise<{ kept: number; emptied: number }>;
 }
 
 /** Their rows less those kept whole (a live membership's member row). */
@@ -626,7 +626,7 @@ async function eraseTarget(deps: EraseDeps, address: string, phone: PhoneTarget 
   if (theirRows(narrowed).some((row) => isRowHeld(held, row.connectionId, row.table, row.key))) throw recordKept();
   // Their memberships first, while their rows still hold their address: a live one is cancelled at its period's end.
   // Their mail was found above, before this: the "your membership ends" mail the cancel queues goes out.
-  const forgotten = memberships === null ? null : await memberships.forget(address, apps);
+  const forgotten = memberships === null ? null : await memberships.forget(address, apps, theirRows(narrowed));
   const forms = whole ? await findFormRows(deps, address) : [];
   // Found before their rows are emptied: a chat that became one of them is found by the row's key, which stays.
   const chats = workspace ? await findChatRows(deps, address, theirRows(narrowed)) : [];

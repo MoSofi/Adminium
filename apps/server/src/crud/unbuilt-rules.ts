@@ -698,6 +698,8 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'memberships.content',
   // A membership that starts after the withdrawal period (memberships/terms.ts startAfterWithdrawal; memberships/signup.ts).
   'memberships.startsAt',
+  // A payer who is not the member (routes/public/memberships.ts start `for`; memberships/who.ts payerOf).
+  'memberships.payer',
   // A signed-in person's own data downloaded (routes/public/index.ts GET /public/account/data).
   'publicAccess.download',
   // A child of a list anyone reads (public-api/visible-with.ts visibilityOf, an open chain).

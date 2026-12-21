@@ -2866,7 +2866,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         scope,
       ),
   });
-  registerPrivacyExportHandler(jobs.registry, { meta, manager, consent, storage, secret: env.ADMINIUM_SECRET, reviewInstalls: () => addOnInstalls.fresh(), texts: sms.textExport, desk: deskExport, memberships: { exportOf: (address, apps) => exportMemberships(membershipPrivacy, address, apps) } });
+  registerPrivacyExportHandler(jobs.registry, { meta, manager, consent, storage, secret: env.ADMINIUM_SECRET, reviewInstalls: () => addOnInstalls.fresh(), texts: sms.textExport, desk: deskExport, memberships: { exportOf: (address, apps, rows) => exportMemberships(membershipPrivacy, address, apps, rows) } });
   // Files strangers sent that no write took: gone once their time is up. First, a guest's file a write held and did
   // not adopt (the process stopped between): made its row's own where the row names it, let go where none does.
   jobs.scheduler.registerSchedule(PUBLIC_UPLOADS_SWEEP_NAME, PUBLIC_UPLOADS_SWEEP_CRON, async () => {
@@ -3054,7 +3054,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   const membershipErasure: MembershipErasure = {
     preview: (address, apps) => liveMembershipsOf(membershipPrivacy, address, apps),
     keepRows: (address, apps) => liveMemberRowsOf(membershipPrivacy, address, apps),
-    forget: (address, apps) => forgetMemberships(membershipPrivacy, address, apps),
+    forget: (address, apps, rows) => forgetMemberships(membershipPrivacy, address, apps, rows),
   };
   registerMembershipsSettleHandler(jobs.registry, membershipDeps);
   registerMembershipsStrayHandler(jobs.registry, membershipDeps);

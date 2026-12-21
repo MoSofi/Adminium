@@ -667,6 +667,13 @@ export type PublicMembershipAction = 'pay' | 'cancel' | 'undo-cancel' | 'manage'
 /** One membership the signed-in person holds, as `memberships.mine` answers it. Moments are ISO instants. */
 export interface PublicMembership {
   id: string;
+  /**
+   * Whom it is for, by their key, where the signed-in person pays for somebody else (a guardian for a child); null for
+   * their own. Absent before Adminium 0.4.6.
+   */
+  for?: string | null;
+  /** Somebody else pays for it (a guardian): the signed-in person is its member, and `actions` is empty. Absent before Adminium 0.4.6. */
+  paidByOther?: boolean;
   status: PublicMembershipStatus;
   /** Whether it gives access now (what members-only entries go by). */
   current: boolean;
@@ -750,7 +757,8 @@ export interface PublicMemberships {
    * reminder goes `reminderDays` before each renewal the rules name.
    */
   available(options?: { members?: string; signal?: AbortSignal }): Promise<{ plans: PublicMembershipPlan[]; ways: PublicMembershipWays; ukRules: boolean }>;
-  start(input: { members?: string; plan: string; way: 'provider' | 'trial' | 'link'; quantity?: number; legal?: { version: string; earlyStart: boolean }; locale?: string }): Promise<{ id: string; next: 'page' | 'trialing' | 'scheduled'; url: string | null; startsAt?: string | null }>;
+  /** `for` (Adminium 0.4.6): the key of a child the signed-in guardian follows. The child is the member, the guardian pays; refused `PUBLIC_NOT_GUARDIAN` without a link that reaches. */
+  start(input: { members?: string; plan: string; way: 'provider' | 'trial' | 'link'; for?: string; quantity?: number; legal?: { version: string; earlyStart: boolean }; locale?: string }): Promise<{ id: string; next: 'page' | 'trialing' | 'scheduled'; url: string | null; startsAt?: string | null }>;
   mine(options?: { members?: string; signal?: AbortSignal }): Promise<{ member: boolean; memberships: PublicMembership[] }>;
   pay(id: string): Promise<{ url: string | null }>;
   cancel(id: string, options?: { locale?: string }): Promise<{ url: string | null }>;

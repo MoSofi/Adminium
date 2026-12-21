@@ -201,7 +201,7 @@ export async function mirrorForget(deps: MirrorDeps, entry: MembershipEntry, mem
 
 /**
  * Makes the member row of a membership being started and answers its key:
- * the customer, the address they proved, the plan, the status, the way and
+ * the customer, who pays when somebody else does, the address they proved, the plan, the status, the way and
  * the legal consent they gave. Not announced to the app (no audit row of a
  * stranger's start, no mail, no rule): an app hears of a member when a
  * later move writes the row, so a sign-up abandoned at the payment page
@@ -210,7 +210,7 @@ export async function mirrorForget(deps: MirrorDeps, entry: MembershipEntry, mem
 export async function mirrorNewMember(
   deps: MirrorDeps,
   entry: MembershipEntry,
-  membership: Pick<Membership, 'status' | 'planKey' | 'nextPlanKey' | 'paidThrough' | 'renewsOn' | 'trialEndsAt' | 'way' | 'connectionId' | 'customerKey' | 'legalVersion' | 'legalAcceptedAt' | 'earlyStart' | 'mode' | 'startsAt'>,
+  membership: Pick<Membership, 'status' | 'planKey' | 'nextPlanKey' | 'paidThrough' | 'renewsOn' | 'trialEndsAt' | 'way' | 'connectionId' | 'customerKey' | 'legalVersion' | 'legalAcceptedAt' | 'earlyStart' | 'mode' | 'startsAt' | 'payerKey'>,
   email: string,
   rehearsedBy: string | null = null,
 ): Promise<string> {
@@ -218,6 +218,7 @@ export async function mirrorNewMember(
   const { table, target } = at;
   const member = entry.member;
   const values: Row = { ...memberValues(entry, membership, target.timezone ?? 'UTC'), [member.customer]: membership.customerKey, [member.email]: email };
+  if (member.payer !== undefined) values[member.payer] = membership.payerKey;
   if (member.legal !== undefined) {
     values[member.legal.version] = membership.legalVersion;
     values[member.legal.acceptedAt] = membership.legalAcceptedAt === null ? null : new Date(membership.legalAcceptedAt).toISOString();

@@ -16,6 +16,14 @@
  *
  * The erasure and the export reach this by the person's address; a member
  * table's rows whose address column holds it are theirs.
+ *
+ * ── A CHILD'S, PAID FOR BY A GUARDIAN ──────────────────────────────────────
+ * The row holds the guardian's address: it is theirs, as above. The guardian
+ * erased, the child's own row is left for the child's own erasure. The child
+ * erased (found by their own row), the membership is cancelled at the end of
+ * what was paid, since there is nobody left for it to be for; the guardian's
+ * address, the service refs and every payment stay: those are the guardian's.
+ * The child's download says what they hold, never what it costs or who pays.
  */
 import type { MembershipEntry } from '@adminium/manifest';
 import { membershipsRepo, type Membership, type MembershipSettings } from '@adminium/meta';
@@ -79,6 +87,43 @@ async function heldBy(deps: MembershipPrivacyDeps, address: string, apps: AppSco
   return out;
 }
 
+/** One of the person's own rows, by its table's id. */
+export interface PersonRow {
+  connectionId: string;
+  table: string;
+  key: string;
+}
+
+/** The memberships whose member is one of these rows and somebody else pays for. */
+async function heldForOthers(deps: MembershipPrivacyDeps, rows: readonly PersonRow[], apps: AppScope = null): Promise<Held[]> {
+  const repo = membershipsRepo(deps.meta);
+  const out: Held[] = [];
+  for (const connectionId of new Set(rows.map((row) => row.connectionId))) {
+    for (const settings of await repo.settingsOfConnection(connectionId)) {
+      if (apps !== null) {
+        const install = await installOnConnection(installsOf(deps.meta), settings.appKey, connectionId);
+        if (install === null || !apps.has(install.row.id)) continue;
+      }
+      const entry = await entryOf(settings);
+      if (entry === null || entry.member.payer === undefined) continue;
+      const people = await customersOf(deps, connectionId, entry);
+      if (people === null) continue;
+      for (const row of rows) {
+        if (row.connectionId !== connectionId || row.table !== people) continue;
+        for (const membership of await repo.forCustomer(settings, row.key)) if (membership.payerKey !== null) out.push({ membership, settings, entry });
+      }
+    }
+  }
+  return out;
+}
+
+/** The table the member rows link their person to. */
+async function customersOf(deps: Pick<MembershipPrivacyDeps, 'sources'>, connectionId: string, entry: MembershipEntry): Promise<string | null> {
+  const found = await deps.sources.table(connectionId, entry.members);
+  const link = found?.target.view?.model.relations.find((one) => one.through === null && one.from.tableId === found.table.id && one.from.columns.length === 1 && one.from.columns[0] === entry.member.customer);
+  return link?.to.tableId ?? null;
+}
+
 /** What the erase preview says stays: live memberships, per member table. */
 export async function liveMembershipsOf(deps: MembershipPrivacyDeps, address: string, apps: AppScope = null): Promise<{ connectionId: string; table: string; count: number }[]> {
   const counts = new Map<string, { connectionId: string; table: string; count: number }>();
@@ -98,11 +143,17 @@ export async function liveMemberRowsOf(deps: MembershipPrivacyDeps, address: str
 }
 
 /** The erasure's half: live memberships cancelled at their end and marked; ended ones emptied now. */
-export async function forgetMemberships(deps: MembershipPrivacyDeps, address: string, apps: AppScope = null): Promise<{ kept: number; emptied: number }> {
+export async function forgetMemberships(deps: MembershipPrivacyDeps, address: string, apps: AppScope = null, rows: readonly PersonRow[] = []): Promise<{ kept: number; emptied: number }> {
   const at = (deps.now ?? Date.now)();
   const repo = membershipsRepo(deps.meta);
   let kept = 0;
   let emptied = 0;
+  // One somebody else pays for: it ends with what was paid, and stays the payer's record.
+  for (const { membership, entry } of await heldForOthers(deps, rows, apps)) {
+    if (membership.status === 'ended') continue;
+    if (!membership.cancelAtPeriodEnd && membership.status !== 'cancelling') await cancelAtEnd(deps, entry, membership, null);
+    kept += 1;
+  }
   for (const held of await heldBy(deps, address, apps)) {
     let { membership } = held;
     if (membership.status === 'ended') {
@@ -159,7 +210,7 @@ export async function sweepForgottenMemberships(deps: MembershipPrivacyDeps): Pr
 }
 
 /** A person's memberships as their export lists them: no service refs, page addresses or look texts (SP27). */
-export async function exportMemberships(deps: MembershipPrivacyDeps, address: string, apps: AppScope = null): Promise<Record<string, unknown>[]> {
+export async function exportMemberships(deps: MembershipPrivacyDeps, address: string, apps: AppScope = null, rows: readonly PersonRow[] = []): Promise<Record<string, unknown>[]> {
   const repo = membershipsRepo(deps.meta);
   const iso = (at: number | null) => (at === null ? null : new Date(at).toISOString());
   const out: Record<string, unknown>[] = [];
@@ -170,6 +221,7 @@ export async function exportMemberships(deps: MembershipPrivacyDeps, address: st
       table: membership.membersTable,
       plan: membership.planKey,
       status: membership.status,
+      ...(membership.payerKey === null ? {} : { paidForSomebodyElse: true }),
       way: membership.way,
       service: membership.provider,
       price: membership.priceAmount,
@@ -184,6 +236,10 @@ export async function exportMemberships(deps: MembershipPrivacyDeps, address: st
       endedAt: iso(membership.endedAt),
       periods: periods.map((period) => ({ kind: period.kind, state: period.state, amount: period.amount, currency: period.currency, startsAt: iso(period.startsAt), endsAt: iso(period.endsAt) })),
     });
+  }
+  // Held, and paid for by somebody else: what it is, and nothing of the payer's.
+  for (const { membership } of await heldForOthers(deps, rows, apps)) {
+    out.push({ app: membership.appKey, table: membership.membersTable, plan: membership.planKey, status: membership.status, quantity: membership.quantity, paidThrough: iso(membership.paidThrough), joinedAt: iso(membership.createdAt), startedAt: iso(termStart(membership)), endedAt: iso(membership.endedAt), paidBySomebodyElse: true });
   }
   return out;
 }

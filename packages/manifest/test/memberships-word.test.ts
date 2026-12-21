@@ -147,6 +147,27 @@ describe('the memberships word', () => {
     expect(found(filled)).toContain('it must be nullable');
   });
 
+  it('may name who pays, a person as the member is, where people have guardians', () => {
+    const identity: Doc = { table: 'customers', methods: ['GET'], select: ['name', 'email'], claim: { verify: 'email-link', email: 'email' }, humanCheck: true };
+    const guardians = { table: 'guardian_links', guardian: 'guardian_id', student: 'child_id', state: { column: 'state', active: 'active', ended: 'ended' }, proofs: { guardian: 'guardian_proved_at', student: 'child_accepted_at', office: 'office_confirmed_at' } };
+    const moment = (ref: string) => ({ ref, type: 'timestamptz', nullable: true });
+    const paidFor = (member: Doc = {}, over: { guardians?: boolean; references?: string; nullable?: boolean } = {}) => {
+      const doc = app([entry({ member: { ...(entry()['member'] as Doc), payer: 'payer_id', ...member } })], { compatibility: { minAdminiumVersion: MEMBERSHIP_PEOPLE_FLOOR } });
+      columnsOf(doc, 'memberships').push({ ref: 'payer_id', type: 'fk', references: over.references ?? 'customers', ...(over.nullable === false ? {} : { nullable: true }) });
+      tables(doc).push({ ref: 'guardian_links', columns: [{ ref: 'id', type: 'int', role: 'pk' }, { ref: 'guardian_id', type: 'fk', references: 'customers' }, { ref: 'child_id', type: 'fk', references: 'customers' }, { ref: 'state', type: 'enum', enum: ['active', 'ended'], default: 'ended' }, moment('guardian_proved_at'), moment('child_accepted_at'), moment('office_confirmed_at')] });
+      doc['publicAccess'] = [{ ...identity, ...(over.guardians === false ? {} : { guardians }) }];
+      doc['frontends'] = [{ side: 'staff', kind: 'spa', entry: 'index.html' }, { side: 'customer', kind: 'spa', entry: 'index.html' }];
+      return doc;
+    };
+    expect(issues(paidFor())).toEqual([]);
+    expect(membershipEngineColumns(membershipEntrySchema.parse((paidFor()['memberships'] as Doc[])[0])).members).toContain('payer_id');
+    expect(installFloorWords(paidFor()).find((one) => one.word === 'memberships.payer')).toEqual({ word: 'memberships.payer', path: 'memberships.0.member.payer' });
+    expect(found(paidFor({}, { guardians: false }))).toContain('name "guardians" on the entry "customers" sign in through');
+    expect(found(paidFor({}, { references: 'membership_plans' }))).toContain('"memberships.payer_id" must link to "customers", as the member does');
+    expect(found(paidFor({}, { nullable: false }))).toContain('it must be nullable');
+    expect(found(paidFor({ payer: 'customer_id' }))).toContain('the member and who pays are two columns');
+  });
+
   it("may take a no-card trial's credits as a trial period, whose kind the column must take", () => {
     const withTrials = (kinds: string[]) => {
       const doc = app([entry({ periods: { ...(entry()['periods'] as Doc), trials: true } })], { compatibility: { minAdminiumVersion: '0.4.0-rc.14' } });

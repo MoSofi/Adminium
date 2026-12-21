@@ -8,7 +8,8 @@
  *      or not), the quantity fits the plan;
  *   2. a trial only once per person and app, by a keyed hash of the address
  *      they proved (lower case, `+tag` and Gmail's dots dropped), kept past
- *      an erase;
+ *      an erase. Where somebody may pay for another, by the member's own row
+ *      too: a guardian's trial is not their child's, nor a child's theirs;
  *      A person who may not ask for one, and did not ask to start inside the
  *      withdrawal period, starts on the day after it where the app keeps a
  *      start (`member.startsAt`): `scheduled`, first charged then;
@@ -52,7 +53,9 @@ export interface StartRequest {
   settings: MembershipSettings;
   /** The claimed customer's row key. */
   customerKey: string;
-  /** The address the session proved. */
+  /** The row key of who pays, where that is not the customer: the guardian who is signed in. */
+  payerKey?: string | null;
+  /** The address the session proved: the payer's, where somebody else pays. */
   email: string;
   locale: string | null;
   plan: MembershipPlan;
@@ -98,6 +101,20 @@ export function trialHashOf(secret: string, membersTable: string, email: string)
   return createHmac('sha256', key).update(`${membersTable}\n${normalisedAddress(email)}`, 'utf8').digest('base64url');
 }
 
+/** The hash of a member's own row, for one with no address: the person a trial was given to, whoever paid. */
+export function trialHashOfMember(secret: string, membersTable: string, customerKey: string): string {
+  const key = Buffer.from(hkdfSync('sha256', secret, 'adminium', 'memberships:trial-member', 32));
+  return createHmac('sha256', key).update(`${membersTable}\n${customerKey}`, 'utf8').digest('base64url');
+}
+
+/** What a trial is remembered by: the proved address of who pays for themself, and the member's row where the app keeps a payer. */
+function trialHashes(secret: string, input: Pick<StartRequest, 'entry' | 'email' | 'customerKey' | 'payerKey'>): string[] {
+  return [
+    ...(input.payerKey == null ? [trialHashOf(secret, input.entry.members, input.email)] : []),
+    ...(input.entry.member.payer === undefined ? [] : [trialHashOfMember(secret, input.entry.members, input.customerKey)]),
+  ];
+}
+
 /** Whether the way is open for the plan, by the settings: a refusal's words, or null. */
 export function wayRefusal(settings: Pick<MembershipSettings, 'enabled' | 'ways' | 'trialsOn' | 'trialsNeedCard'>, plan: Pick<MembershipPlan, 'trialDays' | 'active'>, way: MembershipWay): string | null {
   if (!settings.enabled || !plan.active) return 'This plan cannot be joined now.';
@@ -132,9 +149,16 @@ export async function startMembership(deps: SignupDeps, input: StartRequest, opt
   if ((input.way === 'provider' || input.way === 'link') && input.service === null) return refused('SERVICE_AWAY', 'Memberships cannot be paid online now.');
 
   // 2. One trial per person and app.
-  const hash = trialHashOf(deps.secret, entry.members, input.email);
+  const hashes = trialHashes(deps.secret, input);
+  const hadTrial = async (): Promise<boolean> => {
+    for (const hash of hashes) if (await repo.hadTrial(input.connectionId, input.appKey, hash)) return true;
+    return false;
+  };
+  const noteTrial = async (now_: number): Promise<void> => {
+    for (const hash of hashes) await repo.noteTrial(input.connectionId, input.appKey, hash, now_);
+  };
   const trialWanted = settings.trialsOn && plan.trialDays > 0 && input.way !== 'link';
-  const trialOwed = trialWanted && !(await repo.hadTrial(input.connectionId, input.appKey, hash));
+  const trialOwed = trialWanted && !(await hadTrial());
   if (input.way === 'trial' && !trialOwed) return refused('TRIAL_USED', 'You have had a free trial here already.');
 
   // 3. The slot, before any service is asked.
@@ -167,6 +191,7 @@ export async function startMembership(deps: SignupDeps, input: StartRequest, opt
       legalAcceptedAt: input.legal?.acceptedAt ?? null,
       earlyStart: input.legal?.earlyStart ?? false,
       startsAt,
+      payerKey: input.payerKey ?? null,
       joiningFee: input.way === 'link' && startsAt !== null ? plan.joiningFee : null,
     },
     at,
@@ -195,7 +220,7 @@ export async function startMembership(deps: SignupDeps, input: StartRequest, opt
 
     // 5. By way.
     if (input.way === 'trial') {
-      await repo.noteTrial(input.connectionId, input.appKey, hash, at);
+      await noteTrial(at);
       const trialing = await repo.move(membership.id, membership.version, { status: 'trialing', trialEndsAt }, at);
       if (trialing !== null) await mirrorMember(deps, entry, trialing);
       // Credits in a no-card trial, where the admin switched them on and the app takes a trial period: one, paid and
@@ -219,7 +244,7 @@ export async function startMembership(deps: SignupDeps, input: StartRequest, opt
     }
     const url = await signupPage(deps, input, membership, startsAt === null ? { trialEndsAt } : { startsAt });
     if (url === null) throw new SignupAway();
-    if (trialEndsAt !== null) await repo.noteTrial(input.connectionId, input.appKey, hash, at);
+    if (trialEndsAt !== null) await noteTrial(at);
     return { ok: true, next: 'page', membershipId: membership.id, url };
   } catch (error) {
     // Nothing half made stays live: the slot is let go for the next try.

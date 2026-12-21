@@ -7812,6 +7812,25 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
           }
           return { customerKey: rowKeyOf(account.found.table, account.row), email };
         },
+        childOf: async (_request, reply, ok, child) => {
+          // The guardian's own proved session (`person` has checked it), and a link of theirs that reaches the child now.
+          const session = ok.session;
+          const identity = session === null || session.guardian !== undefined || session.level !== 'verified' ? undefined : ok.key.scope.byRef.get(session.grant.ref);
+          const view = await viewFor(ok.key.connectionId);
+          if (session === null || identity?.guardians === undefined || view === null) {
+            fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such resource.');
+            return null;
+          }
+          const { db, dialect } = await manager.data(ok.key.connectionId);
+          const value = await linkedStudent({ db: db as never, view, dialect }, identity.guardians, String(session.grant.value), child.trim());
+          const table = view.table(identity.table);
+          const rows = value === null ? [] : ((await db.selectFrom(table.id).selectAll().where((eb) => eb(db.dynamic.ref(session.grant.column), '=', value as never)).limit(2).execute()) as Row[]);
+          if (rows.length !== 1) {
+            fail(reply, 403, 'PUBLIC_NOT_GUARDIAN', 'You do not follow this person.');
+            return null;
+          }
+          return rowKeyOf(table, rows[0]!);
+        },
         readTable: async (request, ok, table) => {
           const resource = [...ok.key.scope.byRef.values()].find((one) => one.table === table && one.actions.has('read') && one.kind === 'records');
           const found = resource === undefined ? null : await resolveResource(request, unread, ok, resource.ref, 'read');
