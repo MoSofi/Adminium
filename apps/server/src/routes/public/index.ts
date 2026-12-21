@@ -7733,14 +7733,27 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         }
         personal.add(request);
         const context = await publicWriteContext(request, signedIn);
+        const appKey = ok.key.managedBy;
+        const rehearsedBy = deps.rehearsal === undefined ? null : await rehearsing(request);
+        const sampleAt = (table: ResolvedTable) => ({ connectionId: ok.key.connectionId, db: found.db, dialect: found.dialect, table });
+        const keyOf = (table: ResolvedTable, row: Row): Row => Object.fromEntries(table.primaryKey.map((column) => [column, row[column]]));
         return {
           found,
           person: String(acting.session.grant.value),
           caller: rowKeyOf(account.found.table, account.row),
           context,
-          rehearsing: (await rehearsingPerson(request, meta, { sameOrigin: isSameOriginRequest, csrfOk: (one) => csrfHeaderMatches(one, csrfKey) })) !== null,
+          rehearsing: rehearsedBy !== null,
           paysOnline: () => paymentsOnFor(request, ok.key, found.table.id),
-          payUrl: (row) => payUrlOf(request, ok, found.table, row, true, null),
+          // A rehearsal's booking gets a test link, and only once it is a sample row: never a live one.
+          payUrl: async (row) => (rehearsedBy !== null && !(await isSampleRow(meta, sampleAt(found.table), keyOf(found.table, row))) ? null : payUrlOf(request, ok, found.table, row, true, rehearsedBy)),
+          entered: async (rows) => {
+            await stampRowSurface(request, ok.key.connectionId, found.table, rows[0]!.row);
+            await touchKey(ok.key.keyId);
+            if (rehearsedBy === null || deps.rehearsal === undefined) return;
+            for (const { table, row } of rows) {
+              await stampRehearsalRow({ meta, ledgerFor: deps.rehearsal.ledgerFor }, sampleAt(table), keyOf(table, row), appKey, Date.now(), rehearsedBy).catch((error: unknown) => request.log.warn({ err: error }, 'rehearsal: a booking could not be entered as sample data'));
+            }
+          },
           shown: (row) => {
             const projected: Record<string, unknown> = {};
             for (const column of found.resource.expose) projected[column] = row[column];

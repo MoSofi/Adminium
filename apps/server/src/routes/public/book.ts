@@ -57,6 +57,8 @@ export interface BookPlaceOf {
   rehearsing: boolean;
   paysOnline(): Promise<boolean>;
   payUrl(row: Row): Promise<string | null>;
+  /** The rows just booked, before anybody hears of them. */
+  entered(rows: readonly { table: ResolvedTable; row: Row }[]): Promise<void>;
   /** A booking as the entry reads it. */
   shown(row: Row): Record<string, unknown>;
 }
@@ -309,6 +311,7 @@ export function registerBookPublic(app: FastifyInstance, deps: BookPublicDeps): 
             teller: { by: 'door', keyId: ok.key.keyId },
             key: clientKeyHash(deps.keySecret, at.connectionId, at.table.id, key),
             total,
+            entered: of.entered,
             ...(of.caller === of.person ? {} : { mayBookFor: (trx) => isGuardian(at, trx, home, of.caller, of.person) }),
           },
         );

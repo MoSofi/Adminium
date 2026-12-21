@@ -25,6 +25,7 @@ import type { NamedLock } from '../crud/capacity/locks.js';
 import { LockMoved } from '../crud/capacity/locks.js';
 import { writeConflict } from '../crud/db-errors.js';
 import { isUniqueViolation } from '../crud/decided-columns.js';
+import type { ResolvedTable } from '../crud/identifiers.js';
 import type { Row } from '../crud/mask.js';
 import { StateMoveRefused } from '../crud/states.js';
 import type { RecordWriteService, WriteContext, WriteTarget } from '../crud/write-service.js';
@@ -77,6 +78,8 @@ export interface PlaceInput {
   total?: string | undefined;
   /** Why the desk set a rule aside. */
   reason?: string | undefined;
+  /** The rows just made, before anybody is told of them: a rehearsal's are entered as sample rows first, so no mail takes one for real. */
+  entered?: ((rows: readonly { table: ResolvedTable; row: Row }[]) => Promise<void>) | undefined;
   /** Whether whoever books for somebody else still may: asked again under the locks, on the save's own transaction. */
   mayBookFor?: ((db: Db) => Promise<boolean>) | undefined;
 }
@@ -258,6 +261,7 @@ async function make(deps: BookDeps, input: PlaceInput, looked: { read: BookRead;
     },
   });
   if (outcome.replayed) return { row: outcome.root, created: false, replayed: true, plan: null, read: null };
+  await input.entered?.(outcome.rows.map((row) => ({ table: row.node.target.table, row: row.record })));
   await tellBooked(deps, at, input.teller, {
     table: at.table,
     action: 'create',
