@@ -141,6 +141,10 @@ export type SubscriptionEventKind = (typeof SUBSCRIPTION_EVENT_KINDS)[number];
 export const PORTAL_WARNINGS = ['cancel', 'plan_changes', 'login_page'] as const;
 export type PortalWarning = (typeof PORTAL_WARNINGS)[number];
 
+/** Why a first charge is delayed: a free trial, or a membership that starts on a later day. */
+export const FIRST_CHARGE_REASONS = ['trial', 'start'] as const;
+export type FirstChargeReason = (typeof FIRST_CHARGE_REASONS)[number];
+
 /** The smallest notice the provider takes for a delayed first charge: Stripe refuses a `trial_end` within 48 hours. */
 export const FIRST_CHARGE_MIN_LEAD_MS = 48 * 60 * 60 * 1000;
 
@@ -225,6 +229,21 @@ export interface SignupInput {
    * refused `TOO_SOON`: Adminium charges now instead.
    */
   readonly firstChargeAt: number | null;
+  /**
+   * What `firstChargeAt` is, when it is set; `trial` when left out.
+   *
+   * - `trial`: a free trial runs until then.
+   * - `start`: the membership was bought and begins then: nothing is free, and
+   *   nothing is given before it. A provider with a start date of its own
+   *   (PayPal `start_time`, GoCardless `start_date`) uses that. One that can
+   *   only delay a first charge as a trial (Stripe `trial_end`) does so, and
+   *   says the start date on its page where it may add words, never "trial".
+   *   A `joiningFee` goes with the first charge; a provider that can take one
+   *   only at sign-up takes it then, as a `fee` period.
+   *
+   * Either way the subscription reads `delayed` until then, with `firstChargeAt`.
+   */
+  readonly firstChargeFor?: FirstChargeReason;
   /** A one-off amount added to the first charge, in the price's currency, or null. */
   readonly joiningFee: string | null;
   /** Adminium's own URLs, never the member's. */

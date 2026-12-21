@@ -137,7 +137,7 @@ export function subscriptionProviderConformance(options: SubscriptionConformance
     return ok(made, 'ensureCustomer').customerRef;
   }
 
-  async function signup(label: string, extra: { firstChargeAt?: number | null; quantity?: number } = {}) {
+  async function signup(label: string, extra: { firstChargeAt?: number | null; firstChargeFor?: 'trial' | 'start'; quantity?: number } = {}) {
     const membershipId = freshKey(`membership-${label}`);
     const priceRef = await price();
     const customerRef = await customer(membershipId);
@@ -149,6 +149,7 @@ export function subscriptionProviderConformance(options: SubscriptionConformance
         customerEmail: options.email,
         locale: 'en-US',
         firstChargeAt: extra.firstChargeAt ?? null,
+        ...(extra.firstChargeFor === undefined ? {} : { firstChargeFor: extra.firstChargeFor }),
         joiningFee: null,
         successUrl: options.successUrl,
         cancelUrl: options.cancelUrl,
@@ -160,7 +161,7 @@ export function subscriptionProviderConformance(options: SubscriptionConformance
     return { membershipId, priceRef, customerRef, signupRef: started.signupRef };
   }
 
-  async function member(label: string, extra: { firstChargeAt?: number | null; quantity?: number } = {}) {
+  async function member(label: string, extra: { firstChargeAt?: number | null; firstChargeFor?: 'trial' | 'start'; quantity?: number } = {}) {
     const made = await signup(label, extra);
     await driver.completeSignup!(made.signupRef, 'succeeds');
     const state = ok(await options.make().signupStatus(made.signupRef), 'signupStatus');
@@ -336,6 +337,16 @@ export function subscriptionProviderConformance(options: SubscriptionConformance
       expect(state.firstChargeAt).not.toBeNull();
       const periods = ok(await options.make().periods(made.subscriptionRef, EVERY_PERIOD), 'periods').periods;
       expect(periods.filter((one) => one.state === 'paid')).toEqual([]);
+    });
+
+    it.skipIf(cannotSign)('holds the first charge of a membership that starts later the same way: delayed, nothing paid for its time', async () => {
+      const at = now() + 15 * 24 * 60 * 60 * 1000;
+      const made = await member('later-start', { firstChargeAt: at, firstChargeFor: 'start' });
+      const state = ok(await options.make().status(made.subscriptionRef), 'status');
+      expect(state.status).toBe('delayed');
+      expect(state.firstChargeAt).not.toBeNull();
+      const periods = ok(await options.make().periods(made.subscriptionRef, EVERY_PERIOD), 'periods').periods;
+      expect(periods.filter((one) => one.state === 'paid' && one.kind === 'period')).toEqual([]);
     });
 
     it.skipIf(cannotSign)('keeps a sign-up open when the card is declined on its page', async () => {
