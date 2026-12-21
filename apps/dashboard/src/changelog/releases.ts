@@ -67,6 +67,19 @@ export type Release = z.infer<typeof releaseSchema>;
 /** Newest first — the page renders in array order. */
 const RAW: unknown = [
   {
+    version: '0.4.8',
+    date: '2026-12-22',
+    title: 'Lesson videos from a streaming service, and a player that remembers the place',
+    summary:
+      'Where a host connects a streaming video service, a lesson’s video is sent straight to it and plays in the quality the learner’s line can take, only for the people who may see it. Every app can use the new lesson player, for files kept here too.',
+    changes: [
+      { tag: 'New', text: 'A file column can hold a video kept by a streaming video service the host connects (`ADMINIUM_VIDEO_URL`): the browser sends the file straight there, and each person’s link is signed for them and ends with their session.' },
+      { tag: 'New', text: 'A video already kept here, one Adminium Studio made for instance, can be handed to that service without a second upload.' },
+      { tag: 'New', text: 'A lesson player for apps (`@adminium/public-client/player`): quality, speed, captions, keyboard keys, small pictures over the time bar, and the place kept on every device, in eight languages.' },
+      { tag: 'Improved', text: 'Large files go to an S3 bucket in parts, a request that fails for a moment is tried again, and a host can hand over a bucket’s new key on the next start.' },
+    ],
+  },
+  {
     version: '0.4.7',
     date: '2026-12-22',
     title: 'A cancelled PayPal membership stops being charged',
