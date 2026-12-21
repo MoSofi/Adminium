@@ -67,6 +67,8 @@ export interface StudioWorld {
   /** Takes away what is due, as of a moment. */
   sweep(at?: number): ReturnType<typeof sweepHealth>;
   signIn(email: string, name: string): Promise<void>;
+  /** The headers a signed-in person's page sends. */
+  sessionHeaders(who: string): Record<string, string>;
   /** Everything the meta store holds, as text: where nothing said of anybody's health may be. */
   metaText(): Promise<string>;
   close(): Promise<void>;
@@ -178,6 +180,7 @@ export async function studioWorld(dialect: Dialect, opts: { logger?: Logger } = 
     put,
     stamp,
     signIn,
+    sessionHeaders: (who) => served.headers(sessions[who]),
     rows: async (ref) => (await db.selectFrom(real(ref)).selectAll().execute()) as Doc[],
     set: async (ref, key, values) => {
       await db.updateTable(real(ref)).set(values as never).where('id' as never, '=', key as never).execute();
