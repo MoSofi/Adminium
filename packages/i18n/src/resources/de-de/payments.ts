@@ -355,6 +355,7 @@ export default {
       "mapping": "Die Mitgliedschaften der App konnten nicht gelesen werden.",
       "noMoney": "Ein Zeitraum ist beim Zahlungsdienst als bezahlt markiert, ohne dass eine Zahlung dahintersteht.",
       "other": "An dieser Mitgliedschaft muss jemand etwas prüfen.",
+      "periodCount": "Dieser Tarif hat eine feste Zahl an Zahlungen, und das Mitglied hat zwischendurch den Tarif gewechselt. Adminium kann nicht sicher sagen, wie viele davon auf diesen Tarif entfielen, und hat die Mitgliedschaft nicht beendet. Zählen Sie nach und kündigen Sie sie, sobald die letzte bezahlt ist.",
       "price": "Der Zahlungsdienst berechnet einen anderen Preis als den, den diese Mitgliedschaft behält.",
       "second": "Beim Zahlungsdienst wurde ein zweites Abonnement für diese Mitgliedschaft gefunden: Es wurde gekündigt und das Abgebuchte erstattet."
     },

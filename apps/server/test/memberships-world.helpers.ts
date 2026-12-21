@@ -71,13 +71,15 @@ export interface WorldOptions {
   /** A store of its own, for a test that reads what is kept for the whole install. */
   fresh?: boolean;
   style?: DemoSubscriptionStyle;
+  /** Laid over the shared mapping. */
+  over?: Record<string, unknown>;
 }
 
 export async function makeWorld(engine: MetaEngine, options: WorldOptions): Promise<World> {
   if (options.fresh !== true && !shared.has(engine.name)) shared.set(engine.name, engine.make());
   const handle = await (options.fresh === true ? engine.make() : shared.get(engine.name)!);
   const meta = handle.meta;
-  const mapping = membershipEntrySchema.parse(entry());
+  const mapping = membershipEntrySchema.parse({ ...entry(), ...options.over });
   const clock = { now: options.at };
   const away = { on: false };
   const backend = createDemoSubscriptionBackend({ now: () => clock.now, ...(options.style === undefined ? {} : { style: options.style }) });

@@ -15,7 +15,7 @@
  */
 import { addInterval } from '@adminium/add-on-contracts';
 import { membershipEntrySchema } from '@adminium/manifest';
-import { connectionsRepo, membershipsRepo, paymentAttemptsRepo, type Membership, type MembershipSettings, type MetaDb } from '@adminium/meta';
+import { auditRepo, connectionsRepo, membershipsRepo, paymentAttemptsRepo, type Membership, type MembershipSettings, type MetaDb } from '@adminium/meta';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { entry } from '../../../packages/manifest/test/memberships-fixture.js';
@@ -31,7 +31,7 @@ import { decideRequest, earliestFromReceipt, recordLetter } from '../src/members
 import { movePrice } from '../src/memberships/staff.js';
 import { DAY_MS } from '../src/memberships/states.js';
 import type { SignupDeps } from '../src/memberships/signup.js';
-import { remindsBefore, ukHoldsAppMail } from '../src/memberships/uk.js';
+import { remindsBefore, sendRenewalReminder, ukHoldsAppMail } from '../src/memberships/uk.js';
 import { TEST_SECRET } from './helpers.js';
 import { META_ENGINES, type MetaHandle } from './meta-dialects.js';
 import { mailOf, mailReady } from './person-fixture.js';
@@ -197,6 +197,23 @@ for (const engine of META_ENGINES) {
       expect(reminder!.text).toContain('If you do nothing, you will pay at least £30.00 from this renewal on.');
       expect(reminder!.text).toContain('The payment after that is on August 5, 2027.');
       expect(reminder!.text).toMatch(/To end it, cancel by July [45], 2027/);
+    });
+
+    it('reminds nobody of a renewal past the last payment of their plan, and counts none paid on another plan', async () => {
+      const july = Date.UTC(2027, 6, 5, 9);
+      const member = await held({ renewal: july });
+      app.plans.get('7')!['max_periods'] = 6;
+      for (let month = 0; month < 6; month += 1) {
+        const startsAt = Date.UTC(2027, month, 5, 9);
+        await repo().addPeriod({ membershipId: member.id, kind: 'period', attemptId: null, providerRef: null, periodKey: null, amount: month < 3 ? '25.00' : '30.00', currency: 'GBP', startsAt, endsAt: Date.UTC(2027, month + 1, 5, 9), state: 'paid' }, startsAt);
+      }
+      const act = (action: string, at: number) => auditRepo(meta).append({ actorKind: 'system', actorId: null, actorLabel: 'x', category: 'data', action, connectionId, entity: null, changes: { after: { membership: member.id } } }, at);
+      await act('membership.start', T0);
+      clock = july - 6 * DAY_MS;
+      expect(await sendRenewalReminder(deps(), mapping, settings, member, clock)).toBe('skip');
+      // Three of the six were another plan's: this one renews, and they are told.
+      await act('membership.change', Date.UTC(2027, 2, 20));
+      expect(await sendRenewalReminder(deps(), mapping, settings, member, clock)).toBe('sent');
     });
 
     it('reminds a yearly member 60 days and 30 days before the renewal, and a moved price says the difference', async () => {

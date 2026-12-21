@@ -39,6 +39,7 @@ export const LOOKS = {
   amount: 'A period was charged another amount than the price this membership keeps.',
   noMoney: 'A period is marked paid at the payment service with no payment behind it.',
   mapping: "The app's memberships could not be read.",
+  periodCount: 'The plan has a fixed number of payments and the member changed plans on the way: how many were paid on this one is not certain, so it was not ended.',
   chargedAfter: 'The payment service went on charging after the member had cancelled. It is cancelled for good now; nothing was refunded.',
   second: 'A second subscription for this membership was found at the payment service: it was cancelled and what it took refunded.',
 } as const;
