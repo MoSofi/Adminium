@@ -2602,6 +2602,12 @@ export interface AdminiumMembershipsTable {
   cancelledBy: ColumnType<string | null, string | null | undefined, string | null>;
   /** When that cancel arrived (wave 0235). */
   cancelReceivedAt: ColumnType<number | null, number | null | undefined, number | null>;
+  /** When it starts (wave 0260), where that is not when it was made; null otherwise. */
+  startsAt: ColumnType<number | null, number | null | undefined, number | null>;
+  /** The joining fee agreed, for a pay-link membership that starts later (wave 0260); decimal text. */
+  joiningFee: ColumnType<string | null, string | null | undefined, string | null>;
+  /** The row of who pays (wave 0260), where that is not the member; null otherwise. */
+  payerKey: ColumnType<string | null, string | null | undefined, string | null>;
   needsLook: BoolColumn;
   needsLookReason: string | null;
   /** Unique while live; null once ended. */

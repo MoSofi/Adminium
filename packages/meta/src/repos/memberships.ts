@@ -22,8 +22,8 @@ export const MEMBERSHIP_WAYS = ['provider', 'link', 'trial'] as const;
 /** The UK subscription rules set by hand; null on the settings is "as the business's country says". */
 export const MEMBERSHIP_UK_RULES = ['on', 'off'] as const;
 export type MembershipUkRules = (typeof MEMBERSHIP_UK_RULES)[number];
-/** The notices the law asks for, each sent once per membership and moment (wave 0232). */
-export const MEMBERSHIP_NOTICE_KINDS = ['ending', 'reminder', 'cooling-off', 'early-reminder', 'form-ending', 'us-price', 'price-offer'] as const;
+/** The notices the law asks for, and the changes told to the rest of the server (`told-…`), each once per membership and moment (wave 0232). */
+export const MEMBERSHIP_NOTICE_KINDS = ['ending', 'reminder', 'cooling-off', 'early-reminder', 'form-ending', 'us-price', 'price-offer', 'told-ended', 'told-pause'] as const;
 /** How a cancel that stands arrived (wave 0235): the public cancel page, or a letter or an e-mail staff recorded. */
 export const MEMBERSHIP_CANCELLED_BY = ['form', 'letter'] as const;
 export type MembershipCancelledBy = (typeof MEMBERSHIP_CANCELLED_BY)[number];
@@ -32,7 +32,8 @@ export type MembershipRequestState = (typeof MEMBERSHIP_REQUEST_STATES)[number];
 export type MembershipNoticeKind = (typeof MEMBERSHIP_NOTICE_KINDS)[number];
 export type MembershipWay = (typeof MEMBERSHIP_WAYS)[number];
 
-export const MEMBERSHIP_STATUSES = ['pending', 'trialing', 'active', 'past_due', 'lapsed', 'paused', 'cancelling', 'ended'] as const;
+/** `scheduled`: made, and starting on a later day (`startsAt`): held, not current, nothing charged yet. */
+export const MEMBERSHIP_STATUSES = ['pending', 'scheduled', 'trialing', 'active', 'past_due', 'lapsed', 'paused', 'cancelling', 'ended'] as const;
 export type MembershipStatus = (typeof MEMBERSHIP_STATUSES)[number];
 
 export const MEMBERSHIP_RULES = ['lock', 'grace', 'provider'] as const;
@@ -98,6 +99,12 @@ export interface Membership extends MemberTableName {
   cancelledBy: MembershipCancelledBy | null;
   /** When that cancel arrived (wave 0235). */
   cancelReceivedAt: number | null;
+  /** When it starts (wave 0260), where that is not when it was made; null otherwise. Read it through the server's `termStart`. */
+  startsAt: number | null;
+  /** The joining fee agreed, for a pay-link membership that starts later (wave 0260); null otherwise. */
+  joiningFee: string | null;
+  /** The row key of who pays (wave 0260), in the member's own table; null when the member does. */
+  payerKey: string | null;
   needsLook: boolean;
   needsLookReason: string | null;
   /** Whether it holds its customer's live slot: every membership but an ended one. */
@@ -129,6 +136,12 @@ export interface MembershipStart extends MemberTableName {
   legalVersion?: string | null;
   legalAcceptedAt?: number | null;
   earlyStart?: boolean;
+  /** When it starts, where that is later than now. */
+  startsAt?: number | null;
+  /** The joining fee to charge on that day, for a pay-link membership. */
+  joiningFee?: string | null;
+  /** Who pays, where that is not the customer. */
+  payerKey?: string | null;
   /** A keyed hash of the address a live sign-up starts from. */
   startAddress?: string | null;
 }
@@ -167,6 +180,7 @@ export type MembershipMove = Partial<
     | 'endsOn'
     | 'cancelledBy'
     | 'cancelReceivedAt'
+    | 'startsAt'
     | 'needsLook'
     | 'needsLookReason'
   >
@@ -368,6 +382,9 @@ function membershipOf(row: Record<string, unknown>): Membership {
     endsOn: numOrNull(row['endsOn']),
     cancelledBy: row['cancelledBy'] === null || row['cancelledBy'] === undefined ? null : oneOf(MEMBERSHIP_CANCELLED_BY, row['cancelledBy'], 'form'),
     cancelReceivedAt: numOrNull(row['cancelReceivedAt']),
+    startsAt: numOrNull(row['startsAt']),
+    joiningFee: (row['joiningFee'] as string | null) ?? null,
+    payerKey: (row['payerKey'] as string | null) ?? null,
     needsLook: readBool(row['needsLook']),
     needsLookReason: (row['needsLookReason'] as string | null) ?? null,
     live: row['liveSlot'] !== null && row['liveSlot'] !== undefined,
@@ -526,7 +543,7 @@ export function membershipsRepo(meta: MetaDb) {
   const repo = {
     /** A membership made, its customer's live slot taken in the same insert. Refused while the customer holds one already. */
     async start(input: MembershipStart, at: number = Date.now()): Promise<{ ok: true; membership: Membership } | SlotTaken> {
-      fits(input, [input.customerKey, input.planKey, input.memberKey], [input.priceRef]);
+      fits(input, [input.customerKey, input.planKey, input.memberKey, input.payerKey], [input.priceRef]);
       const slot = membershipSlot(input, input.customerKey, input.slotPerPlan === true ? input.planKey : null);
       const id = newId('mbr');
       try {
@@ -569,6 +586,9 @@ export function membershipsRepo(meta: MetaDb) {
             legalVersion: input.legalVersion ?? null,
             legalAcceptedAt: input.legalAcceptedAt ?? null,
             earlyStart: writeBool(meta, input.earlyStart === true),
+            startsAt: input.startsAt ?? null,
+            joiningFee: input.joiningFee ?? null,
+            payerKey: input.payerKey ?? null,
             needsLook: writeBool(meta, false),
             needsLookReason: null,
             liveSlot: slot,
@@ -640,6 +660,12 @@ export function membershipsRepo(meta: MetaDb) {
     /** Every membership of a customer in a member table, newest first. */
     async forCustomer(name: MemberTableName, customerKey: string): Promise<Membership[]> {
       const rows = await ofTable(name).where('customerKey', '=', customerKey).orderBy('createdAt', 'desc').orderBy('id', 'desc').execute();
+      return rows.map((row) => membershipOf(row as never));
+    },
+
+    /** Every membership a person pays for whose member is somebody else, newest first. */
+    async forPayer(name: MemberTableName, payerKey: string): Promise<Membership[]> {
+      const rows = await ofTable(name).where('payerKey', '=', payerKey).orderBy('createdAt', 'desc').orderBy('id', 'desc').execute();
       return rows.map((row) => membershipOf(row as never));
     },
 
