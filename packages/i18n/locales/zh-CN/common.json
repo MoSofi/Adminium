@@ -2342,7 +2342,7 @@
     "reasonNotAllowed": "运营方不允许在此安装上这样做。"
   },
   "trial": {
-    "testEnvironment": "这是一个测试环境。请不要输入真实的客户数据。",
+    "noBackups": "试用没有备份。请导出你想保留的任何内容。",
     "daysLeft": "{count, plural, other {还剩 # 天}}",
     "exportEverything": "导出全部",
     "upgrade": "升级",

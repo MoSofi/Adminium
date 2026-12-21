@@ -2,7 +2,7 @@
 /**
  * Every trial and operator string is operator-neutral: the engine runs for whoever operates it, so none of its words, in
  * any of the 8 locales, names adminium.app, a company or a domain, or quotes a
- * price. The banners say "This is a test environment"; the Upgrade link is the
+ * price. The banners say "Trials have no backups"; the Upgrade link is the
  * operator's.
  *
  * Which strings: those whose key names an operator, a trial or the operator's
@@ -83,7 +83,7 @@ describe('operator-neutral strings', () => {
     for (const bad of ['Upgrade at adminium.app', 'Hosted by Adminium Cloud', 'Run by try.example.com', 'Upgrade for $9/mo', 'Nur 9 € im Monat']) {
       expect(NEVER.some(([, pattern]) => pattern.test(bad)), bad).toBe(true);
     }
-    for (const fine of ['Set by the operator', 'The operator allows only these hosts:', 'This is a test environment.', '{count, plural, one {# day} other {# days}} left']) {
+    for (const fine of ['Set by the operator', 'The operator allows only these hosts:', 'Trials have no backups.', '{count, plural, one {# day} other {# days}} left']) {
       expect(NEVER.some(([, pattern]) => pattern.test(fine)), fine).toBe(false);
     }
   });

@@ -1628,7 +1628,7 @@ export default {
     }
   },
   "trial": {
-    "testEnvironment": "This is a test environment. Please don’t put real customer data in.",
+    "noBackups": "Trials have no backups. Export anything you want to keep.",
     "daysLeft": "{count, plural, one {# day left} other {# days left}}",
     "exportEverything": "Export everything",
     "upgrade": "Upgrade",
