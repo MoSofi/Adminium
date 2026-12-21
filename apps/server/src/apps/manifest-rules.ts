@@ -515,7 +515,8 @@ export function realRuleRefs(
   /** The app's key: a move kept for some of its roles names their role slugs, as the people who hold them do. */
   appKey?: string,
 ): { value: Record<string, unknown>; missing: string[] } {
-  if (NAMING_OPS.has(op)) return { value, missing: [] };
+  // An enum's words are keyed by its values, and a value may be called anything ("children", "table"): none of them is a table.
+  if (NAMING_OPS.has(op) || op === 'column.enumLabels') return { value, missing: [] };
   if (op === 'table.leave') return leaveValue(value, realId);
   if (op === 'table.desk') return deskValue(value, realId);
   // What a button sets is columns and their values, never a table: it is kept out of the mapping (a column may be called "table").

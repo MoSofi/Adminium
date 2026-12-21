@@ -112,7 +112,8 @@ export function workOut(
   if (rules === null || action === 'delete' || !worksOut(rules)) return values;
   let out: Row | null = null;
   const currencyColumn = rules.currencyColumn;
-  const base = (): Row => ({ ...(stored ?? {}), ...(out ?? values) });
+  // A new row as the database will keep it: a column it leaves out holds its default, and a formula reads that ("not cancelled" is a no, never nothing).
+  const base = (): Row => ({ ...(action === 'create' ? rules.literalDefaults : stored), ...(out ?? values) });
   for (const { column, scale } of rules.scales ?? []) {
     if (!has(values, column)) continue;
     // A formula column is filled below, at its own scale.
