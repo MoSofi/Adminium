@@ -357,7 +357,8 @@ export async function readBook(at: BookAt, db: Db, knows: BookKnows, who: BookFo
   const taken = here.filter((row) => takesPlace(at, row));
   const online = (row: Row) => String(row[rule.channel.column]) !== rule.channel.desk;
   const spotKey = rule.spot?.column;
-  const named = new Set(taken.map((row) => text(row[rule.fills])).filter((key): key is string => key !== null));
+  // (One that filled a place and was cancelled late itself still paid for it: it goes on filling it.)
+  const named = new Set(here.filter((row) => standsNow(at, row)).map((row) => text(row[rule.fills])).filter((key): key is string => key !== null));
   const late = here.filter((row) => String(row[rule.state.column]) === rule.state.late && standsNow(at, row) && booleanOf(row[rule.refilled]) !== true && !named.has(String(row[at.key])));
   const ownRow = here.find((row) => String(row[rule.person.column]) === who.person && standsNow(at, row)) ?? null;
   const own: OwnBooking | null = ownRow === null ? null : { key: String(ownRow[at.key]), takes: takesPlace(at, ownRow), late: String(ownRow[rule.state.column]) === rule.state.late, way: wayOf(at, ownRow), spot: spotKey === undefined ? null : text(ownRow[spotKey]) };

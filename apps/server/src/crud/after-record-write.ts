@@ -165,6 +165,8 @@ declare module 'fastify' {
     issueRows: { onRecordEvent(event: RecordWriteEvent): Promise<void> };
     /** A matched row made or moved: the links it may fill are picked again, by a job (`link-fill/watch.ts`). Never throws. */
     linkFills: { onRecordEvent(event: RecordWriteEvent): Promise<void> };
+    /** A class, a booking, a mark or a sale written: what Adminium keeps of the bookings is looked at, by a job (`book/keep.ts`). Never throws. */
+    bookKeep: { onRecordEvent(event: RecordWriteEvent): Promise<void> };
     /** A written row whose calendar event may be out of date is marked for the sync (`calendar-sync/`); decorated by compose. Never throws. */
     calendarRows: { onRecordEvent(event: RecordWriteEvent): Promise<void> };
     /** A person set up a second factor or took it off: the staff rows naming them say so (`crud/second-factor.ts`). Never throws. */
@@ -308,6 +310,7 @@ export async function emitRecordEvent(app: FastifyInstance, event: RecordWriteEv
   // A watched column moved into its values (an enrolment complete): the row it is owed (a certificate) is made, by a job. Never throws.
   if (event.action !== 'delete' && app.hasDecorator('issueRows')) await app.issueRows.onRecordEvent(event);
   if (event.action !== 'delete' && app.hasDecorator('linkFills')) await app.linkFills.onRecordEvent(event);
+  if (event.action !== 'delete' && app.hasDecorator('bookKeep')) await app.bookKeep.onRecordEvent(event);
   // A booking written, or a row a booking's calendar title reads: marked, and a job makes the event right. Never throws.
   if (app.hasDecorator('calendarRows')) await app.calendarRows.onRecordEvent(event);
   // A desk's hours, closed days or targets written: its running clocks count on them from then, by a job. Never throws.

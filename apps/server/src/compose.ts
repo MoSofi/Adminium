@@ -591,7 +591,8 @@ import { createCheckoutService } from './payments/checkout.js';
 import { paymentProviderFor } from './payments/providers.js';
 import { createPayLinkFor, createPayLinkWithExpiryFor, type PayLinkWithExpiry } from './payments/pay-link-for.js';
 import { createAppRefundWatch, pickUpAppRefunds, registerAppRefundHandler } from './payments/app-refunds.js';
-import { createRefundMoveWatch, membershipRefund, registerAutoRefundHandler } from './payments/refund-moves.js';
+import { createRefundMoveWatch, membershipRefund, refundHeld, registerAutoRefundHandler } from './payments/refund-moves.js';
+import { BOOK_KEEP_JITTER_MS, BOOK_KEEP_SCHEDULE_NAME, createBookKeepWatch, enqueueBookKeep, registerBookKeepHandler } from './book/keep.js';
 import type { FastifyRequest } from 'fastify';
 import { rehearsalUntil } from './payments/rehearsal-state.js';
 import { registerReaderPollHandler } from './payments/reader-charges.js';
@@ -3145,6 +3146,21 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       warn: (fields, message) => app.log.warn(fields, message),
     }),
   );
+  // Bookings paid by what a person holds: a class called off, a membership ended, a place filled again (`book/keep.ts`).
+  const bookKeep = {
+    meta,
+    manager,
+    app,
+    writes: recordWrites,
+    log: app.log,
+    viewFor: (connectionId: string) => factsViewFor(meta, connectionId),
+    zoneOf: async (connectionId: string) => (await connectionTenantConfig(meta, connectionId))?.timezone ?? 'UTC',
+    refund: (input: Parameters<typeof refundHeld>[1]) => refundHeld(paymentRefundDeps, input),
+    enqueue: (input: EnqueueJobInput) => jobs.enqueue(input),
+  };
+  registerBookKeepHandler(jobs.registry, bookKeep);
+  jobs.scheduler.registerSchedule(BOOK_KEEP_SCHEDULE_NAME, AUTOMATION_POLL_CRON, async () => void (await enqueueBookKeep(bookKeep)), { jitterMs: BOOK_KEEP_JITTER_MS });
+  app.decorate('bookKeep', createBookKeepWatch(bookKeep));
   // A row an app's `issues` owes when a watched column moves (a certificate on completion): heard at the move, made by a job.
   const issueDeps = { meta, sources: paymentSources, app, enqueue: (input: Parameters<typeof jobs.enqueue>[0]) => jobs.enqueue(input), warn: (fields: Record<string, unknown>, message: string) => app.log.warn(fields, message) };
   registerIssueHandler(jobs.registry, issueDeps);
