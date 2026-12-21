@@ -67,6 +67,21 @@ export type Release = z.infer<typeof releaseSchema>;
 /** Newest first — the page renders in array order. */
 const RAW: unknown = [
   {
+    version: '0.4.4',
+    date: '2026-12-21',
+    title: 'A buyer’s withdrawal, owner-decided cancellations, and three fixed engine quirks',
+    summary:
+      'A buyer withdraws from a purchase through an app’s own page, an owner decides a membership cancellation given for a serious reason, and staff record cancellations that came by letter. Formulas follow a rollup’s balance, compare two columns, and an import sends the mail its rows ask for.',
+    changes: [
+      { tag: 'New', text: 'A withdraw door on a payable (`payments.withdraw`): a buyer withdraws within the window the law gives, with the declaration kept, and an online payment is refunded; the legal kit takes the app’s own withdrawals table name.' },
+      { tag: 'New', text: 'A cancellation for a serious reason waits in Studio → Payments → Memberships for an owner to accept or refuse with a reason, and the member is mailed the decision; staff record a cancellation that came by letter or e-mail with the moment it arrived.' },
+      { tag: 'New', text: 'A membership cancelled on the cancel page tells its member three days before the end that signing in keeps it, and the page tells apart two memberships one person pays for.' },
+      { tag: 'New', text: 'A yes/no column only Adminium writes says whether a staff member has a second factor (`column.secondFactor`), and a formula may compare two columns of a row, links included (`formula.same`).' },
+      { tag: 'Fixed', text: 'A formula over a rollup’s balance is worked out again when the balance moves; an import tells the outbox of each row it makes; an `eq` naming another column, which was always false, is refused at install.' },
+      { tag: 'Improved', text: 'An app role may update the quiz its teacher made in Forms where the app’s rows let it, and each action needs its own reach through those rows.' },
+    ],
+  },
+  {
     version: '0.4.3',
     date: '2026-12-20',
     title: 'Cancelling a membership as the law asks, and mail inside an app’s parts',
