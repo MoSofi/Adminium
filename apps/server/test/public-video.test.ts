@@ -21,6 +21,7 @@ import { join } from 'node:path';
 import { auditRepo, filesRepo, rolesRepo, usersRepo, videoRepo } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { FILES_RETENTION_SCHEDULE_NAME } from '../src/compose.js';
 import { MEDIA_TOKEN_SLACK_MS } from '../src/public-api/media-token.js';
 import { readVideoPull, videoPullKey } from '../src/routes/video/index.js';
 import { TEST_SECRET } from './helpers.js';
@@ -94,6 +95,8 @@ describe.each(LEGS)('a film on the video service — %s', (dialect, available) =
     await h.rows(`insert into ${t('lessons')} (deliverable_id) values (1)`); // 1: Ada's
     await h.rows(`insert into ${t('lessons')} (deliverable_id) values (1)`); // 2: Ada's
     await h.rows(`insert into ${t('lessons')} (deliverable_id) values (2)`); // 3: Ben's
+    // A table of the database Adminium was never told of.
+    await h.rows('create table unread_films (id integer primary key, film varchar(64))');
     tableId = (await writerFor(h)).targetOf('lessons').table.id;
     const claim = async (email: string, name: string) => ((await served.post('/claim', { match: { email, name } })).json() as { data: { session: string } }).data.session;
     ada = await claim('ada@example.com', 'Ada');
@@ -151,7 +154,7 @@ describe.each(LEGS)('a film on the video service — %s', (dialect, available) =
   it.skipIf(!available)('says processing until the service’s signed webhook says ready', async () => {
     const waiting = await link(1, ada);
     expect(waiting.statusCode, waiting.body).toBe(200);
-    expect((waiting.json() as { data: unknown }).data).toEqual({ kind: 'provider', state: 'processing', provider: 'adminium-video', hlsUrl: null, thumbnailUrl: null, expiresAt: null, durationMs: null });
+    expect((waiting.json() as { data: unknown }).data).toEqual({ kind: 'provider', state: 'processing', provider: 'adminium-video', hlsUrl: null, thumbnailUrl: null, storyboardUrl: null, expiresAt: null, durationMs: null });
 
     const asset = [...fake.assets.values()].find((one) => one.passthrough === film)!;
     const ready = { ...asset, status: 'ready', duration_s: 90 };
@@ -184,6 +187,7 @@ describe.each(LEGS)('a film on the video service — %s', (dialect, available) =
     const match = new RegExp(`^${fake.url}/hls/${asset.playback_id}/([^/]+)/master\\.m3u8$`).exec(data.hlsUrl);
     expect(match, data.hlsUrl).not.toBeNull();
     expect(data.thumbnailUrl).toBe(`${fake.url}/thumb/${asset.playback_id}/${match![1]!}/thumbnail.jpg`);
+    expect((data as unknown as { storyboardUrl: string }).storyboardUrl).toBe(`${fake.url}/thumb/${asset.playback_id}/${match![1]!}/storyboard.vtt`);
     const checked = fake.check(match![1]!, asset.playback_id);
     expect(checked.ok, JSON.stringify(checked)).toBe(true);
     const claims = (checked as unknown as { claims: { aud: string; exp: number; iat: number; viewer: string } }).claims;
@@ -278,5 +282,60 @@ describe.each(LEGS)('a film on the video service — %s', (dialect, available) =
     const unknown = await inject('POST', '/api/v1/video/from-file', { connectionId: h.connectionId, table: tableId, column: 'film', recordId: '2', fileId: 'file_01JZ0000000000000000000000' });
     expect(unknown.statusCode).toBe(404);
   });
-});
 
+  it.skipIf(!available)('takes a film no row holds off the service, a day after it was first found so', async () => {
+    const DAY = 86_400_000;
+    const videos = videoRepo(h.meta);
+    const sweep = () => served.composed.jobs.scheduler.trigger(FILES_RETENTION_SCHEDULE_NAME);
+    const put = async (value: string | null) => expect((await inject('PATCH', `/api/v1/data/${h.connectionId}/${tableId}/1`, { values: { film: value } })).statusCode).toBe(200);
+    const older = (videoId: string, change: { createdAt?: number; unusedSince?: number }) => h.meta.db.updateTable('adminium_video_assets').set(change).where('id', '=', videoId).execute();
+    const now = async (videoId: string) => (await videos.findById(videoId))!;
+    const make = async () => ((await upload('1')).json() as { data: { id: string } }).data.id;
+    const held = await make();
+    const replaced = await make();
+    const fresh = await make();
+    await put(replaced);
+    await put(held);
+    for (const one of [held, replaced]) await older(one, { createdAt: Date.now() - 2 * DAY });
+
+    await sweep();
+    expect((await now(held)).unusedSince).toBeNull();
+    expect((await now(replaced)).unusedSince).not.toBeNull();
+    // Uploaded a moment ago, its row not saved yet: not asked about.
+    expect((await now(fresh)).unusedSince).toBeNull();
+    await sweep();
+    expect((await now(replaced)).state).not.toBe('deleted');
+
+    // Put back in between: unmarked, its day begins again.
+    await put(replaced);
+    await older(replaced, { unusedSince: Date.now() - 2 * DAY });
+    await sweep();
+    expect(await now(replaced)).toMatchObject({ unusedSince: null, state: 'waiting' });
+    await put(held);
+    await older(held, { unusedSince: null as unknown as number });
+    await sweep();
+    await older(replaced, { unusedSince: Date.now() - DAY });
+
+    const gone = fake.calls.filter((call) => call.method === 'DELETE').length;
+    await sweep();
+    expect((await now(replaced)).state).toBe('deleted');
+    expect(fake.calls.filter((call) => call.method === 'DELETE')).toHaveLength(gone + 1);
+    expect(fake.assets.has((await now(replaced)).assetId)).toBe(false);
+    expect(fake.assets.has((await now(held)).assetId)).toBe(true);
+    expect((await now(held)).state).not.toBe('deleted');
+
+    // A film of a table that is gone with its rows goes; one whose table only is not read by Adminium is kept.
+    const [dropped, unread] = [await make(), await make()];
+    await h.meta.db.updateTable('adminium_video_assets').set({ entityTable: 'dropped_films', createdAt: Date.now() - 2 * DAY, unusedSince: Date.now() - 2 * DAY }).where('id', '=', dropped).execute();
+    await h.meta.db.updateTable('adminium_video_assets').set({ entityTable: 'unread_films', createdAt: Date.now() - 2 * DAY, unusedSince: Date.now() - 2 * DAY }).where('id', '=', unread).execute();
+    await sweep();
+    expect((await now(dropped)).state).toBe('deleted');
+    expect((await now(unread)).state).not.toBe('deleted');
+
+    // Restored at the service: back, with its day begun again.
+    const asset = { id: (await now(replaced)).assetId, status: 'ready', playback_id: 'pbrestored01', duration_s: 5, passthrough: replaced };
+    const back = fake.webhook('asset.restored', asset);
+    expect((await hook(back.body, back.headers)).statusCode).toBe(200);
+    expect(await now(replaced)).toMatchObject({ state: 'ready', unusedSince: null });
+  });
+});

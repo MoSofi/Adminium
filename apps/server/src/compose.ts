@@ -673,6 +673,7 @@ import { createMediaPolicy } from './public-api/media-players.js';
 import { videoRepo } from '@adminium/meta';
 import { videoProviderFrom } from './video/config.js';
 import { createVideoService } from './video/service.js';
+import { sweepUnusedFilms } from './video/unused.js';
 import { videoRoutes, videoWebhookRoutes } from './routes/video/index.js';
 import { createRequestStats } from './public-api/stats.js';
 import { removeCleanedPicture } from './public-api/picture-store.js';
@@ -778,6 +779,9 @@ export const EXPORTS_RETENTION_CRON = '30 4 * * *';
  *     removed and their rows purged — through each file's OWN destination, not
  *     the current default, because a file written before a bucket was
  *     configured still lives on this server's disk.
+ *
+ * With a video service set, a third: the films no row holds any more are taken
+ * off it (`video/unused.ts`).
  *
  * Offset from the exports sweep so the two never contend for the same driver.
  */
@@ -6593,6 +6597,12 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
 
     if (trashed > 0 || claimed > 0 || kept > 0 || purged > 0 || failed > 0) {
       app.log.info({ trashed, claimed, kept, purged, failed }, 'files retention sweep');
+    }
+
+    // The films no row holds any more, off the video service (`video/unused.ts`).
+    if (video !== undefined) {
+      const films = await sweepUnusedFilms({ meta, manager, blocks: columnBlocks, video, logger: app.log }, { at, unattachedHours });
+      if (films.marked > 0 || films.removed > 0 || films.failed > 0) app.log.info(films, 'unused films sweep');
     }
   });
 

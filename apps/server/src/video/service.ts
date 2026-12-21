@@ -34,7 +34,7 @@ import { createHmac, hkdfSync } from 'node:crypto';
 
 import { videoRepo, type DsnCrypto, type MetaDb, type VideoAsset } from '@adminium/meta';
 
-import { hoursUsedUp, type ProviderEvent, type ProviderSigningKey, type ProviderUpload, type VideoProvider } from './provider.js';
+import { hoursUsedUp, VideoProviderError, type ProviderEvent, type ProviderSigningKey, type ProviderUpload, type VideoProvider } from './provider.js';
 
 /** A record a film is uploaded for, as a file's own record is kept. */
 export interface VideoTarget {
@@ -46,7 +46,7 @@ export interface VideoTarget {
 
 /** What a player is handed for a film: its state, and, once ready, where it plays. */
 export type VideoPlayback =
-  | { state: 'ready'; hlsUrl: string; thumbnailUrl: string; durationMs: number | null }
+  | { state: 'ready'; hlsUrl: string; thumbnailUrl: string; storyboardUrl: string; durationMs: number | null }
   | { state: 'processing' | 'errored' | 'gone'; durationMs: number | null };
 
 export interface VideoService {
@@ -61,6 +61,8 @@ export interface VideoService {
   playback(video: VideoAsset, person: string, expiresInS: number): Promise<VideoPlayback>;
   /** Act on one webhook event. */
   handle(event: ProviderEvent): Promise<void>;
+  /** A film no row holds any more (`video/unused.ts`): the service moves it to its own "recently deleted", where it can come back from. */
+  remove(video: VideoAsset): Promise<void>;
   /** "Sign out everywhere": the service refuses this person's tokens made before now. */
   revoke(person: string): Promise<void>;
   /** The viewer id a token names for a person: a keyed hash, never the person. */
@@ -157,6 +159,8 @@ export function createVideoService(deps: VideoServiceDeps): VideoService {
           const video = await ofEvent(event.asset.id, event.asset.passthrough);
           if (video === null) return;
           await repo.setState(video.id, { state: event.asset.status === 'ready' ? 'ready' : 'processing', playbackId: event.asset.playbackId, durationMs: event.asset.durationS === null ? null : event.asset.durationS * 1000, error: null }, at);
+          // Back from the service's "recently deleted": the days it was in no row start again.
+          if (event.type === 'asset.restored') await repo.setUnusedSince(video.id, null);
           return;
         }
         case 'asset.errored': {
@@ -175,6 +179,16 @@ export function createVideoService(deps: VideoServiceDeps): VideoService {
           if (event.state !== null) await repo.setUsage(provider.id, { metric: event.metric, state: event.state }, at);
           return;
       }
+    },
+
+    async remove(video) {
+      try {
+        await provider.deleteAsset(video.assetId);
+      } catch (error) {
+        // The service has it no more: nothing left to take away.
+        if (!(error instanceof VideoProviderError) || error.status !== 404) throw error;
+      }
+      await repo.setState(video.id, { state: 'deleted' }, now());
     },
 
     async revoke(person) {

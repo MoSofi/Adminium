@@ -70,7 +70,7 @@ function clock() {
   };
 }
 
-const ready = (url: string, expiresAt = T0 + 30 * 60_000): PublicMediaLink => ({ kind: 'provider', state: 'ready', provider: 'adminium-video', url, thumbnailUrl: `${url}.jpg`, expiresAt, durationMs: 600_000 });
+const ready = (url: string, expiresAt = T0 + 30 * 60_000): PublicMediaLink => ({ kind: 'provider', state: 'ready', provider: 'adminium-video', url, thumbnailUrl: `${url}.jpg`, storyboardUrl: `${url}.vtt`, expiresAt, durationMs: 600_000 });
 const fileLink = (url: string): PublicMediaLink => ({ kind: 'file', url, expiresAt: T0 + 60_000, mime: 'text/vtt', sizeBytes: 3, durationMs: null });
 
 function fakeClient(links: (column: string) => PublicMediaLink | Error, places: { seconds: number }[] = []) {
@@ -157,7 +157,7 @@ describe('the player’s core', () => {
   it('plays a ready film in the HLS element, with its picture and captions, from where the person stopped', async () => {
     const s = setup((column) => (column === 'film' ? ready('https://media.example/hls/pb/t1/master.m3u8') : column === 'captions' ? fileLink('https://api.example/vtt') : refusal(404)), { places: [{ seconds: 125 }], captions: true });
     await s.core.start();
-    expect(s.attached).toEqual([{ kind: 'hls', url: 'https://media.example/hls/pb/t1/master.m3u8', poster: 'https://media.example/hls/pb/t1/master.m3u8.jpg', tracks: [{ url: 'https://api.example/vtt', label: 'English', srclang: 'en', default: true }] }]);
+    expect(s.attached).toEqual([{ kind: 'hls', url: 'https://media.example/hls/pb/t1/master.m3u8', poster: 'https://media.example/hls/pb/t1/master.m3u8.jpg', storyboard: 'https://media.example/hls/pb/t1/master.m3u8.vtt', tracks: [{ url: 'https://api.example/vtt', label: 'English', srclang: 'en', default: true }] }]);
     expect(s.shown.map(([state]) => state)).toEqual(['loading', 'ready']);
     expect(s.shown[1]).toEqual(['ready', '']);
     s.media.fire('loadedmetadata');
@@ -187,7 +187,7 @@ describe('the player’s core', () => {
 
   it('says a film is being prepared, and asks again until it is ready', async () => {
     let n = 0;
-    const s = setup(() => (n++ < 2 ? { kind: 'provider', state: 'processing', provider: 'adminium-video', url: null, thumbnailUrl: null, expiresAt: null, durationMs: null } : ready('https://m/hls/b')));
+    const s = setup(() => (n++ < 2 ? { kind: 'provider', state: 'processing', provider: 'adminium-video', url: null, thumbnailUrl: null, storyboardUrl: null, expiresAt: null, durationMs: null } : ready('https://m/hls/b')));
     await s.core.start();
     expect(s.shown.at(-1)).toEqual(['processing', PLAYER_WORDS.en.processing]);
     expect(s.attached).toHaveLength(0);
@@ -200,7 +200,7 @@ describe('the player’s core', () => {
 
   it('says why a film cannot play: could not be made, not there, signed out, any other refusal', async () => {
     const cases: [PublicMediaLink | Error, string][] = [
-      [{ kind: 'provider', state: 'errored', provider: 'adminium-video', url: null, thumbnailUrl: null, expiresAt: null, durationMs: null }, 'errored'],
+      [{ kind: 'provider', state: 'errored', provider: 'adminium-video', url: null, thumbnailUrl: null, storyboardUrl: null, expiresAt: null, durationMs: null }, 'errored'],
       [refusal(404), 'unavailable'],
       [refusal(410), 'unavailable'],
       [refusal(401), 'signed-out'],
@@ -307,7 +307,7 @@ describe('the player’s core', () => {
   });
 
   it('runs on the page’s own clock and timers when given none', async () => {
-    const { client } = fakeClient(() => ({ kind: 'provider', state: 'processing', provider: 'adminium-video', url: null, thumbnailUrl: null, expiresAt: null, durationMs: null }));
+    const { client } = fakeClient(() => ({ kind: 'provider', state: 'processing', provider: 'adminium-video', url: null, thumbnailUrl: null, storyboardUrl: null, expiresAt: null, durationMs: null }));
     const core = createPlayerCore({ client, target, attach: () => new FakeMedia(), show: () => {} });
     await core.start();
     expect(core.state()).toBe('processing');
@@ -355,6 +355,9 @@ describe('the mounted player', () => {
     expect(film.getAttribute('aria-label')).toBe('Lektion 1');
     const track = film.querySelector('track')!;
     expect([track.getAttribute('kind'), track.getAttribute('src'), track.getAttribute('srclang'), track.getAttribute('label'), track.hasAttribute('default')]).toEqual(['captions', 'https://api.example/vtt', 'de', 'Deutsch', false]);
+    // The pictures over the time bar, by the name Video.js looks for.
+    const pictures = film.querySelector('track[kind="metadata"]')!;
+    expect([pictures.getAttribute('label'), pictures.getAttribute('src'), pictures.hasAttribute('default')]).toEqual(['thumbnails', 'https://media.example/hls/pb/t/master.m3u8.vtt', true]);
     const status = where.querySelector('[role="status"]') as HTMLElement;
     expect(status.getAttribute('aria-live')).toBe('polite');
     expect(status.hidden).toBe(true);

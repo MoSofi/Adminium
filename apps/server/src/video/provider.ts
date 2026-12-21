@@ -82,7 +82,7 @@ export interface VideoProvider {
   getAsset(assetId: string): Promise<ProviderAsset>;
   deleteAsset(assetId: string): Promise<void>;
   /** Made here, with no call to the service. */
-  playback(playbackId: string, key: ProviderSigningKey, viewer: { id: string; expiresInS: number }, now?: number): { hlsUrl: string; thumbnailUrl: string };
+  playback(playbackId: string, key: ProviderSigningKey, viewer: { id: string; expiresInS: number }, now?: number): { hlsUrl: string; thumbnailUrl: string; storyboardUrl: string };
   /** "Sign out everywhere": the service refuses this viewer's tokens made before now. */
   revokeViewer(viewerId: string): Promise<void>;
   /** Whether a webhook delivery's signature holds over these exact bytes, made within the tolerance. */
@@ -286,7 +286,7 @@ export function adminiumVideoProvider(options: AdminiumVideoOptions): VideoProvi
     playback(playbackId, key, viewer, now = Date.now()) {
       const pid = encodeURIComponent(playbackId);
       const film = signPlaybackToken(key, { playbackId, aud: 'v', expiresInS: viewer.expiresInS, viewer: viewer.id }, now);
-      return { hlsUrl: `${base}/hls/${pid}/${film}/master.m3u8`, thumbnailUrl: `${base}/thumb/${pid}/${film}/thumbnail.jpg` };
+      return { hlsUrl: `${base}/hls/${pid}/${film}/master.m3u8`, thumbnailUrl: `${base}/thumb/${pid}/${film}/thumbnail.jpg`, storyboardUrl: `${base}/thumb/${pid}/${film}/storyboard.vtt` };
     },
 
     async revokeViewer(viewerId) {

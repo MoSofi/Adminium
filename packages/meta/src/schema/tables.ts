@@ -1972,6 +1972,8 @@ export interface AdminiumVideoAssetsTable {
   columnRef: string;
   title: string | null;
   createdBy: Id | null;
+  /** When the daily sweep first found it in no row; null while a row holds it. */
+  unusedSince: Ts | null;
   createdAt: Ts;
   updatedAt: Ts;
 }

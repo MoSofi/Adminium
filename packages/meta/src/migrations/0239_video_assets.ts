@@ -11,6 +11,7 @@
  * tells the state by webhook. The record it is for (connection, table, row,
  * column) is written when the upload is asked for, and is what a link is
  * checked against: a `vid_` id named in another row plays nothing.
+ * `unused_since` is when the daily sweep first found it in no row.
  *
  * ─── `adminium_video_providers` ────────────────────────────────────────────
  * One row per service this server talks to: the signing key it made there
@@ -44,6 +45,7 @@ export async function up(db: Kysely<unknown>, c: ColumnHelpers): Promise<void> {
     .addColumn('column_ref', c.str(128), (col) => col.notNull())
     .addColumn('title', c.str(200))
     .addColumn('created_by', c.id)
+    .addColumn('unused_since', c.ts)
     .addColumn('created_at', c.ts, (col) => col.notNull())
     .addColumn('updated_at', c.ts, (col) => col.notNull())
     .execute();

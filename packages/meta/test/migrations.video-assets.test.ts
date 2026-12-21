@@ -45,6 +45,23 @@ for (const dialect of TEST_DIALECTS) {
       expect((await videos.listByRecord(CONN, 'public.lessons', '7')).map((one) => one.assetId)).toEqual(['ast_2', 'ast_1']);
     });
 
+    it('lists a service’s films in pages, and keeps since when one is in no row', async () => {
+      const videos = videoRepo(t.meta);
+      const make = (assetId: string, provider: string, at: number) => videos.create({ provider, assetId, connectionId: CONN, entityTable: 'lessons', entityId: '7', column: 'film', at });
+      const [a, b, gone] = [await make('ast_a', 'adminium-video', T0), await make('ast_b', 'adminium-video', T0 + 1), await make('ast_c', 'adminium-video', T0)];
+      await make('ast_d', 'mux', T0);
+      await make('ast_e', 'adminium-video', T0 + 50);
+      await videos.setState(gone.id, { state: 'deleted' });
+      const first = await videos.listKept('adminium-video', T0 + 50, { limit: 1 });
+      const rest = await videos.listKept('adminium-video', T0 + 50, { afterId: first[0]!.id, limit: 5 });
+      expect([...first, ...rest].map((one) => one.id)).toEqual([a.id, b.id].sort());
+      expect(a.unusedSince).toBeNull();
+      await videos.setUnusedSince(a.id, T0 + 9);
+      expect((await videos.findById(a.id))?.unusedSince).toBe(T0 + 9);
+      await videos.setUnusedSince(a.id, null);
+      expect((await videos.findById(a.id))?.unusedSince).toBeNull();
+    });
+
     it('keeps one signing key, and makes room for a new one when it is dropped', async () => {
       const videos = videoRepo(t.meta);
       expect(await videos.provider('adminium-video')).toBeNull();

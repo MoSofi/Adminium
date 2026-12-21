@@ -165,6 +165,8 @@ const providerLink = z.object({
   hlsUrl: z.string().nullable(),
   /** The film's picture, by the same token; null unless ready. */
   thumbnailUrl: z.string().nullable(),
+  /** WebVTT of small pictures for the time bar, by the same token (a 404 for a film with none); null unless ready. */
+  storyboardUrl: z.string().nullable(),
   /** When the token stops: ask again before, and set the new address at the second reached. Null unless ready. */
   expiresAt: z.number().nullable(),
   durationMs: z.number().nullable(),
@@ -261,8 +263,8 @@ export function registerMedia(app: FastifyInstance, deps: MediaRouteDeps): void 
         return reply.send({
           data:
             played.state === 'ready'
-              ? { kind: 'provider', state: 'ready', provider: found.video.provider, hlsUrl: played.hlsUrl, thumbnailUrl: played.thumbnailUrl, expiresAt: end, durationMs }
-              : { kind: 'provider', state: played.state, provider: found.video.provider, hlsUrl: null, thumbnailUrl: null, expiresAt: null, durationMs },
+              ? { kind: 'provider', state: 'ready', provider: found.video.provider, hlsUrl: played.hlsUrl, thumbnailUrl: played.thumbnailUrl, storyboardUrl: played.storyboardUrl, expiresAt: end, durationMs }
+              : { kind: 'provider', state: played.state, provider: found.video.provider, hlsUrl: null, thumbnailUrl: null, storyboardUrl: null, expiresAt: null, durationMs },
         });
       }
       if (deps.storage === undefined) return none(reply);

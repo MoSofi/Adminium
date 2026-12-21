@@ -264783,6 +264783,12 @@
                                 "null"
                               ]
                             },
+                            "storyboardUrl": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
                             "expiresAt": {
                               "type": [
                                 "number",
@@ -264802,6 +264808,7 @@
                             "provider",
                             "hlsUrl",
                             "thumbnailUrl",
+                            "storyboardUrl",
                             "expiresAt",
                             "durationMs"
                           ],

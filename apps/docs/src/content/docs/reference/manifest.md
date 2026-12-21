@@ -6408,7 +6408,12 @@ address, sends the file there with a `PUT`, and writes the reply's `id` (`vid_â€
 The column takes only a film uploaded for that record. The link's reply then says
 `"kind": "provider"`: its `state` is `processing` until the service has made the film, and once
 `ready` its `hlsUrl` is the film's HLS address with a token the server signed, until `expiresAt`.
-Ask again before then and play on from the second reached. A file's link says `"kind": "file"`.
+Ask again before then and play on from the second reached. `thumbnailUrl` is the film's picture and
+`storyboardUrl` its small pictures for the time bar (WebVTT). A file's link says `"kind": "file"`.
+
+A film no record holds any more (its record took another or was deleted, or the upload was never
+saved) is taken off the service by the daily files sweep, `files.unattachedHours` (a day) after the
+sweep first found it so. The service may keep it some days longer as "recently deleted".
 
 A video already kept as a file (one Adminium Studio rendered, one uploaded before) goes to the
 service by a pull link instead: `POST /api/v1/video/from-file` with the same fields and the file's
@@ -6420,7 +6425,7 @@ The public client's player does all of this for one column of one row
 (`@adminium/public-client/player`, with `@videojs/html` 10 in the app's own build):
 `mountPlayer(element, { client, target: { ref, rowId, column }, captions, title })` plays a file or
 an HLS film in Video.js's default skin (quality, speed, captions, keyboard keys, screen-reader
-labels), says "being prepared", "hours used up" or "signed out" in the page's language, renews the
+labels, pictures over the time bar), says "being prepared", "hours used up" or "signed out" in the page's language, renews the
 link before it ends, and keeps the person's place.
 
 ### Availability

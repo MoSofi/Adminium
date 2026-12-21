@@ -1074,6 +1074,8 @@ export interface PublicVideoMediaLink {
   url: string | null;
   /** The film's picture; null unless ready. */
   thumbnailUrl: string | null;
+  /** Small pictures for the time bar (WebVTT; a `<track kind="metadata" label="thumbnails">`); null unless ready. */
+  storyboardUrl: string | null;
   /** Epoch ms after which the address is refused: ask again before, and set the new one at the second reached. Null unless ready. */
   expiresAt: number | null;
   durationMs: number | null;

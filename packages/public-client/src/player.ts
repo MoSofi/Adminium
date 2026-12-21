@@ -24,7 +24,8 @@
  *  - Starts where the person stopped (`client.mediaPositions`), and keeps
  *    their place every fifteen seconds and when they pause, finish or leave
  *    (`client.saveMediaPositions`).
- *  - Adds the captions columns as `<track>`s.
+ *  - Adds the captions columns as `<track>`s, and the service's small pictures
+ *    of the film, shown over the time bar.
  *  - The skin is Video.js's default: a quality menu, speed, captions,
  *    keyboard keys, labels for screen readers in the page's language, and
  *    the app's accent colour (`--accent`) where the page has one.
@@ -182,6 +183,8 @@ export interface PlayerSource {
   kind: 'file' | 'hls';
   url: string;
   poster: string | null;
+  /** WebVTT of small pictures for the time bar; null for a file. */
+  storyboard: string | null;
   tracks: { url: string; label: string; srclang: string; default: boolean }[];
 }
 
@@ -303,7 +306,7 @@ export function createPlayerCore(options: PlayerCoreOptions): PlayerCore {
       }
     }
     if (link.expiresAt !== null) later(() => void renew(), Math.max(5_000, link.expiresAt - now() - PLAYER_RENEW_AHEAD_MS));
-    return { kind: link.kind === 'provider' ? 'hls' : 'file', url: link.url as string, poster: link.kind === 'provider' ? link.thumbnailUrl : null, tracks };
+    return { kind: link.kind === 'provider' ? 'hls' : 'file', url: link.url as string, poster: link.kind === 'provider' ? link.thumbnailUrl : null, storyboard: link.kind === 'provider' ? link.storyboardUrl : null, tracks };
   };
 
   const on = (type: string, listener: () => void) => {
@@ -489,6 +492,15 @@ export async function mountPlayer(container: HTMLElement, options: MountPlayerOp
         track.setAttribute('label', one.label);
         if (one.default) track.setAttribute('default', '');
         element.append(track);
+      }
+      if (source.storyboard !== null) {
+        // The name Video.js's time bar looks for; a browser loads it only as a default track.
+        const pictures = doc.createElement('track');
+        pictures.setAttribute('kind', 'metadata');
+        pictures.setAttribute('label', 'thumbnails');
+        pictures.setAttribute('src', source.storyboard);
+        pictures.setAttribute('default', '');
+        element.append(pictures);
       }
       element.setAttribute('src', source.url);
       skin.append(element);

@@ -29,6 +29,8 @@ export interface VideoAsset {
   column: string;
   title: string | null;
   createdBy: string | null;
+  /** When the daily sweep first found it in no row; null while a row holds it. */
+  unusedSince: number | null;
   createdAt: number;
   updatedAt: number;
 }
@@ -75,6 +77,7 @@ export function videoRepo(meta: MetaDb) {
     columnRef: string;
     title: string | null;
     createdBy: string | null;
+    unusedSince: number | string | bigint | null;
     createdAt: number | string | bigint;
     updatedAt: number | string | bigint;
   }): VideoAsset => ({
@@ -91,6 +94,7 @@ export function videoRepo(meta: MetaDb) {
     column: row.columnRef,
     title: row.title,
     createdBy: row.createdBy,
+    unusedSince: row.unusedSince === null ? null : Number(row.unusedSince),
     createdAt: Number(row.createdAt),
     updatedAt: Number(row.updatedAt),
   });
@@ -136,6 +140,7 @@ export function videoRepo(meta: MetaDb) {
           columnRef: input.column,
           title: input.title ?? null,
           createdBy: input.createdBy ?? null,
+          unusedSince: null,
           createdAt: at,
           updatedAt: at,
         })
@@ -161,6 +166,18 @@ export function videoRepo(meta: MetaDb) {
         .orderBy('createdAt', 'desc')
         .execute();
       return rows.map(toAsset);
+    },
+
+    /** One service's films that are not deleted, made before `before`, in id order: the daily sweep's worklist. */
+    async listKept(provider: string, before: number, page: { afterId?: string | undefined; limit: number }): Promise<VideoAsset[]> {
+      let query = db.selectFrom('adminium_video_assets').selectAll().where('provider', '=', provider).where('state', '!=', 'deleted').where('createdAt', '<', before);
+      if (page.afterId !== undefined) query = query.where('id', '>', page.afterId);
+      return (await query.orderBy('id').limit(page.limit).execute()).map(toAsset);
+    },
+
+    /** When the film was first found in no row; null once a row holds it again. */
+    async setUnusedSince(id: string, at: number | null): Promise<void> {
+      await db.updateTable('adminium_video_assets').set({ unusedSince: at }).where('id', '=', id).execute();
     },
 
     /** What the service said of a film. A film already deleted moves only when the service says it is back. */
