@@ -30,7 +30,7 @@ for (const engine of META_ENGINES) {
     let owner: string;
     const open = async (style: 'wallet' | 'card' = 'wallet') => {
       w = await makeWorld(engine, { at: T0, style });
-      const person = await usersRepo(w.meta).create({ email: 'mara@adminium.test', name: 'Mara', status: 'active' });
+      const person = await usersRepo(w.meta).create({ email: `mara-${w.connectionId.toLowerCase()}@adminium.test`, name: 'Mara', status: 'active' });
       await rolesRepo(w.meta).assignToUser(person.id, (await rolesRepo(w.meta).findBySlug('super-admin'))!.id);
       owner = person.id;
     };
