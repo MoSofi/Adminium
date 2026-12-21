@@ -171,6 +171,17 @@ describe('paying online from the app\'s own screens', () => {
     expect(await rehearsal.client.payments.state('orders', '9')).toEqual({ state: 'paid', test: true });
   });
 
+  it('withdraws from a purchase by the entry and the id, with the declaration when one is given', async () => {
+    const { client, calls } = over(() => ({ data: { withdrawal: { id: 4 }, refund: '19.90' } }));
+    expect(await client.payments.withdraw('orders', 9, { legal: { name: 'Mia Weber', email: 'mia@example.com' } })).toEqual({ withdrawal: { id: 4 }, refund: '19.90' });
+    const asked = calls.at(-1)!;
+    expect(asked.url).toMatch(/\/api\/v1\/public\/records\/orders\/9\/withdraw$/);
+    expect(asked.init?.method).toBe('POST');
+    expect(JSON.parse(String(asked.init?.body))).toEqual({ legal: { name: 'Mia Weber', email: 'mia@example.com' } });
+    await client.payments.withdraw('orders', '9');
+    expect(JSON.parse(String(calls.at(-1)!.init?.body))).toEqual({});
+  });
+
   it('reads a refused start as the error it is', async () => {
     const { client } = over(() => refusal(409, 'PUBLIC_PAY_REFUSED', { reason: 'off' }));
     await expect(client.payments.start('orders', '9')).rejects.toBeInstanceOf(PublicApiError);
