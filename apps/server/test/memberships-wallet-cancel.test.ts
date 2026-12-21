@@ -133,7 +133,7 @@ for (const engine of META_ENGINES) {
   describe.skipIf(!engine.available)(`what is said of a cancel nothing takes back [${engine.name}]`, () => {
     let w: World;
     const open = async (style: 'card' | 'wallet') => {
-      w = await makeWorld(engine, { at: T0, style });
+      w = await makeWorld(engine, { at: T0, style, fresh: true });
       configureEmailRuntime({ secret: TEST_SECRET });
       await seedBuiltinEmailTemplates(w.meta);
       await mailReady(w.meta);

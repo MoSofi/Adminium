@@ -8,6 +8,7 @@
 import { addInterval, createDemoSubscriptionBackend, createDemoSubscriptionProvider, type DemoSubscriptionBackend, type DemoSubscriptionStyle, type PaymentMode } from '@adminium/add-on-contracts';
 import { membershipEntrySchema, type MembershipEntry } from '@adminium/manifest';
 import { connectionsRepo, membershipsRepo, type MemberTableName, type Membership, type MembershipSettings, type MetaDb } from '@adminium/meta';
+import { afterAll, vi } from 'vitest';
 
 import { entry } from '../../../packages/manifest/test/memberships-fixture.js';
 import { dsnCryptoFromSecret } from '../src/connections/crypto.js';
@@ -18,7 +19,18 @@ import { settleMembership } from '../src/memberships/settle.js';
 import { startMembership, type SignupDeps, type StartRequest } from '../src/memberships/signup.js';
 import type { SubscriptionLookup } from '../src/payments/subscription-providers.js';
 import { TEST_SECRET } from './helpers.js';
-import type { MetaEngine } from './meta-dialects.js';
+import type { MetaEngine, MetaHandle } from './meta-dialects.js';
+
+/**
+ * One store per engine and file: a new one takes seconds on MySQL. Every world has a connection of its own in it, so
+ * none sees another's memberships; one that reads what is kept for the whole install (its mail) asks for its own.
+ */
+const shared = new Map<string, Promise<MetaHandle>>();
+vi.setConfig({ testTimeout: 120_000, hookTimeout: 120_000 });
+afterAll(async () => {
+  for (const handle of shared.values()) await (await handle).destroy();
+  shared.clear();
+});
 
 export const credentials = { secretKey: 'demo_test_signup01', webhookSecret: 'demo_whsec_signup01' };
 
@@ -56,11 +68,14 @@ export interface World {
 export interface WorldOptions {
   at: number;
   timezone?: string;
+  /** A store of its own, for a test that reads what is kept for the whole install. */
+  fresh?: boolean;
   style?: DemoSubscriptionStyle;
 }
 
 export async function makeWorld(engine: MetaEngine, options: WorldOptions): Promise<World> {
-  const handle = await engine.make();
+  if (options.fresh !== true && !shared.has(engine.name)) shared.set(engine.name, engine.make());
+  const handle = await (options.fresh === true ? engine.make() : shared.get(engine.name)!);
   const meta = handle.meta;
   const mapping = membershipEntrySchema.parse(entry());
   const clock = { now: options.at };
@@ -153,7 +168,7 @@ export async function makeWorld(engine: MetaEngine, options: WorldOptions): Prom
       return world.get(started.membershipId);
     },
     run: () => runMembershipsDaily(world.deps(), connectionId),
-    close: () => handle.destroy(),
+    close: async () => (options.fresh === true ? handle.destroy() : undefined),
   };
   return world;
 }
