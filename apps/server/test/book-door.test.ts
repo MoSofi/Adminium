@@ -174,6 +174,12 @@ describe.each(LEGS)('a place in a class — %s', (dialect, available) => {
     expect(await said(book(await priced(), who, single, {}))).toBe('pays-off');
     expect(await said(book(await priced(), await person({ born_on: null }), single, { paysOnline: true }))).toBe('ok');
     expect(await said(book(await priced(), await person({ minor: true }), single, { paysOnline: true }))).toBe('minor');
+    // Its payment moves it on, as a payment moves any row: that is no new place.
+    const paid = await person();
+    const { row: waits } = await book(await priced(), paid, single, { paysOnline: true });
+    await w.update('bookings', waits['id'], { state: 'booked' }, { origin: 'payment', hops: 0, actor: null, request: null });
+    for (const state of ['no_show', 'attended']) await w.update('bookings', waits['id'], { state }, { origin: 'automation', hops: 0, actor: null, request: null });
+    expect((await bookings(`id = ${String(waits['id'])}`))[0]!['state']).toBe('attended');
     // Let go, and not held again on that class.
     expect((await cancel(first, who)).row['state']).toBe('lapsed');
     expect(await said(book(first, who, single, { paysOnline: true }))).toBe('held');

@@ -10,6 +10,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { postingsRuleIssue } from '../src/connections/column-rules-validation.js';
 import { frozenColumns } from '../src/crud/ledger-points.js';
 import { holdsChanged } from '../src/ledgers/rules.js';
+import { renamedInRule } from '../src/schema-ddl/rename-repair.js';
 import { LEGS } from './invoicing-install.helpers.js';
 import { ledgerWorld, refusal, type LedgerWorld } from './ledger.helpers.js';
 
@@ -48,6 +49,13 @@ describe("the give-back's own inputs, as a rule is read", () => {
     expect(holdsChanged(bare as never, PLACE as never)).toBe(false);
     expect(holdsChanged(PLACE as never, { ...PLACE, map: { ...PLACE.map, note: 'why' } } as never)).toBe(true);
   });
+});
+
+it('follow a column renamed, and stay as they are when another one is', () => {
+  const renamed = (from: string, to: string) => (renamedInRule('table.postings', { postings: [PLACE] }, from, to) as { postings: (typeof PLACE)[] }).postings[0]!.reverse;
+  expect(renamed('why', 'reason')).toEqual({ on: PLACE.reverse.on, map: { note: 'reason' } });
+  expect(renamed('status', 'state')).toEqual({ on: { column: 'state', in: ['off'] }, map: { note: 'why' } });
+  expect(renamed('qty', 'quantity')).toEqual(PLACE.reverse);
 });
 
 describe.each(LEGS)("a give-back told something of its own — %s", (dialect, available) => {
