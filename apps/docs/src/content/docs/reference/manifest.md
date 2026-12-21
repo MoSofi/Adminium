@@ -6410,6 +6410,13 @@ The column takes only a film uploaded for that record. The link's reply then say
 `ready` its `hlsUrl` is the film's HLS address with a token the server signed, until `expiresAt`.
 Ask again before then and play on from the second reached. A file's link says `"kind": "file"`.
 
+The public client's player does all of this for one column of one row
+(`@adminium/public-client/player`, with `@videojs/html` 10 in the app's own build):
+`mountPlayer(element, { client, target: { ref, rowId, column }, captions, title })` plays a file or
+an HLS film in Video.js's default skin (quality, speed, captions, keyboard keys, screen-reader
+labels), says "being prepared", "hours used up" or "signed out" in the page's language, renews the
+link before it ends, and keeps the person's place.
+
 ### Availability
 
 An `availability` entry on a table with a [`capacity`](#capacity) answers by the limit's kind:

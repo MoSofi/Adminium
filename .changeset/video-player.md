@@ -1,0 +1,5 @@
+---
+"@adminium/public-client": minor
+---
+
+A lesson player: `@adminium/public-client/player` plays one media column of one row with Video.js 10 (`@videojs/html`, an optional peer the app bundles). A film kept as a file plays in a `<video>`, a film on a video service in Video.js's own HLS element, with its picture as the poster and the row's captions columns as tracks. Video.js's default skin gives the quality menu, speed, captions, keyboard keys and screen-reader labels, in the page's language; its accent follows the app's `--accent`. The player says in a live region, in eight languages, when a film is being prepared (and asks again every half minute), could not be prepared, is not available, when the school's video hours are used up (the service's 402) and when the session has ended. It asks for a new link a minute before the old one ends, or when one is refused, and plays on from the second reached. It starts where the person stopped and keeps their place every fifteen seconds and on pause, end and stop.
