@@ -358,7 +358,7 @@ describe('a film by its signed link', () => {
     const got = await c.mediaLink('lessons', 7, 'film');
     expect(calls[0]!.url).toBe('https://studio.example.com/api/v1/public/media/lessons/7/film');
     expect(calls[0]!.init?.method).toBe('POST');
-    // A server before 0.4.6 says no kind: a file.
+    // A server before 0.4.7 says no kind: a file.
     expect(got).toEqual({ kind: 'file', url: 'https://studio.example.com/api/v1/public/media/abc.def', expiresAt: 9, mime: 'video/mp4', sizeBytes: 3, durationMs: 1000 });
   });
 

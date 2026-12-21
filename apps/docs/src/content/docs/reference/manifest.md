@@ -6402,7 +6402,7 @@ serves frames only the players switched on (within half a minute of the switch),
 from this server and its file stores.
 
 A media column may instead hold a film kept by a streaming video service the server's operator
-set up (`ADMINIUM_VIDEO_URL`, Adminium Video on adminium.app; needs Adminium 0.4.6). The editor
+set up (`ADMINIUM_VIDEO_URL`, Adminium Video on adminium.app; needs Adminium 0.4.7). The editor
 asks `POST /api/v1/video/uploads` (`connectionId`, `table`, `column`, `recordId`) for an upload
 address, sends the file there with a `PUT`, and writes the reply's `id` (`vid_…`) into the column.
 The column takes only a film uploaded for that record. The link's reply then says
