@@ -1722,7 +1722,7 @@ export const overridePatchSchema = z.discriminatedUnion('op', [
     op: z.literal('table.membership'),
     value: z
       .object({
-        role: z.enum(['members', 'periods']),
+        role: z.enum(['members', 'periods', 'pauses', 'requests']),
         columns: z.array(z.string().min(1).max(128)).max(40),
         paymentMoves: z.array(z.string().min(1).max(128)).max(4).optional(),
       })

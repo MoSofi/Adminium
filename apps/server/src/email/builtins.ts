@@ -1135,12 +1135,13 @@ function paymentReceiptTemplate(t: Translate): BuiltinEmailTemplate {
 
 /**
  * The two sentences a cancellation's receipt fills per send: when the
- * membership ends and how to keep it, or, for a form that matched no
+ * membership ends and how to keep it (`final`: that it cannot be kept, ended
+ * at its payment service already; `over`: it has ended, and neither), or, for a form that matched no
  * membership by itself, that someone will look at it (and no second line).
  */
 export function cancelReceivedLines(
   t: Translate,
-  input: { endsOn: string | null; kind?: 'ordinary' | 'extraordinary'; reason?: string | null; name?: string; plan?: string | null; wished?: string | null },
+  input: { endsOn: string | null; final?: boolean; over?: boolean; kind?: 'ordinary' | 'extraordinary'; reason?: string | null; name?: string; plan?: string | null; wished?: string | null },
 ): { endsLine: string; undoLine: string; kindLine: string; reasonLine: string; planLine: string; wishLine: string; nameLine: string; proofLine: string } {
   const serious = input.kind === 'extraordinary';
   const declared = {
@@ -1167,7 +1168,11 @@ export function cancelReceivedLines(
     endsLine: serious
       ? t('email:membershipCancelReceived.endsLatest', { endsOn: input.endsOn, defaultValue: 'Your membership ends on {endsOn} at the latest. Until then it stays as it is.' })
       : t('email:membershipCancelReceived.ends', { endsOn: input.endsOn, defaultValue: 'Your membership ends on {endsOn}. Until then it stays as it is.' }),
-    undoLine: t('email:membershipCancelReceived.undo', { defaultValue: 'Did you not send this, or have you changed your mind? Sign in before then and keep your membership.' }),
+    undoLine: input.over === true
+      ? ''
+      : input.final === true
+      ? t('email:membershipCancelReceived.undoNot', { defaultValue: 'It has ended at the payment service and cannot be taken back. Did you not send this, or have you changed your mind? Write to us, or join again once it has ended.' })
+      : t('email:membershipCancelReceived.undo', { defaultValue: 'Did you not send this, or have you changed your mind? Sign in before then and keep your membership.' }),
   };
 }
 
@@ -1333,14 +1338,15 @@ export function cancelDecisionLines(
 }
 
 /** Three days before a membership cancelled through the cancel page ends: when, why, and that signing in keeps it. */
-export function formEndingLines(t: Translate, input: { endsOn: string; receivedAt: string; page: string }): Record<'endsOn' | 'receivedAt' | 'page' | 'endsLine' | 'keepLine', string> {
+export function formEndingLines(t: Translate, input: { endsOn: string; receivedAt: string; page: string; final?: boolean }): Record<'endsOn' | 'receivedAt' | 'page' | 'endsLine' | 'keepLine', string> {
   return {
     endsOn: input.endsOn,
     receivedAt: input.receivedAt,
     page: input.page,
     endsLine: t('email:membershipFormEnding.ends', { endsOn: input.endsOn, receivedAt: input.receivedAt, defaultValue: 'Your membership ends on {endsOn} because of a cancellation we received on {receivedAt}.' }),
-    keepLine:
-      input.page === ''
+    keepLine: input.final === true
+      ? t('email:membershipFormEnding.keepNot', { defaultValue: 'Not you? It has ended at the payment service and cannot be taken back. Write to us, or join again once it has ended.' })
+      : input.page === ''
         ? t('email:membershipFormEnding.keepAccount', { defaultValue: 'Not you? Sign in to your account with us before then to keep it.' })
         : t('email:membershipFormEnding.keep', { page: input.page, defaultValue: 'Not you? Sign in on {page} before then to keep it.' }),
   };
@@ -1446,7 +1452,7 @@ function membershipFormEndingTemplate(t: Translate): BuiltinEmailTemplate {
     key: 'membership-form-ending',
     name: t('email:membershipFormEnding.name', { defaultValue: 'Membership ends soon' }),
     subject: t('email:membershipFormEnding.subject', { endsOn: VAR.endsOn, appName: VAR.appName, defaultValue: 'Your membership ends on {endsOn} — {appName}' }),
-    preheader: t('email:membershipFormEnding.preheader', { defaultValue: 'Not you? Sign in to keep it.' }),
+    preheader: t('email:membershipFormEnding.preheader', { defaultValue: 'Because of a cancellation we received.' }),
     category: 'transactional',
     blocks: [
       heading(t('email:membershipFormEnding.heading', { endsOn: VAR.endsOn, defaultValue: 'Your membership ends on {endsOn}' })),

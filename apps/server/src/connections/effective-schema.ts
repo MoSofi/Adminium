@@ -587,13 +587,14 @@ export interface TableDeskRule {
 }
 
 /**
- * `table.membership`: this table is an app's member table or its periods,
+ * `table.membership`: this table is an app's member table, its periods, its
+ * pauses or what it is told of serious-reason cancels,
  * as its `memberships` word maps them. The columns named are written by the
  * membership door alone, and a row of either is made and removed by it; the
  * app's other columns stay its own.
  */
 export interface TableMembershipRule {
-  role: 'members' | 'periods';
+  role: 'members' | 'periods' | 'pauses' | 'requests';
   columns: string[];
   /**
    * Of those, the ones a payment's own writes move (a period's state, to

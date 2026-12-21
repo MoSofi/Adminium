@@ -92,7 +92,7 @@ function setup(options: DemoSubscriptionBackendOptions = {}) {
     if (isProviderError(answer)) throw new Error(`${answer.code}: ${answer.providerMessage}`);
     return answer;
   };
-  async function join(extra: { firstChargeAt?: number | null; joiningFee?: string | null; maxCycles?: number | null; amount?: string; quantity?: number } = {}) {
+  async function join(extra: { firstChargeAt?: number | null; firstChargeFor?: 'trial' | 'start'; joiningFee?: string | null; maxCycles?: number | null; amount?: string; quantity?: number } = {}) {
     made += 1;
     const membershipId = `mem_${made}`;
     const price = ok(
@@ -107,6 +107,7 @@ function setup(options: DemoSubscriptionBackendOptions = {}) {
         customerEmail: 'm@example.test',
         locale: null,
         firstChargeAt: extra.firstChargeAt ?? null,
+        ...(extra.firstChargeFor === undefined ? {} : { firstChargeFor: extra.firstChargeFor }),
         joiningFee: extra.joiningFee ?? null,
         successUrl: 'https://shop.example.test/m',
         cancelUrl: 'https://shop.example.test/m',
@@ -652,6 +653,7 @@ describe('the demo’s back office and refusals', () => {
       interval: 'month',
       intervalCount: 1,
       firstChargeAt: null,
+      firstChargeFor: 'trial',
       joiningFee: null,
       dueToday: '60.00',
       stepPending: false,
@@ -667,6 +669,9 @@ describe('the demo’s back office and refusals', () => {
     expect(backend.signupForMembership(trial.membershipId)).toMatchObject({ name: 'Monthly', amount: '30.00', firstChargeAt, joiningFee: '10.00', dueToday: '10.00' });
     const plain = await join({ firstChargeAt });
     expect(backend.signupForMembership(plain.membershipId)).toMatchObject({ firstChargeAt, joiningFee: null, dueToday: '0.00' });
+    // One that starts then is no trial: its joining fee waits for the first charge too.
+    const later = await join({ firstChargeAt, firstChargeFor: 'start', joiningFee: '10.00' });
+    expect(backend.signupForMembership(later.membershipId)).toMatchObject({ firstChargeFor: 'start', joiningFee: '10.00', dueToday: '0.00' });
     const now = await join({ joiningFee: '10.00' });
     expect(backend.signupForMembership(now.membershipId)).toMatchObject({ firstChargeAt: null, joiningFee: '10.00', dueToday: '40.00' });
   });

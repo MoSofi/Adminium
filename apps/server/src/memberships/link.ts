@@ -108,6 +108,31 @@ export async function writeDue(deps: LinkDeps, entry: MembershipEntry, membershi
   return { ...made, periodKey };
 }
 
+/**
+ * A pay-link membership whose day has come: billed now, and past due under
+ * lock until its first period is paid, as any fresh period nobody paid for.
+ * False when another run moved it first.
+ */
+export async function startLink(deps: LinkDeps, entry: MembershipEntry, membership: Membership, at: number): Promise<boolean> {
+  if (membership.way !== 'link' || membership.status !== 'scheduled' || membership.startsAt === null || membership.startsAt > at) return false;
+  const moved = await membershipsRepo(deps.meta).move(membership.id, membership.version, { status: 'past_due', rule: 'lock', graceEndsAt: null }, at);
+  if (moved === null) return false;
+  await billStart(deps, entry, moved, at);
+  await mirrorMember(deps, entry, moved);
+  return true;
+}
+
+/** The joining fee agreed (a period of its own: it pays for no time) and the first period, each due once. */
+export async function billStart(deps: LinkDeps, entry: MembershipEntry, membership: Membership, at: number): Promise<void> {
+  if (membership.startsAt === null) return;
+  const periods = await membershipsRepo(deps.meta).periodsOf(membership.id);
+  const plan = await readPlan(deps, entry, membership, membership.planKey);
+  if (plan === null) return;
+  const starts = membership.startsAt;
+  if (membership.joiningFee !== null && !periods.some((one) => one.kind === 'fee')) await writeDue(deps, entry, membership, { kind: 'fee', amount: membership.joiningFee, startsAt: starts, endsAt: starts }, at);
+  if (!periods.some((one) => one.kind === 'period')) await writeDue(deps, entry, membership, { kind: 'period', amount: quantityTimes(membership.priceAmount, membership.quantity), startsAt: starts, endsAt: addInterval(starts, plan.interval, plan.intervalCount) }, at);
+}
+
 export type RenewOutcome = 'written' | 'waiting' | 'last' | 'unreadable';
 
 /** The next period of a pay-link member, due, once its time has come. */
@@ -205,8 +230,9 @@ export async function periodPaid(deps: LinkDeps, entry: MembershipEntry, members
   }
   let current: Membership | null = membership;
   for (let tries = 0; tries < 5 && current !== null; tries++) {
-    const status = current.status === 'cancelling' ? 'cancelling' : 'active';
-    const moved = await repo.move(current.id, current.version, { status, paidThrough, rule: null, graceEndsAt: null, ...change }, at);
+    // A joining fee pays for no time: with no period paid yet, the member stands where they stood.
+    const status = current.status === 'cancelling' ? 'cancelling' : paidThrough === null ? current.status : 'active';
+    const moved = await repo.move(current.id, current.version, { status, paidThrough, ...(paidThrough === null ? {} : { rule: null, graceEndsAt: null }), ...change }, at);
     if (moved !== null) {
       await mirrorMember(deps, entry, moved);
       return 'moved';
@@ -239,6 +265,15 @@ export function periodPaidJob(attempt: Pick<PaymentAttempt, 'id'>): EnqueueJobIn
   return { kind: MEMBERSHIPS_PERIOD_PAID_JOB, payload: { attemptId: attempt.id }, dedupeKey: `memberships-period-paid:${attempt.id}`, maxAttempts: 8 };
 }
 
-export function registerPeriodPaidJob(registry: JobRegistry, deps: LinkDeps): void {
-  registry.registerJobHandler(MEMBERSHIPS_PERIOD_PAID_JOB, payloadSchema, async (payload) => ({ outcome: await linkPeriodPaid(deps, payload.attemptId) }), { internal: true });
+/** `after`: what a payment is offered to next, with what came of it here: a pause's fee, a charge of a membership withdrawn from. */
+export function registerPeriodPaidJob(registry: JobRegistry, deps: LinkDeps, after: (attemptId: string, outcome: string) => Promise<string>): void {
+  registry.registerJobHandler(
+    MEMBERSHIPS_PERIOD_PAID_JOB,
+    payloadSchema,
+    async (payload) => {
+      const outcome = await linkPeriodPaid(deps, payload.attemptId);
+      return { outcome: await after(payload.attemptId, outcome) };
+    },
+    { internal: true },
+  );
 }

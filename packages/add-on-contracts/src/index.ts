@@ -419,6 +419,7 @@ export { DEMO_TAPS, DEMO_TERMINAL_KEY, createDemoTerminalBackend, type DemoTap, 
 
 export {
   FIRST_CHARGE_MIN_LEAD_MS,
+  FIRST_CHARGE_REASONS,
   PERIOD_KINDS,
   PERIOD_STATES,
   PORTAL_WARNINGS,
@@ -476,6 +477,7 @@ export {
   type SubscriptionInterval,
   type SubscriptionMissedEvents,
   type SubscriptionPauser,
+  type FirstChargeReason,
   type SubscriptionPeriod,
   type SubscriptionPeriods,
   type SubscriptionProvider,

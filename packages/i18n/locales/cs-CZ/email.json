@@ -979,6 +979,7 @@
     "ends": "Vaše členství končí {endsOn}. Do té doby zůstává beze změny.",
     "look": "Nepodařilo se ji hned přiřadit k žádnému členství. Někdo se na ni podívá a napíše vám.",
     "undo": "Neposlali jste ji vy, nebo jste si to rozmysleli? Přihlaste se do té doby a členství si ponechte.",
+    "undoNot": "U platební služby už skončilo a nelze to vzít zpět. Neposlali jste ji vy, nebo jste si to rozmysleli? Napište nám, nebo se po jeho skončení staňte členem znovu.",
     "notice": "Tento e-mail si uschovejte.",
     "footer": "{appName}",
     "endsLatest": "Vaše členství končí nejpozději {endsOn}. Do té doby zůstává beze změny.",
@@ -1533,11 +1534,12 @@
   "membershipFormEnding": {
     "name": "Členství brzy končí",
     "subject": "Vaše členství končí {endsOn} — {appName}",
-    "preheader": "Nebyli jste to vy? Přihlaste se a ponechte si ho.",
+    "preheader": "Na základě zrušení, které jsme obdrželi.",
     "heading": "Vaše členství končí {endsOn}",
     "ends": "Vaše členství končí {endsOn} kvůli výpovědi, kterou jsme obdrželi {receivedAt}.",
     "keepAccount": "Nebyli jste to vy? Přihlaste se do té doby ke svému účtu u nás a ponechte si ho.",
     "keep": "Nebyli jste to vy? Přihlaste se do té doby na {page} a ponechte si ho.",
+    "keepNot": "Nebyli jste to vy? U platební služby už skončilo a nelze to vzít zpět. Napište nám, nebo se po jeho skončení staňte členem znovu.",
     "footer": "{appName}"
   },
   "membershipPriceOffer": {

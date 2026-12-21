@@ -28,9 +28,11 @@
  * person's name agrees with the name typed is cancelled at its period's end
  * (or its minimum term's), exactly as the member's own cancel does, and the
  * address is told at once: when the cancellation reached the business, and
- * when the membership ends, and that signing in keeps it. A membership whose
- * member row holds the address is theirs too (a parent paying for a child,
- * the child the customer): two of one plan are told apart by the member's
+ * when the membership ends, and that signing in keeps it (or, ended at its
+ * payment service already, that nothing does). A membership whose
+ * member row holds the address, or that they pay for, is theirs too (a parent
+ * paying for a child, the child the customer). One that somebody else pays for
+ * is not its member's to cancel: two of one plan are told apart by the member's
  * first name, never listed on the page. Anything else (no such person, a
  * name that does not agree, two memberships the form does not tell apart) is
  * not guessed at: the address is told someone will look at it, and the
@@ -65,13 +67,15 @@ import { rowKeyOf } from '../payments/payables.js';
 import { DAY_MS, hashAddress } from '../public-api/claim-code.js';
 import type { PublicViews } from '../public-api/runtime.js';
 import { declaredNameColumn, greetingColumn, linkSubject, personByAddress, scopeOfKey, type LinkIdentity } from '../public-api/sign-in-link.js';
-import { cancelAtEnd, cancelTakesAt, type ActionDeps } from './actions.js';
-import { mirrorMember } from './mirror.js';
+import { canTakeBack, cancelAtEnd, CANCELLABLE_STATUSES, cancelTakesAt, type ActionDeps } from './actions.js';
+import { mirrorMember, type MirrorDeps } from './mirror.js';
+import { tellRequest } from './request-rows.js';
 import { readPlan } from './link.js';
 import { membersInDatabase } from './privacy.js';
 import { dayText, momentText } from './moments.js';
 import type { MembershipPlan } from './plans.js';
 import { entryOf } from './settle.js';
+import { payerOf } from './who.js';
 
 export const CANCEL_FORM_JOB_KIND = 'public.membership-cancel-form';
 /** The challenge purpose a receipt is counted under: never a link, never a code. */
@@ -80,7 +84,7 @@ export const CANCEL_FORM_PURPOSE = 'membership-cancel';
 export const CANCEL_FORM_RECEIPTS_DAY = 3;
 
 /** The statuses a cancel still changes: a live membership not already ending. */
-const CANCELLABLE: readonly Membership['status'][] = ['trialing', 'active', 'past_due', 'paused'];
+const CANCELLABLE = CANCELLABLE_STATUSES;
 
 export const cancelFormJobSchema = z
   .object({
@@ -213,21 +217,25 @@ function mailboxIdentity(scope: NonNullable<Awaited<ReturnType<typeof scopeOfKey
 /** When a cancelled membership ends: its minimum term's end where a service cancels it then, else what was paid (or the trial). */
 function endOf(membership: Membership, takesAt: number | null): number | null {
   if (membership.way === 'provider' && takesAt !== null && (membership.paidThrough === null || takesAt > membership.paidThrough)) return takesAt;
-  return membership.paidThrough ?? membership.trialEndsAt;
+  return membership.paidThrough ?? membership.trialEndsAt ?? membership.startsAt;
 }
 
 /** A serious-reason cancel kept for the owner's decision (`requests.ts`). `reason` and `address` come sealed. */
 export async function recordSeriousRequest(
-  meta: MetaDb,
+  deps: MirrorDeps,
+  entry: Pick<MembershipEntry, 'members' | 'requests'>,
   membership: Membership,
   input: { source: MembershipCancelledBy; reason: string; address: string | null; locale: string; receivedAt: number; wishedOn: number | null; fallbackAt: number | null },
   at: number,
 ): Promise<MembershipCancelRequest> {
-  return membershipsRepo(meta).addCancelRequest({ membershipId: membership.id, connectionId: membership.connectionId, appKey: membership.appKey, membersTable: membership.membersTable, ...input }, at);
+  const request = await membershipsRepo(deps.meta).addCancelRequest({ membershipId: membership.id, connectionId: membership.connectionId, appKey: membership.appKey, membersTable: membership.membersTable, ...input }, at);
+  // The app hears that one opened, and nothing of it; the hourly run tells what could not be told now.
+  await tellRequest(deps, entry, membership, request).catch(() => false);
+  return request;
 }
 
-/** What a declared cancel came to: cancelled at `endsAt`, ending already, or not done. */
-export type DeclaredOutcome = { outcome: 'cancelled' | 'ending'; endsAt: number | null } | { outcome: 'look'; endsAt: null };
+/** What a declared cancel came to: cancelled at `endsAt`, ending already, or not done. `final`: it cannot be taken back any more. */
+export type DeclaredOutcome = { outcome: 'cancelled' | 'ending'; endsAt: number | null; final: boolean } | { outcome: 'look'; endsAt: null };
 
 /**
  * One membership cancelled as declared, by the cancel page or a letter staff
@@ -244,7 +252,7 @@ export async function cancelDeclared(
   const repo = membershipsRepo(actions.meta);
   const now = actions.now?.() ?? Date.now();
   if (membership.cancelAtPeriodEnd || membership.status === 'cancelling' || membership.endsOn !== null) {
-    return { outcome: 'ending', endsAt: membership.endsOn ?? membership.paidThrough ?? membership.trialEndsAt };
+    return { outcome: 'ending', endsAt: membership.endsOn ?? membership.paidThrough ?? membership.trialEndsAt ?? membership.startsAt, final: !canTakeBack(membership) };
   }
   if (!CANCELLABLE.includes(membership.status)) return { outcome: 'look', endsAt: null };
   const { plan, earliest, wished } = input;
@@ -255,7 +263,7 @@ export async function cancelDeclared(
     const moved = await repo.move(membership.id, membership.version, { endsOn: later, ...mark }, now);
     if (moved === null) return { outcome: 'look', endsAt: null };
     await mirrorMember(actions, entry, moved);
-    return { outcome: 'cancelled', endsAt: later };
+    return { outcome: 'cancelled', endsAt: later, final: false };
   }
   const takesAt = later !== null && earliest !== null && later > earliest ? later : earliest;
   const answer = await cancelAtEnd(actions, entry, membership, takesAt);
@@ -264,7 +272,7 @@ export async function cancelDeclared(
   // The later end the service was told, kept to show the member and to say in the receipt; and how the cancel came.
   const moved = await repo.move(after.id, after.version, { ...(takesAt !== null && takesAt !== earliest ? { endsOn: takesAt } : {}), ...mark }, now);
   if (moved !== null) await mirrorMember(actions, entry, moved);
-  return { outcome: 'cancelled', endsAt: endOf(after, takesAt) };
+  return { outcome: 'cancelled', endsAt: endOf(after, takesAt), final: !canTakeBack(moved ?? after) };
 }
 
 /**
@@ -292,7 +300,10 @@ export async function matchedMemberships(
   const name = { connectionId: input.settings.connectionId, appKey: input.settings.appKey, membersTable: input.settings.membersTable };
   const live = (one: Membership) => one.mode === 'live' && one.status !== 'ended' && one.status !== 'pending';
   const held = new Map<string, Membership>();
-  if (input.personKey !== null && input.named) for (const one of await repo.forCustomer(name, input.personKey)) if (live(one)) held.set(one.id, one);
+  if (input.personKey !== null && input.named) {
+    // Theirs to end: what they pay for, their own or a child's. A child's own address never ends what a guardian pays for.
+    for (const one of [...(await repo.forCustomer(name, input.personKey)), ...(await repo.forPayer(name, input.personKey))]) if (live(one) && payerOf(one) === input.personKey) held.set(one.id, one);
+  }
   // A member row holding the address: the payer's own address on a child's membership.
   const keys = await membersInDatabase({ sources: deps.actions.sources, manager: deps.manager }, name.connectionId, name.membersTable, input.entry.member.email, input.address.trim().toLowerCase()).catch(() => []);
   for (const key of keys) {
@@ -387,6 +398,7 @@ export async function runCancelForm(deps: CancelFormDeps, job: CancelFormJob): P
 
   let outcome: CancelFormOutcome = 'look';
   let endsAt: number | null = null;
+  let final = false;
   let planName: string | null = null;
   let matched: Membership | null = null;
   // The day asked for, as the last moment of that day on the app's clock; a day already past is the earliest (Abs. 5).
@@ -414,9 +426,10 @@ export async function runCancelForm(deps: CancelFormDeps, job: CancelFormJob): P
       const membership = asked[0]!;
       const plan = await readPlan(deps.actions, entry, membership, membership.planKey);
       planName = plan?.name ?? null;
-      const done = await cancelDeclared(deps.actions, entry, membership, { plan, earliest: cancelTakesAt(membership, plan, addInterval), wished, by: 'form', receivedAt: job.receivedAt });
+      const done = await cancelDeclared(deps.actions, entry, membership, { plan, earliest: cancelTakesAt(membership, plan), wished, by: 'form', receivedAt: job.receivedAt });
       outcome = done.outcome;
       endsAt = done.endsAt;
+      final = done.outcome !== 'look' && done.final;
       if (done.outcome !== 'look') matched = membership;
     }
   }
@@ -434,6 +447,7 @@ export async function runCancelForm(deps: CancelFormDeps, job: CancelFormJob): P
     const { t } = await translatorForLocale(deps.meta, locale);
     const lines = cancelReceivedLines(t, {
       endsOn: outcome === 'look' || endsAt === null ? null : dayText(endsAt, locale, zone),
+      final,
       kind: job.kind,
       reason,
       name: typedName,
@@ -466,7 +480,7 @@ export async function runCancelForm(deps: CancelFormDeps, job: CancelFormJob): P
   } else if (reason !== null) {
     // Waiting in the owner's list, the reason and the address sealed as they came.
     if (matched !== null && job.reason !== null) {
-      await recordSeriousRequest(deps.meta, matched, { source: 'form', reason: job.reason, address: job.address, locale: job.locale, receivedAt: job.receivedAt, wishedOn: wished, fallbackAt: endsAt }, now).catch((error: unknown) =>
+      await recordSeriousRequest(deps.actions, entry!, matched, { source: 'form', reason: job.reason, address: job.address, locale: job.locale, receivedAt: job.receivedAt, wishedOn: wished, fallbackAt: endsAt }, now).catch((error: unknown) =>
         deps.logger?.warn({ err: error }, 'cancel form: the serious-reason request could not be kept'),
       );
     }

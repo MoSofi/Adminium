@@ -163,6 +163,7 @@ export default {
     "leave": "不付款並離開",
     "gone": "此示範付款無法繼續。請返回付款頁面。",
     "trialThen": "免費試用至 {date}，之後每期 {amount}。",
+    "startsOn": "{date} 開始：當天首次收取 {amount}，之後每期收取相同金額。",
     "joiningFee": "另加一次性入會費 {amount}。",
     "dueToday": "今日扣款：{amount}"
   },

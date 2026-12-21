@@ -260,6 +260,8 @@ export interface AttemptCheck {
 export interface AttemptProblem {
   code: string;
   message: string;
+  /** How much is owed back, where that is less than was taken (`REFUND_OWED`). */
+  amount?: string;
 }
 
 export interface CreateAttemptInput {

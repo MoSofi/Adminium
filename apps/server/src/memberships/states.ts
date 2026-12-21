@@ -21,6 +21,11 @@
  * capped at 30 days. A first charge after a trial that fails always locks:
  * that member never paid. Paused and cancelling members keep the days they
  * paid for.
+ *
+ * NOT YET STARTED. A membership bought to start on a later day (`startsAt`) is
+ * `scheduled` until its first charge is paid: held, not current. The service
+ * reads the same `delayed` for it as for a trial; the engine's own start tells
+ * them apart, so none of a trial's words or dates ever touches it.
  */
 import type { SubscriptionState } from '@adminium/add-on-contracts';
 import type { Membership, MembershipRule, MembershipSettings, MembershipStatus } from '@adminium/meta';
@@ -39,6 +44,7 @@ export const LOOKS = {
   amount: 'A period was charged another amount than the price this membership keeps.',
   noMoney: 'A period is marked paid at the payment service with no payment behind it.',
   mapping: "The app's memberships could not be read.",
+  chargedAfter: 'The payment service went on charging after the member had cancelled. It is cancelled for good now; nothing was refunded.',
   second: 'A second subscription for this membership was found at the payment service: it was cancelled and what it took refunded.',
 } as const;
 export type LookReason = keyof typeof LOOKS;
@@ -54,7 +60,7 @@ export const BANK_DEBIT_MARGIN_MS = 14 * DAY_MS;
 export const PROVIDER_RULE_CAP_MS = 30 * DAY_MS;
 
 /** The statuses whose member holds the live slot and may be charged again. */
-export const LIVE_STATUSES: readonly MembershipStatus[] = ['pending', 'trialing', 'active', 'past_due', 'lapsed', 'paused', 'cancelling'];
+export const LIVE_STATUSES: readonly MembershipStatus[] = ['pending', 'scheduled', 'trialing', 'active', 'past_due', 'lapsed', 'paused', 'cancelling'];
 
 export interface ProviderReading {
   status: MembershipStatus;
@@ -70,8 +76,10 @@ export interface ProviderReading {
  * is the end of what the member paid for as the engine holds it (its paid
  * periods, less a refunded or lost one).
  */
-export function readProviderState(state: Pick<SubscriptionState, 'status' | 'currentPeriodEnd' | 'firstChargeAt' | 'cancelAtPeriodEnd' | 'cancelAt' | 'pausedBy'>, paidThrough: number | null, now: number, opts: { staffEndedNow?: boolean } = {}): ProviderReading {
-  const ahead = paidThrough !== null && paidThrough > now;
+export function readProviderState(state: Pick<SubscriptionState, 'status' | 'currentPeriodEnd' | 'firstChargeAt' | 'cancelAtPeriodEnd' | 'cancelAt' | 'pausedBy'>, paidThrough: number | null, now: number, opts: { staffEndedNow?: boolean; startsAt?: number | null; trialEndsAt?: number | null } = {}): ProviderReading {
+  // A trial cancelled at a service that ends only at once runs to its own end here.
+  const until = paidThrough ?? opts.trialEndsAt ?? null;
+  const ahead = until !== null && until > now;
   const ending = state.cancelAtPeriodEnd || state.cancelAt !== null;
   const renewsOn = ending || state.status === 'ended' || state.status === 'lapsed' || state.status === 'paused' ? null : state.currentPeriodEnd;
   const reading = (status: MembershipStatus, trialEndsAt: number | null = null): ProviderReading => ({ status, renewsOn: status === 'pending' ? null : renewsOn, cancelAtPeriodEnd: ending, trialEndsAt });
@@ -79,6 +87,8 @@ export function readProviderState(state: Pick<SubscriptionState, 'status' | 'cur
     case 'pending':
       return reading('pending');
     case 'delayed':
+      // One that starts later: the wait is for its start, and it renews on no day until it runs.
+      if (opts.startsAt != null) return { ...reading(ending ? 'cancelling' : 'scheduled'), renewsOn: null };
       // A trial with a card: the first charge is taken at the trial's end. Asked to end, it ends then, unpaid.
       return reading(ending ? 'cancelling' : 'trialing', state.firstChargeAt);
     case 'active':
@@ -157,8 +167,8 @@ export function isCurrent(
 }
 
 /** When an ending membership ends: the end of what was paid, or of the trial when nothing was; when it ended, once it has. */
-export function endsAtOf(membership: Pick<Membership, 'status' | 'cancelAtPeriodEnd' | 'paidThrough' | 'trialEndsAt' | 'endedAt'>): number | null {
-  if (membership.cancelAtPeriodEnd || membership.status === 'cancelling') return membership.paidThrough ?? membership.trialEndsAt;
+export function endsAtOf(membership: Pick<Membership, 'status' | 'cancelAtPeriodEnd' | 'paidThrough' | 'trialEndsAt' | 'endedAt'> & Partial<Pick<Membership, 'startsAt'>>): number | null {
+  if (membership.cancelAtPeriodEnd || membership.status === 'cancelling') return membership.paidThrough ?? membership.trialEndsAt ?? membership.startsAt ?? null;
   return membership.endedAt;
 }
 

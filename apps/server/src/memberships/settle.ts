@@ -20,7 +20,8 @@
  *      is paid time, recorded nowhere, and flagged.
  *   4. MONEY. A charged period refunded in full (or its dispute lost) paid
  *      for nothing; one with an open dispute is flagged and still counts
- *      (`money.ts`).
+ *      (`money.ts`). A plan of a fixed number of periods is told to end after
+ *      the last one, where the service keeps no count of its own.
  *   5. MOVE. The status, read by date (`states.ts`), compare-and-set on the
  *      membership's version; then the app's member row is brought in step.
  *      Never into past due while a period's bank debit is still processing,
@@ -41,13 +42,16 @@ import type { SubscriptionLookup } from '../payments/subscription-providers.js';
 import { MEMBERSHIPS_SETTLE_JOB } from './settle-job.js';
 import { mirrorMember, mirrorNewPeriod, mirrorPeriodState, type MirrorDeps } from './mirror.js';
 import { moneyStateOfAttempt } from './money.js';
+import { declinedResume } from './pause-rows.js';
 import { moveFor, readProviderState, type LookReason } from './states.js';
-import { entryOf, quantityTimes } from './plans.js';
+import { amountPlus, entryOf, quantityTimes } from './plans.js';
 
 export interface SettleDeps extends MirrorDeps {
   subscriptionFor: (key: string, mode: PaymentMode) => Promise<SubscriptionLookup>;
   enqueue: (input: { kind: string; payload: Record<string, unknown>; dedupeKey: string; maxAttempts: number }) => Promise<unknown>;
   now?: () => number;
+  /** A paid charge of a membership withdrawn from: given back, or owed (`give-back.ts`). */
+  withdrawnCharge?: (attemptId: string) => Promise<unknown>;
 }
 
 export type SettleOutcome = { state: 'gone' | 'not-provider' | 'pending' | 'held' } | { state: 'settled'; status: Membership['status']; periods: number };
@@ -125,7 +129,9 @@ async function writePeriod(deps: SettleDeps, entry: MembershipEntry, membership:
       await repo.movePeriod(kept.id, ['due'], { state: 'paid', amount: period.amount }, at);
       return { look: 'noMoney', paidNow: period.kind !== 'fee' };
     }
-    if (period.kind === 'period' && !sameAmount(period.amount, quantityTimes(membership.priceAmount, membership.quantity))) look = 'amount';
+    // A joining fee rides on the first period: the price and the fee are what it was asked for.
+    const asked = quantityTimes(membership.priceAmount, membership.quantity);
+    if (period.kind === 'period' && !sameAmount(period.amount, period.joiningFee === null ? asked : amountPlus(asked, period.joiningFee))) look = 'amount';
     const attemptId = await paidAttempt(deps, entry.periods.table, membership, kept, period, at);
     await repo.movePeriod(kept.id, ['due'], { state: 'paid', amount: period.amount, attemptId, failureMessage: null }, at);
     await enqueueRecord(deps.enqueue, attemptId);
@@ -137,8 +143,9 @@ async function writePeriod(deps: SettleDeps, entry: MembershipEntry, membership:
   } else if (want === 'failed' && kept.state === 'due') {
     // A failed charge stays due on the app's row: the service may try again, and a later success pays it.
     await repo.movePeriod(kept.id, ['due'], { state: 'failed', failureMessage: period.failureMessage === null ? null : period.failureMessage.slice(0, 300) }, at);
-  } else if (want === 'paid' && kept.state === 'failed') {
-    await repo.movePeriod(kept.id, ['failed'], { state: 'due' }, at);
+  } else if (want === 'paid' && (kept.state === 'failed' || kept.state === 'void')) {
+    // Paid after all: a retry, or a bank debit confirmed once its membership had ended here. What was taken is written down.
+    await repo.movePeriod(kept.id, [kept.state], { state: 'due' }, at);
     return await writePeriod(deps, entry, membership, period, at, planKey);
   }
   return { look };
@@ -168,6 +175,14 @@ async function paidAttempt(deps: SettleDeps, periodsTable: string, membership: M
     await attempts.move(attempt.id, 'succeeded', { paymentRef: period.chargeRef, takenAmount: period.amount, takenCurrency: period.currency, paidWith: period.paidWith, settledAt: period.paidAt ?? at }, at);
   }
   return attempt.id;
+}
+
+/** Whether a plan of a fixed number of periods has been paid as often as it says, at a service that does not count them itself. */
+export async function lastPeriodPaid(repo: Pick<ReturnType<typeof membershipsRepo>, 'price' | 'periodsOf'>, membership: Pick<Membership, 'id' | 'priceId'>): Promise<boolean> {
+  const price = membership.priceId === null ? null : await repo.price(membership.priceId);
+  if (price === null || price.maxCycles === null || price.cyclesEnforced) return false;
+  const served = (await repo.periodsOf(membership.id)).filter((one) => one.kind === 'period' && (one.state === 'paid' || one.state === 'disputed' || one.state === 'refunded')).length;
+  return served >= price.maxCycles;
 }
 
 /** Asks the service how one membership stands and writes it down. */
@@ -224,7 +239,7 @@ export async function settleMembership(deps: SettleDeps, membershipId: string): 
   }
 
   // 2. Check what the subscription still is.
-  const state = refOrThrow(await service.status(membership.subscriptionRef!));
+  let state = refOrThrow(await service.status(membership.subscriptionRef!));
   let look = lookAt(membership, state);
   if (look === 'binding') {
     await flag(deps, membership, look, now());
@@ -267,6 +282,8 @@ export async function settleMembership(deps: SettleDeps, membershipId: string): 
   for (const kept of await repo.periodsOf(membership.id)) {
     if (kept.attemptId === null || (kept.state !== 'paid' && kept.state !== 'refunded' && kept.state !== 'disputed')) continue;
     const money = await moneyStateOfAttempt(deps.meta, kept.attemptId);
+    // Withdrawn from: a charge confirmed since, or one whose refund failed, is looked at again.
+    if (membership.withdrawal !== null && money === 'paid') await deps.withdrawnCharge?.(kept.attemptId);
     if (money === null || money === kept.state) continue;
     // When the bank opened the dispute, as the payment half keeps it, for the panel.
     const opened = money === 'disputed' && kept.disputedAt === null ? ((await paymentAttemptsRepo(deps.meta).byId(kept.attemptId))?.dispute?.at ?? now()) : null;
@@ -276,19 +293,31 @@ export async function settleMembership(deps: SettleDeps, membershipId: string): 
     else if (money === 'paid' && kept.state === 'disputed') await mirrorPeriodState(deps, entry, membership.connectionId, kept.periodKey, 'paid', 'disputed');
   }
 
+  // A plan of a fixed number of periods, at a service that keeps no count of its own: the last one paid, it is told to stop there.
+  if (state.status === 'active' && !state.cancelAtPeriodEnd && state.cancelAt === null && (await lastPeriodPaid(repo, membership))) {
+    state = refOrThrow(await service.cancel(membership.subscriptionRef!, { at: 'period_end' }));
+  }
+
   // 5. The status, read by date, then the mirror.
-  const paidThrough = paidThroughOf(await repo.periodsOf(membership.id));
+  const written = await repo.periodsOf(membership.id);
+  const paidThrough = paidThroughOf(written);
+  const firstPaid = written.find((one) => one.kind === 'period' && (one.state === 'paid' || one.state === 'disputed'))?.startsAt ?? null;
+  // A pause its card did not end, still paused at the service: behind here, and tried again (`pauses.ts`).
+  const stayed = state.status === 'paused' ? await declinedResume(deps.meta, membership) : null;
   const moved = await moveWith(
     deps,
     membership,
     (current) => {
-      let reading = readProviderState(state, paidThrough, now());
+      let reading = readProviderState(state, paidThrough, now(), { startsAt: current.startsAt, trialEndsAt: current.status === 'trialing' || current.status === 'cancelling' ? current.trialEndsAt : null });
       // A bank debit still on its way may yet be paid: no past-due move while one is.
       if (reading.status === 'past_due' && processing && current.status !== 'past_due') reading = { ...reading, status: current.status };
       // A pause booked from paid-through: the service pauses at once, but the member keeps the days paid; the daily job moves it on the day.
+      if (reading.status === 'paused' && stayed !== null && current.pauseFrom === null && (current.status === 'past_due' || current.status === 'lapsed')) reading = { ...reading, status: current.status };
       if (reading.status === 'paused' && current.pauseFrom !== null && current.pauseFrom > now()) reading = { ...reading, status: current.status };
       return {
         ...moveFor(current, reading, paidThrough, settings, now()),
+        // The service charged the first period on another day than the one kept (a first charge moved in its dashboard, a rehearsal's): it starts when it was paid for.
+        ...(current.startsAt !== null && firstPaid !== null && firstPaid < current.startsAt ? { startsAt: firstPaid } : {}),
         ...(nextPaid && next !== null && current.nextPlanKey === next.planKey ? { planKey: next.planKey, priceId: next.id, priceRef: next.priceRef, priceAmount: next.amount, nextPlanKey: null } : {}),
         ...(look !== null && (!current.needsLook || current.needsLookReason !== look) ? { needsLook: true, needsLookReason: look } : {}),
       };

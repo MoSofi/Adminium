@@ -141,6 +141,10 @@ export type SubscriptionEventKind = (typeof SUBSCRIPTION_EVENT_KINDS)[number];
 export const PORTAL_WARNINGS = ['cancel', 'plan_changes', 'login_page'] as const;
 export type PortalWarning = (typeof PORTAL_WARNINGS)[number];
 
+/** Why a first charge is delayed: a free trial, or a membership that starts on a later day. */
+export const FIRST_CHARGE_REASONS = ['trial', 'start'] as const;
+export type FirstChargeReason = (typeof FIRST_CHARGE_REASONS)[number];
+
 /** The smallest notice the provider takes for a delayed first charge: Stripe refuses a `trial_end` within 48 hours. */
 export const FIRST_CHARGE_MIN_LEAD_MS = 48 * 60 * 60 * 1000;
 
@@ -225,6 +229,21 @@ export interface SignupInput {
    * refused `TOO_SOON`: Adminium charges now instead.
    */
   readonly firstChargeAt: number | null;
+  /**
+   * What `firstChargeAt` is, when it is set; `trial` when left out.
+   *
+   * - `trial`: a free trial runs until then.
+   * - `start`: the membership was bought and begins then: nothing is free, and
+   *   nothing is given before it. A provider with a start date of its own
+   *   (PayPal `start_time`, GoCardless `start_date`) uses that. One that can
+   *   only delay a first charge as a trial (Stripe `trial_end`) does so, and
+   *   says the start date on its page where it may add words, never "trial".
+   *   A `joiningFee` goes with the first charge; a provider that can take one
+   *   only at sign-up takes it then, as a `fee` period.
+   *
+   * Either way the subscription reads `delayed` until then, with `firstChargeAt`.
+   */
+  readonly firstChargeFor?: FirstChargeReason;
   /** A one-off amount added to the first charge, in the price's currency, or null. */
   readonly joiningFee: string | null;
   /** Adminium's own URLs, never the member's. */
@@ -644,6 +663,12 @@ export interface SubscriptionProvider {
    * offers an upgrade at once to its members. Left out, a change at once is taken.
    */
   readonly changesAtOnce?: boolean;
+  /**
+   * `true` for a provider whose `resume` brings back a pause that has begun by charging a fresh period then (Stripe).
+   * Only its members may pause by themselves, since such a pause ends on a day with nobody there to act. Left out, or
+   * `false` (PayPal resumes by a new sign-up; a service whose pause is not one to one with a period), staff alone pause.
+   */
+  readonly resumesAtOnce?: boolean;
   /** Whether the key can do what memberships need; `missing` names each permission in the provider's own words. */
   checkCredentials(): Promise<CredentialCheck | ProviderError>;
   ensureCustomer(input: CustomerInput): Promise<CustomerEnsured | ProviderError>;

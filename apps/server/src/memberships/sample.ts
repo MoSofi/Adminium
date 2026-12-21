@@ -140,6 +140,7 @@ export async function recordSampleMembers(
       const started = await repo.start({
         ...name,
         customerKey,
+        payerKey: member.payer === undefined || row[member.payer] == null || String(row[member.payer]) === customerKey ? null : String(row[member.payer]),
         memberKey,
         way: row[member.way] === 'trial' ? 'trial' : 'link',
         provider: null,
@@ -150,6 +151,7 @@ export async function recordSampleMembers(
         quantity: 1,
         status,
         trialEndsAt: member.trialEndsAt == null ? null : momentOf(row[member.trialEndsAt]),
+        startsAt: member.startsAt === undefined ? null : momentOf(row[member.startsAt]),
         ...(member.legal === undefined
           ? {}
           : { legalVersion: row[member.legal.version] == null ? null : String(row[member.legal.version]), legalAcceptedAt: momentOf(row[member.legal.acceptedAt]), earlyStart: row[member.legal.earlyStart] === true || row[member.legal.earlyStart] === 1 }),
