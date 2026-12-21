@@ -29,7 +29,7 @@ for (const engine of META_ENGINES) {
       w = await makeWorld(engine, { at: T0, style: 'wallet' });
       let one = await w.joined({ legal: AT_ONCE });
       const through = addInterval(T0, 'month', 1);
-      expect(await cancelAtEnd(w.deps(), w.mapping, one, cancelTakesAt(one, w.plan()))).toEqual({ ok: true });
+      expect(await cancelAtEnd(w.deps(), w.mapping, one, cancelTakesAt(one, w.plan(), addInterval))).toEqual({ ok: true });
       await settleMembership(w.deps(), one.id);
       one = await w.get(one.id);
       expect(one).toMatchObject({ status: 'cancelling', paidThrough: through });
@@ -63,13 +63,13 @@ for (const engine of META_ENGINES) {
       w.planRow({ minimum_periods: 3 });
       let one = await w.joined({ legal: AT_ONCE, plan });
       const end = addInterval(T0, 'month', 3);
-      expect(await cancelAtEnd(w.deps(), w.mapping, one, cancelTakesAt(one, plan))).toEqual({ ok: true });
+      expect(await cancelAtEnd(w.deps(), w.mapping, one, cancelTakesAt(one, plan, addInterval))).toEqual({ ok: true });
       one = await w.get(one.id);
       expect(one).toMatchObject({ status: 'active', endsOn: end });
       expect(await undoCancel(w.deps(), w.mapping, one)).toEqual({ ok: true });
       one = await w.get(one.id);
       expect(one.endsOn).toBeNull();
-      await cancelAtEnd(w.deps(), w.mapping, one, cancelTakesAt(one, plan));
+      await cancelAtEnd(w.deps(), w.mapping, one, cancelTakesAt(one, plan, addInterval));
       for (const months of [1, 2, 3, 4]) {
         w.clock.now = addInterval(T0, 'month', months) + 60_000;
         await settleMembership(w.deps(), one.id);
