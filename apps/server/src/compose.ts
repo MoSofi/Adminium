@@ -444,7 +444,7 @@ import { createAddOnSchemaTarget } from './add-ons/schema-target.js';
 import { addOnRoutes } from './routes/add-ons/index.js';
 import { readReachedRow } from './crud/row-reached.js';
 import { factsViewFor } from './routes/pages/column-facts.js';
-import { syncSecondFactor } from './crud/second-factor.js';
+import { secondFactorTables, syncSecondFactor } from './crud/second-factor.js';
 import { tableRulesFor } from './crud/column-rules.js';
 import { fetchByPk, parseRecordId, pkLabel } from './crud/records.js';
 import { tellSettledMoves } from './crud/settled-told.js';
@@ -3324,10 +3324,9 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           tables: async (connectionId) => {
             const view = await factsViewFor(meta, connectionId).catch(() => null);
             if (view === null) return [];
-            return view.model.tables.flatMap((table) => {
-              const secondFactors = tableRulesFor({ view, table: view.table(table.id) })?.secondFactors ?? [];
-              return secondFactors.length === 0 ? [] : [{ id: table.id, secondFactors }];
-            });
+            return secondFactorTables(view, (table) => tableRulesFor({ view, table }), (tableId, error) =>
+              app.log.warn({ err: error, userId, connectionId, tableId }, 'second factor: a staff table was not brought into step'),
+            );
           },
           db: async (connectionId) => {
             const handle = await manager.data(connectionId);
@@ -3336,6 +3335,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         },
         userId,
         on,
+        (connectionId, error) => app.log.warn({ err: error, userId, connectionId }, 'second factor: the staff rows of a connection were not brought into step'),
       ).catch((error: unknown) => app.log.warn({ err: error, userId }, 'second factor: the staff rows naming the person were not brought into step'));
     },
   });

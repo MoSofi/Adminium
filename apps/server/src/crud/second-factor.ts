@@ -15,6 +15,7 @@ import type { Kysely } from 'kysely';
 
 import { AppError } from '../errors.js';
 import type { TableRules } from './column-rules.js';
+import type { SnapshotView } from './identifiers.js';
 import type { Row } from './mask.js';
 
 /** Whether the staff member has a second factor: false for nobody, or a person not found. */
@@ -59,9 +60,34 @@ export async function setSecondFactor(db: Kysely<never>, dialect: string, table:
 }
 
 /**
+ * The tables of one connection that keep a second-factor column, read from the connection's view. Only tables a
+ * request can name are resolved: a system table or one hidden in Studio is not in the view's index (the engine's own
+ * `<app>_sample_data` ledger is one), and resolving it throws. Each table is read on its own, so one that cannot be
+ * read leaves the others in step (LA68: the whole sync stopped at the first such table, so no row ever moved).
+ */
+export function secondFactorTables(
+  view: Pick<SnapshotView, 'model' | 'table'>,
+  rulesOf: (table: ReturnType<SnapshotView['table']>) => Pick<TableRules, 'secondFactors'> | null,
+  skipped: (tableId: string, error: unknown) => void = () => undefined,
+): { id: string; secondFactors: { column: string; user: string }[] }[] {
+  const out: { id: string; secondFactors: { column: string; user: string }[] }[] = [];
+  for (const table of view.model.tables) {
+    if (table.system || table.excluded === true) continue;
+    if (!table.columns.some((column) => column.secondFactor !== undefined)) continue;
+    try {
+      const secondFactors = rulesOf(view.table(table.id))?.secondFactors ?? [];
+      if (secondFactors.length > 0) out.push({ id: table.id, secondFactors });
+    } catch (error) {
+      skipped(table.id, error);
+    }
+  }
+  return out;
+}
+
+/**
  * A person set up a second factor, or took it off: every row of every staff table that names them, on every
- * connection, says so now. A connection that cannot be read is passed over and logged by the caller, never the
- * person's change.
+ * connection, says so now. A connection that cannot be read is passed over (told to `skipped`), never the
+ * person's change, and never the other connections.
  */
 export async function syncSecondFactor(
   deps: {
@@ -71,13 +97,18 @@ export async function syncSecondFactor(
   },
   userId: string,
   on: boolean,
+  skipped: (connectionId: string, error: unknown) => void = () => undefined,
 ): Promise<number> {
   let written = 0;
   for (const connectionId of await deps.connections()) {
-    const tables = (await deps.tables(connectionId)).filter((table) => table.secondFactors.length > 0);
-    if (tables.length === 0) continue;
-    const { db, dialect } = await deps.db(connectionId);
-    for (const table of tables) for (const column of table.secondFactors) written += await setSecondFactor(db, dialect, table.id, column, userId, on);
+    try {
+      const tables = (await deps.tables(connectionId)).filter((table) => table.secondFactors.length > 0);
+      if (tables.length === 0) continue;
+      const { db, dialect } = await deps.db(connectionId);
+      for (const table of tables) for (const column of table.secondFactors) written += await setSecondFactor(db, dialect, table.id, column, userId, on);
+    } catch (error) {
+      skipped(connectionId, error);
+    }
   }
   return written;
 }
