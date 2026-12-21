@@ -328,6 +328,16 @@ and says so in the log. A destination you configured in Admin is never
 overridden, and a value that will not parse is reported as a warning — the boot
 continues, because Admin is where you fix it.
 
+One later change is taken: **a new key for the same bucket.** When the value
+names the bucket a destination already holds (the same endpoint, bucket and
+prefix) with another `accessKey` or `secretKey`, that destination takes the new
+key on the next boot, and the log says so. That is how a host that hands its
+installations a bucket, adminium.app among them, rotates the key.
+
+Large files go to an S3 bucket in parts (from 64 MiB, in parts of 16 MiB or
+more), and a request the bucket answers with 429, 500, 502, 503 or 504, or a
+connection that drops, is tried again up to three times.
+
 **A storage it cannot use stops the boot.** An endpoint a rule refuses (see
 [`ADMINIUM_NETWORK_POLICY`](#adminium_network_policy)), a folder outside
 [`ADMINIUM_STORAGE_DIRS`](#adminium_storage_dirs), or an endpoint whose host
