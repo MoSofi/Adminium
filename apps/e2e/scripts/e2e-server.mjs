@@ -318,6 +318,16 @@ try {
       // contract suite boots this server and sets E2E_EXPERIMENTAL_SITES to
       // `false` for its "without sites" legs.
       ...(process.env.E2E_EXPERIMENTAL_SITES === undefined ? {} : { ADMINIUM_EXPERIMENTAL_SITES: process.env.E2E_EXPERIMENTAL_SITES }),
+      // The video service is off unless a run brings one: an app's contract suite starts a pretend service and names it.
+      ...(process.env.E2E_VIDEO_URL === undefined
+        ? {}
+        : {
+            // Its address is plain http on this machine, which only a test server takes.
+            NODE_ENV: process.env.NODE_ENV,
+            ADMINIUM_VIDEO_URL: process.env.E2E_VIDEO_URL,
+            ADMINIUM_VIDEO_API_KEY: process.env.E2E_VIDEO_API_KEY ?? '',
+            ADMINIUM_VIDEO_WEBHOOK_SECRET: process.env.E2E_VIDEO_WEBHOOK_SECRET ?? '',
+          }),
     },
     { port: PORT, host: HOST, dataDir: tempDir },
   );
