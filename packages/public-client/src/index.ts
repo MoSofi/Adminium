@@ -128,6 +128,8 @@ export const PUBLIC_ERROR_CODES = [
   'PUBLIC_SEATS_REFUSED',
   /** An enrolment refused (409): `params.reason` is `way`, `person`, `membership`, `plan`, `credits` or `exists`. */
   'PUBLIC_ENROL_REFUSED',
+  /** A place in a class not booked, or not cancelled, through the booking door (409): `params.reason` says why, as a {@link BookRefusal}. */
+  'PUBLIC_BOOK_REFUSED',
   'PUBLIC_WITHDRAW_REFUSED',
   /** A guardian invitation past its end (409): the school sends a new one. */
   'PUBLIC_GUARDIAN_INVITATION_ENDED',
@@ -1322,6 +1324,104 @@ export interface EnrolResult {
   created: boolean;
 }
 
+/** What pays for a place in a class. */
+export type BookWay = 'membership' | 'pack' | 'single' | 'free';
+
+/** Why a place cannot be booked, or was not: about the class, the person, what they hold, or the places. */
+export type BookRefusal =
+  | 'closed' | 'started'
+  | 'person' | 'booked' | 'rules' | 'blocked' | 'owes' | 'age' | 'age-unknown' | 'overlap' | 'opens'
+  | 'nothing' | 'no-membership' | 'starts' | 'ends' | 'cover' | 'week' | 'month'
+  | 'no-pack' | 'pack-cover' | 'pack-from' | 'pack-ends' | 'used-up' | 'pack'
+  | 'not-sold' | 'minor' | 'pays-off' | 'held' | 'not-free' | 'ask' | 'total'
+  | 'full' | 'spot-needed' | 'spot' | 'spot-taken'
+  | 'late' | 'key' | 'not-booked' | 'paying' | 'override';
+
+/** What a cancel now would cost: a class of a pack or of the week, the price; a mark; and a flat fee, as text. */
+export interface BookLoss {
+  kind: 'credit' | 'count' | 'price' | null;
+  mark: boolean;
+  fee: string | null;
+}
+
+/** A place booked, as the person sees it. */
+export interface BookedPlace {
+  id: string;
+  /** The app's own word for its state. */
+  state: string;
+  way: BookWay | null;
+  /** The name of the membership's plan or the pack that pays. */
+  name: string | null;
+  spot: string | null;
+  freeUntil: string;
+  /** A cancel now is late, and costs `loses`. */
+  late: boolean;
+  loses: BookLoss;
+}
+
+/** One thing a person could pay with: the best first; one that does not pay says why. */
+export interface BookChoice {
+  way: BookWay;
+  id: string | null;
+  name?: string;
+  canBook: boolean;
+  reason?: BookRefusal;
+  params?: Record<string, unknown>;
+  /** A pack: how many are left, of how many, and its last day. */
+  left?: number;
+  of?: number | null;
+  until?: string | null;
+  /** A membership: classes used this week or month, of how many (null: no limit), and the day it is counted anew. */
+  used?: { per: 'week' | 'month'; count: number; of: number | null; resets: string | null };
+  price?: string | null;
+  /** The first name of who bought it for them. */
+  from?: string;
+}
+
+/** A class for one person, before they book it. */
+export interface BookSheet {
+  session: string;
+  state: 'open' | 'soon' | 'full' | 'started' | 'closed';
+  opensAt: string | null;
+  refusal: { reason: BookRefusal; params: Record<string, unknown> } | null;
+  booking: BookedPlace | null;
+  /** A late cancel that can be taken back, for nothing more. */
+  back: { way: BookWay | null } | null;
+  ways: BookChoice[];
+  rules: { signed: boolean };
+  /** By the spots' keys; null: no spot is picked. */
+  spots: { taken: string[]; out: { id: string; until: string | null }[] } | null;
+  cancel: { freeUntil: string; fee: string | null };
+  /** Whether they may buy for themself; `ask-born`: once their date of birth is known. */
+  buys: 'yes' | 'no' | 'ask-born';
+}
+
+export interface BookInput {
+  /** Absent: the best of what they hold, never a price. */
+  way?: BookWay | undefined;
+  /** The membership or pack, by the sheet's `id`. */
+  id?: string | undefined;
+  spot?: string | undefined;
+  /** One key an ask ({@link newClientKey}): sent again, it answers the first. */
+  key: string;
+  /** The price shown: another one books nothing (`total`). */
+  total?: string | undefined;
+}
+
+/** For whom: a child the signed-in guardian follows, by their key. */
+export interface BookFor {
+  for?: string | number | undefined;
+}
+
+/** The booking door: `ref` is the entry that reads the person's bookings, `session` the class's key. */
+export interface BookDoor {
+  sheet(ref: string, session: string | number, opts?: BookFor): Promise<BookSheet>;
+  place(ref: string, session: string | number, input: BookInput, opts?: BookFor): Promise<{ booking: Row; created: boolean; used: { way: BookWay | null; name: string | null }; payUrl?: string }>;
+  /** `accept: 'free'` cancels only while it costs nothing: past that it is refused as `late`, with what it would cost. */
+  cancel(ref: string, session: string | number, input: { accept: 'free' | 'late'; reasonToShow?: true | undefined }, opts?: BookFor): Promise<{ booking: Row; late: boolean; gaveBack: { kind: 'credit' | 'count' | 'price'; by: 'adminium' | 'studio' } | null; loses: BookLoss }>;
+  mine(ref: string, opts?: BookFor): Promise<(BookedPlace & { session: string; startsAt: string })[]>;
+}
+
 /** A device its person is kept signed in on, as `devices()` lists them. */
 export interface KeptDevice {
   id: string;
@@ -1937,6 +2037,11 @@ export interface PublicClient {
    * `reason`: `way`, `person`, `membership`, `plan`, `credits` or `exists`. Needs Adminium 0.4.0-rc.19.
    */
   enrol: (ref: string, id: string | number, input: EnrolInput) => Promise<EnrolResult>;
+  /**
+   * Places in a class, booked by what the person holds, through the entry that reads their bookings (its `book` door).
+   * Refused as `PUBLIC_BOOK_REFUSED` with a `reason` ({@link BookRefusal}). Needs Adminium 0.4.6.
+   */
+  book: BookDoor;
   /**
    * Open a row shared by link with the code from its fragment: `opened` holds
    * a session on it, `unknown` is a code that opens nothing, `closed` a link
@@ -2908,6 +3013,24 @@ export function createPublicClient(
       return out.data;
     },
 
+    book: {
+      async sheet(ref, session, opts) {
+        return (await request<{ data: BookSheet }>(bookPath(ref, session), {}, bookFor(opts))).data;
+      },
+      async place(ref, session, input, opts) {
+        const { way, id, spot, key: once, total } = input;
+        const body = JSON.stringify({ key: once, ...(way === undefined ? {} : { way }), ...(id === undefined ? {} : { id }), ...(spot === undefined ? {} : { spot }), ...(total === undefined ? {} : { total }) });
+        return (await request<{ data: Awaited<ReturnType<BookDoor['place']>> }>(bookPath(ref, session), { method: 'POST', body }, bookFor(opts))).data;
+      },
+      async cancel(ref, session, input, opts) {
+        const body = JSON.stringify({ accept: input.accept, ...(input.reasonToShow === true ? { reasonToShow: true } : {}) });
+        return (await request<{ data: Awaited<ReturnType<BookDoor['cancel']>> }>(`${bookPath(ref, session)}/cancel`, { method: 'POST', body }, bookFor(opts))).data;
+      },
+      async mine(ref, opts) {
+        return (await request<{ data: Awaited<ReturnType<BookDoor['mine']>> }>(`/api/v1/public/book/${encodeURIComponent(ref)}/mine`, {}, bookFor(opts))).data;
+      },
+    },
+
     async resendLink(token) {
       await withProof('claim', null, (proof) =>
         request<{ data: Record<string, never> }>('/api/v1/public/claim/link/resend', { method: 'POST', body: JSON.stringify({ token }) }, proof),
@@ -3389,6 +3512,9 @@ export function isCanonicalTimeZone(timezone: string): boolean {
 }
 
 /* ----------------------------------------------------------- human check */
+
+const bookPath = (ref: string, session: string | number): string => `/api/v1/public/book/${encodeURIComponent(ref)}/${encodeURIComponent(String(session))}`;
+const bookFor = (opts: BookFor | undefined): Record<string, string> => (opts?.for === undefined ? {} : { 'x-adminium-public-for': String(opts.for) });
 
 /** What a proof is asked for: a create, a claim, or one file uploaded. */
 export type ProofPurpose = 'write' | 'claim' | 'upload' | 'pay-start';
