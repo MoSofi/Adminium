@@ -669,6 +669,8 @@ export const PUBLIC_ERROR_CODES = [
    */
   'PUBLIC_SEATS_REFUSED',
   'PUBLIC_ENROL_REFUSED',
+  /** A place not booked, or not cancelled, through the booking door: `params.reason` says why (`book/judge.ts`). */
+  'PUBLIC_BOOK_REFUSED',
   /** A buyer's withdrawal from their purchase refused (409): `params.reason` is `window`, `no-right`, `not-paid` or `already`. */
   'PUBLIC_WITHDRAW_REFUSED',
   'PUBLIC_GUARDIAN_INVITATION_ENDED',

@@ -1654,6 +1654,32 @@ export const overridePatchSchema = z.discriminatedUnion('op', [
       .strict(),
   }),
   /*
+   * A place booked by what a person holds (`table.book`): which column is what,
+   * and what may pay. Its tables are ids in the snapshot; what each part says
+   * is the manifest package's grammar, judged against the model before it is stored.
+   */
+  z.object({
+    op: z.literal('table.book'),
+    value: z
+      .object({
+        session: z.record(z.string(), z.unknown()),
+        person: z.record(z.string(), z.unknown()),
+        by: bookingName,
+        payer: bookingName,
+        stands: bookingName,
+        returned: z.record(z.string(), z.unknown()),
+        key: bookingName,
+        fills: bookingName,
+        refilled: bookingName,
+        freeUntil: bookingName.optional(),
+        ...Object.fromEntries(['excused', 'membership', 'pack', 'single', 'free', 'spot', 'signed', 'owes', 'marks', 'desk'].map((part) => [part, z.record(z.string(), z.unknown()).optional()])),
+        state: z.record(z.string(), bookingName),
+        way: z.record(z.string(), z.unknown()),
+        channel: z.record(z.string(), bookingName),
+      })
+      .strict(),
+  }),
+  /*
    * The table of leave requests (`table.leave`): the app's leave tables, each
    * by its id in the snapshot. Their columns are fixed by the manifest package.
    */

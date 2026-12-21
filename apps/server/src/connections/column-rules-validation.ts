@@ -18,7 +18,7 @@
  * contradicted by the database.
  */
 import { parseEnumCheck, type ColumnModel, type DatabaseModel, type LogicalType, type RelationKind, type TableModel } from '@adminium/engine';
-import { DESK_COLUMNS, DESK_HELP_COLUMNS, DESK_HELP_KEYS, DESK_SETUP_COLUMNS, DESK_TABLE_KEYS, DESK_TICKET_COLUMNS, type DeskKeptKey, type DeskSetupKey, LEAVE_COLUMNS, LEAVE_REQUEST_COLUMNS, LEAVE_SETUP_COLUMNS, LEAVE_TABLE_KEYS, type LeaveKeptKey, type LeaveSetupKey, dayColumns, FILE_COLUMN_KINDS, FILE_COLUMN_MAX_BYTES, FILE_UPLOAD_KINDS, MEDIA_PLAY_KINDS, takesMediaOnly, formulaColumns, formulaExprSchema, isChangeEffect, isJoinColumn, isTextFormula, momentColumns, notPastIssues, supersedesIssues, undoMoveIssues, type States } from '@adminium/manifest';
+import { DESK_COLUMNS, DESK_HELP_COLUMNS, DESK_HELP_KEYS, DESK_SETUP_COLUMNS, DESK_TABLE_KEYS, DESK_TICKET_COLUMNS, type DeskKeptKey, type DeskSetupKey, LEAVE_COLUMNS, LEAVE_REQUEST_COLUMNS, LEAVE_SETUP_COLUMNS, LEAVE_TABLE_KEYS, type LeaveKeptKey, type LeaveSetupKey, dayColumns, FILE_COLUMN_KINDS, FILE_COLUMN_MAX_BYTES, FILE_UPLOAD_KINDS, MEDIA_PLAY_KINDS, takesMediaOnly, formulaColumns, formulaExprSchema, isChangeEffect, isJoinColumn, isTextFormula, bookDecidedColumns, type Book, momentColumns, notPastIssues, supersedesIssues, undoMoveIssues, type States } from '@adminium/manifest';
 
 import { storedAdjust, storedCheck, storedPosting } from '@adminium/meta';
 import { z } from 'zod';
@@ -1628,6 +1628,52 @@ export function deskRuleIssue(raw: unknown, table: TableModel, model: DatabaseMo
     if (issue !== null) return issue;
   }
   return null;
+}
+
+/**
+ * A booking rule (`table.book`) against the model as it stands: every table
+ * and column it names is there, and the table's own limit counts its places.
+ */
+export function bookRuleIssue(raw: unknown, table: TableModel, model: DatabaseModel): string | null {
+  const book = (raw ?? {}) as Book;
+  if (typeof book !== 'object' || book.session === undefined || book.person === undefined || book.state === undefined || book.way === undefined) return 'A booking rule names the class, the person, the states and the ways to pay.';
+  const tableOf = (id: string | undefined) => model.tables.find((candidate) => candidate.id === id);
+  const linkTo = (from: TableModel | undefined, column: string) => {
+    const relation = (model.relations ?? []).find((r) => r.through === null && r.from.tableId === from?.id && r.from.columns.length === 1 && r.from.columns[0] === column && r.to.columns.length === 1);
+    return tableOf(relation?.to.tableId);
+  };
+  const missing: string[] = [];
+  const want = (of: TableModel | undefined, what: string, columns: readonly (string | undefined)[]): void => {
+    const named = columns.filter((column): column is string => column !== undefined);
+    if (named.length === 0) return;
+    if (of === undefined) missing.push(`There is no table for ${what}.`);
+    else for (const column of named) if (!of.columns.some((candidate) => candidate.name === column)) missing.push(`${of.name} has no column ${JSON.stringify(column)}.`);
+  };
+  const on = (list: readonly { column: string }[] | undefined) => (list ?? []).map((one) => one.column);
+  const sessions = linkTo(table, book.session.column);
+  const people = linkTo(table, book.person.column);
+  const { session: s, membership, pack, spot, signed, owes, marks } = book;
+  want(sessions, `the class "${s.column}" names`, [s.starts, s.ends, s.opens, s.membersOpen, s.online, s.cancelUntil, s.ages?.from, s.ages?.to, s.fee?.on, s.fee?.amount, s.closed?.column, ...on(s.where), ...on(s.public), ...on(book.single?.where), book.single?.price, ...on(book.free?.where), spot?.session, ...(membership?.covers ?? []).flatMap((cover) => [cover.session, ...on(cover.everything?.session)])]);
+  want(people, `the person "${book.person.column}" names`, [book.person.born, book.person.name, ...on(book.person.where), marks?.until]);
+  want(table, table.name, [book.person.column, s.column, book.stands, book.returned.column, book.state.column, book.single?.total, book.single?.toGiveBack, book.excused?.column, spot?.column, ...bookDecidedColumns(book)]);
+  if (membership !== undefined) {
+    want(tableOf(membership.plan.table), 'the plans', [membership.plan.name, membership.plan.perWeek, membership.plan.perMonth, membership.plan.aheadDays, ...membership.covers.map((cover) => cover.everything?.column)]);
+    for (const cover of membership.covers) want(tableOf(cover.table), 'what a plan covers', [cover.plan, cover.column]);
+  }
+  const sold = pack?.sold;
+  if (sold !== undefined) {
+    want(tableOf(sold.table), "a pack's sale", [sold.for, sold.order.column]);
+    want(tableOf(sold.order.table), "a pack's order", [sold.order.buyer, sold.order.gone.column, sold.order.used]);
+  }
+  if (spot !== undefined) {
+    want(tableOf(spot.table), 'the spots', [spot.room, spot.number, ...on(spot.where)]);
+    want(tableOf(spot.asked.table), 'the rooms', [spot.asked.column]);
+    if (spot.out !== undefined) want(tableOf(spot.out.table), 'the spots out of order', [spot.out.spot, spot.out.from, spot.out.until]);
+  }
+  if (signed !== undefined) want(tableOf(signed.table), 'the signatures', [signed.person, signed.of]);
+  if (owes !== undefined) want(tableOf(owes.table), 'what is owed', [owes.person, ...on(owes.where)]);
+  if (marks !== undefined) want(tableOf(marks.table), 'the marks', [marks.person, marks.booking, marks.at, ...on(marks.where)]);
+  return missing[0] ?? null;
 }
 
 /**

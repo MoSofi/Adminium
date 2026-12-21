@@ -21,7 +21,7 @@
  * here is in service of that sentence.
  */
 
-import { linkedConditionSchema, SELF_UNLOCK_MIN_LENGTH, SHOPPER_OPS, stateConditionSchema, type ShopperOp, type StateCondition } from '@adminium/manifest';
+import { bookEntrySchema, linkedConditionSchema, SELF_UNLOCK_MIN_LENGTH, SHOPPER_OPS, stateConditionSchema, type BookEntry, type ShopperOp, type StateCondition } from '@adminium/manifest';
 import { ANONYMOUS_PER_IP_HOUR, plainColumns, plainTextListSchema, type AnonymousCaps } from './anonymous-caps.js';
 import type { WithholdWhen } from './withhold-when.js';
 import { rememberDefinitionSchema } from './remember.js';
@@ -480,6 +480,8 @@ const resourceSchema = z
     seats: seatsWireSchema.optional(),
     /** A person enrols free or by a credit through Adminium's door (`enrol.ts`). */
     enrol: enrolWireSchema.optional(),
+    /** The booking door (`routes/public/book.ts`). */
+    book: bookEntrySchema.optional(),
     /** A create taken only with its session's open code (`session-code.ts`). */
     sessionCode: sessionCodeWireSchema.optional(),
     /** Writes refused while a bool in the settings row is false, or (`in`) while a choice there holds none of those values. */
@@ -804,6 +806,8 @@ export interface CompiledResource {
   seats?: SeatsSpec | undefined;
   /** The enrol door (`enrol.ts`); absent: none. */
   enrol?: EnrolSpec | undefined;
+  /** The booking door (`routes/public/book.ts`); absent: none. */
+  book?: BookEntry | undefined;
   /** A create taken only with its session's open code (`session-code.ts`); absent: none. */
   sessionCode?: SessionCodeSpec | undefined;
   /** The limits on a create nobody signed in for; null when there are none. */
@@ -1680,6 +1684,7 @@ export function compileScope(
       ...(r.measured === undefined ? {} : { measured: { ...r.measured } }),
       ...(r.seats === undefined ? {} : { seats: structuredClone(r.seats) }),
       ...(r.enrol === undefined ? {} : { enrol: structuredClone(r.enrol) }),
+      ...(r.book === undefined ? {} : { book: structuredClone(r.book) }),
       ...(r.sessionCode === undefined ? {} : { sessionCode: structuredClone(r.sessionCode) }),
       anonymous: r.anonymous === undefined ? null : { ...r.anonymous },
       limits: r.limits === undefined ? null : { ...r.limits },

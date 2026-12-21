@@ -175,6 +175,7 @@ export { INVITED_BY_APP, PEOPLE_MANAGE_GRANT, followsFromSchema, invitedByAppSch
 export { connectedAccountsSchema, type ConnectedAccountsRule } from './connected-accounts.js';
 export { BOOKING_CALENDAR_NOTICE_MAX, bookingCalendarSchema, type BookingCalendar } from './booking-calendar.js';
 export { occupiesSchema, type OccupiesRule } from './occupies.js';
+export { BOOK_OVERRIDES, BOOK_WAYS, bookDecidedColumns, bookEntrySchema, bookLimit, bookSchema, type Book, type BookEntry, type BookOverride, type BookWay } from './book.js';
 export * from './leave-shape.js';
 export { FROM_TEMPLATE_MAX, fromTemplateIssues, fromTemplateSchema, onlyLink, type FromTemplate } from './from-template.js';
 export { EXPIRY_NOTICE_DAYS_MAX, RECORDS_EXPIRING_KIND, expiryNoticeIssues, expiryNoticeSchema, type ExpiryNotice } from './expiry-notice.js';

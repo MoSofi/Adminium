@@ -148,6 +148,7 @@ import { withOccurredAt } from '../../crud/occurred-at.js';
 import { withSeenState } from '../../crud/seen-state.js';
 import { recordActionRoutes } from './actions.js';
 import { priceTryRoutes } from './adjust-try.js';
+import { bookStaffRoutes } from './book.js';
 import { moveBackOf, undoRolesOf } from '../../crud/undo-moves.js';
 import type { ReleasedLink } from '../../outbox/release.js';
 import { publishWidgetDataStream } from '../../widget-data/stream-publisher.js';
@@ -4512,6 +4513,28 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
       rowOf: (ctx, key) => startRow(ctx as DataContext, pkFromLoose(ctx.table, key), 'read'),
       shown: (ctx, row) => staffRow(ctx.dialect, row, ctx.readTable, ctx.unmasked),
       localeOf: (request) => recipientLocale(meta, principalId(request)),
+    });
+
+    // A place booked by what a person holds, at the desk (`table.book`).
+    bookStaffRoutes(app, {
+      meta,
+      writes,
+      contextFor,
+      reached: async (request, ctx, table, key) => {
+        if (!(await request.can(`table:${ctx.connectionId}:${table.id}:read`))) return null;
+        let pk: Row;
+        try {
+          pk = parseRecordId(table, key);
+        } catch {
+          return null;
+        }
+        const { rows } = ctx as DataContext;
+        return (rows === null ? await fetchByPk(ctx.db, table, pk) : await fetchVisible(rows, ctx.db, table, pk, 'read')) ?? null;
+      },
+      readsAddresses: (request, ctx, table) => canReadPii(request, ctx.connectionId, table.id),
+      shown: (ctx, row) => staffRow(ctx.target.dialect, row, (ctx as DataContext).readTable, (ctx as DataContext).unmasked),
+      zoneOf: async (connectionId) => (await connectionTenantConfig(meta, connectionId))?.timezone ?? 'UTC',
+      keySecret: retrySecret,
     });
 
     recordActionRoutes(app, { contextFor, changeRecord, asked: (ctx, values) => allowlistValues(ctx, values), fixed: (ctx, name, value) => normalizeWriteValue(ctx.view.column(ctx.table, name), value) });

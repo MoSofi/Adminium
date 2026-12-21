@@ -820,6 +820,7 @@ const TABLE_RULES: readonly [op: string, key: keyof RequiredTable, unwrap: (valu
   ['table.capacity', 'capacity', (value) => (Array.isArray(value['rules']) ? value['rules'] : value)],
   ['table.booking', 'booking', (value) => value],
   ['table.occupies', 'occupies', (value) => value],
+  ['table.book', 'book', (value) => value],
   ['table.leave', 'leave', (value) => value],
   ['table.desk', 'desk', (value) => value],
   ['table.states', 'states', (value) => value],

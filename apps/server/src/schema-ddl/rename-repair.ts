@@ -443,11 +443,11 @@ async function repairIn(input: RenameRepairInput): Promise<RenameRepairResult> {
       .executeTakeFirst();
     result.overrides += Number(updated.numUpdatedRows ?? 0n);
   }
-  // A leave or desk word names its tables by id, and the gate reads them: a kept table left under its old id would take anybody's write.
+  // A leave, desk or booking word names its tables by id, and the gate reads them: a kept table left under its old id would take anybody's write.
   if (byOldId.size > 0) {
     for (const row of await overridesRepo(meta).listForConnection(connectionId)) {
-      if (row.op !== 'table.leave' && row.op !== 'table.desk') continue;
-      const moved = (row.op === 'table.leave' ? leaveValue : deskValue)(row.value, (id) => byOldId.get(id) ?? id).value;
+      if (row.op !== 'table.leave' && row.op !== 'table.desk' && row.op !== 'table.book') continue;
+      const moved = (row.op === 'table.leave' ? leaveValue : row.op === 'table.desk' ? deskValue : mapTableRefs<Record<string, unknown>>)(row.value, (id) => byOldId.get(id) ?? id).value;
       if (JSON.stringify(moved) === JSON.stringify(row.value)) continue;
       await meta.db.updateTable('adminium_schema_overrides').set({ value: JSON.stringify(moved) } as never).where('id', '=', row.id).execute();
       result.overrides += 1;

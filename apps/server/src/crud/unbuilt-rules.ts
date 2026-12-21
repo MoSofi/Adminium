@@ -251,6 +251,8 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'app.seeds',
   // A row takes a resource for a time: no two overlap, within the resource's hours; held by the lock a booking's write holds.
   'table.occupies',
+  // A place booked by what a person holds: the judge and the one save (book/), and every other writer kept out (book/gate.ts).
+  'table.book',
   // A table of leave requests: held to its one door, which answers 501 for a person's write until the leave save is built (crud/write-service.ts, leave/gate.ts).
   'table.leave',
   // The setting behind HR's absence-by-team report and the Overview's figure by team (leave/figures.ts absenceByTeamOn).
@@ -710,6 +712,8 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'publicAccess.name',
   'publicAccess.holds.viaTwo',
   'publicAccess.enrol',
+  // The booking door on a person's own entry (routes/public/book.ts).
+  'publicAccess.book',
   'rules.linkBy',
   'formula.shortName',
   // Plan 92's mail asks: past 32 producers (outbox/producers.ts reads any number the manifest allows).

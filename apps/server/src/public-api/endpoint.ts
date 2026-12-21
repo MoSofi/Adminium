@@ -27,7 +27,7 @@
  * order, methods in GET POST PATCH PUT DELETE BATCH order, two-space indent.
  */
 
-import { ASSET_FILE_KINDS, formulaColumns, linkedConditionSchema, SELF_UNLOCK_MIN_LENGTH, SHOPPER_OPS, stateConditionSchema } from '@adminium/manifest';
+import { ASSET_FILE_KINDS, bookEntrySchema, formulaColumns, linkedConditionSchema, SELF_UNLOCK_MIN_LENGTH, SHOPPER_OPS, stateConditionSchema } from '@adminium/manifest';
 import { rememberDefinitionSchema } from './remember.js';
 import { z } from 'zod';
 
@@ -398,6 +398,8 @@ export const publicEndpointDefinitionSchema = z
     seats: seatsWireSchema.optional(),
     /** A person enrols free or by a credit through Adminium's door (`public-api/enrol.ts`). */
     enrol: enrolWireSchema.optional(),
+    /** A person books, cancels and sees what may pay through Adminium's door (`routes/public/book.ts`); the table's own rule says the rest. */
+    book: bookEntrySchema.optional(),
     /** A create taken only with its session's open code (`public-api/session-code.ts`). */
     session_code: sessionCodeWireSchema.optional(),
     /** On an optional claim: the columns a signed-in create empties (a first visit's own details). */
@@ -683,6 +685,7 @@ function ordered(def: PublicEndpointDefinition): Record<string, unknown> {
   if (def.measured !== undefined) out['measured'] = { ...def.measured };
   if (def.seats !== undefined) out['seats'] = structuredClone(def.seats);
   if (def.enrol !== undefined) out['enrol'] = structuredClone(def.enrol);
+  if (def.book !== undefined) out['book'] = structuredClone(def.book);
   if (def.session_code !== undefined) out['session_code'] = structuredClone(def.session_code);
   if (def.on_claim !== undefined) out['on_claim'] = { clear: [...def.on_claim.clear] };
   if (def.max_open !== undefined) out['max_open'] = { ...def.max_open };
@@ -1129,6 +1132,7 @@ export function definitionToResource(
   if (def.measured !== undefined) resource.measured = { ...def.measured };
   if (def.seats !== undefined) resource.seats = structuredClone(def.seats);
   if (def.enrol !== undefined) resource.enrol = structuredClone(def.enrol);
+  if (def.book !== undefined) resource.book = structuredClone(def.book);
   if (def.session_code !== undefined) resource.sessionCode = structuredClone(def.session_code);
   if (def.on_claim !== undefined) resource.onClaim = { clear: [...def.on_claim.clear] };
   if (def.max_open !== undefined) resource.maxOpen = { ...def.max_open };

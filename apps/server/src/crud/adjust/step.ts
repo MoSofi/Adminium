@@ -397,6 +397,25 @@ function provedFor(table: string, column: string, link: unknown, context: WriteC
 /** Who a write is, as an add-on is told: a customer, the system, or staff. */
 export const adjustOrigin = (context: Pick<WriteContext, 'origin'>): 'staff' | 'public' | 'system' => ORIGINS[context.origin] ?? 'staff';
 
+/** What the add-on that keeps packs names on each: how many uses are left of how many, its last day, its name, and the app's sale line it came from. */
+const PACK_COLUMNS = { worth: 'worth', left: 'uses_left', total: 'uses_total', until: 'expires_on', name: 'public_name', status: 'status', saleTable: 'sale_table', saleRow: 'sale_row' } as const;
+/** The most packs of one person that are read, the newest first. */
+const PACKS_READ_MOST = 100;
+
+/** A pack somebody holds, as the add-on keeps it. */
+export interface PackRow {
+  id: string;
+  /** Its holder's customer key. */
+  holder: string;
+  name: string;
+  left: number;
+  of: number | null;
+  until: string | null;
+  status: string | null;
+  /** The app's line that sold it (its table as every app names it, and the row's key); null: made by hand. */
+  sale: { table: string; row: string } | null;
+}
+
 /** The most refund rows of one order that are read: past so many the save is refused, never decided on a part of them. */
 const REFUND_ROWS_MAX = 200;
 
@@ -1544,6 +1563,59 @@ export function createAdjuster(kit: AdjustKit) {
   }
 
   /**
+   * THE PACKS SOMEBODY HOLDS, as the add-on keeps them: those of these
+   * customer keys, those of these keys of its own (`ids`), and those sold by these lines of the app's own. Read
+   * plainly on the handle given; which of them pay for what is the add-on's
+   * to say (`look`). Never a pack with no holder: it is anybody's who knows
+   * its code, and nobody's to list.
+   */
+  async function packsHeld(db: Db, on: AdjustFor, input: { keys: readonly string[]; ids?: readonly string[] | undefined; sold?: { table: string; rows: readonly string[] } | undefined }): Promise<PackRow[]> {
+    const { adjuster } = on;
+    const declared = adjuster.declared.vouchers;
+    const table = adjuster.table(declared.table);
+    const key = table?.primaryKey[0];
+    if (table === null || key === undefined || declared.held === undefined) return [];
+    const has = (column: string) => table.columns.has(column);
+    const bySale = input.sold !== undefined && input.sold.rows.length > 0 && has(PACK_COLUMNS.saleTable) && has(PACK_COLUMNS.saleRow);
+    const byId = (input.ids ?? []).filter((id) => /^\d{1,10}$/.test(id));
+    if (input.keys.length === 0 && !bySale && byId.length === 0) return [];
+    const rows = (await db
+      .selectFrom(table.id as never)
+      .selectAll()
+      .where((eb) =>
+        eb.and([
+          eb(sql.ref(declared.held!), 'is not', null),
+          ...(has(PACK_COLUMNS.worth) ? [eb(sql.ref(PACK_COLUMNS.worth), '=', 'pack' as never)] : []),
+          eb.or([
+            ...(input.keys.length === 0 ? [] : [eb(sql.ref(declared.held!), 'in', [...input.keys] as never)]),
+            ...(byId.length === 0 ? [] : [eb(sql.ref(key), 'in', byId as never)]),
+            ...(bySale ? [eb.and([eb(sql.ref(PACK_COLUMNS.saleTable), '=', input.sold!.table as never), eb(sql.ref(PACK_COLUMNS.saleRow), 'in', [...input.sold!.rows] as never)])] : []),
+          ]),
+        ]),
+      )
+      .orderBy(sql.ref(key), 'desc')
+      .limit(PACKS_READ_MOST)
+      .execute()) as Row[];
+    const types = adjuster.typesOf(table.id);
+    return rows.map((stored) => {
+      const row = rowOut(table, stored, types);
+      const text = (column: string): string | null => (empty(row[column]) ? null : String(row[column]));
+      const whole = (column: string): number | null => (empty(row[column]) || !Number.isInteger(Number(row[column])) ? null : Number(row[column]));
+      const of = whole(PACK_COLUMNS.total);
+      return {
+        id: String(stored[key]),
+        holder: String(stored[declared.held!]),
+        name: text(PACK_COLUMNS.name) ?? '',
+        left: whole(PACK_COLUMNS.left) ?? of ?? 0,
+        of,
+        until: text(PACK_COLUMNS.until)?.slice(0, 10) ?? null,
+        status: text(PACK_COLUMNS.status),
+        sale: text(PACK_COLUMNS.saleTable) === null || text(PACK_COLUMNS.saleRow) === null ? null : { table: text(PACK_COLUMNS.saleTable)!, row: text(PACK_COLUMNS.saleRow)! },
+      };
+    });
+  }
+
+  /**
    * Every row a use of this order could be of, looked up before any lock:
    * the codes typed on it and the offers there to be asked about now — each
    * as a use of nothing. The rule that records uses names its locks from
@@ -1671,5 +1743,5 @@ export function createAdjuster(kit: AdjustKit) {
     if (made.length > 0) await kit.insert(target, made.map((row) => bound(target, row)));
   }
 
-  return { peek, run, tried, look, refund, reductions, live, forget, refuseBatch, inertCode, candidates };
+  return { peek, run, tried, look, packsHeld, refund, reductions, live, forget, refuseBatch, inertCode, candidates };
 }

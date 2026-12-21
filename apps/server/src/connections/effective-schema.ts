@@ -19,7 +19,7 @@ import type {
   SemanticTag,
   TableModel,
 } from '@adminium/engine';
-import { isLegacyCapacity, type BookingCalendar, type CapacityKind, type CapacityRule, type DeskTableKey, type FormulaExpr, type LeaveTableKey } from '@adminium/manifest';
+import { isLegacyCapacity, type Book, type BookingCalendar, type CapacityKind, type CapacityRule, type DeskTableKey, type FormulaExpr, type LeaveTableKey } from '@adminium/manifest';
 import { isChangeEffect, type CreateRequires, type LateMove, type Moment, type StateEffect, type TimedMove, type LinkedCondition, type SettingCondition, type StateCondition, type TimeCondition } from '@adminium/manifest';
 import type { SchemaOverride, StoredAdjust, StoredCheck, StoredPosting } from '@adminium/meta';
 
@@ -905,6 +905,8 @@ export interface EffectiveTable extends Omit<TableModel, 'columns'> {
   booking?: TableBookingRule;
   /** A row takes a resource for a time (`table.occupies`). */
   occupies?: TableOccupiesRule;
+  /** A place booked by what a person holds, through the booking door alone (`table.book`); its tables are ids in the snapshot. */
+  book?: Book;
   /** The table of leave requests (`table.leave`). */
   leave?: TableLeaveRule;
   /** The table of tickets (`table.desk`). */
@@ -1803,6 +1805,10 @@ export function applyOverrides(
       }
       case 'table.occupies': {
         if (table !== undefined) table.occupies = value as unknown as TableOccupiesRule;
+        break;
+      }
+      case 'table.book': {
+        if (table !== undefined) table.book = value as unknown as Book;
         break;
       }
       case 'table.leave': {

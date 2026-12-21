@@ -116,6 +116,12 @@ export const LEARNING_043_FLOOR = '0.4.3';
  */
 export const LEARNING_044_FLOOR = '0.4.4';
 
+/**
+ * The first Adminium that books a place by what a person holds: the table's rule (`table.book`) and the person's own
+ * door to it (`publicAccess.book`). The release round sets the real version here, in this one edit.
+ */
+export const BOOK_FLOOR = '0.4.6';
+
 /** Whether a formula compares two of its row's columns (`same`). */
 function comparesColumns(formula: unknown): boolean {
   if (Array.isArray(formula)) return formula.some(comparesColumns);
@@ -401,6 +407,9 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'sampleData.people',
   'app.seeds',
   'table.occupies',
+  // A place in a class booked by what a person holds (`table.book`), and the person's own door to it.
+  'table.book',
+  'publicAccess.book',
   'sequence.sample',
   'email.onlyWith',
   'email.onlyWithout',
@@ -982,6 +991,8 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'app.seeds': '0.3.28',
   // A row takes a resource for a time: no two overlap, within the resource's hours.
   'table.occupies': '0.3.28',
+  'table.book': BOOK_FLOOR,
+  'publicAccess.book': BOOK_FLOOR,
   // A running number the app's sample rows may take: the next real row follows them.
   'sequence.sample': '0.3.28',
   // The parts of an app its owner switches on and off, and everything that names one.
@@ -1668,6 +1679,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
     if (isDoc(entry) && entry['guardian'] !== undefined) out.push({ word: 'publicAccess.guardian', path: `publicAccess.${String(e)}.guardian` });
     if (isDoc(entry) && entry['seats'] !== undefined) out.push({ word: 'publicAccess.seats', path: `publicAccess.${String(e)}.seats` });
     if (isDoc(entry) && entry['calendar'] !== undefined) out.push({ word: 'publicAccess.calendar', path: `publicAccess.${String(e)}.calendar` });
+    if (isDoc(entry) && entry['book'] !== undefined) out.push({ word: 'publicAccess.book', path: `publicAccess.${String(e)}.book` });
     if (isDoc(entry) && entry['sessionCode'] !== undefined) out.push({ word: 'publicAccess.sessionCode', path: `publicAccess.${String(e)}.sessionCode` });
     if (isDoc(entry) && isDoc(entry['holds'])) holdsWords(entry['holds'], entry, `publicAccess.${String(e)}`, out);
     list(isDoc(entry) ? entry['filters'] : undefined).forEach((filter, f) => {
@@ -1736,6 +1748,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
       const byLedger = addOn && isDoc(document['addOn']) && list(document['addOn']['ledgers']).some((ledger) => isDoc(ledger) && isDoc(ledger['writes']) && Object.prototype.hasOwnProperty.call(ledger['writes'], table['ref'] as string));
       if (actions.includes('read_pii') || actions.includes('delete') || (byLedger && (actions.includes('create') || actions.includes('update')))) out.push({ word: 'appGrants.more', path: `${at}.appGrants.actions` });
     }
+    if (table['book'] !== undefined) out.push({ word: 'table.book', path: `${at}.book` });
     if (table['occupies'] !== undefined) out.push({ word: 'table.occupies', path: `${at}.occupies` });
     if (table['leave'] !== undefined) out.push({ word: 'table.leave', path: `${at}.leave` });
     if (isDoc(table['leave']) && table['leave']['absenceByTeam'] !== undefined) out.push({ word: 'table.leave.absenceByTeam', path: `${at}.leave.absenceByTeam` });

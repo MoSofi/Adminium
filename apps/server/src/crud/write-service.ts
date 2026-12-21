@@ -147,6 +147,7 @@ import { allowanceRefusal } from '../leave/allowance.js';
 import { refuseLeaveWrite } from '../leave/gate.js';
 import { refuseDeskWrite } from '../desk/gate.js';
 import { refuseMembershipWrite, sameStored } from '../memberships/gate.js';
+import { refuseBookKept, throughBookDoor } from '../book/gate.js';
 import { refuseQuizWrite } from '../quizzes/gate.js';
 import { QUIZ_HELD_FORM_COLUMNS, type QuizFormsJudge } from '../quizzes/keys.js';
 import type { HoldsSourceDoor } from './holds-source-door.js';
@@ -155,7 +156,7 @@ import { refusedAt } from './adjust/answers.js';
 import { frozenNow, isLine, moved as movedInputs, type AdjustParent } from './adjust/rule.js';
 import type { AppliedReply } from './adjust/replies.js';
 import { storedReductions } from './adjust/stored.js';
-import { adjustOrigin, createAdjuster, usesRefusal, type AdjustedOrder, type AdjustFor, type AdjustPeek, type AdjustTried, type AdjustTry } from './adjust/step.js';
+import { adjustOrigin, createAdjuster, usesRefusal, type AdjustedOrder, type AdjustFor, type AdjustPeek, type AdjustTried, type AdjustTry, type PackRow } from './adjust/step.js';
 import { checkedAt, createDesignCheck, type FileFact } from './check/step.js';
 import { venueClock } from './venue-time.js';
 import { isOutboxWrite } from '../outbox/context.js';
@@ -1662,6 +1663,8 @@ export interface UpdateRecordInput {
   children?: { names(): Promise<LockNameRow[]>; write(db: Kysely<SourceDatabase>, after: Row, values: Row): Promise<JudgedRow[]> } | undefined;
   /** A public entry's windows read from moments: the change is refused outside them, judged holding the row. */
   windows?: readonly StateWindow[] | undefined;
+  /** Named locks of the door's own, taken with the change's in the one sorted call (a person whose bookings it counts). */
+  locks?: readonly NamedLock[] | undefined;
 }
 
 export interface UpdateOutcome {
@@ -1832,6 +1835,18 @@ export interface WrittenRow {
   before: Row | null;
 }
 
+/** The packs of a table's price add-on, for a place that a pack may pay for. */
+export interface BookedPacks {
+  /** Those of these customer keys, and those sold by these lines of the app's own. */
+  held(db: Kysely<SourceDatabase>, input: { keys: readonly string[]; ids?: readonly string[] | undefined; sold?: { table: string; rows: readonly string[] } | undefined }): Promise<PackRow[]>;
+  /**
+   * What the add-on answers to a new row with these packs named on it by
+   * whoever holds them (`holder`, a customer key): each that does not pay for
+   * it, with why. Nothing is written or locked.
+   */
+  cover(input: { values: Row; packs: readonly string[]; holder: string }): Promise<{ id: string; reason: string; name?: string | undefined }[]>;
+}
+
 export interface RecordWriteService {
   /** The hooks in force right now. */
   readonly hooks: RecordHooks;
@@ -1874,6 +1889,14 @@ export interface RecordWriteService {
    * For a door that makes a code itself (a new link, an undo of a change of hands).
    */
   codeRules(target: WriteTarget): Promise<readonly ColumnCode[]>;
+  /**
+   * The packs a table's price add-on keeps, asked about for a row that is its
+   * own one line. Null while the add-on is not there to be asked. Looked up
+   * once, outside any transaction; `held` then reads on the handle it is given.
+   */
+  packsOf(target: WriteTarget, context: WriteContext): Promise<BookedPacks | null>;
+  /** How a table is named in rows another manifest keeps (`<app>:<ref>`); its id when nobody made it. */
+  refOf(connectionId: string, tableId: string): string;
   /**
    * Which reductions a stored order took, read off the rows kept for it —
    * what a read of the order says where a save said it. Null for a table whose
@@ -3297,6 +3320,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
         decided,
         clock,
         ...(history ? { created: createdBy(context) } : {}),
+        ...(target.table.table?.book === undefined ? {} : { booked: throughBookDoor(context) }),
         zone: await zoneFor(rules, target),
         origin: context.origin,
         declared: context.declared,
@@ -4772,6 +4796,16 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
   /** A write that moves an order's price cannot be made inside a transaction somebody else opened: it is made on its own. */
   const pricedAlone = (): PostingRefusedError => new PostingRefusedError('This is saved one row at a time: it changes what an order costs.', { reason: 'one-at-a-time' });
 
+  /** A table's own price rule with the add-on that answers it, for a look at an order not made yet; null while it is not there or cannot be asked. */
+  const priceOf = async (target: WriteTarget, context: WriteContext): Promise<AdjustFor | null> => {
+    try {
+      return (await adjuster.peek({ target, rules: rulesOf(target), action: 'create', values: null, context }))?.orders.find((order) => order.target.table.id === target.table.id) ?? null;
+    } catch (error) {
+      if (error instanceof PostingRefusedError) return null;
+      throw error;
+    }
+  };
+
   const service: RecordWriteService = {
     get hooks() {
       return current();
@@ -4921,6 +4955,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       refuseLeaveWrite(target, context, input.leaveDoor === true ? 'single-create' : 'other', leave !== undefined);
       refuseDeskWrite(target, context);
       refuseMembershipWrite(target, context, { action: 'create' });
+      await refuseBookKept(target, context, [{ values: input.values, stored: async () => null }]);
       refuseQuizWrite(target, context, { action: 'create' });
       await opts.holdsSourceDoor?.(target, context, { action: 'create', values: [input.values] });
       const hooks = current();
@@ -5174,6 +5209,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       for (const [index, row] of everyRow.entries()) refuseLeaveWrite(row.target, context, index === 0 && input.leaveDoor === true ? 'single-create' : 'other', leave !== undefined);
       for (const row of everyRow) refuseDeskWrite(row.target, context);
       for (const row of everyRow) refuseMembershipWrite(row.target, context, { action: 'create' });
+      for (const row of everyRow) await refuseBookKept(row.target, context, [{ values: row.node.values, stored: async () => null }]);
       for (const row of everyRow) refuseQuizWrite(row.target, context, { action: 'create' });
       for (const row of everyRow) await opts.holdsSourceDoor?.(row.target, context, { action: 'create', values: [row.node.values] });
       // A table only Adminium writes takes no row of a person's tree, at its root or below.
@@ -5671,6 +5707,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       refuseLeaveWrite(target, context, 'other', leave !== undefined);
       refuseDeskWrite(target, context);
       refuseMembershipWrite(target, context, { action: 'update', values: [input.values], stored: [input.before] });
+      await refuseBookKept(target, context, [{ values: input.values, stored: async () => input.before ?? (await fetchByPk(target.db, target.table, pk)) ?? null }]);
       refuseQuizWrite(target, context, { action: 'update', values: [input.values], stored: [input.before] });
       await refuseQuizFormChange(target, context, 'update', [{ match: pk, values: input.values, stored: input.before }]);
       await opts.holdsSourceDoor?.(target, context, {
@@ -6020,7 +6057,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
         count = await conflicted(async () => {
           // A quote takes no named lock: it waits for nobody, and nobody waits for it.
           if (dry) return await withDeciders([...new Set([...(pricing?.addOns ?? []), ...checks])].sort(), () => withNamedLocks(target, [], write));
-          if (posts !== null || pricing !== null || limits || input.children !== undefined || effectLimits || leaveStep !== null) {
+          if (posts !== null || pricing !== null || limits || input.children !== undefined || effectLimits || leaveStep !== null || input.locks !== undefined) {
             // The locks are named by the pools the row will take from, from a fresh look each time. A change of a posting table always
             // writes here: its own limits, its booking day and the add-on's rows it stands on in one call — and with nothing to name, a plain transaction.
             const locked = () =>
@@ -6065,6 +6102,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
                     ...series,
                     ...ledger,
                     ...bookedDays,
+                    ...(input.locks ?? []),
                     ...(leaveStep === null ? [] : await guardedValue(() => leave!.names(leaveStep, current), input.mapError)),
                   ];
                 },
@@ -6131,6 +6169,22 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
     async holdEndMoved(input) {
       await ledgerWriter.holdEndMoved(input.target.db, { ...input, rules: rulesOf(input.target) });
     },
+
+    async packsOf(target, context) {
+      const on = await priceOf(target, context);
+      if (on === null) return null;
+      return {
+        held: (db, input) => adjuster.packsHeld(db, on, input),
+        cover: async (input) => {
+          const typed = new Map(input.packs.map((id) => [`held:${id}`, id]));
+          const row = await previewRow(target, input.values, context, writeClock(context));
+          const looked = await adjuster.look(target.db, on, { order: row, typed: [...typed.keys()], context, buyer: input.holder });
+          return (looked?.refused ?? []).flatMap((one) => (typed.has(one.typed) ? [{ id: typed.get(one.typed)!, reason: one.reason, ...(one.params?.name === undefined ? {} : { name: one.params.name }) }] : []));
+        },
+      };
+    },
+
+    refOf: (connectionId, tableId) => opts.ledgers?.refOf(connectionId, tableId) ?? tableId,
 
     async codeRules(target) {
       await freshCodes(target);
@@ -6278,6 +6332,9 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       refuseLeaveWrite(target, context, 'other', opts.leave?.() !== undefined);
       refuseDeskWrite(target, context);
       refuseMembershipWrite(target, context, action === 'update' ? { action, values: givenRows.map((row) => row.values), stored: givenRows.map((row) => row.record) } : { action });
+      if (action !== 'delete') {
+        await refuseBookKept(target, context, givenRows.map((row) => ({ values: row.values, stored: async () => row.record ?? (action === 'create' || row.match === undefined ? null : ((await fetchByPk(target.db, target.table, row.match)) ?? null)) })));
+      }
       refuseQuizWrite(target, context, action === 'update' ? { action, values: givenRows.map((row) => row.values), stored: givenRows.map((row) => row.record) } : { action });
       if (action !== 'create') await refuseQuizFormChange(target, context, action, givenRows.map((row) => ({ match: row.match, values: row.values, stored: row.record })));
       await opts.holdsSourceDoor?.(target, context, action === 'update' ? { action, values: givenRows.map((row) => row.values), stored: givenRows.map((row) => row.record) } : action === 'create' ? { action, values: givenRows.map((row) => row.values) } : { action });

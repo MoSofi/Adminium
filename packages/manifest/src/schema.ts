@@ -34,6 +34,7 @@ import { leaveIssues, leaveSchema, type LeaveContext } from './leave-word.js';
 import { DESK_DECIDED } from './desk-shape.js';
 import { DESK_GRANT, deskIssues, deskSchema, type DeskContext } from './desk-word.js';
 import { occupiesIssues, occupiesSchema } from './occupies.js';
+import { bookDecidedColumns, bookIssues, bookSchema } from './book.js';
 import { columnHistorySchema, removalIssues, removalSchema } from './removal.js';
 import { capacityIssues, capacitySchema, isLegacyCapacity, kindOf, rulesOf, viaIndexIssues, type Capacity } from './capacity.js';
 import { appDocumentIssues, appDocumentSchema, mappingIssues, type AppDocument } from './documents.js';
@@ -1401,6 +1402,8 @@ export const requiredTableSchema = z
     booking: bookingSchema.optional(),
     /** A row takes a resource for a time: no two overlap, and it lies within the resource's hours (see `occupies.ts`). */
     occupies: occupiesSchema.optional(),
+    /** A place in a class booked by what a person holds, through Adminium's door alone (see `book.ts`). */
+    book: bookSchema.optional(),
     /** The table of leave requests: counted days, dated lots and the kept tables only Adminium writes (see `leave-word.ts`). */
     leave: leaveSchema.optional(),
     /** The table of tickets: the desk's settings and lists, and the kept tables only the desk door writes (see `desk-word.ts`). */
@@ -3546,6 +3549,12 @@ export function appReferenceIssues(
     if (table.connectedAccounts !== undefined) {
       out.push(...connectedAccountsIssues(table, table.connectedAccounts, index, new Set([...(m.addOns?.requires ?? []), ...(m.addOns?.suggests ?? [])].map((need) => need.key)), at));
     }
+    if (table.book !== undefined) {
+      const plansOf = new Map(((m as { memberships?: readonly { members: string; plans: { table: string } }[] }).memberships ?? []).map((one) => [one.members, one.plans.table]));
+      out.push(...bookIssues(table as unknown as Parameters<typeof bookIssues>[0], table.book, { index, plansOf, at }));
+      // Who, what and how it pays are the booking door's to say.
+      for (const column of bookDecidedColumns(table.book)) decide(table.ref, column);
+    }
     if (table.occupies !== undefined) {
       out.push(...occupiesIssues(table, table.occupies, index, at));
       // One lock a write: a table's rows are placed by one of the three rules, never two.
@@ -3625,6 +3634,7 @@ export function appReferenceIssues(
       index,
       appKey: m.key,
       memberTables: new Set(((m as { memberships?: readonly { members: string }[] }).memberships ?? []).map((one) => one.members)),
+      books: new Map(m.requiredSchema.tables.flatMap((one) => (one.book === undefined ? [] : [[one.ref, one.book] as const]))),
       memberPlans: new Map(((m as { memberships?: readonly { members: string; plans: { table: string } }[] }).memberships ?? []).map((one) => [one.members, one.plans.table])),
       uniqueSets: (table) => [...(tables.get(table)?.unique ?? []), ...(tables.get(table)?.columns ?? []).filter((column) => column.unique === true).map((column) => [column.ref])],
       decided: (table) => decided.get(table) ?? new Set(),
@@ -4346,6 +4356,7 @@ export interface RequiredTableShape {
   capacity?: Capacity | undefined;
   booking?: z.infer<typeof bookingSchema> | undefined;
   occupies?: z.infer<typeof occupiesSchema> | undefined;
+  book?: z.infer<typeof bookSchema> | undefined;
   leave?: z.infer<typeof leaveSchema> | undefined;
   desk?: z.infer<typeof deskSchema> | undefined;
   connectedAccounts?: ConnectedAccountsRule | undefined;
