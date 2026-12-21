@@ -294,10 +294,11 @@ export function renamedInRule(op: string, value: unknown, from: string, to: stri
         postings: ((rule['postings'] ?? []) as Record<string, unknown>[]).map((posting) => {
           const lines = posting['via'] !== undefined;
           const phase = (name: 'reserve' | 'post' | 'reverse'): Record<string, unknown> => {
-            const on = (posting[name] as { on?: Record<string, unknown> } | undefined)?.on;
+            const { on, ...more } = (posting[name] ?? {}) as { on?: Record<string, unknown>; map?: unknown };
+            const own = more.map === undefined ? more : { map: record(more.map) };
             // Under `via` a column point is the parent's unless it says `own`.
-            if (on === undefined || !same(on['column']) || (lines && on['own'] !== true)) return {};
-            return { [name]: { on: { ...on, column: to } } };
+            if (on === undefined || !same(on['column']) || (lines && on['own'] !== true)) return on === undefined ? {} : { [name]: { on, ...own } };
+            return { [name]: { on: { ...on, column: to }, ...own } };
           };
           const only = posting['only'] as Record<string, unknown> | undefined;
           return {

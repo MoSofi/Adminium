@@ -960,7 +960,7 @@ export const storedPosting = z
     via: ruleColumn.optional(),
     reserve: storedPostingPhase.optional(),
     post: storedPostingPhase.optional(),
-    reverse: storedPostingPhase.optional(),
+    reverse: storedPostingPhase.extend({ map: z.record(z.string().min(1).max(40), storedPostingMapping).optional() }).strict().optional(),
     map: z.record(z.string().min(1).max(40), storedPostingMapping),
     multipliers: z.record(z.string().min(1).max(40), storedPostingMapping).optional(),
     heldUntil: storedPostingMapping.optional(),

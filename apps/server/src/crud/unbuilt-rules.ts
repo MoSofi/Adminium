@@ -573,6 +573,9 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'ledger.manyActions',
   // A posting given back and posted again when a column it reads changes while it stands (crud/ledger-points.ts reposted).
   'posting.onChange',
+  // The give-back's own inputs (crud/ledger-write.ts mapOrRefuse); a link as an offer's tag (crud/adjust/load.ts).
+  'posting.reverse.map',
+  'adjust.what.link-tag',
   // The plan a period pays for, written with the period (memberships/mirror.ts periodValues), and a no-card trial's
   // credits written as a trial period (memberships/signup.ts).
   'memberships.periodPlan',

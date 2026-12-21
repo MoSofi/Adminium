@@ -844,6 +844,9 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'ledger.manyActions',
   // A posting given back and posted again when a column it reads changes while it stands.
   'posting.onChange',
+  // The give-back's own inputs (`postings[].reverse.map`), and a link handed to an offer as a tag (`adjust.lines[].what`).
+  'posting.reverse.map',
+  'adjust.what.link-tag',
   // The plan a membership's period is paid for, written by the engine.
   'memberships.periodPlan',
   'memberships.trialPeriods',
@@ -1380,6 +1383,8 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'adjuster.person.groups.active': '0.4.0-rc.14',
   'ledger.manyActions': '0.4.0-rc.14',
   'posting.onChange': '0.4.0-rc.15',
+  'posting.reverse.map': BOOK_FLOOR,
+  'adjust.what.link-tag': BOOK_FLOOR,
   'table.quiz': QUIZ_FLOOR,
   // Captions and M4A in a file column, and a guest's Office document, zip or recording: a release before refuses the kind.
   'file.mediaKinds': GATED_MEDIA_FLOOR,
@@ -1706,8 +1711,20 @@ export function installFloorWords(document: unknown): ManifestWord[] {
     if (table['postings'] !== undefined) out.push({ word: 'table.postings', path: `${at}.postings` });
     list(table['postings']).forEach((posting, p) => {
       if (isDoc(posting) && posting['onChange'] !== undefined) out.push({ word: 'posting.onChange', path: `${at}.postings.${String(p)}.onChange` });
+      if (isDoc(posting) && isDoc(posting['reverse']) && posting['reverse']['map'] !== undefined) out.push({ word: 'posting.reverse.map', path: `${at}.postings.${String(p)}.reverse.map` });
     });
     if (table['adjust'] !== undefined) out.push({ word: 'table.adjust', path: `${at}.adjust` });
+    if (isDoc(table['adjust'])) {
+      list(table['adjust']['lines']).forEach((part, p) => {
+        if (!isDoc(part)) return;
+        // A part is a child table's lines, or the row itself.
+        const of = typeof part['table'] === 'string' ? list(schema['tables']).find((one) => isDoc(one) && one['ref'] === part['table']) : table;
+        const links = new Set(list(isDoc(of) ? of['columns'] : undefined).flatMap((column) => (isDoc(column) && (column['type'] === 'fk' || (isDoc(column['rules']) && column['rules']['addOnLink'] !== undefined)) ? [column['ref']] : [])));
+        list(part['what']).forEach((what, w) => {
+          if (isDoc(what) && what['as'] === 'tag' && links.has(what['column'])) out.push({ word: 'adjust.what.link-tag', path: `${at}.adjust.lines.${String(p)}.what.${String(w)}` });
+        });
+      });
+    }
     if (table['check'] !== undefined) out.push({ word: 'table.check', path: `${at}.check` });
     if (table['review'] !== undefined) out.push({ word: 'table.review', path: `${at}.review` });
     if (table['quiz'] !== undefined) out.push({ word: 'table.quiz', path: `${at}.quiz` });

@@ -809,6 +809,7 @@ export {
   linkInputTable,
   optionalInput,
   postingFitIssues,
+  postingMapAt,
   postingIssues,
   postingMappingSchema,
   postingPointSchema,

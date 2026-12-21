@@ -281,7 +281,7 @@ function mappingInWords(mapping: PostingMapping): string {
 /** A posting, as one line under its table. */
 function postingInWords(posting: Posting): string {
   const phases = (['reserve', 'post', 'reverse'] as const).flatMap((phase) => (posting[phase] === undefined ? [] : [`${phase} ${pointInWords(posting[phase].on)}`]));
-  const maps = Object.entries(posting.map).map(([input, from]) => `${input}←${mappingInWords(from)}`);
+  const maps = [...Object.entries(posting.map), ...Object.entries(posting.reverse?.map ?? {})].map(([input, from]) => `${input}←${mappingInWords(from)}`);
   return `  posts to ${posting.into.addOn}/${posting.into.ledger} (${posting.into.action})${posting.via === undefined ? '' : `, as lines of ${posting.via}`}: ${phases.join('; ')}; maps ${maps.join(', ')}`;
 }
 

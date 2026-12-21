@@ -130,7 +130,7 @@ export function hostPostingIssue(posting: Posting, document: unknown): string | 
   const action = ledger.actions[posting.into.action];
   const into = `${posting.into.addOn}/${ledger.id}/${posting.into.action}`;
   if (action === undefined) return `${posting.into.addOn}/${ledger.id} has no action "${posting.into.action}". Its actions for an app's rows: ${hostActions(document, ledger).join(', ')}. ${again}`;
-  const stray = Object.keys(posting.map).find((name) => action.inputs[name] === undefined);
+  const stray = [...Object.keys(posting.map), ...Object.keys(posting.reverse?.map ?? {})].find((name) => action.inputs[name] === undefined);
   if (stray !== undefined) return `"${stray}" is not an input of ${into}. Its inputs are ${inputsInWords(action)}. ${again}`;
   const missing = neededInputs(action).find((name) => posting.map[name] === undefined);
   if (missing !== undefined) return `"${missing}" is not mapped. ${into} needs: ${neededInputs(action).join(', ')}. ${again}`;

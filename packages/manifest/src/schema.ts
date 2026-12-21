@@ -3490,7 +3490,7 @@ export function appReferenceIssues(
         };
         if (posting.heldUntil !== undefined) own(posting.heldUntil);
         // A ledger's row is the add-on's, read by whoever reads its ledger: a shared link's code is never copied into one.
-        for (const [input, mapping] of Object.entries(posting.map)) {
+        for (const [input, mapping] of [...Object.entries(posting.map), ...Object.entries(posting.reverse?.map ?? {})]) {
           const read = typeof mapping === 'string' ? { table: table.ref, column: mapping } : parentRef !== undefined && typeof mapping === 'object' && mapping !== null && 'parent' in mapping ? { table: parentRef, column: String((mapping as { parent: unknown }).parent) } : undefined;
           if (read !== undefined && linkCode(read.table, read.column)) {
             out.push({ path: at('postings', p, 'map', input), message: `"${read.table}.${read.column}" is the code a shared link opens its row with, so no posting copies it into a ledger` });

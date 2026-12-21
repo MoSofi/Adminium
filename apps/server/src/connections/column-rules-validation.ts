@@ -1830,12 +1830,12 @@ export function postingsRuleIssue(raw: unknown, table: TableModel, model: Databa
       if (!has(judged, point.column)) return `${named} fires on ${JSON.stringify(point.column)}, which is not a column of ${judged.name}.`;
     }
     // A ledger's row is the add-on's, read by whoever reads its ledger: a code no staff member reads is never copied into one.
-    for (const mapping of Object.values(posting.map)) {
+    for (const mapping of [...Object.values(posting.map), ...Object.values(posting.reverse?.map ?? {})]) {
       const read = typeof mapping === 'string' ? { of: table, column: mapping } : typeof mapping === 'object' && mapping !== null && 'parent' in mapping && parent !== undefined ? { of: parent, column: String((mapping as { parent: unknown }).parent) } : undefined;
       const code = read === undefined ? undefined : (read.of.columns.find((c) => c.name === read.column) as { code?: { hiddenFromStaff?: unknown } } | undefined)?.code;
       if (code?.hiddenFromStaff === true) return `${named} reads ${JSON.stringify(read!.column)}, the code a shared link opens its row with, so no posting copies it into a ledger.`;
     }
-    const mappings: unknown[] = [...Object.values(posting.map), ...Object.values(posting.multipliers ?? {}), ...(posting.heldUntil === undefined ? [] : [posting.heldUntil])];
+    const mappings: unknown[] = [...Object.values(posting.map), ...Object.values(posting.reverse?.map ?? {}), ...Object.values(posting.multipliers ?? {}), ...(posting.heldUntil === undefined ? [] : [posting.heldUntil])];
     for (const mapping of mappings) {
       if (typeof mapping === 'string') {
         if (!has(table, mapping)) return `${named} reads ${JSON.stringify(mapping)}, which is not a column of ${table.name}.`;
