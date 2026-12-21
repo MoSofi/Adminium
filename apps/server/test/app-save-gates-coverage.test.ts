@@ -32,6 +32,10 @@ const NOT_A_SECRET: Readonly<Record<string, string>> = {
   // Gmail's forwarding code: digits, shown to the owner to confirm forwarding, gone within a day. A run of digits
   // in an app is no sign of a leak, so the scan would only cry wolf.
   'adminium_resend_accounts.sealedGmailCode': 'a one-time forwarding code, kept at most a day',
+  // A member's own words and address on a serious-reason cancel, sealed as personal data, not a credential: an app
+  // that holds a member's address in its rows leaks nothing of the server's.
+  'adminium_membership_cancel_requests.reason': 'a member’s serious reason for cancelling, personal data, no key',
+  'adminium_membership_cancel_requests.address': 'the address a cancellation came from, personal data, no key',
 };
 
 /** `<table>.<column>` of every sealed column, read from `tables.ts`. */
