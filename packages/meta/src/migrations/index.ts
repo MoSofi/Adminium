@@ -200,6 +200,7 @@ import { up as up0236 } from './0236_chat_available.js';
 import { up as up0237 } from './0237_file_made.js';
 import { up as up0238 } from './0238_studio_runs.js';
 import { up as up0260 } from './0260_membership_start.js';
+import { up as up0261 } from './0261_membership_pauses.js';
 import { up as up0030 } from './0030_report_documents.js';
 
 export interface MetaMigration {
@@ -387,4 +388,5 @@ export const ALL_MIGRATIONS: readonly MetaMigration[] = [
   { name: '0237_file_made', up: up0237 },
   { name: '0238_studio_runs', up: up0238 },
   { name: '0260_membership_start', up: up0260 },
+  { name: '0261_membership_pauses', up: up0261 },
 ];
