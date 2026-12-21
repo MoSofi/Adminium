@@ -1,5 +1,13 @@
 # @adminium/i18n
 
+## 0.4.7
+
+### Patch Changes
+
+- 0a81909: Members who cancelled a PayPal membership and went on being charged are cancelled for good after the update. Within the hour Adminium finds each membership that was cancelled (on the cancel page, by a letter you recorded, signed in, by your staff, with "End every membership", or by erasing the member) and that PayPal was never told of. It ends it at PayPal and keeps the days already paid for. A membership somebody did something to after the cancellation is left as it is, because the member may have stayed. Nothing is refunded by itself: if a member was charged after the end they had asked for, the payment managers are told how many there are, and each one is marked "needs a look" in Admin › Payments › Memberships.
+- 6bb14f4: A plan with a fixed number of payments now counts only the payments made on that plan. Before, a member who paid by pay link and changed to a plan of 12 payments after a year on another plan was ended at once, because the first year was counted too. A payment you refunded still counts as one of the 12, so no thirteenth is charged. If the app does not note which plan each payment was for, and Adminium cannot be certain, it ends nobody: the membership is marked "needs a look", and you count the payments and cancel it after the last one. If you sell such plans by pay link, check Admin › Payments › Memberships for members who changed plans and were ended too early.
+- a1e0be0: The mails about a cancellation no longer promise what PayPal cannot do. PayPal ends a membership for good as soon as it is cancelled. The receipt and the mail three days before the end now say so, and tell the member to write to you or join again, instead of "sign in to keep it". "End every membership" says beforehand which memberships cannot be taken back, and counts the ones paid through PayPal among them.
+
 ## 0.4.6
 
 No changes in this release.

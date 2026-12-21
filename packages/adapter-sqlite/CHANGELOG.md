@@ -1,5 +1,11 @@
 # @adminium/adapter-sqlite
 
+## 0.4.7
+
+### Patch Changes
+
+- @adminium/engine@0.4.7
+
 ## 0.4.6
 
 ### Patch Changes
