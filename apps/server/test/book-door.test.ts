@@ -7,6 +7,7 @@
  * races for a place, the cancels, the gate, and what Adminium does by itself.
  */
 import { membershipsRepo } from '@adminium/meta';
+import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { classStudio } from '../../../packages/manifest/test/class-studio-fixture.js';
@@ -236,6 +237,28 @@ describe.each(LEGS)('a place in a class — %s', (dialect, available) => {
     expect(done.closed).toBe(1 + out.filter((one) => one === 'ok').length);
     expect((await bookings(`session_id = ${String(session['id'])}`)).every((one) => one['state'] === 'class_cancelled' && one['stands'] === null)).toBe(true);
     expect(await keep()).toMatchObject({ closed: 0, refused: 0 });
+  }, 60_000);
+
+  // (SQLite has one writer at a time: nobody waits inside a save there.)
+  it.skipIf(!available || dialect === 'sqlite')('books nobody whose save waited while the class was called off', async () => {
+    const [who, session] = [await person(), await klass({ free: true })];
+    const other = (await (await h.twin()).manager.data(h.connectionId)).db;
+    let letGo = () => {};
+    const held = new Promise<void>((resolve) => (letGo = resolve));
+    let has = () => {};
+    const holds = new Promise<void>((resolve) => (has = resolve));
+    const off = other.transaction().execute(async (trx) => {
+      await sql.raw(`UPDATE ${h.real('sessions')} SET state = 'cancelled' WHERE id = ${String(session['id'])}`).execute(trx);
+      has();
+      await held;
+    });
+    await holds;
+    const pressed = said(book(session, who));
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    letGo();
+    await off;
+    expect(await pressed).toBe('closed');
+    expect(await bookings(`session_id = ${String(session['id'])}`)).toEqual([]);
   }, 60_000);
 
   it.skipIf(!available)('gives a late cancel back once its place is taken for good, and only one that was needed', async () => {

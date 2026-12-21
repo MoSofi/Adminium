@@ -106,6 +106,7 @@ export function classStudio(edit: { book?: (book: Doc) => void; table?: (table: 
       text('reason', 200),
       fk('fills', 'bookings', { nullable: true }),
       money('price', copied('session_id', 'price')),
+      { ref: 'holds_place', type: 'int', default: 0, rules: { formula: { if: [taken, 1, 0] } } },
       { ref: 'gives_back', type: 'int', default: 0, rules: { formula: { if: [{ or: [state('cancelled'), state('class_cancelled'), state('lapsed'), { and: [state('late_cancelled'), { eq: ['refilled', true] }] }] }, 1, 0] } } },
       int('stands', { rules: { formula: { if: [{ eq: ['gives_back', 1] }, { div: [1, 0] }, 1] } } }),
     ],
@@ -174,6 +175,8 @@ export function classStudio(edit: { book?: (book: Doc) => void; table?: (table: 
             yes('free', false),
             yes('fee_on', false),
             money('fee_amount'),
+            // How many are in: a total of its bookings, so a save of one holds the class.
+            { ref: 'booked', type: 'int', default: 0, rules: { rollup: { from: 'bookings', via: 'session_id', sum: 'holds_place' } } },
             choice('state', ['planned', 'cancelled']),
           ],
         },
