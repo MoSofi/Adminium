@@ -52,6 +52,7 @@ import { readPlan } from './link.js';
 import { dayText } from './moments.js';
 import type { MirrorDeps } from './mirror.js';
 import { isYearly, quantityTimes, renewalNoticeDays, type MembershipPlan } from './plans.js';
+import { servedOut } from './served.js';
 import { DAY_MS, RENEW_DAYS_DEFAULT } from './states.js';
 import { minimumTermEndsOn, termStart } from './terms.js';
 
@@ -283,11 +284,7 @@ export async function sendRenewalReminder(
   const base = contractBase(membership);
   if (!remindsBefore(base, renewal, plan)) return 'skip';
   // A plan of a fixed number of periods ends instead of renewing past them.
-  if (plan.maxPeriods !== null) {
-    let paid = 0;
-    for (let at = base; at < renewal && paid < WALK_CAP; at = addInterval(at, plan.interval, plan.intervalCount)) paid += 1;
-    if (paid >= plan.maxPeriods) return 'skip';
-  }
+  if ((await servedOut(deps, entry, membership, plan.maxPeriods)) === 'yes') return 'skip';
   if (!(await ukRulesOn(deps.meta, settings))) return 'skip';
   if (await membershipsRepo(deps.meta).noticeSent(membership.id, kind, renewal)) return 'skip';
   const to = await memberAddress(deps, entry, membership);

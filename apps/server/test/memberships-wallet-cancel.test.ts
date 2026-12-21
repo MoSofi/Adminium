@@ -8,6 +8,7 @@
  */
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { entry } from '../../../packages/manifest/test/memberships-fixture.js';
 import { cancelReceivedLines, seedBuiltinEmailTemplates, translatorForLocale } from '../src/email/builtins.js';
 import { configureEmailRuntime, resetEmailRuntime } from '../src/email/send.js';
 import { canTakeBack, cancelAtEnd, cancelTakesAt, undoCancel } from '../src/memberships/actions.js';
@@ -21,6 +22,8 @@ import { addInterval, makeWorld, type World } from './memberships-world.helpers.
 import { mailOf, mailReady } from './person-fixture.js';
 
 const T0 = Date.UTC(2027, 0, 10, 9);
+/** An app whose period rows name their plan. */
+const NAMED = { periods: { ...(entry()['periods'] as Record<string, unknown>), plan: 'plan_id' } };
 const AT_ONCE = { version: '1', acceptedAt: T0, earlyStart: true };
 
 for (const engine of META_ENGINES) {
@@ -103,7 +106,7 @@ for (const engine of META_ENGINES) {
     const paid = async (id: string) => (await w.repo().periodsOf(id)).filter((period) => period.state === 'paid').length;
 
     it.each(['card', 'wallet'] as const)('is charged that often and no more at a %s service', async (style) => {
-      w = await makeWorld(engine, { at: T0, style });
+      w = await makeWorld(engine, { at: T0, style, over: NAMED });
       w.planRow({ max_periods: 3 });
       const one = await w.joined({ legal: AT_ONCE, plan: w.plan({ maxPeriods: 3 }) });
       await through(one.id, [1]);
@@ -114,7 +117,7 @@ for (const engine of META_ENGINES) {
     });
 
     it('stops one already charged past its last period, at the end of what is paid', async () => {
-      w = await makeWorld(engine, { at: T0 });
+      w = await makeWorld(engine, { at: T0, over: NAMED });
       // Joined with no such count, and charged on: the price's own count is what is read.
       const one = await w.joined({ legal: AT_ONCE });
       await through(one.id, [1, 2, 3]);

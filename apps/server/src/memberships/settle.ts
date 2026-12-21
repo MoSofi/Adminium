@@ -43,6 +43,7 @@ import { MEMBERSHIPS_SETTLE_JOB } from './settle-job.js';
 import { mirrorMember, mirrorNewPeriod, mirrorPeriodState, type MirrorDeps } from './mirror.js';
 import { moneyStateOfAttempt } from './money.js';
 import { declinedResume } from './pause-rows.js';
+import { servedOut, type Served } from './served.js';
 import { moveFor, readProviderState, type LookReason } from './states.js';
 import { amountPlus, entryOf, quantityTimes } from './plans.js';
 
@@ -177,12 +178,10 @@ async function paidAttempt(deps: SettleDeps, periodsTable: string, membership: M
   return attempt.id;
 }
 
-/** Whether a plan of a fixed number of periods has been paid as often as it says, at a service that does not count them itself. */
-export async function lastPeriodPaid(repo: Pick<ReturnType<typeof membershipsRepo>, 'price' | 'periodsOf'>, membership: Pick<Membership, 'id' | 'priceId'>): Promise<boolean> {
-  const price = membership.priceId === null ? null : await repo.price(membership.priceId);
-  if (price === null || price.maxCycles === null || price.cyclesEnforced) return false;
-  const served = (await repo.periodsOf(membership.id)).filter((one) => one.kind === 'period' && (one.state === 'paid' || one.state === 'disputed' || one.state === 'refunded')).length;
-  return served >= price.maxCycles;
+/** Whether a plan of a fixed number of periods has been paid as often as it says, at a service that does not count them itself (`served.ts`). */
+export async function lastPeriodPaid(deps: MirrorDeps, entry: MembershipEntry, membership: Membership, leaving?: boolean): Promise<Served> {
+  const price = membership.priceId === null ? null : await membershipsRepo(deps.meta).price(membership.priceId);
+  return price === null || price.cyclesEnforced ? 'no' : servedOut(deps, entry, membership, price.maxCycles, leaving);
 }
 
 /** Asks the service how one membership stands and writes it down. */
@@ -294,8 +293,12 @@ export async function settleMembership(deps: SettleDeps, membershipId: string): 
   }
 
   // A plan of a fixed number of periods, at a service that keeps no count of its own: the last one paid, it is told to stop there.
-  if (state.status === 'active' && !state.cancelAtPeriodEnd && state.cancelAt === null && (await lastPeriodPaid(repo, membership))) {
-    state = refOrThrow(await service.cancel(membership.subscriptionRef!, { at: 'period_end' }));
+  if (state.status === 'active' && !state.cancelAtPeriodEnd && state.cancelAt === null && look !== 'price') {
+    // Leaving its plan only where the service holds the next one's price: a change never approved leaves nothing.
+    const last = await lastPeriodPaid(deps, entry, membership, next !== null);
+    if (last === 'yes') state = refOrThrow(await service.cancel(membership.subscriptionRef!, { at: 'period_end' }));
+    // Never ended early on a guess: a person counts. A reason it was marked for before stands.
+    else if (last === 'unsure' && !membership.needsLook) look ??= 'periodCount';
   }
 
   // 5. The status, read by date, then the mirror.

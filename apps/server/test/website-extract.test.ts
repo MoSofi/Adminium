@@ -166,6 +166,13 @@ describe('a page’s facts', () => {
   });
 });
 
+describe('text that is not well-formed', () => {
+  it('two low surrogates in a row do not stop the read (GHSA-wp8c-jm64-5g84)', () => {
+    const page = extractPage('<html><head><title>Millbeck</title></head><body><p>a\uDC00\uDC00b</p></body></html>', at).page;
+    expect(page).toMatchObject({ name: 'Millbeck' });
+  });
+});
+
 describe('decoding', () => {
   it('uses the header’s charset, else the page’s own meta charset, else UTF-8', () => {
     const latin = Buffer.from('<title>Saône</title>', 'latin1');

@@ -31,6 +31,7 @@ import type { JobRegistry } from '../jobs/registry.js';
 import { mirrorMember, mirrorNewPeriod, mirrorPeriodState, type MirrorDeps } from './mirror.js';
 import { planOf, quantityTimes, type MembershipPlan } from './plans.js';
 import { entryOf, paidThroughOf } from './settle.js';
+import { servedOut } from './served.js';
 import { DAY_MS, RENEW_DAYS_DEFAULT } from './states.js';
 
 export const MEMBERSHIPS_PERIOD_PAID_JOB = 'memberships.period-paid';
@@ -149,8 +150,12 @@ export async function renewLink(deps: LinkDeps, entry: MembershipEntry, membersh
   const current = await readPlan(deps, entry, membership, membership.planKey);
   if (current === null) return 'unreadable';
   // A plan of a fixed number of periods: past the last, the member ends at what they paid for.
-  const paid = periods.filter((period) => period.kind === 'period' && (period.state === 'paid' || period.state === 'disputed')).length;
-  if (current.maxPeriods !== null && paid >= current.maxPeriods) {
+  const last = await servedOut(deps, entry, membership, current.maxPeriods);
+  if (last === 'unsure' && !membership.needsLook) {
+    // Never ended early on a guess: a person counts, and the next period is written meanwhile.
+    membership = (await repo.move(membership.id, membership.version, { needsLook: true, needsLookReason: 'periodCount' }, at)) ?? membership;
+  }
+  if (last === 'yes') {
     const ending = await repo.move(membership.id, membership.version, { status: 'cancelling', cancelAtPeriodEnd: true, renewsOn: null }, at);
     if (ending !== null) await mirrorMember(deps, entry, ending);
     return 'last';

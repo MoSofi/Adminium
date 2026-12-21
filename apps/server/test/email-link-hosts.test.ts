@@ -36,6 +36,10 @@ describe('the hosts of an email', () => {
     expect(links.problems).toContain('it sends {{resetUrl}} to "evil.example"');
   });
 
+  it('two low surrogates in a row in a markup block do not stop the read (GHSA-wp8c-jm64-5g84)', () => {
+    expect(read(html('<p>\uDC00\uDC00</p><a href="https://evil.example/x">x</a>')).hosts).toEqual(['evil.example']);
+  });
+
   it('an entity-encoded scheme, in markup and in a field', () => {
     expect(read(html('<a href="https&#58;//evil.example/x">x</a>')).hosts).toEqual(['evil.example']);
     expect(read(html('<a href="https&colon;&sol;&sol;evil.example/x">x</a>')).hosts).toEqual(['evil.example']);

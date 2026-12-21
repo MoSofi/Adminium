@@ -115,7 +115,7 @@ sentence naming the column when one is missing or of the wrong type.
 | `active` | yes/no | Only an active plan can be joined. |
 | `quantity` | whole number, optional | How many places one membership may take. `null`: always one. |
 | `joiningFee` | money, optional | A one-off fee charged with the first period. |
-| `maxPeriods` | whole number, optional | "3 monthly payments": the membership ends after this many paid periods. Empty: until cancelled. |
+| `maxPeriods` | whole number, optional | "3 monthly payments": the membership ends after this many paid periods of this plan, refunded ones included. Map `periods.plan` too, so that a member who changes plans is counted right. Empty: until cancelled. |
 | `minimumPeriods` | whole number, optional | A cancel takes effect at the later of the end of the paid period and the end of this many periods. |
 | `content` | optional | `{ "column", "recorded": [values] }`: what a plan sells. A plan whose column holds one of `recorded` sells recorded content only, and is withdrawn from by its own rule ([Withdrawal](#withdrawal)). Needs `member.legal`, and Adminium 0.4.0-rc.17 (the word `memberships.content`). |
 | `memberPause` | optional | A pause the member makes themself, by columns of the plan: see [A pause the member makes](#a-pause-the-member-makes). Adminium 0.4.6. |

@@ -112,6 +112,8 @@ function lookWord(reason: string | null): string {
       return t('payments:member.look.amount', 'A period was charged another amount than the price this membership keeps.');
     case 'noMoney':
       return t('payments:member.look.noMoney', 'A period is marked paid at the payment service with no payment behind it.');
+    case 'periodCount':
+      return t('payments:member.look.periodCount', 'This plan has a fixed number of payments, and the member changed plans on the way. Adminium cannot tell how many were paid on this plan, so it did not end the membership. Count them, and cancel it once the last one is paid.');
     case 'chargedAfter':
       return t('payments:member.look.chargedAfter', 'PayPal went on charging after the member had cancelled. The membership is cancelled for good now. Give back what was charged after the cancellation.');
     case 'second':

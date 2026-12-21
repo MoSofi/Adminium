@@ -357,6 +357,7 @@ export default {
       "mapping": "Appens medlemskaber kunne ikke læses.",
       "noMoney": "En periode er markeret som betalt hos betalingstjenesten uden en betaling bag.",
       "other": "Noget ved dette medlemskab skal ses efter.",
+      "periodCount": "Denne plan har et fast antal betalinger, og medlemmet har skiftet plan undervejs. Adminium kan ikke se, hvor mange der er betalt på denne plan, og har derfor ikke afsluttet medlemskabet. Tæl dem, og opsig det, når den sidste er betalt.",
       "price": "Betalingstjenesten opkræver en anden pris end den, dette medlemskab beholder.",
       "second": "Der blev fundet et andet abonnement for dette medlemskab hos betalingstjenesten: Det blev opsagt, og det trukne beløb refunderet."
     },

@@ -347,6 +347,7 @@
       "mapping": "Členství aplikace se nepodařilo načíst.",
       "noMoney": "Období je u platební služby označené jako zaplacené, ale žádná platba za ním není.",
       "other": "Na tomto členství je třeba něco prohlédnout.",
+      "periodCount": "Tento tarif má pevný počet plateb a člen mezitím tarif změnil. Adminium neumí s jistotou určit, kolik jich připadlo na tento tarif, a členství proto neukončilo. Spočítejte je a členství zrušte, až bude zaplacena poslední.",
       "price": "Platební služba účtuje jinou cenu, než jakou si toto členství drží.",
       "second": "U platební služby se našlo druhé předplatné tohoto členství: bylo zrušeno a strženou částku jsme vrátili."
     },

@@ -5,6 +5,7 @@
 ### Patch Changes
 
 - e980c83: A staff row's second-factor column (`rules.secondFactor`) now changes when its person sets a second factor up or takes it off after the row was made. Before, the step stopped at the first table of the connection a request cannot name (the sample data ledger, or a table hidden in Studio), so on a real install no row moved until it was saved again. Each table and each connection is now read on its own, and one that cannot be read is logged and passed over.
+- The HTML reader (parse5) moves to 8.1.1, which closes GHSA-wp8c-jm64-5g84: two low surrogates in a row made it throw, so a crafted web page or e-mail could stop the read it was part of.
 - @adminium/adapter-mysql@0.4.6
   - @adminium/adapter-postgres@0.4.6
   - @adminium/adapter-sqlite@0.4.6

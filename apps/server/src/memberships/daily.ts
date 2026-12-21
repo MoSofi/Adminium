@@ -242,8 +242,8 @@ export async function stepOne(deps: MembershipsDailyDeps, settings: MembershipSe
     else tally.settled += 1;
   } else if (due === 'start') {
     if (await startLink(deps, entry, membership, at)) tally.started += 1;
-  } else if (due === null && membership.way === 'provider' && membership.status === 'active' && !membership.cancelAtPeriodEnd && membership.endsOn === null && (await lastPeriodPaid(repo, membership))) {
-    // Its fixed number of periods is paid and its service was not told: told now, not once it has charged another.
+  } else if (due === null && membership.way === 'provider' && membership.status === 'active' && !membership.cancelAtPeriodEnd && membership.endsOn === null && (await lastPeriodPaid(deps, entry, membership).then((last) => last === 'yes' || (last === 'unsure' && !membership.needsLook)))) {
+    // Its fixed number of periods is paid and its service was not told: told now, not once it has charged another. One nobody can count is marked for a person.
     const outcome = await settleMembership(deps, membership.id).catch((error: unknown) => {
       if (error instanceof ServiceAway) return null;
       throw error;
