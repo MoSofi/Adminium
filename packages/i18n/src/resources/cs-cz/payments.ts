@@ -201,6 +201,7 @@ export default {
       "prices": "Počet členství aplikace {app} s cenou nastavenou u {provider}, ne podle jejích plánů: {n}.",
       "pastDue": "Počet členství aplikace {app} po splatnosti: {n}.",
       "stuck": "Počet událostí o členstvích, které se nepodařilo vypořádat: {n}.",
+      "chargedAfter": "Členství aplikace {app}, u nichž PayPal strhával platby i po zrušení: {n}. Teď jsou zrušena definitivně a nic nebylo vráceno. Podívejte se do Platby → Členství a vraťte, co bylo po každém zrušení strženo.",
       "endedTalking": "Členství zde skončilo, ale jeho předplatné u {provider} stále posílá zprávy. Ověřte, že {provider} přestal účtovat platby.",
       "silent": "U {provider} se obnovila členství, ale nepřišla žádná zpráva. Obnovení se nyní zjišťují dotazováním, pomaleji.",
       "putRight": "Počet řádků členů aplikace {app}, které už neodpovídaly jejich členstvím a byly opraveny: {n}.",
@@ -347,6 +348,7 @@ export default {
     "lapsed": "Obnovení se nepovedlo a platební služba to vzdala. Člen se může vrátit zaplacením.",
     "look": {
       "amount": "Za období se účtovala jiná částka než cena, kterou si toto členství drží.",
+      "chargedAfter": "PayPal strhával platby i poté, co člen členství zrušil. Členství je teď zrušeno definitivně. Vraťte, co bylo po zrušení strženo.",
       "binding": "Předplatné u platební služby není to, se kterým se toto členství sjednalo. Člen nemá přístup, dokud se na to někdo nepodívá.",
       "discounted": "U platební služby platí sleva. Člen nemá přístup, dokud se na to někdo nepodívá.",
       "foreign": "Předplatné se u platební služby změnilo způsobem, jaký Adminium nikdy nedělá. Člen nemá přístup, dokud se na to někdo nepodívá.",

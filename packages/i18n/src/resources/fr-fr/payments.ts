@@ -201,6 +201,7 @@ export default {
       "prices": "Adhésions de {app} à un prix fixé chez {provider}, et non à l’une de ses formules : {n}.",
       "pastDue": "Adhésions de {app} en retard de paiement : {n}.",
       "stuck": "Événements liés aux adhésions qui n’ont pas pu être réglés : {n}.",
+      "chargedAfter": "Abonnements de {app} que PayPal a continué à prélever après la résiliation : {n}. Ils sont maintenant résiliés pour de bon et rien n’a été remboursé. Voyez Paiements → Abonnements et remboursez ce qui a été prélevé après chaque résiliation.",
       "endedTalking": "Une adhésion a pris fin ici, mais son abonnement chez {provider} envoie encore des nouvelles. Vérifiez que {provider} ne le facture plus.",
       "silent": "Des adhésions ont été renouvelées chez {provider} sans qu’aucune nouvelle n’arrive. Les renouvellements sont retrouvés en interrogeant le service, plus lentement.",
       "putRight": "Lignes de membres de {app} qui ne correspondaient plus à leurs adhésions, désormais corrigées : {n}.",
@@ -347,6 +348,7 @@ export default {
     "lapsed": "Le renouvellement a échoué et le service de paiement a abandonné. Le membre peut revenir en payant.",
     "look": {
       "amount": "Une période a été facturée d’un autre montant que le prix que garde cette adhésion.",
+      "chargedAfter": "PayPal a continué à prélever après la résiliation du membre. L’adhésion est maintenant résiliée pour de bon. Remboursez ce qui a été prélevé après la résiliation.",
       "binding": "L’abonnement chez le service de paiement n’est pas celui de l’inscription à cette adhésion. Le membre n’a pas d’accès tant que personne n’a regardé.",
       "discounted": "Une remise s’applique chez le service de paiement. Le membre n’a pas d’accès tant que personne n’a regardé.",
       "foreign": "L’abonnement a été modifié chez le service de paiement d’une façon qu’Adminium ne pratique jamais. Le membre n’a pas d’accès tant que personne n’a regardé.",

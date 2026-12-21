@@ -31,6 +31,9 @@
  *     a fresh read of the service in this run, never a move down without one.
  *     With the service unreachable, or network features off, nothing moves.
  *
+ * Before all of these, once: cancels a payment service was never told of are
+ * made good (`lost-cancels.ts`).
+ *
  * Ending a pay-link membership voids its periods still due, which ends their
  * pay pages (the payments row-left watch); money that lands after that goes
  * to a person. Every move is compare-and-set on the version, so a run again,
@@ -44,6 +47,7 @@ import { z } from 'zod';
 import type { JobRegistry } from '../jobs/registry.js';
 import { cancelAtEnd } from './actions.js';
 import { renewLink, RENEW_DAYS_DEFAULT } from './link.js';
+import { healLostCancels } from './lost-cancels.js';
 import { PRICE_SWAP_LEAD_MS, swapPrice } from './staff.js';
 import { mirrorMember, mirrorPeriodState } from './mirror.js';
 import { entryOf, lastPeriodPaid, ServiceAway, settleMembership, type SettleDeps } from './settle.js';
@@ -69,6 +73,8 @@ export type MembershipsDailyDeps = SettleDeps &
 
 export interface MembershipsDailyTally {
   ended: number;
+  /** Lost cancels made good (`lost-cancels.ts`). */
+  healed: number;
   /** Pay-link renewals written due. */
   renewed: number;
   /** Booked pauses begun. */
@@ -155,6 +161,12 @@ export async function runMembershipsDaily(deps: MembershipsDailyDeps, connection
   if (tables.length === 0) return tally;
   const entries = new Map<string, { settings: MembershipSettings; entry: MembershipEntry | null }>();
   for (const settings of tables) entries.set(`${settings.appKey}\u0000${settings.membersTable}`, { settings, entry: await entryOf(settings) });
+  // Cancels a payment service was never told of, looked for once.
+  try {
+    tally.healed += (await healLostCancels(deps, connectionId))?.healed ?? 0;
+  } catch {
+    tally.failed += 1;
+  }
   let after: string | null = null;
   for (;;) {
     const page = await repo.livePage(after, PAGE, connectionId);
@@ -238,7 +250,7 @@ export async function stepOne(deps: MembershipsDailyDeps, settings: MembershipSe
 }
 
 /** An empty tally. */
-export const noTally = (): MembershipsDailyTally => ({ ended: 0, renewed: 0, paused: 0, priced: 0, pastDue: 0, settled: 0, away: 0, notices: 0, decided: 0, failed: 0 });
+export const noTally = (): MembershipsDailyTally => ({ ended: 0, healed: 0, renewed: 0, paused: 0, priced: 0, pastDue: 0, settled: 0, away: 0, notices: 0, decided: 0, failed: 0 });
 
 const payloadSchema = z.object({ connectionId: z.string().min(1).max(64) }).strict();
 

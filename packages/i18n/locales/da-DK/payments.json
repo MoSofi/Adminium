@@ -191,6 +191,7 @@
       "prices": "Medlemskaber i {app} med en pris sat hos {provider}, ikke en af appens planer: {n}.",
       "pastDue": "Forfaldne medlemskaber i {app}: {n}.",
       "stuck": "Hændelser om medlemskaber, der ikke kunne afregnes: {n}.",
+      "chargedAfter": "Medlemskaber i {app}, som PayPal blev ved med at opkræve efter opsigelsen: {n}. De er nu endeligt opsagt, og intet er refunderet. Se Betalinger → Medlemskaber, og betal det tilbage, der er opkrævet efter hver opsigelse.",
       "endedTalking": "Et medlemskab er afsluttet her, men dets abonnement hos {provider} sender stadig nyt. Tjek, at {provider} er holdt op med at trække betaling.",
       "silent": "Medlemskaber blev fornyet hos {provider}, men der kom ingen besked. Fornyelser findes nu ved at spørge, langsommere.",
       "putRight": "Medlemsrækker i {app}, der ikke længere svarede til deres medlemskaber, nu rettet: {n}.",
@@ -337,6 +338,7 @@
     "lapsed": "Fornyelsen mislykkedes, og betalingstjenesten gav op. Medlemmet kan komme tilbage ved at betale.",
     "look": {
       "amount": "En periode blev opkrævet et andet beløb end den pris, dette medlemskab beholder.",
+      "chargedAfter": "PayPal blev ved med at opkræve, efter at medlemmet havde opsagt. Medlemskabet er nu endeligt opsagt. Betal det tilbage, der er opkrævet efter opsigelsen.",
       "binding": "Abonnementet hos betalingstjenesten er ikke det, dette medlemskab blev tegnet med. Medlemmet har ingen adgang, før nogen har set på det.",
       "discounted": "Der gælder en rabat hos betalingstjenesten. Medlemmet har ingen adgang, før nogen har set på det.",
       "foreign": "Abonnementet blev ændret hos betalingstjenesten på en måde, Adminium aldrig gør. Medlemmet har ingen adgang, før nogen har set på det.",
