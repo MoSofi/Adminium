@@ -68,6 +68,7 @@ import type {
   TableBookingRule,
   TableLeaveRule,
   TableOccupiesRule,
+  TableTimetableRule,
   TableCapacityRule,
   EffectiveCapacityRule,
   TablePosting,
@@ -630,6 +631,8 @@ export interface TableRules {
   capacityOwners?: OwnedRule[];
   /** Booking people on this table: no overlap per resource. */
   booking?: TableBookingRule | PlainBooking;
+  /** Its rows are made from a weekly timetable: what a save adds to one (`timetable/fill.ts`). */
+  timetable?: TableTimetableRule;
   /** The table holds leave requests: what a client sends for its decided columns is dropped. */
   leave?: TableLeaveRule;
   /** Columns whose zone-less wall times are read on the venue's clock. */
@@ -1097,6 +1100,7 @@ export function tableRulesFor(target: { view: SnapshotView; table: ResolvedTable
   const occupies = target.table.table?.occupies;
   const booking: TableBookingRule | PlainBooking | undefined = target.table.table?.booking ?? (occupies === undefined ? undefined : { plain: occupies });
   const leave = target.table.table?.leave;
+  const timetable = target.table.table?.timetable;
   const bands = self === undefined ? [] : bandsOf(self, target.view?.model);
   const linkBys = self === undefined ? [] : linkBysOf(self, target.view?.model);
   // A copy through a link another copy fills runs after that copy; one through a band, after what the band reads.
@@ -1128,6 +1132,7 @@ export function tableRulesFor(target: { view: SnapshotView; table: ResolvedTable
     capacityOwners.length === 0 &&
     booking === undefined &&
     leave === undefined &&
+    timetable === undefined &&
     venueLocal.length === 0 &&
     perNight === undefined &&
     follows.length === 0 &&
@@ -1183,6 +1188,7 @@ export function tableRulesFor(target: { view: SnapshotView; table: ResolvedTable
           ...(capacityOwners.length === 0 ? {} : { capacityOwners }),
           ...(booking === undefined ? {} : { booking }),
           ...(leave === undefined ? {} : { leave }),
+          ...(timetable === undefined ? {} : { timetable }),
           ...(venueLocal.length === 0 ? {} : { venueLocal }),
           ...(perNight === undefined ? {} : { perNight }),
           ...(follows.length === 0 ? {} : { follows, followReads }),

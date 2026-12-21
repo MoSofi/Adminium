@@ -13,7 +13,7 @@
 | `references/manifest/requiredschema.md` | requiredSchema | 720 |
 | `references/manifest/requiredschema--table-names-and-prefixed.md` | requiredSchema — Table names and `prefixed` | 1246 |
 | `references/manifest/requiredschema--what-the-plan-does-with-each-table.md` | requiredSchema — What the plan does with each table | 3104 |
-| `references/manifest/requiredschema--tables.md` | requiredSchema — Tables | 5792 |
+| `references/manifest/requiredschema--tables.md` | requiredSchema — Tables | 6010 |
 | `references/manifest/requiredschema--columns.md` | requiredSchema — Columns | 7388 |
 | `references/manifest/requiredschema--columns-2.md` | requiredSchema — Columns (part 2) | 3978 |
 | `references/manifest/requiredschema--column-rules.md` | requiredSchema — Column rules | 7635 |
@@ -35,7 +35,9 @@
 | `references/manifest/requiredschema--capacity-2.md` | requiredSchema — Capacity (part 2) | 5558 |
 | `references/manifest/requiredschema--booking.md` | requiredSchema — Booking | 7410 |
 | `references/manifest/requiredschema--booking-2.md` | requiredSchema — Booking (part 2) | 2165 |
-| `references/manifest/requiredschema--a-resource-and-a-time.md` | requiredSchema — A resource and a time | 5609 |
+| `references/manifest/requiredschema--a-resource-and-a-time.md` | requiredSchema — A resource and a time | 6425 |
+| `references/manifest/requiredschema--a-weekly-timetable.md` | requiredSchema — A weekly timetable | 7518 |
+| `references/manifest/requiredschema--a-weekly-timetable-2.md` | requiredSchema — A weekly timetable (part 2) | 658 |
 | `references/manifest/requiredschema--states.md` | requiredSchema — States | 7604 |
 | `references/manifest/requiredschema--states-2.md` | requiredSchema — States (part 2) | 7486 |
 | `references/manifest/requiredschema--states-3.md` | requiredSchema — States (part 3) | 7516 |
@@ -87,8 +89,5 @@
 | `references/manifest/emails--a-kind-s-purpose.md` | Emails — A kind's purpose | 1036 |
 | `references/manifest/emails--a-survey-s-link.md` | Emails — A survey's link | 4389 |
 | `references/manifest/emails--held-messages.md` | Emails — Held messages | 4100 |
-| `references/manifest/emails--emailtemplates.md` | Emails — emailTemplates | 7452 |
-| `references/manifest/emails--emailtemplates-2.md` | Emails — emailTemplates (part 2) | 7601 |
-| `references/manifest/texts.md` | Texts | 1894 |
 
 More: `references/manifest/INDEX-2.md`

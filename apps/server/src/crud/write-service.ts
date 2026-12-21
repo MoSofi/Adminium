@@ -2417,6 +2417,7 @@ function decideContext(target: WriteTarget, context: WriteContext, now: Date, zo
     relations: target.view?.model?.relations,
     rights: target.rights,
     stamps: context.stamps,
+    timetable: context.timetable,
   };
 }
 
@@ -3654,6 +3655,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
           stored,
           rights: target.rights,
           linkFill: context.linkFill === true,
+          again: context.timetable === true,
           defaultOf: (column) => defaultOfColumn(rules, column, target, settingsReaderOn(opts.settings, target.connectionId)),
         },
       ),
@@ -6026,7 +6028,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
                 target,
                 async () => {
                   // A caller that reads through a scope of its own (a guest's) is shown no more of the row here than there.
-                  const current = posts !== null && input.load !== undefined ? await input.load() : posts !== null || pricing !== null || limits || effectLimits || leaveStep !== null ? ((await fetchByPk(target.db, target.table, pk)) ?? null) : null;
+                  const current = posts !== null && input.load !== undefined ? await input.load() : posts !== null || pricing !== null || booking !== undefined || limits || effectLimits || leaveStep !== null ? ((await fetchByPk(target.db, target.table, pk)) ?? null) : null;
                   const below = input.children === undefined ? [] : await input.children.names();
                   // The rows its effects move, as they will stand: their pools, and the rows they own.
                   const moved = effectLimits ? (await statement(() => effectRows(target.db, { ...target, timezone: zone }, context, clock, checkedValues, Promise.resolve(current)), input.mapError)).filter((effect) => keepsLimits(effect.rules)) : [];
@@ -6036,11 +6038,9 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
                   const bookedDays = await bookingLockNames(below);
                   const merged = { ...(current ?? before ?? {}), ...checkedValues };
                   const ledger: NamedLock[] = [];
-                  // The day a booked row will hold, named here for every change this call writes that is a posting table's or an order's.
-                  if (posts !== null || pricing !== null) {
-                    lockedDays = booking === undefined || current === null || bookingNeed(booking, checkedValues, current) === null ? [] : lockDays(booking, merged, zone ?? 'UTC');
-                    ledger.push(...bookingLocks(target, lockedDays));
-                  }
+                  // The day (or the resources) a booked row will hold, named with the rest: a class whose places are a limit's takes its room here too.
+                  lockedDays = booking === undefined || current === null || bookingNeed(booking, checkedValues, current) === null ? [] : lockDays(booking, merged, zone ?? 'UTC');
+                  ledger.push(...bookingLocks(target, lockedDays));
                   if (posts !== null) {
                     posting = await ledgerStep(
                       async () => {
@@ -6070,7 +6070,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
                     return await write(db);
                   } catch (error) {
                     // The booking's day moved under the lock: the one retry loop names everything again.
-                    if ((posts !== null || pricing !== null) && error instanceof DayMoved) throw new LockMoved('booking day');
+                    if (error instanceof DayMoved) throw new LockMoved('booking day');
                     throw error;
                   }
                 },

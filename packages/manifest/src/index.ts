@@ -174,6 +174,7 @@ export { personImportIssues, personImportSchema, type PersonImport } from './per
 export { INVITED_BY_APP, PEOPLE_MANAGE_GRANT, followsFromSchema, invitedByAppSchema, staffAccountsIssues, staffAccountsSchema, type FollowsFrom, type InvitedByApp, type StaffAccounts } from './staff-accounts.js';
 export { connectedAccountsSchema, type ConnectedAccountsRule } from './connected-accounts.js';
 export { BOOKING_CALENDAR_NOTICE_MAX, bookingCalendarSchema, type BookingCalendar } from './booking-calendar.js';
+export { TIMETABLE_WEEKS_MAX, timetableDecidedColumns, timetableIssues, timetableSchema, type Timetable, type TimetableColumnRule, type TimetableLevel } from './timetable.js';
 export { occupiedColumns, occupiesSchema, type OccupiesRule } from './occupies.js';
 export * from './leave-shape.js';
 export { FROM_TEMPLATE_MAX, fromTemplateIssues, fromTemplateSchema, onlyLink, type FromTemplate } from './from-template.js';

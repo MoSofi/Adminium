@@ -406,6 +406,8 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'table.occupies',
   // A row that takes two resources for the same time, each judged on its own (a class: its teacher and its room).
   'table.occupies.two',
+  // Dated rows made from a weekly timetable, kept in step with it, with the moments booking opens and closes worked out on each.
+  'table.timetable',
   'sequence.sample',
   'email.onlyWith',
   'email.onlyWithout',
@@ -989,6 +991,8 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'table.occupies': '0.3.28',
   // Two resources in one rule, each under its own lock; the refusal names the one that is taken.
   'table.occupies.two': TIMETABLE_FLOOR,
+  // Rows made from weekly slots so many weeks ahead: moved with their slot, left alone where changed by hand, refusals written down.
+  'table.timetable': TIMETABLE_FLOOR,
   // A running number the app's sample rows may take: the next real row follows them.
   'sequence.sample': '0.3.28',
   // The parts of an app its owner switches on and off, and everything that names one.
@@ -1745,6 +1749,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
     }
     if (table['occupies'] !== undefined) out.push({ word: 'table.occupies', path: `${at}.occupies` });
     if (isDoc(table['occupies']) && Array.isArray(table['occupies']['resource'])) out.push({ word: 'table.occupies.two', path: `${at}.occupies.resource` });
+    if (table['timetable'] !== undefined) out.push({ word: 'table.timetable', path: `${at}.timetable` });
     if (table['leave'] !== undefined) out.push({ word: 'table.leave', path: `${at}.leave` });
     if (isDoc(table['leave']) && table['leave']['absenceByTeam'] !== undefined) out.push({ word: 'table.leave.absenceByTeam', path: `${at}.leave.absenceByTeam` });
     if (table['desk'] !== undefined) out.push({ word: 'table.desk', path: `${at}.desk` });

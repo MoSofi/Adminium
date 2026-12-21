@@ -269,6 +269,31 @@ export const appliedSchema = z.array(
   }),
 );
 export const toldSchema = z.array(z.object({ column: z.string(), note: z.literal('better-offer-applied'), name: z.string() }));
+/**
+ * What a save of a weekly slot, or of a closure, would do to the dated rows of
+ * its timetable (`timetable/preview.ts`): every row the caller may read, with
+ * what would become of it, and how many people are in it.
+ */
+export const timetablePreviewSchema = z.object({
+  rows: z.array(
+    z.object({
+      /** The row's key; null for one that would be made. */
+      id: z.union([z.string(), z.number(), z.null()]),
+      what: z.enum(['made', 'moved', 'changed', 'removed', 'kept', 'refused']),
+      day: z.string().nullable(),
+      start: z.string().nullable(),
+      end: z.string().nullable(),
+      from: z.object({ day: z.string().nullable(), start: z.string().nullable(), end: z.string().nullable() }).optional(),
+      because: z.enum(['held', 'past', 'by-hand', 'made-by-hand']).optional(),
+      resource: z.string().optional(),
+      columns: z.array(z.string()).optional(),
+      byHand: z.array(z.string()).optional(),
+      held: z.number(),
+    }),
+  ),
+  counts: z.object({ made: z.number(), moved: z.number(), changed: z.number(), removed: z.number(), kept: z.number(), refused: z.number(), held: z.number() }),
+  elsewhere: z.number(),
+});
 /** A save, or a quote of one, that gives money back: what was left to give back before it, and what each of the order's payments took, has given back and may still be given. */
 export const refundSchema = z.object({
   refundable: z.string(),
@@ -279,6 +304,7 @@ export const refundSchema = z.object({
 export const paymentSchema = z.object({ amount: z.string(), due: z.string(), balanceAfter: z.string().optional() });
 
 export const recordDryRunReply = z.object({
+  timetable: timetablePreviewSchema.optional(),
   applied: appliedSchema.optional(),
   refund: refundSchema.optional(),
   told: toldSchema.optional(),
@@ -424,6 +450,7 @@ export const recordChangeDryRunBody = z.object({
  * the night — the nights it would then be made of.
  */
 export const recordChangeDryRunReply = z.object({
+  timetable: timetablePreviewSchema.optional(),
   applied: appliedSchema.optional(),
   refund: refundSchema.optional(),
   told: toldSchema.optional(),

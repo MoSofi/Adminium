@@ -18,7 +18,7 @@
  * contradicted by the database.
  */
 import { parseEnumCheck, type ColumnModel, type DatabaseModel, type LogicalType, type RelationKind, type TableModel } from '@adminium/engine';
-import { DESK_COLUMNS, DESK_HELP_COLUMNS, DESK_HELP_KEYS, DESK_SETUP_COLUMNS, DESK_TABLE_KEYS, DESK_TICKET_COLUMNS, type DeskKeptKey, type DeskSetupKey, LEAVE_COLUMNS, LEAVE_REQUEST_COLUMNS, LEAVE_SETUP_COLUMNS, LEAVE_TABLE_KEYS, type LeaveKeptKey, type LeaveSetupKey, dayColumns, FILE_COLUMN_KINDS, FILE_COLUMN_MAX_BYTES, FILE_UPLOAD_KINDS, MEDIA_PLAY_KINDS, takesMediaOnly, formulaColumns, formulaExprSchema, isChangeEffect, isJoinColumn, isTextFormula, momentColumns, notPastIssues, supersedesIssues, undoMoveIssues, type States } from '@adminium/manifest';
+import { DESK_COLUMNS, DESK_HELP_COLUMNS, DESK_HELP_KEYS, DESK_SETUP_COLUMNS, DESK_TABLE_KEYS, DESK_TICKET_COLUMNS, type DeskKeptKey, type DeskSetupKey, LEAVE_COLUMNS, LEAVE_REQUEST_COLUMNS, LEAVE_SETUP_COLUMNS, LEAVE_TABLE_KEYS, type LeaveKeptKey, type LeaveSetupKey, dayColumns, FILE_COLUMN_KINDS, FILE_COLUMN_MAX_BYTES, FILE_UPLOAD_KINDS, MEDIA_PLAY_KINDS, takesMediaOnly, formulaColumns, formulaExprSchema, isChangeEffect, isJoinColumn, isTextFormula, momentColumns, notPastIssues, supersedesIssues, undoMoveIssues, type States, type Timetable } from '@adminium/manifest';
 
 import { storedAdjust, storedCheck, storedPosting } from '@adminium/meta';
 import { z } from 'zod';
@@ -1671,6 +1671,47 @@ export function occupiesRuleIssue(raw: unknown, table: TableModel, model: Databa
     }
   }
   return null;
+}
+
+/**
+ * A timetable (`table.timetable`) against the model as it stands: the word
+ * parses, and every table and column it names is there.
+ */
+export function timetableRuleIssue(raw: unknown, table: TableModel, model: DatabaseModel): string | null {
+  const value = (raw ?? {}) as unknown as Timetable;
+  const lacks = (of: TableModel, names: readonly (string | undefined)[]): string | null => {
+    const gone = names.find((name) => name !== undefined && !of.columns.some((column) => column.name === name));
+    return gone === undefined ? null : `${of.name} has no column ${JSON.stringify(gone)}, which its timetable reads.`;
+  };
+  const elsewhere = (id: string, names: readonly (string | undefined)[]): string | null => {
+    const of = model.tables.find((candidate) => candidate.id === id);
+    return of === undefined ? `There is no table ${JSON.stringify(id)} for the timetable of ${table.name}.` : lacks(of, names);
+  };
+  const { slots, time, person, closures, refusals } = value;
+  const levels = (value.rules ?? []).flatMap((rule) => ('hoursBefore' in rule ? rule.hoursBefore : 'opens' in rule ? [...rule.opens.days, ...(rule.opens.weekly === undefined ? [] : [rule.opens.weekly.when, rule.opens.weekly.weekday, rule.opens.weekly.time])] : 'takes' in rule ? rule.takes : rule.less));
+  return (
+    lacks(table, [
+      slots.link,
+      slots.day,
+      time.start,
+      time.end,
+      time.byHand,
+      person?.column,
+      person?.usual,
+      value.state.column,
+      value.place,
+      ...value.held,
+      ...(value.refresh ?? []),
+      ...(value.carries ?? []).flatMap((group) => [group.byHand, ...group.columns.map((pair) => pair.column)]),
+      ...(value.rules ?? []).flatMap((rule) => [rule.column, 'of' in rule ? rule.of : undefined]),
+      ...levels.map((level) => ('via' in level ? level.via : undefined)),
+    ]) ??
+    elsewhere(slots.table, [slots.weekday, slots.starts, slots.minutes, slots.from, slots.until, slots.active, slots.since, slots.place, person?.from, ...(value.carries ?? []).flatMap((group) => group.columns.map((pair) => pair.from))]) ??
+    (closures === undefined ? null : elsewhere(closures.table, [closures.from, closures.to, closures.active, closures.place])) ??
+    elsewhere(refusals.table, [refusals.link, refusals.day, refusals.reason, refusals.detail, refusals.seen]) ??
+    (typeof value.ahead === 'number' ? null : elsewhere(value.ahead.table, [value.ahead.column])) ??
+    levels.reduce<string | null>((issue, level) => issue ?? ('table' in level ? elsewhere(level.table, [level.column]) : null), null)
+  );
 }
 
 export function bookingRuleIssue(raw: unknown, table: TableModel, model: DatabaseModel): string | null {

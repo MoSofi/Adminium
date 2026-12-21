@@ -1655,6 +1655,41 @@ export const overridePatchSchema = z.discriminatedUnion('op', [
       .strict(),
   }),
   /*
+   * Dated rows made from a weekly timetable (`table.timetable`): the app's
+   * word as its manifest checked it, every table it names by its id in the
+   * snapshot. The manifest package holds the shape; here only its bounds.
+   */
+  z.object({
+    op: z.literal('table.timetable'),
+    value: z
+      .object({
+        slots: z.record(z.string().min(1).max(32), z.string().min(1).max(256)),
+        time: z.object({ start: bookingName, end: bookingName, byHand: bookingName }).strict(),
+        carries: z.array(z.object({ byHand: bookingName, columns: z.array(z.object({ column: bookingName, from: bookingName }).strict()).min(1).max(8), kept: z.literal(true).optional() }).strict()).max(8).optional(),
+        person: z.object({ column: bookingName, from: bookingName, usual: bookingName }).strict().optional(),
+        ahead: z.union([z.number().int().min(1).max(52), z.object({ table: bookingTable, column: bookingName }).strict()]),
+        state: z.object({ column: bookingName, open: z.string().min(1), cancelled: z.string().min(1) }).strict(),
+        held: z.array(bookingName).min(1).max(4),
+        place: bookingName.optional(),
+        closures: z.object({ table: bookingTable, from: bookingName, to: bookingName, active: bookingName.optional(), place: bookingName.optional() }).strict().optional(),
+        refusals: z
+          .object({
+            table: bookingTable,
+            link: bookingName,
+            day: bookingName,
+            reason: bookingName,
+            reasons: z.array(z.object({ resource: bookingName, value: z.string().min(1) }).strict()).max(2),
+            other: z.string().min(1),
+            detail: bookingName.optional(),
+            seen: bookingName.optional(),
+          })
+          .strict(),
+        refresh: z.array(bookingName).min(1).max(4).optional(),
+        rules: z.array(z.record(z.string().min(1).max(32), z.unknown())).min(1).max(16).optional(),
+      })
+      .strict(),
+  }),
+  /*
    * The table of leave requests (`table.leave`): the app's leave tables, each
    * by its id in the snapshot. Their columns are fixed by the manifest package.
    */
