@@ -67,6 +67,23 @@ export type Release = z.infer<typeof releaseSchema>;
 /** Newest first — the page renders in array order. */
 const RAW: unknown = [
   {
+    version: '0.4.5',
+    date: '2026-12-21',
+    title: 'A chat that knows who is there, a trusted desk door, and the console called Admin',
+    summary:
+      'A website chat says whether someone is available and can know a visitor your own website signed in, a help desk takes requests from another service through a trusted door, add-on pages can use Adminium Studio and the install’s own AI, and the admin console is called Admin in every word a person reads.',
+    changes: [
+      { tag: 'New', text: 'Each person who answers chats has an “Available” switch, and a website chat can show itself open only while someone is there; its window says plainly when nobody is available.' },
+      { tag: 'New', text: 'A website chat can know a visitor who is signed in on one of your listed websites (an Ed25519 key under “Your websites”, `adminium.chat.identity()` and `adminium.chat.forget()`); lines written before the sign-in are marked, and a sign-out is forgotten on the server.' },
+      { tag: 'New', text: 'A help desk’s trusted door for another service (`desk:@:intake`): requests for a person that service signed in are worked at once, and a guest confirms by mail.' },
+      { tag: 'New', text: 'Add-on pages can make texts and pictures with the install’s own AI (Make content with AI, `ai.make`) and, where the operator switched it on, use Adminium Studio; a file AI made carries a “Made with AI” chip.' },
+      { tag: 'New', text: 'A host’s own add-ons (`ADMINIUM_OPERATOR_ADD_ONS`) are installed and kept up to date at every boot.' },
+      { tag: 'Improved', text: 'The admin console is called Admin, not Studio, in the menus, messages, docs and skills, in every language; its addresses stay the same.' },
+      { tag: 'Improved', text: 'A free trial’s strip says it has no backups, in place of the test-environment warning.' },
+      { tag: 'Fixed', text: 'An add-on with roles or pages but no tables installs again; two presses of a desk form with one retry key make one request; a desk address with an invisible character is refused; an API key is looked up once per request.' },
+    ],
+  },
+  {
     version: '0.4.4',
     date: '2026-12-21',
     title: 'A buyer’s withdrawal, owner-decided cancellations, and three fixed engine quirks',
