@@ -106,7 +106,8 @@ export async function runTimetables(deps: TimetableDeps, connectionId: string, n
   const view = await deps.viewFor(connectionId);
   if (view === null) return total;
   const tables = timetableTables(view);
-  if (tables.length === 0) return total;
+  // A database Adminium only reads is never written, here neither.
+  if (tables.length === 0 || (await deps.manager.mustFind(connectionId)).readOnly) return total;
   const { db, dialect } = await deps.manager.data(connectionId);
   const zone = (await connectionTenantConfig(deps.meta, connectionId))?.timezone ?? 'UTC';
   for (const { table, rule } of tables) {
@@ -481,7 +482,7 @@ const jobOf = (connectionId: string): EnqueueJobInput => ({ kind: TIMETABLE_JOB_
 export async function enqueueTimetables(deps: TimetableDeps & { enqueue: Enqueue }): Promise<number> {
   let queued = 0;
   for (const connection of await deps.manager.connections.list()) {
-    if (connection.disabled) continue;
+    if (connection.disabled || connection.readOnly) continue;
     const view = await deps.viewFor(connection.id).catch(() => null);
     if (view === null || timetableTables(view).length === 0) continue;
     const state = await timetableRunsRepo(deps.meta).read(connection.id);

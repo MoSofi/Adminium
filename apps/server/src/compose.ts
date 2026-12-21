@@ -2238,7 +2238,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     resolveUser: (req) => req.user ?? null,
     // Registers the export-run / import-run / report-run handlers on the shared
     // registry — the same instances the exports/imports routes receive below.
-    dataIo: { manager, storage, storageCrypto, writes: recordWrites, widgetCache: widgetDataCache, outbox: outboxProducers },
+    dataIo: { manager, storage, storageCrypto, writes: recordWrites, widgetCache: widgetDataCache, outbox: outboxProducers, imported: async (connectionId: string) => app.hasDecorator('timetableRows') ? app.timetableRows.ask(connectionId) : undefined },
     // The realtime hub authorizes a SUBSCRIBED USER, not a request, so it cannot
     // reuse `request.can()` (which caches per request and needs a principal on
     // one). It goes through the same resolver + the same decision function the
