@@ -74,6 +74,7 @@ const RAW: unknown = [
       'In an app that shows who has a second factor, such as Learning Platform, a staff row now changes by itself when its person sets one up or takes it off.',
     changes: [
       { tag: 'Fixed', text: 'A staff row says yes as soon as its person sets up a second factor, and no when they take it off. Before, the row kept its old answer until someone saved it again.' },
+      { tag: 'Fixed', text: 'A crafted text in a web page or an e-mail can no longer stop the HTML reader (a published weakness in the parse5 library, now at 8.1.1).' },
     ],
   },
   {
