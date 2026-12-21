@@ -642,10 +642,11 @@ export interface TableQuizRule {
  * `shared` it; with `hours`, the resource has a row for the weekday and a
  * timed row lies inside it. `hours.table` is an id in the snapshot. A `day`
  * with `until` is a span of whole days, both counted; an empty `until` has
- * no end.
+ * no end. Two resources (a class's teacher and its room) are each judged on
+ * their own, for overlap alone.
  */
 export interface TableOccupiesRule {
-  resource: string;
+  resource: string | [string, string];
   start?: string;
   minutes?: string;
   end?: string;

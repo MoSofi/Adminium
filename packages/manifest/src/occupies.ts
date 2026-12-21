@@ -12,6 +12,11 @@
  *    inside them. A resource with no row for a weekday does not work it;
  *    one with no rows at all keeps no week and is held to none.
  *
+ * A row may take TWO resources for the same time (`resource: ["teacher_id",
+ * "room_id"]`): a class takes its teacher and its room. Each is judged on its
+ * own, so one row that names no room still takes its teacher, and a refusal
+ * says which of the two is taken. Two resources are judged for overlap alone.
+ *
  * The time is a start with its minutes or its end, or a whole `day`. A row
  * with no resource, or no time yet, takes nothing and is not judged.
  *
@@ -30,8 +35,8 @@ import { refSchema, valueFits, type ColumnShape, type ReferenceIssue, type Table
 
 export const occupiesSchema = z
   .object({
-    /** What is taken: a link to the resource's row, or any column that names it. */
-    resource: refSchema,
+    /** What is taken: a link to the resource's row, or any column that names it; two of them for a row that takes both at once. */
+    resource: z.union([refSchema, z.tuple([refSchema, refSchema])]),
     /** When the row starts: a `timestamptz`, read in the venue's zone. With `minutes` or `end`. */
     start: refSchema.optional(),
     /** How long it lasts: an int column of the row. */
@@ -55,9 +60,14 @@ export const occupiesSchema = z
   .refine((rule) => rule.day === undefined || (rule.minutes === undefined && rule.end === undefined), { message: 'a whole `day` takes no `minutes` and no `end`' })
   .refine((rule) => rule.until === undefined || rule.day !== undefined, { message: '`until` is the last day of a span that starts on a `day`: name the `day`' })
   .refine((rule) => rule.until === undefined || (rule.hours === undefined && rule.shared === undefined), { message: 'a span of days (`until`) is judged for overlap alone: it has no `hours` and is not `shared`' })
+  .refine((rule) => typeof rule.resource === 'string' || (rule.hours === undefined && rule.shared === undefined), { message: 'two resources are judged for overlap alone: `hours` and `shared` go with one `resource`' })
+  .refine((rule) => typeof rule.resource === 'string' || rule.resource[0] !== rule.resource[1], { message: 'the two resources are two different columns' })
   .refine((rule) => rule.shared !== true || rule.hours !== undefined, { message: 'rows that share the time are judged by the resource\'s `hours` alone: name them' })
   .refine((rule) => rule.hours === undefined || (rule.hours.opens === undefined) === (rule.hours.closes === undefined), { message: 'hours name both when the day opens and when it closes, or neither' });
 export type OccupiesRule = z.infer<typeof occupiesSchema>;
+
+/** The columns that name what a row takes: one, or two. */
+export const occupiedColumns = (rule: { resource: string | readonly string[] }): readonly string[] => (typeof rule.resource === 'string' ? [rule.resource] : rule.resource);
 
 /** Everything in a table's rule that names something the manifest does not declare, or a column of the wrong kind. */
 export function occupiesIssues(table: TableShape, rule: OccupiesRule, index: TableIndex, at: (...rest: (string | number)[]) => (string | number)[]): ReferenceIssue[] {
@@ -79,7 +89,8 @@ export function occupiesIssues(table: TableShape, rule: OccupiesRule, index: Tab
     }
     return found;
   };
-  const resource = want(table.ref, rule.resource, null, here('resource'), '');
+  const resources = occupiedColumns(rule).map((column, n) => want(table.ref, column, null, typeof rule.resource === 'string' ? here('resource') : here('resource', n), ''));
+  const resource = resources[0];
   if (rule.start !== undefined) want(table.ref, rule.start, ['timestamptz'], here('start'), 'a timestamptz');
   if (rule.minutes !== undefined) want(table.ref, rule.minutes, ['int', 'bigint'], here('minutes'), 'an int');
   if (rule.end !== undefined) want(table.ref, rule.end, ['timestamptz'], here('end'), 'a timestamptz');
@@ -99,7 +110,7 @@ export function occupiesIssues(table: TableShape, rule: OccupiesRule, index: Tab
     // The two name the same thing: both links to one table, or two plain columns of one type.
     if (resource !== undefined && theirs !== undefined) {
       const same = resource.type === 'fk' || theirs.type === 'fk' ? resource.type === theirs.type && resource.references === theirs.references : resource.type === theirs.type;
-      if (!same) out.push({ path: here('hours', 'resource'), message: `"${hours.table}.${hours.resource}" does not name what "${table.ref}.${rule.resource}" names` });
+      if (!same) out.push({ path: here('hours', 'resource'), message: `"${hours.table}.${hours.resource}" does not name what "${table.ref}.${occupiedColumns(rule)[0]!}" names` });
     }
     const weekday = want(hours.table, hours.weekday, ['enum'], here('hours', 'weekday'), `an enum of ${BOOKING_WEEKDAYS.join(', ')}`);
     if (weekday !== undefined && (weekday.enum ?? []).join(',') !== BOOKING_WEEKDAYS.join(',')) out.push({ path: here('hours', 'weekday'), message: `"${hours.table}.${hours.weekday}" must be an enum of ${BOOKING_WEEKDAYS.join(', ')}` });

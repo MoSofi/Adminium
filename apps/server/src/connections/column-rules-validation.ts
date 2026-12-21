@@ -1638,7 +1638,11 @@ export function deskRuleIssue(raw: unknown, table: TableModel, model: DatabaseMo
 export function occupiesRuleIssue(raw: unknown, table: TableModel, model: DatabaseModel): string | null {
   const value = (raw ?? {}) as Value;
   const own = (name: unknown) => table.columns.find((c) => c.name === String(name));
-  for (const key of ['resource', 'start', 'minutes', 'end', 'day', 'until']) {
+  const resources = Array.isArray(value['resource']) ? (value['resource'] as unknown[]) : [value['resource']];
+  for (const name of resources) if (own(name) === undefined) return `${table.name} has no column ${JSON.stringify(name)}.`;
+  if (resources.length > 1 && resources[0] === resources[1]) return 'The two resources are two different columns.';
+  if (resources.length > 1 && (value['hours'] !== undefined || value['shared'] === true)) return 'Two resources are judged for overlap alone: hours and shared go with one resource.';
+  for (const key of ['start', 'minutes', 'end', 'day', 'until']) {
     if (value[key] !== undefined && own(value[key]) === undefined) return `${table.name} has no column ${JSON.stringify(value[key])}.`;
   }
   const counted = (value['countWhere'] as Value | undefined)?.['column'];

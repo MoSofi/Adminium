@@ -174,7 +174,7 @@ export { personImportIssues, personImportSchema, type PersonImport } from './per
 export { INVITED_BY_APP, PEOPLE_MANAGE_GRANT, followsFromSchema, invitedByAppSchema, staffAccountsIssues, staffAccountsSchema, type FollowsFrom, type InvitedByApp, type StaffAccounts } from './staff-accounts.js';
 export { connectedAccountsSchema, type ConnectedAccountsRule } from './connected-accounts.js';
 export { BOOKING_CALENDAR_NOTICE_MAX, bookingCalendarSchema, type BookingCalendar } from './booking-calendar.js';
-export { occupiesSchema, type OccupiesRule } from './occupies.js';
+export { occupiedColumns, occupiesSchema, type OccupiesRule } from './occupies.js';
 export * from './leave-shape.js';
 export { FROM_TEMPLATE_MAX, fromTemplateIssues, fromTemplateSchema, onlyLink, type FromTemplate } from './from-template.js';
 export { EXPIRY_NOTICE_DAYS_MAX, RECORDS_EXPIRING_KIND, expiryNoticeIssues, expiryNoticeSchema, type ExpiryNotice } from './expiry-notice.js';
@@ -789,7 +789,7 @@ export {
   type PartOrigin,
 } from './compose.js';
 export { EMBED_MAX_PATHS, EMBED_MODES, embedOfDocument, frontendEmbedSchema, isEmbedPath, type EmbedMode, type EmbedScreen, type FrontendEmbed } from './embed.js';
-export { ADD_ON_INSTALL_BLOCKS, CONSENT_CONFIRM_FLOOR, DESK_INTAKE_FLOOR, FILE_COLUMN_EARLIER_MAX_BYTES, GATED_MEDIA_FLOOR, INSTALL_FLOOR_WORD_NAMES, LEARNING_GATES_FLOOR, PUBLIC_ENTRIES_EARLIER_MAX, QUIZ_FLOOR, REVIEW_MODERATION_FLOOR, SCHOOL_PEOPLE_FLOOR, SMS_WORDS_FLOOR, STAFF_PERSON_FLOOR, WORD_FLOORS, installFloorWords, type ManifestWord, type ManifestWordName } from './words.js';
+export { ADD_ON_INSTALL_BLOCKS, CONSENT_CONFIRM_FLOOR, DESK_INTAKE_FLOOR, FILE_COLUMN_EARLIER_MAX_BYTES, GATED_MEDIA_FLOOR, INSTALL_FLOOR_WORD_NAMES, LEARNING_GATES_FLOOR, PUBLIC_ENTRIES_EARLIER_MAX, QUIZ_FLOOR, REVIEW_MODERATION_FLOOR, SCHOOL_PEOPLE_FLOOR, SMS_WORDS_FLOOR, STAFF_PERSON_FLOOR, TIMETABLE_FLOOR, WORD_FLOORS, installFloorWords, type ManifestWord, type ManifestWordName } from './words.js';
 export {
   LEDGERS_MAX,
   LEDGER_ACTIONS_MAX,

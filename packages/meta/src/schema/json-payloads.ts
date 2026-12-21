@@ -1640,7 +1640,8 @@ export const overridePatchSchema = z.discriminatedUnion('op', [
     op: z.literal('table.occupies'),
     value: z
       .object({
-        resource: bookingName,
+        /** One resource, or the two a row takes at once. */
+        resource: z.union([bookingName, z.tuple([bookingName, bookingName])]),
         start: bookingName.optional(),
         minutes: bookingName.optional(),
         end: bookingName.optional(),
