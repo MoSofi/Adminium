@@ -1,5 +1,11 @@
 # @adminium/legal-kit
 
+## 0.4.5
+
+### Patch Changes
+
+- 8e42ddb: The admin console is called Admin, not Studio, in every word a person reads: the user menu, "Go to Admin", paths such as "Admin → Settings → AI", the server's and the CLI's messages, the docs and the skills. Each language uses its own word: Verwaltung, Administration, Administrace, 管理后台, 管理後台, لوحة الإدارة. Addresses (`/studio/…`) and code names do not change.
+
 ## 0.4.4
 
 ### Patch Changes

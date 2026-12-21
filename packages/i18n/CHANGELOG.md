@@ -1,5 +1,22 @@
 # @adminium/i18n
 
+## 0.4.5
+
+### Patch Changes
+
+- 8e42ddb: The admin console is called Admin, not Studio, in every word a person reads: the user menu, "Go to Admin", paths such as "Admin → Settings → AI", the server's and the CLI's messages, the docs and the skills. Each language uses its own word: Verwaltung, Administration, Administrace, 管理后台, 管理後台, لوحة الإدارة. Addresses (`/studio/…`) and code names do not change.
+- f22aabe: Adminium Studio for add-on pages: with `ADMINIUM_STUDIO_URL` set (and `ADMINIUM_STUDIO_KEY`, or the AI gateway's token while the gateway has Studio's origin), `GET /api/v1/ai/studio/presets`, `GET …/credits`, `POST …/runs` and `GET …/runs/:id` forward a person's runs to Studio, behind the new right "Make content with AI" (`ai.make`, Admin and Super Admin; backfilled on existing installs). Only the record columns a preset reads leave the server, as the person reads them, and pictures only cleaned; the pictures Studio makes are kept as the person's own unattached files, marked as made with AI. The data kit gains `studio` (`available`, `presets()`, `credits()`, `run()`, `poll()`), absent on older hosts. Unset, Studio is off: the routes answer 404 `STUDIO_OFF`.
+  
+  Studio is told this server's apps and add-ons apart (`apps`, `addons`), as its presets read them, so presets that keep their results in an add-on (Media) are offered. A run's numbers pass through, and its new rows (`rows`) too, for the page to save as the person: each row's table as this database names it (an add-on's prefixed table, `media_media` for Media's `media`) and each picture of the run it takes by the file id the picture was kept as. The server writes none of them.
+  
+  `GET /api/v1/ai/studio/presets` (and the data kit's `studio.presets()`) also answers `tables`: for each app and add-on installed here, its short table names as this database names them (`{ "ecommerce-shop": { "products": "ecommerce_shop_products" } }`), for an add-on page's record picker and saves. A run's `record.table` may be the preset's short name: it is found as this database names it.
+- 6def1ba: A website chat's window says plainly when nobody is available: in hours, with "Show as open only while someone is available" on and nobody there, the line under the business's name reads "Nobody is available right now. Someone will answer as soon as they're in." in the visitor's language, and the chat can still be started. It goes back to the hours as soon as someone comes in.
+- fd887d4: The website loader takes a provider from a site whose visitors sign in: `adminium.chat.identity(provider)`, where the provider fetches a short-lived signed token from the site itself, and `adminium.chat.forget()` on sign-out. The loader asks it only when the chat frame asks, one call at a time and six a minute, posts the token to the chat frame alone, and asks nothing while a form or an app of the same server is drawn on the page. The chat window says "Signed in as" the address the site proved, never asks for one, and drops a kept chat when another person, or nobody, is signed in now. Privacy and public pages shows each website's key by its fingerprint, with Add a key, Replace and Remove key, in all eight languages.
+- 15597f1: A host's own add-ons: `ADMINIUM_OPERATOR_ADD_ONS` names a folder of `<key>-<version>.tgz` beside their `.integrity`, laid out like the bundled set. Every boot seeds them with the operator's trust, installs each one that is not installed (once per server, by nobody) and updates each to the newest version in the folder, never down. A tarball whose sidecar does not match is refused and logged, and the boot goes on; one that keeps tables of its own is seeded, not installed. An admin can switch such an add-on's page off but can't uninstall it (`409 ADD_ON_FROM_HOST`): the Add-ons page says "Provided by your host" in place of the button, and `GET /api/v1/add-ons` marks it `providedByHost`. The image's bundled set is still seeded from its own folder. Unset, nothing changes.
+  
+  An operator add-on that keeps no tables but installs on a database (it declares `roles`, as the Studio add-on does) is installed on the server's one database at boot; with none, or more than one to choose from, it is seeded and logged, and the next boot tries again.
+- 586e44b: A free trial's strip now says it has no backups, in place of the test-environment warning: "Trials have no backups. Export anything you want to keep.", drawn as calmly as the days strip below it.
+
 ## 0.4.4
 
 No changes in this release.

@@ -1,5 +1,29 @@
 # @adminium/desktop
 
+## 0.4.5
+
+### Patch Changes
+
+- 8e42ddb: The admin console is called Admin, not Studio, in every word a person reads: the user menu, "Go to Admin", paths such as "Admin → Settings → AI", the server's and the CLI's messages, the docs and the skills. Each language uses its own word: Verwaltung, Administration, Administrace, 管理后台, 管理後台, لوحة الإدارة. Addresses (`/studio/…`) and code names do not change.
+- Updated dependencies [8e42ddb]
+- Updated dependencies [c2cb773]
+- Updated dependencies [f22aabe]
+- Updated dependencies [359ef79]
+- Updated dependencies [8c99d9b]
+- Updated dependencies [39c174d]
+- Updated dependencies [d1be4ca]
+- Updated dependencies [5b8306a]
+- Updated dependencies [c468ce9]
+- Updated dependencies [9e2f20e]
+- Updated dependencies [e308314]
+- Updated dependencies [f29033d]
+- Updated dependencies [15597f1]
+- Updated dependencies [02ce7db]
+  - @adminium/server@0.4.5
+  - @adminium/adapter-mysql@0.4.5
+  - @adminium/adapter-postgres@0.4.5
+  - @adminium/adapter-sqlite@0.4.5
+
 ## 0.4.4
 
 ### Patch Changes

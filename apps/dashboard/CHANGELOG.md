@@ -1,5 +1,43 @@
 # @adminium/dashboard
 
+## 0.4.5
+
+### Patch Changes
+
+- 8e42ddb: The admin console is called Admin, not Studio, in every word a person reads: the user menu, "Go to Admin", paths such as "Admin → Settings → AI", the server's and the CLI's messages, the docs and the skills. Each language uses its own word: Verwaltung, Administration, Administrace, 管理后台, 管理後台, لوحة الإدارة. Addresses (`/studio/…`) and code names do not change.
+- c2cb773: Own-key AI for add-on pages: `POST /api/v1/ai/make/text` answers a prompt through the install's own AI connection, on the person's daily AI allowance (with a JSON schema, the reply comes back as its object, checked and asked again once), and `POST /api/v1/ai/make/pictures` makes up to four pictures with the picture service chosen for the Designer, on its daily counts, kept as the person's own unattached files marked as made with AI. Both need "Make content with AI" (`ai.make`), as a signed-in person, and are audited without the words. The data kit gains `ai` (`text()`, `pictures()`), absent on older hosts.
+  
+  Adminium Studio: a print PDF or a video a run makes is kept as the person's own file, as its pictures are (where `files.allowedTypes` takes the kind; one that is not kept is said in the run's `notes`, beside Studio's own), and a new row names it by file id. A long job answers 202 with `poll_after` and `queued`. A preset may take up to 8 photos (its `max_pictures`), and read the one row of a settings table (an add-on's own when it names one; never a secret or personal column). The runs this server starts are kept in a new table (migration 0234) for a week, so a long job is polled by its own person after a restart too, and its results are kept once.
+- f22aabe: Adminium Studio for add-on pages: with `ADMINIUM_STUDIO_URL` set (and `ADMINIUM_STUDIO_KEY`, or the AI gateway's token while the gateway has Studio's origin), `GET /api/v1/ai/studio/presets`, `GET …/credits`, `POST …/runs` and `GET …/runs/:id` forward a person's runs to Studio, behind the new right "Make content with AI" (`ai.make`, Admin and Super Admin; backfilled on existing installs). Only the record columns a preset reads leave the server, as the person reads them, and pictures only cleaned; the pictures Studio makes are kept as the person's own unattached files, marked as made with AI. The data kit gains `studio` (`available`, `presets()`, `credits()`, `run()`, `poll()`), absent on older hosts. Unset, Studio is off: the routes answer 404 `STUDIO_OFF`.
+  
+  Studio is told this server's apps and add-ons apart (`apps`, `addons`), as its presets read them, so presets that keep their results in an add-on (Media) are offered. A run's numbers pass through, and its new rows (`rows`) too, for the page to save as the person: each row's table as this database names it (an add-on's prefixed table, `media_media` for Media's `media`) and each picture of the run it takes by the file id the picture was kept as. The server writes none of them.
+  
+  `GET /api/v1/ai/studio/presets` (and the data kit's `studio.presets()`) also answers `tables`: for each app and add-on installed here, its short table names as this database names them (`{ "ecommerce-shop": { "products": "ecommerce_shop_products" } }`), for an add-on page's record picker and saves. A run's `record.table` may be the preset's short name: it is found as this database names it.
+- d1be4ca: A signed-in website chat is forgotten on the server as soon as it is checked and another person, or nobody, is signed in now, and when the website's sign-out tells the chat window (`adminium.chat.forget()`): its last check is cleared, no ticket made from it is vouched for, and the window holding it starts afresh until the same account checks in again.
+- 6def1ba: A website chat's window says plainly when nobody is available: in hours, with "Show as open only while someone is available" on and nobody there, the line under the business's name reads "Nobody is available right now. Someone will answer as soon as they're in." in the visitor's language, and the chat can still be started. It goes back to the hours as soon as someone comes in.
+- fd887d4: The website loader takes a provider from a site whose visitors sign in: `adminium.chat.identity(provider)`, where the provider fetches a short-lived signed token from the site itself, and `adminium.chat.forget()` on sign-out. The loader asks it only when the chat frame asks, one call at a time and six a minute, posts the token to the chat frame alone, and asks nothing while a form or an app of the same server is drawn on the page. The chat window says "Signed in as" the address the site proved, never asks for one, and drops a kept chat when another person, or nobody, is signed in now. Privacy and public pages shows each website's key by its fingerprint, with Add a key, Replace and Remove key, in all eight languages.
+- f29033d: A help desk has a trusted door for another service: `POST /api/v1/desk/:connectionId/:table/requests`, sent with a staff API key whose role holds the desk's new `intake` right (`desk:@:intake` on an app's role, from Adminium 0.4.5). For a person the service has signed in (`proof: "signed-in"`), the request is worked at once: their customer is found or made and confirmed, the clocks run, the team's next person is picked, the desk's "received" mail goes in the desk's own words alone, and the account facts sent with it (an account id, a plan, a number of deployments) are kept as a note of the person's own, which an erase of them takes away. For a guest (`proof: "none"`), it is the web form's guest exactly: the request waits for the confirm link mailed to them, and `resend` with the same event mails it again. The caller's event id makes a repeat write nothing; a repeat with other words is refused. The answer holds only whether it was written, whether it waits for its confirm, and its code. Only a key whose role holds the `intake` right and nothing else passes, never a person or a Super Admin key, and the desk's own web form being off does not close it. A mailbox may be sent at most 3 signed-in requests a day, and a key at most 300 a day and 120 an hour, each event counted once however often it is sent. A retry of a request since merged away or gone is answered without its code. `GET` on the same address tells the service which kinds the desk takes now. The install check says which roles' keys may open requests this way.
+- 15597f1: A host's own add-ons: `ADMINIUM_OPERATOR_ADD_ONS` names a folder of `<key>-<version>.tgz` beside their `.integrity`, laid out like the bundled set. Every boot seeds them with the operator's trust, installs each one that is not installed (once per server, by nobody) and updates each to the newest version in the folder, never down. A tarball whose sidecar does not match is refused and logged, and the boot goes on; one that keeps tables of its own is seeded, not installed. An admin can switch such an add-on's page off but can't uninstall it (`409 ADD_ON_FROM_HOST`): the Add-ons page says "Provided by your host" in place of the button, and `GET /api/v1/add-ons` marks it `providedByHost`. The image's bundled set is still seeded from its own folder. Unset, nothing changes.
+  
+  An operator add-on that keeps no tables but installs on a database (it declares `roles`, as the Studio add-on does) is installed on the server's one database at boot; with none, or more than one to choose from, it is seeded and logged, and the next boot tries again.
+- 586e44b: A free trial's strip now says it has no backups, in place of the test-environment warning: "Trials have no backups. Export anything you want to keep.", drawn as calmly as the days strip below it.
+- Updated dependencies [8e42ddb]
+- Updated dependencies [c2cb773]
+- Updated dependencies [f22aabe]
+- Updated dependencies [6def1ba]
+- Updated dependencies [fd887d4]
+- Updated dependencies [15597f1]
+- Updated dependencies [586e44b]
+  - @adminium/i18n@0.4.5
+  - @adminium/engine@0.4.5
+  - @adminium/legal-kit@0.4.5
+  - @adminium/add-on-contracts@0.4.5
+  - @adminium/charts@0.4.5
+  - @adminium/widgets@0.4.5
+  - @adminium/site@0.4.5
+  - @adminium/tokens@0.4.5
+  - @adminium/ui@0.4.5
+
 ## 0.4.4
 
 ### Patch Changes
