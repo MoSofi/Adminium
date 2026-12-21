@@ -3935,7 +3935,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
     mode: 'save' | 'dry' | 'dry-written' | 'after-commit',
     /** False where the row's price is asked next: its balances are judged once the price is in, not on totals a reduction has yet to follow. */
     judged = true,
-  ): Promise<boolean> {
+  ): Promise<ReadonlySet<string>> {
     const written = mode === 'dry-written';
     const dry = mode === 'dry' || written;
     const followed = await followChanged({
@@ -3980,7 +3980,8 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
         if (refusal !== null) throw refusal;
       }
     }
-    return followed.some((moved) => moved.rows.length > 0);
+    // The tables whose rows moved with it.
+    return new Set(followed.filter((moved) => moved.rows.length > 0).map((moved) => moved.table.id));
   }
 
   /**
@@ -5979,7 +5980,9 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
             if (rolls && following && prior !== null) {
               const now = (await fetchByPk(db, target.table, pk)) ?? null;
               if (now !== null) {
-                followed = await guardedValue(() => followAndSettle(within, rules, prior, now, currency, dry ? (input.children === undefined ? 'dry' : 'dry-written') : 'save', false), input.mapError);
+                const moved = await guardedValue(() => followAndSettle(within, rules, prior, now, currency, dry ? (input.children === undefined ? 'dry' : 'dry-written') : 'save', false), input.mapError);
+                // The order's own lines alone: a mark or a fee that follows it is nothing its price rests on.
+                followed = ownPricing.adjust.parts.some((part) => !part.self && moved.has(part.table));
                 followedFirst = true;
               }
             }

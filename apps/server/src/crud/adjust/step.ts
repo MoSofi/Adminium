@@ -791,6 +791,9 @@ export function createAdjuster(kit: AdjustKit) {
     }
     // An order whose price stands is not asked again, even for what it used: that is read off what was applied to it, and nothing moves.
     if (stands) return await recordedOf(trx, input, order);
+    // Nor is one whose uses are recorded, where nothing its price rests on moved: it is only coming to stand, and what it used may be gone by
+    // now (a pack taken back by its sale, a code switched off), which is no reason to keep the row where it is.
+    if (closed && !input.touches) return input.point === 'post' ? await recordedOf(trx, input, order) : null;
     if (closed) pinned = await pinnedOf(trx, input.for, order, held);
     /** What this save decides of the order beside its reduction: whether its customer was proved, and who gave what was taken off by hand. */
     const stamps: Row = {};

@@ -38,6 +38,7 @@ function studio(): Doc {
             order: { discount: 'discount' },
             codes: { table: 'place_codes', via: 'place_id', typed: 'typed', code: 'code_id', voucher: 'voucher_id' },
             uses: 'taken',
+            frozen: { column: 'gone', in: [1] },
           },
           postings: [{ id: 'taken', into: { addOn: PRICE_KIT, ledger: 'uses', action: 'redeem' }, post: { on: { create: true } }, reverse: { on: { column: 'back', in: [1] } }, map: { label: 'note' } }],
           columns: [
@@ -45,12 +46,16 @@ function studio(): Doc {
             { ref: 'item_id', type: 'fk', references: 'items' },
             { ref: 'note', type: 'text', maxLength: 80, nullable: true },
             { ref: 'back', type: 'int', default: 0 },
+            { ref: 'gone', type: 'int', default: 0 },
+            { ref: 'seat', type: 'int', nullable: true },
             money('price', { default: 0 }),
             money('line_discount', { default: 0 }),
             money('discount', { default: 0 }),
             money('total', { nullable: true, rules: { formula: { sub: ['price', 'discount'] } } }),
           ],
         },
+        // A row that keeps in step with a place, and is no line of it.
+        { ref: 'place_marks', columns: [pk, { ref: 'place_id', type: 'fk', references: 'places' }, { ref: 'seat', type: 'int', nullable: true, rules: { copy: { via: 'place_id', from: 'seat', mode: 'always', follow: true } } }] },
         {
           ref: 'place_codes',
           columns: [
@@ -136,5 +141,23 @@ describe.each(LEGS)('what a new order names before its locks — %s', (dialect, 
     const rows = await Promise.all(orders);
     expect(rows.every((row) => [19, 20].includes(Number(row['total'])))).toBe(true);
     expect(await uses(late)).toBe(rows.filter((row) => Number(row['total']) === 19).length);
+  });
+
+  it.skipIf(!available)('what it used is not asked about again as its price comes to stand: not a pack taken back since, whose use it still gives back', async () => {
+    const pack = await w.insert('price_kit_vouchers', { code: 'M9RD5PTC2HVT', worth: 'pack', uses_left: 5, what_table: w.refOf('market_items'), what_row: String(w.items['Mug, speckled']) });
+    const out = await placed('Mug, speckled', ['PK-M9RD5PTC2HVT']);
+    expect(Number(out['total'])).toBe(0);
+    await w.db.updateTable('price_kit_vouchers' as never).set({ status: 'voided' } as never).where('id' as never, '=', pack as never).execute();
+    await w.update('market_places', out['id'], { gone: 1, back: 1 });
+    expect(await w.rows(`SELECT gone, back, discount FROM market_places WHERE id = ${String(out['id'])}`)).toMatchObject([{ gone: 1, back: 1 }]);
+    expect((await w.rows(`SELECT state FROM price_kit_redemptions WHERE voucher_id = ${String(pack)}`)).map((row) => row['state'])).toEqual(['back']);
+  });
+
+  it.skipIf(!available)('a row that keeps in step with it, and is no line of it, does not move a price that stands', async () => {
+    const out = await placed('Mug, speckled');
+    await w.update('market_places', out['id'], { gone: 1 });
+    await w.insert('market_place_marks', { place_id: out['id'], seat: null });
+    await w.update('market_places', out['id'], { seat: 4 });
+    expect(Number((await w.rows(`SELECT seat FROM market_place_marks WHERE place_id = ${String(out['id'])}`))[0]!['seat'])).toBe(4);
   });
 });
