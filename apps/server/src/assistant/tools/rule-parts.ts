@@ -23,8 +23,12 @@ import type { ResolvedTable, SnapshotView } from '../../crud/identifiers.js';
 import type { AssistantTool } from '../types.js';
 import { tableLabel, viewOrError } from './schema.js';
 
-/** Templates one answer carries. A workspace has seventy; a rule needs one. */
-export const RULE_PARTS_TEMPLATES_MAX = 30;
+/**
+ * Templates one answer carries. A workspace has seventy; a rule needs one.
+ * 2026-12-21: 40, up from 30, as the built-in membership mails grew to
+ * eleven and pushed a workspace's own templates past the cut.
+ */
+export const RULE_PARTS_TEMPLATES_MAX = 40;
 
 /**
  * The columns of a table, and of the rows its links lead to, that hold email
