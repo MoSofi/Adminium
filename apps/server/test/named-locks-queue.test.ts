@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /**
- * The queue in front of the named locks: writers of the same names wait
- * their turn in this process, first come first served, without taking a
+ * The queue in front of the named locks: writers that share any one name wait
+ * their turn at it in this process, first come first served, without taking a
  * connection from the pool — so a burst of writers for one show leaves the
  * pool to everybody else. And a writer waiting for a lock another server
  * holds is told busy after the wait, on every engine.
@@ -101,6 +101,60 @@ for (const leg of LEGS) {
       const waited = Date.now() - started;
       await Promise.all(writers);
       expect(waited).toBeLessThan(100);
+    });
+
+    it.skipIf(leg.dialect === 'sqlite')('keeps the pool free while writers that share one name, and differ in the others, wait their turn', async () => {
+      // Each books another class with another pack, and one offer is named by all of them.
+      const writers = Array.from({ length: 6 }, (_, n) =>
+        withNamedLocks(target(), [lock(`${unique}:class-${String(n)}`), lock(`${unique}:offer`), lock(`${unique}:zz-pack-${String(n)}`)], async () => {
+          await pause(120);
+        }),
+      );
+      await pause(30);
+      const started = Date.now();
+      await sql`select 1 as one`.execute(db);
+      const waited = Date.now() - started;
+      await Promise.all(writers);
+      expect(waited).toBeLessThan(100);
+      expect(queuedTurns()).toBe(0);
+    });
+
+    it.skipIf(leg.dialect === 'sqlite')('lets writers that share no name go side by side', async () => {
+      let inside = 0;
+      let most = 0;
+      await Promise.all(
+        ['a', 'b'].map((n) =>
+          withNamedLocks(target(), [lock(`${unique}:apart-${n}`)], async () => {
+            inside += 1;
+            most = Math.max(most, inside);
+            await pause(80);
+            inside -= 1;
+          }),
+        ),
+      );
+      expect(most).toBe(2);
+    });
+
+    it('never waits crosswise: names are taken in one order, whatever order they are given in', async () => {
+      const [a, b, c] = [lock(`${unique}:x-a`), lock(`${unique}:x-b`), lock(`${unique}:x-c`)];
+      const ran: string[] = [];
+      const run = (names: NamedLock[], who: string) =>
+        withNamedLocks(target(), names, async () => {
+          ran.push(who);
+          await pause(10);
+        });
+      await Promise.all([run([a, b], '1'), run([b, a], '2'), run([c, a], '3'), run([b, c], '4'), run([c, b, a], '5'), run([a, c], '6')]);
+      expect([...ran].sort()).toEqual(['1', '2', '3', '4', '5', '6']);
+      expect(queuedTurns()).toBe(0);
+    });
+
+    it('hands on the turns it held when a later name is busy', async () => {
+      const slow = withNamedLocks(target(), [lock(`${unique}:h-b`)], async () => pause(900));
+      await pause(20);
+      await expect(withNamedLocks(target(), [lock(`${unique}:h-a`), { name: `${unique}:h-b`, busy: 'NUMBER_BUSY' }], async () => 'ran', { waitSeconds: 0.2 })).rejects.toMatchObject({ code: 'NUMBER_BUSY' });
+      if (leg.dialect !== 'sqlite') expect(await withNamedLocks(target(), [lock(`${unique}:h-a`)], async () => 'ran', { waitSeconds: 0.2 })).toBe('ran');
+      await slow;
+      expect(queuedTurns()).toBe(0);
     });
 
     it('tells a writer the first name is busy when its turn does not come within the wait', async () => {
