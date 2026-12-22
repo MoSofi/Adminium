@@ -5625,7 +5625,8 @@ export default {
         "other": "An dieser Mitgliedschaft muss jemand etwas prüfen.",
         "pastDue": "Die letzte Verlängerung ist fehlgeschlagen.",
         "price": "Der Zahlungsdienst berechnet einen anderen Preis als den, den diese Mitgliedschaft behält.",
-        "second": "Beim Zahlungsdienst wurde ein zweites Abonnement für diese Mitgliedschaft gefunden: Es wurde gekündigt und das Abgebuchte erstattet."
+        "second": "Beim Zahlungsdienst wurde ein zweites Abonnement für diese Mitgliedschaft gefunden: Es wurde gekündigt und das Abgebuchte erstattet.",
+        "selfDeleted": "Die zahlende Person hat ihre Daten selbst gelöscht, und es wird weiter abgebucht. Kündigen Sie, und zahlen Sie zurück, was seitdem abgebucht wurde."
       },
       "lookBack": "Zurück zu Mitgliedschaften",
       "lookEmpty": "Gerade muss nichts geprüft werden.",

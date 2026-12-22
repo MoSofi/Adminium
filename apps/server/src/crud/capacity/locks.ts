@@ -256,6 +256,24 @@ export async function withNamedLocks<T>(
   }
 }
 
+/**
+ * Hold names over several saves, each a transaction of its own: nobody else
+ * who takes one of them comes between. `run` gets no handle — it writes on the
+ * pool, and none of its saves may take a name held here. Postgres and MySQL
+ * keep one connection for it, so whoever calls this lets one through at a
+ * time; on SQLite, whose one writer the saves themselves need, the turns of
+ * this process are what is held.
+ */
+export async function holdingNames<T>(target: { db: Db; dialect: Dialect }, locks: readonly NamedLock[], run: () => Promise<T>, opts: NamedLockOptions = {}): Promise<T> {
+  if (target.dialect !== 'sqlite') return withNamedLocks(target, locks, () => run(), opts);
+  const handOn = await awaitTurns(target.db, ordered(locks), opts.waitSeconds ?? LOCK_WAIT_SECONDS);
+  try {
+    return await run();
+  } finally {
+    handOn();
+  }
+}
+
 async function lockedIn<T>(
   target: { db: Db; dialect: Dialect; committedReads?: true | undefined },
   names: readonly NamedLock[],

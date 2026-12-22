@@ -205,6 +205,7 @@ export default {
       "pastDue": "Memberships of {app} past due: {n}.",
       "stuck": "Events about memberships that could not be settled: {n}.",
       "chargedAfter": "Memberships of {app} that PayPal went on charging after the member had cancelled: {n}. They are cancelled for good now, and nothing was refunded. See Payments → Memberships, and give back what was charged after each cancellation.",
+      "selfDeleted": "Memberships of {app} still being charged after the person who pays deleted their own details: {n}. They can no longer sign in to cancel. Nothing was cancelled or refunded. See Payments → Memberships, cancel each one, and give back what was charged since.",
       "refundOwedTitle": "A refund is owed",
       "refundOwed": "A member of {app} withdrew, and the payment service did not give {amount} back. Pay it another way, by bank transfer for one, by {date}.",
       "pauseFeeOwed": "A pause at {app} was taken back before it began, and the payment service did not give its fee of {amount} back. Pay it another way, by bank transfer for one.",
@@ -359,6 +360,7 @@ export default {
     "look": {
       "amount": "A period was charged another amount than the price this membership keeps.",
       "chargedAfter": "PayPal went on charging after the member had cancelled. The membership is cancelled for good now. Give back what was charged after the cancellation.",
+      "selfDeleted": "The person who pays deleted their own details, and the payment service went on charging them. They can no longer sign in to cancel. Cancel the membership, and give back what was charged since that day: the activity log has the day. Adminium cancelled and refunded nothing.",
       "binding": "The subscription at the payment service is not the one this membership signed up for. The member has no access until someone looks.",
       "discounted": "A discount applies at the payment service. The member has no access until someone looks.",
       "foreign": "The subscription was changed at the payment service in a way Adminium never makes. The member has no access until someone looks.",

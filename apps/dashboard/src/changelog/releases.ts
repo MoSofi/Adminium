@@ -67,6 +67,21 @@ export type Release = z.infer<typeof releaseSchema>;
 /** Newest first — the page renders in array order. */
 const RAW: unknown = [
   {
+    version: '0.4.10',
+    date: '2026-12-22',
+    title: 'Nobody deletes their account and goes on paying',
+    summary:
+      'A member who deleted their own details while a membership still ran was signed out for good, and the membership went on being charged. The delete is now refused until the membership is cancelled or over. People this happened to before are looked for once, within the hour, and marked "needs a look" in Admin › Payments › Memberships: cancel each one, and give back what was charged since. Nothing is cancelled or refunded by itself.',
+    changes: [
+      { tag: 'Fixed', text: '"Delete my details" is refused while the person still pays for a membership, their own or a child’s, and says what to do first. Deleting somebody as staff works as before and cancels the membership for them.' },
+      { tag: 'New', text: 'Memberships still charged after the person who pays deleted their own details are found and marked, and payment managers are told how many. One deleted longer ago than your activity log is kept (a year by default) cannot be found.' },
+      { tag: 'Fixed', text: 'A person’s calendar link shows only what the app would show them now. Sessions leave the calendar when a membership ends or a fee is overdue.' },
+      { tag: 'Fixed', text: 'The first shipping labels of a day, bought at the same moment, no longer meet the daily limit early.' },
+      { tag: 'Fixed', text: 'A row given to a colleague who has no account yet is theirs. For a role held to its own rows and nobody’s, others could see it and take it.' },
+      { tag: 'Improved', text: 'Forms can ask health questions, kept apart from the other answers.' },
+    ],
+  },
+  {
     version: '0.4.9',
     date: '2026-12-22',
     title: 'Class studios: timetables, bookings, families and health answers',

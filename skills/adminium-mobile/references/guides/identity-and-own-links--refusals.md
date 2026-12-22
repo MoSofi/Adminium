@@ -8,6 +8,7 @@
 | `PUBLIC_QUERY_REFUSED` | 400 | A filter or sort by a withheld column. |
 | `PUBLIC_CLAIM_LEVEL` | 403 | A lookup session on a verified read, sign-out everywhere or delete. |
 | `PUBLIC_CLAIM_UNAVAILABLE` | 403 | Sign-out everywhere or delete from a row's own link, or on a key with no `forget`. |
+| `PUBLIC_MEMBERSHIP_RUNNING` | 409 | Delete my details while the person still pays for a membership. |
 | `PUBLIC_CODE_STEP_UP` | 403 | Delete my details without a mailbox proved in the last 10 minutes. |
 | `PUBLIC_REF_NOT_FOUND` | 404 | A session-only read with no session; a new link asked for a row that is not the person's, or by a session that may not. |
 | `LINK_EXPIRED` | 410 | An own link stopped or past its end. |

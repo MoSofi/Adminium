@@ -12,6 +12,9 @@
  *    on it and the nonce their feed holds now: renew or stop, and the old link
  *    opens nothing; a row that comes to hold another address opens nothing;
  *  - every reason a link opens nothing answers the same;
+ *  - a row the person could not read in the app now is not in it: where a list
+ *    of the table is open only to holders, the feed asks what they hold on
+ *    every fetch (`feed-gate.ts`);
  *  - an entry carries the row's title, its times and its place, nothing else:
  *    no other person's name (the install refuses a personal column), no link.
  */
@@ -25,6 +28,7 @@ import type { ConnectionManager, SourceDatabase } from '../connections/manager.j
 import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
 import type { Row } from '../crud/mask.js';
 import { wallTimesAsInstants } from '../crud/instants.js';
+import { compileFilter } from '../crud/filters.js';
 import { fetchByPk } from '../crud/records.js';
 import { bindWriteValue } from '../crud/write-values.js';
 import { mailLinkKeys } from '../email/link-keys.js';
@@ -33,8 +37,10 @@ import { tableIdIn } from '../installs/table-id.js';
 import { walkHops } from '../outbox/each.js';
 import { settingReader } from '../outbox/timing.js';
 import { pkOfRowKey } from '../payments/payables.js';
+import type { ResolvedKey } from '../public-api/resolve.js';
 import { addressDigest } from '../reviews/link.js';
 import { FEED_DAYS_AHEAD, FEED_DAYS_BACK, FEED_MAX_ENTRIES } from './feed.js';
+import { feedGateOf } from './feed-gate.js';
 import { feedFile, type CalendarEvent } from './ics.js';
 
 const KIND = 'customer-feed';
@@ -80,6 +86,8 @@ export interface CustomerFeedDeps {
   secret: string;
   manager: ConnectionManager;
   viewFor: (connectionId: string) => Promise<SnapshotView | null>;
+  /** The key the app's customers read with on this database, resolved as the public API does; null when there is none. */
+  customerKeyOf: (app: string, connectionId: string) => Promise<ResolvedKey | null>;
   now?: (() => number) | undefined;
 }
 
@@ -162,7 +170,9 @@ export async function renderCustomerFeed(deps: CustomerFeedDeps, token: string):
   if (typeof own !== 'string' || own.trim() === '' || addressDigest(own) !== claim.address) return null;
   const now = deps.now?.() ?? Date.now();
   const zone = 'UTC';
-  const keys = await walkHops({ db, view, dialect, start: [person[people.primaryKey[0]!]], through: found.feed.through, timezone: zone, now, most: FEED_MAX_ENTRIES * 10 });
+  // What a list of these rows would show them now: a membership that ended, or a fee overdue, empties their calendar too.
+  const gate = await feedGateOf({ meta: deps.meta, key: await deps.customerKeyOf(claim.app, claim.connection), view, db, dialect, people, person, rows: rowsTable, now });
+  const keys = gate.kind === 'none' ? [] : await walkHops({ db, view, dialect, start: [person[people.primaryKey[0]!]], through: found.feed.through, timezone: zone, now, most: FEED_MAX_ENTRIES * 10 });
   const events: CalendarEvent[] = [];
   if (keys !== 'too-many' && keys.length > 0) {
     const key = rowsTable.primaryKey[0]!;
@@ -171,12 +181,14 @@ export async function renderCustomerFeed(deps: CustomerFeedDeps, token: string):
     const chunks: unknown[][] = [];
     for (let i = 0; i < keys.length; i += 200) chunks.push(keys.slice(i, i + 200));
     const rows: Row[] = [];
+    const shown = gate.kind === 'only' ? gate.filter : null;
     for (const chunk of chunks) {
       rows.push(
         ...((await (db as Kysely<SourceDatabase>)
           .selectFrom(rowsTable.id)
           .selectAll()
           .where(db.dynamic.ref(key), 'in', chunk as never)
+          .$if(shown !== null, (query) => query.where((eb) => compileFilter(eb as never, { view, table: rowsTable, canReadPii: true, dynamic: db.dynamic as never, dialect }, shown!) as never))
           .where(db.dynamic.ref(found.feed.starts), '>=', bindWriteValue(starts, new Date(now - FEED_DAYS_BACK * DAY_MS).toISOString(), dialect) as never)
           .where(db.dynamic.ref(found.feed.starts), '<=', bindWriteValue(starts, new Date(now + FEED_DAYS_AHEAD * DAY_MS).toISOString(), dialect) as never)
           .limit(FEED_MAX_ENTRIES)
