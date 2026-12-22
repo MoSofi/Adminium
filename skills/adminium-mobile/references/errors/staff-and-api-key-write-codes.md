@@ -20,7 +20,7 @@ role-bound key answers with the staff envelope:
 | `BOOKING_TOO_LATE` | 409 | A guest's move or cancellation inside a booking rule's window. | `column` |
 | `BALANCE_EXCEEDED` | 409 | A payment or a change that takes a balance kept at zero or above below zero. | `column`, `balance` (what it was) |
 | `CONFLICT` | 409 | A write of many rows that must be made one at a time: `details.reason` is `CAPACITY_ONE_AT_A_TIME` (rows that take from a limit) or `BALANCE_ONE_AT_A_TIME` (rows that move a balance). | `reason` |
-| `WRITE_CONFLICT` | 409 | Two writers at once, a row that moved between being found and being held, or the database giving this write up (a deadlock, a serialization failure, a busy SQLite file). The same write a moment later goes through. | `retry: true`, and `column` or `table` when known |
+| `WRITE_CONFLICT` | 409 | Two writers at once, a row that moved between being found and being held, or the database giving this write up (a deadlock, a serialization failure, a lock another writer held longer than a writer waits, a statement out of time, a busy SQLite file). Nothing was saved, and the same write a moment later goes through. | `retry: true`, and `column` or `table` when known |
 | `STATE_MOVE_REFUSED` | 409 | A move the table's [states](https://docs.adminium.dev/reference/manifest/#states) do not allow now. | See [below](https://docs.adminium.dev/reference/errors/#states) |
 | `STATE_UNCHANGED` | 409 | The write names the state a strict row already holds. | `column`, `state`, `at`, `by`, the `show` columns |
 | `STATE_TOO_LATE` | 409 | A [late move](https://docs.adminium.dev/reference/manifest/#late-moves) in mode `refuse`, inside its window. | `column`, `at` |
