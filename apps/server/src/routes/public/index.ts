@@ -569,6 +569,9 @@ const SEAT_REFUSALS: Record<SeatRefusal, string> = {
   moved: 'A taken seat moves once a period: this one cannot move again yet.',
 };
 
+/** How often a withdrawal that met somebody else's save is made again before the person is asked to. */
+const WITHDRAW_ROUNDS = 4;
+
 /** A seats entry's purchase and holders, as the scope and the snapshot have them; null when either is gone. */
 function seatPlaceOf(scope: CompiledScope, view: SnapshotView, resource: CompiledResource): SeatPlace | null {
   const spec = resource.seats;
@@ -9124,10 +9127,24 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
           return reply.status(201).send({ data: { withdrawal: wallTimesAsInstants(shown, withdrawals.columns, found.dialect), refund } });
         };
         if (!app.hasDecorator('bookKeep')) return withdraw(null);
+        /** Somebody else wrote the same rows at that moment: nothing is wrong with the withdrawal itself. */
+        const passing = (error: unknown): boolean => isWriteConflict(error) || (error instanceof AppError && error.code === 'CAPACITY_BUSY') || (error instanceof PublicSlotRefused && error.code === 'PUBLIC_SLOT_BUSY');
+        const held = async (sale: HeldSale | null) => {
+          // Made again from the look at it, as often as it may take: what was done already is found done.
+          for (let round = 1; sale !== null && round < WITHDRAW_ROUNDS; round += 1) {
+            try {
+              return await withdraw(sale);
+            } catch (error) {
+              if (!passing(error)) throw error;
+              await new Promise((resolve) => setTimeout(resolve, 50 * round));
+            }
+          }
+          return withdraw(sale);
+        };
         try {
-          return await app.bookKeep.holdSale({ connectionId: ok.key.connectionId, view: found.view, db: found.db, dialect: found.dialect, zone: ok.key.scope.timezone, table: found.table, key: String(key) }, withdraw);
+          return await app.bookKeep.holdSale({ connectionId: ok.key.connectionId, view: found.view, db: found.db, dialect: found.dialect, zone: ok.key.scope.timezone, table: found.table, key: String(key) }, held);
         } catch (error) {
-          if (!isWriteConflict(error) && !(error instanceof AppError && error.code === 'CAPACITY_BUSY')) throw error;
+          if (!passing(error)) throw error;
           return fail(reply, 409, 'PUBLIC_SLOT_BUSY', 'This purchase is being used at this moment. Try again.');
         }
       },

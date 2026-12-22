@@ -10,7 +10,7 @@ const HOUR = 3_600_000;
 const START = NOW + 48 * HOUR;
 
 const membership = (more: Partial<HeldMembership> = {}): HeldMembership => ({ id: 'm1', name: 'Unlimited', payer: 'ada', current: true, startsAt: null, lasts: true, missing: null, week: null, month: null, thisWeek: 0, opensAt: null, endsOn: null, ...more });
-const pack = (more: Partial<HeldPack> = {}): HeldPack => ({ id: 'p1', name: 'Ten', left: 7, of: 10, until: '2027-06-01', payer: 'ada', reason: null, from: null, ...more });
+const pack = (more: Partial<HeldPack> = {}): HeldPack => ({ id: 'p1', name: 'Ten', left: 7, of: 10, until: '2027-06-01', payer: 'ada', reason: null, from: null, order: null, ...more });
 const facts = (more: Partial<BookFacts> = {}, session: Partial<BookFacts['session']> = {}): BookFacts => ({
   now: NOW,
   session: { key: 's1', startsAt: START, endsAt: START + HOUR, bookable: true, opensAt: null, membersOpenAt: null, places: 9, online: null, cancelUntil: START - 12 * HOUR, sold: false, price: null, free: false, ...session },
@@ -162,7 +162,7 @@ describe('the plan', () => {
     const f = facts({ own, memberships: [], spots });
     expect(judgeBook(f, door)).toMatchObject({ ok: true, plan: { back: 'b1', way: 'pack', pack: null, spot: 'r8', fills: null } });
     expect(says({ ...f, taken: places(9) })).toBe('full');
-    expect(says({ ...f, taken: [{ key: 'x', online: true, spot: 'r8', lost: null, order: null }] })).toBe('spot-needed');
+    expect(says({ ...f, taken: [{ key: 'x', online: true, spot: 'r8' }] })).toBe('spot-needed');
   });
 
   it('wants a free spot of the room where one is picked, and none where not', () => {
