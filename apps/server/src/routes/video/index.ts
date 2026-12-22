@@ -194,11 +194,11 @@ export function videoRoutes(deps: VideoRoutesDeps): FastifyPluginAsyncZod {
       const table = (await deps.tableIdOf(body.connectionId, body.table)) ?? body.table;
       const permission = `table:${body.connectionId}:${table}:update`;
       if (!(await request.can(permission))) throw new ForbiddenError(`You need update on ${table} to put a film in it.`, 'FORBIDDEN', { permission });
+      // Neither a film nor its title goes out for a row of a special table; said before the row is looked for, so the answer does not tell whether it is there.
+      await refuseToSendOut(deps.meta, [{ connectionId: body.connectionId, table }]);
       if (!(await deps.reachesRecord(request, { connectionId: body.connectionId, table, recordId: body.recordId }, 'update'))) throw new NotFoundError('Record not found.');
       const column = await deps.columnOf(body.connectionId, table, body.column);
       if (column === null) throw new ValidationFailedError(`${table} has no file column ${body.column}.`, { column: 'unknown' });
-      // Neither a film nor its title goes out for a row of a special table.
-      await refuseToSendOut(deps.meta, [{ connectionId: body.connectionId, table }]);
       return { table, column: column.name, target: { connectionId: body.connectionId, entityTable: auditEntityKeyPart(table), entityId: auditEntityKeyPart(body.recordId), column: column.name } };
     };
 

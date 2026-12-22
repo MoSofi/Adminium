@@ -31,6 +31,19 @@ be written, the row does not open.
 Deleted is deleted. There is no undo, no removed-row history and no bin: a file's bytes are taken out
 of the store, then the row.
 
+Films and files stay on your server too, where the server uses a [video service](/reference/manifest/#media) or a bucket:
+
+| Asked for | Answer |
+|---|---|
+| A film, or its title, sent to the video service for a special row | `403` `TABLE_FORBIDDEN`, `reason: "special"` |
+| A file of a special row, sent to the video service for another table's row | The same, also to whoever uploaded it |
+| The link the video service fetches a file by, given to it before the table was marked | `404` |
+| An address to play a film at, on the service or in a bucket | None is made. A link to a file made before the mark plays no further; one to a film on the service plays to its own end, at most the film's length and half an hour |
+
+**Films that were on the service before the table was marked stay there**, though they no longer play. Take them out of their rows before you install the update
+that marks the table, or remove those rows after it: the daily files sweep then takes each film off the service, about a day after it first finds it
+in no row. For one that has to go at once, delete it at the service.
+
 An app whose manifest would lead a special row anywhere else is refused when it is checked, by name:
 a copied value, a total, a rule, a public entry, a page, a document, a link from another table.
 
