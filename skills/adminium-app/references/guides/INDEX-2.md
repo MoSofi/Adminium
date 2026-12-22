@@ -21,6 +21,7 @@
 | `references/guides/postings--the-lines-of-an-order.md` | The lines of an order | 1707 |
 | `references/guides/postings--put-it-back-first.md` | Put it back first | 3442 |
 | `references/guides/postings--a-hold-has-an-end.md` | A hold has an end | 1103 |
+| `references/guides/postings--hearing-back.md` | Hearing back | 2813 |
 | `references/guides/postings--what-a-rule-cannot-stand-on.md` | What a rule cannot stand on | 749 |
 | `references/guides/postings--every-way-of-writing-a-row.md` | Every way of writing a row | 1718 |
 | `references/guides/postings--trying-a-save-first.md` | Trying a save first | 868 |
@@ -88,6 +89,5 @@
 | `references/guides/public-access--a-kiosk.md` | A kiosk | 2376 |
 | `references/guides/public-access--switches-in-the-settings-row.md` | Switches in the settings row | 914 |
 | `references/guides/public-access--what-an-add-on-adds.md` | What an add-on adds | 2365 |
-| `references/guides/public-access--what-the-app-s-keys-can-never-do.md` | What the app's keys can never do | 1221 |
 
 More: `references/guides/INDEX-3.md`

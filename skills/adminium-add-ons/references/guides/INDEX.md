@@ -59,6 +59,7 @@
 | `references/guides/postings--the-lines-of-an-order.md` | The lines of an order | 1707 |
 | `references/guides/postings--put-it-back-first.md` | Put it back first | 3442 |
 | `references/guides/postings--a-hold-has-an-end.md` | A hold has an end | 1103 |
+| `references/guides/postings--hearing-back.md` | Hearing back | 2813 |
 | `references/guides/postings--what-a-rule-cannot-stand-on.md` | What a rule cannot stand on | 749 |
 | `references/guides/postings--every-way-of-writing-a-row.md` | Every way of writing a row | 1718 |
 | `references/guides/postings--trying-a-save-first.md` | Trying a save first | 868 |
@@ -85,6 +86,5 @@
 | `references/guides/discounts-and-codes--a-code-typed-on-an-order.md` | A code typed on an order | 1259 |
 | `references/guides/discounts-and-codes--what-a-save-says.md` | What a save says | 1126 |
 | `references/guides/discounts-and-codes--uses-are-recorded-once.md` | Uses are recorded once | 1003 |
-| `references/guides/discounts-and-codes--a-reduction-by-hand.md` | A reduction by hand | 596 |
 
 More: `references/guides/INDEX-2.md`

@@ -793,6 +793,9 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   // An add-on's ledger action an app's sample rows post into once the app's rows for it are in
   // (apps/sample-data.ts postSampleRows).
   'ledger.sample',
+  // An add-on's row answers the posting that made it: written back onto the app's row, by a job (answers/).
+  'ledger.tells',
+  'posting.hears',
   // The enrol door's way in by a membership whose plan opens the course (routes/public/index.ts, the enrol door).
   'publicAccess.enrol.membership',
   // A part's outbox producer reading the settings of an add-on the part needs, and its mail carrying that add-on's

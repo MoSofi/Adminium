@@ -797,7 +797,8 @@ export {
   type PartOrigin,
 } from './compose.js';
 export { EMBED_MAX_PATHS, EMBED_MODES, embedOfDocument, frontendEmbedSchema, isEmbedPath, type EmbedMode, type EmbedScreen, type FrontendEmbed } from './embed.js';
-export { ADD_ON_INSTALL_BLOCKS, CONSENT_CONFIRM_FLOOR, DESK_INTAKE_FLOOR, FAMILY_FLOOR, FILE_COLUMN_EARLIER_MAX_BYTES, GATED_MEDIA_FLOOR, INSTALL_FLOOR_WORD_NAMES, LEARNING_GATES_FLOOR, PUBLIC_ENTRIES_EARLIER_MAX, QUIZ_FLOOR, REVIEW_MODERATION_FLOOR, SCHOOL_PEOPLE_FLOOR, SMS_WORDS_FLOOR, STAFF_PERSON_FLOOR, TIMETABLE_FLOOR, WORD_FLOORS, installFloorWords, type ManifestWord, type ManifestWordName } from './words.js';
+export { ADD_ON_INSTALL_BLOCKS, ANSWERS_FLOOR, CONSENT_CONFIRM_FLOOR, DESK_INTAKE_FLOOR, FAMILY_FLOOR, FILE_COLUMN_EARLIER_MAX_BYTES, GATED_MEDIA_FLOOR, INSTALL_FLOOR_WORD_NAMES, LEARNING_GATES_FLOOR, PUBLIC_ENTRIES_EARLIER_MAX, QUIZ_FLOOR, REVIEW_MODERATION_FLOOR, SCHOOL_PEOPLE_FLOOR, SMS_WORDS_FLOOR, STAFF_PERSON_FLOOR, TIMETABLE_FLOOR, WORD_FLOORS, installFloorWords, type ManifestWord, type ManifestWordName } from './words.js';
+export { HEARS_MAX, TELLS_MAX, heardColumns, hearingIssues, hearsSchema, tellsSchema, type AnswerSide, type Hears, type Tells } from './answers.js';
 export {
   LEDGERS_MAX,
   LEDGER_ACTIONS_MAX,
@@ -817,6 +818,7 @@ export {
   optionalInput,
   postingFitIssues,
   postingMapAt,
+  postingReads,
   postingIssues,
   postingMappingSchema,
   postingPointSchema,

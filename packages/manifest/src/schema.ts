@@ -90,7 +90,7 @@ import { LEGAL_EDIT_GRANT, LEGAL_VERSION_ID_LENGTH, LEGAL_VERSION_WRITTEN_ALONE,
 import { fromTemplateIssues, fromTemplateSchema, type FromTemplate } from './from-template.js';
 import { expiryNoticeIssues, expiryNoticeSchema, type ExpiryNotice } from './expiry-notice.js';
 import { recordClassIssues, recordClassesSchema, type RecordClassDocument } from './record-classes.js';
-import { issueIssues, issuesSchema } from './issues.js';
+import { issueIssues, issuesSchema, type Issue } from './issues.js';
 import { expireIssues, expireSchema } from './expire.js';
 import { retiredIssues, retiredSchema } from './retired.js';
 import { holdersIssues, holdersSchema } from './holders.js';
@@ -100,6 +100,7 @@ import { adjustDecidedColumns, adjustIssues, adjustSchema, adjusterIssues, adjus
 import { checkIssues, checkSchema, checkerIssues, checkerSchema, type Checker, type CheckTableShape } from './check.js';
 import { addOnReviewsSchema, reviewIssues, reviewSchema, reviewsBlockIssues, type ReviewHostEntryShape, type ReviewHostTableShape, type ReviewTableShape } from './review.js';
 import { quizIssues, quizSchema, type QuizEntryShape, type QuizTableShape } from './quiz.js';
+import { heardColumns } from './answers.js';
 import { ledgerIssues, ledgersSchema, postingIssues, postingsSchema, receiptTableIssues, wordsIssues, wordsListSchema, type Ledger, type LedgerScopeTable, type LedgerTableShape, type StockWords } from './ledgers.js';
 import { addOnFormsSchema, formsBlockIssues, type AddOnForms, type FormsTableShape } from './forms.js';
 import { addOnChatSchema, chatBlockIssues, type AddOnChat } from './chat.js';
@@ -2754,11 +2755,17 @@ export function appReferenceIssues(
   const identityTables = new Set((m.publicAccess ?? []).filter((e) => e.claim !== undefined).map((e) => e.table));
   /** Per table, the columns Adminium decides and no writer may set. */
   const decided = new Map<string, Set<string>>();
+  // What a posting hears is Adminium's to write (`answers.ts`). Known before any rule is read, so a rule that decides
+  // such a column as well is caught whichever comes first.
+  const heard = new Map(m.requiredSchema.tables.map((table) => [table.ref, new Set(heardColumns(table.postings))]));
+  const heardTwice = new Set<string>();
   const decide = (table: string, column: string) => {
     const set = decided.get(table) ?? new Set<string>();
     set.add(column);
     decided.set(table, set);
+    if (heard.get(table)?.has(column) === true) heardTwice.add(`${table}\u0000${column}`);
   };
+  for (const [table, columns] of heard) if (columns.size > 0) decided.set(table, new Set(columns));
 
   m.requiredSchema.tables.forEach((table, t) => {
     const at = (...rest: (string | number)[]) => ['requiredSchema', 'tables', t, ...rest];
@@ -3614,6 +3621,17 @@ export function appReferenceIssues(
     }
   });
 
+  m.requiredSchema.tables.forEach((table, t) => {
+    (table.postings ?? []).forEach((posting, p) => {
+      for (const column of Object.keys(posting.hears ?? {})) {
+        const where = ['requiredSchema', 'tables', t, 'postings', p, 'hears', column];
+        if (heardTwice.has(`${table.ref}\u0000${column}`)) out.push({ path: where, message: `"${table.ref}.${column}" is decided by another rule: what an add-on answers needs a column nothing else writes` });
+        const issue = ((m as { issues?: readonly Issue[] }).issues ?? []).findIndex((one) => one.make === table.ref && one.values[column] !== undefined);
+        if (issue !== -1) out.push({ path: ['issues', issue, 'values', column], message: `"${table.ref}.${column}" is written by Adminium from what an add-on answers: leave it out` });
+      }
+    });
+  });
+
   out.push(...rollupChainIssues(m.requiredSchema.tables));
 
   /*
@@ -3642,6 +3660,7 @@ export function appReferenceIssues(
     // A price rule's own columns on the table it is written on, and how long a posting of the row holds.
     if (table.adjust !== undefined) for (const column of adjustDecidedColumns(table.ref, table.adjust).get(table.ref) ?? []) filled.add(column);
     for (const posting of table.postings ?? []) if (typeof posting.heldUntil === 'string') filled.add(posting.heldUntil);
+    for (const column of heardColumns(table.postings)) filled.add(column);
     return filled;
   };
   out.push(

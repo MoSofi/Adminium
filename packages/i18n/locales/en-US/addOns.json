@@ -52,5 +52,12 @@
       "namesLeftTitle": "{person}’s calendar may still show a customer’s name",
       "namesLeftBody": "Some events in the {calendar} calendar could not be removed before this connection ended. Ask {person} to delete them there."
     }
+  },
+  "answers": {
+    "refused": {
+      "title": "A record could not be updated from {addOn}",
+      "body": "{table}, record {row}: the database refused what {addOn} reported. {addOn} itself is up to date. The audit log lists every record this happened to.",
+      "bodyReason": "{table}, record {row}: {reason} {addOn} itself is up to date. The audit log lists every record this happened to."
+    }
   }
 }

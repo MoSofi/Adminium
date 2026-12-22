@@ -55,7 +55,9 @@ export type WriteOrigin =
   /** The membership door and its jobs: the only writers of a membership's mirrored columns, its member row and its periods. */
   | 'membership'
   /** The quiz door (plan 92, LA4/LA5): the only writer of an attempt, its score, and a quiz's answer row in the forms add-on. */
-  | 'quiz';
+  | 'quiz'
+  /** What an add-on's row says, written back onto the row that posted it (`answers/`): the only writer of the columns a posting hears. */
+  | 'answer';
 
 /** Who a write is attributed to. */
 export interface WriteActor {

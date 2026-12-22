@@ -62,5 +62,12 @@ export default {
       "namesLeftTitle": "{person} 的行事曆可能仍顯示客戶姓名",
       "namesLeftBody": "在此連線結束前，未能從 {calendar} 行事曆中移除部分活動。請 {person} 在該行事曆中刪除它們。"
     }
+  },
+  "answers": {
+    "refused": {
+      "title": "有一筆記錄無法依 {addOn} 更新",
+      "body": "{table}，記錄 {row}：資料庫拒絕了 {addOn} 回報的內容。{addOn} 本身的資料是最新的。稽核日誌列出了所有受影響的記錄。",
+      "bodyReason": "{table}，記錄 {row}：{reason} {addOn} 本身的資料是最新的。稽核日誌列出了所有受影響的記錄。"
+    }
   }
 } as const;

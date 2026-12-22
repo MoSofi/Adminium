@@ -4,6 +4,7 @@
 
 | File | What it covers | Bytes |
 |---|---|---|
+| `references/guides/discounts-and-codes--a-reduction-by-hand.md` | A reduction by hand | 596 |
 | `references/guides/discounts-and-codes--what-a-return-gives-back.md` | What a return gives back | 1136 |
 | `references/guides/discounts-and-codes--when-the-add-on-cannot-be-asked.md` | When the add-on cannot be asked | 793 |
 | `references/guides/discounts-and-codes--what-the-owner-can-change.md` | What the owner can change | 809 |

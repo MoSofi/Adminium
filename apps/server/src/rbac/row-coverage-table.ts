@@ -1143,6 +1143,8 @@ export const JOB_ROW_COVERAGE: Readonly<Record<string, RowMark>> = {
   'app-outbox-send': rows('system', 'Sends the mail an app\'s outbox row asks for, as the system.'),
   'issues.make': rows('system', 'An app\'s issued row, as the system: reads the row that moved and writes the one its manifest names, once; no person\'s reach is asked.'),
   'linkBy.fill': rows('system', 'A link matched by columns, as the system: reads the matched row again and picks the link again for the rows that name none or named it; no person\'s reach is asked.'),
+  'answers.write': rows('system', 'What an add-on\'s row says, as the system: read through the receipt of the call that made it, and written to the columns of the asking row that its manifest names; no person\'s reach is asked.'),
+  'answers.check': rows('system', 'Looks, as the system, for rows that do not say yet what an add-on\'s row says, and queues their answers; nothing read is shown.'),
   'app-outbox-effect': rows('system', 'Writes what a sent or failed mail does to its row, as the system.'),
   'sms.send': rows('system', 'Sends one queued text, after asking its outbox row whether it is still wanted, and writes how it ended to that row, as the system.'),
   'sms.settle': rows('system', 'Ends texts nothing will come back for and writes that to their outbox rows, as the system.'),

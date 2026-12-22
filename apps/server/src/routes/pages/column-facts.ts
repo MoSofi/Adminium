@@ -55,7 +55,7 @@ export interface ColumnFact {
   spec: Record<string, unknown>;
   /** The table's own column order (pg attnum-style; 0 when unspecified). */
   ordinal: number;
-  /** False for a generated column: it is shown, never sent. */
+  /** False for a generated column, and for one that hears an add-on's answer: it is shown, never sent. */
   writable: boolean;
   /**
    * Whether a new record may set it, and an edit change it, as the
@@ -261,7 +261,8 @@ function blockFor(
     columns.push({
       spec: named as unknown as Record<string, unknown>,
       ordinal: column.ordinal,
-      writable: !column.isGenerated,
+      // What an add-on answers is shown and never typed.
+      writable: !column.isGenerated && rules?.heard?.includes(column.name) !== true,
       filledBy,
       ...(fill.fill === undefined ? {} : { fill: fill.fill }),
       /*

@@ -39,6 +39,7 @@ they behave, with every way of writing a row, is in
 | `only` | no | `{ "column", "eq" }`, `{ "column", "in": [...] }` or `{ "column", "set": true }`: only matching lines are handed over. |
 | `onChange` | no | `"repost"`: while a round stands, a change of a column the posting reads (`map`, `multipliers`, `only`, `unlessSet`) gives the round back, planned on the row as it was, and posts again on the row as it is. Without it, such a change is refused while a round is open. A row's own posting only (no `via`, no `reserve`), with a `post` and a `reverse`; never into an action that decides an amount. See [Posted again on a change](https://docs.adminium.dev/guides/apps/postings/#posted-again-on-a-change). |
 | `refuses` | no | Up to four `{ "column", "set": true }` (a line of the same table) or `{ "table", "via", "column", "set": true }` (a line of another table under the same parent): the save is refused while such a line has the column filled. Under `via` only. |
+| `hears` | no | A column of this table → a column the action [tells](https://docs.adminium.dev/reference/manifest/#ledgers): what the add-on's row says is written back here, up to eight a posting (`{ "part_state": "state", "part_due": "expected_on" }`). The column may be empty, is Adminium's alone to write, and no other rule decides or reads it for a posting. See [Hearing back](https://docs.adminium.dev/guides/apps/postings/#hearing-back). Needs Adminium 0.4.12. |
 
 A **point** is one of:
 

@@ -7,6 +7,7 @@
  */
 import { parseDatabaseModel } from '@adminium/engine';
 import { rolesRepo, snapshotsRepo, usersRepo } from '@adminium/meta';
+import { sql } from 'kysely';
 
 import type { AdminiumServer } from '../src/app.js';
 import { addOnHarness, type Dialect, type Harness } from './app-add-ons.helpers.js';
@@ -29,6 +30,7 @@ export interface LedgerApp {
   remove: (who: string, table: string, id: unknown) => Promise<Reply>;
   /** The id of a row just made; throws with the reply when it was refused. */
   made: (reply: Reply | Promise<Reply>) => Promise<number>;
+  /** Any statement straight on the database; `{name}` is quoted as it quotes. */
   rows: (statement: string) => Promise<Doc[]>;
   /** Everything Adminium still has to do, waits included. */
   jobs: () => Promise<void>;
@@ -47,6 +49,8 @@ export interface LedgerAppOptions {
   /** People to make, each with the roles they hold, by the role's slug. */
   people?: Record<string, readonly string[]>;
   install?: Doc;
+  /** Connects the add-on to an app that only suggests it. */
+  attach?: true;
 }
 
 export const addKit = async (h: Harness, kit: Doc = ledgerKitManifest()): Promise<void> => {
@@ -64,6 +68,10 @@ export async function ledgerApp(dialect: Dialect, manifest: Doc, opts: LedgerApp
   const res = await h.install(String(manifest['key']), String(manifest['version']), opts.install ?? {});
   if (res.statusCode !== 200) throw new Error(`installing the app answered ${String(res.statusCode)}: ${res.body.slice(0, 2000)}`);
   if (opts.first === 'app') await addKit(h, kit);
+  if (opts.attach === true) {
+    const attached = await h.inject({ method: 'POST', url: `/add-ons/${String(kit['key'])}/attachments`, payload: { app: manifest['key'] } });
+    if (attached.statusCode !== 200) throw new Error(`connecting the add-on answered ${String(attached.statusCode)}: ${attached.body.slice(0, 1200)}`);
+  }
 
   const users = usersRepo(h.meta);
   const roles = rolesRepo(h.meta);
@@ -119,7 +127,8 @@ export async function ledgerApp(dialect: Dialect, manifest: Doc, opts: LedgerApp
       if (res.statusCode !== 201) throw new Error(`${String(res.statusCode)}: ${res.body.slice(0, 800)}`);
       return Number((res.json() as { data: { id: unknown } }).data.id);
     },
-    rows: (statement) => h.rows(statement.replace(/\{(\w+)\}/g, (_all, name: string) => quoted(dialect, name))),
+    // Through the manager: after a restart the harness's own handle is closed.
+    rows: async (statement) => (await sql.raw<Doc>(statement.replace(/\{(\w+)\}/g, (_all, name: string) => quoted(dialect, name))).execute((await h.manager.data(h.connectionId)).db)).rows,
     jobs: async () => {
       for (let round = 0; round < 60; round += 1) {
         await h.meta.db.updateTable('adminium_jobs').set({ runAt: 0 } as never).where('status', '=', 'pending' as never).execute();

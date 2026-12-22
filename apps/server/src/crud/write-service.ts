@@ -148,6 +148,7 @@ import { allowanceRefusal } from '../leave/allowance.js';
 import { refuseLeaveWrite } from '../leave/gate.js';
 import { refuseKeptWrite } from '../special/gate.js';
 import { refuseMembershipWrite, sameStored } from '../memberships/gate.js';
+import { answerColumns } from '../answers/columns.js';
 import { refuseBookKept, throughBookDoor } from '../book/gate.js';
 import { judgeSale, refuseSoldAlone, saleLocks } from '../book/newcomer.js';
 import { refuseQuizWrite } from '../quizzes/gate.js';
@@ -3280,8 +3281,12 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
     return brand(attachRequiredGuards(held, requiredGuards(judged, action, values, stored)));
   }
 
-  /** The code columns a server action's update renews (`context.renewing`), or undefined: only an `action` write's own code columns. */
+  /**
+   * The code columns a server action's update renews (`context.renewing`), or undefined: only an `action` write's own code columns.
+   * What an add-on answered is judged by no lock either (`answers/columns.ts`): a part used up is told to the job it was used on.
+   */
   function renewingCodes(action: WriteAction, target: WriteTarget, context: WriteContext): readonly string[] | undefined {
+    if (context.origin === 'answer') return answerColumns(tableRulesFor(target));
     if (action !== 'update' || context.origin !== 'action' || context.renewing === undefined) return undefined;
     const codes = context.renewing.filter((column) => target.table.table?.columns.some((candidate) => candidate.name === column && candidate.code !== undefined) === true);
     return codes.length === 0 ? undefined : codes;

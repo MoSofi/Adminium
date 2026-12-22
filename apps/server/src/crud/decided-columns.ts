@@ -111,6 +111,8 @@ export function ruleDecidedColumns(
   // The table's own postings: a column of the row itself.
   for (const posting of table.postings ?? []) {
     if (typeof posting.heldUntil === 'string') out.add(posting.heldUntil);
+    // What an add-on's row answered: written back by Adminium (`answers/`).
+    for (const column of Object.keys(posting.hears ?? {})) out.add(column);
     const decided = decidedOf(posting);
     for (const [input, mapping] of Object.entries(posting.map)) {
       if (decided.has(input) && typeof mapping === 'string') out.add(mapping);

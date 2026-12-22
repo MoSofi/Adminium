@@ -24,6 +24,7 @@ import { adjustRuleIssue, postingsRuleIssue, viaPostingClash } from '../connecti
 import type { EffectiveModel, EffectiveTable, TableAdjust } from '../connections/effective-schema.js';
 import type { SourceDatabase } from '../connections/manager.js';
 import { ruleDecidedColumns } from '../crud/decided-columns.js';
+import { ownerHearsIssue } from '../answers/rules.js';
 import { frozenColumns } from '../crud/ledger-points.js';
 import { ConflictError } from '../errors.js';
 
@@ -374,7 +375,8 @@ export function ownerPostingIssue(input: PostingJudged & { beside: readonly Post
     if (column.copy?.follow === true) return `${table.name}.${mapping} follows another row and is settled in the same save, so "${name}" is not read from it.`;
     if (others.has(mapping)) return `${table.name}.${mapping} is decided by another rule, so "${name}" is not read from it.`;
   }
-  return null;
+  // Said of a rule being drawn, never of a stored one: an add-on that tells less than the rule hears must not stop what the rule posts.
+  return ownerHearsIssue({ posting, table, model, manifest: manifest!, action, decided: others, read: new Set(columnsHanded(posting)) });
 }
 
 /** The columns of the row a posting hands to the add-on's code, or keeps beside its rows: what it maps, multiplies by, and filters on. */

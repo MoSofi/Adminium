@@ -384,6 +384,7 @@ import { TIMED_MOVES_JITTER_MS, TIMED_MOVES_SCHEDULE_NAME, enqueueTimedMoves, re
 import { createPayableSources } from './payments/payables.js';
 import { consentTableSource, createConsentService } from './consent/index.js';
 import { createIssueWatch, registerIssueHandler } from './issues/watch.js';
+import { createAnswerChecks, createAnswerWatch, registerAnswerHandlers } from './answers/watch.js';
 import { createLinkFillWatch, registerLinkFillHandler } from './link-fill/watch.js';
 import { enqueueOfAge, OF_AGE_CRON, OF_AGE_SCHEDULE_NAME, registerOfAgeHandler } from './family/of-age.js';
 import { TIMETABLE_JITTER_MS, TIMETABLE_SCHEDULE_NAME, createTimetableWatch, enqueueTimetables, registerTimetableHandler } from './timetable/run.js';
@@ -1792,6 +1793,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       }
     },
   });
+  // Who hears what an add-on's rows say (`answers/`): made with the jobs below, asked by the ledgers.
+  const answerWatch: { current: ReturnType<typeof createAnswerWatch> | null } = { current: null };
   const ledgers = createLedgerRuntime({
     installs: () => addOnInstalls.current(),
     refresh: () => addOnInstalls.fresh(),
@@ -1800,7 +1803,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     checkDecider: (addOnKey) => deciderFor(addOnRuntime, addOnKey, 'check'),
     // The install the save's database uses: its status is its own, never another copy's.
     versionNow: (addOnKey, connectionId) => addOnStateOn(meta, addOnKey, connectionId),
-    watches: async (connectionId, tableId) => (await outboxProducers.watches(connectionId, tableId)) || (await automationsMatcher.current?.watchesChange(connectionId, tableId)) === true,
+    watches: async (connectionId, tableId) => (await outboxProducers.watches(connectionId, tableId)) || (await automationsMatcher.current?.watchesChange(connectionId, tableId)) === true || (await answerWatch.current?.watches(connectionId, tableId)) === true,
     // A save an add-on's plan failed, or a table of it that cannot be written: one row an operator can act on. Which check failed is told here alone.
     refused: async (event) => {
       const kind = event.actor?.kind;
@@ -3276,6 +3279,25 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   // A link matched by columns of its row (`column.linkBy`): filled again when the matched row is made later, by a job.
   registerLinkFillHandler(jobs.registry, issueDeps);
   app.decorate('linkFills', createLinkFillWatch(issueDeps));
+  // What an add-on's row says, written back onto the row that posted it (`posting.hears`): heard at the add-on's save, written by a job of its own.
+  const answerDeps = {
+    meta,
+    manager,
+    ledgers,
+    app,
+    writes: recordWrites,
+    viewFor: (connectionId: string) => factsViewFor(meta, connectionId),
+    enqueue: (input: EnqueueJobInput) => jobs.enqueue(input),
+    hub: jobs.hub,
+    warn: issueDeps.warn,
+  };
+  registerAnswerHandlers(jobs.registry, answerDeps);
+  answerWatch.current = createAnswerWatch(answerDeps);
+  app.decorate('answers', answerWatch.current);
+  const checkAnswers = createAnswerChecks(answerDeps);
+  jobs.scheduler.registerSchedule('answers-check', AUTOMATION_POLL_CRON, async () => {
+    await checkAnswers();
+  });
   /*
    * CONNECTED ACCOUNTS: one person's outside account per row of an app (or per
    * install). The engine runs every sign-in and refresh; an add-on's code is

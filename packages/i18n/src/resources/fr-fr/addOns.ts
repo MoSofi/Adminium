@@ -62,5 +62,12 @@ export default {
       "namesLeftTitle": "L’agenda de {person} peut encore afficher le nom d’un client",
       "namesLeftBody": "Certains événements de l’agenda {calendar} n’ont pas pu être supprimés avant la fin de cette connexion. Demandez à {person} de les y supprimer."
     }
+  },
+  "answers": {
+    "refused": {
+      "title": "Un enregistrement n’a pas pu être mis à jour depuis {addOn}",
+      "body": "{table}, enregistrement {row} : la base de données a refusé ce que {addOn} a indiqué. {addOn} est bien à jour. Le journal d’audit liste chaque enregistrement concerné.",
+      "bodyReason": "{table}, enregistrement {row} : {reason} {addOn} est bien à jour. Le journal d’audit liste chaque enregistrement concerné."
+    }
   }
 } as const;

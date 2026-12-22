@@ -62,5 +62,12 @@ export default {
       "namesLeftTitle": "V kalendáři uživatele {person} může být stále vidět jméno zákazníka",
       "namesLeftBody": "Některé události v kalendáři {calendar} se nepodařilo odstranit před ukončením tohoto připojení. Požádejte uživatele {person} o jejich smazání."
     }
+  },
+  "answers": {
+    "refused": {
+      "title": "Záznam se nepodařilo aktualizovat z doplňku {addOn}",
+      "body": "{table}, záznam {row}: databáze odmítla to, co ohlásil doplněk {addOn}. Samotný doplněk {addOn} je aktuální. V protokolu auditu je každý záznam, kterého se to týká.",
+      "bodyReason": "{table}, záznam {row}: {reason} Samotný doplněk {addOn} je aktuální. V protokolu auditu je každý záznam, kterého se to týká."
+    }
   }
 } as const;

@@ -21750,6 +21750,19 @@
                               "repost"
                             ]
                           },
+                          "hears": {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 128
+                            },
+                            "additionalProperties": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 128
+                            }
+                          },
                           "action": {
                             "type": "string"
                           },
@@ -22903,6 +22916,19 @@
                     "enum": [
                       "repost"
                     ]
+                  },
+                  "hears": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    },
+                    "additionalProperties": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    }
                   }
                 },
                 "required": [
@@ -23881,6 +23907,19 @@
                       "enum": [
                         "repost"
                       ]
+                    },
+                    "hears": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 128
+                      },
+                      "additionalProperties": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 128
+                      }
                     }
                   },
                   "required": [

@@ -79,6 +79,18 @@
     "status": "mt",
     "srcHash": "e2102643184f"
   },
+  "addOns.answers.refused.body": {
+    "status": "mt",
+    "srcHash": "75e0da7206dc"
+  },
+  "addOns.answers.refused.bodyReason": {
+    "status": "mt",
+    "srcHash": "a9f72accc61a"
+  },
+  "addOns.answers.refused.title": {
+    "status": "mt",
+    "srcHash": "8fadafaf6bd3"
+  },
   "addOns.crashed.body": {
     "status": "mt",
     "srcHash": "009bc13b9030"

@@ -175,6 +175,9 @@ export const TIMETABLE_FLOOR = '0.4.9';
 /** Families and the desk: a minor by birth date, a child a guardian adds, the ways money is recorded by hand, a pass read at the door. */
 export const FAMILY_FLOOR = '0.4.9';
 
+/** The first Adminium that writes back onto a row what an add-on's ledger answered (`answers.ts`). */
+export const ANSWERS_FLOOR = '0.4.12';
+
 /** Whether an entry's chain of `visibleWith` parents ends on an entry that asks nothing of its reader (`openChild`, raw). */
 function openParent(entries: readonly unknown[], index: number, seen: ReadonlySet<number> = new Set()): boolean {
   const entry = entries[index];
@@ -993,6 +996,9 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'rollup.within',
   // An add-on's ledger action an app's sample rows may post into (LEARNING_042_FLOOR).
   'ledger.sample',
+  // What a ledger's action tells of its row, and the posting that hears it (ANSWERS_FLOOR).
+  'ledger.tells',
+  'posting.hears',
   // The enrol door's way in by a membership whose plan opens the course (LEARNING_042_FLOOR).
   'publicAccess.enrol.membership',
   // A part's producer reading the settings of an add-on the app only suggests, and its mail carrying that add-on's
@@ -1537,6 +1543,8 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'issues.monthOf': LEARNING_041_FLOOR,
   'rollup.within': LEARNING_041_FLOOR,
   'ledger.sample': LEARNING_042_FLOOR,
+  'ledger.tells': ANSWERS_FLOOR,
+  'posting.hears': ANSWERS_FLOOR,
   'publicAccess.enrol.membership': LEARNING_042_FLOOR,
   'outbox.settingInPart': LEARNING_043_FLOOR,
   'emailTemplates.attachInPart': LEARNING_043_FLOOR,
@@ -1652,6 +1660,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
         if (isDoc(action) && action['decides'] !== undefined) out.push({ word: 'ledger.decides', path: `addOn.ledgers.${String(l)}.actions.${name}.decides` });
         // An action an app's sample rows may post into (LEARNING_042_FLOOR).
         if (isDoc(action) && action['sample'] !== undefined) out.push({ word: 'ledger.sample', path: `addOn.ledgers.${String(l)}.actions.${name}.sample` });
+        if (isDoc(action) && action['tells'] !== undefined) out.push({ word: 'ledger.tells', path: `addOn.ledgers.${String(l)}.actions.${name}.tells` });
       }
     });
   } else {
@@ -1804,6 +1813,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
     if (table['postings'] !== undefined) out.push({ word: 'table.postings', path: `${at}.postings` });
     list(table['postings']).forEach((posting, p) => {
       if (isDoc(posting) && posting['onChange'] !== undefined) out.push({ word: 'posting.onChange', path: `${at}.postings.${String(p)}.onChange` });
+      if (isDoc(posting) && posting['hears'] !== undefined) out.push({ word: 'posting.hears', path: `${at}.postings.${String(p)}.hears` });
       if (isDoc(posting) && isDoc(posting['reverse']) && posting['reverse']['map'] !== undefined) out.push({ word: 'posting.reverse.map', path: `${at}.postings.${String(p)}.reverse.map` });
     });
     if (table['adjust'] !== undefined) out.push({ word: 'table.adjust', path: `${at}.adjust` });

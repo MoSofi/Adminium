@@ -980,6 +980,7 @@ export const storedPosting = z
       ])
       .optional(),
     onChange: z.literal('repost').optional(),
+    hears: z.record(ruleColumn, ruleColumn).optional(),
   })
   .strict();
 export type StoredPosting = z.infer<typeof storedPosting>;

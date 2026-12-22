@@ -62,5 +62,12 @@ export default {
       "namesLeftTitle": "{person} 的日历可能仍显示客户姓名",
       "namesLeftBody": "在此连接结束前，未能从 {calendar} 日历中移除部分日程。请让 {person} 在该日历中删除它们。"
     }
+  },
+  "answers": {
+    "refused": {
+      "title": "有一条记录无法根据 {addOn} 更新",
+      "body": "{table}，记录 {row}：数据库拒绝了 {addOn} 报告的内容。{addOn} 本身的数据是最新的。审计日志列出了所有受影响的记录。",
+      "bodyReason": "{table}，记录 {row}：{reason} {addOn} 本身的数据是最新的。审计日志列出了所有受影响的记录。"
+    }
   }
 } as const;

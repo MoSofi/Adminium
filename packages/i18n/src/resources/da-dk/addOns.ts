@@ -62,5 +62,12 @@ export default {
       "namesLeftTitle": "Kalenderen for {person} kan stadig vise en kundes navn",
       "namesLeftBody": "Nogle begivenheder i kalenderen {calendar} kunne ikke fjernes, før denne forbindelse sluttede. Bed {person} om at slette dem der."
     }
+  },
+  "answers": {
+    "refused": {
+      "title": "En post kunne ikke opdateres fra {addOn}",
+      "body": "{table}, post {row}: databasen afviste det, som {addOn} meldte. Selve {addOn} er opdateret. Revisionsloggen viser alle de poster, det er sket for.",
+      "bodyReason": "{table}, post {row}: {reason} Selve {addOn} er opdateret. Revisionsloggen viser alle de poster, det er sket for."
+    }
   }
 } as const;

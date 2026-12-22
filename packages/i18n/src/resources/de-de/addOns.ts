@@ -62,5 +62,12 @@ export default {
       "namesLeftTitle": "Im Kalender von {person} steht möglicherweise noch der Name eines Kunden",
       "namesLeftBody": "Einige Termine im Kalender {calendar} konnten nicht entfernt werden, bevor diese Verbindung endete. Bitte {person}, sie dort zu löschen."
     }
+  },
+  "answers": {
+    "refused": {
+      "title": "Ein Datensatz konnte nicht aus {addOn} aktualisiert werden",
+      "body": "{table}, Datensatz {row}: Die Datenbank hat abgelehnt, was {addOn} gemeldet hat. {addOn} selbst ist auf dem neuesten Stand. Im Audit-Log steht jeder betroffene Datensatz.",
+      "bodyReason": "{table}, Datensatz {row}: {reason} {addOn} selbst ist auf dem neuesten Stand. Im Audit-Log steht jeder betroffene Datensatz."
+    }
   }
 } as const;
