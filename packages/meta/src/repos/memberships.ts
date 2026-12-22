@@ -22,10 +22,16 @@ export const MEMBERSHIP_WAYS = ['provider', 'link', 'trial'] as const;
 /** The UK subscription rules set by hand; null on the settings is "as the business's country says". */
 export const MEMBERSHIP_UK_RULES = ['on', 'off'] as const;
 export type MembershipUkRules = (typeof MEMBERSHIP_UK_RULES)[number];
-/** The notices the law asks for, and the changes told to the rest of the server (`told-…`), each once per membership and moment (wave 0232). */
-export const MEMBERSHIP_NOTICE_KINDS = ['ending', 'reminder', 'cooling-off', 'early-reminder', 'form-ending', 'us-price', 'price-offer', 'told-ended', 'told-pause'] as const;
+/**
+ * The notices the law asks for, the changes told to the rest of the server (`told-…`), and that the unused days of one
+ * ended by a notice were seen to (`notice-refund`), each once per membership and moment (wave 0232).
+ */
+export const MEMBERSHIP_NOTICE_KINDS = ['ending', 'reminder', 'cooling-off', 'early-reminder', 'form-ending', 'us-price', 'price-offer', 'told-ended', 'told-pause', 'notice-refund'] as const;
 /** How a cancel that stands arrived (wave 0235): the public cancel page, or a letter or an e-mail staff recorded. */
 export const MEMBERSHIP_CANCELLED_BY = ['form', 'letter'] as const;
+/** The ends that owe money back: a withdrawal from the contract or from a renewal, or a notice after the first term. */
+export const MEMBERSHIP_WITHDRAWALS = ['contract', 'renewal', 'notice'] as const;
+export type MembershipWithdrawal = (typeof MEMBERSHIP_WITHDRAWALS)[number];
 export type MembershipCancelledBy = (typeof MEMBERSHIP_CANCELLED_BY)[number];
 export const MEMBERSHIP_REQUEST_STATES = ['open', 'accepted', 'refused'] as const;
 export type MembershipRequestState = (typeof MEMBERSHIP_REQUEST_STATES)[number];
@@ -103,8 +109,13 @@ export interface Membership extends MemberTableName {
   startsAt: number | null;
   /** The joining fee agreed, for a pay-link membership that starts later (wave 0241); null otherwise. */
   joiningFee: string | null;
-  /** That it ended by a withdrawal (wave 0244): from the contract, or from a renewal in its cooling-off; null for any other end. */
-  withdrawal: 'contract' | 'renewal' | null;
+  /**
+   * The day a notice ends it (wave 0270), before what is paid for does; null for every other cancel. It counts only while
+   * the membership is ending, and stays on one it ended: what is owed back is counted from it.
+   */
+  noticeEnd: number | null;
+  /** That it ended by a withdrawal (wave 0244), from the contract or from a renewal in its cooling-off, or by a notice (wave 0270); null for any other end. */
+  withdrawal: MembershipWithdrawal | null;
   /** The day a member's own pause ends, when it resumes by itself (wave 0242); null for a pause staff made, or none. */
   pauseUntil: number | null;
   /** What its pauses added to the minimum term, in milliseconds (wave 0242). Read it through the server's `minimumTermEnd`. */
@@ -189,6 +200,7 @@ export type MembershipMove = Partial<
     | 'startsAt'
     | 'pauseUntil'
     | 'termMovedBy'
+    | 'noticeEnd'
     | 'withdrawal'
     | 'needsLook'
     | 'needsLookReason'
@@ -426,7 +438,8 @@ function membershipOf(row: Record<string, unknown>): Membership {
     cancelReceivedAt: numOrNull(row['cancelReceivedAt']),
     startsAt: numOrNull(row['startsAt']),
     joiningFee: (row['joiningFee'] as string | null) ?? null,
-    withdrawal: row['withdrawal'] === 'contract' || row['withdrawal'] === 'renewal' ? row['withdrawal'] : null,
+    noticeEnd: numOrNull(row['noticeEnd']),
+    withdrawal: MEMBERSHIP_WITHDRAWALS.find((one) => one === row['withdrawal']) ?? null,
     pauseUntil: numOrNull(row['pauseUntil']),
     termMovedBy: Number(row['termMovedBy'] ?? 0),
     payerKey: (row['payerKey'] as string | null) ?? null,
@@ -1531,7 +1544,7 @@ export function membershipsRepo(meta: MetaDb) {
       return affected(result.numUpdatedRows) > 0;
     },
 
-    /** The memberships withdrawn from since `since` on a connection. */
+    /** The memberships withdrawn from, or ended by a notice, since `since` on a connection. */
     async withdrawnSince(connectionId: string, since: number, limit = 200): Promise<Membership[]> {
       const rows = await db.selectFrom('adminium_memberships').selectAll().where('connectionId', '=', connectionId).where('withdrawal', 'is not', null).where('endedAt', '>=', since).orderBy('endedAt', 'desc').limit(limit).execute();
       return rows.map((row) => membershipOf(row as never));

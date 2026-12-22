@@ -2659,7 +2659,9 @@ export interface AdminiumMembershipsTable {
   cancelReceivedAt: ColumnType<number | null, number | null | undefined, number | null>;
   /** When it starts (wave 0241), where that is not when it was made; null otherwise. */
   startsAt: ColumnType<number | null, number | null | undefined, number | null>;
-  /** Ended by a withdrawal (wave 0244): `contract`, `renewal`, or null. */
+  /** The day a notice ends it (wave 0270), before what is paid for does; null for every other cancel. */
+  noticeEnd: ColumnType<number | null, number | null | undefined, number | null>;
+  /** Ended by a withdrawal (wave 0244), or by a notice (wave 0270): `contract`, `renewal`, `notice`, or null. */
   withdrawal: ColumnType<string | null, string | null | undefined, string | null>;
   /** The day a member's own pause ends (wave 0242); null for one staff made. */
   pauseUntil: ColumnType<number | null, number | null | undefined, number | null>;
