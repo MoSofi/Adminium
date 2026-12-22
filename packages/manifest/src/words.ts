@@ -195,6 +195,7 @@ function learningAsksWords(document: Doc, out: ManifestWord[]): void {
   if (isDoc(document['sampleData']) && document['sampleData']['memberships'] !== undefined) out.push({ word: 'sampleData.memberships', path: 'sampleData.memberships' });
   list(document['recordClasses']).forEach((entry, c) => {
     if (isDoc(entry) && entry['person'] === undefined) out.push({ word: 'recordClasses.noPerson', path: `recordClasses.${String(c)}` });
+    if (isDoc(entry) && isDoc(entry['keep']) && entry['keep']['while'] !== undefined) out.push({ word: 'recordClasses.while', path: `recordClasses.${String(c)}.keep.while` });
   });
   list(document['roles']).forEach((role, r) => {
     if (isDoc(role) && role['secondFactor'] !== undefined) out.push({ word: 'roles.secondFactor', path: `roles.${String(r)}.secondFactor` });
@@ -885,6 +886,7 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'payments.evidence',
   // Plan 92's smaller asks (LEARNING_ASKS_FLOOR): a record class whose rows belong to no person.
   'recordClasses.noPerson',
+  'recordClasses.while',
   // A role that grants nothing to a person without a second factor.
   'roles.secondFactor',
   // A membership's withdrawal by what its plan sells: recorded content ends the right at first access.
@@ -1440,6 +1442,7 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'payments.events': '0.4.0-rc.17',
   'payments.evidence': '0.4.0-rc.17',
   'recordClasses.noPerson': LEARNING_ASKS_FLOOR,
+  'recordClasses.while': SPECIAL_FLOOR,
   'roles.secondFactor': LEARNING_ASKS_FLOOR,
   'memberships.content': LEARNING_ASKS_FLOOR,
   'memberships.startsAt': MEMBERSHIP_PEOPLE_FLOOR,

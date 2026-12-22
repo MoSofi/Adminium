@@ -13479,6 +13479,10 @@
     "status": "mt",
     "srcHash": "6495711284ab"
   },
+  "dataio.recordsStatement.keep.while": {
+    "status": "mt",
+    "srcHash": "8bfee02405ca"
+  },
   "dataio.recordsStatement.law.contract": {
     "status": "mt",
     "srcHash": "57e00e92849f"

@@ -22,7 +22,7 @@
  * holds that table's very `read` (and its personal columns, where the title is
  * one). Everyone else reads "A confidential document".
  */
-import type { RecordClass } from '@adminium/manifest';
+import { RECORD_CLASS_WHILE_DAYS_MIN, type RecordClass } from '@adminium/manifest';
 import {
   HoldExistsError,
   appTablesRepo,
@@ -349,6 +349,10 @@ export function recordKeepingRoutes(deps: RecordKeepingDeps): FastifyPluginAsync
         const name = { connectionId: install.connectionId, appKey, classKey: key };
         const before = await repo.find(name);
         const { keep, reason } = request.body;
+        // As the app may not write one shorter: a membership that lapses for a weekend.
+        if (keep !== null && entry.keep.while !== undefined && keep.unit === 'days' && keep.n < RECORD_CLASS_WHILE_DAYS_MIN) {
+          throw new ValidationFailedError(`Keep this at least ${String(RECORD_CLASS_WHILE_DAYS_MIN)} days.`, { days: 'out-of-range', floor: RECORD_CLASS_WHILE_DAYS_MIN });
+        }
         if (keep === null) await repo.clear(name);
         else await repo.set({ ...name, n: keep.n, unit: keep.unit, reason, changedBy: userId, changedAt: app.rbac.now() });
         await app.rbac.audit(request, {
