@@ -714,6 +714,7 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'memberships.memberPause',
   // A serious-reason cancel told to the app (memberships/request-rows.ts).
   'memberships.requests',
+  'memberships.requestsCounted',
   // A signed-in person's own data downloaded (routes/public/index.ts GET /public/account/data).
   'publicAccess.download',
   // A child of a list anyone reads (public-api/visible-with.ts visibilityOf, an open chain).

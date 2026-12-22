@@ -1176,6 +1176,8 @@ POST /api/v1/payments/memberships/preview
 POST /api/v1/payments/memberships/action
 POST /api/v1/payments/memberships/end-every
 GET /api/v1/payments/memberships/requests
+GET /api/v1/payments/memberships/requests/count
+GET /api/v1/payments/memberships/price-offers
 POST /api/v1/payments/memberships/request
 POST /api/v1/payments/memberships/rehearse
 POST /api/v1/payments/memberships/trials-early

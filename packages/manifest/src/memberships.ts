@@ -190,6 +190,8 @@ export const membershipRequestsSchema = z
     membership: refSchema,
     /** `open` until the owner decided, `decided` after, whichever way. Never the reason, nor the decision. */
     state: z.object({ column: refSchema, open: statusValue, decided: statusValue }).strict(),
+    /** The app's roles told how many requests wait for the owner, among the members they reach: the number, and nothing of any. Word `memberships.requestsCounted`. */
+    counted: z.array(z.string().regex(/^[a-z][a-z0-9-]*$/, 'a role key')).min(1).max(8).refine((roles) => new Set(roles).size === roles.length, 'each role is named once').optional(),
   })
   .strict();
 
@@ -246,6 +248,7 @@ export function membershipEngineColumns(entry: MembershipEntry): { members: read
 /** What the word's checks read of the rest of the manifest. */
 export interface MembershipsManifest {
   memberships?: readonly MembershipEntry[] | undefined;
+  roles?: readonly { key: string }[] | undefined;
   requiredSchema: { tables: readonly { ref: string; states?: { column?: string } | undefined; columns: readonly (ColumnShape & { unique?: boolean | undefined; rules?: { formula?: unknown } | undefined })[] }[] };
   publicAccess?: readonly { table: string; writable?: readonly string[] | undefined; defaults?: Readonly<Record<string, unknown>> | undefined; guardians?: unknown }[] | undefined;
   payments?: { payables?: readonly SavedPayableEntry[] | undefined } | undefined;
@@ -439,6 +442,9 @@ export function membershipsIssues(m: MembershipsManifest, index: TableIndex): Re
     // Told of a serious-reason cancel.
     const { requests } = entry;
     if (requests !== undefined) {
+      (requests.counted ?? []).forEach((role, r) => {
+        if (!(m.roles ?? []).some((one) => one.key === role)) out.push({ path: at('requests', 'counted', r), message: `"${role}" is not one of the app's roles` });
+      });
       const ref = column(requests.table, requests.ref, 'text', 'requests', 'ref') as (ColumnShape & { unique?: boolean }) | undefined;
       if (ref !== undefined && ref.unique !== true) out.push({ path: at('requests', 'ref'), message: `"${requests.table}.${requests.ref}" names one request: it must be unique` });
       if (ref?.maxLength !== undefined && ref.maxLength < REQUEST_REF_MIN) out.push({ path: at('requests', 'ref'), message: `"${requests.table}.${requests.ref}" must take ${String(REQUEST_REF_MIN)} characters` });
