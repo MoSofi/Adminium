@@ -192,13 +192,19 @@ describe.each(LEGS)('a buyer withdraws from their purchase — %s', (dialect, av
   it.skipIf(!available)('is made again after a lost race, and never after a write that used its time up', async () => {
     const more = (id: number) => h.rows(`insert into purchases (id, person_id, course_id, kind, total, balance, status, paid_at, start_now_at, sessions, sessions_had, kept, refund) select ${String(id)}, person_id, course_id, kind, total, balance, 'paid', paid_at, start_now_at, sessions, sessions_had, kept, total from purchases where id = 6`);
     const written = async (id: number) => (await withdrawals()).some((row) => row[0] === id);
-    const withLoss = async (id: number, how: 'race' | 'time', { afterMs = 0, at = /insert into \S*withdrawals/i } = {}) => {
-      // A purchase that bought credits is held while it is withdrawn; this one bought none, so the hold is played.
+    /** A purchase that bought credits is held while it is withdrawn; these bought none, so the hold is played. */
+    const heldWithdraw = async (id: number) => {
       const hold = vi.spyOn(shop.composed.app.bookKeep, 'holdSale').mockImplementation((_place, held) => held({ settle: async () => undefined, clear: async () => undefined } as never));
+      try {
+        return await withdraw(id);
+      } finally {
+        hold.mockRestore();
+      }
+    };
+    const withLoss = async (id: number, how: 'race' | 'time', { afterMs = 0, at = /insert into \S*withdrawals/i } = {}) => {
       const restore = loseRaceAt(dialect, at, how, afterMs);
-      const res = await withdraw(id);
+      const res = await heldWithdraw(id);
       restore();
-      hold.mockRestore();
       return reason(res);
     };
     await more(7);
@@ -218,7 +224,7 @@ describe.each(LEGS)('a buyer withdraws from their purchase — %s', (dialect, av
     const state = async () => (await h.rows('select status from purchases where id = 9'))[0]!['status'];
     expect(await withLoss(9, 'time', { at: /^update \S*purchases/i })).toBe('409 PUBLIC_SLOT_BUSY');
     expect([await written(9), await state()]).toEqual([true, 'paid']);
-    expect((await withdraw(9)).statusCode).toBe(201);
+    expect((await heldWithdraw(9)).statusCode).toBe(201);
     expect(await state()).not.toBe('paid');
   }, 60_000);
 });
