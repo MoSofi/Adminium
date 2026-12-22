@@ -64,7 +64,7 @@ export interface SiteMediaContext {
 export function registerSiteMedia(server: FastifyInstance, ctx: SiteMediaContext): void {
   const app = server.withTypeProvider<ZodTypeProvider>();
   const spots = createSitePictureCache();
-  const rowPictures = { storage: ctx.storage, kept: ctx.storage === undefined ? null : createPictureStore(ctx.storage), cache: createPictureCache() };
+  const rowPictures = { storage: ctx.storage, kept: ctx.storage === undefined ? null : createPictureStore(ctx.storage, 'served', async (fileId) => (await filesRepo(ctx.meta).findById(fileId)) !== null), cache: createPictureCache() };
 
   /** The published copy of an app this request may see, with its folder; null for none. */
   async function published(request: FastifyRequest, appKey: string) {

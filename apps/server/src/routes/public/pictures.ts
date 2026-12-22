@@ -81,7 +81,7 @@ const KEY_MEMORY_MS = 30_000;
 
 export function registerPictures(app: FastifyInstance, deps: PictureDeps): void {
   const cache = createPictureCache();
-  const kept = deps.storage === undefined ? null : createPictureStore(deps.storage);
+  const kept = deps.storage === undefined ? null : createPictureStore(deps.storage, 'served', async (fileId) => (await filesRepo(deps.meta).findById(fileId)) !== null);
   const tokens = new Map<string, { token: string | null; until: number }>();
 
   /** The token of a key, by its id: remembered a little while, a key that is none too. */

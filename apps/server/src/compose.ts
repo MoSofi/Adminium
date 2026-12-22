@@ -6725,6 +6725,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           await removeCleanedPicture(storage, file);
           await storage.remove(file);
           await repo.purge(file.id);
+          // Again, for a copy that was being kept while the bytes went.
+          await removeCleanedPicture(storage, file).catch(() => undefined);
           purged += 1;
         } catch (error) {
           failed += 1;

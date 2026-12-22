@@ -17,9 +17,13 @@
  * Node, in the test suite), so nothing here imports a file of ours.
  *
  * One picture is made at a time on a server: a phone's photo unpacks to fifty
- * megabytes. What is not worth it, or cannot be done, answers null and the
- * picture is shown as it is: a GIF (it may move), one already small, one of
- * more than {@link LIMITS.pixels} pixels, one that does not unpack.
+ * megabytes, and takes the codecs about three times that. What is not worth
+ * it, or cannot be done, answers null and the picture is shown as it is: a GIF
+ * (it may move), one already small, one of more than {@link LIMITS.pixels}
+ * pixels, a JPEG of more than {@link LIMITS.scans} scans, one that does not
+ * unpack. All but the last are read from its bytes before a thread is started:
+ * what it unpacks to and how often its pixels are gone over is known by then,
+ * however small the file.
  */
 import { createRequire } from 'node:module';
 import { readFile } from 'node:fs/promises';
@@ -30,7 +34,7 @@ export const SMALL_PICTURE_SIDE = 640;
 /** Bumped when the making changes: the kept copies of before are none. */
 export const SMALL_PICTURE_VERSION = 's1';
 
-const LIMITS = { pixels: 25_000_000, timeoutMs: 10_000, waiting: 40, waitMs: 4_000, heapMb: 128 } as const;
+const LIMITS = { pixels: 12_500_000, scans: 50, timeoutMs: 4_000, waiting: 40, waitMs: 4_000, heapMb: 128 } as const;
 const QUALITY = 78;
 const WORKER_KIND = 'adminium-small-picture';
 
@@ -44,9 +48,20 @@ interface WorkerInput {
 /** `none`: this picture has no small one. `busy`: ask again another time. `slow`: it took too long, for itself or for a server with much to do. */
 export type SmallPicture = { kind: 'made'; bytes: Buffer } | { kind: 'none' } | { kind: 'busy' } | { kind: 'slow' };
 
-/** Whether a picture of this kind and size is worth making small. */
-export function worthSmall(picture: { mime: string; width: number; height: number }): boolean {
-  return picture.mime !== 'image/gif' && Math.max(picture.width, picture.height) > SMALL_PICTURE_SIDE && picture.width * picture.height <= LIMITS.pixels;
+/** Whether a JPEG goes over its pixels more than `most` times: a camera's does once, a progressive one about ten times. */
+function moreScansThan(bytes: Uint8Array, most: number): boolean {
+  const view = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let scans = 0;
+  // A scan starts with FF DA; inside one, an FF is always followed by something else.
+  for (let at = view.indexOf(SCAN); at !== -1; at = view.indexOf(SCAN, at + 2)) if ((scans += 1) > most) return true;
+  return false;
+}
+const SCAN = Buffer.from([0xff, 0xda]);
+
+/** Whether a picture is worth making small, and can be without holding the server's one turn for long. */
+export function worthSmall(picture: { mime: string; width: number; height: number; bytes: Uint8Array }): boolean {
+  if (picture.mime === 'image/gif' || Math.max(picture.width, picture.height) <= SMALL_PICTURE_SIDE || picture.width * picture.height > LIMITS.pixels) return false;
+  return picture.mime !== 'image/jpeg' || !moreScansThan(picture.bytes, LIMITS.scans);
 }
 
 function inThread(bytes: Buffer, mime: string): Promise<Buffer | null | 'slow'> {

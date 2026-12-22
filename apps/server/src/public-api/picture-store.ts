@@ -19,7 +19,9 @@
  * cleaned again and written over it.
  *
  * The copy goes with the file: the retention sweep that removes a file's
- * bytes removes this too (`removeCleanedPicture`).
+ * bytes removes this too (`removeCleanedPicture`), before and after them: a
+ * copy being kept at that moment is found by one of the two, or by its own
+ * look afterwards (`there`).
  */
 import { createHash, randomBytes } from 'node:crypto';
 import { rm, writeFile } from 'node:fs/promises';
@@ -110,7 +112,8 @@ export interface PictureStore {
   remove(file: Pick<PictureSource, 'id' | 'destinationId' | 'createdAt'>): Promise<void>;
 }
 
-export function createPictureStore(storage: Pick<FileStore, 'driverFor'>, copy: PictureCopy = 'served'): PictureStore {
+/** `there`: whether the file still is, asked once its copy is kept: a copy of one deleted meanwhile goes again. */
+export function createPictureStore(storage: Pick<FileStore, 'driverFor'>, copy: PictureCopy = 'served', there?: (fileId: string) => Promise<boolean>): PictureStore {
   const version = PIPELINES[copy];
   const keyOf = async (file: Pick<PictureSource, 'id' | 'destinationId' | 'createdAt'>) => {
     const driver = await storage.driverFor(file.destinationId);
@@ -154,6 +157,7 @@ export function createPictureStore(storage: Pick<FileStore, 'driverFor'>, copy: 
         // The local driver moved it; a remote one copied it.
         await rm(path, { force: true });
       }
+      if (there !== undefined && !(await there(file.id))) await driver.remove(key);
     },
     async remove(file) {
       const { driver, key } = await keyOf(file);

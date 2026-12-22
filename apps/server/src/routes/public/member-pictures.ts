@@ -131,8 +131,9 @@ export function registerMemberPictures(app: FastifyInstance, deps: MemberPicture
   const files = filesRepo(deps.meta);
   const now = deps.now ?? (() => Date.now());
   const cache = createPictureCache();
-  const kept = deps.storage === undefined ? null : createPictureStore(deps.storage);
-  const keptSmall = deps.storage === undefined ? null : createPictureStore(deps.storage, 'small');
+  const there = async (fileId: string) => (await files.findById(fileId)) !== null;
+  const kept = deps.storage === undefined ? null : createPictureStore(deps.storage, 'served', there);
+  const keptSmall = deps.storage === undefined ? null : createPictureStore(deps.storage, 'small', there);
   /** Pictures found to have no small one: shown as they are, without being unpacked again. */
   const noSmall = new Set<string>();
   /** Pictures that took too long, how often, and until when none is made: one slow moment of the server is not for good, and one hard picture is not tried for ever. */

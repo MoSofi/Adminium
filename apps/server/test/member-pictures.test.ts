@@ -222,10 +222,20 @@ describe('a picture made small', () => {
     expect((await Promise.all(line)).every((one) => one.kind === 'none' || one.kind === 'busy')).toBe(true);
   }, 30_000);
   it('leaves alone a GIF, a small one, and one too large to unpack', () => {
-    expect(worthSmall({ mime: 'image/gif', width: 2000, height: 2000 })).toBe(false);
-    expect(worthSmall({ mime: 'image/png', width: 640, height: 300 })).toBe(false);
-    expect(worthSmall({ mime: 'image/png', width: 8192, height: 8192 })).toBe(false);
-    expect(worthSmall({ mime: 'image/png', width: 641, height: 300 })).toBe(true);
+    const bytes = Buffer.alloc(0);
+    expect(worthSmall({ mime: 'image/gif', width: 2000, height: 2000, bytes })).toBe(false);
+    expect(worthSmall({ mime: 'image/png', width: 640, height: 300, bytes })).toBe(false);
+    expect(worthSmall({ mime: 'image/png', width: 5000, height: 5000, bytes })).toBe(false);
+    expect(worthSmall({ mime: 'image/png', width: 641, height: 300, bytes })).toBe(true);
+    // What a phone's camera makes.
+    expect(worthSmall({ mime: 'image/jpeg', width: 4032, height: 3024, bytes })).toBe(true);
+  });
+  it('leaves alone a JPEG that goes over its pixels again and again, however few bytes it is', () => {
+    const scans = (n: number) => ({ width: 4000, height: 3000, bytes: Buffer.concat(Array.from({ length: n }, () => Buffer.from([0xff, 0xda, 0, 8, 1, 1, 0, 0, 63, 0, 0x55, 0xff, 0]))) });
+    expect(worthSmall({ mime: 'image/jpeg', ...scans(50) })).toBe(true);
+    expect(worthSmall({ mime: 'image/jpeg', ...scans(51) })).toBe(false);
+    // The same two bytes in another kind of picture say nothing.
+    expect(worthSmall({ mime: 'image/png', ...scans(480) })).toBe(true);
   });
   it('averages, with what is see-through counting for nothing', () => {
     const from = { data: new Uint8ClampedArray([200, 0, 0, 255, 0, 200, 0, 0]), width: 2, height: 1 };
