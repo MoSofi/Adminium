@@ -27,7 +27,6 @@ import type { FastifyInstance } from 'fastify';
 import { sql, type Kysely } from 'kysely';
 import { z } from 'zod';
 
-import { rehashSampleRow } from '../apps/sample-data.js';
 import type { ConnectionManager, SourceDatabase } from '../connections/manager.js';
 import type { EffectiveTable } from '../connections/effective-schema.js';
 import type { RecordWriteEvent } from '../crud/after-record-write.js';
@@ -174,7 +173,6 @@ class Look {
       });
       if (outcome.count === 0 || outcome.after === null) return false;
       await tellBooked(deps, at, { by: 'job' }, { table, action: 'update', before, after: outcome.after, postings: outcome.postings });
-      await rehashSampleRow(deps.meta, { ...target, table }, pk).catch(() => undefined);
       return true;
     } catch (error) {
       if (isConnectionWideError(error)) throw error;
