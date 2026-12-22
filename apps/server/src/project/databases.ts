@@ -71,6 +71,10 @@ export function projectDsn(root: string, url: string): string {
   return `sqlite:${resolve(root, parsed.file)}`;
 }
 
+function noFile(key: string, path: string): string {
+  return `Database "${key}": there is no file at ${path}. Put the database there, or correct its path in .env (or adminium.config.ts).`;
+}
+
 export async function syncProjectDatabases(opts: SyncProjectDatabasesOptions): Promise<DatabaseSyncOutcome[]> {
   const { manager, meta, log, warn } = opts;
   const at = opts.now ?? Date.now();
@@ -142,7 +146,7 @@ export async function syncProjectDatabases(opts: SyncProjectDatabasesOptions): P
         // A SQLite path with nothing at it is the file's fault, not a connection's: the file is named. A refusal says its own reason.
         const absent = summary.ok || summary.error?.code === 'REFUSED' ? null : missingSqliteFile(url);
         if (absent !== null) {
-          warn(`Database "${key}": there is no file at ${absent}. Put the database there, or correct its path in .env (or adminium.config.ts). Adminium started anyway; the next start tries again.`);
+          warn(`${noFile(key, absent)} Adminium started anyway; the next start tries again.`);
         } else if (!summary.ok) {
           const reason = summary.error?.hint
             ? `${summary.error.message} (${summary.error.hint})`
@@ -151,6 +155,10 @@ export async function syncProjectDatabases(opts: SyncProjectDatabasesOptions): P
         } else if (kind === 'retried') {
           log(`Database "${key}": connected.`);
         }
+      } else {
+        // Connected before, and its file is gone since. Said, and left as it is: a file put back is read again without a restart.
+        const gone = missingSqliteFile(url);
+        if (gone !== null) warn(`${noFile(key, gone)} Adminium started anyway.`);
       }
 
       let pages: number | undefined;

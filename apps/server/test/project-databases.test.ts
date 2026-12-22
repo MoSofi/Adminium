@@ -3,6 +3,7 @@
  * The project's databases on a real instance: a real SQLite source, a real
  * meta store and the real adapters, as a project boot runs them.
  */
+import { existsSync, renameSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -116,6 +117,23 @@ describe('syncing the configured databases', () => {
     await sync({ main: 'sqlite:./shop.db' });
     expect(tests).toHaveBeenCalledTimes(1);
     expect(out.filter((line) => line.includes('connected'))).toEqual([]);
+  });
+
+  it('names the file of a database that was there before and is gone, and leaves the connection as it was', async () => {
+    const file = join(dir, 'shop.db');
+    makeShop(file);
+    await sync({ main: 'sqlite:./shop.db' });
+    renameSync(file, join(dir, 'moved.db'));
+    const [gone] = await sync({ main: 'sqlite:./shop.db' });
+    expect(gone).toMatchObject({ kind: 'unchanged' });
+    expect(err.join('\n')).toContain(`Database "main": there is no file at ${file}.`);
+    expect(existsSync(file)).toBe(false);
+    // Put back, it is read again with no word more.
+    renameSync(join(dir, 'moved.db'), file);
+    const said = err.length;
+    await sync({ main: 'sqlite:./shop.db' });
+    expect(err).toHaveLength(said);
+    expect((await manager.connections.findByProjectKey('main'))?.status).toBe('connected');
   });
 
   it('stores a failing database in error, keeps going, and connects it once it works', async () => {
