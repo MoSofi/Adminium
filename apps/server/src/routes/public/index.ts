@@ -67,7 +67,7 @@ import { legalForRefs, servedLegal, serverLanguageOf } from '../../legal/served.
 import { LegalVersionRefused } from '../../legal/order-version.js';
 import type { ConnectionManager, SourceDatabase } from '../../connections/manager.js';
 import { copyFileIds, purgeRowFiles, scrubAuditImages, scrubRemovedRows, type ImageTarget } from '../../privacy/erase-meta.js';
-import { forgetChoice, forgottenFiles, ForgetStepGone, type ForgetChoice } from '../../privacy/forget-choice.js';
+import { forgetChoice, forgottenFiles, ForgetStepGone, type ForgetChoice, type ForgottenRow } from '../../privacy/forget-choice.js';
 import { blankOwnCopies, keptOn, ownCopyTables } from '../../privacy/forget-copies.js';
 import { parcelRowsOfPerson } from '../../privacy/forget-labels.js';
 import { eraseLabelsOfRows } from '../../shipping/labels.js';
@@ -9005,10 +9005,35 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
             return fail(reply, 409, 'PUBLIC_WRITE_REFUSED', 'That write was refused.');
           }
         }
+        // What the rows a choice wrote let go of: their files, their words in the log and the removed rows, their lines in staff calendars.
+        const letGo = async (rows: readonly ForgottenRow[]): Promise<void> => {
+          if (rows.length === 0) return;
+          for (const table of new Set(rows.map((one) => one.table.id))) invalidateWidgetData(app, ok.key.connectionId, table);
+          // Out of reach at once, then deleted. One that cannot be deleted now is in the bin, whose sweep tries again.
+          try {
+            const files = await copyFileIds(meta, forgottenFiles(ok.key.connectionId, rows));
+            for (const id of files) await filesRepo(meta).markDeleted(id, now);
+            if (deps.storage !== undefined) await purgeRowFiles(meta, deps.storage, files, now);
+          } catch (error) {
+            request.log.warn({ err: error }, 'a forgotten person\'s files could not all be deleted');
+          }
+          try {
+            const byTable = new Map<string, Map<string, string[]>>();
+            for (const one of rows) byTable.set(one.table.id, (byTable.get(one.table.id) ?? new Map<string, string[]>()).set(one.key, one.emptied));
+            const images = [...byTable].map(([table, columns]): ImageTarget => ({ connectionId: ok.key.connectionId, table, keys: [...columns.keys()], columns, own: false }));
+            const removed = await scrubRemovedRows(meta, images, []);
+            await scrubAuditImages(meta, [...images, ...removed.copies]);
+          } catch (error) {
+            request.log.warn({ err: error }, 'what the log kept of a forgotten person\'s rows could not all be emptied');
+          }
+          await deps.calendars?.onErased({ address: '', rows: rows.map((one) => ({ connectionId: ok.key.connectionId, table: one.table.id, key: one.key })) }).catch((error: unknown) => {
+            request.log.warn({ err: error }, 'a forgotten person\'s calendar events could not be queued');
+          });
+        };
         // Somebody with a great many rows: most of them now, a part at a time, so the last transaction holds few.
         if (chosen !== null) {
           try {
-            if (!(await chosen.before(found.db))) return busy(reply);
+            if (!(await chosen.before(found.db, letGo))) return busy(reply);
           } catch (error) {
             request.log.warn({ err: error }, 'what a forgotten person made could not be changed');
             if (lostRace(error)) return busy(reply);
@@ -9026,6 +9051,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         const heldNames = heldAddress === null ? null : await heldIndex(meta, ok.key.connectionId, found.view);
         let heldKept = 0;
         let blanked: { table: string; key: string }[] = [];
+        let left: ForgottenRow[] = [];
         try {
           await writes.update({
             target: { connectionId: ok.key.connectionId, view: found.view, table: found.table, db: found.db, dialect: found.dialect, timezone: ok.key.scope.timezone },
@@ -9036,7 +9062,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
               : {
                   inside: async (db: Kysely<SourceDatabase>) => {
                     blanked = await blankOwnCopies(db, found.dialect, ownCopies, row[found.table.primaryKey[0]!], erasedName);
-                    await chosen?.inside(db);
+                    if (chosen !== null) left = await chosen.inside(db);
                     if (heldAddress !== null && heldNames !== null) {
                       const asker = { address: heldAddress, key: installedCustomerKey(ok.key.connectionId, heldAddress), person: { table: found.table, key: row[found.table.primaryKey[0]!] } };
                       heldKept = (await forgetHeld(db, found.dialect, found.view, heldNames, heldTables, asker, now)).kept;
@@ -9063,18 +9089,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
           if (error instanceof LegalVersionRefused) return legalRefused(reply, error);
           throw error;
         }
-        if (chosen !== null) {
-          for (const table of new Set(chosen.written.map((one) => one.table.id))) invalidateWidgetData(app, ok.key.connectionId, table);
-          // The files those rows let go of: out of reach at once, then deleted. One that cannot be deleted now is in the bin, whose sweep tries again.
-          try {
-            const files = await copyFileIds(meta, forgottenFiles(ok.key.connectionId, chosen.written));
-            for (const id of files) await filesRepo(meta).markDeleted(id, now);
-            if (deps.storage !== undefined) await purgeRowFiles(meta, deps.storage, files, now);
-          } catch (error) {
-            request.log.warn({ err: error }, 'a forgotten person\'s files could not all be deleted');
-          }
-          blanked = [...blanked, ...chosen.written.map((one) => ({ table: one.table.id, key: one.key }))];
-        }
+        await letGo(left);
         // Those rows were written without an announcement, now committed: what they put in staff calendars is written again, nameless.
         if (blanked.length > 0) {
           await deps.calendars?.onErased({ address: '', rows: blanked.map((one) => ({ connectionId: ok.key.connectionId, ...one })) }).catch((error: unknown) => {
@@ -9092,7 +9107,6 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
           const ownKey = rowKeyOf(found.table, row);
           const copied = new Map<string, Set<string>>();
           for (const copy of ownCopies) copied.set(copy.table.id, new Set([...(copied.get(copy.table.id) ?? []), ...copy.columns.keys()]));
-          for (const one of chosen?.written ?? []) copied.set(one.table.id, new Set([...(copied.get(one.table.id) ?? []), ...one.emptied]));
           const byTable = new Map<string, Set<string>>();
           for (const one of blanked) byTable.set(one.table, (byTable.get(one.table) ?? new Set<string>()).add(one.key));
           const images: ImageTarget[] = [

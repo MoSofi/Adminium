@@ -37,6 +37,18 @@ describe.each(LEGS)('delete my details, with a choice — %s', (dialect, availab
   const leave = (session: string, payload?: Record<string, unknown>) => g.request('DELETE', '/account', { session, ...(payload === undefined ? {} : { payload }) });
   /** Every row of the four tables, as text: what "nothing was changed" is held against. */
   const all = async () => JSON.stringify([await h.rows('select * from customers order by id'), await h.rows('select * from posts order by id'), await h.rows('select * from comments order by id'), await h.rows('select * from admissions order by id')]);
+  /** While `work` runs, a trigger refuses every update of a table: it stands for whatever a database may refuse. */
+  const refusing = async (table: string, work: () => Promise<void>) => {
+    const refuse = {
+      sqlite: [`create trigger refuse before update on ${table} begin select raise(abort, 'no'); end`],
+      postgres: [`create function refuse() returns trigger language plpgsql as $$ begin raise exception 'no'; end $$`, `create trigger refuse before update on ${table} for each row execute function refuse()`],
+      mysql: [`create trigger refuse before update on ${table} for each row signal sqlstate '45000' set message_text = 'no'`],
+    }[dialect];
+    for (const sql of refuse) await h.rows(sql);
+    await work();
+    await h.rows(dialect === 'postgres' ? `drop trigger refuse on ${table}` : 'drop trigger refuse');
+    if (dialect === 'postgres') await h.rows('drop function refuse()');
+  };
   /** The totals, worked out from the rows, against the ones kept. */
   const totalsHold = async () => {
     for (const post of await h.rows('select id, comment_count from posts where id < 1000')) {
@@ -102,19 +114,13 @@ describe.each(LEGS)('delete my details, with a choice — %s', (dialect, availab
   it.skipIf(!available)('a table that fails leaves everything as it was, and the person signed in', async () => {
     const before = await all();
     const session = await g.signIn('mia@example.com');
-    // Comments are written after posts: a trigger that refuses them stands for whatever a database may refuse.
-    const refuse = {
-      sqlite: [`create trigger refuse before update on comments begin select raise(abort, 'no'); end`],
-      postgres: [`create function refuse() returns trigger language plpgsql as $$ begin raise exception 'no'; end $$`, `create trigger refuse before update on comments for each row execute function refuse()`],
-      mysql: [`create trigger refuse before update on comments for each row signal sqlstate '45000' set message_text = 'no'`],
-    }[dialect];
-    for (const sql of refuse) await h.rows(sql);
-    const res = await leave(session, { choice: 'remove' });
-    expect(res.statusCode, res.body).toBeGreaterThanOrEqual(400);
+    // Comments are written after posts.
+    await refusing('comments', async () => {
+      const res = await leave(session, { choice: 'remove' });
+      expect(res.statusCode, res.body).toBeGreaterThanOrEqual(400);
+    });
     expect(await all()).toBe(before);
     expect(await filesRepo(h.meta).findById(files['mia']!)).toMatchObject({ deletedAt: null });
-    await h.rows(dialect === 'postgres' ? 'drop trigger refuse on comments' : 'drop trigger refuse');
-    if (dialect === 'postgres') await h.rows('drop function refuse()');
     // Still signed in, and still herself.
     expect((await g.request('GET', '/records/customers_claimed', { session })).statusCode).toBe(200);
   });
@@ -166,7 +172,18 @@ describe.each(LEGS)('delete my details, with a choice — %s', (dialect, availab
       await h.rows(`insert into comments (id, post_id, author_id, body) values ${Array.from({ length: Math.min(400, rows - from) }, (_, i) => `(${String(10_000 + from + i)}, ${String(2 + ((from + i) % 2) * 3)}, 5, 'Hm')`).join(', ')}`);
     }
     await h.rows(`update posts set comment_count = (select count(*) from comments where post_id = posts.id and state = 'shown')`);
-    const res = await leave(await g.signIn('wil@example.com'), { choice: 'remove' });
+    const picture = (await filesRepo(h.meta).create({ filename: 'wil.png', mime: 'image/png', sizeBytes: 5, sha256: '0'.repeat(64), kind: 'upload', attachedAt: Date.now(), entity: { connectionId: h.connectionId, table: 'posts', pk: { id: 6 }, label: '6' } })).id;
+    await h.rows(`update posts set picture = '${picture}' where id = 6`);
+    const session = await g.signIn('wil@example.com');
+    // His own row refuses, after the first parts were written: he is still there, and what those parts let go of is gone all the same.
+    await refusing('customers', async () => {
+      expect((await leave(session, { choice: 'remove' })).statusCode).toBeGreaterThanOrEqual(400);
+    });
+    expect(await one('select name from customers where id = 5')).toEqual({ name: 'wil' });
+    expect(await one('select body, picture from posts where id = 6')).toEqual({ body: null, picture: null });
+    expect(await filesRepo(h.meta).findById(picture)).toBeNull();
+    // Asked again, it goes on from there.
+    const res = await leave(session, { choice: 'remove' });
     expect(res.statusCode, res.body).toBe(200);
     expect(n((await one(`select count(*) as n from comments where author_id = 5 and (body <> '' or state <> 'taken_back')`))['n'])).toBe(0);
     expect(await one('select name, email from customers where id = 5')).toEqual({ name: null, email: null });

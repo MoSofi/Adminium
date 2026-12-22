@@ -234,34 +234,29 @@ export interface ForgetChoice {
   /**
    * Before the transaction: nothing for most people; for somebody with more than {@link AT_ONCE} rows, batches of
    * them, each in a transaction of its own, until few enough are left. False when time ran out first.
+   * `wrote` hears of each batch once it stands: its files and what the log kept go then, for asking again finds these rows no more.
    */
-  before(db: Db, now?: () => number): Promise<boolean>;
+  before(db: Db, wrote: (rows: readonly ForgottenRow[]) => Promise<void>, now?: () => number): Promise<boolean>;
   /** Inside the transaction that empties the person's own row: every row that is left. */
-  inside(db: Db): Promise<void>;
-  /** Every row written so far. */
-  readonly written: readonly ForgottenRow[];
+  inside(db: Db): Promise<ForgottenRow[]>;
 }
 
 /** One choice, ready to be carried out. Throws {@link ForgetStepGone} when the app's tables are not as it names them. */
 export function forgetChoice(input: ForgetChoiceInput): ForgetChoice {
   const steps = stepsOn(input.view, input.person, input.steps, input.kept);
-  const written: ForgottenRow[] = [];
   return {
-    written,
-    async before(db, now = Date.now) {
+    async before(db, wrote, now = Date.now) {
       const until = now() + BATCHES_FOR_MS;
       while ((await rowsToWrite(db, input.dialect, steps, input.personKey, AT_ONCE + 1)) > AT_ONCE) {
         if (now() > until) return false;
         const done = await db.transaction().execute((trx) => writeSteps(trx, input, steps, BATCH));
-        written.push(...done);
+        await wrote(done);
         // Nothing moved though rows are left: a value the database gives back differently than it was written. The transaction below settles it.
         if (done.length === 0) break;
       }
       return true;
     },
-    async inside(db) {
-      written.push(...(await writeSteps(db, input, steps, null)));
-    },
+    inside: (db) => writeSteps(db, input, steps, null),
   };
 }
 
