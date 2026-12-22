@@ -73,7 +73,7 @@ import { parseDatabaseModel } from '@adminium/engine';
 import { holdsSources, listedWhileList, type Holds, type Manifest, type RowReach } from '@adminium/manifest';
 import { pagesRepo, permissionsRepo, rolesRepo, settingsRepo, snapshotsRepo, type MetaDb, type ReadLimit, type RowLimit, type RowReach as StoredRowReach, type TableActions, type UpdateLimit } from '@adminium/meta';
 
-import { matrixRowsFromGrants, appAccountsPermission, appLeaveReportPermission, appLegalPermission, appMembershipsPermission, appHoldsEnrolPermission, appPeoplePermission, appRefundPermission, appShippingPermission, appTextsPermission, appDeskPermission, type AccountAction, type DeskAction, type ShippingAction, type TextAction } from '../rbac/permissions.js';
+import { matrixRowsFromGrants, appAccountsPermission, appLeaveReportPermission, appLegalPermission, appMembershipsPermission, appHoldsEnrolPermission, appAnswersNotePermission, appPeoplePermission, appRefundPermission, appShippingPermission, appTextsPermission, appDeskPermission, type AccountAction, type DeskAction, type ShippingAction, type TextAction } from '../rbac/permissions.js';
 import type { RoleTableResult } from '@adminium/manifest';
 import { grantKeyOf, installRoleSlug, type InstallAddress } from '../installs/resolve.js';
 import { OWNER_ROW_LIMITS_PENDING_KEY, ownerRowsOf, rowLimitWith } from './owner-row-limits.js';
@@ -119,6 +119,8 @@ const LEGAL_EDIT = /^legal:@:edit$/;
 const MEMBERSHIPS_MANAGE = /^memberships:@:manage$/;
 /** Enrolling: making and moving the rows the install's course gate is held by, outside the public door. */
 const HOLDS_ENROL = /^holds:@:enrol$/;
+/** Noting an answer a customer gave otherwise than on the status page. */
+const ANSWERS_NOTE = /^answers:@:note$/;
 /** What a role may do with the app's own text conversations: read them, or read and answer them. */
 const TEXTS = /^texts:@:(read|reply)$/;
 /** What a role may do at the app's desk beyond answering a ticket: hand tickets out, merge, release held mail, saved replies, reports, settings; and a key's alone, open requests through the trusted door. */
@@ -343,6 +345,10 @@ export function roleIssues(manifest: Manifest): { role: string; code: 'IDENTIFIE
         // Who may enrol is the business's to say, through its own app's roles; and only where a gate is held by rows.
         if ((manifest as Manifest).kind === 'add-on') refuse(`"${grant}" is given by an app's role, never an add-on's`);
         else if (holdsSources((manifest as { publicAccess?: { holds?: Holds }[] }).publicAccess ?? []).size === 0) refuse(`"${grant}" makes the rows a public entry's holds reads, and no entry of this app holds by rows`);
+      } else if (ANSWERS_NOTE.test(grant)) {
+        // Whose word counts as the customer's is the business's to say, through its own app's roles; and only where something is answered.
+        if ((manifest as Manifest).kind === 'add-on') refuse(`"${grant}" is given by an app's role, never an add-on's`);
+        else if (!((manifest as { statusPages?: { answers?: unknown }[] }).statusPages ?? []).some((page) => page.answers !== undefined)) refuse(`"${grant}" notes an answer to a status page, and no status page of this app asks for one`);
       } else if (TEXTS.test(grant)) {
         // What the business's customers write to it is the business's, through its own app's roles.
         if ((manifest as Manifest).kind === 'add-on') refuse(`"${grant}" is given by an app's role, never an add-on's`);
@@ -362,7 +368,7 @@ export function roleIssues(manifest: Manifest): { role: string; code: 'IDENTIFIE
         const theirs = /([a-z][a-z0-9_]*):(?:read|create|update)$/.exec(grant);
         refuse(
           named === undefined
-            ? `"${grant}" is not a grant an app can give (table:@…, page:@…, app:@:staff, privacy:@:people, payments:@:refund, people:@:manage, leave:@:report, legal:@:edit, memberships:@:manage, holds:@:enrol, desk:@:assign|merge|release|macros|reports|settings|intake, accounts:@:connect|send-link|disconnect, texts:@:read|reply or shipping:@:book, :cancel or :customs)`
+            ? `"${grant}" is not a grant an app can give (table:@…, page:@…, app:@:staff, privacy:@:people, payments:@:refund, people:@:manage, leave:@:report, legal:@:edit, memberships:@:manage, holds:@:enrol, answers:@:note, desk:@:assign|merge|release|macros|reports|settings|intake, accounts:@:connect|send-link|disconnect, texts:@:read|reply or shipping:@:book, :cancel or :customs)`
             : `"${grant}" is not a grant an app can give. A table of the add-on "${named.key}" is granted beside "permissions", on the role itself: "tables": [{ "addOn": "${named.key}", "table": "${theirs?.[1] ?? '<its table>'}", "actions": ["read"] }]`,
         );
       }
@@ -702,6 +708,9 @@ export async function writeManifestRoles(input: {
     } else if (HOLDS_ENROL.test(grant)) {
       const row = matrixRowsFromGrants([appHoldsEnrolPermission(grantKeyOf({ manifestKey: manifest.key, instanceSlug: input.install.slug }))]).rows[0];
       if (row !== undefined) await permissions.revoke(roleId, row.resourceKind, row.resourceRef);
+    } else if (ANSWERS_NOTE.test(grant)) {
+      const row = matrixRowsFromGrants([appAnswersNotePermission(grantKeyOf({ manifestKey: manifest.key, instanceSlug: input.install.slug }))]).rows[0];
+      if (row !== undefined) await permissions.revoke(roleId, row.resourceKind, row.resourceRef);
     } else if (TEXTS.test(grant)) {
       const row = matrixRowsFromGrants([appTextsPermission(grantKeyOf({ manifestKey: manifest.key, instanceSlug: input.install.slug }), TEXTS.exec(grant)![1] as TextAction)]).rows[0];
       if (row !== undefined) await permissions.revoke(roleId, row.resourceKind, row.resourceRef);
@@ -878,6 +887,11 @@ export async function writeManifestRoles(input: {
       } else if (HOLDS_ENROL.test(grant)) {
         if (manifest.kind !== 'app') continue;
         const row = matrixRowsFromGrants([appHoldsEnrolPermission(grantKeyOf({ manifestKey: manifest.key, instanceSlug: input.install.slug }))]).rows[0];
+        if (row === undefined) continue;
+        await permissions.grant(role.id, row.resourceKind, row.resourceRef, row.actions);
+      } else if (ANSWERS_NOTE.test(grant)) {
+        if (manifest.kind !== 'app') continue;
+        const row = matrixRowsFromGrants([appAnswersNotePermission(grantKeyOf({ manifestKey: manifest.key, instanceSlug: input.install.slug }))]).rows[0];
         if (row === undefined) continue;
         await permissions.grant(role.id, row.resourceKind, row.resourceRef, row.actions);
       } else if (TEXTS.test(grant)) {

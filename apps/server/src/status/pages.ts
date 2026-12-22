@@ -10,7 +10,7 @@
  * belongs to is off, or while a table of it is gone, left out by the owner or
  * closed to all but its people.
  */
-import { statusPagesSchema, type StatusPage } from '@adminium/manifest';
+import { statusLinkColumn, statusPagesSchema, type Outbox, type StatusAnswers, type StatusPage } from '@adminium/manifest';
 import { appTablesRepo, manifestsRepo, realTableOf, type InstalledManifest, type MetaDb } from '@adminium/meta';
 
 import { listKeyFor } from '../apps/manifest-rules.js';
@@ -42,8 +42,34 @@ export interface LiveStatusPage {
   view: SnapshotView;
   table: ResolvedTable;
   lines: ResolvedTable | null;
+  /** What is answered on it; null when nothing is, or a table of it is gone or closed. */
+  answers: LiveAnswers | null;
+  /** What it owes is a row of this table. */
+  pay: ResolvedTable | null;
+  messages: LiveMessages | null;
   /** The lists its manifest brings, by the key they are stored under: a stored list keeps one language, the manifest all of them. */
   lists: ReadonlyMap<string, readonly ListWord[]>;
+}
+
+/** What a page's reader answers, with its tables as this database has them. */
+export interface LiveAnswers {
+  word: StatusAnswers;
+  table: ResolvedTable;
+  lines: ResolvedTable;
+  record: ResolvedTable;
+  recordLines: ResolvedTable;
+  /** Whether it hangs from the page's row, or from each of the page's lines. */
+  from: 'row' | 'line';
+  /** The settings table that says over how much an answer is given in person. */
+  limits: ResolvedTable | null;
+}
+
+/** Where the messages that carry a page's link are kept: whose address it went to is read there. */
+export interface LiveMessages {
+  table: ResolvedTable;
+  /** The kinds that carry this page's link, each with the message's link to the row. */
+  kinds: readonly { kind: string; row: string }[];
+  columns: { kind: string; status: string; to: string };
 }
 
 /** One value of a manifest's list, with its label as the manifest writes it. */
@@ -68,7 +94,7 @@ function openTable(view: SnapshotView, real: string): ResolvedTable | null {
 /** Every page of one install that is live now. */
 async function pagesOf(deps: StatusPagesDeps, install: InstalledManifest, locale?: string): Promise<LiveStatusPage[]> {
   const { id, manifestKey: owner, connectionId, status, kind } = install.row;
-  const document = install.document as { statusPages?: unknown; optionLists?: Record<string, { values?: readonly ListWord[] }>; requiredSchema?: { tables?: { ref: string; module?: string }[] } } | null;
+  const document = install.document as { statusPages?: unknown; outbox?: Outbox; optionLists?: Record<string, { values?: readonly ListWord[] }>; requiredSchema?: { tables?: { ref: string; module?: string; columns?: { ref: string; references?: string }[] }[] } } | null;
   if (connectionId === null || status !== 'installed' || document?.statusPages === undefined) return [];
   // An add-on switched off everywhere it is attached to is off; one that stands on its own is attached to nothing.
   if (kind === 'add-on' && install.attachments.length > 0 && install.attachments.every((attachment) => attachment.disabledAt !== null)) return [];
@@ -83,13 +109,37 @@ async function pagesOf(deps: StatusPagesDeps, install: InstalledManifest, locale
     if (record === undefined || !partIsOn(parts, document.requiredSchema?.tables?.find((one) => one.ref === ref)?.module)) return null;
     return openTable(view, realTableOf(record));
   };
+  const answersOf = (page: StatusPage, lines: ResolvedTable | null): LiveAnswers | null => {
+    const word = page.answers;
+    if (word === undefined) return null;
+    const hangs = document.requiredSchema?.tables?.find((one) => one.ref === word.table)?.columns?.find((column) => column.ref === word.via)?.references;
+    const from = hangs === page.table ? 'row' : hangs !== undefined && hangs === page.lines?.table && lines !== null ? 'line' : null;
+    const [table, below, record, recordLines] = [word.table, word.lines.table, word.record.table, word.record.lines.table].map(tableOf);
+    // Half of it is none of it: an answer with no place to be kept is not taken.
+    const limits = word.upTo === undefined ? null : tableOf(word.upTo.table);
+    if (word.upTo !== undefined && limits === null) return null;
+    if (from === null || !table || !below || !record || !recordLines) return null;
+    if (table.table.answers?.part !== 'asked' || record.table.answers?.part !== 'record' || recordLines.table.answers?.part !== 'record') return null;
+    return { word, table, lines: below, record, recordLines, from, limits };
+  };
+  const messagesOf = (page: StatusPage): LiveMessages | null => {
+    const box = document.outbox;
+    const table = box === undefined ? null : tableOf(box.table);
+    if (box === undefined || table === null || box.columns.to === undefined) return null;
+    const column = (ref: string, name: string) => document.requiredSchema?.tables?.find((one) => one.ref === ref)?.columns?.find((one) => one.ref === name) as never;
+    const kinds = (box.statusLinks ?? []).flatMap((entry) => {
+      const found = entry.page === page.id ? statusLinkColumn({ statusPages: read.data, outbox: box }, entry, { column }) : null;
+      return found === null || 'why' in found ? [] : [{ kind: entry.kind, row: found.column }];
+    });
+    return kinds.length === 0 ? null : { table, kinds, columns: { kind: box.columns.kind, status: box.columns.status, to: box.columns.to } };
+  };
   const lists = new Map(Object.entries(document.optionLists ?? {}).map(([name, list]) => [listKeyFor(owner, name), list.values ?? []]));
   return read.data.flatMap((page) => {
     const table = tableOf(page.table);
     if (table === null) return [];
     const lines = page.lines === undefined ? null : tableOf(page.lines.table);
     // A part that is off takes its lines off the page; the page itself stays.
-    return [{ installId: id, owner, connectionId, page, view, table, lines, lists }];
+    return [{ installId: id, owner, connectionId, page, view, table, lines, answers: answersOf(page, lines), pay: page.pay === undefined ? null : tableOf(page.pay.table), messages: messagesOf(page), lists }];
   });
 }
 

@@ -201,6 +201,8 @@ import { createCounting, registerCountingSchedules } from './views/wiring.js';
 import { addOnFrameRoutes } from './routes/add-on-frame/index.js';
 import { chatDoorRoutes } from './routes/chat-door/index.js';
 import { capKey } from './public-api/anonymous-caps.js';
+import { createPictureCache } from './public-api/picture.js';
+import { createPictureStore } from './public-api/picture-store.js';
 import { chatAiFrom, type ChatAi } from './chat/ai.js';
 import { chatAiOffHere, createChatAnswerer } from './chat/answerer.js';
 import { answererAnswers, readAnswers, type ChatAnswerer } from './chat/answering.js';
@@ -382,7 +384,7 @@ import { sealStoredWebhookSecrets } from './automations/webhook-secrets.js';
 import { createAutomations, decorateAutomations } from './automations/register.js';
 import { OUTBOX_SCAN_SCHEDULE_NAME, createOutboxProducers } from './outbox/producers.js';
 import { TIMED_MOVES_JITTER_MS, TIMED_MOVES_SCHEDULE_NAME, enqueueTimedMoves, registerTimedMovesHandler } from './states/timed-moves.js';
-import { createPayableSources } from './payments/payables.js';
+import { createPayableSources, resolvePayable } from './payments/payables.js';
 import { consentTableSource, createConsentService } from './consent/index.js';
 import { createIssueWatch, registerIssueHandler } from './issues/watch.js';
 import { createLinkFillWatch, registerLinkFillHandler } from './link-fill/watch.js';
@@ -644,7 +646,12 @@ import { paymentWebhookRoutes } from './routes/payments/webhook.js';
 import { CONNECTED_ACCOUNTS_TICK_CRON, CONNECTED_ACCOUNTS_TICK_NAME, CONNECTED_ACCOUNT_END_JOB, registerConnectedAccountJobs, runConnectedAccountsTick } from './connected-accounts/jobs.js';
 import { createConnectedAccounts } from './connected-accounts/service.js';
 import { statusDoorRoutes } from './routes/status-door/index.js';
+import { statusAnswerStaffRoutes } from './routes/status-answers/index.js';
 import { statusLinkRoutes } from './routes/status-links/index.js';
+import { registerAnswerToldHandler, type AnswerDeps } from './status/answer.js';
+import { answerKey } from './status/cards.js';
+import type { StatusReadDeps } from './status/live.js';
+import type { LiveStatusPage } from './status/pages.js';
 import { STATUS_LINKS_TIDY_CRON, STATUS_LINKS_TIDY_NAME, tidyStatusLinks } from './status/tidy.js';
 import { connectCallbackRoutes, connectDoorRoutes } from './routes/connect-door/index.js';
 import { connectedAccountRoutes } from './routes/connected-accounts/index.js';
@@ -1787,7 +1794,9 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   const columnUploads = createColumnUploads({ meta, data: (connectionId) => manager.data(connectionId), viewFor: (connectionId) => publicViews.viewFor(connectionId), log: app.log });
   app.decorate('formsFiles', formsFiles);
   // The status page a private link opens (`status/`): its page, the staff's link, and the links of a deleted row.
-  const statusReads = { meta, viewFor: (connectionId: string, locale?: string) => factsViewFor(meta, connectionId, locale), data: (connectionId: string) => manager.data(connectionId) };
+  // Read when a page is opened, once payments are composed further down.
+  let statusOwed: StatusReadDeps['owed'];
+  const statusReads: StatusReadDeps = { meta, viewFor: (connectionId, locale) => factsViewFor(meta, connectionId, locale), data: (connectionId) => manager.data(connectionId), owed: async (live, rowKey) => (await statusOwed?.(live, rowKey)) ?? null };
   app.decorate('statusLinks', {
     endForKey: async (connectionId: string, tableName: string, rowKey: string) => {
       try {
@@ -2527,6 +2536,10 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   // Payments: the job that records a payment exactly once, and the
   // pickup that queues it again for any attempt a dead job left behind.
   const paymentSources = createPayableSources({ meta, manager });
+  // Answers given on a status page: written like every record, told once saved.
+  const statusAnswers: AnswerDeps = { meta, sources: paymentSources, writes: () => recordWrites, app };
+  const statusDoorKey = answerKey(env.ADMINIUM_SECRET);
+  const statusCaps = createFormCaps(meta, capKey(env.ADMINIUM_SECRET));
   // How an install's own settings are read live for its business name: the pay page and the payment mails read it alike.
   const installIdentity = { dataFor: async (connectionId: string) => (await manager.data(connectionId)).db };
   // A coming-soon page names the business as its install's own settings do (`surfaces/coming-soon.ts`).
@@ -3095,6 +3108,21 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   // Paying from an app's own screens: only while the operator allows payments (never in a trial), the app is switched on, and public starts are not paused.
   const publicPay: PublicPay = createPublicPay({ ...payLinkDeps, cardTesting, paymentsAllowed: () => app.trialPolicy.allows('paymentProviders').allowed && app.trialPolicy.allows('payPages').allowed });
   publicPayOf = publicPay;
+  // What a status page offers to pay: a row of the app's own payable table, while nothing refuses it.
+  const statusPayRef = (live: LiveStatusPage, rowKey: string) => ({ connectionId: live.connectionId, table: live.pay!.id, pk: { [live.pay!.primaryKey[0]!]: rowKey } });
+  statusOwed = async (live, rowKey) => {
+    if (live.pay === null) return null;
+    const profile = await payableProfilesRepo(meta).byTable(live.connectionId, live.pay.id);
+    if (profile === null || profile.ownerApp !== live.owner || !profile.enabled) return null;
+    const payable = await resolvePayable(paymentSources, { kind: profile.shape !== null ? 'shape' : 'profile', connectionId: live.connectionId, tableName: live.pay.id, rowKey });
+    if (payable === null || payable.refusal !== null) return null;
+    return { label: payable.label, due: payable.due, currency: payable.currency, online: await publicPay.takesPaymentsFor(live.connectionId, live.owner, live.pay.id) };
+  };
+  const statusStartPay = async (live: LiveStatusPage, rowKey: string): Promise<string | null> => {
+    if (live.pay === null) return null;
+    const started = await publicPay.start(statusPayRef(live, rowKey) as never, live.owner);
+    return started.ok ? started.payUrl : null;
+  };
   /*
    * An app's staff screens read whether it takes payments, and what the person may do (E5, the staff config):
    * `on` — someone switched the app on; `online` — customers can pay it online right now; `test` — this person is
@@ -3295,6 +3323,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   // A link matched by columns of its row (`column.linkBy`): filled again when the matched row is made later, by a job.
   registerLinkFillHandler(jobs.registry, issueDeps);
   app.decorate('linkFills', createLinkFillWatch(issueDeps));
+  // An answer given on a status page, told again by a job should the server stop before it was (`status/answer.ts`).
+  registerAnswerToldHandler(jobs.registry, () => statusAnswers);
   /*
    * CONNECTED ACCOUNTS: one person's outside account per row of an app (or per
    * install). The engine runs every sign-in and refresh; an add-on's code is
@@ -3805,7 +3835,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       await api.register(peopleAccountsRoutes(personLinkDeps));
       await api.register(peopleImportRoutes({ ...personLinkDeps, storage, enqueue: (input) => jobs.enqueue(input) }));
       await api.register(calendarFeedRoutes({ meta, secret: env.ADMINIUM_SECRET, manager, viewFor: (connectionId) => factsViewFor(meta, connectionId) }));
-      await api.register(statusLinkRoutes({ ...statusReads, secret: env.ADMINIUM_SECRET }));
+      await api.register(statusLinkRoutes({ ...statusReads, secret: env.ADMINIUM_SECRET, caps: statusCaps }));
+      await api.register(statusAnswerStaffRoutes({ ...statusReads, key: statusDoorKey, answers: statusAnswers }));
       await api.register(leaveRoutes({ meta, manager, writes: recordWrites, secret: env.ADMINIUM_SECRET, viewFor: (connectionId) => factsViewFor(meta, connectionId), feed: leaveFeed }));
       await api.register(deskRoutes({ meta, manager, viewFor: (connectionId) => factsViewFor(meta, connectionId), deskExport }));
       await api.register(deskVerbRoutes({ meta, manager, viewFor: (connectionId) => factsViewFor(meta, connectionId), staff: deskStaff, macros: deskMacros, held: deskHeld, merge: deskMerge, spam: deskSpam, cc: deskCc, confirmAsk: deskConfirmAsk }));
@@ -5790,7 +5821,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   // Where a person connects their own outside account (`/x/connect`), signed in or not.
   await app.register(connectDoorRoutes({ meta, accounts: connectedAccounts }));
   // How far one row has come, for whoever holds its private link (`/x/status`).
-  await app.register(statusDoorRoutes({ ...statusReads, networkFeatures: env.ADMINIUM_NETWORK_FEATURES, desktop: env.ADMINIUM_RUNTIME === 'desktop', trustProxy: env.ADMINIUM_TRUST_PROXY }));
+  const statusPictures = { storage, kept: createPictureStore(storage), cache: createPictureCache() };
+  await app.register(statusDoorRoutes({ ...statusReads, key: statusDoorKey, answers: statusAnswers, caps: statusCaps, pictures: statusPictures, startPay: statusStartPay, networkFeatures: env.ADMINIUM_NETWORK_FEATURES, desktop: env.ADMINIUM_RUNTIME === 'desktop', trustProxy: env.ADMINIUM_TRUST_PROXY }));
   // The visitor banner's "Yes" and "Cookie choice" (`/x/consent/visit`).
   await app.register(
     xConsentRoutes({

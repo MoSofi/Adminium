@@ -218,7 +218,8 @@ const CALENDAR_ROUTES: ReadonlySet<string> = new Set([
 
 /**
  * A row's status link, from the app's own screens. Each route asks the
- * person's rights on that row and on all its page shows (`routes/status-links`).
+ * person's rights on that row and on all its page shows (`routes/status-links`);
+ * noting an answer for somebody asks for its own right (`routes/status-answers`).
  */
 const STATUS_LINK_ROUTES: ReadonlySet<string> = new Set([
   'GET /status-links/pages',
@@ -226,6 +227,8 @@ const STATUS_LINK_ROUTES: ReadonlySet<string> = new Set([
   'POST /status-links/renew',
   'POST /status-links/end',
   'GET /status-links/copies',
+  'GET /status-answers',
+  'POST /status-answers',
 ]);
 
 /**

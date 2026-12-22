@@ -5,10 +5,11 @@
  * Every reason a link opens nothing (never made, ended, replaced, run out,
  * the row gone or somebody else's, the page switched off) is the same null:
  * the door says one sentence for all of them. Nothing is written, not even
- * that the page was opened.
+ * that the page was opened. What the reader is asked is drawn here too
+ * (`cards.ts`); their answer is taken in `answer.ts`.
  */
 import { STATUS_LINES_MAX, STATUS_LINK_DAYS_MAX, stepColumns } from '@adminium/manifest';
-import { connectionTenantConfig, optionListsRepo, statusLinksRepo } from '@adminium/meta';
+import { connectionTenantConfig, optionListsRepo, statusLinksRepo, type StatusLink } from '@adminium/meta';
 import { localeFromTag } from '@adminium/i18n';
 import type { Kysely } from 'kysely';
 
@@ -18,15 +19,20 @@ import type { SourceDatabase } from '../connections/manager.js';
 import type { ResolvedTable } from '../crud/identifiers.js';
 import type { Row } from '../crud/mask.js';
 import { fetchByPk } from '../crud/records.js';
+import { settingsColumn } from '../crud/settings-row.js';
 import { formLanguageFor } from '../forms/view.js';
 import { bcp47 } from '../i18n/bcp47.js';
-import { pkOfRowKey } from '../payments/payables.js';
-import { drawStatus, openColumn, type ChoiceWord, type DrawnStatus } from './draw.js';
+import { pkOfRowKey, rowKeyOf } from '../payments/payables.js';
+import { drawClosed, drawOpen, micro, parentsOf, readCards, refOf, stillValid, stillWanted, type CardFacts, type CardScope, type StatusCard } from './cards.js';
+import { drawStatus, openColumn, valueOf, type ChoiceWord, type DrawnStatus, type StatusValue } from './draw.js';
 import { STATUS_TOKEN, statusLinkStands, statusTokenHash } from './links.js';
+import { pictureHandle } from './pictures.js';
 import { statusPageFor, type LiveStatusPage, type StatusPagesDeps } from './pages.js';
 
 export interface StatusReadDeps extends StatusPagesDeps {
   data: (connectionId: string) => Promise<{ db: Kysely<SourceDatabase> }>;
+  /** What a row owes and may be paid now, when the page offers to pay (`payments/`). Absent, nothing is offered. */
+  owed?: ((live: LiveStatusPage, rowKey: string) => Promise<{ label: string; due: string; currency: string; online: boolean } | null>) | undefined;
   now?: (() => number) | undefined;
 }
 
@@ -37,10 +43,83 @@ export interface OpenedStatus {
   /** The time zone its times are told in. */
   zone: string;
   status: DrawnStatus;
+  asks: DrawnAsks | null;
+  /** What is due, each with a button where it can be paid online. */
+  pay: { ref: string; label: string; due: string; currency: string; online: boolean }[];
+}
+
+/** What the reader is asked, and what they may say beside it. */
+export interface DrawnAsks {
+  cards: StatusCard[];
+  /** What a call or a question may be about: one entry with no words for the page's own row, else one for each line. */
+  about: { ref: string; label: StatusValue | null }[];
+  say: ('call' | 'question')[];
+}
+
+/** For whom a page is drawn: the key and the name its proofs and handles are bound to. */
+export interface CardReader {
+  key: Buffer;
+  scope: CardScope;
+}
+
+/** The most amounts due one page offers to pay. */
+const PAY_MAX = 5;
+
+/** The words of a page's answers in one language, and what is needed to draw them. */
+export async function cardFacts(deps: StatusReadDeps, live: LiveStatusPage, db: Kysely<SourceDatabase>, language: string): Promise<{ said: LiveStatusPage; facts: CardFacts; zone: string }> {
+  const tenant = await connectionTenantConfig(deps.meta, live.connectionId);
+  const locale = localeFromTag(language);
+  const said = (bcp47(locale) === language ? await statusPageFor(deps, { installId: live.installId, page: live.page.id }, locale) : null) ?? live;
+  const { answers } = said;
+  const tables = [said.table, ...(said.lines === null ? [] : [said.lines]), ...(answers === null ? [] : [answers.table, answers.lines])];
+  const upTo = answers?.limits === null || answers?.word.upTo === undefined ? null : micro(await settingsColumn(db, answers.limits.id, answers.word.upTo.column));
+  return { said, zone: tenant?.timezone ?? 'UTC', facts: { language, currency: tenant?.currency ?? null, choice: await choiceWords(deps, tables, said.lists, locale), upTo } };
+}
+
+/** What a page asks of one reader, as the rows stand. */
+export async function readAsks(db: Kysely<SourceDatabase>, live: LiveStatusPage, row: Row, facts: CardFacts, zone: string, reader: CardReader, now: number): Promise<DrawnAsks | null> {
+  const { answers } = live;
+  if (answers === null) return null;
+  const parents = await parentsOf(db, live, row);
+  const { open, answered } = await readCards(db, live, parents);
+  const cards: StatusCard[] = [];
+  for (const rows of open) {
+    if (!stillWanted(answers, rows.parent)) continue;
+    if (!stillValid(answers, rows.asked, now, zone)) {
+      cards.push(await drawClosed(db, live, rows, 'expired', facts));
+      continue;
+    }
+    const card = drawOpen(live, rows, facts, { ...reader, picture: (line, file) => pictureHandle(reader.key, reader.scope, answers.lines, line, file, now) });
+    if (card !== null) cards.push(card);
+  }
+  for (const rows of answered) cards.push(await drawClosed(db, live, rows, 'answered', facts));
+  const from = answers.from === 'row' ? live.table : live.lines!;
+  const first = live.page.lines?.show[0];
+  return {
+    cards,
+    about: parents.map((parent) => ({ ref: refOf(reader.key, reader.scope, from, parent), label: answers.from === 'row' || first === undefined ? null : valueOf(from, parent, first.column, first.personal === true, facts) })),
+    say: [...(answers.word.say ?? [])],
+  };
+}
+
+/** The rows under the page that something is due on, each with the name it has for this reader. */
+export async function readOwed(deps: StatusReadDeps, db: Kysely<SourceDatabase>, live: LiveStatusPage, row: Row, reader: CardReader): Promise<(OpenedStatus['pay'][number] & { rowKey: string })[]> {
+  const { pay, page, table } = live;
+  if (pay === null || page.pay === undefined || deps.owed === undefined) return [];
+  const { ref } = db.dynamic;
+  const rows = (await db.selectFrom(pay.id).selectAll().where(ref(page.pay.via), '=', row[table.primaryKey[0]!] as never).orderBy(ref(pay.primaryKey[0]!), 'desc').limit(PAY_MAX * 4).execute()) as Row[];
+  const out: (OpenedStatus['pay'][number] & { rowKey: string })[] = [];
+  for (const one of rows) {
+    if (out.length === PAY_MAX) break;
+    const rowKey = rowKeyOf(pay, one);
+    const owed = await deps.owed(live, rowKey);
+    if (owed !== null) out.push({ ref: refOf(reader.key, reader.scope, pay, one), ...owed, rowKey });
+  }
+  return out;
 }
 
 /** The page's row, or null for a link that opens nothing. */
-export async function openStatusLink(deps: StatusReadDeps, token: unknown): Promise<{ live: LiveStatusPage; row: Row; db: Kysely<SourceDatabase> } | null> {
+export async function openStatusLink(deps: StatusReadDeps, token: unknown): Promise<{ live: LiveStatusPage; row: Row; db: Kysely<SourceDatabase>; link: StatusLink } | null> {
   if (typeof token !== 'string' || !STATUS_TOKEN.test(token)) return null;
   const now = (deps.now ?? Date.now)();
   const link = await statusLinksRepo(deps.meta).byHash(statusTokenHash(token));
@@ -51,7 +130,7 @@ export async function openStatusLink(deps: StatusReadDeps, token: unknown): Prom
   if (pk === null) return null;
   const { db } = await deps.data(live.connectionId);
   const row = await fetchByPk(db, live.table, pk);
-  return row === undefined || !statusLinkStands(live, row, link, now) ? null : { live, row, db };
+  return row === undefined || !statusLinkStands(live, row, link, now) ? null : { live, row, db, link };
 }
 
 /** The lines of a row, in the order they were made: one more than a page draws, so it can say there are more. */
@@ -96,25 +175,31 @@ async function itemsOf(deps: StatusReadDeps, list: string, lists: LiveStatusPage
   return 'values' in read ? read.values : [];
 }
 
+/** The scope a link's proofs, names and handles are bound to. */
+export const linkScope = (token: string): CardScope => `link:${statusTokenHash(token)}`;
+
+/** The languages a page is written in, of those this server speaks. */
+export const pageLanguages = (live: LiveStatusPage, offered: readonly string[]): string[] => Object.keys(live.page.title).filter((tag) => offered.includes(tag));
+
 /** What a link shows, or null: the one door's whole answer about the row. */
-export async function readStatus(deps: StatusReadDeps, token: unknown, reader: { language: string | null; accepts: string | undefined; offered: readonly string[] }): Promise<OpenedStatus | null> {
+export async function readStatus(deps: StatusReadDeps, token: unknown, reader: { language: string | null; accepts: string | undefined; offered: readonly string[]; key: Buffer }): Promise<OpenedStatus | null> {
   const opened = await openStatusLink(deps, token);
-  if (opened === null) return null;
+  if (opened === null || typeof token !== 'string') return null;
   const { live, row, db } = opened;
-  const languages = Object.keys(live.page.title).filter((tag) => reader.offered.includes(tag));
+  const languages = pageLanguages(live, reader.offered);
   // The one asked for on the page, then the row's own, then the browser's, then US English.
-  const own = live.page.language === undefined ? null : row[live.page.language];
-  const wanted = [typeof own === 'string' && /^[A-Za-z]{2,3}([-_][A-Za-z0-9]{2,8})*$/.test(own) ? own.replaceAll('_', '-') : null, reader.accepts ?? null];
+  const rows = live.page.language === undefined ? null : row[live.page.language];
+  const wanted = [typeof rows === 'string' && /^[A-Za-z]{2,3}([-_][A-Za-z0-9]{2,8})*$/.test(rows) ? rows.replaceAll('_', '-') : null, reader.accepts ?? null];
   const language = formLanguageFor({ languages, defaultLanguage: 'en-US' } as never, reader.language, wanted.filter((one) => one !== null && one !== '').join(','), reader.offered) as string;
-  const tenant = await connectionTenantConfig(deps.meta, live.connectionId);
   // The same page with its choices' words in the reader's language.
-  const locale = localeFromTag(language);
-  const said = (bcp47(locale) === language ? await statusPageFor(deps, { installId: live.installId, page: live.page.id }, locale) : null) ?? live;
-  const choice = await choiceWords(deps, [said.table, ...(said.lines === null ? [] : [said.lines])], said.lists, locale);
+  const { said, facts, zone } = await cardFacts(deps, live, db, language);
+  const own: CardReader = { key: reader.key, scope: linkScope(token) };
   return {
     language,
     languages: languages.length === 0 ? ['en-US'] : languages,
-    zone: tenant?.timezone ?? 'UTC',
-    status: drawStatus({ page: said.page, table: said.table, row, lines: said.lines === null ? null : { table: said.lines, rows: await linesOf(said, row, db) }, language, currency: tenant?.currency ?? null, choice }),
+    zone,
+    status: drawStatus({ page: said.page, table: said.table, row, lines: said.lines === null ? null : { table: said.lines, rows: await linesOf(said, row, db) }, language, currency: facts.currency, choice: facts.choice }),
+    asks: await readAsks(db, said, row, facts, zone, own, (deps.now ?? Date.now)()),
+    pay: (await readOwed(deps, db, said, row, own)).map(({ rowKey: _kept, ...entry }) => entry),
   };
 }

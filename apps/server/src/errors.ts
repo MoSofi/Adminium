@@ -12,6 +12,8 @@
 export type ErrorCode =
   | 'LEAVE_DOOR_ONLY'
   | 'DESK_DOOR_ONLY'
+  /** The record of an answer given on a status page, or the answered state, written by anyone but its door. */
+  | 'ANSWER_DOOR_ONLY'
   /** A write of a membership's own columns or rows by anyone but the engine. */
   | 'MEMBERSHIP_DOOR_ONLY'
   /** A write of a quiz attempt's door columns or rows by anyone but the quiz door. */
@@ -188,6 +190,7 @@ export class ForbiddenError extends AppError {
       | 'PAYMENT_REFUND_NOT_ALLOWED'
       | 'LEAVE_DOOR_ONLY'
       | 'DESK_DOOR_ONLY'
+      | 'ANSWER_DOOR_ONLY'
       | 'MEMBERSHIP_DOOR_ONLY'
       | 'QUIZ_DOOR_ONLY'
       | 'DESK_NOT_AGENT' = 'FORBIDDEN',

@@ -151,6 +151,7 @@ import { refuseMembershipWrite, sameStored } from '../memberships/gate.js';
 import { refuseBookKept, throughBookDoor } from '../book/gate.js';
 import { judgeSale, refuseSoldAlone, saleLocks } from '../book/newcomer.js';
 import { refuseQuizWrite } from '../quizzes/gate.js';
+import { refuseAnswersWrite } from '../status/gate.js';
 import { QUIZ_HELD_FORM_COLUMNS, type QuizFormsJudge } from '../quizzes/keys.js';
 import type { HoldsSourceDoor } from './holds-source-door.js';
 import type { LeaveRuntime, LeaveStep } from '../leave/types.js';
@@ -4840,6 +4841,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       refuseKeptWrite(target, context);
       refuseMembershipWrite(target, context, action === 'update' ? { action, values: given, stored: checkOpts?.stored } : { action });
       refuseQuizWrite(target, context, action === 'update' ? { action, values: given, stored: checkOpts?.stored } : { action });
+      refuseAnswersWrite(target, context, action === 'update' ? { action, values: given, stored: checkOpts?.stored } : { action, ...(action === 'create' ? { created: given } : {}) });
       if (action === 'update') await refuseQuizFormChange(target, context, 'update', given.map((values, index) => ({ values, stored: checkOpts?.stored?.[index] })));
       await opts.holdsSourceDoor?.(target, context, action === 'update' ? { action, values: given, stored: checkOpts?.stored } : action === 'create' ? { action, values: given } : { action });
       if (action !== 'delete') refuseUnbuiltTable(target);
@@ -4975,6 +4977,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       refuseMembershipWrite(target, context, { action: 'create' });
       await refuseBookKept(target, context, [{ values: input.values, stored: async () => null }]);
       refuseQuizWrite(target, context, { action: 'create' });
+      refuseAnswersWrite(target, context, { action: 'create', created: [input.values] });
       await opts.holdsSourceDoor?.(target, context, { action: 'create', values: [input.values] });
       const hooks = current();
       // One clock for the write: its start for what is prepared here, its locked instant for what is judged under the locks.
@@ -5232,6 +5235,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       for (const row of everyRow) refuseMembershipWrite(row.target, context, { action: 'create' });
       for (const row of everyRow) await refuseBookKept(row.target, context, [{ values: row.node.values, stored: async () => null }]);
       for (const row of everyRow) refuseQuizWrite(row.target, context, { action: 'create' });
+      for (const row of everyRow) refuseAnswersWrite(row.target, context, { action: 'create', created: [row.node.values] });
       for (const row of everyRow) await opts.holdsSourceDoor?.(row.target, context, { action: 'create', values: [row.node.values] });
       // A table only Adminium writes takes no row of a person's tree, at its root or below.
       for (const row of everyRow) await refuseHeldWrite(row.target.db, 'create');
@@ -5737,6 +5741,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       refuseMembershipWrite(target, context, { action: 'update', values: [input.values], stored: [input.before] });
       await refuseBookKept(target, context, [{ values: input.values, stored: async () => input.before ?? (await fetchByPk(target.db, target.table, pk)) ?? null }]);
       refuseQuizWrite(target, context, { action: 'update', values: [input.values], stored: [input.before] });
+      refuseAnswersWrite(target, context, { action: 'update', values: [input.values], stored: [input.before] });
       await refuseQuizFormChange(target, context, 'update', [{ match: pk, values: input.values, stored: input.before }]);
       await opts.holdsSourceDoor?.(target, context, {
         action: 'update',
@@ -6290,6 +6295,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       refuseKeptWrite(target, context);
       refuseMembershipWrite(target, context, { action: 'delete' });
       refuseQuizWrite(target, context, { action: 'delete' });
+      refuseAnswersWrite(target, context, { action: 'delete' });
       await refuseQuizFormChange(target, context, 'delete', [{ match: pk }]);
       const hooks = current();
       await refuseSealedDelete(target, context);
@@ -6367,6 +6373,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
         await refuseBookKept(target, context, givenRows.map((row) => ({ values: row.values, stored: async () => row.record ?? (action === 'create' || row.match === undefined ? null : ((await fetchByPk(target.db, target.table, row.match)) ?? null)) })));
       }
       refuseQuizWrite(target, context, action === 'update' ? { action, values: givenRows.map((row) => row.values), stored: givenRows.map((row) => row.record) } : { action });
+      refuseAnswersWrite(target, context, action === 'update' ? { action, values: givenRows.map((row) => row.values), stored: givenRows.map((row) => row.record) } : { action, ...(action === 'create' ? { created: givenRows.map((row) => row.values) } : {}) });
       if (action !== 'create') await refuseQuizFormChange(target, context, action, givenRows.map((row) => ({ match: row.match, values: row.values, stored: row.record })));
       await opts.holdsSourceDoor?.(target, context, action === 'update' ? { action, values: givenRows.map((row) => row.values), stored: givenRows.map((row) => row.record) } : action === 'create' ? { action, values: givenRows.map((row) => row.values) } : { action });
       if (action !== 'delete') refuseUnbuiltTable(target);

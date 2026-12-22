@@ -5,15 +5,17 @@
  *
  *   GET  /x/status            the page. The token stands behind `#`, so this request never carries it
  *   POST /x/status/api/open   what the link shows, with the token in the body
+ *   POST /x/status/api/answer yes or no to what the page asks (`answers.ts`), and three more beside it
  *
  * The link is the only gate, so:
  *
  * - A link that opens nothing has one answer, whatever the reason: never
  *   made, ended, replaced, run out, the row gone or somebody else's, the page
  *   switched off, this server not reachable by strangers.
- * - Nothing is written, and nothing on the page can be pressed that changes
- *   anything: a mail scanner that opens the link, runs its script even, does
- *   no harm, and a link read twice is read twice.
+ * - Opening it writes nothing: a mail scanner that opens the link, runs its
+ *   script even, does no harm, and a link read twice is read twice. Only a
+ *   page that asks something can be answered, by a press of its own that
+ *   sends back a proof of what was read (`answers.ts`).
  * - The page is in no search engine (`noindex`), sends no referrer, is kept
  *   by no cache and stands in no frame.
  * - A genuine link is counted by itself, a made-up one by network: an IPv6
@@ -39,6 +41,7 @@ import { framedPageOf, xDoorHeaders } from '../x-door/headers.js';
 import { xPages, type XPageWords } from '../x-door/page.js';
 import { sameSite } from '../x-door/same-site.js';
 import { strangerDoor } from '../x-door/stranger.js';
+import { statusAnswerRoutes, type StatusAnswerDoorDeps } from './answers.js';
 
 const PAGE_WORDS: XPageWords = {
   live: { key: 'x:pages.noScript', fallback: 'This page needs JavaScript.' },
@@ -51,7 +54,7 @@ const openBody = z.object({ token: z.string().max(128), language: z.string().max
 
 const unavailable = (reply: FastifyReply) => reply.status(404).send({ error: 'unavailable' });
 
-export interface StatusDoorDeps extends StatusReadDeps, FormsReachFacts {
+export interface StatusDoorDeps extends StatusReadDeps, FormsReachFacts, StatusAnswerDoorDeps {
   meta: MetaDb;
 }
 
@@ -71,9 +74,17 @@ export function statusDoorRoutes(deps: StatusDoorDeps): FastifyPluginAsync {
   const door: FastifyPluginAsyncZod = async (app) => {
     tagRoutes(app, 'public');
     strangerDoor(app);
-    xDoorHeaders(app, { framed: framedPageOf([]), websites: () => Promise.resolve([]), previewing: () => false });
+    /** The answers that are a picture, sent with its own headers. */
+    const pictures = new WeakSet<FastifyRequest>();
+    xDoorHeaders(app, { framed: framedPageOf([]), websites: () => Promise.resolve([]), previewing: () => false, ownHeaders: (request) => pictures.has(request), blobPictures: true });
     const { page } = xPages(app, meta, PAGE_WORDS);
-    const audit = auditExempt('a stranger\'s page that changes nothing');
+    const audit = auditExempt('a stranger\'s read, which changes nothing');
+
+    /** Everything the page draws, as the rows stand now; null for a link that opens nothing. */
+    const shown = async (request: FastifyRequest, token: string, language: string | null) => {
+      const read = await readStatus(deps, token, { language, accepts: request.headers['accept-language'], offered: await offeredLanguages(meta), key: deps.key });
+      return read === null ? null : { ...(await strangerBusiness(meta)), ...read, ...(await publicI18n(meta, read.language, ['x', 'xStatus'])) };
+    };
 
     app.get(STATUS_PATH, { config: { rateLimitBucket: 'status-door', audit }, schema: { hide: true } }, async (request, reply) => page(request, reply, (await open(request)) ? 'live' : 'unavailable'));
 
@@ -83,11 +94,11 @@ export function statusDoorRoutes(deps: StatusDoorDeps): FastifyPluginAsync {
       async (request, reply) => {
         if (!sameSite(request) || !(await open(request))) return unavailable(reply);
         const { token, language } = request.body;
-        const read = await readStatus(deps, token, { language: language ?? null, accepts: request.headers['accept-language'], offered: await offeredLanguages(meta) });
-        if (read === null) return unavailable(reply);
-        return { ...(await strangerBusiness(meta)), ...read, ...(await publicI18n(meta, read.language, ['x', 'xStatus'])) };
+        return (await shown(request, token, language ?? null)) ?? unavailable(reply);
       },
     );
+
+    statusAnswerRoutes(app, deps, { page: shown, subject, pictures, open, unavailable });
   };
   return door as unknown as FastifyPluginAsync;
 }

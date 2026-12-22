@@ -40,7 +40,7 @@ import { X_PREFIX } from './prefix.js';
  * on. `framers` are the origins that may frame this answer: none, unless it
  * is a page drawn for a frame and the owner listed websites.
  */
-export function xContentPolicy(origin: string, framers: readonly string[] = [], opts: { siteFonts?: boolean } = {}): string {
+export function xContentPolicy(origin: string, framers: readonly string[] = [], opts: { siteFonts?: boolean; blobPictures?: boolean } = {}): string {
   const assets = `${origin}${X_PREFIX}/assets/`;
   return [
     "default-src 'none'",
@@ -49,7 +49,8 @@ export function xContentPolicy(origin: string, framers: readonly string[] = [], 
     // A site's page also loads the faces its published copy lists, from its door's one fonts path.
     opts.siteFonts === true ? `font-src ${assets} ${origin}${X_PREFIX}/sites/fonts/` : `font-src ${assets}`,
     // Pictures from this host only: no bundle draws a `data:` picture, and a page's own pictures are served under `/x/`.
-    "img-src 'self'",
+    // One page draws pictures it fetched itself, with its link's token in a body no address keeps (`blobPictures`).
+    opts.blobPictures === true ? "img-src 'self' blob:" : "img-src 'self'",
     // Every call the pages make is under the doors' own prefix: never the dashboard's API.
     `connect-src ${origin}${X_PREFIX}/`,
     framers.length === 0 ? "frame-ancestors 'none'" : `frame-ancestors ${framers.join(' ')}`,
@@ -73,6 +74,8 @@ export interface XDoorHeaderOptions {
   indexable?: ((request: FastifyRequest) => boolean) | undefined;
   /** Whether this answer is a file served with its own policy and cache time (a page's picture); absent, none is. */
   ownHeaders?: ((request: FastifyRequest) => boolean) | undefined;
+  /** Whether the door's page draws pictures it fetched itself. */
+  blobPictures?: true | undefined;
 }
 
 /**
@@ -98,8 +101,8 @@ function originOf(request: FastifyRequest): string {
  * own files. Shared by every door's hook and by the site branch of the
  * surfaces' page reply, which sets them from its own plugin's hook.
  */
-export function applyXHeaders(request: FastifyRequest, reply: FastifyReply, opts: { own: boolean; framers: readonly string[]; indexable: boolean; siteFonts?: boolean }): void {
-  if (!opts.own) void reply.header('content-security-policy', xContentPolicy(originOf(request), opts.framers, { siteFonts: opts.siteFonts === true }));
+export function applyXHeaders(request: FastifyRequest, reply: FastifyReply, opts: { own: boolean; framers: readonly string[]; indexable: boolean; siteFonts?: boolean; blobPictures?: boolean }): void {
+  if (!opts.own) void reply.header('content-security-policy', xContentPolicy(originOf(request), opts.framers, { siteFonts: opts.siteFonts === true, blobPictures: opts.blobPictures === true }));
   void reply.header('cross-origin-opener-policy', 'same-origin');
   void reply.header('referrer-policy', 'no-referrer');
   void reply.header('x-content-type-options', 'nosniff');
@@ -120,7 +123,7 @@ export function xDoorHeaders(app: FastifyInstance, options: XDoorHeaderOptions):
     // A file with its own policy (a picture's: nothing runs, sandboxed) keeps it; every other answer gets the page's.
     // A preview is framed by the builder on this host, and by nobody else.
     const framers = own ? [] : options.previewing(request) ? ["'self'"] : options.framed(request) ? await options.websites() : [];
-    applyXHeaders(request, reply, { own, framers, indexable: options.indexable?.(request) === true });
+    applyXHeaders(request, reply, { own, framers, indexable: options.indexable?.(request) === true, blobPictures: options.blobPictures === true });
     return payload;
   });
 }

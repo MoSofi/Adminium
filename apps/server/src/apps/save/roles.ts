@@ -255,6 +255,11 @@ export const convertRoles: ConvertPart = async (ctx) => {
         give('holds:@:enrol');
         continue;
       }
+      // And who may note an answer given otherwise than on the status page.
+      if (row.resourceRef.startsWith('answers-note/')) {
+        give('answers:@:note');
+        continue;
+      }
       // And what they may do with the app's own text conversations.
       const texts = /^texts-(read|reply)\//.exec(row.resourceRef);
       if (texts !== null) {

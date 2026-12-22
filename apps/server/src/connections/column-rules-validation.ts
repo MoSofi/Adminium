@@ -1582,6 +1582,13 @@ export function quizRuleIssue(raw: unknown, table: TableModel): string | null {
   return gone === undefined ? null : `${table.name} has no column ${JSON.stringify(gone)}, which its quiz door writes.`;
 }
 
+/** What a status page's reader answers holds the state the answer moves (`table.answers`). */
+export function answersRuleIssue(raw: unknown, table: TableModel): string | null {
+  const value = (raw ?? {}) as Value;
+  if (value['part'] !== 'asked') return null;
+  return table.columns.some((column) => column.name === value['state']) ? null : `${table.name} has no column ${JSON.stringify(value['state'])}, which an answer moves.`;
+}
+
 /** A forms add-on's forms table holds its `kind`; its answers table its link to the forms table, which is there (plan 92, LA18). */
 export function formsPartRuleIssue(raw: unknown, table: TableModel, model: DatabaseModel): string | null {
   const value = (raw ?? {}) as Value;

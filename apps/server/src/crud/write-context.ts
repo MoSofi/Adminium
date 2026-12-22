@@ -123,6 +123,8 @@ export interface WriteContext {
    * guardian and student proofs (`crud/guardian-links.ts`).
    */
   guardianDoor?: true | undefined;
+  /** The answer door of a status page (`status/answer.ts`): the one writer of an answer's record, and of the move it makes. */
+  answersDoor?: true | undefined;
   /**
    * The booking door (`book/`): the only writer that puts somebody in a place
    * of a table with a booking rule (`book/gate.ts`). `job`: Adminium's own

@@ -635,6 +635,13 @@ export function formMakerColumn(table: Pick<EffectiveTable, 'formsPart' | 'colum
 }
 
 /**
+ * `table.answers`: a table of a status page's answers. The record (and its
+ * lines) is written by the answer door alone; what is answered moves from an
+ * `open` state to `to` through that door alone (`status/gate.ts`).
+ */
+export type TableAnswersRule = { part: 'record' } | { part: 'asked'; state: string; open: string[]; to: string };
+
+/**
  * `table.quiz` (plan 92, LA5): this table is an app's attempts table, as its
  * `quiz` word names it. The columns named are made and moved by the quiz door
  * alone (`origin: 'quiz'`); staff move `state` only to `staffMoves`. The
@@ -937,6 +944,8 @@ export interface EffectiveTable extends Omit<TableModel, 'columns'> {
   desk?: TableDeskRule;
   /** An app's member table or its periods (`table.membership`). */
   membership?: TableMembershipRule;
+  /** A table of a status page's answers (`table.answers`). */
+  answers?: TableAnswersRule;
   /** An app's attempts table (`table.quiz`). */
   quiz?: TableQuizRule;
   /** A forms add-on's forms or answers table (`table.formsPart`): a quiz among them is reached through an app's rows. */
@@ -1867,6 +1876,10 @@ export function applyOverrides(
       }
       case 'table.membership': {
         if (table !== undefined) table.membership = value as unknown as TableMembershipRule;
+        break;
+      }
+      case 'table.answers': {
+        if (table !== undefined) table.answers = value as unknown as TableAnswersRule;
         break;
       }
       case 'table.quiz': {

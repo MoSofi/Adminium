@@ -48,7 +48,7 @@ const TEXT_MAX = 2_000;
 const NUMBERS: ReadonlySet<string> = new Set(['integer', 'bigint', 'decimal', 'float']);
 const MOMENTS: ReadonlySet<string> = new Set(['timestamp', 'timestamptz', 'datetime']);
 
-const say = (labels: Readonly<Record<string, string>>, language: string): string => pickLabel(labels, language) ?? labels['en-US'] ?? '';
+export const say = (labels: Readonly<Record<string, string>>, language: string): string => pickLabel(labels, language) ?? labels['en-US'] ?? '';
 
 /** Whether anybody with the link may read a column as it stands now. */
 export function openColumn(table: ResolvedTable, name: string, personal: boolean): boolean {
@@ -58,14 +58,14 @@ export function openColumn(table: ResolvedTable, name: string, personal: boolean
   return effective.code === undefined && effective.staff !== true && column.file === undefined && column.geo === undefined;
 }
 
-interface Facts {
+export interface Facts {
   /** The money the business counts in; null when it is not set. */
   currency: string | null;
   choice: ChoiceWord;
 }
 
 /** One column of a row, or null when it is empty or not to be shown. */
-function valueOf(table: ResolvedTable, row: Row, name: string, personal: boolean, facts: Facts): StatusValue | null {
+export function valueOf(table: ResolvedTable, row: Row, name: string, personal: boolean, facts: Facts): StatusValue | null {
   if (!openColumn(table, name, personal)) return null;
   const held = row[name];
   if (held === null || held === undefined || held === '') return null;
