@@ -56,8 +56,8 @@ import type { JobRegistry } from '../jobs/registry.js';
 import { tellPostings } from '../ledgers/announce.js';
 import { announceEffects } from '../states/effects.js';
 import { overlapping, resourcesOf } from './clash.js';
-import { isClosed, keyColumn, planTimetable, readFacts, refreshedCopies, refreshOf, timetableTables, timetableTarget, type TimetableFacts, type TimetableStep, type TimetableTarget } from './plan.js';
-import { emptyValue, holdsSame, isYes } from './rule.js';
+import { isClosed, isOpenRow, keyColumn, planTimetable, readFacts, refreshedCopies, refreshOf, timetableTables, timetableTarget, type TimetableFacts, type TimetableStep, type TimetableTarget } from './plan.js';
+import { emptyValue, holdsSame, isHeld, isYes } from './rule.js';
 
 export const TIMETABLE_JOB_KIND = 'app.timetable';
 export const TIMETABLE_SCHEDULE_NAME = 'app-timetable';
@@ -494,6 +494,34 @@ export async function enqueueTimetables(deps: TimetableDeps & { enqueue: Enqueue
   return queued;
 }
 
+/**
+ * The tables whose rows are the people in a dated row (its bookings, its
+ * waiting list): the totals `held` names, by the table they count. A booking
+ * made asks for nothing; one that ends may leave a class nobody is in, kept
+ * only because somebody was.
+ */
+interface Counted {
+  table: ResolvedTable;
+  rule: TimetableTarget['rule'];
+  via: string;
+}
+const counters = new WeakMap<object, ReadonlyMap<string, readonly Counted[]>>();
+
+function countersOf(view: SnapshotView): ReadonlyMap<string, readonly Counted[]> {
+  const known = counters.get(view.model);
+  if (known !== undefined) return known;
+  const out = new Map<string, Counted[]>();
+  for (const { table, rule } of timetableTables(view)) {
+    for (const column of rule.held) {
+      const rollup = table.table.columns.find((one) => one.name === column)?.rollup;
+      if (rollup === undefined) continue;
+      out.set(rollup.from, [...(out.get(rollup.from) ?? []), { table, rule, via: rollup.via }]);
+    }
+  }
+  counters.set(view.model, out);
+  return out;
+}
+
 /** Which columns of which tables a connection's timetables read; `null` for a table whose every change counts. */
 const watched = new WeakMap<object, ReadonlyMap<string, ReadonlySet<string> | null>>();
 
@@ -536,7 +564,7 @@ export interface TimetableWatch {
  * Hears every announced write: one of something a timetable reads asks for a
  * run. The timetable's own writes ask for none. Never throws.
  */
-export function createTimetableWatch(deps: Pick<TimetableDeps, 'meta' | 'viewFor'> & { enqueue: Enqueue; warn?: ((fields: Record<string, unknown>, message: string) => void) | undefined }): TimetableWatch {
+export function createTimetableWatch(deps: Pick<TimetableDeps, 'meta' | 'manager' | 'viewFor'> & { enqueue: Enqueue; warn?: ((fields: Record<string, unknown>, message: string) => void) | undefined }): TimetableWatch {
   /** One ask in flight a connection, and at most one more behind it: a bulk change of two hundred rows is two marks, not two hundred. */
   const asking = new Map<string, { now: Promise<void>; next: Promise<void> | null }>();
   const askOnce = async (connectionId: string): Promise<void> => {
@@ -573,6 +601,19 @@ export function createTimetableWatch(deps: Pick<TimetableDeps, 'meta' | 'viewFor
       try {
         const view = await deps.viewFor(event.connectionId);
         if (view === null) return;
+        // A booking that ended (or moved): one look at its class by key, and a run only when nobody is left in a slot's class to come.
+        const { before: was } = event;
+        if (event.action !== 'create' && was !== null) {
+          for (const { table, rule, via } of countersOf(view).get(event.table.id) ?? []) {
+            if (emptyValue(was[via])) continue;
+            const { db } = await deps.manager.data(event.connectionId);
+            const row = await fetchByPk(db, table, { [keyColumn(table)]: was[via] });
+            if (row !== undefined && !emptyValue(row[rule.slots.link]) && isOpenRow(rule, row, new Date()) && !isHeld(rule, row)) {
+              await ask(event.connectionId);
+              return;
+            }
+          }
+        }
         const columns = watchedOf(view).get(event.table.id);
         if (columns === undefined) return;
         const { before, after } = event;

@@ -20,15 +20,16 @@
  *   on MySQL every step before the stop stays, and each step asks first.
  */
 import type { KyselyPlugin, RootOperationNode } from 'kysely';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { up as up0076 } from '../src/migrations/0076_installs_per_database.js';
 import { ALL_MIGRATIONS, addOnSettingsRepo, connectionsRepo, appOutboxesRepo, applyMigrations, manifestsRepo, newId, rolesRepo, type MetaDb } from '../src/index.js';
 import { writeBool } from '../src/repos/util.js';
-import { TEST_DIALECTS, type TestDb } from './helpers/db.js';
+import { shape, TEST_DIALECTS, type PreparedDb, type TestDb } from './helpers/db.js';
 
 const T0 = 1_760_000_000_000;
 const PRE = ALL_MIGRATIONS.filter((m) => m.name < '0076_installs_per_database');
+const WAVE = ALL_MIGRATIONS.find((m) => m.name === '0076_installs_per_database')!;
 const crypto = { encrypt: (v: string) => v, decrypt: (v: string) => v };
 
 // The store as 0075 left it: rows written straight, in the old shapes.
@@ -147,9 +148,16 @@ function stoppedAt(at: number) {
 for (const dialect of TEST_DIALECTS) {
   describe.skipIf(!dialect.available)(`0076_installs_per_database [${dialect.name}]`, () => {
     let t: TestDb;
+    /** The store as 0075 left it, climbed to once: each test, and each stop, starts from a copy. */
+    let before: PreparedDb;
+    beforeAll(async () => {
+      before = await dialect.prepare((meta) => applyMigrations(meta.db, { dialect: meta.dialect, migrations: PRE }));
+    });
+    afterAll(async () => {
+      await before?.destroy();
+    });
     beforeEach(async () => {
-      t = await dialect.make();
-      await applyMigrations(t.meta.db, { dialect: t.meta.dialect, migrations: PRE });
+      t = await before.copy();
     });
     afterEach(async () => {
       await t.destroy();
@@ -169,24 +177,27 @@ for (const dialect of TEST_DIALECTS) {
       await applyMigrations(t.meta.db, { dialect: t.meta.dialect, migrations: [...PRE, counted.migration] });
       await expectUpgraded(t.meta, s);
       const total = counted.steps();
+      const whole = await shape(t.meta);
       expect(total).toBeGreaterThan(20);
 
       for (let at = 1; at < total; at += 1) {
-        const fresh = await dialect.make();
+        const fresh = await before.copy();
         try {
-          await applyMigrations(fresh.meta.db, { dialect: fresh.meta.dialect, migrations: PRE });
           const ids = await seed(fresh.meta);
           const stop = stoppedAt(at);
           await expect(applyMigrations(fresh.meta.db, { dialect: fresh.meta.dialect, migrations: [...PRE, stop.migration] }), `stop at ${String(at)}`).rejects.toThrow(`stopped before step ${String(at + 1)}`);
-          // Run again, as the next start of the server does: the wave finishes, then the ones after it.
-          const resumed = await applyMigrations(fresh.meta.db, { dialect: fresh.meta.dialect, migrations: ALL_MIGRATIONS });
-          expect(resumed.applied[0], `stop at ${String(at)}`).toBe('0076_installs_per_database');
+          // Run again, as the next start of the server does: the wave finishes. The waves after it start from what it left,
+          // the same after any stop, so they follow one stop in the middle and not every one.
+          const followed = at === Math.floor(total / 2);
+          const resumed = await applyMigrations(fresh.meta.db, { dialect: fresh.meta.dialect, migrations: followed ? ALL_MIGRATIONS : [...PRE, WAVE] });
+          expect(resumed.applied[0], `stop at ${String(at)}`).toBe(WAVE.name);
+          expect(await shape(fresh.meta), `stop at ${String(at)}`).toEqual(followed ? expect.anything() : whole);
           await expectUpgraded(fresh.meta, ids);
         } finally {
           await fresh.destroy();
         }
       }
-    }, 600_000);
+    }, 300_000);
 
     it('keys a key once per database and once per address, and a NULL connection cannot slip past', async () => {
       const s = await seed(t.meta);

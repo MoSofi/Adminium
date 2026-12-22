@@ -1077,7 +1077,19 @@ export type StoredCheck = z.infer<typeof storedCheck>;
  * are found through the link column they name.
  */
 const storedBelongsWay = z.union([
-  z.object({ column: ruleColumn, person: ruleColumn.optional(), set: z.enum(['self', 'team', 'anyone']).optional(), identity: z.literal(true).optional() }).strict(),
+  z
+    .object({
+      column: ruleColumn,
+      person: ruleColumn.optional(),
+      set: z.enum(['self', 'team', 'anyone']).optional(),
+      identity: z.literal(true).optional(),
+      // Who may put another person there: holders of these roles (by slug) listed at the row's place, and only somebody `among` lists there.
+      standIn: z
+        .object({ roles: z.array(z.string().min(1).max(200)).min(1).max(8), place: ruleColumn, among: z.object({ table: z.string().min(1), link: ruleColumn, place: ruleColumn }).strict() })
+        .strict()
+        .optional(),
+    })
+    .strict(),
   z
     .object({
       through: z

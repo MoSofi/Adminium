@@ -164,7 +164,7 @@ function learning043Words(document: Doc, out: ManifestWord[]): void {
 export const DESK_INTAKE_FLOOR = '0.4.5';
 
 /** The first Adminium that makes dated sessions from a weekly timetable, and lets a row take two resources at once. */
-export const TIMETABLE_FLOOR = '0.4.6';
+export const TIMETABLE_FLOOR = '0.4.9';
 
 /** Families and the desk: a minor by birth date, a child a guardian adds, the ways money is recorded by hand, a pass read at the door. */
 export const FAMILY_FLOOR = '0.4.7';
@@ -455,6 +455,8 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   // A listing counted around the day of a moment it holds.
   'belongs.near',
   'belongs.identity',
+  // Who may put another person in the column that says whose a row is: a role at the row's place, and only somebody listed there.
+  'belongs.standIn',
   'table.leave',
   'table.leave.absenceByTeam',
   'table.desk',
@@ -1367,6 +1369,8 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'table.booking.sync': '0.3.71',
   // A column that says who a row is about: a hand-over leaves it alone.
   'belongs.identity': LEAVE_MIN,
+  // The front desk of a location puts a stand-in on its class; the teacher still neither gives it away nor takes one.
+  'belongs.standIn': TIMETABLE_FLOOR,
   // A table of leave requests: counted days, dated lots and the kept tables only Adminium writes.
   'table.leave': LEAVE_MIN,
   // The setting that switches HR's absence-by-team report on, and the Overview's figure by team with it.
@@ -1790,6 +1794,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
     list(table['belongs']).forEach((way, w) => {
       if (isDoc(way) && isDoc(way['through']) && way['through']['while'] !== undefined) out.push({ word: 'listing.while', path: `${at}.belongs.${String(w)}.through.while` });
       if (isDoc(way) && isDoc(way['through']) && way['through']['near'] !== undefined) out.push({ word: 'belongs.near', path: `${at}.belongs.${String(w)}.through.near` });
+      if (isDoc(way) && way['standIn'] !== undefined) out.push({ word: 'belongs.standIn', path: `${at}.belongs.${String(w)}.standIn` });
       if (isDoc(way) && way['identity'] !== undefined) out.push({ word: 'belongs.identity', path: `${at}.belongs.${String(w)}.identity` });
     });
     if (table['private'] !== undefined) out.push({ word: 'table.private', path: `${at}.private` });

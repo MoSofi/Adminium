@@ -7,7 +7,7 @@
 `timetable` sits on a table of dated rows (the classes of a studio) and makes them from a table of
 weekly slots: one row a slot a week, so many weeks ahead, on the venue's clock. It keeps the rows to
 come in step with their slot, leaves alone what somebody changed by hand, and writes down each row it
-could not make. Needs Adminium 0.4.6. An app's word only, never an add-on's.
+could not make. Needs Adminium 0.4.9. An app's word only, never an add-on's.
 
 ```json
 "timetable": {
@@ -65,7 +65,7 @@ nothing.
   hand stays.
 - Another weekday: an empty row moves to the new day of its week. One somebody is in stays on its day.
 - Switched off, ended, or a day that is closed: an empty row is deleted, or cancelled while other rows
-  still name it. One somebody is in stays until a person cancels it. If the slot or the day opens again,
+  still name it. One somebody is in stays until a person cancels it, or the last person takes their booking back. If the slot or the day opens again,
   the empty ones are made again.
 - A slot has one row a week. A week that has one already, a cancelled one too, gets no second: a
   cancelled class never comes back.

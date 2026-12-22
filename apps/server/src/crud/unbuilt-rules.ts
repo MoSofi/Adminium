@@ -211,6 +211,8 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'listing.while',
   // A column that says who a row is about: the hand-over skips it (crud/rows-naming.ts).
   'belongs.identity',
+  // …and who may put another person in such a column: a role at the row's place, judged by every write of a row (crud/row-writes.ts mayStandIn).
+  'belongs.standIn',
   // Who may invite and stop the app's staff: a grant of its own, judged by the people door.
   'roles.peopleManage',
   'roles.leaveReport',
