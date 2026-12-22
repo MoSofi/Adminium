@@ -129,6 +129,5 @@ export function useQueueSession(): QueueSessionResult {
       call: async <T,>(method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE', path: string, body?: unknown, headers?: Record<string, string>) => (await heard(as(() => fileCall(current(), method, path, body, headers)))) as T,
     };
     // `kit.reply` moves whenever the kit is read again; the session reads it afresh, so it stays the same object.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [client, person, addOnKey, install, connectionId]);
 }

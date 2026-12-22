@@ -24,7 +24,7 @@ import { queryOptions } from '@tanstack/react-query';
 
 import { api, ApiError, csrfHeaders, installOptions } from '../../app/api.js';
 import type { PlanRoleTable, PublicWideningRow } from '../apps/appsApi.js';
-import type { PersonalStatusPage } from '../apps/StatusPagesCard.js';
+import type { PersonalStatusPage } from '../apps/appsApi.js';
 
 export const ADD_ONS_QUERY_KEY = ['add-ons'] as const;
 export const ADD_ON_CATALOG_QUERY_KEY = ['add-ons', 'catalog'] as const;

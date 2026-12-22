@@ -9,13 +9,7 @@ import { Eye } from 'lucide-react';
 
 import { t } from '../../i18n/t.js';
 import { manifestWords, namesList } from './addOnWords.js';
-
-/** Mirrors the plan's `personalStatusPages`: each text in every language the package has. */
-export interface PersonalStatusPage {
-  page: string;
-  title: Record<string, string>;
-  shows: { label: Record<string, string>; column: string }[];
-}
+import type { PersonalStatusPage } from './appsApi.js';
 
 export function StatusPagesCard({ pages }: { pages: readonly PersonalStatusPage[] }) {
   if (pages.length === 0) return null;

@@ -132,7 +132,7 @@ describe('the map', () => {
 
 describe('the signature pad and the photo field', () => {
   it('send for the real table, with the token as it is now, through the page\'s own fetch', async () => {
-    const mine = vi.fn(async (_input: string, _init?: RequestInit) => new Response('{}'));
+    const mine = vi.fn<(input: string, init?: RequestInit) => Promise<Response>>(async () => new Response('{}'));
     render(page(<SignaturePad table="proofs" column="signature" onChange={() => undefined} fetch={mine} />));
     await screen.findByText('signature drawn');
     const props = live().props as Given;

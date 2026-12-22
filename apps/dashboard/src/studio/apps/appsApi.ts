@@ -18,7 +18,13 @@ import type { DesiredColumn, SchemaPlan } from '../remap/design/types.js';
 import { ApiError, api, csrfHeaders, installOptions } from '../../app/api.js';
 import type { SurfaceSide } from './hostedAppsApi.js';
 import { sampleDataUrl, type SampleCount, type SampleOwnerKind } from './sampleDataStatus.js';
-import type { PersonalStatusPage } from './StatusPagesCard.js';
+
+/** Mirrors the plan's `personalStatusPages`: each text in every language the package has. */
+export interface PersonalStatusPage {
+  page: string;
+  title: Record<string, string>;
+  shows: { label: Record<string, string>; column: string }[];
+}
 
 export interface InstalledAppSide {
   side: SurfaceSide;

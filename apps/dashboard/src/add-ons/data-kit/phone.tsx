@@ -110,7 +110,6 @@ function Part<N extends PhonePart>({ name, props }: { name: N; props: KitPartPro
       }, 0);
     };
     // The part is mounted once; what changes after that is told to it below.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [name]);
   useEffect(() => {
     if (mounted.current !== null) tell(mounted.current);
