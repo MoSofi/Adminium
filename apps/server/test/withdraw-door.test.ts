@@ -10,11 +10,12 @@
  * refused.
  */
 import { validateManifest } from '@adminium/manifest';
-import { paymentAttemptsRepo, snapshotsRepo } from '@adminium/meta';
+import { auditRepo, paymentAttemptsRepo, snapshotsRepo } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { school } from '../../../packages/manifest/test/courses-fixture.js';
 import { installInvoicing, LEGS, type InvoicingHarness } from './invoicing-install.helpers.js';
+import { loseRaceAt } from './lose-race.helpers.js';
 import { guest, mailReady } from './person-fixture.js';
 import { servePublic, type Served } from './public-lane.helpers.js';
 
@@ -186,5 +187,81 @@ describe.each(LEGS)('a buyer withdraws from their purchase — %s', (dialect, av
     expect(reason(await withdraw(3, { refund: 1 }))).toBe('422 PUBLIC_WRITE_REFUSED');
     expect((await withdrawals()).map((row) => row[0])).toEqual([1, 2]);
     expect((await h.rows(`select status from purchases where id = 5`))[0]!['status']).toBe('paid');
+  });
+
+  /*
+   * A withdrawal already on record, for a purchase the door holds while it
+   * looks (one of class packs): it goes on with what the buyer began here, and
+   * with nothing else. What holding does besides is not what is asked here.
+   */
+  describe('with a withdrawal on record', () => {
+    let release = (): void => undefined;
+    beforeAll(() => {
+      if (!available) return;
+      const { bookKeep } = shop.composed.app;
+      const holdSale = bookKeep.holdSale;
+      bookKeep.holdSale = (input, run) => holdSale(input, () => run({ settle: async () => undefined, clear: async () => undefined }));
+      release = () => void (bookKeep.holdSale = holdSale);
+    });
+    afterAll(() => release());
+
+    /** One more paid purchase of Mia's, of 40.00, paid online so many days ago. */
+    const another = async (id: number, days: number, startNow = false) => {
+      await h.rows(`insert into purchases (id, person_id, course_id, kind, total, balance, status, paid_at, start_now_at, sessions, sessions_had, kept, refund) values (${String(id)}, 1, 2, 'digital', 40, 0, 'paid', '${when(-days * DAY)}', ${startNow ? `'${when(-days * DAY)}'` : 'null'}, 0, 0, 0, 40)`);
+      return paidOnline(id, '40.00');
+    };
+    const entered = (id: number) => h.rows(`insert into withdrawals (purchase_id, refund, kept, name, email) values (${String(id)}, 0, 40, 'Mia Kowalska', 'mia@example.com')`);
+    const stands = async (id: number, attemptId: string) => [(await h.rows(`select status from purchases where id = ${String(id)}`))[0]!['status'], (await refundJobs()).filter((job) => job.attemptId === attemptId).length];
+    /** Withdrawn from by the buyer, and the purchase's move lost: given up in a race every time. */
+    const halfway = async (id: number) => {
+      const restore = loseRaceAt(dialect, /^update \S*purchases/i, 'race', 0, true);
+      try {
+        expect(reason(await withdraw(id))).toBe('409 PUBLIC_SLOT_BUSY');
+      } finally {
+        restore();
+      }
+    };
+    /** Staff's own change of the withdrawal, as the dashboard logs one. */
+    const changedByStaff = async (id: number) => {
+      const tables = (JSON.parse(JSON.stringify((await snapshotsRepo(h.meta).latest(h.connectionId))!.schema)) as { tables: { id: string; name: string }[] }).tables;
+      const row = (await h.rows(`select id from withdrawals where purchase_id = ${String(id)}`))[0]!;
+      await auditRepo(h.meta).append({ actorKind: 'user', actorId: null, actorLabel: 'Ivy', category: 'data', action: 'record.update', connectionId: h.connectionId, entity: { connectionId: h.connectionId, table: tables.find((one) => one.name === 'withdrawals')!.id, pk: { id: row['id'] }, label: '1' } as never, changes: null });
+    };
+
+    it.skipIf(!available)('leaves one that staff entered to them, inside the days, past them, and where the right was given up', async () => {
+      for (const [id, days, startNow] of [[20, 1, false], [21, 90, false], [22, 1, true]] as const) {
+        const paid = await another(id, days, startNow);
+        await entered(id);
+        expect(reason(await withdraw(id))).toBe('409 already');
+        expect(await stands(id, paid)).toEqual(['paid', 0]);
+        expect((await withdrawals()).find((row) => row[0] === id)).toEqual([id, 0, 40, 'Mia Kowalska', 'mia@example.com']);
+      }
+    });
+
+    it.skipIf(!available)('finishes one the buyer began, once, also when the days have passed since', async () => {
+      const paid = await another(23, 1);
+      await halfway(23);
+      expect(await stands(23, paid)).toEqual(['paid', 0]);
+      await h.rows(`update purchases set paid_at = '${when(-90 * DAY)}' where id = 23`);
+      expect((await withdraw(23)).statusCode).toBe(201);
+      expect(await stands(23, paid)).toEqual(['withdrawn', 1]);
+      expect(reason(await withdraw(23))).toBe('409 already');
+    });
+
+    it.skipIf(!available)('leaves one the buyer began to staff who have changed it since', async () => {
+      const paid = await another(24, 1);
+      await halfway(24);
+      await changedByStaff(24);
+      expect(reason(await withdraw(24))).toBe('409 already');
+      expect(await stands(24, paid)).toEqual(['paid', 0]);
+    });
+
+    it.skipIf(!available)('is not made again on a purchase that was withdrawn from and put back', async () => {
+      const paid = await another(25, 1);
+      expect((await withdraw(25)).statusCode).toBe(201);
+      await h.rows(`update purchases set status = 'paid' where id = 25`);
+      expect(reason(await withdraw(25))).toBe('409 already');
+      expect(await stands(25, paid)).toEqual(['paid', 1]);
+    });
   });
 });

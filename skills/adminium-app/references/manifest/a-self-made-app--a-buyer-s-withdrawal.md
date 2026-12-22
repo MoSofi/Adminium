@@ -20,7 +20,8 @@ address): one that names an amount, or anything else, is refused (`422`).
 Adminium writes the withdrawal row (a row the legal kit's `withdrawalsTable({ ref })` makes, with its declaration and
 receipt, works the same), moves the purchase with who and when in the audit log, and starts a refund of `refund` on
 its online payment, as a member's own withdrawal is (in the app's own refund rows where it keeps them). A purchase paid
-by hand starts no refund: finance gives it as before. A refusal is `409 PUBLIC_WITHDRAW_REFUSED` with `params.reason`
+by hand starts no refund: finance gives it as before. A withdrawal that staff entered, or have changed since, is
+theirs to settle: the buyer is told `already`. A refusal is `409 PUBLIC_WITHDRAW_REFUSED` with `params.reason`
 `window` (past the days), `no-right`, `not-paid` or `already`; somebody else's purchase is not there (`404`). Needs
 Adminium 0.4.4.
 

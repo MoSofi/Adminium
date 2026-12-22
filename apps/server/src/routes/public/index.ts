@@ -283,6 +283,7 @@ import { sameValue } from '../../crud/write-values.js';
 import { privilegesOf } from '../../connections/privileges.js';
 import { emitRecordEvent, invalidateWidgetData } from '../../crud/after-record-write.js';
 import { PAYMENTS_WITHDRAW_REFUND_JOB } from '../../payments/refund-moves.js';
+import { WITHDRAW_MADE, WITHDRAW_MOVED, withdrawalBegunHere } from '../../payments/withdrawal-begun.js';
 import {
   GuardedBatchError,
   HookRejectedError,
@@ -9087,8 +9088,8 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
           const [earlier] = await rowsOf(store, withdrawals, [{ column: w.link, op: 'eq', value: key }], 1);
           if (now === undefined) return 'not-paid';
           const paid = String(now[status.column] ?? '') === status.paid;
-          // Withdrawn once: a second ask is told so, whatever the purchase says since — but for one whose own move was lost, which goes on.
-          if (earlier !== undefined) return held && paid ? { row: now, earlier } : 'already';
+          // Withdrawn once: a second ask is told so, whatever the purchase says since — but for one the buyer began here and whose move was lost, which goes on.
+          if (earlier !== undefined) return held && paid && (await withdrawalBegunHere(meta, { connectionId: ok.key.connectionId, withdrawals, withdrawal: earlier, purchases: found.table, purchase: now })) ? { row: now, earlier } : 'already';
           if (!paid) return 'not-paid';
           const given = w.noRight === undefined ? undefined : now[w.noRight.column];
           if (given !== undefined && given !== null && given !== '' && given !== false && given !== 0 && given !== '0') return 'no-right';
@@ -9143,7 +9144,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
                 throw error;
               },
               recorded: async (_row, createdRef) => {
-                await auditWrite(request, ok, 'public.withdraw.made', { ref: request.params.ref, table: withdrawals.id }, createdRef);
+                await auditWrite(request, ok, WITHDRAW_MADE, { ref: request.params.ref, table: withdrawals.id }, createdRef);
               },
             });
             if (!created.ok) throw new Error('the withdraw door wrote nothing');
@@ -9163,7 +9164,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
             context,
             mapError: refuseWrite,
             announce: async (outcome) => {
-              await auditWrite(request, ok, 'public.withdraw.moved', { ref: request.params.ref, to: w.state.to }, entity);
+              await auditWrite(request, ok, WITHDRAW_MOVED, { ref: request.params.ref, to: w.state.to }, entity);
               invalidateWidgetData(app, ok.key.connectionId, found.table.id);
               await emitRecordEvent(app, { connectionId: ok.key.connectionId, table: found.table, action: 'update', entity, before: row, after: (outcome.after as Row | null | undefined) ?? { ...row, [w.state.column]: w.state.to }, origin: 'public' });
             },
