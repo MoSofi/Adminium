@@ -6910,7 +6910,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       app.log.warn({ err: error }, 'retention sweep: Studio runs purge failed');
     }
     // Last: what each app said it keeps, a class at a time. One that fails is said, and the others go on.
-    const classes = await sweepRecordClasses({ meta, crypto: addOnCredentialCryptoFromSecret(env.ADMINIUM_SECRET), manager, log: app.log, bundle: leaveBundle }, at, held);
+    const classes = await sweepRecordClasses({ meta, crypto: addOnCredentialCryptoFromSecret(env.ADMINIUM_SECRET), manager, log: app.log, hub: jobs.hub, bundle: leaveBundle }, at, held);
     const failedClass = Object.values(classes).some((one) => one.failed);
     await sweepRunsRepo(meta).record({ startedAt: at, finishedAt: Date.now(), state: failedClass ? 'partial' : 'ran', classes });
 

@@ -1609,5 +1609,9 @@
     "ownAction": "Créer mon propre compte",
     "notice": "Chaque lien fonctionne une fois. Ce n’était pas vous ? Ignorez cet e-mail, rien ne changera.",
     "footer": "{appName}"
+  },
+  "recordClass": {
+    "countedTitle": "{name} : des lignes seront supprimées à partir du {day}",
+    "countedBody": "{count, plural, one {# ligne concerne} other {# lignes concernent}} des personnes qui n’ont plus rien en cours, d’après vos données. À partir du {day}, elles sont supprimées définitivement, sans copie. Si c’est une erreur, ajoutez avant ce jour ce qui manque ou allongez la durée dans « Conservation des données »."
   }
 }

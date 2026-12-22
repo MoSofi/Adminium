@@ -1619,5 +1619,9 @@ export default {
     "ownAction": "Vytvořit vlastní účet",
     "notice": "Každý odkaz funguje jednou. Nebyli jste to vy? Ignorujte tento e-mail a nic se nezmění.",
     "footer": "{appName}"
+  },
+  "recordClass": {
+    "countedTitle": "{name}: od {day} se budou mazat řádky",
+    "countedBody": "{count, plural, one {# řádek se týká} few {# řádky se týkají} many {# řádku se týká} other {# řádků se týká}} lidí, kteří podle vašich dat už nic nemají. Od {day} se smažou natrvalo, bez kopie. Pokud to není správně, doplňte do té doby, co chybí, nebo nastavte delší dobu v části „Vedení záznamů“."
   }
 } as const;

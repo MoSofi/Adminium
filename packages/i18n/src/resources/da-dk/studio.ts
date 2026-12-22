@@ -6264,7 +6264,8 @@ export default {
       "whatZip": "Hele databasen",
       "whatCount": "{count, plural, one {# række talt til en udløbsbesked} other {# rækker talt til en udløbsbesked}}",
       "whoOpened": "Hvem åbnede",
-      "years": "{count, plural, one {# år} other {# år}}"
+      "years": "{count, plural, one {# år} other {# år}}",
+      "countedOnly": "Der tælles kun indtil {day}: {count, plural, =0 {ingen rækker} one {# række} other {# rækker}} ville blive slettet. Intet slettes før. Gem dem længere, hvis det er forkert."
     },
     "phone": {
       "q": "Telefonnummer",

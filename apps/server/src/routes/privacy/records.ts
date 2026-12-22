@@ -62,6 +62,7 @@ import { recipientLocale } from '../../i18n/server-i18n.js';
 import { AppError, ConflictError, ForbiddenError, NotFoundError, UnauthorizedError, ValidationFailedError } from '../../errors.js';
 import { PERMISSIONS } from '../../rbac/permissions.js';
 import { SUPER_ADMIN_SLUG, permissionSetAllows, type PermissionSet } from '../../rbac/resolver.js';
+import { printOf, waitingUntil } from '../../retention/counted-first.js';
 import { effectiveDays, logFloorApplies, LOG_FLOOR_DAYS } from '../../retention/floors.js';
 import { refreshHoldKeys } from '../../retention/holds.js';
 import { classFigures, sweepRecordClasses, type ClassSweepDeps } from '../../retention/record-classes.js';
@@ -133,6 +134,8 @@ const classesReply = z.object({
             counts: z.array(z.object({ ref: z.string(), label: z.string(), rows: z.number().nullable() })),
             firstDue: z.string().nullable(),
             logged: z.boolean(),
+            /** It only counts for now: the first day it deletes, how many rows would go, and why it waits. */
+            waits: z.object({ from: z.string(), rows: z.number(), why: z.enum(['new', 'import', 'many']) }).nullable(),
           }),
         ),
       }),
@@ -257,13 +260,13 @@ export function recordKeepingRoutes(deps: RecordKeepingDeps): FastifyPluginAsync
     };
 
     /** The installed apps that declare record classes, on their databases. */
-    async function classApps(): Promise<{ app: string; install: string; name: unknown; connectionId: string; classes: readonly RecordClass[]; tables: readonly TableWords[] }[]> {
+    async function classApps(): Promise<{ app: string; id: string; install: string; name: unknown; connectionId: string; classes: readonly RecordClass[]; tables: readonly TableWords[] }[]> {
       const installed = await manifestsRepo(meta, crypto).list('app');
       return installed.flatMap((entry) => {
         const document = entry.document as { recordClasses?: readonly RecordClass[]; name?: unknown; requiredSchema?: { tables?: readonly TableWords[] } };
         return entry.row.connectionId === null || document.recordClasses === undefined
           ? []
-          : [{ app: entry.row.manifestKey, install: grantKeyOf(entry.row), name: document.name ?? entry.row.manifestKey, connectionId: entry.row.connectionId, classes: document.recordClasses, tables: document.requiredSchema?.tables ?? [] }];
+          : [{ app: entry.row.manifestKey, id: entry.row.id, install: grantKeyOf(entry.row), name: document.name ?? entry.row.manifestKey, connectionId: entry.row.connectionId, classes: document.recordClasses, tables: document.requiredSchema?.tables ?? [] }];
       });
     }
 
@@ -283,6 +286,7 @@ export function recordKeepingRoutes(deps: RecordKeepingDeps): FastifyPluginAsync
           const keep = changed === undefined ? { n: entry.keep.n, unit: entry.keep.unit } : { n: changed.n, unit: changed.unit };
           // A database that cannot be read leaves its figures out, and the periods still show.
           const figures = await classFigures({ meta, crypto, manager, log: request.log }, one.connectionId, one.app, entry, keep).catch(() => ({ tables: [], firstDue: null, logged: false }));
+          const waits = entry.keep.while === undefined ? null : await waitingUntil(meta, `${one.connectionId}/${one.app}/${entry.key}`, printOf(one.id, entry, keep), at);
           classes.push({
             key: entry.key,
             label: entry.label,
@@ -295,7 +299,8 @@ export function recordKeepingRoutes(deps: RecordKeepingDeps): FastifyPluginAsync
             changed: changed === undefined ? null : { by: changed.changedBy, at: changed.changedAt, reason: changed.reason },
             // A count says its rows in the reader's language: "1 letter", "2 letters".
             counts: figures.tables.map((count) => ({ ...count, label: countLabel(one.tables.find((table) => table.ref === count.ref), count.rows, locale, edits) ?? count.label })),
-            firstDue: figures.firstDue,
+            firstDue: waits?.from ?? figures.firstDue,
+            waits,
             logged: figures.logged,
           });
         }

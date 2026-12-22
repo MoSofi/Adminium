@@ -300,7 +300,7 @@
     },
     "keep": {
       "from": "{period} od {column}",
-      "while": "Dokud osobu drží něco z toho ({tables}), potom {period} od konce posledního, nebo od {column}, je-li to později",
+      "while": "Dokud osobu drží něco z toho ({tables}), potom {period} od konce posledního, nebo od {column}, je-li to později. Řádky o někom, koho nic z toho nikdy nedrželo, zůstávají",
       "untilDeleted": "Dokud to někdo nesmaže",
       "untilRead": "Do přečtení, potom ještě {period}",
       "session": "Dokud se neodhlásíte, nejvýše {period}",

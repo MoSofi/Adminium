@@ -7,12 +7,15 @@
  */
 import { WORD_FLOORS } from '@adminium/manifest';
 import { auditRepo, holdsRepo, recordPeriodsRepo } from '@adminium/meta';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { addOnCredentialCryptoFromSecret } from '../src/add-ons/credential-crypto.js';
 import { sweepRecordClasses } from '../src/retention/record-classes.js';
 import { TEST_SECRET } from './helpers.js';
 import { LEGS, said, wholeServer, type WholeServer } from './whole-server.helpers.js';
+
+// The release that reads these words, whatever this checkout's own number still says.
+vi.mock('../src/version.js', async (original) => ({ ...(await original<typeof import('../src/version.js')>()), APP_VERSION: '0.4.9' }));
 
 const DAY = 86_400_000;
 const MARKER = 'never pays on time';
@@ -81,24 +84,33 @@ describe.each(LEGS)('notes kept while something holds their person — %s', (dia
   const sweep = async (days = 0, held = nobody) => (await sweepRecordClasses({ meta: s.meta, crypto: addOnCredentialCryptoFromSecret(TEST_SECRET), manager: s.manager }, NOW + days * DAY, held))[`${s.connectionId}/studio/notes`]!;
   const note = (person: number | null, days = -400) => add('notes', { person_id: person, made_at: iso(days), body: MARKER, subject: MARKER });
   const person = (name: string) => add('people', { name });
+  /** Somebody whose pass ended long ago. */
+  const left = async (name: string) => {
+    const id = await person(name);
+    await add('passes', { person_id: id, state: 'ended', ended_at: iso(-900) });
+    return id;
+  };
 
   beforeAll(async () => {
-    if (reachable) s = await wholeServer(dialect, app(), {});
+    if (!reachable) return;
+    s = await wholeServer(dialect, app(), {});
+    // Its first night was a week ago and more: from here it deletes (retention-counted-first.test.ts has that week).
+    expect(await sweep(-8)).toEqual({ action: 'delete', count: 0, failed: false });
   }, 180_000);
   afterAll(async () => {
     await s?.close();
   });
 
   it.skipIf(!reachable)('go thirty days after the last of it ended, and not while anything holds', async () => {
-    const [member, left, back, packed] = [await person('Member'), await person('Left'), await person('Back'), await person('Packed')];
+    const [member, gone, back, packed] = [await person('Member'), await person('Left'), await person('Back'), await person('Packed')];
     await add('passes', { person_id: member, state: 'active' });
-    await add('passes', { person_id: left, state: 'ended', ended_at: iso(-10) });
+    await add('passes', { person_id: gone, state: 'ended', ended_at: iso(-10) });
     // Left long ago and came back; and one whose pass ended long ago and whose pack runs five days more.
     await add('passes', { person_id: back, state: 'ended', ended_at: iso(-300) });
     await add('passes', { person_id: back, state: 'active' });
     await add('passes', { person_id: packed, state: 'ended', ended_at: iso(-300) });
     await add('packs', { order_id: await add('orders', { paid_at: iso(-55) }), person_id: packed, valid_days: 60 });
-    const [ofMember, ofLeft, ofBack, ofPacked] = [await note(member), await note(left), await note(back), await note(packed)];
+    const [ofMember, ofLeft, ofBack, ofPacked] = [await note(member), await note(gone), await note(back), await note(packed)];
 
     expect(await sweep(0)).toEqual({ action: 'delete', count: 0, failed: false });
     expect(await sweep(19)).toMatchObject({ count: 0 });
@@ -113,24 +125,27 @@ describe.each(LEGS)('notes kept while something holds their person — %s', (dia
     expect(await sweep(2000)).toMatchObject({ count: 0 });
   });
 
-  it.skipIf(!reachable)('of somebody nothing ever held go thirty days after they were written, and one of nobody stays', async () => {
-    const asked = await person('Asked once');
-    const [young, old, loose] = [await note(asked, -5), await note(asked, -31.5), await note(null)];
-    expect(await sweep()).toMatchObject({ count: 1 });
-    const left = await notes();
-    expect(left).toContain(young);
-    expect(left).not.toContain(old);
-    expect(left).toContain(loose);
+  it.skipIf(!reachable)('stay where nobody can say that somebody left: nothing ever held them, or it ended on no day', async () => {
+    const [asked, undated, both, loose] = [await person('Asked once'), await person('No day'), await person('One day of two'), await note(null)];
+    await add('passes', { person_id: undated, state: 'ended' });
+    // One ended long ago, and another nobody knows when: it may have been yesterday.
+    await add('passes', { person_id: both, state: 'ended', ended_at: iso(-900) });
+    await add('passes', { person_id: both, state: 'ended' });
+    const kept = [await note(asked), await note(undated), await note(both), loose];
+    expect(await sweep()).toMatchObject({ count: 0 });
+    expect(await sweep(3000)).toMatchObject({ count: 0 });
+    for (const one of kept) expect(await notes()).toContain(one);
     // Never younger than the period, though the person left years ago.
     const gone = await person('Gone');
     await add('passes', { person_id: gone, state: 'ended', ended_at: iso(-900) });
-    const late = await note(gone, -3);
-    await sweep();
+    const [late, old] = [await note(gone, -3), await note(gone, -31.5)];
+    expect(await sweep()).toMatchObject({ count: 1 });
     expect(await notes()).toContain(late);
+    expect(await notes()).not.toContain(old);
   });
 
   it.skipIf(!reachable)('leave their words nowhere: no removed copy, no value in the log, and one line with how many', async () => {
-    const gone = await person('Wordless');
+    const gone = await left('Wordless');
     const key = await note(gone, -100);
     const edited = await s.send('owner', 'PATCH', `/api/v1/data/${s.connectionId}/${encodeURIComponent(s.t('notes'))}/${String(key)}`, { values: { subject: `${MARKER}, twice` } });
     expect(edited.statusCode, edited.body).toBe(200);
@@ -153,7 +168,7 @@ describe.each(LEGS)('notes kept while something holds their person — %s', (dia
   });
 
   it.skipIf(!reachable)('stay for a hold, and the owner may keep them longer and not under a week', async () => {
-    const held = await person('On hold');
+    const held = await left('On hold');
     const key = await note(held, -100);
     const hold = await holdsRepo(s.meta).place({ connectionId: s.connectionId, appKey: 'studio', personTable: s.t('people'), personKey: String(held), reason: 'A claim', placedBy: 'usr_owner' });
     await holdsRepo(s.meta).replaceKeys(hold.id, [{ connectionId: s.connectionId, tableRef: s.t('notes'), rowKey: String(key) }]);
@@ -169,12 +184,14 @@ describe.each(LEGS)('notes kept while something holds their person — %s', (dia
     expect(page.statusCode, page.body).toBe(200);
     // No day is promised: whose membership ends when, nobody knows ahead.
     expect((page.json() as { data: { apps: { classes: { key: string; firstDue: unknown }[] }[] } }).data.apps[0]!.classes[0]).toMatchObject({ key: 'notes', firstDue: null });
+    // Another period, and back: said anew, and a week on they go.
+    await sweep(-8);
     await sweep();
     expect(await notes()).not.toContain(key);
   });
 
   it.skipIf(!reachable)('are all left where what would hold somebody cannot be read, and the pass says that it failed', async () => {
-    const gone = await person('Unsure');
+    const gone = await left('Unsure');
     const key = await note(gone, -100);
     // The app's record of one is gone: no table answers to its name.
     const record = s.meta.db.updateTable('adminium_app_tables').where('appKey', '=', 'studio').where('ref', '=', 'packs');

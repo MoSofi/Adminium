@@ -6264,7 +6264,8 @@ export default {
       "whatZip": "The whole database",
       "whatCount": "{count, plural, one {Counted # row for an expiry notice} other {Counted # rows for an expiry notice}}",
       "whoOpened": "Who opened",
-      "years": "{count, plural, one {# year} other {# years}}"
+      "years": "{count, plural, one {# year} other {# years}}",
+      "countedOnly": "Only counted until {day}: {count, plural, =0 {no rows} one {# row} other {# rows}} would go. Nothing is deleted before then. Keep them longer if that is wrong."
     },
     "phone": {
       "q": "Phone number",

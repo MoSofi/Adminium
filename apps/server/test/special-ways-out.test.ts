@@ -14,7 +14,7 @@ import { apiKeysRepo, auditRepo, filesRepo, readLogRepo, rolesRepo, type StoredF
 import { unzipSync } from 'fflate';
 import { sql } from 'kysely';
 import { pino } from 'pino';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { createArchive } from '../src/archive/create.js';
 import { archiveSigningKey } from '../src/archive/mac.js';
@@ -32,6 +32,9 @@ import { resolvePermissionSet } from '../src/rbac/resolver.js';
 import { TEST_SECRET } from './helpers.js';
 import { LEGS } from './invoicing-install.helpers.js';
 import { ANSWERS, DAY, MARKER, onDay, studioWorld, type Doc, type StudioWorld } from './special-world.helpers.js';
+
+// The release that reads these words, whatever this checkout's own number still says.
+vi.mock('../src/version.js', async (original) => ({ ...(await original<typeof import('../src/version.js')>()), APP_VERSION: '0.4.9' }));
 
 const SPECIAL = ['health_consents', 'health_answers', 'proof_files'] as const;
 /** A small PDF with the phrase in it: what a person hands in. */

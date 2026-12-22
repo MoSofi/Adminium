@@ -1619,5 +1619,9 @@ export default {
     "ownAction": "Make my own account",
     "notice": "Each link works once. Wasn’t it you who asked? Ignore this email, and nothing changes.",
     "footer": "{appName}"
+  },
+  "recordClass": {
+    "countedTitle": "{name}: rows will be deleted from {day}",
+    "countedBody": "{count, plural, one {# row is} other {# rows are}} about people who have nothing left, as far as your data says. From {day} they are deleted for good, with no copy. If that is wrong, bring in what is missing or keep them longer under Record keeping before then."
   }
 } as const;

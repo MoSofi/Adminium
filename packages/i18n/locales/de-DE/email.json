@@ -1609,5 +1609,9 @@
     "ownAction": "Eigenes Konto anlegen",
     "notice": "Jeder Link funktioniert einmal. Das waren nicht Sie? Ignorieren Sie diese E-Mail, dann ändert sich nichts.",
     "footer": "{appName}"
+  },
+  "recordClass": {
+    "countedTitle": "{name}: Ab {day} werden Zeilen gelöscht",
+    "countedBody": "{count, plural, one {# Zeile betrifft} other {# Zeilen betreffen}} Personen, für die laut Ihren Daten nichts mehr läuft. Ab {day} werden sie endgültig gelöscht, ohne Kopie. Wenn das nicht stimmt, tragen Sie vorher nach, was fehlt, oder stellen Sie unter „Aufbewahrung“ eine längere Frist ein."
   }
 }

@@ -8,7 +8,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { readLogRepo } from '@adminium/meta';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { loadSnapshotView } from '../src/data-io/snapshot-view.js';
 import { rowLimitContextOf } from '../src/crud/row-limit-context.js';
@@ -18,6 +18,9 @@ import { resolvePermissionSet } from '../src/rbac/resolver.js';
 import { LEGS } from './invoicing-install.helpers.js';
 import { ANSWERS, DAY, HEALTH, MARKER, onDay, studioWorld, type Doc, type StudioWorld } from './special-world.helpers.js';
 import { published } from './forms-door.helpers.js';
+
+// The release that reads these words, whatever this checkout's own number still says.
+vi.mock('../src/version.js', async (original) => ({ ...(await original<typeof import('../src/version.js')>()), APP_VERSION: '0.4.9' }));
 
 const reason = (reply: { body: string }): string | undefined => (JSON.parse(reply.body) as Doc)['error']?.params?.reason;
 

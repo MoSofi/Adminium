@@ -192,6 +192,16 @@ describe('the sweep', () => {
     expect(await screen.findByText('Hasn’t run yet')).toBeTruthy();
   });
 
+  it('says of a class that only counts for now from when it deletes, and how many', async () => {
+    actions = ['privacy.records'];
+    classes = base();
+    classes.apps[0]!.classes = [{ ...letters, firstDue: '2032-01-08', waits: { from: '2032-01-08', rows: 12, why: 'new' } }, { ...letters, key: 'other' }];
+    await renderPage();
+    const lines = await screen.findAllByTestId('record-class-waits');
+    expect(lines).toHaveLength(1);
+    expect(lines[0]!.textContent).toMatch(/Only counted until .*2032: 12 rows would go/);
+  });
+
   it('never reads a night it did not run as nothing failed', async () => {
     actions = ['privacy.records'];
     sweep = { state: 'did-not-run', at: NEXT - 86_400_000, reason: 'hold-keys', classes: {} };

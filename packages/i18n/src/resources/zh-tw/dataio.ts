@@ -310,7 +310,7 @@ export default {
     },
     "keep": {
       "from": "自{column}起{period}",
-      "while": "只要其中任何一項仍與此人相關（{tables}）；最後一項結束後再保留{period}，若{column}較晚，則自{column}起計算",
+      "while": "只要其中任何一項仍與此人相關（{tables}）；最後一項結束後再保留{period}，若{column}較晚，則自{column}起計算。從未有任何一項與之相關的人員，其記錄會保留",
       "untilDeleted": "直到有人刪除",
       "untilRead": "保留至閱讀後，再保留{period}",
       "session": "直到您登出，最長{period}",

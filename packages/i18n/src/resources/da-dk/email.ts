@@ -1619,5 +1619,9 @@ export default {
     "ownAction": "Opret min egen konto",
     "notice": "Hvert link virker én gang. Var det ikke dig? Se bort fra denne e-mail, så ændres intet.",
     "footer": "{appName}"
+  },
+  "recordClass": {
+    "countedTitle": "{name}: rækker slettes fra {day}",
+    "countedBody": "{count, plural, one {# række handler} other {# rækker handler}} om personer, der ifølge dine data ikke har noget tilbage. Fra {day} slettes de for altid, uden kopi. Hvis det er forkert, så tilføj det, der mangler, eller gem dem længere under ”Registrering” inden da."
   }
 } as const;
