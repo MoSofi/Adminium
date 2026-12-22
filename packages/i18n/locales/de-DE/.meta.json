@@ -105,7 +105,7 @@
   },
   "addOns.books.notice.holdAway": {
     "status": "mt",
-    "srcHash": "829ba61b120b"
+    "srcHash": "2eaa1aef3c19"
   },
   "addOns.books.notice.holdCompany": {
     "status": "mt",
@@ -114,6 +114,10 @@
   "addOns.books.notice.holdCopied": {
     "status": "mt",
     "srcHash": "78dc745bf497"
+  },
+  "addOns.books.notice.holdOther": {
+    "status": "mt",
+    "srcHash": "ac3d6c576cec"
   },
   "addOns.books.notice.holdPaused": {
     "status": "mt",
