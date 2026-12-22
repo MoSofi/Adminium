@@ -192,10 +192,10 @@ describe.each(LEGS)('a buyer withdraws from their purchase — %s', (dialect, av
   it.skipIf(!available)('is made again after a lost race, and never after a write that used its time up', async () => {
     const more = (id: number) => h.rows(`insert into purchases (id, person_id, course_id, kind, total, balance, status, paid_at, start_now_at, sessions, sessions_had, kept, refund) select ${String(id)}, person_id, course_id, kind, total, balance, 'paid', paid_at, start_now_at, sessions, sessions_had, kept, total from purchases where id = 6`);
     const written = async (id: number) => (await withdrawals()).some((row) => row[0] === id);
-    const withLoss = async (id: number, how: 'race' | 'time', afterMs = 0) => {
+    const withLoss = async (id: number, how: 'race' | 'time', { afterMs = 0, at = /insert into \S*withdrawals/i } = {}) => {
       // A purchase that bought credits is held while it is withdrawn; this one bought none, so the hold is played.
       const hold = vi.spyOn(shop.composed.app.bookKeep, 'holdSale').mockImplementation((_place, held) => held({ settle: async () => undefined, clear: async () => undefined } as never));
-      const restore = loseRaceAt(dialect, /insert into \S*withdrawals/i, how, afterMs);
+      const restore = loseRaceAt(dialect, at, how, afterMs);
       const res = await withdraw(id);
       restore();
       hold.mockRestore();
@@ -210,8 +210,15 @@ describe.each(LEGS)('a buyer withdraws from their purchase — %s', (dialect, av
     expect(await withLoss(8, 'time')).toBe('409 PUBLIC_SLOT_BUSY');
     expect(await written(8)).toBe(false);
     // A wait that ran out: no second one while everybody else waits for this purchase.
-    expect(await withLoss(8, 'race', 5_200)).toBe('409 PUBLIC_SLOT_BUSY');
+    expect(await withLoss(8, 'race', { afterMs: 5_200 })).toBe('409 PUBLIC_SLOT_BUSY');
     expect(await written(8)).toBe(false);
     expect((await withdraw(8)).statusCode).toBe(201);
+    // The second step cut off, once the withdrawal is on record: not made again by itself either, and finished by the next ask.
+    await more(9);
+    const state = async () => (await h.rows('select status from purchases where id = 9'))[0]!['status'];
+    expect(await withLoss(9, 'time', { at: /^update \S*purchases/i })).toBe('409 PUBLIC_SLOT_BUSY');
+    expect([await written(9), await state()]).toEqual([true, 'paid']);
+    expect((await withdraw(9)).statusCode).toBe(201);
+    expect(await state()).not.toBe('paid');
   }, 60_000);
 });
