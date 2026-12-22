@@ -27,6 +27,7 @@ import { readInstant } from '../crud/moments.js';
 import { loadSnapshotView } from '../data-io/snapshot-view.js';
 import { fileIdsIn } from '../files/column-values.js';
 import { onSpecialRows, removeSpecialRows, specialRowsWhere, type SpecialFilesDeps } from './rows.js';
+import { VisitorMap } from '../demo/per-visitor.js';
 
 const DAY_MS = 86_400_000;
 type Db = Kysely<SourceDatabase>;
@@ -110,7 +111,7 @@ export async function keptProof(db: Db, proof: ProofTable, key: unknown): Promis
  * had just been told was kept. On this server; two servers on one database are
  * kept apart by the row being unique, and by each looking whose file it names.
  */
-const turns = new Map<string, Promise<unknown>>();
+const turns = new VisitorMap<string, Promise<unknown>>();
 export async function inTurn<T>(proof: ProofTable, key: unknown, run: () => Promise<T>): Promise<T> {
   const name = JSON.stringify([proof.connectionId, proof.table.id, String(key)]);
   const mine = (turns.get(name) ?? Promise.resolve()).then(run, run);

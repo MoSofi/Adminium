@@ -90,6 +90,7 @@ import { strangerBusiness } from '../../forms/view.js';
 import { businessName } from '../../privacy/business.js';
 import { getPrincipal } from '../../rbac/principal.js';
 import { doorStatusData, readDoorStatus } from '../forms/index.js';
+import { VisitorMap } from '../../demo/per-visitor.js';
 
 export interface ChatStaffRoutesDeps {
   meta: MetaDb;
@@ -386,7 +387,7 @@ export function chatStaffRoutes(deps: ChatStaffRoutesDeps): FastifyPluginAsyncZo
   const { meta, store, staff } = deps;
   const now = deps.now ?? Date.now;
   /** "Make an enquiry" while its row is being made, by install and conversation: a second click waits for the first. */
-  const enquiring = new Map<string, Promise<unknown>>();
+  const enquiring = new VisitorMap<string, Promise<unknown>>();
 
   return async (app) => {
     /** The chat an add-on key names; 404 when none is installed. */

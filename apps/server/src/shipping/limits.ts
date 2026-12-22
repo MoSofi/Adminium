@@ -8,6 +8,7 @@
  * because no exchange rate is guessed. Money is compared as exact decimals.
  */
 import type { ShippingLimits } from '@adminium/meta';
+import { VisitorMap } from '../demo/per-visitor.js';
 
 export type BookingState = 'open' | 'no-limit' | 'daily-limit';
 
@@ -56,7 +57,7 @@ const MAX_PEOPLE = 10_000;
 
 /** How many quotes one person may ask for in a minute: each one can cost the shop money at the carrier. */
 export function createQuoteGate(perMinute: number = QUOTES_PER_MINUTE) {
-  const seen = new Map<string, number[]>();
+  const seen = new VisitorMap<string, number[]>();
   return {
     /** Counts one quote, or answers how many seconds until there is room. */
     take(person: string, now: number): { ok: true } | { ok: false; retryAfterSeconds: number } {

@@ -2,7 +2,7 @@
 /**
  * A public demo's databases: one process, a database for each visitor.
  *
- * Who a request belongs to is held in an `AsyncLocalStorage`, and a routing
+ * Who a request belongs to is held in its context (`context.ts`), and a routing
  * dialect under the store and under each source's data handle takes its
  * connection from that visitor's database. No repository and no route knows.
  *
@@ -16,16 +16,12 @@
  * look at the statement: work that lost its visitor on the way fails out loud
  * (SQLSTATE 25006) and can never write into what everybody sees.
  */
-import { AsyncLocalStorage } from 'node:async_hooks';
+import type { CompiledQuery, DatabaseConnection, Dialect, Driver } from 'kysely';
 
-import type { DatabaseConnection, Dialect, Driver } from 'kysely';
+import { currentVisitor, runAs, type Visitor } from './context.js';
+import type { SetupReads } from './setup-reads.js';
 
-export interface Visitor {
-  /** Names the visitor in keys kept in memory. Never the cookie. */
-  readonly id: string;
-  /** Their database. */
-  readonly database: string;
-}
+export type { Visitor } from './context.js';
 
 export interface OpenTarget {
   /** The database's name; null: the one the handle was opened on. */
@@ -40,8 +36,8 @@ export interface DemoRouting {
   current(): Visitor | null | undefined;
   /** The server has started: from now on work outside a request only reads. */
   seal(): void;
-  /** `base` for the start of the server, `open` for every other connection. */
-  dialect(base: Dialect, open: (target: OpenTarget) => Dialect | Promise<Dialect>): Dialect;
+  /** `base` for the start of the server, `open` for every other connection. `setup`: what answers a read of setup from memory. */
+  dialect(base: Dialect, open: (target: OpenTarget) => Dialect | Promise<Dialect>, setup?: SetupReads): Dialect;
   /** Close every connection to a visitor's database, before it is dropped. */
   forget(database: string): Promise<void>;
 }
@@ -58,12 +54,11 @@ export function dsnFor(dsn: string, target: OpenTarget): string {
 const SHARED = '';
 
 export function createDemoRouting(): DemoRouting {
-  const context = new AsyncLocalStorage<Visitor | null>();
   /** Every handle's drivers by database, so a visitor's are closed in all of them. */
   const handles = new Set<Map<string, Promise<Driver>>>();
   let sealed = false;
 
-  function routed(base: Driver, open: (target: OpenTarget) => Dialect | Promise<Dialect>): Driver {
+  function routed(base: Driver, open: (target: OpenTarget) => Dialect | Promise<Dialect>, setup: SetupReads | undefined): Driver {
     const drivers = new Map<string, Promise<Driver>>();
     handles.add(drivers);
 
@@ -84,26 +79,75 @@ export function createDemoRouting(): DemoRouting {
       return opening;
     };
 
-    // A connection goes back to the driver it came from, whoever is current by then.
-    const owners = new WeakMap<DatabaseConnection, Driver>();
-    const ownerOf = (connection: DatabaseConnection): Driver => owners.get(connection) ?? base;
+    /**
+     * A connection taken only when a statement needs one, from the driver of whoever asked for it: most of what a request
+     * reads is setup, answered from memory, and a visitor's database is dialled for the rest alone. It goes back to the
+     * driver it came from, whoever is current by then.
+     */
+    interface Taken {
+      driver: Driver;
+      real: DatabaseConnection;
+    }
+    const taken = new WeakMap<DatabaseConnection, { now: Promise<Taken> | null; take: () => Promise<Taken> }>();
+    const realOf = (connection: DatabaseConnection): Promise<Taken> => {
+      const entry = taken.get(connection);
+      if (entry === undefined) throw new Error('a connection this driver did not hand out');
+      return entry.take();
+    };
 
     return {
       init: (options) => base.init(options),
       async acquireConnection(options) {
-        const who = context.getStore();
-        const driver = who === undefined && !sealed ? base : await driverOf(who?.database ?? SHARED);
-        const connection = await driver.acquireConnection(options);
-        owners.set(connection, driver);
+        const who = currentVisitor();
+        const starting = who === undefined && !sealed;
+        const entry: { now: Promise<Taken> | null; take: () => Promise<Taken> } = {
+          now: null,
+          take: () =>
+            (entry.now ??= (async () => {
+              const driver = starting ? base : await driverOf(who?.database ?? SHARED);
+              return { driver, real: await driver.acquireConnection(options) };
+            })()),
+        };
+        const connection: DatabaseConnection = {
+          async executeQuery<R>(query: CompiledQuery, given?: Parameters<DatabaseConnection['executeQuery']>[1]) {
+            const ask = async () => (await entry.take()).real.executeQuery<R>(query, given);
+            return setup === undefined || starting ? ask() : setup.read<R>(who ?? null, query, ask);
+          },
+          async *streamQuery<R>(query: CompiledQuery, size: number, given?: Parameters<DatabaseConnection['streamQuery']>[2]) {
+            yield* (await entry.take()).real.streamQuery<R>(query, size, given);
+          },
+        };
+        taken.set(connection, entry);
         return connection;
       },
-      beginTransaction: (connection, settings) => ownerOf(connection).beginTransaction(connection, settings),
-      commitTransaction: (connection) => ownerOf(connection).commitTransaction(connection),
-      rollbackTransaction: (connection) => ownerOf(connection).rollbackTransaction(connection),
-      releaseConnection: (connection, options) => ownerOf(connection).releaseConnection(connection, options),
-      savepoint: async (connection, name, compile) => ownerOf(connection).savepoint?.(connection, name, compile),
-      rollbackToSavepoint: async (connection, name, compile) => ownerOf(connection).rollbackToSavepoint?.(connection, name, compile),
-      releaseSavepoint: async (connection, name, compile) => ownerOf(connection).releaseSavepoint?.(connection, name, compile),
+      async beginTransaction(connection, settings) {
+        const { driver, real } = await realOf(connection);
+        await driver.beginTransaction(real, settings);
+      },
+      async commitTransaction(connection) {
+        const { driver, real } = await realOf(connection);
+        await driver.commitTransaction(real);
+      },
+      async rollbackTransaction(connection) {
+        const { driver, real } = await realOf(connection);
+        await driver.rollbackTransaction(real);
+      },
+      async releaseConnection(connection, options) {
+        const took = await taken.get(connection)?.now?.catch(() => null);
+        if (took !== undefined && took !== null) await took.driver.releaseConnection(took.real, options);
+      },
+      async savepoint(connection, name, compile) {
+        const { driver, real } = await realOf(connection);
+        await driver.savepoint?.(real, name, compile);
+      },
+      async rollbackToSavepoint(connection, name, compile) {
+        const { driver, real } = await realOf(connection);
+        await driver.rollbackToSavepoint?.(real, name, compile);
+      },
+      async releaseSavepoint(connection, name, compile) {
+        const { driver, real } = await realOf(connection);
+        await driver.releaseSavepoint?.(real, name, compile);
+      },
       async destroy(options) {
         handles.delete(drivers);
         await Promise.all([...drivers.values()].map(async (opening) => (await opening.catch(() => null))?.destroy()));
@@ -114,16 +158,16 @@ export function createDemoRouting(): DemoRouting {
   }
 
   return {
-    run: (who, fn) => context.run(who, fn),
-    current: () => context.getStore(),
+    run: runAs,
+    current: currentVisitor,
     seal() {
       sealed = true;
     },
-    dialect: (base, open) => ({
+    dialect: (base, open, setup) => ({
       createAdapter: () => base.createAdapter(),
       createQueryCompiler: () => base.createQueryCompiler(),
       createIntrospector: (db) => base.createIntrospector(db),
-      createDriver: () => routed(base.createDriver(), open),
+      createDriver: () => routed(base.createDriver(), open, setup),
     }),
     async forget(database) {
       await Promise.all(

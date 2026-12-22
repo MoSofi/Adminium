@@ -85,6 +85,7 @@ import { permissionSetAllows, resolvePermissionSet, type PermissionSet } from '.
 import { pageSourceTable } from '../routes/exports/source.js';
 import { existingCustomersSwitch, type ExistingCustomersSwitch } from './existing-customers.js';
 import { recipientVars } from './audience.js';
+import { VisitorMap } from '../demo/per-visitor.js';
 
 export type TableAudience = Extract<EmailAudience, { kind: 'table' }>;
 export type AudiencePurpose = TableAudience['purpose'];
@@ -633,8 +634,8 @@ const KEPT_RUNS = 64;
  *  - `varsFor`: the row's own columns as the sender reads them.
  */
 export function tableAudienceSeams(deps: AudienceDeps): Required<Pick<CampaignSeams, 'tableRecipients' | 'checkBatch' | 'checkRow' | 'varsFor'>> {
-  const kept = new Map<string, AudienceAccess>();
-  const vars = new Map<string, Row>();
+  const kept = new VisitorMap<string, AudienceAccess>();
+  const vars = new VisitorMap<string, Row>();
 
   const keep = (runId: string, access: AudienceAccess): void => {
     kept.delete(runId);

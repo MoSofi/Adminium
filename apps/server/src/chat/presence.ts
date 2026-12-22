@@ -33,6 +33,7 @@ import { isChallengeSession } from '../auth/sessions.js';
 import type { RealtimeHub } from '../realtime/hub.js';
 import { permissionSetAllows, resolvePermissionSet } from '../rbac/resolver.js';
 import type { LiveChat } from './catalog.js';
+import { VisitorMap } from '../demo/per-visitor.js';
 
 /** How long after a page closed, or a request, a person still counts as there. */
 export const HERE_WITHIN_MS = 10 * 60_000;
@@ -66,7 +67,7 @@ export function createChatPresence(deps: ChatPresenceDeps) {
   const { meta } = deps;
   const now = deps.now ?? Date.now;
   const switches = chatAvailableRepo(meta);
-  const kept = new Map<string, { at: number; someone: boolean }>();
+  const kept = new VisitorMap<string, { at: number; someone: boolean }>();
 
   /** At a dashboard now: a live connection, one that ended under ten minutes ago, or a request in that time. */
   async function hereNow(userId: string, at: number): Promise<boolean> {
