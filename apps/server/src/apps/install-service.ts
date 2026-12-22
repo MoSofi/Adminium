@@ -193,6 +193,8 @@ import { EndpointInUse, type EndpointService } from '../public-api/endpoint-serv
 import { parseDefinition, printDefinition, type PublicMethod } from '../public-api/endpoint.js';
 import type { SnapshotView } from '../crud/identifiers.js';
 import { refusePlannedOnly, refuseUnbuiltManifest } from '../crud/unbuilt-rules.js';
+import { refuseMissingPointPlaces } from '../points/places.js';
+import { packageReader } from '../translations/packages.js';
 import { tableIdIn, tableIdOrNull } from '../installs/table-id.js';
 import type { DsnCrypto } from '@adminium/meta';
 import type { FileStore } from '../files/store.js';
@@ -1018,6 +1020,7 @@ export function createAppInstallService(deps: AppRoutesDeps) {
         { reason: 'KEY_MISMATCH' },
       );
     }
+    await refuseMissingPointPlaces(`"${key}@${version}"`, manifest.points, packageReader((k, v, path) => files.readFile(k, v, path), key, version));
     return manifest;
   }
 

@@ -3627,7 +3627,8 @@ export default {
       "roomOf": "{used} / {budget} KB",
       "templates": "电子邮件和文本",
       "templatesHelp": "{name} 随附了其语言的 {emails, plural, other {# 封电子邮件}}和 {texts, plural, other {# 段文本}}；{edited, plural, =0 {这里未修改任何一项} other {这里修改了 # 项}}。它们在编辑所有电子邮件和文本的地方编辑。",
-      "texts": "文本"
+      "texts": "文本",
+      "ownEnglish": "以您的措辞为准"
     },
     "refused": {
       "back": "返回首页",
@@ -9493,6 +9494,85 @@ export default {
       "unclear": "上次测试结果不明确，因此发件人无法确认。",
       "microsoft": "由 Microsoft 365 执行，适用于来自组织外部的邮件",
       "google": "由 Gmail 执行"
+    }
+  },
+  "points": {
+    "title": "待核对事项",
+    "subtitle": "律师或税务顾问需要为您的企业查看的内容",
+    "loadFailed": "无法加载待核对事项。请重试。",
+    "none": {
+      "title": "这里没有需要核对的内容",
+      "body": "您负责的应用和附加组件都没有列出需要核对的事项。应用会通过更新带来这些事项。"
+    },
+    "note": {
+      "title": "这些是我们的选择，不是法律意见。",
+      "body": "我们认真做出了这些选择，但没有律师或税务顾问审阅过。各国法律不同。请让了解您所在国家法律的人核对以下事项。在此期间一切照常运行，没有任何功能需要等待核对。",
+      "label": "备注"
+    },
+    "unknownApp": "该应用没有待核对事项，或者您无权标记。",
+    "showAll": "显示所有应用的事项",
+    "allChecked": "全部已核对",
+    "openCount": "{count, plural, other {# 项待核对}}",
+    "line": "{count, plural, other {# 项待核对事项}}",
+    "hub": {
+      "body": "您的应用做出的选择，建议由律师或税务顾问按您所在国家的规定查看。",
+      "cta": "打开待核对事项"
+    },
+    "group": {
+      "some": "仅针对部分国家",
+      "country": "针对位于{country}的企业",
+      "every": "针对所有国家",
+      "checked": "已核对",
+      "elsewhere": "关于其他国家（{count}）"
+    },
+    "country": {
+      "app": "根据此应用自己的设置，您的企业位于{country}。",
+      "server": "根据此服务器的付款设置，您的企业位于{country}。",
+      "none": "尚未为该企业设置国家，因此每一项都计算在内。",
+      "setIn": "在此设置：",
+      "payments": "Studio › 付款"
+    },
+    "ask": {
+      "lawyer": "请咨询律师",
+      "tax": "请咨询税务顾问"
+    },
+    "countries": {
+      "every": "所有国家",
+      "eu": "欧盟"
+    },
+    "does": "应用的做法",
+    "why": "为什么您的情况可能不同",
+    "choice": "我们的选择",
+    "where": "在哪里修改",
+    "earlier": "已重新打开：{name}于{date}核对之后，文本有改动。",
+    "checkedBy": "由{name}于{date}核对",
+    "checkedByEntered": "由{name}于{date}核对，{person}录入",
+    "mark": "标记为已核对",
+    "reopen": "重新打开",
+    "suggest": "向所有人建议",
+    "close": "关闭",
+    "cancel": "取消",
+    "changed": "页面打开期间，更新改动了此事项。请重新阅读后再标记。",
+    "failed": "未能保存。请重试。",
+    "place": {
+      "legal": "法律文本 › {name}",
+      "words": "翻译 › {part} › {key}",
+      "email": "电子邮件 › {name}"
+    },
+    "dialog": {
+      "name": "核对人",
+      "nameHelp": "律师、税务顾问，或查看过此事项的人。",
+      "nameMissing": "请填写核对人。",
+      "day": "日期",
+      "dayBad": "请选择今天或更早的日期。",
+      "note": "备注（可选）",
+      "noteHelp": "对方的答复，或答复存放在哪里。",
+      "public": "这会在 GitHub 上打开一个任何人都能阅读的公开 issue。您需要 GitHub 账号，并在那里自行提交。请不要写出您的企业或客户。",
+      "wording": "您的措辞",
+      "tooLong": "内容太长，无法放入链接。请缩短，或在 GitHub 上写完。",
+      "language": "措辞的语言",
+      "preview": "issue 将包含的内容",
+      "open": "在 GitHub 上打开"
     }
   }
 } as const;

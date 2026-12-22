@@ -3617,7 +3617,8 @@
       "roomOf": "{used} / {budget} KB",
       "templates": "電子郵件和文字",
       "templatesHelp": "{name} 隨附了其語言的 {emails, plural, other {# 封電子郵件}}和 {texts, plural, other {# 段文字}}；{edited, plural, =0 {這裡未修改任何一項} other {這裡修改了 # 項}}。它們在編輯所有電子郵件和文字的地方編輯。",
-      "texts": "文字"
+      "texts": "文字",
+      "ownEnglish": "以您的措辭為準"
     },
     "refused": {
       "back": "返回首頁",
@@ -9483,6 +9484,85 @@
       "unclear": "上次測試結果不明確，因此無法確認寄件者。",
       "microsoft": "由 Microsoft 365 執行，適用於來自組織外部的郵件",
       "google": "由 Gmail 執行"
+    }
+  },
+  "points": {
+    "title": "待核對事項",
+    "subtitle": "律師或稅務顧問需要為您的企業查看的內容",
+    "loadFailed": "無法載入待核對事項。請再試一次。",
+    "none": {
+      "title": "這裡沒有需要核對的內容",
+      "body": "您負責的應用程式和附加元件都沒有列出需要核對的事項。應用程式會透過更新帶來這些事項。"
+    },
+    "note": {
+      "title": "這些是我們的選擇，不是法律意見。",
+      "body": "我們認真做出了這些選擇，但沒有律師或稅務顧問審閱過。各國法律不同。請讓了解您所在國家法律的人核對以下事項。在此期間一切照常運作，沒有任何功能需要等待核對。",
+      "label": "備註"
+    },
+    "unknownApp": "該應用程式沒有待核對事項，或者您無權標記。",
+    "showAll": "顯示所有應用程式的事項",
+    "allChecked": "全部已核對",
+    "openCount": "{count, plural, other {# 項待核對}}",
+    "line": "{count, plural, other {# 項待核對事項}}",
+    "hub": {
+      "body": "您的應用程式做出的選擇，建議由律師或稅務顧問依您所在國家的規定查看。",
+      "cta": "開啟待核對事項"
+    },
+    "group": {
+      "some": "僅針對部分國家",
+      "country": "針對位於{country}的企業",
+      "every": "針對所有國家",
+      "checked": "已核對",
+      "elsewhere": "關於其他國家（{count}）"
+    },
+    "country": {
+      "app": "依此應用程式自己的設定，您的企業位於{country}。",
+      "server": "依此伺服器的付款設定，您的企業位於{country}。",
+      "none": "尚未為該企業設定國家，因此每一項都計算在內。",
+      "setIn": "在此設定：",
+      "payments": "Studio › 付款"
+    },
+    "ask": {
+      "lawyer": "請諮詢律師",
+      "tax": "請諮詢稅務顧問"
+    },
+    "countries": {
+      "every": "所有國家",
+      "eu": "歐盟"
+    },
+    "does": "應用程式的做法",
+    "why": "為什麼您的情況可能不同",
+    "choice": "我們的選擇",
+    "where": "在哪裡修改",
+    "earlier": "已重新開啟：{name}於{date}核對之後，文字有變動。",
+    "checkedBy": "由{name}於{date}核對",
+    "checkedByEntered": "由{name}於{date}核對，{person}登錄",
+    "mark": "標記為已核對",
+    "reopen": "重新開啟",
+    "suggest": "向所有人建議",
+    "close": "關閉",
+    "cancel": "取消",
+    "changed": "頁面開啟期間，更新變動了此事項。請重新閱讀後再標記。",
+    "failed": "未能儲存。請再試一次。",
+    "place": {
+      "legal": "法律文字 › {name}",
+      "words": "翻譯 › {part} › {key}",
+      "email": "電子郵件 › {name}"
+    },
+    "dialog": {
+      "name": "核對人",
+      "nameHelp": "律師、稅務顧問，或查看過此事項的人。",
+      "nameMissing": "請填寫核對人。",
+      "day": "日期",
+      "dayBad": "請選擇今天或更早的日期。",
+      "note": "備註（選填）",
+      "noteHelp": "對方的答覆，或答覆存放在哪裡。",
+      "public": "這會在 GitHub 上開啟一個任何人都能閱讀的公開 issue。您需要 GitHub 帳號，並在那裡自行送出。請不要寫出您的企業或客戶。",
+      "wording": "您的措辭",
+      "tooLong": "內容太長，無法放入連結。請縮短，或在 GitHub 上寫完。",
+      "language": "措辭的語言",
+      "preview": "issue 將包含的內容",
+      "open": "在 GitHub 上開啟"
     }
   }
 }

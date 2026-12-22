@@ -3617,7 +3617,8 @@
       "roomOf": "{used} von {budget} KB",
       "templates": "E-Mails und Texte",
       "templatesHelp": "{name} kam mit {emails, plural, one {# E-Mail} other {# E-Mails}} und {texts, plural, one {# Text} other {# Texten}} in seinen Sprachen; {edited, plural, =0 {keine hier geändert} one {# hier geändert} other {# hier geändert}}. Sie werden dort bearbeitet, wo jede E-Mail und jeder Text bearbeitet wird.",
-      "texts": "Texte"
+      "texts": "Texte",
+      "ownEnglish": "Ihre Formulierung gilt"
     },
     "refused": {
       "back": "Zurück zum Anfang",
@@ -9483,6 +9484,85 @@
       "unclear": "Der letzte Test war nicht eindeutig, daher werden Absender nicht bestätigt.",
       "microsoft": "Durchgeführt von Microsoft 365, für E-Mails von außerhalb Ihrer Organisation",
       "google": "Durchgeführt von Gmail"
+    }
+  },
+  "points": {
+    "title": "Zu prüfende Punkte",
+    "subtitle": "Was eine Anwältin, ein Anwalt oder eine Steuerberatung für Ihr Unternehmen ansieht",
+    "loadFailed": "Die zu prüfenden Punkte konnten nicht geladen werden. Versuchen Sie es erneut.",
+    "none": {
+      "title": "Hier gibt es nichts zu prüfen",
+      "body": "Keine App und kein Add-on, für das Sie zuständig sind, nennt einen Punkt, der geprüft werden sollte. Eine App bringt sie mit einem Update mit."
+    },
+    "note": {
+      "title": "Das sind unsere Entscheidungen, keine Rechtsberatung.",
+      "body": "Wir haben sie mit Sorgfalt getroffen, aber niemand aus der Rechts- oder Steuerberatung hat sie gelesen. Das Recht ist von Land zu Land verschieden. Lassen Sie die Punkte unten von jemandem prüfen, der sich in Ihrem Land auskennt. Bis dahin funktioniert alles; nichts wartet auf eine Prüfung.",
+      "label": "Notiz"
+    },
+    "unknownApp": "Diese App hat keine zu prüfenden Punkte, oder Sie dürfen sie nicht als geprüft markieren.",
+    "showAll": "Punkte aller Apps anzeigen",
+    "allChecked": "Alles geprüft",
+    "openCount": "{count, plural, one {# zu prüfen} other {# zu prüfen}}",
+    "line": "{count, plural, one {# Punkt zu prüfen} other {# Punkte zu prüfen}}",
+    "hub": {
+      "body": "Was Ihre Apps entschieden haben und was jemand aus der Rechts- oder Steuerberatung für Ihr Land ansehen sollte.",
+      "cta": "Zu prüfende Punkte öffnen"
+    },
+    "group": {
+      "some": "Nur für manche Länder",
+      "country": "Für ein Unternehmen in diesem Land: {country}",
+      "every": "Für jedes Land",
+      "checked": "Geprüft",
+      "elsewhere": "Zu anderen Ländern ({count})"
+    },
+    "country": {
+      "app": "Land Ihres Unternehmens: {country}, laut den eigenen Einstellungen dieser App.",
+      "server": "Land Ihres Unternehmens: {country}, laut den Zahlungseinstellungen dieses Servers.",
+      "none": "Für dieses Unternehmen ist kein Land eingestellt, daher zählt jeder Punkt.",
+      "setIn": "Hier stellen Sie es ein:",
+      "payments": "Studio › Zahlungen"
+    },
+    "ask": {
+      "lawyer": "Rechtsberatung fragen",
+      "tax": "Steuerberatung fragen"
+    },
+    "countries": {
+      "every": "Jedes Land",
+      "eu": "Europäische Union"
+    },
+    "does": "Was die App macht",
+    "why": "Warum es bei Ihnen anders sein kann",
+    "choice": "Unsere Entscheidung",
+    "where": "Wo Sie es ändern",
+    "earlier": "Wieder offen: Der Text hat sich geändert, nachdem {name} ihn am {date} geprüft hatte.",
+    "checkedBy": "Geprüft von {name} am {date}",
+    "checkedByEntered": "Geprüft von {name} am {date}, eingetragen von {person}",
+    "mark": "Als geprüft markieren",
+    "reopen": "Wieder öffnen",
+    "suggest": "Für alle vorschlagen",
+    "close": "Schließen",
+    "cancel": "Abbrechen",
+    "changed": "Ein Update hat diesen Punkt geändert, während die Seite offen war. Lesen Sie ihn noch einmal und markieren Sie ihn dann.",
+    "failed": "Das wurde nicht gespeichert. Versuchen Sie es erneut.",
+    "place": {
+      "legal": "Rechtstexte › {name}",
+      "words": "Übersetzungen › {part} › {key}",
+      "email": "E-Mail › {name}"
+    },
+    "dialog": {
+      "name": "Geprüft von",
+      "nameHelp": "Wer Sie rechtlich oder steuerlich berät, oder wer es sich angesehen hat.",
+      "nameMissing": "Geben Sie an, wer es geprüft hat.",
+      "day": "Am",
+      "dayBad": "Wählen Sie einen Tag bis heute.",
+      "note": "Notiz (optional)",
+      "noteHelp": "Was gesagt wurde, oder wo die Antwort liegt.",
+      "public": "Das öffnet ein öffentliches Issue auf GitHub, das jeder lesen kann. Sie brauchen ein GitHub-Konto und senden es dort selbst ab. Nennen Sie weder Ihr Unternehmen noch Ihre Kunden.",
+      "wording": "Ihre Formulierung",
+      "tooLong": "Das ist zu lang für einen Link. Kürzen Sie es oder schreiben Sie es auf GitHub zu Ende.",
+      "language": "Sprache der Formulierung",
+      "preview": "Was im Issue stehen wird",
+      "open": "Auf GitHub öffnen"
     }
   }
 }

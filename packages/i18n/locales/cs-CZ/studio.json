@@ -3617,7 +3617,8 @@
       "roomOf": "{used} z {budget} KB",
       "templates": "E-maily a texty",
       "templatesHelp": "{name} přišel s {emails, plural, one {# e-mailem} few {# e-maily} many {# e-mailu} other {# e-maily}} a {texts, plural, one {# textem} few {# texty} many {# textu} other {# texty}} ve svých jazycích; {edited, plural, =0 {zde nic nezměněno} one {# změněn zde} few {# změněny zde} many {# změněno zde} other {# změněno zde}}. Upravují se tam, kde každý e-mail a text.",
-      "texts": "Texty"
+      "texts": "Texty",
+      "ownEnglish": "platí vaše znění"
     },
     "refused": {
       "back": "Zpět na začátek",
@@ -9483,6 +9484,85 @@
       "unclear": "Poslední test nebyl jednoznačný, takže odesílatelé nejsou potvrzeni.",
       "microsoft": "Provádí Microsoft 365 u pošty zvenčí vaší organizace",
       "google": "Provádí Gmail"
+    }
+  },
+  "points": {
+    "title": "Body ke kontrole",
+    "subtitle": "Co má pro vaši firmu posoudit právník nebo daňový poradce",
+    "loadFailed": "Body ke kontrole se nepodařilo načíst. Zkuste to znovu.",
+    "none": {
+      "title": "Tady není co kontrolovat",
+      "body": "Žádná aplikace ani doplněk, o které se staráte, neuvádí bod ke kontrole. Aplikace je přinese s aktualizací."
+    },
+    "note": {
+      "title": "Toto jsou naše rozhodnutí, ne právní poradenství.",
+      "body": "Udělali jsme je pečlivě, ale žádný právník ani daňový poradce je nečetl. Právo se v jednotlivých zemích liší. Nechte body níže zkontrolovat někým, kdo zná vaši zemi. Mezitím vše funguje; nic na kontrolu nečeká.",
+      "label": "Poznámka"
+    },
+    "unknownApp": "Tato aplikace nemá žádné body ke kontrole, nebo je nemůžete označovat.",
+    "showAll": "Zobrazit body všech aplikací",
+    "allChecked": "Vše zkontrolováno",
+    "openCount": "{count, plural, one {# ke kontrole} few {# ke kontrole} many {# ke kontrole} other {# ke kontrole}}",
+    "line": "{count, plural, one {# bod ke kontrole} few {# body ke kontrole} many {# bodu ke kontrole} other {# bodů ke kontrole}}",
+    "hub": {
+      "body": "Co vaše aplikace rozhodly a co by měl pro vaši zemi posoudit právník nebo daňový poradce.",
+      "cta": "Otevřít body ke kontrole"
+    },
+    "group": {
+      "some": "Jen pro některé země",
+      "country": "Pro firmu v této zemi: {country}",
+      "every": "Pro každou zemi",
+      "checked": "Zkontrolováno",
+      "elsewhere": "O jiných zemích ({count})"
+    },
+    "country": {
+      "app": "Země vaší firmy: {country}, podle nastavení této aplikace.",
+      "server": "Země vaší firmy: {country}, podle nastavení plateb tohoto serveru.",
+      "none": "Pro tuto firmu není nastavena žádná země, proto se počítá každý bod.",
+      "setIn": "Nastavíte ji zde:",
+      "payments": "Studio › Platby"
+    },
+    "ask": {
+      "lawyer": "Zeptejte se právníka",
+      "tax": "Zeptejte se daňového poradce"
+    },
+    "countries": {
+      "every": "Každá země",
+      "eu": "Evropská unie"
+    },
+    "does": "Co aplikace dělá",
+    "why": "Proč to u vás může být jinak",
+    "choice": "Naše rozhodnutí",
+    "where": "Kde to změnit",
+    "earlier": "Znovu otevřeno: text se změnil poté, co ho zkontroloval(a) {name} dne {date}.",
+    "checkedBy": "Zkontroloval(a) {name} dne {date}",
+    "checkedByEntered": "Zkontroloval(a) {name} dne {date}, zapsal(a) {person}",
+    "mark": "Označit jako zkontrolované",
+    "reopen": "Znovu otevřít",
+    "suggest": "Navrhnout pro všechny",
+    "close": "Zavřít",
+    "cancel": "Zrušit",
+    "changed": "Aktualizace tento bod změnila, zatímco byla stránka otevřená. Přečtěte si ho znovu a pak ho označte.",
+    "failed": "Neuložilo se to. Zkuste to znovu.",
+    "place": {
+      "legal": "Právní texty › {name}",
+      "words": "Překlady › {part} › {key}",
+      "email": "E-mail › {name}"
+    },
+    "dialog": {
+      "name": "Zkontroloval(a)",
+      "nameHelp": "Právník nebo daňový poradce, případně kdokoli, kdo to posoudil.",
+      "nameMissing": "Uveďte, kdo to zkontroloval.",
+      "day": "Dne",
+      "dayBad": "Zvolte den nejpozději dnes.",
+      "note": "Poznámka (nepovinné)",
+      "noteHelp": "Co řekli, nebo kde je jejich odpověď.",
+      "public": "Tím se otevře veřejný issue na GitHubu, který si může přečíst kdokoli. Potřebujete účet na GitHubu a odešlete ho tam sami. Neuvádějte svou firmu ani zákazníky.",
+      "wording": "Vaše znění",
+      "tooLong": "Na odkaz je to příliš dlouhé. Zkraťte to, nebo to dokončete na GitHubu.",
+      "language": "Jazyk znění",
+      "preview": "Co bude v issue stát",
+      "open": "Otevřít na GitHubu"
     }
   }
 }

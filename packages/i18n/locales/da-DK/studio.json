@@ -3617,7 +3617,8 @@
       "roomOf": "{used} af {budget} KB",
       "templates": "E-mails og tekster",
       "templatesHelp": "{name} kom med {emails, plural, one {# e-mail} other {# e-mails}} og {texts, plural, one {# tekst} other {# tekster}} på sine sprog; {edited, plural, =0 {ingen ændret her} one {# ændret her} other {# ændret her}}. De redigeres der, hvor hver e-mail og tekst redigeres.",
-      "texts": "Tekster"
+      "texts": "Tekster",
+      "ownEnglish": "din formulering gælder"
     },
     "refused": {
       "back": "Tilbage til start",
@@ -9483,6 +9484,85 @@
       "unclear": "Den seneste test var uklar, så afsendere bekræftes ikke.",
       "microsoft": "Udføres af Microsoft 365 for mail udefra din organisation",
       "google": "Udføres af Gmail"
+    }
+  },
+  "points": {
+    "title": "Punkter at få tjekket",
+    "subtitle": "Det en advokat eller skatterådgiver ser på for din virksomhed",
+    "loadFailed": "Punkterne kunne ikke indlæses. Prøv igen.",
+    "none": {
+      "title": "Her er intet at tjekke",
+      "body": "Ingen app eller tilføjelse, du har ansvar for, nævner et punkt, der bør tjekkes. En app får dem med en opdatering."
+    },
+    "note": {
+      "title": "Det er vores valg, ikke juridisk rådgivning.",
+      "body": "Vi har truffet dem med omhu, men ingen advokat eller skatterådgiver har læst dem. Loven er forskellig fra land til land. Få punkterne herunder tjekket af en, der kender dit land. Alt virker imens; intet venter på et tjek.",
+      "label": "Note"
+    },
+    "unknownApp": "Den app har ingen punkter at få tjekket, eller du kan ikke markere dem.",
+    "showAll": "Vis alle apps’ punkter",
+    "allChecked": "Alt er tjekket",
+    "openCount": "{count, plural, one {# at tjekke} other {# at tjekke}}",
+    "line": "{count, plural, one {# punkt at få tjekket} other {# punkter at få tjekket}}",
+    "hub": {
+      "body": "Det dine apps har valgt, og som en advokat eller skatterådgiver bør se på for dit land.",
+      "cta": "Åbn punkter at få tjekket"
+    },
+    "group": {
+      "some": "Kun for nogle lande",
+      "country": "For en virksomhed i dette land: {country}",
+      "every": "For alle lande",
+      "checked": "Tjekket",
+      "elsewhere": "Om andre lande ({count})"
+    },
+    "country": {
+      "app": "Din virksomheds land: {country}, ifølge appens egne indstillinger.",
+      "server": "Din virksomheds land: {country}, ifølge serverens betalingsindstillinger.",
+      "none": "Der er ikke valgt et land for denne virksomhed, så alle punkter tæller.",
+      "setIn": "Vælg det her:",
+      "payments": "Studio › Betalinger"
+    },
+    "ask": {
+      "lawyer": "Spørg en advokat",
+      "tax": "Spørg en skatterådgiver"
+    },
+    "countries": {
+      "every": "Alle lande",
+      "eu": "Den Europæiske Union"
+    },
+    "does": "Hvad appen gør",
+    "why": "Hvorfor det kan være anderledes for dig",
+    "choice": "Vores valg",
+    "where": "Hvor du ændrer det",
+    "earlier": "Åbent igen: teksten er ændret, efter at {name} tjekkede den {date}.",
+    "checkedBy": "Tjekket af {name} {date}",
+    "checkedByEntered": "Tjekket af {name} {date}, indtastet af {person}",
+    "mark": "Markér som tjekket",
+    "reopen": "Åbn igen",
+    "suggest": "Foreslå det til alle",
+    "close": "Luk",
+    "cancel": "Annuller",
+    "changed": "En opdatering ændrede punktet, mens siden var åben. Læs det igen, og markér det så.",
+    "failed": "Det blev ikke gemt. Prøv igen.",
+    "place": {
+      "legal": "Juridiske tekster › {name}",
+      "words": "Oversættelser › {part} › {key}",
+      "email": "E-mail › {name}"
+    },
+    "dialog": {
+      "name": "Tjekket af",
+      "nameHelp": "Advokaten eller skatterådgiveren, eller den, der har set på det.",
+      "nameMissing": "Skriv, hvem der har tjekket det.",
+      "day": "Den",
+      "dayBad": "Vælg en dag til og med i dag.",
+      "note": "Note (valgfri)",
+      "noteHelp": "Hvad de sagde, eller hvor svaret ligger.",
+      "public": "Dette åbner en offentlig issue på GitHub, som alle kan læse. Du skal have en GitHub-konto, og du sender den selv der. Nævn hverken din virksomhed eller dine kunder.",
+      "wording": "Din formulering",
+      "tooLong": "Det er for langt til et link. Forkort det, eller skriv det færdigt på GitHub.",
+      "language": "Sproget",
+      "preview": "Det, der kommer til at stå",
+      "open": "Åbn på GitHub"
     }
   }
 }

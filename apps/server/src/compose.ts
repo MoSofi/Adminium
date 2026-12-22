@@ -573,6 +573,7 @@ import { peopleImportRoutes } from './routes/people-accounts/import.js';
 import { registerPeopleImportRunJob } from './people-accounts/import-run.js';
 import { privacyRoutes } from './routes/privacy/index.js';
 import { legalRoutes } from './routes/legal/index.js';
+import { pointRoutes } from './routes/points/index.js';
 import { recordKeepingRoutes } from './routes/privacy/records.js';
 import { reviewRoutes } from './routes/reviews/index.js';
 import { formsStaffRoutes } from './routes/forms/index.js';
@@ -5893,6 +5894,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       await api.register(sitesStudioRoutes({ surfaces: () => installedApps.current(), scopes: siteScopes }));
       // The legal texts the apps' customers read: per install, beside the server's own set (`routes/legal`).
       await api.register(legalRoutes({ meta, dataFor: async (connectionId) => (await manager.data(connectionId)).db }));
+      // What each app and add-on asks a business to have checked in its own country, and its marks (`routes/points`).
+      await api.register(pointRoutes({ meta, dataFor: async (connectionId) => (await manager.data(connectionId)).db }));
     },
     { prefix: API_PREFIX },
   );

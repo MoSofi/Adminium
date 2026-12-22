@@ -3627,7 +3627,8 @@ export default {
       "roomOf": "{used} of {budget} KB",
       "templates": "E-mails and texts",
       "templatesHelp": "{name} came with {emails, plural, one {# e-mail} other {# e-mails}} and {texts, plural, one {# text} other {# texts}} in its languages; {edited, plural, =0 {none changed here} one {# changed here} other {# changed here}}. They are edited where every e-mail and text is.",
-      "texts": "Texts"
+      "texts": "Texts",
+      "ownEnglish": "your wording wins"
     },
     "refused": {
       "back": "Back to the start",
@@ -9493,6 +9494,85 @@ export default {
       "unclear": "The last test was unclear, so senders are not confirmed.",
       "microsoft": "Done by Microsoft 365, for mail from outside your organisation",
       "google": "Done by Gmail"
+    }
+  },
+  "points": {
+    "title": "Points to check",
+    "subtitle": "What a lawyer or a tax adviser looks at for your business",
+    "loadFailed": "The points to check could not be loaded. Try again.",
+    "none": {
+      "title": "Nothing to check here",
+      "body": "No app or add-on you look after names a point to have checked. An app adds them with an update."
+    },
+    "note": {
+      "title": "These are our choices, not legal advice.",
+      "body": "We made them with care, but no lawyer and no tax adviser has read them. The law differs from country to country. Have the points below checked by somebody who knows yours. Everything works meanwhile; nothing waits for a check.",
+      "label": "Note"
+    },
+    "unknownApp": "That app has no points to check, or they are not yours to mark.",
+    "showAll": "Show every app’s points",
+    "allChecked": "All checked",
+    "openCount": "{count, plural, one {# to check} other {# to check}}",
+    "line": "{count, plural, one {# point to check} other {# points to check}}",
+    "hub": {
+      "body": "What your apps decided, and a lawyer or a tax adviser should look at for your country.",
+      "cta": "Open points to check"
+    },
+    "group": {
+      "some": "For some countries only",
+      "country": "For a business in {country}",
+      "every": "For every country",
+      "checked": "Checked",
+      "elsewhere": "About other countries ({count})"
+    },
+    "country": {
+      "app": "Your business is in {country}, as this app’s own settings say.",
+      "server": "Your business is in {country}, as this server’s payment settings say.",
+      "none": "No country is set for this business, so every point counts.",
+      "setIn": "Set it here:",
+      "payments": "Studio › Payments"
+    },
+    "ask": {
+      "lawyer": "Ask a lawyer",
+      "tax": "Ask a tax adviser"
+    },
+    "countries": {
+      "every": "Every country",
+      "eu": "European Union"
+    },
+    "does": "What it does",
+    "why": "Why it may be different for you",
+    "choice": "Our choice",
+    "where": "Where to change it",
+    "earlier": "Open again: the text changed after {name} checked it on {date}.",
+    "checkedBy": "Checked by {name} on {date}",
+    "checkedByEntered": "Checked by {name} on {date}, entered by {person}",
+    "mark": "Mark as checked",
+    "reopen": "Open again",
+    "suggest": "Suggest it for everybody",
+    "close": "Close",
+    "cancel": "Cancel",
+    "changed": "An update changed this point while the page was open. Read it again, then mark it.",
+    "failed": "That was not saved. Try again.",
+    "place": {
+      "legal": "Legal texts › {name}",
+      "words": "Translations › {part} › {key}",
+      "email": "E-mail › {name}"
+    },
+    "dialog": {
+      "name": "Checked by",
+      "nameHelp": "The lawyer or tax adviser, or whoever looked into it.",
+      "nameMissing": "Say who checked it.",
+      "day": "On",
+      "dayBad": "Choose a day up to today.",
+      "note": "Note (optional)",
+      "noteHelp": "What they said, or where their answer is.",
+      "public": "This opens a public issue on GitHub, which anybody can read. You need a GitHub account, and you send it there yourself. Leave out your business and your customers.",
+      "wording": "Your wording",
+      "tooLong": "This is too long for a link. Shorten it, or finish it on GitHub.",
+      "language": "Its language",
+      "preview": "What the issue will say",
+      "open": "Open on GitHub"
     }
   }
 } as const;

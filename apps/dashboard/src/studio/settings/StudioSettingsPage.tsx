@@ -92,6 +92,7 @@ import type { ConnectionDto } from '../api.js';
 import { PageActions } from '../../shell/PageActionsProvider.js';
 import { PageSurface } from '../../shell/PageSurface.js';
 import { LegalNeedsWarning } from '../legal/LegalNeeds.js';
+import { openPointsQuery } from '../points/pointsApi.js';
 import { connectionsQuery, DeleteConnectionModal } from '../hub/ConnectionsHub.js';
 import {
   EMAIL_SETTINGS_QUERY_KEY,
@@ -1753,6 +1754,7 @@ export interface StudioSettingsPageProps {
   onOpenRecords?: (() => void) | undefined;
   /** `/studio/legal`: the legal texts each app's customers read, per install, and this server's own. */
   onOpenLegal?: (() => void) | undefined;
+  onOpenPoints?: (() => void) | undefined;
   /** Never set on the hub: see {@link StudioSettingsOrMapsProps}. */
   maps?: undefined;
   doNotEmail?: undefined;
@@ -1858,6 +1860,7 @@ function StudioSettingsHub({
   onOpenPrivacy,
   onOpenRecords,
   onOpenLegal,
+  onOpenPoints,
 }: StudioSettingsPageProps): ReactNode {
   const navigate = useNavigate();
   const { data: bootstrap } = useSuspenseQuery(bootstrapQuery());
@@ -1871,6 +1874,8 @@ function StudioSettingsHub({
   const paymentsOpen = useActivityCount((holds('payments.manage') || holds('payments.view')) && onOpenPayments !== undefined);
   // The legal texts' warning and row: this server's set is written under `privacy.manage`, and so is every install's.
   const legalOpen = holds('privacy.manage') && onOpenLegal !== undefined;
+  // The points to check have a row once an app or an add-on names one.
+  const openPoints = useQuery({ ...openPointsQuery(), enabled: holds('privacy.manage') && onOpenPoints !== undefined }).data;
 
   return (
     <PageSurface width="page" className="flex flex-col gap-4">
@@ -2126,6 +2131,16 @@ function StudioSettingsHub({
             body={t('studio:legal.hub.body', 'The legal notice, privacy notice, terms and withdrawal information each app’s customers read, and the business they name.')}
             cta={t('studio:legal.hub.cta', 'Open legal texts')}
             onOpen={onOpenLegal}
+          />
+        ) : null}
+        {/* Points to check (/studio/points): what an app decided, and a lawyer or a tax adviser looks at. */}
+        {openPoints !== undefined && openPoints.length > 0 && onOpenPoints !== undefined ? (
+          <LinkRow
+            icon={<ListChecks />}
+            heading={t('studio:points.title', 'Points to check')}
+            body={t('studio:points.hub.body', 'What your apps decided, and a lawyer or a tax adviser should look at for your country.')}
+            cta={t('studio:points.hub.cta', 'Open points to check')}
+            onOpen={onOpenPoints}
           />
         ) : null}
         {(holds('privacy.records') || holds('privacy.manage')) && onOpenRecords !== undefined ? (

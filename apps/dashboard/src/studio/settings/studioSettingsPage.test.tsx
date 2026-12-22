@@ -116,6 +116,7 @@ let publicApi = { enabled: true, registered: true, origins: ['https://shop.examp
 let marketing: MarketingSettings = { postalAddress: null, replyTo: null, publicOrigin: null, senders: [] };
 /** What `GET /legal/needs` answers: the installs that still need a legal text. */
 let legalNeeds: LegalNeeds[] = [];
+let openPoints: unknown[] = [];
 /** How a sign-in to send mail answers: started, refused for want of an app, or ended. */
 let emailSignIn: { start: 'ok' | 'no-app'; outcome: string | null } = { start: 'ok', outcome: 'connected' };
 
@@ -248,6 +249,7 @@ function stubFetch(
       }));
       return Promise.resolve(jsonResponse(200, { data: { publicOrigin: null, suggested: null, services } }));
     }
+    if (url === '/api/v1/points/open') return Promise.resolve(jsonResponse(200, { data: { installs: openPoints } }));
     if (url === '/api/v1/legal/needs') return Promise.resolve(jsonResponse(200, { data: { installs: legalNeeds } }));
     if (method === 'DELETE' && url.startsWith('/api/v1/connections/')) {
       return Promise.resolve(jsonResponse(200, { ok: true }));
@@ -295,6 +297,7 @@ afterEach(() => {
   publicApi = { enabled: true, registered: true, origins: ['https://shop.example.com'], docsEnabled: false };
   marketing = { postalAddress: null, replyTo: null, publicOrigin: null, senders: [] };
   legalNeeds = [];
+  openPoints = [];
   emailSignIn = { start: 'ok', outcome: 'connected' };
 });
 
@@ -792,6 +795,18 @@ describe('StudioSettingsPage', () => {
     expect(within(warning).getByText('Orders keep coming in. Nothing is paused.')).toBeDefined();
     await userEvent.click(open);
     await waitFor(() => expect(router.state.location.pathname).toBe('/studio/legal'));
+  });
+
+  it('offers Points to check beside Legal texts once an app names one', async () => {
+    systemActions = ['settings.manage', 'privacy.manage'];
+    await renderPage(['super-admin']);
+    await screen.findByRole('button', { name: 'Open legal texts' });
+    expect(screen.queryByRole('button', { name: 'Open points to check' })).toBeNull();
+    cleanup();
+    openPoints = [{ installId: 'mf_shop', kind: 'app', address: 'shop', open: 0 }];
+    const { router } = await renderPage(['super-admin']);
+    await userEvent.click(await screen.findByRole('button', { name: 'Open points to check' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/studio/points'));
   });
 
   it('asks nothing of legal texts without privacy.manage', async () => {
