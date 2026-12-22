@@ -20,7 +20,7 @@ for (const [dialect, reachable] of LEGS) {
     let s: WholeServer;
     let token = '';
     const owed = async (): Promise<number[]> => (await s.rows('SELECT owed FROM gig_shows ORDER BY id')).map((row) => Number(row['owed']));
-    const tickets = async (): Promise<number[][]> => (await s.rows('SELECT show_id, places, due FROM gig_tickets ORDER BY id')).map((row) => ['show_id', 'places', 'due'].map((column) => Number(row[column])));
+    const tickets = async (): Promise<number[][]> => (await s.rows('SELECT show_id, places, due FROM gig_tickets ORDER BY places, show_id')).map((row) => ['show_id', 'places', 'due'].map((column) => Number(row[column])));
     const batch = (rows: Record<string, unknown>[]): Promise<Reply> =>
       s.app.inject({ method: 'POST', url: '/api/v1/public/records/basket/batch', headers: { authorization: `Bearer ${token}`, origin: ORIGIN }, payload: { rows } });
 
@@ -60,7 +60,7 @@ for (const [dialect, reachable] of LEGS) {
       const res = await batch(rows);
       expect(res.statusCode, res.body).toBe(200);
       expect(res.json()).toEqual({ data: { count: 3, created: 2, updated: 1 } });
-      expect(await tickets()).toEqual([[1, 4, 40], [2, 1, 10], [1, 2, 20], [2, 3, 30]]);
+      expect(await tickets()).toEqual([[2, 1, 10], [1, 2, 20], [2, 3, 30], [1, 4, 40]]);
       expect(await owed()).toEqual([60, 40]);
     });
 
