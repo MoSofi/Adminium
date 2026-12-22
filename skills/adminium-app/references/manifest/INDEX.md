@@ -67,7 +67,7 @@
 | `references/manifest/whose-a-row-is.md` | Whose a row is | 7717 |
 | `references/manifest/whose-a-row-is-2.md` | Whose a row is (part 2) | 7367 |
 | `references/manifest/whose-a-row-is-3.md` | Whose a row is (part 3) | 5688 |
-| `references/manifest/whose-a-row-is--special-data.md` | Whose a row is — Special data | 3817 |
+| `references/manifest/whose-a-row-is--special-data.md` | Whose a row is — Special data | 3943 |
 | `references/manifest/roles.md` | Roles | 7640 |
 | `references/manifest/roles-2.md` | Roles (part 2) | 5033 |
 | `references/manifest/roles--a-role-that-needs-a-second-factor.md` | Roles — A role that needs a second factor | 1340 |

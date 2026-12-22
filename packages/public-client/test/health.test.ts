@@ -19,8 +19,8 @@ describe('health questions', () => {
     await client.health.mine();
     await client.health.mine({ for: '3' });
     await client.health.answer({ language: 'de-DE', values: { qany: 'no' }, consent: true, version: 2 });
-    await client.health.agree({ for: '4', consent: true, version: 2 });
-    await client.health.confirm({ consent: true, version: 2 });
+    await client.health.agree({ for: '4', consent: true, version: 2, seen: 'm1' });
+    await client.health.confirm({ consent: true, version: 2, seen: 'm1' });
     await client.health.withdraw({ for: '3' });
     expect(asked.map((one) => `${one.method} ${one.url.slice('https://x/api/v1/public'.length)}`)).toEqual([
       'GET /health',
@@ -30,6 +30,7 @@ describe('health questions', () => {
       'POST /health/confirm',
       'DELETE /health?for=3',
     ]);
+    expect(JSON.parse(String(asked[3]!.body))).toEqual({ for: '4', consent: true, version: 2, seen: 'm1' });
     // What was said travels in the body alone.
     expect(JSON.parse(String(asked[2]!.body))).toEqual({ language: 'de-DE', values: { qany: 'no' }, consent: true, version: 2 });
   });
@@ -37,7 +38,7 @@ describe('health questions', () => {
   it('say why they were refused', async () => {
     expect(PUBLIC_ERROR_CODES).toContain('PUBLIC_HEALTH_REFUSED');
     const { client } = over({ error: { code: 'PUBLIC_HEALTH_REFUSED', message: 'no', params: { reason: 'version' } } }, 409);
-    await expect(client.health.confirm({ consent: true, version: 1 })).rejects.toMatchObject({ code: 'PUBLIC_HEALTH_REFUSED', params: { reason: 'version' } });
+    await expect(client.health.confirm({ consent: true, version: 1, seen: 'm1' })).rejects.toMatchObject({ code: 'PUBLIC_HEALTH_REFUSED', params: { reason: 'version' } });
   });
 });
 

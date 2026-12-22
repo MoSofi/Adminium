@@ -30,13 +30,61 @@ may change a class's period on the install; how it ends stays the app's.
 | `what` | no | A keyed label: what the class holds, in a sentence. |
 | `tables` | yes | 1–24 of the app's tables. A table is in one class at most. |
 | `person` | no | For each of `tables`, the column linking a row to its person, so a hold on somebody keeps their rows. Left out: the class's rows belong to no person (below). |
-| `keep` | yes | `{ "n", "unit", "from" }`: `n` (1–1200) `days`, `months` or `years` from `from`, a path of 1–4 steps read from a row: links (`fk`), and last a `date` or `timestamptz` column. A row whose date is empty is never due. |
+| `keep` | yes | `{ "n", "unit", "from", "while"? }`: `n` (1–1200) `days`, `months` or `years` from `from`, a path of 1–4 steps read from a row: links (`fk`), and last a `date` or `timestamptz` column. A row whose date is empty is never due. |
 | `then` | yes | `delete` (the row goes), `empty` (the `empties` columns are blanked and the row stays) or `bundle` (the class is one unit, judged from its first table, such as a leave year and what was counted in it, and removed whole). |
 | `empties` | for `empty` | 1–64 columns to blank, each allowing no value on every table of the class. Only with `"then": "empty"`. |
 | `law` | no | `tax`, `health`, `contract` or `safety`: the law keeps these rows, so an erasure leaves them until the period ends. See [Kept by law](https://docs.adminium.dev/reference/manifest/#kept-by-law). |
 
 A `delete` or `empty` class is swept table by table, so `from` must lead to a date from each of its
 tables. Needs Adminium 0.3.80.
+
+### Rows kept while something holds their person
+
+Staff's notes about a member may hold what nobody should keep once the member has left, and no column says when that was:
+a membership ended, a pack ran out, a last class was attended. `while` lists what holds a person. Their rows stay as long as one of
+them does, and go `n` after the last of it ended.
+
+```json
+{ "key": "notes",
+  "label": { "en-US": "Notes about members" },
+  "tables": ["notes"],
+  "person": { "notes": "person_id" },
+  "keep": { "n": 30, "unit": "days", "from": ["created_at"],
+    "while": [
+      { "table": "memberships", "person": "person_id",
+        "open": { "column": "status", "in": ["pending", "active", "past_due", "paused", "ending"] }, "ended": "ended_at" },
+      { "table": "order_lines", "person": "for_person_id",
+        "until": { "via": "order_id", "from": "paid_at", "days": "valid_days" } },
+      { "table": "bookings", "person": "person_id", "until": "starts_at",
+        "open": { "column": "state", "in": ["booked", "attended"] } } ] },
+  "then": "delete" }
+```
+
+Each entry reads as one of [`health.kept.by`](https://docs.adminium.dev/reference/manifest/#health-questions). The period runs from the end of the last of them, or from `from` if
+that is later: a row is never younger than the period when it goes, and one about somebody nothing ever held goes that long after it was
+written. Somebody who comes back holds their rows again. A row of `while` that no longer holds and has no end day counts as nothing, so an app that adds its
+`ended` column in an update fills it for the rows that ended before. It is asked every night, on the business's calendar. A row that names nobody
+stays, and so does a row of somebody on hold (**Privacy → Records**).
+
+- **No copy is left.** There is no undo and no removed row's history, and the row's values are taken out of the audit log. The log still
+  says who changed which row and when, and one line says how many rows went, never whose. A row somebody deletes by hand before then
+  leaves its values in the log for the log's own time, so mark such a column [`personal`](https://docs.adminium.dev/reference/manifest/#column-rules): the log never holds it.
+- **What cannot be read deletes nothing.** A source that is not there any more fails the class for that night, and **Privacy → Records**
+  says so.
+- **The owner may change the period**, to a week at least.
+
+A list that leaves something out deletes too soon, so the check refuses what it can know:
+
+| Refused | Why |
+|---|---|
+| Less than 7 days | A membership that lapses over a weekend is paid on Monday. |
+| The app's [memberships](https://docs.adminium.dev/guides/memberships/) left out of `while`, or one of their running states left out of `in` | Somebody who is still a member would count as gone. |
+| A value the column does not have, a table of other people, or the class's own table in `while` | A slip in a word would leave nobody held. |
+| `law`, or a table with `keep` | What the law keeps is kept for the law's time. |
+| A `money` column, a number without gaps, legal texts, a file | The books, or bytes that would outlive the row. |
+| A table that payments, memberships, documents, a posting or any other rule names, that another table links to, or that a total is worked out from | Its rows count for something else. |
+
+Needs Adminium 0.4.6 (the word `recordClasses.while`).
 
 ### Rows that belong to no person
 

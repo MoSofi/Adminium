@@ -88,7 +88,7 @@ import { shippingIssues, shippingSchema } from './shipping.js';
 import { LEGAL_EDIT_GRANT, LEGAL_VERSION_ID_LENGTH, LEGAL_VERSION_WRITTEN_ALONE, legalIssues, legalSchema, legalVersionColumns, legalVersionEntryIssues, legalVersionRuleSchema } from './legal.js';
 import { fromTemplateIssues, fromTemplateSchema, type FromTemplate } from './from-template.js';
 import { expiryNoticeIssues, expiryNoticeSchema, type ExpiryNotice } from './expiry-notice.js';
-import { recordClassIssues, recordClassesSchema } from './record-classes.js';
+import { recordClassIssues, recordClassesSchema, type RecordClassDocument } from './record-classes.js';
 import { issueIssues, issuesSchema } from './issues.js';
 import { expireIssues, expireSchema } from './expire.js';
 import { retiredIssues, retiredSchema } from './retired.js';
@@ -4564,7 +4564,7 @@ export const appManifestSchema = z
     for (const issue of railIssues(m)) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
     for (const issue of installFloorIssues(m)) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
     for (const issue of mailClassFloorIssues(m)) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
-    for (const issue of recordClassIssues(m.recordClasses, m.requiredSchema.tables)) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
+    for (const issue of recordClassIssues(m.recordClasses, m.requiredSchema.tables, m as unknown as RecordClassDocument)) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
     for (const issue of issueIssues(m.issues, m.requiredSchema.tables)) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
     for (const issue of publicReadsIssues(m.publicReads, { tables: m.requiredSchema.tables as never, entries: (m.publicAccess ?? []) as never, addOns: new Set(namedAddOns(m.addOns).map((need) => need.key)) })) {
       ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });

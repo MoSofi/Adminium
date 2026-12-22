@@ -704,6 +704,8 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'payments.evidence',
   // Plan 92's smaller asks: a record class of rows that belong to no person, swept as any (retention/record-classes.ts).
   'recordClasses.noPerson',
+  // Rows kept while a membership, a pack or a booking holds their person, and so many days after (retention/record-classes.ts, retention/held.ts).
+  'recordClasses.while',
   // A role that grants nothing to a person without a second factor (rbac/resolver.ts resolveForRoles).
   'roles.secondFactor',
   // A membership's withdrawal by what its plan sells (memberships/actions.ts withdrawalEnded; public-api/holds.ts firstAccessOf).

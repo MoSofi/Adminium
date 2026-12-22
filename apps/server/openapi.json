@@ -277898,6 +277898,9 @@
                                     "null"
                                   ]
                                 },
+                                "seen": {
+                                  "type": "string"
+                                },
                                 "yours": {
                                   "type": "boolean"
                                 }
@@ -277912,6 +277915,7 @@
                                 "givenAt",
                                 "confirmedAt",
                                 "confirmBy",
+                                "seen",
                                 "yours"
                               ],
                               "additionalProperties": false
@@ -278933,11 +278937,17 @@
                     "type": "integer",
                     "minimum": 1,
                     "maximum": 9007199254740991
+                  },
+                  "seen": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
                   }
                 },
                 "required": [
                   "consent",
-                  "version"
+                  "version",
+                  "seen"
                 ],
                 "additionalProperties": false
               }
@@ -279278,11 +279288,17 @@
                     "type": "integer",
                     "minimum": 1,
                     "maximum": 9007199254740991
+                  },
+                  "seen": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
                   }
                 },
                 "required": [
                   "consent",
-                  "version"
+                  "version",
+                  "seen"
                 ],
                 "additionalProperties": false
               }

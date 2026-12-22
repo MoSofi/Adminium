@@ -176,7 +176,7 @@ export function studioManifest(over: Doc = {}): Doc {
         permissions: ['app:@:staff', 'table:@sessions:read', 'table:@bookings:read', 'table:@bookings:update', 'table:@health_consents:read'],
         limits: {
           sessions: { rows: { read: { reach: 'own' } } },
-          bookings: { writable: ['state'], rows: { read: { reach: 'own' }, update: { reach: 'own' } } },
+          bookings: { writable: ['state'], writableValues: { state: ['attended', 'no_show'] }, rows: { read: { reach: 'own' }, update: { reach: 'own' } } },
           health_consents: { rows: { read: { reach: 'own' } } },
         },
         tables: [{ addOn: 'forms', table: 'health_answers', actions: ['read'], limit: { rows: { read: { reach: 'own', host: { table: 'health_consents', column: 'answer_id' } } } } }],

@@ -146,6 +146,7 @@ const WORDS = {
   'period.months': 'dataio:recordsStatement.period.months',
   'period.years': 'dataio:recordsStatement.period.years',
   'keep.from': 'dataio:recordsStatement.keep.from',
+  'keep.while': 'dataio:recordsStatement.keep.while',
   'keep.untilDeleted': 'dataio:recordsStatement.keep.untilDeleted',
   'keep.untilRead': 'dataio:recordsStatement.keep.untilRead',
   'keep.session': 'dataio:recordsStatement.keep.session',
@@ -349,7 +350,7 @@ export async function recordsStatement(deps: StatementDeps, install: InstalledMa
       then: entry.then,
       law: entry.law ?? null,
       words: {
-        keep: say('keep.from', { period: period(keep), column }),
+        keep: entry.keep.while === undefined ? say('keep.from', { period: period(keep), column }) : say('keep.while', { period: period(keep), column, tables: list([...new Set(entry.keep.while.map((one) => tableLabel(one.table)))]) }),
         then: entry.then === 'empty' ? say('then.empty', { columns: list(empties) }) : say(`then.${entry.then}` as const),
         law: entry.law === undefined ? null : say(`law.${entry.law}` as const),
       },

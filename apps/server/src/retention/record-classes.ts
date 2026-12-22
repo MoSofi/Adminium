@@ -11,15 +11,36 @@
  *
  * A row is due when `keep.from`, followed through its links to a date, is
  * older than the period. An empty value on the way means never due.
+ *
+ * ── WHILE SOMETHING HOLDS THE PERSON ───────────────────────────────────────
+ * A class with `keep.while` asks one thing more of a row that is due by its own
+ * date: does a membership, a pack or a booking still hold its person, and if
+ * not, is the period since the last of them ended over too (`held.ts`)? So a
+ * row is never younger than the period, and never goes from somebody who came
+ * back. A source that cannot be read fails the class: nothing of it goes, and
+ * Record keeping says so. A row that names nobody is left.
+ *
+ * What goes leaves NO COPY: no undo, no removed row's history, and the row's
+ * values are taken out of the audit log, whose entries (who changed which row,
+ * when) stay. The point of the class is that nobody keeps what was written
+ * about somebody who left; a copy in a bin for the bin's own time would keep it
+ * that much longer. A note somebody deleted by hand before then left its values
+ * in the log: they go with the log's own period, so an app marks such a column
+ * `personal`, and the log never holds them.
+ *
+ * Each class that took or emptied rows is one line in the audit log, with how
+ * many and never whose.
  */
 import type { RecordClass } from '@adminium/manifest';
-import { appTablesRepo, isRowHeld, manifestsRepo, recordPeriodsRepo, type CredentialCrypto, type HeldKeys, type MetaDb, type SweepClasses } from '@adminium/meta';
+import { appTablesRepo, auditRepo, connectionTenantConfig, isRowHeld, manifestsRepo, removedRowsRepo, recordPeriodsRepo, type CredentialCrypto, type HeldKeys, type MetaDb, type SweepClasses } from '@adminium/meta';
 import { sql, type Kysely, type SelectQueryBuilder } from 'kysely';
 
 import type { ConnectionManager, SourceDatabase } from '../connections/manager.js';
 import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
 import { pkLabel } from '../crud/records.js';
 import { loadSnapshotView } from '../data-io/snapshot-view.js';
+import { scrubHalfMadeRows } from '../privacy/erase-meta.js';
+import { personHeld, type Held, type HeldClock } from './held.js';
 
 const BATCH = 500;
 
@@ -136,7 +157,8 @@ export async function classFigures(deps: ClassSweepDeps, connectionId: string, a
     try {
       const counted = (await source.selectFrom(table.id as never).select(sql<number>`count(*)`.as('n') as never).executeTakeFirst()) as { n?: unknown } | undefined;
       rows = Number(counted?.n ?? 0);
-      if (starts.includes(ref)) {
+      // By whose rows something still holds, nobody can say a day ahead of them.
+      if (starts.includes(ref) && entry.keep.while === undefined) {
         const oldest = await oldestDay(source, view, table, entry.keep.from);
         // A row is due once its date is before the day less the period: the night after the period ends.
         const due = oldest === null ? null : addPeriod(addPeriod(oldest, period.n, period.unit), 1, 'days');
@@ -150,8 +172,29 @@ export async function classFigures(deps: ClassSweepDeps, connectionId: string, a
   return out;
 }
 
+/** Asks, once a person, whether a class with `while` lets their rows go: nothing holds them, and the last thing that did ended before the period. */
+function letGo(db: Db, view: SnapshotView, entry: RecordClass, tableOf: (ref: string) => ResolvedTable | null, cutoff: string, clock: HeldClock): (person: unknown) => Promise<boolean> {
+  const holds = {
+    by: entry.keep.while ?? [],
+    table: tableOf,
+    linked: (from: ResolvedTable, column: string): ResolvedTable | null => {
+      const relation = view.model.relations.find((one) => one.through === null && one.from.tableId === from.id && one.from.columns.length === 1 && one.from.columns[0] === column);
+      return relation === undefined ? null : view.linkTable(relation.to.tableId);
+    },
+  };
+  const asked = new Map<string, Promise<Held>>();
+  return async (person) => {
+    const key = String(person);
+    let held = asked.get(key);
+    if (held === undefined) asked.set(key, (held = personHeld(db, holds, person, clock)));
+    const answer = await held;
+    if (answer.held === 'unreadable') throw new Error(`"${answer.source}" cannot be read as the app wrote it, so nobody can say who has nothing left.`);
+    return answer.held === false && (answer.ended === null || answer.ended < cutoff);
+  };
+}
+
 /** One table of a class. Answers how many rows it dealt with. */
-async function sweepTable(db: Db, view: SnapshotView, table: ResolvedTable, entry: RecordClass, connectionId: string, cutoff: string, held: HeldKeys): Promise<number> {
+async function sweepTable(meta: MetaDb, db: Db, view: SnapshotView, table: ResolvedTable, entry: RecordClass, connectionId: string, cutoff: string, held: HeldKeys, gone: { person: string; mayGo: (person: unknown) => Promise<boolean> } | null): Promise<number> {
   if (table.primaryKey.length === 0) throw new Error(`"${table.id}" has no primary key, so its rows cannot be named one by one.`);
   const empties = entry.then === 'empty' ? (entry.empties ?? []).filter((name) => table.columns.has(name)) : [];
   if (entry.then === 'empty' && empties.length === 0) return 0;
@@ -159,7 +202,7 @@ async function sweepTable(db: Db, view: SnapshotView, table: ResolvedTable, entr
   // What is held stays first in the order, so the next page starts past it.
   let kept = 0;
   for (;;) {
-    let base = db.selectFrom(table.id as never).select(table.primaryKey.map((key) => db.dynamic.ref(key)) as never) as Query;
+    let base = db.selectFrom(table.id as never).select([...new Set([...table.primaryKey, ...(gone === null ? [] : [gone.person])])].map((key) => db.dynamic.ref(key)) as never) as Query;
     // An emptied row is finished: it is not asked about again.
     if (empties.length > 0) base = base.where((eb) => eb.or(empties.map((name) => eb(db.dynamic.ref(name) as never, 'is not', null)))) as Query;
     const due = whereDue(db, view, table, base, entry.keep.from, cutoff);
@@ -168,8 +211,20 @@ async function sweepTable(db: Db, view: SnapshotView, table: ResolvedTable, entr
     for (const key of table.primaryKey) ordered = ordered.orderBy(db.dynamic.ref(key) as never) as Query;
     const page = (await ordered.limit(BATCH).offset(kept).execute()) as Record<string, unknown>[];
     if (page.length === 0) return dealt;
-    const going = page.filter((row) => !isRowHeld(held, connectionId, table.id, pkLabel(table, row)));
+    const going: Record<string, unknown>[] = [];
+    for (const row of page) {
+      if (isRowHeld(held, connectionId, table.id, pkLabel(table, row))) continue;
+      const person = gone === null ? undefined : row[gone.person];
+      if (gone !== null && (person === null || person === undefined || !(await gone.mayGo(person)))) continue;
+      going.push(row);
+    }
     kept += page.length - going.length;
+    // Its copies first: stopped in between, the row is still there for the next night, and nothing is left behind it.
+    if (gone !== null && going.length > 0) {
+      const keys = going.map((row) => pkLabel(table, row));
+      await removedRowsRepo(meta).forget(connectionId, table.id, keys);
+      await scrubHalfMadeRows(meta, connectionId, entry.then === 'delete' ? table : { id: table.id, columns: new Map(empties.map((name) => [name, table.columns.get(name)!])) }, keys);
+    }
     for (const row of going) {
       const pk = Object.entries(Object.fromEntries(table.primaryKey.map((key) => [key, row[key]])));
       if (entry.then === 'delete') {
@@ -185,6 +240,23 @@ async function sweepTable(db: Db, view: SnapshotView, table: ResolvedTable, entr
     }
     if (page.length < BATCH) return dealt;
   }
+}
+
+/** The line a class leaves for what it did in one pass: how many rows, and never whose or which. */
+async function auditSweep(meta: MetaDb, input: { connectionId: string; app: string; entry: RecordClass; count: number }, at: number): Promise<void> {
+  await auditRepo(meta).append(
+    {
+      actorKind: 'system',
+      actorId: null,
+      actorLabel: 'system',
+      category: 'data',
+      action: 'privacy.records.swept',
+      connectionId: input.connectionId,
+      entity: null,
+      changes: { after: { app: input.app, class: input.entry.key, then: input.entry.then, rows: input.count } },
+    },
+    at,
+  );
 }
 
 /** Every class on every install, or only `only` (`<connection>/<app>/<class>`, a retry's failed ones). */
@@ -213,13 +285,19 @@ export async function sweepRecordClasses(deps: ClassSweepDeps, at: number, held:
         const view = await loadSnapshotView(deps.meta, connectionId, { forPrivacy: true });
         const real = await appTablesRepo(deps.meta).realNames(connectionId, install.row.manifestKey);
         const { db } = await deps.manager.data(connectionId);
+        const tableOf = (ref: string): ResolvedTable | null => (real[ref] === undefined ? null : view.linkTable(real[ref]!));
+        const mayGo =
+          entry.keep.while === undefined ? null : letGo(db as unknown as Db, view, entry, tableOf, cutoff, { now: at, timezone: (await connectionTenantConfig(deps.meta, connectionId))?.timezone ?? 'UTC' });
         let count = 0;
         for (const ref of entry.tables) {
-          const table = real[ref] === undefined ? null : view.linkTable(real[ref]!);
+          const table = tableOf(ref);
           if (table === null) continue;
-          count += await sweepTable(db as unknown as Db, view, table, entry, connectionId, cutoff, held);
+          const person = entry.person?.[ref];
+          if (mayGo !== null && (person === undefined || !table.columns.has(person))) throw new Error(`"${table.id}" does not say whose its rows are.`);
+          count += await sweepTable(deps.meta, db as unknown as Db, view, table, entry, connectionId, cutoff, held, mayGo === null ? null : { person: person!, mayGo });
         }
         out[name] = { action: entry.then, count, failed: false };
+        if (count > 0) await auditSweep(deps.meta, { connectionId, app: install.row.manifestKey, entry, count }, at);
       } catch (error) {
         deps.log?.warn({ err: error, class: name }, 'retention sweep: a record class failed');
         out[name] = { action: entry.then, count: 0, failed: true };
