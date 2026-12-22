@@ -263,9 +263,13 @@ export function createBooksDesk(deps: BooksDeskDeps) {
      */
     async close(id: string, anyway = false): Promise<void> {
       const channel = await openOne(id);
+      // Held before it is counted: no create can begin in between.
+      const held = await repo.hold(channel.id, 'paused', now());
       const unanswered = await repo.unanswered(channel.id);
-      if (unanswered > 0 && !anyway) throw new BooksRefused('no-answer-yet', 'now', { count: unanswered });
-      await repo.hold(channel.id, 'paused', now());
+      if (unanswered > 0 && !anyway) {
+        if (held) await repo.release(channel.id, 'paused', await deps.here(), now());
+        throw new BooksRefused('no-answer-yet', 'now', { count: unanswered });
+      }
       await repo.closeChannel(channel.id, now());
     },
 

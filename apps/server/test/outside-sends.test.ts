@@ -80,7 +80,7 @@ function world(meta: MetaDb, traits: Partial<AccountingTraits> = {}) {
   const questions: BooksQuestion[] = [];
   const answers = new Map<string, { answer: string; about: string | null }>();
   const asked: string[] = [];
-  const state = { switchedOff: false, sinceDay: '2000-01-01', here: HERE as { instanceId: string; origin: string | null }, tellFails: false, logFails: false };
+  const state = { switchedOff: false, sinceDay: '2000-01-01', here: HERE as { instanceId: string; origin: string | null }, tellFails: false, logFails: false, hangs: null as 'collect' | 'document' | null };
   const told: News[] = [];
   const lookedBack: { since: number; found: string | null }[] = [];
   const queued: EnqueueJobInput[] = [];
@@ -92,9 +92,11 @@ function world(meta: MetaDb, traits: Partial<AccountingTraits> = {}) {
     lines: async () => [],
     ruleOf: (ref) => ref.kind,
     async *collect(_channel, rules, fresh) {
+      if (state.hangs === 'collect') await new Promise(() => undefined);
       for (const kind of rules) for (const source of await fresh(kind, [...app.keys()].filter((key) => key.startsWith(`${kind}/`) && !key.includes('~')).map((key) => key.slice(kind.length + 1)))) yield { kind, source };
     },
     async document(_channel, what) {
+      if (state.hangs === 'document') await new Promise(() => undefined);
       const found = app.get(`${what.kind}/${what.source}`);
       if (found === undefined) return { ok: false, why: 'gone' };
       if ('ok' in found) return found;
@@ -146,7 +148,7 @@ function world(meta: MetaDb, traits: Partial<AccountingTraits> = {}) {
       here: async () => state.here,
       now: over.now ?? (() => clock),
       ...(over.clock === undefined ? {} : { clock: over.clock }),
-      times: { lookMs: 200, putMs: 200, ...over.times },
+      times: { lookMs: 200, putMs: 200, gapLookMs: 200, appMs: 5_000, ...over.times },
       log: (message, fields) => void logged.push([message, fields]),
     });
   const repo = outsideSendsRepo(meta);
@@ -262,7 +264,7 @@ for (const dialect of META_ENGINES) {
         const cut = power.steps() >= at;
         // Another server, for as long as it takes. What the first one asked for may be there or not.
         for (let i = 0; i < 6; i++) {
-          w.pass(11 * MIN);
+          w.pass(17 * MIN);
           await w.run();
         }
         const where = `cut before step ${String(at)}`;
@@ -327,7 +329,7 @@ for (const dialect of META_ENGINES) {
       land();
       await slow;
       expect((await w.of('1')).state).toBe('unsure');
-      w.pass(11 * MIN);
+      w.pass(17 * MIN);
       await w.run();
       expect(w.books()).toHaveLength(1);
       expect(await w.of('1')).toMatchObject({ state: 'sent', how: 'found' });
@@ -383,7 +385,7 @@ for (const dialect of META_ENGINES) {
       expect(w.demo.callCount('put')).toBe(1);
       land();
       await dead;
-      w.pass(11 * MIN);
+      w.pass(17 * MIN);
       await w.run();
       expect(w.books()).toHaveLength(1);
       expect(await w.of('1')).toMatchObject({ state: 'sent', how: 'found' });
@@ -482,7 +484,7 @@ for (const dialect of META_ENGINES) {
       w.next({ how: 'silent', saved: true });
       await w.run();
       w.demo.edit(w.company, w.books()[0]!.id, { tax: 2_001 });
-      w.pass(11 * MIN);
+      w.pass(17 * MIN);
       await w.run();
       expect(await w.of('1')).toMatchObject({ state: 'needs-you', code: 'differs', part: 'tax' });
       expect((await w.line()).hold).toBe('stopped');
@@ -518,7 +520,7 @@ for (const dialect of META_ENGINES) {
       await w.run();
       expect(w.books().map((one) => one.number)).toEqual(['INV-2']);
       expect(await w.of('1')).toMatchObject({ state: 'approved', tries: 1, code: 'down' });
-      w.pass(11 * MIN);
+      w.pass(17 * MIN);
       await w.run();
       expect(w.books()).toHaveLength(2);
     });
@@ -611,7 +613,7 @@ for (const dialect of META_ENGINES) {
       w.next({ how: 'silent', saved: true });
       await w.run();
       w.demo.voidDocument(w.company, w.books()[0]!.id);
-      w.pass(11 * MIN);
+      w.pass(17 * MIN);
       await w.run();
       expect(await w.of('1')).toMatchObject({ state: 'needs-you', code: 'void' });
       expect(w.books()).toHaveLength(1);
@@ -796,9 +798,12 @@ for (const dialect of META_ENGINES) {
       w.app.set('invoice/3', invoice('INV-3'));
       w.pass(2 * DAY);
       await w.run();
-      expect(await w.line()).toMatchObject({ hold: null });
-      w.pass(25 * HOUR);
-      await w.run();
+      expect(await w.line()).toMatchObject({ hold: null, trouble: 'gap' });
+      for (let hour = 0; hour < 25; hour++) {
+        w.pass(HOUR);
+        await w.run();
+        if (hour === 6) expect(w.told).toContainEqual(expect.objectContaining({ what: 'slow', code: 'gap' }));
+      }
       expect(await w.line()).toMatchObject({ hold: 'away', holdAbout: null });
       expect(w.marked()).toBe(0);
       expect(w.books()).toHaveLength(2);
@@ -818,6 +823,82 @@ for (const dialect of META_ENGINES) {
       await w.run();
       expect(w.books()).toHaveLength(3);
       expect((await w.line()).hold).toBeNull();
+    });
+
+    it('one that was off again after its first try is not asked for having tried twice', async () => {
+      const w = await friday();
+      w.app.set('invoice/3', invoice('INV-3'));
+      for (let i = 0; i < 2; i++) {
+        w.pass(2 * DAY);
+        w.demo.next('marked', { how: 'refuse', error: accountingError('UNAVAILABLE') });
+        await w.run();
+        expect((await w.line()).hold).toBeNull();
+      }
+      w.pass(10 * MIN);
+      await w.run();
+      expect(w.books()).toHaveLength(3);
+    });
+
+    it('the end of a pause, or of a closed line, does not say that this is the real server', async () => {
+      const w = await friday();
+      const copy = await copied(w);
+      w.pass(2 * DAY);
+      w.app.set('invoice/3', invoice('INV-3'));
+      await w.run();
+      w.app.set('invoice/4', invoice('INV-4'));
+      // Somebody pauses the copy while it looks: what it found is found again after it.
+      await copy.repo.hold(w.channel.id, 'paused', w.now());
+      expect(await copy.repo.release(w.channel.id, 'paused', HERE, w.now())).toBe(true);
+      await copy.repo.closeChannel(w.channel.id, w.now());
+      const was = await copy.line();
+      await copy.repo.openChannel({ kind: was.kind, remoteKey: was.remoteKey, remoteName: was.remoteName, manifestId: null, accountId: was.accountId, mark: was.mark, ...HERE, startDay: was.startDay, createdBy: null }, w.now());
+      await copy.run();
+      expect(await copy.line()).toMatchObject({ hold: 'away', holdAbout: 'INV-3' });
+      expect(w.books()).toHaveLength(3);
+      // And a pause that ends on a server with another address leaves that question open.
+      await w.repo.hold(w.channel.id, 'paused', w.now());
+      w.state.here = { instanceId: HERE.instanceId, origin: 'https://test.example' };
+      await w.repo.release(w.channel.id, 'paused', w.state.here, w.now());
+      await w.run();
+      expect(await w.line()).toMatchObject({ hold: 'copied' });
+      expect(w.books()).toHaveLength(3);
+    });
+
+    it('an honest server that was paused for days looks once, and goes on', async () => {
+      const w = await friday();
+      await w.repo.hold(w.channel.id, 'paused', w.now());
+      w.app.set('invoice/3', invoice('INV-3'));
+      w.pass(5 * DAY);
+      await w.run();
+      await w.repo.release(w.channel.id, 'paused', HERE, w.now());
+      await w.run();
+      expect(w.books()).toHaveLength(3);
+      expect(w.marked()).toBe(1);
+      expect((await w.line()).hold).toBeNull();
+    });
+
+    it('a clock that is behind the last tick is no proof that it was just now', async () => {
+      const w = await friday();
+      const copy = await copied(w);
+      w.pass(2 * DAY);
+      w.app.set('invoice/3', invoice('INV-3'));
+      await w.run();
+      w.app.set('invoice/4', invoice('INV-4'));
+      w.pass(-32 * DAY);
+      await copy.run();
+      expect(await copy.line()).toMatchObject({ hold: 'away', holdAbout: 'INV-3' });
+      expect(w.books()).toHaveLength(3);
+    });
+
+    it('a hold whose cause is gone does not stay while the place cannot say', async () => {
+      const w = await friday({ findsMarked: false });
+      w.state.switchedOff = true;
+      w.pass(2 * DAY);
+      await w.run();
+      expect((await w.line()).hold).toBe('switched-off');
+      w.state.switchedOff = false;
+      await w.run();
+      expect(await w.line()).toMatchObject({ hold: null, trouble: 'gap' });
     });
 
     it('does not go on before it is written down that it looked', async () => {
@@ -943,7 +1024,7 @@ for (const dialect of META_ENGINES) {
       expect(looked).toBe(true);
       expect(w.books()).toEqual([]);
       expect(await w.of('1')).toMatchObject({ state: 'approved', approvedBy: 'usr', code: 'app' });
-      w.pass(11 * MIN);
+      w.pass(17 * MIN);
       await w.run();
       expect(w.books()).toHaveLength(1);
     });
@@ -972,7 +1053,7 @@ for (const dialect of META_ENGINES) {
       w.demo.next('find', { how: 'lost', saved: false });
       await w.run();
       w.gears.set('invoice', 'first');
-      w.pass(11 * MIN);
+      w.pass(17 * MIN);
       await w.run();
       expect(w.books()).toEqual([]);
       expect((await w.of('1')).state).toBe('prepared');
@@ -984,7 +1065,7 @@ for (const dialect of META_ENGINES) {
       w.demo.next('find', { how: 'lost', saved: false });
       await w.run();
       w.app.set('invoice/1', invoice('INV-1', { net: 15_000 }));
-      w.pass(11 * MIN);
+      w.pass(17 * MIN);
       await w.run();
       expect(w.books()).toMatchObject([{ total: 18_000 }]);
       expect(await w.repo.partsOf((await w.of('1')).id)).toMatchObject([{ figures: { sales: [15_000, 3_000] } }]);
@@ -1081,16 +1162,81 @@ for (const dialect of META_ENGINES) {
       w.demo.next('find', { how: 'lost', saved: false });
       await w.run();
       w.app.delete('invoice/1');
-      w.pass(11 * MIN);
+      w.pass(17 * MIN);
       await w.run();
       expect(await w.of('1')).toMatchObject({ state: 'left-out', code: 'gone' });
       w.app.set('invoice/2', invoice('INV-2'));
       w.next({ how: 'silent', saved: true });
       await w.run();
       w.app.delete('invoice/2');
-      w.pass(11 * MIN);
+      w.pass(17 * MIN);
       await w.run();
       expect(await w.of('2')).toMatchObject({ state: 'sent', how: 'found' });
+    });
+
+    it('a yes for a row that is gone does not end without a word', async () => {
+      const w = await start();
+      w.gears.set('invoice', 'first');
+      w.app.set('invoice/1', invoice('INV-1'));
+      await w.run();
+      const send = await w.of('1');
+      expect(await w.sends.approve(send.id, (await w.sends.preview(send.id))!.seen!, 'usr')).toBe('done');
+      w.app.delete('invoice/1');
+      await w.run();
+      expect(await w.of('1')).toMatchObject({ state: 'needs-you', code: 'changed-since' });
+      expect(w.toldWhat()).toEqual(['needs-you']);
+      expect(w.books()).toEqual([]);
+    });
+
+    it.each(['collect', 'document'] as const)('an app that hangs in its %s keeps back no other send, and is trouble', async (where) => {
+      const w = await start();
+      w.app.set('invoice/1', invoice('INV-1'));
+      w.demo.next('find', { how: 'lost', saved: false });
+      await w.run();
+      w.app.set('invoice/2', invoice('INV-2'));
+      w.pass(17 * MIN);
+      w.state.hangs = where;
+      await w.server({ times: { appMs: 150 } }).runChannel(w.channel.id);
+      expect(w.books().map((one) => one.number)).toEqual(where === 'collect' ? ['INV-1'] : []);
+      expect((await w.line()).trouble).toBe('app');
+      w.state.hangs = null;
+      for (let i = 0; i < 3; i++) {
+        w.pass(3 * HOUR);
+        await w.run();
+      }
+      expect(w.books()).toHaveLength(2);
+    });
+
+    it('a busy answer to the nightly look is not a silent day for what waits', async () => {
+      const w = await start();
+      w.app.set('invoice/1', invoice('INV-1'));
+      await w.run();
+      w.pass(2 * HOUR);
+      w.demo.next('find', { how: 'refuse', error: accountingError('RATE_LIMITED', { retryAfterMs: 20 * HOUR }) });
+      await w.sends.runLook(w.channel.id);
+      expect((await w.line()).notBefore).toBe(w.now() + 20 * HOUR);
+      w.app.set('invoice/2', invoice('INV-2'));
+      for (let hour = 0; hour < 7; hour++) {
+        await w.run();
+        w.pass(HOUR);
+      }
+      await w.run();
+      expect(await w.line()).toMatchObject({ trouble: 'busy' });
+      expect(w.told).toEqual([expect.objectContaining({ what: 'slow', code: 'busy' })]);
+    });
+
+    it('waits the whole time a service asks for, also where another server is ahead', async () => {
+      const w = await start(undefined, { settleMs: 20 * MIN });
+      w.app.set('invoice/1', invoice('INV-1'));
+      w.next({ how: 'lost', saved: false });
+      await w.run();
+      const ahead = w.server({ now: () => w.now() + 4 * MIN });
+      w.pass(19 * MIN);
+      await ahead.runChannel(w.channel.id);
+      expect(w.demo.callCount('put')).toBe(1);
+      w.pass(7 * MIN);
+      await ahead.runChannel(w.channel.id);
+      expect(w.books()).toHaveLength(1);
     });
 
     it('what was open at the start is written down and never goes', async () => {
@@ -1366,8 +1512,8 @@ for (const dialect of META_ENGINES) {
         now: w.now,
       });
       await sends.runChannel(channel.id);
-      for (const ms of [2 * DAY, 25 * HOUR]) {
-        w.pass(ms);
+      for (let hour = 0; hour < 26; hour++) {
+        w.pass(hour === 0 ? 2 * DAY : HOUR);
         await sends.runChannel(channel.id);
       }
       expect((await w.repo.channel(channel.id))!.hold).toBe(hold);

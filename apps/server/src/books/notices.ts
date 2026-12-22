@@ -80,6 +80,14 @@ function noticeOf(channel: OutsideChannel, news: News): Notice {
           values: { company },
         };
       }
+      if (news.code === 'gap') {
+        return {
+          kind: 'books.slow',
+          title: { key: 'slowTitle', fallback: '{company} has not taken anything for six hours' },
+          body: { key: 'slowGapBody', fallback: 'This server stood still for more than a day, and it cannot find out what was sent to your books meanwhile. Nothing is sent until it can. If that does not work for a day, you will be asked.' },
+          values: { company },
+        };
+      }
       return news.code === 'app'
         ? {
             kind: 'books.slow',
