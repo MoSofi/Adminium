@@ -4959,7 +4959,7 @@ for (const [dialect, available] of legs) {
 
       const removed = await h.app.inject({ method: 'POST', url: '/apps/pos/sample-data/remove', payload: { keepChanged: true } });
       expect(removed.statusCode, removed.body).toBe(200);
-      expect(removed.json()).toEqual({ removed: 5, kept: 2, byTable: { lines: 2, payments: 1, shifts: 1, menu_items: 1 } });
+      expect(removed.json()).toEqual({ removed: 5, kept: 2, byTable: { lines: 2, payments: 1, shifts: 1, menu_items: 1 }, later: false });
       expect((await h.rows('SELECT name FROM pos_menu_items ORDER BY id')).map((r) => r.name)).toEqual(['Green tea', 'Cake']);
       expect(await h.rows('SELECT id FROM pos_shifts')).toEqual([]);
       // Your own line is untouched.
