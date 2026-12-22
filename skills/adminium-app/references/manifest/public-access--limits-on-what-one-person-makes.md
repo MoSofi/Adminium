@@ -14,8 +14,11 @@
 
 `hour` (1–1000) is the last 60 minutes and `day` (1–5000) the last 24 hours; give one or both. The
 count belongs to the person's own row, so a second device or a new sign-in shares it, and to the
-table, so two entries that make the same rows share it too. A guardian who writes for a child counts
-as the child. A create that is refused, a retry of one that went through, and a quote count nothing.
+table: another entry of the key that makes the same rows is held to it too, by the smallest number
+any of them says, and so are rows made as `children` of another create, each counted. A guardian who
+writes for a child counts as the child. A create that is refused, a retry of one that went through,
+and a quote count nothing. The check warns where an entry without a sign-in makes the same rows with
+no limit of its own.
 
 Over it, the create is refused `409` `PUBLIC_LIMIT_REACHED` with `params.per`, `hour` or `day`. The
 entry needs `POST` and a sign-in (`claimedBy`, `visibleWith`, `holds` or `level`), and takes no

@@ -16,8 +16,9 @@ nothing else: no joins, no codes, no columns of a row it links to. A mail holds 
   person was put out, or the row was hidden or removed; `failed` when the entry is not there any more. When the database
   cannot be asked the message waits: it never goes unjudged.
 - A mail with `readsAs` carries no `attach`, keeps no `was`, and lists only the reader's own rows.
-- **Only the row it is about is judged.** Another row the message links is printed as the template says: link the row
-  `readsAs` names, and take the rest from a list.
+- **Only the row it is about is judged, so only that row is printed.** A template that names another row, by another
+  link or through this one (`{{comment.post.title}}`), is refused at install, and one that staff edited later prints
+  nothing there. Take the rest from a list.
 - The message rows themselves are data of your app. An entry that shows a person their messages must be judged the same way.
 
 The words are `outbox.readsAs`, `outbox.except`, `outbox.onlyWithRows` and `emailTemplates.rowsAsReader`.

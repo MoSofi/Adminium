@@ -53,7 +53,7 @@
 | `references/manifest/public-access--assets.md` | Public access — Assets | 1606 |
 | `references/manifest/public-access--media.md` | Public access — Media | 4573 |
 | `references/manifest/public-access--availability.md` | Public access — Availability | 1991 |
-| `references/manifest/public-access--limits-on-what-one-person-makes.md` | Public access — Limits on what one person makes | 1358 |
+| `references/manifest/public-access--limits-on-what-one-person-makes.md` | Public access — Limits on what one person makes | 1578 |
 | `references/manifest/public-access--limits-on-a-stranger-s-create.md` | Public access — Limits on a stranger's create | 4808 |
 | `references/manifest/public-access--publickeys.md` | Public access — publicKeys | 3463 |
 | `references/manifest/automations.md` | Automations | 7675 |

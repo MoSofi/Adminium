@@ -41,7 +41,13 @@ save a picture they can see, as they could photograph their screen. For a pictur
 
 **The small size** is a WebP of at most 640 pixels on its longer side. Adminium makes it the first
 time it is asked for, and keeps it beside the file. A GIF, a picture already that small and one of
-more than 25 million pixels have none: `small` then shows the picture as it is.
+more than 25 million pixels have none: `small` then shows the picture as it is. It does so too while
+the server is busy making others, and makes the small one another time.
+
+**Films** (`media`) are asked again the same way, for every piece Adminium sends itself. Where another
+service sends the film, somebody put out keeps the address they already have for a while: 5 minutes
+with S3 storage, and with a video service the film's length and 30 minutes more. A new address is
+refused at once.
 
 A page on another website address than Adminium's must send its origin with its pictures, as browsers
 do unless told not to: do not set `Referrer-Policy: no-referrer` on it.
