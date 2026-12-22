@@ -38,7 +38,7 @@
 | `references/guides/add-ons-with-tables--a-ledger-and-code-that-decides.md` | A ledger, and code that decides | 2282 |
 | `references/guides/add-ons-with-tables--checking-a-design.md` | Checking a design | 2313 |
 | `references/guides/add-ons-with-tables--a-panel-on-another-table-s-record.md` | A panel on another table's record | 775 |
-| `references/guides/add-ons-with-tables--what-an-app-s-roles-may-hold-of-its-tables.md` | What an app's roles may hold of its tables | 3863 |
+| `references/guides/add-ons-with-tables--what-an-app-s-roles-may-hold-of-its-tables.md` | What an app's roles may hold of its tables | 4242 |
 | `references/guides/add-ons-with-tables--rules-tabs-and-stock-words.md` | Rules, tabs and stock words | 1200 |
 | `references/guides/add-ons-with-tables--what-it-opens-to-the-public.md` | What it opens to the public | 1195 |
 | `references/guides/emails--overview.md` | An app's emails | 914 |
@@ -58,10 +58,10 @@
 | `references/guides/status-pages--overview.md` | A status page by private link | 674 |
 | `references/guides/status-pages--what-the-page-shows.md` | What the page shows | 3166 |
 | `references/guides/status-pages--ask-for-an-answer.md` | Ask for an answer | 5131 |
-| `references/guides/status-pages--what-it-never-shows.md` | What it never shows | 1106 |
-| `references/guides/status-pages--send-the-link.md` | Send the link | 1296 |
-| `references/guides/status-pages--when-a-link-ends.md` | When a link ends | 779 |
-| `references/guides/status-pages--what-staff-do.md` | What staff do | 855 |
+| `references/guides/status-pages--what-it-never-shows.md` | What it never shows | 1229 |
+| `references/guides/status-pages--send-the-link.md` | Send the link | 1533 |
+| `references/guides/status-pages--when-a-link-ends.md` | When a link ends | 1396 |
+| `references/guides/status-pages--what-staff-do.md` | What staff do | 1019 |
 | `references/guides/status-pages--what-keeps-the-link-private.md` | What keeps the link private | 723 |
 | `references/guides/postings--overview.md` | Rows that post into an add-on's ledger | 874 |
 | `references/guides/postings--a-posting.md` | A posting | 1971 |

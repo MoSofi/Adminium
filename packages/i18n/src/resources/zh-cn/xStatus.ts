@@ -97,5 +97,9 @@ export default {
     "calledPlain": "商家已知道您希望接到电话。",
     "asked": "您的问题已发送。",
     "offline": "未能发送。请检查网络连接后重试。"
+  },
+  "busy": {
+    "title": "暂时无法显示此页面",
+    "body": "您的链接仍然有效。请等待一分钟，然后重试。"
   }
 } as const;

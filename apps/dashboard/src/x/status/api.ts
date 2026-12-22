@@ -101,10 +101,16 @@ const post = (what: string, body: object, accept = 'application/json'): Promise<
 /** A press's own key: the same press sent again, after a connection that broke, is one answer. */
 export const pressKey = (): string => [...crypto.getRandomValues(new Uint8Array(24))].map((byte) => byte.toString(16).padStart(2, '0')).join('');
 
+/** The server answered, and could not serve the page now: too many tries, or a fault of its own. */
+export class StatusBusy extends Error {
+  override readonly name = 'StatusBusy';
+}
+
 /** What the link shows. Null: it opens nothing, whichever the reason. */
 export async function openStatus(token: string, language: string | null): Promise<StatusOpened | null> {
   const response = await post('open', { token, ...(language === null ? {} : { language }) });
   if (response.status === 404) return null;
+  if (response.status === 429 || response.status >= 500) throw new StatusBusy();
   if (!response.ok) throw new Error('offline');
   return (await response.json()) as StatusOpened;
 }

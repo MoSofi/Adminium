@@ -140,7 +140,7 @@ export const erasePreviewReply = z.object({
     /** What goes: their rows, copies of them, their mail, consent entries, campaign sends, files on their rows. */
     goes: z.array(
       z.object({
-        kind: z.enum(['people', 'special', 'copy', 'outbox', 'consent', 'consent-confirmations', 'campaign-mail', 'files', 'shipping-labels', 'form-answers', 'form-invitations', 'form-files', 'chat-conversations', 'page-visits', 'found-people', 'reviews', 'text-records', 'surface-invites', 'received-mail', 'desk']),
+        kind: z.enum(['people', 'special', 'copy', 'outbox', 'consent', 'consent-confirmations', 'campaign-mail', 'files', 'shipping-labels', 'form-answers', 'form-invitations', 'form-files', 'chat-conversations', 'page-visits', 'found-people', 'reviews', 'text-records', 'surface-invites', 'received-mail', 'status-links', 'desk']),
         count: z.number(),
         connectionId: z.string().optional(),
         table: z.string().optional(),

@@ -44,7 +44,7 @@ import { pkOfRowKey, rowKeyOf, type PayableSources } from '../payments/payables.
 import { maskAddress } from '../public-api/claim-code.js';
 import { announceEffects } from '../states/effects.js';
 import { agreedByLink, amountText, buttonOf, choosable, drawOpen, lineAmounts, linesOfAsked, micro, parentsOf, readCards, refOf, stillValid, stillWanted, type CardFacts, type CardRows, type CardScope } from './cards.js';
-import { statusLinkStands } from './links.js';
+import { statusLinkState } from './links.js';
 import type { LiveStatusPage } from './pages.js';
 
 export const ANSWER_TOLD_JOB = 'status.answer-told';
@@ -268,7 +268,7 @@ export async function takeAnswer(deps: AnswerDeps, input: AnswerInput): Promise<
     const page = await fetchByPk(within, live.table, pkOf(live.table, input.row));
     // The link as it is now: staff may have ended it since it was opened.
     const link = by.channel === 'link' ? await statusLinksRepo(deps.meta).byHash(by.link.tokenHash) : null;
-    if (page === undefined || (by.channel === 'link' && (link === null || !statusLinkStands(live, page, link, now)))) throw new AnswerRefused('gone');
+    if (page === undefined || (by.channel === 'link' && (link === null || statusLinkState(live, page, link, now) !== 'open'))) throw new AnswerRefused('gone');
     const parent = (await parentsOf(within, live, page)).find((one) => String(one[(answers.from === 'row' ? live.table : live.lines!).primaryKey[0]!]) === String(asked[word.via]));
     if (parent === undefined || !stillWanted(answers, parent)) throw new AnswerRefused('gone');
     if (!stillValid(answers, asked, saidWhen(by, now), input.zone)) throw new AnswerRefused('expired');

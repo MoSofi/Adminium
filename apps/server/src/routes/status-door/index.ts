@@ -19,7 +19,9 @@
  * - The page is in no search engine (`noindex`), sends no referrer, is kept
  *   by no cache and stands in no frame.
  * - A genuine link is counted by itself, a made-up one by network: an IPv6
- *   network's addresses count as one.
+ *   network's addresses count as one. Behind a proxy this server does not
+ *   trust every guess comes from the proxy and is counted together; the
+ *   links themselves work, since none is judged by where it is opened from.
  *
  * Tagged `public`: hidden with every other page strangers open.
  */
@@ -30,7 +32,7 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 
 import { auditExempt } from '../../audit/coverage.js';
-import { formsReach, type FormsReachFacts } from '../../forms/reach.js';
+import { mailDoorReach, type MailDoorReachFacts } from '../../email/door-reach.js';
 import { strangerBusiness, strangerPhone } from '../../forms/view.js';
 import { offeredLanguages, publicI18n } from '../../i18n/public-words.js';
 import { rateAddress } from '../../public-api/limiter.js';
@@ -54,13 +56,15 @@ const openBody = z.object({ token: z.string().max(128), language: z.string().max
 
 const unavailable = (reply: FastifyReply) => reply.status(404).send({ error: 'unavailable' });
 
-export interface StatusDoorDeps extends StatusReadDeps, FormsReachFacts, StatusAnswerDoorDeps {
+export interface StatusDoorDeps extends StatusReadDeps, StatusAnswerDoorDeps {
   meta: MetaDb;
+  /** What says whether strangers reach this server: the same answer whoever gives a link away goes by. */
+  reach: MailDoorReachFacts;
 }
 
 export function statusDoorRoutes(deps: StatusDoorDeps): FastifyPluginAsync {
   const { meta } = deps;
-  const open = async (request: FastifyRequest): Promise<boolean> => (await formsReach(meta, deps, request)).state === 'reachable';
+  const open = async (): Promise<boolean> => (await mailDoorReach(meta, deps.reach)).open;
 
   /** A link that was really made is counted by itself, anything else by the network it comes from. */
   const subject = async (request: FastifyRequest): Promise<string> => {
@@ -86,13 +90,13 @@ export function statusDoorRoutes(deps: StatusDoorDeps): FastifyPluginAsync {
       return read === null ? null : { ...(await strangerBusiness(meta)), phone: await strangerPhone(meta), ...read, ...(await publicI18n(meta, read.language, ['x', 'xStatus'])) };
     };
 
-    app.get(STATUS_PATH, { config: { rateLimitBucket: 'status-door', audit }, schema: { hide: true } }, async (request, reply) => page(request, reply, (await open(request)) ? 'live' : 'unavailable'));
+    app.get(STATUS_PATH, { config: { rateLimitBucket: 'status-door', audit }, schema: { hide: true } }, async (request, reply) => page(request, reply, (await open()) ? 'live' : 'unavailable'));
 
     app.post(
       `${STATUS_PATH}/api/open`,
       { config: { rateLimitBucket: 'status-read', rateLimitSubject: subject, rateLimitHook: 'preHandler', csrf: 'exempt', audit }, schema: { hide: true, body: openBody } },
       async (request, reply) => {
-        if (!sameSite(request) || !(await open(request))) return unavailable(reply);
+        if (!sameSite(request) || !(await open())) return unavailable(reply);
         const { token, language } = request.body;
         return (await shown(request, token, language ?? null)) ?? unavailable(reply);
       },

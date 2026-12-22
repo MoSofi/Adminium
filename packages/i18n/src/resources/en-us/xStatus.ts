@@ -97,5 +97,9 @@ export default {
     "calledPlain": "The business knows that you want a call.",
     "asked": "Your question was sent.",
     "offline": "It was not sent. Check your connection and try again."
+  },
+  "busy": {
+    "title": "This page can’t be shown right now",
+    "body": "Your link still works. Wait a minute, then try again."
   }
 } as const;

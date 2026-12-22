@@ -5897,7 +5897,8 @@ export default {
         "reviews": "{label} 中的 {count, plural, other {# 条评价}}，保留但不含姓名",
         "shippingLabels": "{count, plural, other {# 个运单面单文件}}",
         "surfaceInvites": "{count, plural, other {# 个客户界面邀请}}",
-        "special": "{count, plural, other {# 条单独保存的记录及其文件}}：健康回答、证明"
+        "special": "{count, plural, other {# 条单独保存的记录及其文件}}：健康回答、证明",
+        "statusLinks": "{count, plural, other {# 个状态页面的私密链接}}"
       },
       "stays": {
         "forGood": "永久保留。",

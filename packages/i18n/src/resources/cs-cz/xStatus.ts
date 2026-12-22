@@ -97,5 +97,9 @@ export default {
     "calledPlain": "Firma ví, že chcete zavolat.",
     "asked": "Vaše otázka byla odeslána.",
     "offline": "Neodeslalo se to. Zkontrolujte připojení a zkuste to znovu."
+  },
+  "busy": {
+    "title": "Tuto stránku teď nelze zobrazit",
+    "body": "Váš odkaz stále funguje. Počkejte minutu a zkuste to znovu."
   }
 } as const;

@@ -97,5 +97,9 @@ export default {
     "calledPlain": "Das Unternehmen weiß, dass Sie einen Anruf möchten.",
     "asked": "Ihre Frage wurde gesendet.",
     "offline": "Es wurde nicht gesendet. Prüfen Sie Ihre Verbindung und versuchen Sie es noch einmal."
+  },
+  "busy": {
+    "title": "Diese Seite kann gerade nicht angezeigt werden",
+    "body": "Ihr Link funktioniert weiterhin. Warten Sie eine Minute und versuchen Sie es dann erneut."
   }
 } as const;

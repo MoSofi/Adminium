@@ -143,6 +143,18 @@ describe('the page', () => {
     expect(asked).toEqual([]);
   });
 
+  it('says that the link still works when there were too many tries or the server is at fault, not that there is no connection', async () => {
+    for (const status of [429, 503]) {
+      replies = [{ status }];
+      await draw(`/x/status#${TOKEN}`);
+      await screen.findByRole('heading', { name: 'This page can’t be shown right now' });
+      expect(screen.getByText('Your link still works. Wait a minute, then try again.')).toBeTruthy();
+      expect(screen.queryByText(/Check your connection/)).toBeNull();
+      expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+      cleanup();
+    }
+  });
+
   it('can be tried again when the server is not reached, and keeps what it shows when a later read fails', async () => {
     replies = [{ status: 500 }];
     await draw(`/x/status#${TOKEN}`);

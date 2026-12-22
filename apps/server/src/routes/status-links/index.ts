@@ -12,8 +12,8 @@
  *   POST /api/v1/status-links/copied-by/:user/end   ends all of them: somebody left
  *
  * Whoever holds the link reads the page with no account, so handing it out is
- * giving away what it shows: only somebody who may read all of that
- * themselves may do it. They read the row under their own row limits, every
+ * giving away what it shows: only somebody signed in (never an API key, which
+ * nobody could be named for) who may read all of that themselves may do it. They read the row under their own row limits, every
  * column the page shows, personal ones included, and every line under it.
  * Replacing and ending a link asks for the right to change the row.
  *
@@ -41,14 +41,14 @@ import { readViewFor } from '../../crud/read-view.js';
 import { fetchByPk, parseRecordId } from '../../crud/records.js';
 import { rowLimitContextOf } from '../../crud/row-limit-context.js';
 import { fetchVisible, rowLimitFor, type RowLimitContext } from '../../crud/row-limit.js';
-import { storedPublicOrigin } from '../../email/door-reach.js';
+import { doorShutWhy, mailDoorReach, type MailDoorReachFacts } from '../../email/door-reach.js';
 import { ConflictError, ForbiddenError, NotFoundError, RateLimitedError } from '../../errors.js';
 import type { FormCaps } from '../../forms/caps.js';
 import { pickLabel } from '../../i18n/bcp47.js';
 import { recipientLocale } from '../../i18n/server-i18n.js';
 import { rowKeyOf } from '../../payments/payables.js';
 import { PERMISSIONS } from '../../rbac/permissions.js';
-import { giveStatusLink, statusTokenHash, statusUrl } from '../../status/links.js';
+import { giveStatusLink, statusLinkState, statusTokenHash, statusUrl } from '../../status/links.js';
 import type { StatusReadDeps } from '../../status/live.js';
 import { statusPagesOn, type LiveStatusPage } from '../../status/pages.js';
 
@@ -63,7 +63,11 @@ export const statusRowBody = tableQuery
   .strict();
 const pagesReply = z.object({ data: z.array(z.object({ owner: z.string(), page: z.string(), title: z.string() })) });
 const linkReply = z.object({ data: z.object({ link: z.string(), /** Null for somebody who may not read the column the page closes by. */ endsAt: z.string().nullable() }) });
-const copiesReply = z.object({ data: z.array(z.object({ user: z.string(), name: z.string().nullable(), at: z.string() })) });
+const copiesReply = z.object({
+  data: z.array(z.object({ user: z.string(), name: z.string().nullable(), at: z.string() })),
+  /** The link handed out before stopped, since the row is somebody else's now; nobody has a new one yet. */
+  moved: z.boolean(),
+});
 const countReply = z.object({ data: z.object({ links: z.number() }) });
 const userParams = z.object({ user: z.string().min(1).max(64) });
 const endedReply = z.object({ data: z.object({ ended: z.boolean() }) });
@@ -156,7 +160,7 @@ export function staffStatusRows(app: FastifyInstance, deps: StatusReadDeps) {
   return { rowFor, readsAll, readsEnd };
 }
 
-export function statusLinkRoutes(deps: StatusReadDeps & { secret: string; caps: Pick<FormCaps, 'once'> }): FastifyPluginAsyncZod {
+export function statusLinkRoutes(deps: StatusReadDeps & { secret: string; reach: MailDoorReachFacts; caps: Pick<FormCaps, 'once'> }): FastifyPluginAsyncZod {
   return async (app) => {
     const nowOf = () => (deps.now ?? Date.now)();
 
@@ -173,17 +177,18 @@ export function statusLinkRoutes(deps: StatusReadDeps & { secret: string; caps: 
       if (live.answers !== null && ((await connectionTenantConfig(deps.meta, live.connectionId))?.currency ?? null) === null && !live.answers.table.columns.has('currency') && !live.answers.lines.columns.has('currency')) {
         throw new ConflictError('This business has no currency yet, so its prices could not be agreed to. Set it in Settings.');
       }
+      const door = await mailDoorReach(deps.meta, deps.reach);
+      const shut = doorShutWhy(door);
+      if (shut !== null || door.origin === null) throw new ConflictError(`Nobody could open the link: ${shut ?? 'this server has no public address'}.`, undefined, { reason: door.state });
       const by = userIdOf(request);
       // Whoever holds the link can agree to pay with it, so it is not handed out by the hundred.
       if (live.answers !== null && by !== null && !(await deps.caps.once(`status-copy:${by}`, 'status-copy', COPIES_PER_DAY, 86_400_000, nowOf()))) throw new RateLimitedError(`You have copied ${String(COPIES_PER_DAY)} links of this kind today. The others can be sent from the row itself.`);
-      const origin = await storedPublicOrigin(deps.meta);
-      if (origin === null) throw new ConflictError('This server has no public address, so a link could not be opened. Set it in Settings.');
       const given = await giveStatusLink({ meta: deps.meta, secret: deps.secret, now: nowOf() }, live, row, { by, renew });
       if (given === null) throw new ConflictError('The status page of this row has closed.');
       if (by !== null) await statusLinksRepo(deps.meta).noteCopy(statusTokenHash(given.token), by, nowOf());
       // Never the link: whoever reads the log would hold it.
       await app.rbac.audit(request, { category: 'settings', action: renew ? 'status-link.renew' : 'status-link.copy', changes: { after: { page: live.page.id, table: live.table.id, row: rowKeyOf(live.table, row), made: given.made } } });
-      return { data: { link: statusUrl(origin, given.token), endsAt: (await readsEnd(request, live)) ? new Date(given.endsAt).toISOString() : null } };
+      return { data: { link: statusUrl(door.origin, given.token), endsAt: (await readsEnd(request, live)) ? new Date(given.endsAt).toISOString() : null } };
     }
 
     app.get('/status-links/pages', { preHandler: app.requireAuth, schema: { querystring: tableQuery, response: { 200: pagesReply } } }, async (request) => {
@@ -209,9 +214,10 @@ export function statusLinkRoutes(deps: StatusReadDeps & { secret: string; caps: 
     app.get('/status-links/copies', { preHandler: app.requireAuth, schema: { querystring: statusRowBody, response: { 200: copiesReply } } }, async (request) => {
       const { live, row } = await rowFor(request, request.query, 'read');
       const link = await statusLinksRepo(deps.meta).byRow({ installId: live.installId, page: live.page.id, rowKey: rowKeyOf(live.table, row) });
-      const copies = link === null ? [] : await statusLinksRepo(deps.meta).copies(link.tokenHash);
+      const state = link === null ? null : statusLinkState(live, row, link, nowOf());
+      const copies = link === null || state !== 'open' ? [] : await statusLinksRepo(deps.meta).copies(link.tokenHash);
       const users = usersRepo(deps.meta);
-      return { data: await Promise.all(copies.map(async (copy) => ({ user: copy.userId, name: (await users.findById(copy.userId))?.name ?? null, at: new Date(copy.copiedAt).toISOString() }))) };
+      return { data: await Promise.all(copies.map(async (copy) => ({ user: copy.userId, name: (await users.findById(copy.userId))?.name ?? null, at: new Date(copy.copiedAt).toISOString() }))), moved: state === 'moved' };
     });
 
     app.get('/status-links/copied-by/:user', { preHandler: app.rbac.require(PERMISSIONS.usersManage), schema: { params: userParams, response: { 200: countReply } } }, async (request) => ({ data: { links: await statusLinksRepo(deps.meta).copiedBy(request.params.user) } }));

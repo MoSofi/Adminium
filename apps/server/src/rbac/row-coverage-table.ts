@@ -676,7 +676,7 @@ export const ROW_COVERAGE: Readonly<Record<string, RowMark>> = {
   // --- /ledgers
   'POST /api/v1/ledgers/:addOn/:ledger/catch-up': rows(['system', 'whole'], 'A ledger is kept by the system under the schema grant, and a ledger\'s answer is whole; a private table is refused.'),
   'POST /api/v1/ledgers/:addOn/:ledger/make-items': rows(['system', 'whole'], 'A ledger is kept by the system under the schema grant, and a ledger\'s answer is whole; a private table is refused.'),
-  'GET /api/v1/ledgers/:addOn/:ledger/postings': rows(['system', 'whole'], 'A ledger is kept by the system under the schema grant, and a ledger\'s answer is whole; a private table is refused.'),
+  'GET /api/v1/ledgers/:addOn/:ledger/postings': rows('all', 'The rules of the tables the reader reads. How many rows hold something is told only to somebody who reads every row of that table.'),
   'GET /api/v1/ledgers/:addOn/:ledger/sources': rows(['system', 'whole'], 'A ledger is kept by the system under the schema grant, and a ledger\'s answer is whole; a private table is refused.'),
   // --- /llm
   'GET /api/v1/llm/config': noRows('Which model is used and with what key: configuration.'),

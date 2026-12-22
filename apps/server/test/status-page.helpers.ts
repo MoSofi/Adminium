@@ -17,6 +17,7 @@ import { decryptSecret, encryptSecret } from '../src/config/secrets.js';
 import { createWriteService } from '../src/crud/write-service.js';
 import { bindWriteValue } from '../src/crud/write-values.js';
 import { emailSecretKey } from '../src/email/config.js';
+import type { MailDoorReachFacts } from '../src/email/door-reach.js';
 import { emailEnvelopeKey } from '../src/email/send.js';
 import { createOutboxProducers } from '../src/outbox/producers.js';
 import { createOutboxSender } from '../src/outbox/sender.js';
@@ -92,6 +93,8 @@ export interface StatusWorld {
   links: () => ReturnType<typeof statusLinksRepo>;
   /** Sends what the outbox holds; answers every mail so far, opened. */
   send: (secret?: string) => Promise<{ to: string; text: string; html: string }[]>;
+  /** What the sender is told of this server, as the composition tells it. */
+  reach: MailDoorReachFacts;
   /** What the outbox handed to the texts' path. */
   texts: TextPrepareInput[];
   close: () => Promise<void>;
@@ -151,22 +154,22 @@ export async function statusWorld(dialect: Dialect, manifest: Doc = workshopWith
   const lines: string[] = [];
   const logger = pino({ level: 'trace' }, new Writable({ write: (chunk, _encoding, done) => (lines.push(String(chunk)), done()) }));
   const served = await servePublic(h as never, null, { ADMINIUM_DATA_DIR: h.dataDir }, { logger: logger as never });
-  const app = served.composed.app;
   const cookies = new Map<Staff, string>();
   const cookie = async (who: Staff): Promise<string> => {
     if (!cookies.has(who)) {
       signIns += 1;
-      const login = await app.inject({ method: 'POST', url: '/api/v1/auth/login', remoteAddress: `10.9.0.${String(signIns % 250)}`, payload: { email: `${who}@bikes.test`, password: ADMIN_PASSWORD } });
+      const login = await served.composed.app.inject({ method: 'POST', url: '/api/v1/auth/login', remoteAddress: `10.9.0.${String(signIns % 250)}`, payload: { email: `${who}@bikes.test`, password: ADMIN_PASSWORD } });
       expect(login.statusCode, login.body).toBe(200);
       cookies.set(who, sessionCookie(login.headers['set-cookie']));
     }
     return cookies.get(who)!;
   };
   const call: StatusWorld['call'] = async (who, method, path, payload) => {
-    return app.inject({ method, url: `/api/v1/${path}`, headers: { cookie: await cookie(who) }, ...(payload === undefined ? {} : { payload: payload as never }) });
+    return served.composed.app.inject({ method, url: `/api/v1/${path}`, headers: { cookie: await cookie(who) }, ...(payload === undefined ? {} : { payload: payload as never }) });
   };
   const ask: StatusWorld['ask'] = async (who, what, job, more = {}) => call(who, 'POST', `status-links${what}`, { connection: h.connectionId, table: await id('jobs'), row: String(job), ...more });
   const texts: TextPrepareInput[] = [];
+  const reach: MailDoorReachFacts = { networkFeatures: true, desktop: false, trustProxy: false };
   const path = { prepare: async (input: TextPrepareInput) => (texts.push(input), { action: 'skip', reason: 'not-connected' }) } as unknown as TextSendPath;
   return {
     h,
@@ -184,13 +187,13 @@ export async function statusWorld(dialect: Dialect, manifest: Doc = workshopWith
       expect(res.statusCode, res.body).toBe(200);
       return tokenIn(res.json().data.link);
     },
-    open: async (token, more = {}) => app.inject({ method: 'POST', url: '/x/status/api/open', headers: { host: 'bikes.example', origin: PUBLIC, ...more.headers }, payload: { token, ...(more.language === undefined ? {} : { language: more.language }) } }),
+    open: async (token, more = {}) => served.composed.app.inject({ method: 'POST', url: '/x/status/api/open', headers: { host: 'bikes.example', origin: PUBLIC, ...more.headers }, payload: { token, ...(more.language === undefined ? {} : { language: more.language }) } }),
     links: () => statusLinksRepo(h.meta),
     send: async (secret = TEST_SECRET) => {
       const viewFor = (connectionId: string) => factsViewFor(h.meta, connectionId);
       const writes = createWriteService({ sequences: documentSequencesRepo(h.meta) });
       const producers = createOutboxProducers({ meta: h.meta, manager: h.manager, viewFor, writes });
-      await createOutboxSender({ meta: h.meta, manager: h.manager, viewFor, writes, live: () => producers.live(), secret, texts: () => path }).sendApp('workshop', Date.now());
+      await createOutboxSender({ meta: h.meta, manager: h.manager, viewFor, writes, live: () => producers.live(), secret, reach, texts: () => path }).sendApp('workshop', Date.now());
       return (await h.meta.db.selectFrom('adminium_jobs').selectAll().where('kind', '=', 'email.send').orderBy('createdAt').orderBy('id').execute()).flatMap((job) => {
         const payload = (typeof job.payload === 'string' ? JSON.parse(job.payload) : job.payload) as { envelope: string };
         try {
@@ -200,6 +203,7 @@ export async function statusWorld(dialect: Dialect, manifest: Doc = workshopWith
         }
       });
     },
+    reach,
     texts,
     close: async () => {
       await served.close();

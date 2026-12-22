@@ -4,9 +4,11 @@
  *
  * Every reason a link opens nothing (never made, ended, replaced, run out,
  * the row gone or somebody else's, the page switched off) is the same null:
- * the door says one sentence for all of them. Nothing is written, not even
- * that the page was opened. What the reader is asked is drawn here too
- * (`cards.ts`); their answer is taken in `answer.ts`.
+ * the door says one sentence for all of them. Nothing is written of the
+ * opening itself, not even that it happened; a link made for nobody is only
+ * noted as the person's the row names by then (`links.ts`). What the reader
+ * is asked is drawn here too (`cards.ts`); their answer is taken in
+ * `answer.ts`.
  */
 import { STATUS_LINES_MAX, STATUS_LINK_DAYS_MAX, stepColumns } from '@adminium/manifest';
 import { connectionTenantConfig, isHttpsPageUrl, optionListsRepo, statusLinksRepo, type StatusLink } from '@adminium/meta';
@@ -136,7 +138,7 @@ export async function openStatusLink(deps: StatusReadDeps, token: unknown): Prom
   if (pk === null) return null;
   const { db } = await deps.data(live.connectionId);
   const row = await fetchByPk(db, live.table, pk);
-  return row === undefined || !statusLinkStands(live, row, link, now) ? null : { live, row, db, link };
+  return row === undefined || !(await statusLinkStands(deps.meta, live, row, link, now)) ? null : { live, row, db, link };
 }
 
 /** The lines of a row, in the order they were made: one more than a page draws, so it can say there are more. */

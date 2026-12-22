@@ -11,7 +11,9 @@ page shows:
 
 Where the page asks for an answer, one person copies at most twenty links a day.
 
-The part says who copied the link that works now, and when. When somebody leaves, **People** offers
+The part says who copied the link that works now, and when. When the last
+link stopped because the row was given to somebody else, the part says that instead. An API key can
+copy no link, since nobody could be named for it. When somebody leaves, **People** offers
 to end all the links that person copied, right after their account is closed. The next message
 about such a row makes a new link.
 

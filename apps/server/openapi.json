@@ -7346,10 +7346,14 @@
                         ],
                         "additionalProperties": false
                       }
+                    },
+                    "moved": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
-                    "data"
+                    "data",
+                    "moved"
                   ],
                   "additionalProperties": false
                 }
@@ -22513,12 +22517,18 @@
                             ]
                           },
                           "holding": {
-                            "type": "integer",
+                            "type": [
+                              "integer",
+                              "null"
+                            ],
                             "minimum": -9007199254740991,
                             "maximum": 9007199254740991
                           },
                           "unplanned": {
-                            "type": "integer",
+                            "type": [
+                              "integer",
+                              "null"
+                            ],
                             "minimum": -9007199254740991,
                             "maximum": 9007199254740991
                           }
@@ -176175,6 +176185,7 @@
                                   "text-records",
                                   "surface-invites",
                                   "received-mail",
+                                  "status-links",
                                   "desk"
                                 ]
                               },
@@ -176612,6 +176623,7 @@
                                   "text-records",
                                   "surface-invites",
                                   "received-mail",
+                                  "status-links",
                                   "desk"
                                 ]
                               },
@@ -177181,6 +177193,7 @@
                                   "text-records",
                                   "surface-invites",
                                   "received-mail",
+                                  "status-links",
                                   "desk"
                                 ]
                               },
@@ -177771,6 +177784,7 @@
                                   "text-records",
                                   "surface-invites",
                                   "received-mail",
+                                  "status-links",
                                   "desk"
                                 ]
                               },

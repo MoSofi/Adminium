@@ -508,6 +508,13 @@ describe.each(LEGS)('an owner\'s rule on a table, through the routes — %s', (d
       expect(answer!['left'], who).toBe(tells ? '3.000' : undefined);
       expect(answer!['item'], who).toBe(tells ? 'Sugar' : undefined);
     }
+    // The rules' page: the rule is told, and how many rows hold under it only to somebody who reads every row of its table.
+    const asks = `${w.h.connectionId}/${id('asks')}`;
+    const seen = async (who: string) => (await listed(who)).postings.find((entry) => entry['id'] === 'ask' && entry['table'] === id('asks'));
+    expect(await seen('shelf')).toMatchObject({ holding: expect.any(Number), unplanned: expect.any(Number) });
+    await permissionsRepo(w.h.meta).grant(held, 'table', asks, { read: true, create: true, update: true, delete: false, export: false, import: false, rowLimit: { read: { reach: 'all', while: { column: 'status', in: ['draft'] } } } } as never);
+    expect(await seen('shelf')).toMatchObject({ id: 'ask', state: 'live', holding: null, unplanned: null });
+    expect(await seen('whole')).toMatchObject({ holding: expect.any(Number), unplanned: expect.any(Number) });
     expect((await api('DELETE', rule('asks', 'ask'))).statusCode).toBe(204);
   });
 });

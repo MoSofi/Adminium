@@ -403,6 +403,10 @@ search, dashboards, exports, files, live updates and the assistant.
 - **Ways lead through your own tables.** They cannot name an app's: several apps may use the add-on, and it may be
   installed before any of them. An app that wants its own rows to decide uses
   [`host`](/reference/manifest/#a-role-on-an-add-ons-tables).
+- **Rows nobody has yet are every app's**, unless the table says which app a row is of
+  ([`appGrants.appColumn`](/reference/manifest/#what-an-apps-role-may-hold-of-an-add-ons-table)). With two
+  apps on one add-on, a role that also reads the unassigned rows (`"unowned": true`) reads the other app's
+  too. With the column, it is held to its own app's.
 - **Say it from the first release that has the table.** A later release that names more people to a row, or drops
   `belongs`, changes what apps' roles hold: the first asks the owner before it is given, the second takes those
   roles' hold of the table away.

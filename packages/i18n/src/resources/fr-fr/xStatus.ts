@@ -97,5 +97,9 @@ export default {
     "calledPlain": "L’entreprise sait que vous souhaitez être appelé.",
     "asked": "Votre question a été envoyée.",
     "offline": "Rien n’a été envoyé. Vérifiez votre connexion et réessayez."
+  },
+  "busy": {
+    "title": "Cette page ne peut pas s’afficher pour le moment",
+    "body": "Votre lien fonctionne toujours. Patientez une minute, puis réessayez."
   }
 } as const;

@@ -39,7 +39,8 @@
       "invalidIdentifier": "That sign-in name or email and password don’t match.",
       "passwordSetSubtitleName": "Sign in with your email or sign-in name and the password you just chose.",
       "haveCode": "Have a code?",
-      "idle": "You were signed out after a while without use. Nothing was left on screen."
+      "idle": "You were signed out after a while without use. Nothing was left on screen.",
+      "kept": "You are signed out, but saves that were never sent are still on this device. Close every other tab of this site to delete them."
     },
     "forgot": {
       "title": "Reset your password",
@@ -2635,7 +2636,8 @@
     "endBody": "It stops working now, also in messages already sent.",
     "endConfirm": "End the link",
     "copiedOnly": "Copied.",
-    "byHandOnly": "Copy this link."
+    "byHandOnly": "Copy this link.",
+    "moved": "The link handed out before has stopped, because this record now belongs to somebody else. Copying the link makes a new one."
   },
   "signOutKept": {
     "title": "Sign out and lose what was not sent?",

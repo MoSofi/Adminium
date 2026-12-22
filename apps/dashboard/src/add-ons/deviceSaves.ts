@@ -21,11 +21,46 @@ const answered = <T>(request: IDBRequest<T>): Promise<T> =>
     request.onerror = () => reject(request.error);
   });
 
-/** This person's stores on this device. None where the browser keeps none, or does not say. */
+/** The names of the stores, kept beside them: not every browser can list its databases. */
+const LIST_KEY = 'adminium-queues';
+
+function listed(): string[] {
+  try {
+    const held: unknown = JSON.parse(localStorage.getItem(LIST_KEY) ?? '[]');
+    return Array.isArray(held) ? held.filter((name): name is string => typeof name === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+function keepList(names: readonly string[]): void {
+  try {
+    if (names.length === 0) localStorage.removeItem(LIST_KEY);
+    else localStorage.setItem(LIST_KEY, JSON.stringify([...new Set(names)]));
+  } catch {
+    // Without the list, a browser that lists its databases still finds them.
+  }
+}
+
+/** Notes that an add-on's page keeps a store on this device, so that a sign-out finds it. */
+export function noteStore(name: string): void {
+  const held = listed();
+  if (!held.includes(name)) keepList([...held, name]);
+}
+
+/** This person's stores on this device: those the browser lists, and those noted here. */
 async function storesOf(person: string): Promise<string[]> {
-  if (typeof indexedDB === 'undefined' || typeof indexedDB.databases !== 'function') return [];
-  const names = (await indexedDB.databases()).map((base) => base.name ?? '');
-  return names.filter((name) => name.startsWith(ADD_ON_QUEUE_PREFIX) && name.endsWith(`:${person}`));
+  if (typeof indexedDB === 'undefined') return [];
+  const there = typeof indexedDB.databases === 'function' ? await indexedDB.databases().catch(() => []) : [];
+  const names = [...there.map((base) => base.name ?? ''), ...listed()];
+  return [...new Set(names)].filter((name) => name.startsWith(ADD_ON_QUEUE_PREFIX) && name.endsWith(`:${person}`));
+}
+
+/** One store, opened as it is. Refused for one that is not there: looking must not make it. */
+async function openStore(name: string): Promise<IDBDatabase> {
+  const request = indexedDB.open(name);
+  request.onupgradeneeded = () => request.transaction?.abort();
+  return answered(request);
 }
 
 /** How many of this person's saves are still on this device: waiting, or refused and not yet looked at. */
@@ -33,7 +68,7 @@ export async function unsentSaves(person: string): Promise<number> {
   let unsent = 0;
   for (const name of await storesOf(person).catch(() => [])) {
     try {
-      const base = await answered(indexedDB.open(name));
+      const base = await openStore(name);
       try {
         if (!base.objectStoreNames.contains('lines')) continue;
         const lines = (await answered(base.transaction('lines', 'readonly').objectStore('lines').getAll())) as { state?: string; quiet?: boolean }[];
@@ -48,14 +83,24 @@ export async function unsentSaves(person: string): Promise<number> {
   return unsent;
 }
 
-/** Everything of this person's thrown away, with its photos. An open page is told, and sends nothing more. */
-export async function clearSaves(person: string): Promise<void> {
-  for (const name of await storesOf(person).catch(() => [])) {
-    await new Promise<void>((resolve) => {
+/**
+ * Everything of this person's thrown away, with its photos. An open page is
+ * told, and sends nothing more. Answers how many stores are still here: one a
+ * page in another tab does not let go of goes when that tab is closed.
+ */
+export async function clearSaves(person: string): Promise<number> {
+  const left: string[] = [];
+  const stores = await storesOf(person);
+  for (const name of stores) {
+    const gone = await new Promise<boolean>((resolve) => {
       const request = indexedDB.deleteDatabase(name);
-      request.onsuccess = () => resolve();
-      request.onerror = () => resolve();
-      request.onblocked = () => resolve();
+      request.onsuccess = () => resolve(true);
+      request.onerror = () => resolve(false);
+      request.onblocked = () => resolve(false);
     });
+    if (!gone) left.push(name);
   }
+  // One that is left stays on the list: the next sign-out here looks for it again.
+  keepList([...listed().filter((name) => !stores.includes(name)), ...left]);
+  return left.length;
 }

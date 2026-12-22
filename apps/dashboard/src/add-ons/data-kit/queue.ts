@@ -13,12 +13,12 @@
  */
 import type { DataRow, QueueSaved, QueueSessionResult } from '@adminium/add-on-contracts/runtime';
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 
 import { createCrudApi } from '../../api/crud.js';
 import { api, ApiError, csrfHeaders } from '../../app/api.js';
 import { bootstrapQuery, type BootstrapData } from '../../app/bootstrap.js';
-import { ADD_ON_QUEUE_PREFIX } from '../deviceSaves.js';
+import { ADD_ON_QUEUE_PREFIX, noteStore } from '../deviceSaves.js';
 import { addOnKitQuery, resolveOwnTable, useKit, type Kit } from './resolve.js';
 
 /** Nothing was heard back. The queue reads the name, not the class. */
@@ -85,6 +85,8 @@ export function useQueueSession(): QueueSessionResult {
   const person = useSuspenseQuery(bootstrapQuery()).data.user.id;
   const { addOnKey, install } = kit;
   const { connectionId } = kit.reply;
+  const storeName = `${ADD_ON_QUEUE_PREFIX}${addOnKey}${install === null ? '' : `.${install}`}:${connectionId}:${person}`;
+  useEffect(() => noteStore(storeName), [storeName]);
   return useMemo<QueueSessionResult>(() => {
     /** The kit's read as it is when a line goes: a grant may have changed since the page was drawn. */
     const current = (): Kit => ({ addOnKey, install, reply: client.getQueryData(addOnKitQuery(addOnKey, install).queryKey) ?? kit.reply });
@@ -102,7 +104,7 @@ export function useQueueSession(): QueueSessionResult {
     };
     return {
       connectionId,
-      storeName: `${ADD_ON_QUEUE_PREFIX}${addOnKey}${install === null ? '' : `.${install}`}:${connectionId}:${person}`,
+      storeName,
       now: () => new Date(),
       create: (table, values, key) => written(() => api.post(base(table), { values, clientKey: key })),
       update: (table, id, values, more) => written(() => api.patch(row(table, id), { values, ...(more?.seen === undefined ? {} : { seen: more.seen }) })),

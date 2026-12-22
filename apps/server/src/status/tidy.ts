@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MIT
 /**
- * The nightly pass over status links. The door refuses a link that ran out, or
- * whose row is somebody else's by now, on its own; this forgets it. One whose
- * page is only switched off is kept. And it ends the links of rows that went without
+ * The nightly pass over status links. The door refuses a link that ran out on
+ * its own; this forgets it. One whose page is only switched off is kept, and
+ * so is one whose row is somebody else's by now: it opens nothing, and staff
+ * read on the record that it stopped until there is a new one. And it ends the links of rows that went without
  * Adminium hearing of it (a parent deleted in the database took them along),
  * before their keys are given to other rows.
  */
@@ -12,7 +13,7 @@ import { statusLinksRepo, type StatusLink } from '@adminium/meta';
 import type { ResolvedTable } from '../crud/identifiers.js';
 import { fetchByPk } from '../crud/records.js';
 import { pkOfRowKey } from '../payments/payables.js';
-import { statusLinkStands } from './links.js';
+import { statusLinkState, statusLinkStands } from './links.js';
 import type { StatusReadDeps } from './live.js';
 import { statusPageFor, type LiveStatusPage } from './pages.js';
 
@@ -53,7 +54,8 @@ export async function tidyStatusLinks(deps: StatusReadDeps, log?: (error: unknow
           continue;
         }
         const live = await pageOf(link);
-        if (live !== null && !statusLinkStands(live, row, link, now)) gone += await repo.endHash(link.tokenHash);
+        if (live === null || (await statusLinkStands(deps.meta, live, row, link, now)) || statusLinkState(live, row, link, now) === 'moved') continue;
+        gone += await repo.endHash(link.tokenHash);
       } catch (error) {
         silent.add(link.connectionId);
         log?.(error, link.connectionId);

@@ -87,5 +87,9 @@
     "calledPlain": "Virksomheden ved, at du gerne vil ringes op.",
     "asked": "Dit spørgsmål er sendt.",
     "offline": "Det blev ikke sendt. Tjek din forbindelse, og prøv igen."
+  },
+  "busy": {
+    "title": "Siden kan ikke vises lige nu",
+    "body": "Dit link virker stadig. Vent et minut, og prøv igen."
   }
 }

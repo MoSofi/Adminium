@@ -169,6 +169,18 @@ describe('a message that carries the link', () => {
     };
     expect(changed(apart)).toContain('"jobs" does not link to "customers", where the outbox reads the address');
     expect(changed((doc) => delete page(doc)['person'])).toContain('"repair" says no "person": name the link of "jobs" to "customers"');
+    // A page that names its person goes to nobody else its rows link: not to a supplier, by the outbox or by a producer.
+    const supplied = (doc: Doc) => table(doc, 'jobs')['columns'].push({ ref: 'supplier_id', type: 'fk', references: 'suppliers', nullable: true });
+    const suppliers = (doc: Doc) => {
+      doc['requiredSchema'].tables.splice(1, 0, { ...structuredClone(table(doc, 'customers')), ref: 'suppliers' });
+      supplied(doc);
+      table(doc, 'messages')['columns'].push({ ref: 'supplier_id', type: 'fk', references: 'suppliers', nullable: true });
+      doc['outbox'].links.supplier = 'supplier_id';
+    };
+    expect(changed((doc) => {
+      suppliers(doc);
+      doc['outbox'].producers = [{ kind: 'job_ready', link: 'supplier_id', onCreate: { table: 'suppliers' }, recipient: { column: 'email' } }];
+    })).toContain('"job_ready" goes to an address of "suppliers", and "repair" is about its "person" ("customer_id")');
     // A page nobody sends needs none.
     const quiet = workshop();
     delete page(quiet)['person'];

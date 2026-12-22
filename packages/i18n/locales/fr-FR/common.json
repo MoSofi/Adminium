@@ -39,7 +39,8 @@
       "invalidIdentifier": "Ce nom de connexion ou cet e-mail ne correspond pas au mot de passe.",
       "passwordSetSubtitleName": "Connectez-vous avec votre e-mail ou votre nom de connexion et le mot de passe que vous venez de choisir.",
       "haveCode": "Vous avez un code ?",
-      "idle": "Vous avez été déconnecté après un moment d’inactivité. Rien n’est resté à l’écran."
+      "idle": "Vous avez été déconnecté après un moment d’inactivité. Rien n’est resté à l’écran.",
+      "kept": "Vous êtes déconnecté, mais des saisies jamais envoyées sont encore sur cet appareil. Fermez tous les autres onglets de ce site pour les supprimer."
     },
     "forgot": {
       "title": "Réinitialiser votre mot de passe",
@@ -2635,7 +2636,8 @@
     "endBody": "Il cesse de fonctionner maintenant, y compris dans les messages déjà envoyés.",
     "endConfirm": "Mettre fin au lien",
     "copiedOnly": "Copié.",
-    "byHandOnly": "Copiez ce lien."
+    "byHandOnly": "Copiez ce lien.",
+    "moved": "Le lien transmis auparavant ne fonctionne plus, car cette fiche appartient maintenant à quelqu’un d’autre. Copier le lien en crée un nouveau."
   },
   "signOutKept": {
     "title": "Se déconnecter et perdre ce qui n’a pas été envoyé ?",

@@ -152,10 +152,11 @@ export function AppShell() {
     logout()
       .catch(() => undefined)
       .then(async () => (await import('../add-ons/deviceSaves.js')).clearSaves(bootstrap.user.id))
-      .catch(() => undefined)
-      .finally(() => {
+      .catch(() => 0)
+      .then((left) => {
         queryClient.clear();
-        void navigate({ to: '/login' });
+        // A store another tab does not let go of is still on this device: the sign-in page says how it goes.
+        void navigate({ to: '/login', ...(left > 0 ? { search: { why: 'kept' as const } } : {}) });
       });
   };
   const signOut = () => {

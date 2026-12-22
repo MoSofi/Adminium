@@ -15,6 +15,8 @@ const record = { connection: 'c1', table: 'main.repairs', row: '7' };
 const page = { owner: 'workshop', page: 'repair', title: 'Your repair' };
 /** When the link ends, as the server says; null for somebody who may not read the day. */
 let endsAt: string | null = '2027-11-04T10:00:00.000Z';
+/** Whether the last link stopped with the person the row was. */
+let moved = false;
 let calls: { method: string; url: string; body: unknown }[];
 let clipboard: ReturnType<typeof vi.fn>;
 let restore: () => void;
@@ -31,7 +33,7 @@ beforeEach(() => {
       const url = String(input);
       const method = init?.method ?? 'GET';
       calls.push({ method, url, body: init?.body === undefined || init.body === null ? null : JSON.parse(String(init.body)) });
-      if (url.includes('/copies')) return Promise.resolve(jsonResponse(200, { data: [{ user: 'u1', name: 'Ivy Sandoval', at: '2026-11-04T10:00:00.000Z' }] }));
+      if (url.includes('/copies')) return Promise.resolve(jsonResponse(200, moved ? { data: [], moved } : { data: [{ user: 'u1', name: 'Ivy Sandoval', at: '2026-11-04T10:00:00.000Z' }], moved }));
       if (url.endsWith('/end')) return Promise.resolve(jsonResponse(200, { data: { ended: true } }));
       return Promise.resolve(jsonResponse(200, { data: { link: LINK, endsAt } }));
     }),
@@ -70,6 +72,14 @@ describe('a record\'s status page', () => {
     clipboard.mockRejectedValue(new Error('refused'));
     await user.click(await screen.findByRole('button', { name: 'Copy link' }));
     expect(((await screen.findByRole('textbox', { name: 'Private link' })) as HTMLInputElement).value).toBe(LINK);
+  });
+
+  it('says when the last link stopped because the record is somebody else\'s now', async () => {
+    moved = true;
+    draw();
+    expect((await screen.findByTestId('status-link-moved')).textContent).toMatch(/has stopped, because this record now belongs to somebody else/);
+    expect(screen.queryByTestId('status-link-copies')).toBeNull();
+    moved = false;
   });
 
   it('names no end to somebody who may not read the day', async () => {

@@ -39,7 +39,8 @@
       "invalidIdentifier": "Přihlašovací jméno nebo e-mail a heslo si neodpovídají.",
       "passwordSetSubtitleName": "Přihlaste se e-mailem nebo přihlašovacím jménem a heslem, které jste si právě zvolili.",
       "haveCode": "Máte kód?",
-      "idle": "Byli jste odhlášeni po chvíli nečinnosti. Na obrazovce nic nezůstalo."
+      "idle": "Byli jste odhlášeni po chvíli nečinnosti. Na obrazovce nic nezůstalo.",
+      "kept": "Jste odhlášeni, ale v tomto zařízení zůstaly záznamy, které se nikdy neodeslaly. Smažete je zavřením všech ostatních karet tohoto webu."
     },
     "forgot": {
       "title": "Obnovení hesla",
@@ -2635,7 +2636,8 @@
     "endBody": "Teď přestane fungovat, i v už odeslaných zprávách.",
     "endConfirm": "Ukončit odkaz",
     "copiedOnly": "Zkopírováno.",
-    "byHandOnly": "Zkopírujte tento odkaz."
+    "byHandOnly": "Zkopírujte tento odkaz.",
+    "moved": "Dříve předaný odkaz přestal fungovat, protože tento záznam teď patří někomu jinému. Zkopírováním vznikne nový odkaz."
   },
   "signOutKept": {
     "title": "Odhlásit se a přijít o neodeslané?",

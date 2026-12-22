@@ -34,11 +34,11 @@ export const statusPagesQuery = (connection: string, table: string) =>
 
 const named = (record: StatusLinkRecord, page: StatusLinkPage) => ({ ...record, page: page.page, owner: page.owner });
 
-/** Who was handed the row's live link. */
+/** Who was handed the row's live link, and whether the last one stopped because the row is somebody else's now. */
 export const statusCopiesQuery = (record: StatusLinkRecord, page: StatusLinkPage) =>
   queryOptions({
     queryKey: ['status-links', 'copies', record.connection, record.table, record.row, page.owner, page.page] as const,
-    queryFn: async () => (await api.get<{ data: StatusLinkCopy[] }>(`${ROOT}/copies?${new URLSearchParams(named(record, page)).toString()}`)).data,
+    queryFn: () => api.get<{ data: StatusLinkCopy[]; moved: boolean }>(`${ROOT}/copies?${new URLSearchParams(named(record, page)).toString()}`),
     retry: false,
   });
 
