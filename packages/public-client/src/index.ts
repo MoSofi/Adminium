@@ -1473,7 +1473,8 @@ export type BookRefusal =
   | 'no-pack' | 'pack-cover' | 'pack-from' | 'pack-ends' | 'used-up' | 'pack'
   | 'not-sold' | 'minor' | 'pays-off' | 'held' | 'not-free' | 'ask' | 'total'
   | 'full' | 'spot-needed' | 'spot' | 'spot-taken'
-  | 'late' | 'key' | 'not-booked' | 'paying' | 'override';
+  | 'late' | 'key' | 'not-booked' | 'paying' | 'override'
+  | 'list-off' | 'list-over' | 'list-most' | 'not-full' | 'not-waiting';
 
 /** What a cancel now would cost: a class of a pack or of the week, the price; a mark; and a flat fee, as text. */
 export interface BookLoss {
@@ -1516,6 +1517,31 @@ export interface BookChoice {
   from?: string;
 }
 
+/** Where somebody stands on a class's waiting list. */
+export interface BookWait {
+  state: 'waiting' | 'offered';
+  /** 1: the next in line. */
+  position: number;
+  since: string | null;
+  /** The place is theirs until then: `place` takes it, `leave` gives it up. */
+  offer: { until: string; at: string | null; spot: string | null } | null;
+  /** They let an offer go by, or it went to somebody else since. It is not made again. */
+  ended: 'late' | 'taken' | null;
+  /** Why they were passed over once, as a {@link BookRefusal}; `offer`: they let one go by. They go on waiting. */
+  passed: string | null;
+}
+
+/** A class's waiting list, for one person. */
+export interface BookLine {
+  on: boolean;
+  waiting: number;
+  /** The last moment a place that frees books the next in line by itself; null: it no longer does. */
+  until: string | null;
+  me: BookWait | null;
+  /** What they would be booked by; null: nothing they hold pays, and a place would be offered to buy. */
+  uses: { way: string; name: string | null } | null;
+}
+
 /** A class for one person, before they book it. */
 export interface BookSheet {
   session: string;
@@ -1530,6 +1556,8 @@ export interface BookSheet {
   /** By the spots' keys; null: no spot is picked. */
   spots: { taken: string[]; out: { id: string; until: string | null }[] } | null;
   cancel: { freeUntil: string; fee: string | null };
+  /** Null: the class has no waiting list. */
+  list: BookLine | null;
   /** Whether they may buy for themself; `ask-born`: once their date of birth is known. */
   buys: 'yes' | 'no' | 'ask-born';
 }
@@ -1558,6 +1586,11 @@ export interface BookDoor {
   /** `accept: 'free'` cancels only while it costs nothing: past that it is refused as `late`, with what it would cost. */
   cancel(ref: string, session: string | number, input: { accept: 'free' | 'late'; reasonToShow?: true | undefined }, opts?: BookFor): Promise<{ booking: Row; late: boolean; gaveBack: { kind: 'credit' | 'count' | 'price'; by: 'adminium' | 'studio' } | null; loses: BookLoss }>;
   mine(ref: string, opts?: BookFor): Promise<(BookedPlace & { session: string; startsAt: string })[]>;
+  /** Waits for a full class; `joined: false`: they did already. */
+  wait(ref: string, session: string | number, opts?: BookFor): Promise<{ joined: boolean; list: BookLine | null }>;
+  leave(ref: string, session: string | number, opts?: BookFor): Promise<{ joined: boolean; list: BookLine | null }>;
+  /** What they wait for. */
+  waiting(ref: string, opts?: BookFor): Promise<(BookWait & Pick<BookLine, 'until' | 'uses'> & { session: string; startsAt: string })[]>;
 }
 
 /** A device its person is kept signed in on, as `devices()` lists them. */
@@ -3170,6 +3203,15 @@ export function createPublicClient(
       },
       async mine(ref, opts) {
         return (await request<{ data: Awaited<ReturnType<BookDoor['mine']>> }>(`/api/v1/public/book/${encodeURIComponent(ref)}/mine`, {}, bookFor(opts))).data;
+      },
+      async wait(ref, session, opts) {
+        return (await request<{ data: Awaited<ReturnType<BookDoor['wait']>> }>(`${bookPath(ref, session)}/wait`, { method: 'POST' }, bookFor(opts))).data;
+      },
+      async leave(ref, session, opts) {
+        return (await request<{ data: Awaited<ReturnType<BookDoor['leave']>> }>(`${bookPath(ref, session)}/wait`, { method: 'DELETE' }, bookFor(opts))).data;
+      },
+      async waiting(ref, opts) {
+        return (await request<{ data: Awaited<ReturnType<BookDoor['waiting']>> }>(`/api/v1/public/book/${encodeURIComponent(ref)}/waiting`, {}, bookFor(opts))).data;
       },
     },
 

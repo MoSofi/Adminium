@@ -38,6 +38,19 @@ describe('the booking door', () => {
     expect(JSON.parse(String(calls[2]!.init.body))).toEqual({ accept: 'late', reasonToShow: true });
   });
 
+  it('waits, gives the place in line up, and lists what is waited for', async () => {
+    const { c, calls } = client(() => json(200, { data: [] }));
+    await c.book.wait('bookings_verified', 3);
+    await c.book.leave('bookings_verified', 3, { for: 5 });
+    await c.book.waiting('bookings_verified');
+    expect(calls.map((call) => [call.init.method ?? 'GET', call.url.replace('https://studio.example.com/api/v1/public/book', '')])).toEqual([
+      ['POST', '/bookings_verified/3/wait'],
+      ['DELETE', '/bookings_verified/3/wait'],
+      ['GET', '/bookings_verified/waiting'],
+    ]);
+    expect(header(calls[1]!.init, 'x-adminium-public-for')).toBe('5');
+  });
+
   it('throws a refusal with its reason', async () => {
     const { c } = client(() => json(409, { error: { code: 'PUBLIC_BOOK_REFUSED', message: 'late', params: { reason: 'late', loses: { kind: 'credit', mark: false, fee: null } } } }));
     const refused = await c.book.cancel('bookings_verified', 3, { accept: 'free' }).catch((error: unknown) => error);
