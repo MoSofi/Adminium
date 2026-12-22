@@ -17,7 +17,8 @@ import { TEST_SECRET } from './helpers.js';
 import { installInvoicing, LEGS, type InvoicingHarness } from './invoicing-install.helpers.js';
 import { guest, mailReady, PUBLIC_ORIGIN, shopManifest } from './person-fixture.js';
 import { servePublic, type Served } from './public-lane.helpers.js';
-import { PUBLIC, statusWorld, tokenIn, workshopWithStages, type Doc, type StatusWorld } from './status-page.helpers.js';
+import { PUBLIC, statusWorld, tokenIn, workshopWithStages, type StatusWorld } from './status-page.helpers.js';
+import type { Doc } from '../../../packages/manifest/test/status-pages-fixture.js';
 
 vi.mock('../src/version.js', async (original) => ({ ...(await original<typeof import('../src/version.js')>()), APP_VERSION: STATUS_PAGES_FLOOR }));
 
