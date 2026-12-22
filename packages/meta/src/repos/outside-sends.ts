@@ -1,0 +1,718 @@
+// SPDX-License-Identifier: MIT
+/**
+ * outsideSendsRepo — things sent to an outside service exactly once (wave
+ * 0280). Only `apps/server/src/outside-sends` calls this.
+ *
+ * EVERY MOVE NAMES WHERE IT COMES FROM. A send changes state by an update that
+ * asks for the state and the claim it expects, and answers whether it did. A
+ * sender whose claim ran out changes nothing, whatever it still believes.
+ *
+ * TWO RULES THE STORE ITSELF KEEPS. A create is written down before it is
+ * asked for ({@link startPut}), and is refused for a send that already has a
+ * document outside. And a send that is `sent` never moves again: only what the
+ * nightly look saw of it (`drift`) does.
+ *
+ * `putAt` means one thing: a create was asked for and nobody knows how it
+ * ended. While it stands a send may be neither left out nor approved anew.
+ */
+import type { Selectable, Updateable } from 'kysely';
+
+import type { MetaDb } from '../connect.js';
+import { newId } from '../ids.js';
+import type { AdminiumOutsideChannelsTable, AdminiumOutsideSendsTable } from '../schema/tables.js';
+import { affected, isDuplicateKeyError } from './util.js';
+
+export const OUTSIDE_SEND_STATES = ['prepared', 'approved', 'looking', 'putting', 'unsure', 'sent', 'needs-you', 'closed-month', 'left-out'] as const;
+export type OutsideSendState = (typeof OUTSIDE_SEND_STATES)[number];
+
+/** Holds that end by themselves once the cause is gone. */
+export const OUTSIDE_PASSING_HOLDS = ['sign-in', 'setup', 'permission', 'company', 'switched-off'] as const;
+/** Holds only a person ends: each says that going on could post something wrong. */
+export const OUTSIDE_PERSON_HOLDS = ['copied', 'restored', 'away', 'stopped', 'paused'] as const;
+export type OutsideHold = (typeof OUTSIDE_PASSING_HOLDS)[number] | (typeof OUTSIDE_PERSON_HOLDS)[number];
+
+export type OutsideDrift = 'changed' | 'void' | 'gone' | 'twice' | 'app';
+export type OutsideHow = 'put' | 'found' | 'hand';
+
+export interface OutsideChannel {
+  id: string;
+  kind: string;
+  remoteKey: string;
+  remoteName: string;
+  manifestId: string | null;
+  accountId: string | null;
+  mark: string;
+  instanceId: string;
+  origin: string | null;
+  startDay: string;
+  state: 'open' | 'closed';
+  hold: OutsideHold | null;
+  holdSince: number | null;
+  holdToldAt: number | null;
+  trouble: string | null;
+  troubleSince: number | null;
+  troubleToldAt: number | null;
+  notBefore: number;
+  lease: string | null;
+  leaseUntil: number | null;
+  tickedAt: number | null;
+  sentAt: number | null;
+  lookedAt: number | null;
+  createdBy: string | null;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface OutsideSend {
+  id: string;
+  channelId: string;
+  kind: string;
+  source: string;
+  number: string;
+  day: string;
+  currency: string;
+  total: number;
+  tax: number | null;
+  mark: string;
+  bodyHash: string;
+  state: OutsideSendState;
+  approvedBy: string | null;
+  approvedAt: number | null;
+  needsId: string | null;
+  correctsId: string | null;
+  nextAt: number;
+  tries: number;
+  claim: string | null;
+  claimUntil: number | null;
+  putAt: number | null;
+  puts: number;
+  code: string | null;
+  part: string | null;
+  ref: string | null;
+  remoteId: string | null;
+  remoteVersion: string | null;
+  how: OutsideHow | null;
+  sentAt: number | null;
+  drift: OutsideDrift | null;
+  driftAt: number | null;
+  lookedAt: number | null;
+  toldAt: number | null;
+  reason: string | null;
+  settledBy: string | null;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface OutsidePart {
+  connectionId: string;
+  tableName: string;
+  rowKey: string;
+  /** What about the row this send is. `whole` unless said. */
+  aspect?: string;
+}
+
+/** The figures of a send, as its document has them now. */
+export interface OutsideFigures {
+  number: string;
+  day: string;
+  currency: string;
+  total: number;
+  tax: number | null;
+  bodyHash: string;
+}
+
+export interface PrepareInput extends OutsideFigures {
+  channelId: string;
+  kind: string;
+  source: string;
+  mark: string;
+  parts: readonly OutsidePart[];
+  /** By itself: no person has to press Send. */
+  approved: boolean;
+  needsId?: string | null;
+  correctsId?: string | null;
+}
+
+/** `known`: this source has its send. `row-taken`: a row of it is in another send, so this one waits for a person. */
+export type Prepared = { made: true; id: string } | { made: false; why: 'known' } | { made: false; why: 'row-taken'; id: string };
+
+/** What ends a claim, or moves a send while its claim is held. */
+export type OutsideMove =
+  | { to: 'sent'; how: OutsideHow; remoteId: string; remoteVersion: string | null }
+  /** `remoteId`: there is a document outside, and it is not as it should be. */
+  | { to: 'needs-you'; code: string; part?: string | null; ref?: string | null; remoteId?: string | null; remoteVersion?: string | null; unknown?: boolean }
+  | { to: 'closed-month' }
+  /** Nothing was created: again later. */
+  | { to: 'approved'; nextAt: number; tried: boolean; code: string | null }
+  /** A create is out there without an answer: look later. */
+  | { to: 'unsure'; nextAt: number; code: string }
+  /** What a person approved is not what would go now. */
+  | { to: 'prepared' }
+  | { to: 'left-out'; code: string };
+
+const num = (value: unknown): number | null => (value === null || value === undefined ? null : Number(value));
+
+function channelOf(row: Selectable<AdminiumOutsideChannelsTable>): OutsideChannel {
+  return {
+    ...row,
+    state: row.state as OutsideChannel['state'],
+    hold: row.hold as OutsideHold | null,
+    holdSince: num(row.holdSince),
+    holdToldAt: num(row.holdToldAt),
+    troubleSince: num(row.troubleSince),
+    troubleToldAt: num(row.troubleToldAt),
+    notBefore: Number(row.notBefore),
+    leaseUntil: num(row.leaseUntil),
+    tickedAt: num(row.tickedAt),
+    sentAt: num(row.sentAt),
+    lookedAt: num(row.lookedAt),
+    createdAt: Number(row.createdAt),
+    updatedAt: Number(row.updatedAt),
+  };
+}
+
+function sendOf(row: Selectable<AdminiumOutsideSendsTable>): OutsideSend {
+  return {
+    ...row,
+    state: row.state as OutsideSendState,
+    how: row.how as OutsideHow | null,
+    drift: row.drift as OutsideDrift | null,
+    total: Number(row.total),
+    tax: num(row.tax),
+    approvedAt: num(row.approvedAt),
+    nextAt: Number(row.nextAt),
+    claimUntil: num(row.claimUntil),
+    putAt: num(row.putAt),
+    sentAt: num(row.sentAt),
+    driftAt: num(row.driftAt),
+    lookedAt: num(row.lookedAt),
+    toldAt: num(row.toldAt),
+    createdAt: Number(row.createdAt),
+    updatedAt: Number(row.updatedAt),
+  };
+}
+
+const partRow = (channelId: string, sendId: string, part: OutsidePart) => ({ id: newId('oup'), channelId, sendId, connectionId: part.connectionId, tableName: part.tableName, rowKey: part.rowKey, aspect: part.aspect ?? 'whole' });
+
+const NO_CODE = { code: null, part: null, ref: null } as const;
+
+export function outsideSendsRepo(meta: MetaDb) {
+  const { db } = meta;
+
+  async function channel(id: string): Promise<OutsideChannel | null> {
+    const row = await db.selectFrom('adminium_outside_channels').selectAll().where('id', '=', id).executeTakeFirst();
+    return row === undefined ? null : channelOf(row);
+  }
+
+  async function send(id: string): Promise<OutsideSend | null> {
+    const row = await db.selectFrom('adminium_outside_sends').selectAll().where('id', '=', id).executeTakeFirst();
+    return row === undefined ? null : sendOf(row);
+  }
+
+  const sends = (channelId: string) => db.selectFrom('adminium_outside_sends').selectAll().where('channelId', '=', channelId);
+
+  /** The columns a move writes. */
+  function written(move: OutsideMove, at: number): Updateable<AdminiumOutsideSendsTable> {
+    switch (move.to) {
+      case 'sent':
+        return { state: 'sent', how: move.how, remoteId: move.remoteId, remoteVersion: move.remoteVersion, sentAt: at, putAt: null, tries: 0, ...NO_CODE };
+      case 'needs-you':
+        return {
+          state: 'needs-you',
+          code: move.code,
+          part: move.part ?? null,
+          ref: move.ref ?? null,
+          remoteId: move.remoteId ?? null,
+          remoteVersion: move.remoteVersion ?? null,
+          toldAt: null,
+          // Three creates and never an answer: a person decides, and it stays unknown until one looked.
+          ...(move.unknown === true ? {} : { putAt: null }),
+        };
+      case 'closed-month':
+        return { state: 'closed-month', putAt: null, toldAt: null, ...NO_CODE };
+      case 'approved':
+        return { state: 'approved', putAt: null, nextAt: move.nextAt, code: move.code };
+      case 'unsure':
+        return { state: 'unsure', nextAt: move.nextAt, code: move.code };
+      case 'prepared':
+        return { state: 'prepared', putAt: null, approvedBy: null, approvedAt: null, ...NO_CODE };
+      case 'left-out':
+        return { state: 'left-out', putAt: null, ...NO_CODE, code: move.code };
+    }
+  }
+
+  return {
+    // ─── Channels ───────────────────────────────────────────────────────────
+
+    channel,
+
+    /**
+     * Opens the line to a place, or opens the one it had again: the same row,
+     * with the same mark and start day, so nothing sent before is forgotten.
+     */
+    async openChannel(
+      input: { kind: string; remoteKey: string; remoteName: string; manifestId: string | null; accountId: string | null; mark: string; instanceId: string; origin: string | null; startDay: string; createdBy: string | null },
+      at: number,
+    ): Promise<OutsideChannel> {
+      const again = async (): Promise<OutsideChannel | null> => {
+        const row = await db.selectFrom('adminium_outside_channels').select('id').where('kind', '=', input.kind).where('remoteKey', '=', input.remoteKey).executeTakeFirst();
+        if (row === undefined) return null;
+        await db
+          .updateTable('adminium_outside_channels')
+          .set({ state: 'open', remoteName: input.remoteName, manifestId: input.manifestId, accountId: input.accountId, instanceId: input.instanceId, origin: input.origin, hold: null, holdSince: null, holdToldAt: null, trouble: null, troubleSince: null, troubleToldAt: null, notBefore: 0, tickedAt: null, updatedAt: at })
+          .where('id', '=', row.id)
+          .execute();
+        return channel(row.id);
+      };
+      const known = await again();
+      if (known !== null) return known;
+      const row: Selectable<AdminiumOutsideChannelsTable> = {
+        id: newId('och'),
+        ...input,
+        state: 'open',
+        hold: null,
+        holdSince: null,
+        holdToldAt: null,
+        trouble: null,
+        troubleSince: null,
+        troubleToldAt: null,
+        notBefore: 0,
+        lease: null,
+        leaseUntil: null,
+        tickedAt: null,
+        sentAt: null,
+        lookedAt: null,
+        createdAt: at,
+        updatedAt: at,
+      };
+      try {
+        await db.insertInto('adminium_outside_channels').values(row).execute();
+        return channelOf(row);
+      } catch (error) {
+        const made = isDuplicateKeyError(error) ? await again() : null;
+        if (made === null) throw error;
+        return made;
+      }
+    },
+
+    async closeChannel(id: string, at: number): Promise<void> {
+      await db.updateTable('adminium_outside_channels').set({ state: 'closed', updatedAt: at }).where('id', '=', id).execute();
+    },
+
+    async openChannels(): Promise<OutsideChannel[]> {
+      return (await db.selectFrom('adminium_outside_channels').selectAll().where('state', '=', 'open').orderBy('id').execute()).map(channelOf);
+    },
+
+    /** One sender at a time for a place. The lease of one that died ends by itself. */
+    async takeLease(id: string, token: string, at: number, until: number): Promise<boolean> {
+      const done = await db
+        .updateTable('adminium_outside_channels')
+        .set({ lease: token, leaseUntil: until })
+        .where('id', '=', id)
+        .where('state', '=', 'open')
+        .where((eb) => eb.or([eb('leaseUntil', 'is', null), eb('leaseUntil', '<=', at)]))
+        .executeTakeFirst();
+      return affected(done.numUpdatedRows) === 1;
+    },
+
+    /** False: it is no longer this sender's, and it must stop. */
+    async renewLease(id: string, token: string, at: number, until: number): Promise<boolean> {
+      const done = await db
+        .updateTable('adminium_outside_channels')
+        .set({ leaseUntil: until })
+        .where('id', '=', id)
+        .where('state', '=', 'open')
+        .where('lease', '=', token)
+        .where('leaseUntil', '>', at)
+        .executeTakeFirst();
+      return affected(done.numUpdatedRows) === 1;
+    },
+
+    async releaseLease(id: string, token: string): Promise<void> {
+      await db.updateTable('adminium_outside_channels').set({ lease: null, leaseUntil: null }).where('id', '=', id).where('lease', '=', token).execute();
+    },
+
+    async stampChannel(id: string, change: Partial<Pick<OutsideChannel, 'tickedAt' | 'sentAt' | 'lookedAt' | 'notBefore'>>): Promise<void> {
+      await db.updateTable('adminium_outside_channels').set(change).where('id', '=', id).execute();
+    },
+
+    /** Holds a channel. A hold only a person ends is never replaced; the same one again changes nothing. */
+    async hold(id: string, reason: OutsideHold, at: number): Promise<boolean> {
+      const done = await db
+        .updateTable('adminium_outside_channels')
+        .set({ hold: reason, holdSince: at, holdToldAt: null, updatedAt: at })
+        .where('id', '=', id)
+        .where((eb) => eb.or([eb('hold', 'is', null), eb.and([eb('hold', '!=', reason), eb('hold', 'in', [...OUTSIDE_PASSING_HOLDS])])]))
+        .executeTakeFirst();
+      return affected(done.numUpdatedRows) === 1;
+    },
+
+    /** The cause is gone. Ends no hold that asks for a person. */
+    async endPassingHold(id: string, at: number): Promise<void> {
+      await db
+        .updateTable('adminium_outside_channels')
+        .set({ hold: null, holdSince: null, holdToldAt: null, updatedAt: at })
+        .where('id', '=', id)
+        .where('hold', 'in', [...OUTSIDE_PASSING_HOLDS])
+        .execute();
+    },
+
+    /** A person says: go on, from this server. */
+    async release(id: string, reason: OutsideHold, here: { instanceId: string; origin: string | null }, at: number): Promise<boolean> {
+      const done = await db
+        .updateTable('adminium_outside_channels')
+        .set({ hold: null, holdSince: null, holdToldAt: null, tickedAt: at, ...here, updatedAt: at })
+        .where('id', '=', id)
+        .where('hold', '=', reason)
+        .executeTakeFirst();
+      return affected(done.numUpdatedRows) === 1;
+    },
+
+    /** Busy or down. Since when is kept from the first time. */
+    async trouble(id: string, code: string | null, at: number): Promise<void> {
+      const update = db.updateTable('adminium_outside_channels').where('id', '=', id);
+      if (code === null) await update.set({ trouble: null, troubleSince: null, troubleToldAt: null }).where('trouble', 'is not', null).execute();
+      else await update.set({ trouble: code, troubleSince: at, troubleToldAt: null }).where('trouble', 'is', null).execute();
+    },
+
+    async markChannelTold(id: string, what: 'hold' | 'trouble', at: number): Promise<void> {
+      await db.updateTable('adminium_outside_channels').set(what === 'hold' ? { holdToldAt: at } : { troubleToldAt: at }).where('id', '=', id).execute();
+    },
+
+    // ─── Sends ──────────────────────────────────────────────────────────────
+
+    send,
+
+    async bySource(channelId: string, kind: string, source: string): Promise<OutsideSend | null> {
+      const row = await sends(channelId).where('kind', '=', kind).where('source', '=', source).executeTakeFirst();
+      return row === undefined ? null : sendOf(row);
+    },
+
+    /**
+     * Writes a send with its rows, both or neither. A row that is in another
+     * send already makes this one wait for a person, with none of its rows: a
+     * day that could not be written must be seen, not skipped.
+     */
+    async prepare(input: PrepareInput, at: number): Promise<Prepared> {
+      const { parts, approved, needsId, correctsId, ...rest } = input;
+      const id = newId('ous');
+      const row: Selectable<AdminiumOutsideSendsTable> = {
+        id,
+        ...rest,
+        state: approved ? 'approved' : 'prepared',
+        approvedBy: null,
+        approvedAt: approved ? at : null,
+        needsId: needsId ?? null,
+        correctsId: correctsId ?? null,
+        nextAt: at,
+        tries: 0,
+        claim: null,
+        claimUntil: null,
+        putAt: null,
+        puts: 0,
+        ...NO_CODE,
+        remoteId: null,
+        remoteVersion: null,
+        how: null,
+        sentAt: null,
+        drift: null,
+        driftAt: null,
+        lookedAt: null,
+        toldAt: null,
+        reason: null,
+        settledBy: null,
+        createdAt: at,
+        updatedAt: at,
+      };
+      const known = async () => (await db.selectFrom('adminium_outside_sends').select('id').where('channelId', '=', input.channelId).where('kind', '=', input.kind).where('source', '=', input.source).executeTakeFirst()) !== undefined;
+      if (await known()) return { made: false, why: 'known' };
+      try {
+        await db.transaction().execute(async (trx) => {
+          await trx.insertInto('adminium_outside_sends').values(row).execute();
+          for (const part of parts) await trx.insertInto('adminium_outside_parts').values(partRow(input.channelId, id, part)).execute();
+        });
+        return { made: true, id };
+      } catch (error) {
+        if (!isDuplicateKeyError(error)) throw error;
+      }
+      if (await known()) return { made: false, why: 'known' };
+      try {
+        await db.insertInto('adminium_outside_sends').values({ ...row, state: 'needs-you', approvedAt: null, code: 'row-taken' }).execute();
+      } catch (error) {
+        // Another refusal than the one meant (the channel is gone) must not read as "it is there".
+        if (!isDuplicateKeyError(error) || !(await known())) throw error;
+        return { made: false, why: 'known' };
+      }
+      return { made: false, why: 'row-taken', id };
+    },
+
+    /** One still waiting for its yes, brought to what its rows say now. False: it moved on, or a new row of it is in another send. */
+    async refresh(id: string, channelId: string, figures: OutsideFigures, parts: readonly OutsidePart[], at: number): Promise<boolean> {
+      try {
+        return await db.transaction().execute(async (trx) => {
+          const done = await trx
+            .updateTable('adminium_outside_sends')
+            .set({ ...figures, updatedAt: at })
+            .where('id', '=', id)
+            .where('state', '=', 'prepared')
+            .executeTakeFirst();
+          if (affected(done.numUpdatedRows) !== 1) return false;
+          await trx.deleteFrom('adminium_outside_parts').where('sendId', '=', id).execute();
+          for (const part of parts) await trx.insertInto('adminium_outside_parts').values(partRow(channelId, id, part)).execute();
+          return true;
+        });
+      } catch (error) {
+        if (!isDuplicateKeyError(error)) throw error;
+        return false;
+      }
+    },
+
+    async partsOf(sendId: string): Promise<Required<OutsidePart>[]> {
+      return db.selectFrom('adminium_outside_parts').select(['connectionId', 'tableName', 'rowKey', 'aspect']).where('sendId', '=', sendId).orderBy('id').execute();
+    },
+
+    /**
+     * A person says yes: to one that waited, or to one that was stuck and is
+     * put right. Never to one with a document outside, one whose create has no
+     * known end, or one whose rows belong to another send. `seen` is the
+     * digest of what they looked at: figures that changed since are not what
+     * they said yes to.
+     */
+    async approve(id: string, seen: string, by: string, at: number, change: { day?: string } = {}): Promise<boolean> {
+      const done = await db
+        .updateTable('adminium_outside_sends')
+        .set({ state: 'approved', approvedBy: by, approvedAt: at, nextAt: at, tries: 0, puts: 0, ...NO_CODE, toldAt: null, ...change, updatedAt: at })
+        .where('id', '=', id)
+        .where('state', 'in', ['prepared', 'needs-you', 'closed-month'])
+        .where('bodyHash', '=', seen)
+        .where('remoteId', 'is', null)
+        .where('putAt', 'is', null)
+        .where((eb) => eb.or([eb('code', 'is', null), eb('code', '!=', 'row-taken')]))
+        .executeTakeFirst();
+      return affected(done.numUpdatedRows) === 1;
+    },
+
+    /** A person asks for another look at one whose creates were never answered. */
+    async lookAgain(id: string, by: string, at: number): Promise<boolean> {
+      const done = await db
+        .updateTable('adminium_outside_sends')
+        .set({ state: 'unsure', settledBy: by, nextAt: at, tries: 0, puts: 0, ...NO_CODE, toldAt: null, updatedAt: at })
+        .where('id', '=', id)
+        .where('state', '=', 'needs-you')
+        .where('remoteId', 'is', null)
+        .where('putAt', 'is not', null)
+        .executeTakeFirst();
+      return affected(done.numUpdatedRows) === 1;
+    },
+
+    /** Never goes. Refused while a create has no known end: it may be there. */
+    async leaveOut(id: string, reason: string, by: string, at: number): Promise<boolean> {
+      const done = await db
+        .updateTable('adminium_outside_sends')
+        .set({ state: 'left-out', reason: reason.slice(0, 500), settledBy: by, updatedAt: at })
+        .where('id', '=', id)
+        .where('state', 'in', ['prepared', 'approved', 'needs-you', 'closed-month'])
+        .where('putAt', 'is', null)
+        .executeTakeFirst();
+      return affected(done.numUpdatedRows) === 1;
+    },
+
+    /** A person says the document outside is this one, though its figures differ. */
+    async sameAsThere(id: string, by: string, at: number): Promise<boolean> {
+      const done = await db
+        .updateTable('adminium_outside_sends')
+        .set({ state: 'sent', how: 'hand', settledBy: by, sentAt: at, ...NO_CODE, updatedAt: at })
+        .where('id', '=', id)
+        .where('state', '=', 'needs-you')
+        .where('remoteId', 'is not', null)
+        .executeTakeFirst();
+      return affected(done.numUpdatedRows) === 1;
+    },
+
+    /** Forgets one that never went anywhere, so its source is collected anew with what is true now. */
+    async forget(id: string): Promise<boolean> {
+      const done = await db
+        .deleteFrom('adminium_outside_sends')
+        .where('id', '=', id)
+        .where('state', 'in', ['prepared', 'needs-you'])
+        .where('remoteId', 'is', null)
+        .where('putAt', 'is', null)
+        .executeTakeFirst();
+      return affected(done.numDeletedRows) === 1;
+    },
+
+    /** The next send whose time has come and whose base is sent, claimed. */
+    async claimNext(channelId: string, token: string, at: number, until: number): Promise<OutsideSend | null> {
+      const due = await db
+        .selectFrom('adminium_outside_sends as s')
+        .leftJoin('adminium_outside_sends as base', 'base.id', 's.needsId')
+        .select(['s.id', 's.state'])
+        .where('s.channelId', '=', channelId)
+        .where('s.state', 'in', ['approved', 'unsure'])
+        .where('s.nextAt', '<=', at)
+        .where((eb) => eb.or([eb('s.needsId', 'is', null), eb('base.state', '=', 'sent')]))
+        .orderBy('s.day')
+        .orderBy('s.id')
+        .limit(5)
+        .execute();
+      for (const one of due) {
+        const done = await db
+          .updateTable('adminium_outside_sends')
+          .set({ state: 'looking', claim: token, claimUntil: until, updatedAt: at })
+          .where('id', '=', one.id)
+          .where('state', '=', one.state)
+          .executeTakeFirst();
+        if (affected(done.numUpdatedRows) === 1) return send(one.id);
+      }
+      return null;
+    },
+
+    /** Whether anything would be claimed at `at`. */
+    async hasDue(channelId: string, at: number): Promise<boolean> {
+      const row = await db
+        .selectFrom('adminium_outside_sends as s')
+        .leftJoin('adminium_outside_sends as base', 'base.id', 's.needsId')
+        .select('s.id')
+        .where('s.channelId', '=', channelId)
+        .where('s.state', 'in', ['approved', 'unsure'])
+        .where('s.nextAt', '<=', at)
+        .where((eb) => eb.or([eb('s.needsId', 'is', null), eb('base.state', '=', 'sent')]))
+        .limit(1)
+        .executeTakeFirst();
+      return row !== undefined;
+    },
+
+    /**
+     * WRITTEN BEFORE THE CREATE IS ASKED FOR. From here on nobody may say
+     * "nothing was created" without having looked. False: the claim is gone,
+     * or there is a document already, and no create may follow.
+     */
+    async startPut(id: string, token: string, figures: OutsideFigures, at: number, until: number): Promise<boolean> {
+      const done = await db
+        .updateTable('adminium_outside_sends')
+        .set((eb) => ({ state: 'putting', ...figures, putAt: at, puts: eb('puts', '+', 1), claimUntil: until, updatedAt: at }))
+        .where('id', '=', id)
+        .where('state', '=', 'looking')
+        .where('claim', '=', token)
+        .where('claimUntil', '>', at)
+        .where('remoteId', 'is', null)
+        .executeTakeFirst();
+      return affected(done.numUpdatedRows) === 1;
+    },
+
+    /** Ends a claim with what came of it. False: the claim was no longer this sender's. */
+    async settle(id: string, token: string, from: 'looking' | 'putting', move: OutsideMove, at: number, figures?: OutsideFigures): Promise<boolean> {
+      const tried = (move.to === 'approved' && move.tried) || move.to === 'unsure';
+      const done = await db
+        .updateTable('adminium_outside_sends')
+        .set((eb) => ({ ...written(move, at), ...figures, ...(tried ? { tries: eb('tries', '+', 1) } : {}), claim: null, claimUntil: null, updatedAt: at }))
+        .where('id', '=', id)
+        .where('state', '=', from)
+        .where('claim', '=', token)
+        .executeTakeFirst();
+      return affected(done.numUpdatedRows) === 1;
+    },
+
+    /**
+     * Takes up what a sender that died left behind. One that had only looked
+     * goes back to where it was; one that had asked for a create is `unsure`,
+     * to be looked for once `settleMs` has passed since it asked.
+     */
+    async freeDead(channelId: string, at: number, settleMs: number): Promise<number> {
+      const dead = await sends(channelId).where('state', 'in', ['looking', 'putting']).where('claimUntil', '<=', at).execute();
+      let freed = 0;
+      for (const row of dead.map(sendOf)) {
+        const next = row.putAt === null ? { state: 'approved' } : { state: 'unsure', nextAt: Math.max(at, row.putAt + settleMs), code: 'no-answer' };
+        const done = await db
+          .updateTable('adminium_outside_sends')
+          .set({ ...next, claim: null, claimUntil: null, updatedAt: at })
+          .where('id', '=', row.id)
+          .where('state', '=', row.state)
+          .where('claim', '=', row.claim)
+          .where('claimUntil', '<=', at)
+          .executeTakeFirst();
+        freed += affected(done.numUpdatedRows);
+      }
+      return freed;
+    },
+
+    /** Sends whose base will never be sent: each waits for a person instead of for ever. */
+    async stopOrphans(channelId: string, at: number): Promise<number> {
+      const rows = await db
+        .selectFrom('adminium_outside_sends as s')
+        .leftJoin('adminium_outside_sends as base', 'base.id', 's.needsId')
+        .select('s.id')
+        .where('s.channelId', '=', channelId)
+        .where('s.state', 'in', ['prepared', 'approved'])
+        .where('s.needsId', 'is not', null)
+        .where((eb) => eb.or([eb('base.id', 'is', null), eb('base.state', '=', 'left-out')]))
+        .execute();
+      let stopped = 0;
+      for (const { id } of rows) {
+        const done = await db
+          .updateTable('adminium_outside_sends')
+          .set({ state: 'needs-you', ...NO_CODE, code: 'base-left-out', toldAt: null, updatedAt: at })
+          .where('id', '=', id)
+          .where('state', 'in', ['prepared', 'approved'])
+          .executeTakeFirst();
+        stopped += affected(done.numUpdatedRows);
+      }
+      return stopped;
+    },
+
+    // ─── Looking back ───────────────────────────────────────────────────────
+
+    /** Sent since `since` and never looked at again: these are asked for by number, which also finds doubles. */
+    async neverLooked(channelId: string, since: number, limit: number): Promise<OutsideSend[]> {
+      return (await sends(channelId).where('state', '=', 'sent').where('sentAt', '>=', since).where('lookedAt', 'is', null).orderBy('sentAt').orderBy('id').limit(limit).execute()).map(sendOf);
+    },
+
+    /** Sent since `since` and last looked at before `before`, longest ago first. */
+    async lookedBefore(channelId: string, since: number, before: number, limit: number): Promise<OutsideSend[]> {
+      return (await sends(channelId).where('state', '=', 'sent').where('sentAt', '>=', since).where('lookedAt', '<', before).orderBy('lookedAt').orderBy('id').limit(limit).execute()).map(sendOf);
+    },
+
+    /** What the look saw. A drift that is new is told; one that stays is not told again; one that went is cleared. */
+    async looked(id: string, drift: OutsideDrift | null, at: number): Promise<void> {
+      await db.updateTable('adminium_outside_sends').set({ lookedAt: at }).where('id', '=', id).where('state', '=', 'sent').execute();
+      const changed = db.updateTable('adminium_outside_sends').where('id', '=', id).where('state', '=', 'sent');
+      if (drift === null) await changed.set({ drift: null, driftAt: null }).where('drift', 'is not', null).execute();
+      else await changed.set({ drift, driftAt: at, toldAt: null }).where((eb) => eb.or([eb('drift', 'is', null), eb('drift', '!=', drift)])).execute();
+    },
+
+    // ─── Telling ────────────────────────────────────────────────────────────
+
+    /** What a person has to know and was not told: stuck ones, drifts, and creates without an answer since `slowBefore`. */
+    async untold(channelId: string, slowBefore: number, limit: number): Promise<OutsideSend[]> {
+      const rows = await sends(channelId)
+        .where('toldAt', 'is', null)
+        .where((eb) =>
+          eb.or([
+            eb('state', 'in', ['needs-you', 'closed-month']),
+            eb.and([eb('state', '=', 'sent'), eb('drift', 'is not', null)]),
+            eb.and([eb('state', '=', 'unsure'), eb('putAt', '<', slowBefore)]),
+          ]),
+        )
+        .orderBy('id')
+        .limit(limit)
+        .execute();
+      return rows.map(sendOf);
+    },
+
+    async markTold(ids: readonly string[], at: number): Promise<void> {
+      if (ids.length > 0) await db.updateTable('adminium_outside_sends').set({ toldAt: at }).where('id', 'in', [...ids]).execute();
+    },
+
+    /** How many sends stand where. */
+    async counts(channelId: string): Promise<Partial<Record<OutsideSendState, number>>> {
+      const rows = await db
+        .selectFrom('adminium_outside_sends')
+        .select(['state', (eb) => eb.fn.countAll().as('n')])
+        .where('channelId', '=', channelId)
+        .groupBy('state')
+        .execute();
+      return Object.fromEntries(rows.map((row) => [row.state, Number(row.n)]));
+    },
+  };
+}
+export type OutsideSendsRepo = ReturnType<typeof outsideSendsRepo>;

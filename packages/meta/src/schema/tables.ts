@@ -2027,6 +2027,89 @@ export interface AdminiumTimetableRunsTable {
   changedAt: Ts;
 }
 
+/** One line from this install to one place outside (wave 0280). */
+export interface AdminiumOutsideChannelsTable {
+  id: Id;
+  kind: string;
+  remoteKey: string;
+  remoteName: string;
+  manifestId: string | null;
+  accountId: string | null;
+  mark: string;
+  instanceId: string;
+  origin: string | null;
+  startDay: string;
+  state: string;
+  hold: string | null;
+  holdSince: Ts | null;
+  holdToldAt: Ts | null;
+  trouble: string | null;
+  troubleSince: Ts | null;
+  troubleToldAt: Ts | null;
+  notBefore: Ts;
+  lease: string | null;
+  leaseUntil: Ts | null;
+  tickedAt: Ts | null;
+  sentAt: Ts | null;
+  lookedAt: Ts | null;
+  createdBy: string | null;
+  createdAt: Ts;
+  updatedAt: Ts;
+}
+
+/** One thing sent outside exactly once (wave 0280). Figures and a digest, never a name. */
+export interface AdminiumOutsideSendsTable {
+  id: Id;
+  channelId: Id;
+  kind: string;
+  source: string;
+  number: string;
+  day: string;
+  currency: string;
+  total: number;
+  tax: number | null;
+  mark: string;
+  bodyHash: string;
+  state: string;
+  approvedBy: string | null;
+  approvedAt: Ts | null;
+  needsId: string | null;
+  correctsId: string | null;
+  nextAt: Ts;
+  tries: number;
+  claim: string | null;
+  claimUntil: Ts | null;
+  /** A create was asked for and its end is not known. */
+  putAt: Ts | null;
+  puts: number;
+  code: string | null;
+  part: string | null;
+  ref: string | null;
+  remoteId: string | null;
+  remoteVersion: string | null;
+  how: string | null;
+  sentAt: Ts | null;
+  drift: string | null;
+  driftAt: Ts | null;
+  lookedAt: Ts | null;
+  toldAt: Ts | null;
+  reason: string | null;
+  settledBy: string | null;
+  createdAt: Ts;
+  updatedAt: Ts;
+}
+
+/** An app's row inside a send (wave 0280): in one send of a channel for each aspect. */
+export interface AdminiumOutsidePartsTable {
+  id: Id;
+  channelId: Id;
+  sendId: Id;
+  connectionId: string;
+  tableName: string;
+  rowKey: string;
+  aspect: string;
+}
+
 export interface AdminiumPictureUseTable {
   day: string;
   made: ColumnType<number, number | undefined, number>;
@@ -4120,6 +4203,9 @@ export interface MetaDB {
   adminium_video_assets: AdminiumVideoAssetsTable;
   adminium_video_providers: AdminiumVideoProvidersTable;
   adminium_timetable_runs: AdminiumTimetableRunsTable;
+  adminium_outside_channels: AdminiumOutsideChannelsTable;
+  adminium_outside_sends: AdminiumOutsideSendsTable;
+  adminium_outside_parts: AdminiumOutsidePartsTable;
   adminium_media_positions: AdminiumMediaPositionsTable;
   adminium_teams: AdminiumTeamsTable;
   adminium_team_members: AdminiumTeamMembersTable;
@@ -4423,4 +4509,7 @@ export const META_TABLE_NAMES = [
   'adminium_video_assets',
   'adminium_video_providers',
   'adminium_timetable_runs',
+  'adminium_outside_channels',
+  'adminium_outside_sends',
+  'adminium_outside_parts',
 ] as const satisfies readonly (keyof MetaDB)[];
