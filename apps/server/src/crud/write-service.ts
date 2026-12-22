@@ -6109,7 +6109,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       (leaveAfter as (() => void) | null)?.();
       const effects = guardOf(checkedValues)?.effected;
       const outcome: UpdateOutcome = { before, after, values, count, ...(effects === undefined || effects.length === 0 ? {} : { effects }), ...(posted.length === 0 ? {} : { postings: posted }), ...(adjusted.length === 0 ? {} : { adjusted }) };
-      if (count > 0) await tellSamples(target, context, { changed: [{ table: target.table, pk, before, after }], effects, postings: posted });
+      if (count > 0) await tellSamples(target, context, { changed: [{ table: target.table, pk, before, after, set: new Set(Object.keys(values)) }], effects, postings: posted });
       await input.announce(outcome);
       await tellSettled(target, context);
       if (count > 0) await toldPeople('update', target, context, after, before);

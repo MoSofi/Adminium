@@ -8,6 +8,10 @@
  */
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { fetchByPk } from '../src/crud/records.js';
+import { createWriteService } from '../src/crud/write-service.js';
+import { writeStores } from '../src/crud/write-stores.js';
+import { loadSnapshotView } from '../src/data-io/snapshot-view.js';
 import { runTimedMoves } from '../src/states/timed-moves.js';
 import { LEGS, said, wholeServer, type WholeServer } from './whole-server.helpers.js';
 
@@ -140,6 +144,25 @@ describe.each(LEGS)('a sample left in for a while — %s', (dialect, available) 
     expect(await left()).toEqual({ rooms: 1, people: 0, classes: 1, bookings: 0, marks: 0 });
     expect((await all('classes'))[0]).toMatchObject({ title: 'Yoga', note: 'Bring a towel', state: 'taught' });
     expect(Number((await all('classes'))[0]!['booked'])).toBe(0);
+  }, 120_000);
+
+  it.runIf(available)('keeps what a person changed while a job was at work on the row it had read before', async () => {
+    await timePasses();
+    const { db, dialect: engine } = await s!.manager.data(s!.connectionId);
+    const view = await loadSnapshotView(s!.meta, s!.connectionId);
+    const table = view.table(s!.t('classes'));
+    const pk = { id: await idOf('classes', 'title', 'Yoga') };
+    const read = (await fetchByPk(db, table, pk))!;
+    expect(said(await s!.change('owner', 'classes', pk.id, { note: 'Bring a towel' }))).toBe('ok');
+    await createWriteService(writeStores(s!.meta)).update({
+      target: { connectionId: s!.connectionId, view, table, db, dialect: engine },
+      pk,
+      before: read,
+      values: { state: 'settled' },
+      context: { origin: 'automation', hops: 0, actor: { kind: 'system', id: null, label: 'A job' }, request: null },
+      announce: async () => {},
+    });
+    expect((await plan()).changed).toEqual(['classes:Yoga:note']);
   }, 120_000);
 
   it.runIf(available)('takes what a person changed too when they do not keep it, in a state nobody may delete', async () => {

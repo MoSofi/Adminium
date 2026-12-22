@@ -338,6 +338,11 @@ export async function listRuleMadeRow(
 export interface RowImages {
   before: Row;
   after: Row;
+  /**
+   * The columns the write itself set. A job reads its rows, then writes them one by one: what a person changed in
+   * between differs from the row it read, and is theirs. Absent: the row was read as it was written (under its lock).
+   */
+  set?: ReadonlySet<string> | undefined;
 }
 
 /**
@@ -373,7 +378,7 @@ export async function rehashSampleRow(
       const before = read(images.before).colHashes;
       hashes = { ...recorded };
       delete hashes[LEDGER_DATES_AS_DAYS];
-      for (const [column, hash] of Object.entries(after.colHashes)) if (before[column] !== hash && (recorded[column] === undefined || recorded[column] === before[column])) hashes[column] = hash;
+      for (const [column, hash] of Object.entries(after.colHashes)) if (images.set?.has(column) !== false && before[column] !== hash && (recorded[column] === undefined || recorded[column] === before[column])) hashes[column] = hash;
       whole = Object.entries(after.colHashes).every(([column, hash]) => hashes[column] === hash);
     }
     await db
@@ -393,7 +398,7 @@ export interface SampleWrite {
   dialect: Dialect;
   context: Pick<WriteContext, 'origin' | 'actor'>;
   created?: readonly { table: ResolvedTable; row: Row }[] | undefined;
-  changed?: readonly { table: ResolvedTable; pk: Row; before: Row | null; after: Row | null }[] | undefined;
+  changed?: readonly { table: ResolvedTable; pk: Row; before: Row | null; after: Row | null; set: ReadonlySet<string> }[] | undefined;
   /** The rows of other tables the write's own moves moved. */
   effects?: readonly EffectWritten[] | undefined;
   /** What the write handed to an add-on's ledger. */
@@ -413,8 +418,8 @@ export function sampleWritesOf(meta: MetaDb): { written(write: SampleWrite): Pro
       const changed = [
         ...(own ? (write.changed ?? []) : []),
         // A row a move moved, or a ledger wrote, was moved by nobody's hand, whoever made the write.
-        ...(write.effects ?? []).map((effect) => ({ table: write.view.table(effect.table), pk: effect.pk, before: effect.before as Row | null, after: effect.after })),
-        ...(write.postings ?? []).flatMap((posting) => posting.written.filter((row) => row.before !== null).map((row) => ({ table: row.table, pk: keyOf(row.table, row.row), before: row.before, after: row.row as Row | null }))),
+        ...(write.effects ?? []).map((effect) => ({ set: undefined, table: write.view.table(effect.table), pk: effect.pk, before: effect.before as Row | null, after: effect.after })),
+        ...(write.postings ?? []).flatMap((posting) => posting.written.filter((row) => row.before !== null).map((row) => ({ set: undefined, table: row.table, pk: keyOf(row.table, row.row), before: row.before, after: row.row as Row | null }))),
       ];
       // A rule's rows are entered by the row its run came from (`automations/sample-rows.ts`), a membership's by its mode.
       const created = write.context.origin === 'automation' && write.context.actor?.kind === 'system' ? (write.created ?? []) : [];
@@ -423,7 +428,7 @@ export function sampleWritesOf(meta: MetaDb): { written(write: SampleWrite): Pro
       const records = await appTablesRepo(meta).forConnection(write.connectionId);
       if (!records.some((record) => record.role === 'sample-ledger' && record.state === 'created')) return;
       const at = (table: ResolvedTable) => ({ connectionId: write.connectionId, db: write.db, dialect: write.dialect, table });
-      for (const { table, pk, before, after } of changed) if (before !== null && after !== null) await rehashSampleRow(meta, at(table), pk, { before, after });
+      for (const { table, pk, before, after, set } of changed) if (before !== null && after !== null) await rehashSampleRow(meta, at(table), pk, { before, after, set });
       for (const { table, row } of created) {
         const lists = await listsOfParents(meta, write, table, row);
         if (lists.length > 0) await listRuleMadeRow(meta, at(table), keyOf(table, row), lists, Date.now());
