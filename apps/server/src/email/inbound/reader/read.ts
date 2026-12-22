@@ -135,7 +135,7 @@ export function cleanText(text: string): string {
     .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/gu, '')
     .replace(/[ \t]+$/gmu, '')
     .replace(/^\n+/u, '')
-    .replace(/\s+$/u, '');
+    .trimEnd();
 }
 
 function plainAddresses(list: readonly ParsedMailbox[]): string[] {

@@ -1,13 +1,10 @@
 // SPDX-License-Identifier: MIT
 /**
- * NO VALUE A STRANGER SENDS HOLDS THE SERVER UP.
- *
- * The server does one thing at a time: a value it works on for ten seconds is
- * ten seconds nobody else is answered. A guest's create is sent with values
- * made to be slow (a run a pattern could split at every place, a number of few
- * characters that would take minutes to write out) in every kind of column,
- * and each must be answered at once, whatever the answer.
+ * Long and very large values, in every kind of column a guest may write: each
+ * is answered as promptly as an ordinary one, whatever the answer. On SQLite,
+ * Postgres and MySQL. And in a form's text question.
  */
+import { checkAnswer, parseForm, type Form } from '@adminium/add-on-contracts/forms';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { solveProof } from '../src/public-api/proof.js';
@@ -15,7 +12,7 @@ import { installInvoicing, invoicingManifest, LEGS, type InvoicingHarness } from
 import { servePublic, type Served } from './public-lane.helpers.js';
 
 const LENGTH = 100_000;
-/** Far more than an answer takes on a busy machine, far less than any of these took. */
+/** Far more than an answer takes, on a busy machine too. */
 const AT_ONCE_MS = 1_500;
 
 const id = { ref: 'id', type: 'int', role: 'pk' };
@@ -65,7 +62,11 @@ function shop(): Record<string, unknown> {
   return manifest;
 }
 
-const SLOW: [string, string][] = [
+/** Letters of several scripts, put together from short pieces. */
+const MARKED = `a${'\u0301\u0327'.repeat(LENGTH / 2)}`;
+const HAN = Array.from({ length: LENGTH / 2 }, (_, i) => String.fromCodePoint(0x4e00 + ((i * 7919) % 20_000))).join('');
+
+const LONG: [string, string][] = [
   ['digits and a letter', `${'1'.repeat(LENGTH)}x`],
   ['zeros after the point', `1.${'0'.repeat(LENGTH)}1`],
   ['digits after the point', `0.${'1234567890123'.repeat(LENGTH / 10)}`],
@@ -79,9 +80,46 @@ const SLOW: [string, string][] = [
   ['colons', '1:'.repeat(LENGTH / 2)],
   ['a day and more', `2026-10-10${' '.repeat(LENGTH)}10:00`],
   ['brackets', '['.repeat(LENGTH)],
+  ['marked letters', MARKED],
+  ['an address of marked letters', `${MARKED}@b.example`],
+  ['Chinese letters', HAN],
+  ['an address of Chinese letters', `a@${HAN}.example`],
+  ['a web address of Chinese letters', `https://${HAN}.example`],
 ];
 
-describe.each(LEGS)('a value made to be slow is answered at once — %s', (dialect, available) => {
+describe('long values in a form', () => {
+  const en = (text: string) => ({ 'en-US': text });
+  const parsed = parseForm(
+    {
+      v: 1,
+      kind: 'form',
+      languages: ['en-US'],
+      defaultLanguage: 'en-US',
+      title: en('Ask us'),
+      questions: [
+        { id: 'qname', kind: 'short', label: en('Name') },
+        { id: 'qmail', kind: 'short', label: en('E-mail'), check: 'email' },
+        { id: 'qphone', kind: 'short', label: en('Phone'), check: 'phone' },
+        { id: 'qnote', kind: 'long', label: en('Note'), maxLength: 5000 },
+        { id: 'qsize', kind: 'number', label: en('Size') },
+        { id: 'qday', kind: 'date', label: en('Day') },
+      ],
+      ending: { kind: 'words', words: en('Thank you.') },
+    },
+    {},
+  );
+  it.each(LONG)('%s, in every question', (_what, value) => {
+    expect(parsed).toMatchObject({ ok: true });
+    const { form } = parsed as { form: Form };
+    for (const question of ['qname', 'qmail', 'qphone', 'qnote', 'qsize', 'qday']) {
+      const from = performance.now();
+      checkAnswer(form, { [question]: value }, { language: 'en-US', today: '2026-10-10' });
+      expect(performance.now() - from, question).toBeLessThan(AT_ONCE_MS);
+    }
+  });
+});
+
+describe.each(LEGS)('long and very large values — %s', (dialect, available) => {
   let h: (InvoicingHarness & { reply: Record<string, unknown> }) | undefined;
   let served: Served;
   let ip = 0;
@@ -117,17 +155,17 @@ describe.each(LEGS)('a value made to be slow is answered at once — %s', (diale
     expect((await post({ qty: '11', pack_id: 1 })).status).toBeGreaterThanOrEqual(400);
   });
 
-  it.runIf(available).each(SLOW)(
+  it.runIf(available).each(LONG)(
     '%s, in every column',
     async (_what, value) => {
-      const slow: string[] = [];
+      const late: string[] = [];
       for (const column of ['email', 'phone', 'site', 'code', 'note', 'name', 'qty', 'seats', 'day', 'at', 'extra', 'agreed']) {
         // A quantity is compared with the pack's too: the one check that reads a value next to another row's.
         const answer = await post(column === 'qty' ? { qty: value, pack_id: 1 } : { [column]: value });
         expect(answer.status, `${column}: ${answer.body}`).toBeLessThan(500);
-        if (answer.took > AT_ONCE_MS) slow.push(`${column}: ${answer.took.toFixed(0)} ms`);
+        if (answer.took > AT_ONCE_MS) late.push(`${column}: ${answer.took.toFixed(0)} ms`);
       }
-      expect(slow).toEqual([]);
+      expect(late).toEqual([]);
     },
     300_000,
   );

@@ -1631,6 +1631,19 @@ function installedIssue(kind: NonNullable<ColumnCheck['installedAs']>, logicalTy
   return numberIssue(value) ?? (typeof value === 'string' && !SQLITE_NUMBER.test(value) ? { code: 'invalid' } : null);
 }
 
+/**
+ * Whether a change sends an app's own column a value its type does not take:
+ * it is let through only as the row holds it already (`checkRow`), so the row
+ * has to be read for it.
+ */
+export function sendsMisfit(rules: Pick<TableRules, 'checks'> | null, values: Row, dialect: Dialect): boolean {
+  if (dialect !== 'sqlite') return false;
+  return (rules?.checks ?? []).some((check) => {
+    const value = values[check.column];
+    return check.installedAs !== undefined && value !== null && value !== undefined && installedIssue(check.installedAs, check.logicalType, value) !== null;
+  });
+}
+
 function jsonIssue(value: unknown): FieldIssue | null {
   if (typeof value !== 'string') return null; // an object is serialized by the driver
   try {
@@ -1647,6 +1660,9 @@ function jsonIssue(value: unknown): FieldIssue | null {
  * write a North American number (it was refused there, and only there).
  */
 const PHONE = /^\+?\(?[0-9][0-9\s().-]{4,}$/;
+
+/** The longest web address a `url` column takes. */
+const URL_MAX = 2_048;
 
 /**
  * The rules an ADMIN typed. Never a classifier's guess: enforcing a
@@ -1668,7 +1684,7 @@ function validationIssue(rules: ColumnValidation, value: unknown): FieldIssue | 
           ? hasAddressForm(text)
           : rules.format === 'phone'
             ? PHONE.test(text)
-            : URL.canParse(text);
+            : text.length <= URL_MAX && URL.canParse(text);
       if (!ok) return { code: 'format' };
     }
   }

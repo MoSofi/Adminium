@@ -60,6 +60,7 @@ import { normalizeHost } from '../../security/csrf.js';
 import { refuseUnlistedHosts } from '../../trial/operator-hosts.js';
 import { resolveLabel } from '../../cli/surfaces-root.js';
 import { labelEdits, packageScope } from '../../i18n/label-for.js';
+import { hasAddressForm } from '../../security/linear-text.js';
 import {
   pagesHomeIssueFor,
   publicOriginHostOf,
@@ -815,7 +816,7 @@ export function surfacesAdminRoutes(deps: SurfacesAdminRoutesDeps): FastifyPlugi
         const copy = await surfaceOfCopy(request.params.appKey, request.params.surface);
         if (deps.addressSecret === undefined) throw new AppError(503, 'SURFACE_INVITES_UNAVAILABLE', 'Invitations are not available on this server.');
         const email = normaliseAddress(request.body.email);
-        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
+        if (email.length > 254 || !hasAddressForm(email)) {
           throw new ValidationFailedError('That is not an e-mail address.', { issues: [{ path: 'email', message: 'Type an e-mail address.', code: 'invalid_email' }] });
         }
         const invitedBy = (request as unknown as { user?: { id?: string } }).user?.id ?? null;

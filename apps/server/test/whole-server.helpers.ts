@@ -229,7 +229,6 @@ export async function wholeServer(
 
   const prefix = `${key.replace(/-/g, '_')}_`;
   const model = parseDatabaseModel((await snapshotsRepo(meta).latest(connection.id))!.schema);
-  const handle = await manager.data(connection.id);
   const t = (ref: string): string => model.tables.find((table) => table.name === `${prefix}${ref}`)!.id;
   const seen = new Set<string>();
   /*

@@ -213,7 +213,7 @@ import { rememberLimits, deviceLabel, DEVICE_ROTATION_GRACE_MS, type RememberLim
 import { generatePublicDeviceToken, generatePublicSessionToken, hashPublishableKey, parsePublicDeviceToken, hasVisitorReach, isPhoneAppKey, keyKindOf, openPublishableKey, refusesBrowserHeaders, servedToPages } from '../../public-api/keys.js';
 import type { RequestStats } from '../../public-api/stats.js';
 import { fetchByPk, parseRecordId, pkLabel } from '../../crud/records.js';
-import { tableRulesFor, unstorableText } from '../../crud/column-rules.js';
+import { sendsMisfit, tableRulesFor, unstorableText } from '../../crud/column-rules.js';
 import { quoteNights } from '../../crud/per-night.js';
 import { loadAppParts, partsOfOwner, withOpenDoors } from '../../rbac/app-parts.js';
 import { heldRoles } from '../../rbac/held-roles.js';
@@ -5359,9 +5359,10 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
            * scope too: read without it, a refusal would tell a stranger what a
            * row they cannot see holds.
            */
-          const judged = hooked || needsStored(tableRulesFor({ view: found.view, table }));
+          const rules = tableRulesFor({ view: found.view, table });
+          const judged = hooked || needsStored(rules);
           for (const u of updates) {
-            const record = judged ? await loadInScope(u.pk) : undefined;
+            const record = judged || sendsMisfit(rules, u.values, found.dialect) ? await loadInScope(u.pk) : undefined;
             if (record === null) return fail(reply, 400, 'PUBLIC_WRITE_REFUSED', 'That write was refused.');
             planned.push({ match: u.pk, values: u.values, record });
           }

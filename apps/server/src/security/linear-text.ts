@@ -1,12 +1,5 @@
 // SPDX-License-Identifier: MIT
-/**
- * Small readings of a text a stranger may have sent, each in one pass over it.
- *
- * As patterns, `/0+$/` and `/^[^\s@]+@[^\s@]+\.[^\s@]+$/` try every place a
- * run could start or split, which takes time by the square of the length: a
- * value of a million characters, well under the size of a request, held the
- * whole server for minutes.
- */
+/** Small readings of a text, each in one pass over it, however long it is. */
 
 /** The text without the run of `char` it ends in. */
 export function withoutTail(text: string, char: string): string {
@@ -22,4 +15,17 @@ export function hasAddressForm(text: string): boolean {
   if (at <= 0 || text.indexOf('@', at + 1) !== -1) return false;
   const dot = text.indexOf('.', at + 2);
   return dot !== -1 && dot < text.length - 1;
+}
+
+/** The text with no spaces or tabs before a line break. */
+export function withoutBlanksAtLineEnds(text: string): string {
+  const lines = text.split('\n');
+  return lines
+    .map((line, i) => {
+      if (i === lines.length - 1) return line;
+      let end = line.length;
+      while (end > 0 && (line[end - 1] === ' ' || line[end - 1] === '\t')) end -= 1;
+      return line.slice(0, end);
+    })
+    .join('\n');
 }

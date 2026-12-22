@@ -116,6 +116,7 @@ import {
   guardedBy,
   requiredGuards,
   requiredGuardsOf,
+  sendsMisfit,
   tableRulesFor,
   unstorableText,
   priceIssuesOf,
@@ -5791,7 +5792,9 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       const told = input.before === undefined && !(wantsBefore || wantsAfter || stored || watched) && (await mirrored(target, context));
       // A change naming a file column is judged against what the row holds in it: the files a list keeps are not new.
       const namesFiles = input.before === undefined && fileColumnsOf(target.table).some((column) => Object.prototype.hasOwnProperty.call(values, column.name));
-      if ((wantsBefore || wantsAfter || stored || watched || told || namesFiles) && input.before === undefined) {
+      // A value the column's type does not take passes only as the row holds it already.
+      const misfit = sendsMisfit(rules, values, target.dialect);
+      if ((wantsBefore || wantsAfter || stored || watched || told || namesFiles || misfit) && input.before === undefined) {
         before = input.load !== undefined ? await input.load() : ((await fetchByPk(target.db, target.table, pk)) ?? null);
       }
       // DECIDE: what this change makes Adminium write (a late cancellation's
@@ -6505,7 +6508,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
             out.push({ ...done, record: undefined });
             continue;
           }
-          out.push({ ...(await prepare(filled, null)), record: undefined });
+          out.push({ ...(await prepare(filled, action === 'update' && withRules && sendsMisfit(rules, filled, target.dialect) ? await storedOf(row) : null)), record: undefined });
         }
         return out;
       }

@@ -470,8 +470,8 @@ interface Ratio {
   d: bigint;
 }
 
-/** The most digits a number is worked with, before its point and after it: more than a double has (309), and no column of ours has as many. */
-const MAX_NUMBER_DIGITS = 400;
+/** The most digits a number is worked with, before its point and after it: what a decimal column is declared with at most (PostgreSQL's 1,000). */
+const MAX_NUMBER_DIGITS = 1_000;
 const DECIMAL_TEXT = /^([+-]?)(\d*)(?:\.(\d*))?(?:[eE]([+-]?\d+))?$/;
 
 function gcd(a: bigint, b: bigint): bigint {
@@ -511,8 +511,8 @@ export function toRatio(value: unknown): Ratio | null {
   const [, sign = '', digits = '', allPlaces = '', exponent = '0'] = match;
   if (digits === '' && allPlaces === '') return null;
   const whole = digits.replace(/^0+/, '');
-  // Ten characters (`1e99999999`) can name a number that takes minutes to write out. No column holds one; what is
-  // past the last place kept here is less than anything can tell apart.
+  if (whole.length > MAX_NUMBER_DIGITS) return null;
+  // What is past the last place kept here is less than any column can tell apart.
   const fraction = allPlaces.slice(0, MAX_NUMBER_DIGITS);
   let n = BigInt(`0${whole}${fraction}`);
   if (n === 0n) return { n: 0n, d: 1n };

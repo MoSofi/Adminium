@@ -121,15 +121,19 @@ export function capKey(secret: string): Buffer {
 /** Gmail's own domains: its mailboxes read the same with or without dots in the name. */
 const GMAIL: ReadonlySet<string> = new Set(['gmail.com', 'googlemail.com']);
 
+/** The longest address read as a mailbox: 64 characters of name, the `@` and 255 of domain. */
+const MAILBOX_MAX = 320;
+
 /**
  * One mailbox, for counting only: its compatibility form (NFKC: a full-width
  * letter is the letter), its domain as the DNS spells it (`bücher.de` is
  * `xn--bcher-kva.de`), the name's `+tag` dropped (any domain), and for Gmail
  * its dots too. Never used to find or link a person — folding a custom domain
  * there could hand one person's rows to another — but counting too many as one
- * mailbox harms nobody.
+ * mailbox harms nobody. A longer text is no mailbox and counts as typed.
  */
 export function mailboxOf(typed: string): string {
+  if (typed.length > MAILBOX_MAX) return typed;
   const address = typed.normalize('NFKC');
   const at = address.lastIndexOf('@');
   if (at <= 0) return address;
