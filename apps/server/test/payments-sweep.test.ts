@@ -73,22 +73,16 @@ describe('the safety sweep', () => {
     expect(state?.reads).toBeGreaterThan(0);
   });
 
-  it("does not call a batching service's webhook silent for an event another delivery came after, and does when none did", async () => {
+  it.each([
+    ['is not called silent for an event another delivery came after', 'after', false],
+    ['is called silent when no delivery came since the event', 'before', true],
+  ] as const)("a batching service's webhook %s", async (_name, heard, silent) => {
     const attemptId = await started();
     await backend.pay(backend.checkoutForAttempt(attemptId)!.id, 'succeeds');
     const batching: SweepDeps = { ...deps, providerFor: async (key, mode) => ({ ...(await deps.providerFor(key, mode)), batches: true }) as Awaited<ReturnType<SweepDeps['providerFor']>> };
-    const caught = async () => (await paymentSettingsRepo(meta).get(sweepDocName('demo', 'test'), sweepStateSchema))?.caughtAt;
-    const heard = (lastAt: number) => paymentSettingsRepo(meta).set(webhookDocName('demo', 'test'), webhookHealthSchema, { firstAt: 1, lastAt, lastBadAt: null, origin: null }, clock);
-    await heard(clock + MIN);
+    await paymentSettingsRepo(meta).set(webhookDocName('demo', 'test'), webhookHealthSchema, { firstAt: 1, lastAt: heard === 'after' ? clock + MIN : 1, lastBadAt: null, origin: null }, clock);
     expect((await runSweep(batching, 'demo', 'test')).events).toBeGreaterThan(0);
-    expect(await caught()).toBeNull();
-
-    clock += MIN;
-    const next = await started();
-    await backend.pay(backend.checkoutForAttempt(next)!.id, 'succeeds');
-    await heard(1);
-    expect((await runSweep(batching, 'demo', 'test')).events).toBeGreaterThan(0);
-    expect(await caught()).toBe(clock);
+    expect((await paymentSettingsRepo(meta).get(sweepDocName('demo', 'test'), sweepStateSchema))?.caughtAt).toBe(silent ? clock : null);
   });
 
   it('asks the provider about an attempt left waiting, and only once it has waited a while', async () => {
