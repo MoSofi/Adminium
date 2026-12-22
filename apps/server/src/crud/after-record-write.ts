@@ -167,6 +167,8 @@ declare module 'fastify' {
     issueRows: { onRecordEvent(event: RecordWriteEvent): Promise<void> };
     /** A matched row made or moved: the links it may fill are picked again, by a job (`link-fill/watch.ts`). Never throws. */
     linkFills: { onRecordEvent(event: RecordWriteEvent): Promise<void> };
+    /** A class, a booking, a mark or a sale written: what Adminium keeps of the bookings is looked at, by a job (`book/keep.ts`). Never throws. */
+    bookKeep: { onRecordEvent(event: RecordWriteEvent): Promise<void> };
     /** Something a weekly timetable reads was written: its dated rows are brought into step, by a job (`timetable/run.ts`). Never throws. */
     timetableRows: { onRecordEvent(event: RecordWriteEvent): Promise<void>; ask(connectionId: string): Promise<void> };
     /** A row a proof was handed in for was written: the file goes when the row is no longer open (`special/proofs.ts`). Never throws. */
@@ -314,6 +316,7 @@ export async function emitRecordEvent(app: FastifyInstance, event: RecordWriteEv
   // A watched column moved into its values (an enrolment complete): the row it is owed (a certificate) is made, by a job. Never throws.
   if (event.action !== 'delete' && app.hasDecorator('issueRows')) await app.issueRows.onRecordEvent(event);
   if (event.action !== 'delete' && app.hasDecorator('linkFills')) await app.linkFills.onRecordEvent(event);
+  if (event.action !== 'delete' && app.hasDecorator('bookKeep')) await app.bookKeep.onRecordEvent(event);
   if (app.hasDecorator('timetableRows')) await app.timetableRows.onRecordEvent(event);
   // A row somebody handed in a proof for (`special.proof`), no longer open: the file goes with the decision. Never throws.
   if (event.action !== 'create' && app.hasDecorator('proofRows')) await app.proofRows.onRecordEvent(event);

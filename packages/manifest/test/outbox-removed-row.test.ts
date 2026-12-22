@@ -106,6 +106,7 @@ describe('a message about a row that is removed', () => {
       due: { date: 'starts_at', days: 1 },
       batchMinutes: 10,
       holdSeconds: 30,
+      quiet: { from: '22:00', to: '07:00' },
       dropWhen: [{ column: 'state', eq: 'done', reason: 'no-longer-needed' }],
       supersede: 'visit',
       repeatBy: 'place',

@@ -173,6 +173,8 @@ export type RemapOverride =
   | { op: 'table.switchedOff'; tableName: string; value: { postings: string[]; adjust?: true } }
   /** Where an add-on lowers the price of the table's rows. Kept whole through a save. */
   | { op: 'table.adjust'; tableName: string; value: Record<string, unknown> }
+  /** A place booked by what a person holds. Kept whole through a save. */
+  | { op: 'table.book'; tableName: string; value: Record<string, unknown> }
   | {
       op: 'relation.add';
       tableName: string;

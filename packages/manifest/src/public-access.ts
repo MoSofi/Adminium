@@ -33,6 +33,7 @@ import { guardianEntrySchema, guardianIssues, guardiansSchema } from './guardian
 import { seatsIssues, seatsSchema } from './seats.js';
 import { enrolIssues, enrolSchema } from './enrol.js';
 import { sessionCodeIssues, sessionCodeSchema } from './session-code.js';
+import { bookEntryIssues, bookEntrySchema, type Book } from './book.js';
 import { publicConsentSchema, publicTextConsentsSchema } from './people.js';
 
 import { kindOf, rulesOf, type Capacity } from './capacity.js';
@@ -1029,6 +1030,8 @@ export const publicAccessSchema = z
     calendar: customerFeedSchema.optional(),
     /** A person enrols free or by a credit through Adminium's door, which writes the rows the gate reads (see `enrol.ts`). */
     enrol: enrolSchema.optional(),
+    /** A person books a place, cancels it and sees what they may pay it with, through Adminium's door (see `book.ts`): the table's own `book` says the rest. */
+    book: bookEntrySchema.optional(),
     /**
      * A student's own rows a linked guardian reads too (`true`), read-only, or
      * writes for the student through the methods named, their own key stamped
@@ -1289,6 +1292,8 @@ interface PublicAccessContext {
   memberTables?: ReadonlySet<string> | undefined;
   /** Each member table's plans table: what an enrol door's credit reads its plans from. Absent: not checked. */
   memberPlans?: ReadonlyMap<string, string> | undefined;
+  /** The tables with a booking rule, by ref. Absent: none. */
+  books?: ReadonlyMap<string, Book> | undefined;
   /** A table's sets of columns unique together, a column marked unique as a set of one. Absent: none. */
   uniqueSets?: ((table: string) => readonly (readonly string[])[]) | undefined;
   /** The app's own key: a forms entry's table is stored on each answer by it (`<app>:<table>`). Absent: not checked. */
@@ -1969,6 +1974,7 @@ export function publicAccessIssues(entries: readonly PublicAccess[], ctx: Public
   out.push(...customerFeedIssues(entries, index, (table, column) => { const found = index.table(table); return found !== undefined && personalColumn(found as Parameters<typeof personalColumn>[0], column) !== null; }));
   out.push(...seatsIssues(entries, index, (entry) => entries.find((one) => (one.key ?? CUSTOMER_KEY) === (entry.key ?? CUSTOMER_KEY) && one.claim !== undefined && !('by' in one.claim))?.table));
   out.push(...enrolIssues(entries, index, ctx.memberPlans, ctx.uniqueSets ?? (() => [])));
+  out.push(...bookEntryIssues(entries, ctx.books ?? new Map()));
 
   const doorKeys = ctx.chatReserved === false ? [FORMS_KEY] : DOOR_KEYS;
   if (doorKeys.includes(CHAT_KEY) && ctx.publicKeys?.[CHAT_KEY] !== undefined) {

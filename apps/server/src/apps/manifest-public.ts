@@ -428,6 +428,7 @@ function definitionOf(
     ...(entry.measured === undefined ? {} : { measured: { ...entry.measured } }),
     ...(entry.seats === undefined ? {} : { seats: structuredClone(entry.seats) }),
     ...(nested.enrol === undefined ? {} : { enrol: structuredClone(nested.enrol) }),
+    ...(entry.book === undefined ? {} : { book: structuredClone(entry.book) }),
     ...(nested.sessionCode === undefined ? {} : { session_code: structuredClone(nested.sessionCode) }),
     ...(entry.sensitive === undefined ? {} : { sensitive: entry.sensitive }),
     ...(entry.onClaim === undefined ? {} : { on_claim: { clear: [...entry.onClaim.clear] } }),

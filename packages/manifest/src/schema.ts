@@ -34,6 +34,7 @@ import { leaveIssues, leaveSchema, type LeaveContext } from './leave-word.js';
 import { DESK_DECIDED } from './desk-shape.js';
 import { DESK_GRANT, deskIssues, deskSchema, type DeskContext } from './desk-word.js';
 import { occupiesIssues, occupiesSchema } from './occupies.js';
+import { bookDecidedColumns, bookIssues, bookSchema } from './book.js';
 import { timetableDecidedColumns, timetableIssues, timetableSchema, type Timetable } from './timetable.js';
 import { columnHistorySchema, removalIssues, removalSchema } from './removal.js';
 import { capacityIssues, capacitySchema, isLegacyCapacity, kindOf, rulesOf, viaIndexIssues, type Capacity } from './capacity.js';
@@ -1405,6 +1406,8 @@ export const requiredTableSchema = z
     booking: bookingSchema.optional(),
     /** A row takes a resource for a time: no two overlap, and it lies within the resource's hours (see `occupies.ts`). */
     occupies: occupiesSchema.optional(),
+    /** A place in a class booked by what a person holds, through Adminium's door alone (see `book.ts`). */
+    book: bookSchema.optional(),
     /** Dated rows Adminium makes from a weekly timetable, and keeps in step with it (see `timetable.ts`). */
     timetable: timetableSchema.optional(),
     /** The table of leave requests: counted days, dated lots and the kept tables only Adminium writes (see `leave-word.ts`). */
@@ -3495,7 +3498,7 @@ export function appReferenceIssues(
         };
         if (posting.heldUntil !== undefined) own(posting.heldUntil);
         // A ledger's row is the add-on's, read by whoever reads its ledger: a shared link's code is never copied into one.
-        for (const [input, mapping] of Object.entries(posting.map)) {
+        for (const [input, mapping] of [...Object.entries(posting.map), ...Object.entries(posting.reverse?.map ?? {})]) {
           const read = typeof mapping === 'string' ? { table: table.ref, column: mapping } : parentRef !== undefined && typeof mapping === 'object' && mapping !== null && 'parent' in mapping ? { table: parentRef, column: String((mapping as { parent: unknown }).parent) } : undefined;
           if (read !== undefined && linkCode(read.table, read.column)) {
             out.push({ path: at('postings', p, 'map', input), message: `"${read.table}.${read.column}" is the code a shared link opens its row with, so no posting copies it into a ledger` });
@@ -3553,6 +3556,12 @@ export function appReferenceIssues(
     }
     if (table.connectedAccounts !== undefined) {
       out.push(...connectedAccountsIssues(table, table.connectedAccounts, index, new Set([...(m.addOns?.requires ?? []), ...(m.addOns?.suggests ?? [])].map((need) => need.key)), at));
+    }
+    if (table.book !== undefined) {
+      const plansOf = new Map(((m as { memberships?: readonly { members: string; plans: { table: string } }[] }).memberships ?? []).map((one) => [one.members, one.plans.table]));
+      out.push(...bookIssues(table as unknown as Parameters<typeof bookIssues>[0], table.book, { index, plansOf, at }));
+      // Who, what and how it pays are the booking door's to say.
+      for (const column of bookDecidedColumns(table.book)) decide(table.ref, column);
     }
     if (table.occupies !== undefined) {
       out.push(...occupiesIssues(table, table.occupies, index, at));
@@ -3641,6 +3650,7 @@ export function appReferenceIssues(
       index,
       appKey: m.key,
       memberTables: new Set(((m as { memberships?: readonly { members: string }[] }).memberships ?? []).map((one) => one.members)),
+      books: new Map(m.requiredSchema.tables.flatMap((one) => (one.book === undefined ? [] : [[one.ref, one.book] as const]))),
       memberPlans: new Map(((m as { memberships?: readonly { members: string; plans: { table: string } }[] }).memberships ?? []).map((one) => [one.members, one.plans.table])),
       uniqueSets: (table) => [...(tables.get(table)?.unique ?? []), ...(tables.get(table)?.columns ?? []).filter((column) => column.unique === true).map((column) => [column.ref])],
       decided: (table) => decided.get(table) ?? new Set(),
@@ -4364,6 +4374,7 @@ export interface RequiredTableShape {
   capacity?: Capacity | undefined;
   booking?: z.infer<typeof bookingSchema> | undefined;
   occupies?: z.infer<typeof occupiesSchema> | undefined;
+  book?: z.infer<typeof bookSchema> | undefined;
   timetable?: Timetable | undefined;
   leave?: z.infer<typeof leaveSchema> | undefined;
   desk?: z.infer<typeof deskSchema> | undefined;

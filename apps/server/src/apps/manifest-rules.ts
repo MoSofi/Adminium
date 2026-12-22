@@ -78,7 +78,7 @@ import { canonicalJson } from './sample-data.js';
 import { FROM_TEMPLATE_TABLE_KEYS, deskValue, leaveValue, mapTableRefs } from './real-refs.js';
 import { fromTemplateRuleIssue } from '../crud/from-template.js';
 import { expiryNoticeRuleIssue } from '../privacy/records-expiring.js';
-import { adjustRuleIssue, belongsRuleIssue, checkRuleIssue, bookingRuleIssue, deskRuleIssue, leaveRuleIssue, membershipRuleIssue, occupiesRuleIssue, timetableRuleIssue, quizRuleIssue, formsPartRuleIssue, capacityRuleIssue, columnRuleIssue, keptColumnIssue, postingsRuleIssue, statesRuleIssue } from '../connections/column-rules-validation.js';
+import { adjustRuleIssue, belongsRuleIssue, checkRuleIssue, bookingRuleIssue, deskRuleIssue, leaveRuleIssue, membershipRuleIssue, occupiesRuleIssue, timetableRuleIssue, quizRuleIssue, formsPartRuleIssue, capacityRuleIssue, columnRuleIssue, keptColumnIssue, postingsRuleIssue, statesRuleIssue, bookRuleIssue } from '../connections/column-rules-validation.js';
 import { applyOverrides, columnsShown } from '../connections/effective-schema.js';
 import { ValidationFailedError } from '../errors.js';
 import { shareCodesOn, type ShareCodes } from '../public-api/share-codes.js';
@@ -139,6 +139,7 @@ export type RuleOp =
   | 'table.capacity'
   | 'table.booking'
   | 'table.occupies'
+  | 'table.book'
   | 'table.timetable'
   | 'table.leave'
   | 'table.desk'
@@ -178,6 +179,7 @@ const TABLE_OPS: ReadonlySet<RuleOp> = new Set([
   'table.capacity',
   'table.booking',
   'table.occupies',
+  'table.book',
   'table.timetable',
   'table.leave',
   'table.desk',
@@ -406,6 +408,7 @@ export function tableOpsFor(table: {
   capacity?: unknown;
   booking?: unknown;
   occupies?: unknown;
+  book?: unknown;
   timetable?: unknown;
   leave?: object | undefined;
   desk?: object | undefined;
@@ -422,12 +425,13 @@ export function tableOpsFor(table: {
   fromTemplate?: object | undefined;
   expiryNotice?: { column: string; days: number } | undefined;
   removal?: object | undefined;
-}): { op: 'table.capacity' | 'table.booking' | 'table.occupies' | 'table.timetable' | 'table.leave' | 'table.desk' | 'table.states' | 'table.postings' | 'table.adjust' | 'table.check' | 'table.belongs' | 'table.private' | 'table.access' | 'table.readLog' | 'table.special' | 'table.fromTemplate' | 'table.expiryNotice' | 'table.removal'; value: Record<string, unknown> }[] {
+}): { op: 'table.capacity' | 'table.booking' | 'table.occupies' | 'table.book' | 'table.timetable' | 'table.leave' | 'table.desk' | 'table.states' | 'table.postings' | 'table.adjust' | 'table.check' | 'table.belongs' | 'table.private' | 'table.access' | 'table.readLog' | 'table.special' | 'table.fromTemplate' | 'table.expiryNotice' | 'table.removal'; value: Record<string, unknown> }[] {
   const out: ReturnType<typeof tableOpsFor> = [];
   for (const [op, value] of [
     ['table.capacity', table.capacity],
     ['table.booking', table.booking],
     ['table.occupies', table.occupies],
+    ['table.book', table.book],
     // Every table a timetable names sits under a key called `table`: made real with the rest.
     ['table.timetable', table.timetable],
     ['table.leave', table.leave],
@@ -1187,7 +1191,7 @@ export async function writeManifestRules(input: {
         judged(issue);
         return;
       }
-    } else if (rule.op === 'table.capacity' || rule.op === 'table.booking' || rule.op === 'table.occupies' || rule.op === 'table.timetable' || rule.op === 'table.leave' || rule.op === 'table.desk' || rule.op === 'table.membership' || rule.op === 'table.quiz' || rule.op === 'table.formsPart' || rule.op === 'table.states' || rule.op === 'table.postings' || rule.op === 'table.adjust' || rule.op === 'table.check') {
+    } else if (rule.op === 'table.capacity' || rule.op === 'table.booking' || rule.op === 'table.occupies' || rule.op === 'table.book' || rule.op === 'table.timetable' || rule.op === 'table.leave' || rule.op === 'table.desk' || rule.op === 'table.membership' || rule.op === 'table.quiz' || rule.op === 'table.formsPart' || rule.op === 'table.states' || rule.op === 'table.postings' || rule.op === 'table.adjust' || rule.op === 'table.check') {
       const check =
         rule.op === 'table.capacity'
           ? capacityRuleIssue
@@ -1195,6 +1199,8 @@ export async function writeManifestRules(input: {
             ? bookingRuleIssue
             : rule.op === 'table.occupies'
               ? occupiesRuleIssue
+            : rule.op === 'table.book'
+              ? bookRuleIssue
             : rule.op === 'table.timetable'
               ? timetableRuleIssue
             : rule.op === 'table.leave'
@@ -1221,7 +1227,7 @@ export async function writeManifestRules(input: {
       }
     } else if (!NAMING_OPS.has(rule.op) && rule.op !== 'column.enumLabels' && rule.op !== 'column.pii' && rule.op !== 'column.secret' && column !== undefined) {
       const issue = columnRuleIssue(
-        rule.op as Exclude<RuleOp, 'column.enumLabels' | 'column.pii' | 'column.secret' | 'column.label' | 'column.yesNo' | 'column.semanticType' | 'table.capacity' | 'table.booking' | 'table.occupies' | 'table.timetable' | 'table.leave' | 'table.desk' | 'table.membership' | 'table.quiz' | 'table.formsPart' | 'table.states' | 'table.postings' | 'table.adjust' | 'table.check' | 'table.belongs' | 'table.private' | 'table.access' | 'table.readLog' | 'table.special' | 'table.fromTemplate' | 'table.expiryNotice' | 'table.label' | 'table.keyField' | 'table.removal' | 'column.hidden' | 'table.exclude' | 'table.switchedOff' | 'relation.add' | 'relation.remove' | 'relation.label'>,
+        rule.op as Exclude<RuleOp, 'column.enumLabels' | 'column.pii' | 'column.secret' | 'column.label' | 'column.yesNo' | 'column.semanticType' | 'table.capacity' | 'table.booking' | 'table.occupies' | 'table.book' | 'table.timetable' | 'table.leave' | 'table.desk' | 'table.membership' | 'table.quiz' | 'table.formsPart' | 'table.states' | 'table.postings' | 'table.adjust' | 'table.check' | 'table.belongs' | 'table.private' | 'table.access' | 'table.readLog' | 'table.special' | 'table.fromTemplate' | 'table.expiryNotice' | 'table.label' | 'table.keyField' | 'table.removal' | 'column.hidden' | 'table.exclude' | 'table.switchedOff' | 'relation.add' | 'relation.remove' | 'relation.label'>,
         rule.value,
         column,
         model,

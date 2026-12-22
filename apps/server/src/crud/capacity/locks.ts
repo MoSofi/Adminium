@@ -28,9 +28,11 @@
  * held ({@link heldNames}) — a judge that finds its own name missing knows the
  * row moved between naming and holding, and the write starts again.
  *
- * In front of the database's locks stands a queue in this process: writers
- * asking for the same names wait their turn in memory, one at a time and in
- * the order they came, BEFORE any of them takes a connection from the pool.
+ * In front of the database's locks stands a queue in this process, one a
+ * NAME: a writer takes its turn at each of its names in memory, in the same
+ * one order, BEFORE it takes a connection from the pool — so two writers that
+ * share any one name (the show, the pack, the person) wait here, whatever
+ * else each of them needs, and first come is first served at each name.
  * Twenty guests pressing Buy for the last seats of one show would otherwise
  * park twenty connections in a lock wait, and every other page of the venue —
  * the menu, what is left, the staff's lists — would wait behind them for a
@@ -97,9 +99,9 @@ export class LockMoved extends Error {
 }
 
 /**
- * The queue in front of the database's locks, per set of names (the names in
- * order, joined): whoever holds a set's turn, and who waits for it, first
- * come first served. A set nobody holds or waits for is not kept.
+ * The queue in front of the database's locks, per name: whoever holds the
+ * name's turn, and who waits for it, first come first served. A name nobody
+ * holds or waits for is not kept.
  */
 interface Turn {
   waiting: (() => void)[];
@@ -108,16 +110,9 @@ const TURNS = new WeakMap<object, Map<string, Turn>>();
 /** Every queue with somebody in it, for {@link queuedTurns}. */
 const LIVE = new Set<Map<string, Turn>>();
 
-/**
- * Wait for this set's turn, then hold it: answers the function that hands it
- * on. A writer that waits longer than a database lock would make it wait is
- * told the first name is busy, as the database would have told it.
- */
-function awaitTurn(db: Db, names: readonly NamedLock[], waitSeconds: number): Promise<() => void> {
-  let turns = TURNS.get(db);
-  if (turns === undefined) TURNS.set(db, (turns = new Map()));
-  const queue = turns;
-  const key = names.map((lock) => lock.name).join('\n');
+/** Wait for one name's turn, then hold it: answers the function that hands it on. */
+function awaitTurn(queue: Map<string, Turn>, lock: NamedLock, waitMs: number): Promise<() => void> {
+  const key = lock.name;
   const handOn = () => {
     const next = queue.get(key)?.waiting.shift();
     if (next !== undefined) return next();
@@ -138,13 +133,37 @@ function awaitTurn(db: Db, names: readonly NamedLock[], waitSeconds: number): Pr
     const timer = setTimeout(() => {
       const at = turn.waiting.indexOf(mine);
       if (at >= 0) turn.waiting.splice(at, 1);
-      reject(busyError(names[0]!.busy));
-    }, waitSeconds * 1000);
+      reject(busyError(lock.busy));
+    }, waitMs);
     turn.waiting.push(mine);
   });
 }
 
-/** How many writers of this process hold or wait for a set's turn: for tests. */
+/**
+ * Every name's turn, one after another in the one order every writer takes
+ * them in — so a writer holding one turn and waiting for the next never waits
+ * on somebody who waits on it. A writer whose turn at a name does not come
+ * within the wait, counted over all of them, is told that name is busy, as
+ * the database would have told it; the turns it held are handed on.
+ */
+async function awaitTurns(db: Db, names: readonly NamedLock[], waitSeconds: number): Promise<() => void> {
+  let queue = TURNS.get(db);
+  if (queue === undefined) TURNS.set(db, (queue = new Map()));
+  const until = Date.now() + waitSeconds * 1000;
+  const held: (() => void)[] = [];
+  const handAllOn = () => {
+    for (const handOn of held.reverse()) handOn();
+  };
+  try {
+    for (const lock of names) held.push(await awaitTurn(queue, lock, Math.max(0, until - Date.now())));
+  } catch (error) {
+    handAllOn();
+    throw error;
+  }
+  return handAllOn;
+}
+
+/** How many turns of this process are held or waited for, over every name: for tests. */
 export function queuedTurns(): number {
   let count = 0;
   for (const queue of LIVE) for (const turn of queue.values()) count += 1 + turn.waiting.length;
@@ -229,7 +248,7 @@ export async function withNamedLocks<T>(
   // A call inside a transaction already open takes no connection, and its
   // caller may hold this very turn: it goes straight to the database.
   if (inTransaction(db)) return lockedIn(target, names, run, opts);
-  const handOn = await awaitTurn(db, names, opts.waitSeconds ?? LOCK_WAIT_SECONDS);
+  const handOn = await awaitTurns(db, names, opts.waitSeconds ?? LOCK_WAIT_SECONDS);
   try {
     return await lockedIn(target, names, run, opts);
   } finally {

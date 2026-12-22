@@ -103,6 +103,7 @@ import { slotInstant, withNamedLock } from '../crud/capacity-guard.js';
 import { withNamedLocks } from '../crud/capacity/locks.js';
 import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
 import type { Row } from '../crud/mask.js';
+import { quietHours, toldAt } from '../crud/quiet-hours.js';
 import { settingsRow } from '../crud/settings-row.js';
 import type { RecordWriteService } from '../crud/write-service.js';
 import { bindWriteValue, normalizeWriteValue, sameValue } from '../crud/write-values.js';
@@ -637,6 +638,11 @@ export function createOutboxProducers(deps: OutboxDeps): OutboxProducers {
         else if (producer.holdSeconds !== undefined) due = now + producer.holdSeconds * 1_000;
         else if (producer.due !== undefined) {
           due = await dueFor(producer.due, about.row, about.table.columns.get(producer.due.date), zone, read);
+        }
+        // Made in the quiet hours, or due in them: it waits for their end.
+        if (producer.quiet !== undefined) {
+          const told = toldAt(due ?? now, await quietHours(producer.quiet, read), zone);
+          if (told !== (due ?? now)) due = told;
         }
         if (due !== undefined && due !== null) values[cols.due] = spell(outbox, cols.due, due);
       }

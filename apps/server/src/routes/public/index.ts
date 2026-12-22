@@ -153,6 +153,7 @@ import { agedBy, buyerRefusal, minorNow, type BuyerRefusal } from '../../public-
 import { measureChange } from '../../public-api/measured.js';
 import { sessionCodeAnswer } from '../../public-api/session-code.js';
 import { inviteRefusal, moveRefusal, openPurchase, overfull, type SeatPlace, type SeatRefusal } from '../../public-api/seats.js';
+import { registerBookPublic } from './book.js';
 import { conditionFilter, currentMemberships, ENROL_REFUSALS, holdsAll, MEMBERSHIP_REFUSALS, periodOf, rowsOf } from '../../public-api/enrol.js';
 import { isUniqueViolation } from '../../crud/decided-columns.js';
 import { readInstant } from '../../crud/moments.js';
@@ -632,7 +633,7 @@ class PublicPriceChanged extends Error {
  * not take, too large, too many.
  */
 const FILE_NAMED = ['file-not-here', 'file-type', 'file-too-large', 'too-many-files'] as const;
-const TREE_NAMED: ReadonlySet<string> = new Set(['too-long', 'format', 'required', 'invalid-character', 'too-short', 'too-small', 'too-large', 'unknown', 'used-up', 'needs-minimum', 'not-for-these-items', 'needs-sign-in', 'not-found', ...FILE_NAMED]);
+const TREE_NAMED: ReadonlySet<string> = new Set(['newcomers-only', 'too-long', 'format', 'required', 'invalid-character', 'too-short', 'too-small', 'too-large', 'unknown', 'used-up', 'needs-minimum', 'not-for-these-items', 'needs-sign-in', 'not-found', ...FILE_NAMED]);
 
 /**
  * The state a row must be in for an update to touch it (`writable_when`), as
@@ -934,7 +935,7 @@ const BOOKING_REASONS: Readonly<Record<string, string>> = {
  * turn on what the stored row holds in another one (`requiredWhen`), which a
  * caller who may change a row need not be able to read.
  */
-const CREATE_NAMED: ReadonlySet<string> = new Set(['too-long', 'format', 'required', 'invalid-character', 'unknown', 'used-up', 'needs-minimum', 'not-for-these-items', 'needs-sign-in', 'not-found', ...FILE_NAMED]);
+const CREATE_NAMED: ReadonlySet<string> = new Set(['newcomers-only', 'too-long', 'format', 'required', 'invalid-character', 'unknown', 'used-up', 'needs-minimum', 'not-for-these-items', 'needs-sign-in', 'not-found', ...FILE_NAMED]);
 const UPDATE_NAMED: ReadonlySet<string> = new Set(['too-long', 'format', 'invalid-character', 'unknown', 'used-up', 'needs-minimum', 'not-for-these-items', 'needs-sign-in', 'not-found', ...FILE_NAMED]);
 
 /** What a caller may be told of a refused value: the entry's writable columns, and the reasons above. */
@@ -2382,6 +2383,8 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
        * change of one row. Any other door asked with the header answers as for an unknown ref.
        */
       guardian?: true;
+      /** Read as whoever signed in, the child they act for set aside (`accountOf`): the door asks for the child itself. */
+      themself?: true;
       /** A list or one row: the reads that hold a screen's entry to its staff member's rows (`ofStaff`). Any other door answers as for an unknown ref. */
       ofStaff?: true;
     } = {},
@@ -2400,7 +2403,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
      * reads the student's key, and the guardian's own goes in `guardian`.
      */
     const forHeader = request.headers[GUARDIAN_FOR_HEADER];
-    if (forHeader !== undefined) {
+    if (forHeader !== undefined && opts.themself !== true) {
       const acting = await actingForStudent(request, reply, ok, resource, action, typeof forHeader === 'string' ? forHeader : '', opts.guardian === true);
       if (acting === null) return null;
       ok.session = acting;
@@ -7147,7 +7150,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
      * or by emailed code — never a row's own link (a link opens a row, not a
      * person), never a session that only found them by their details.
      */
-    const accountOf = async (request: FastifyRequest, reply: FastifyReply, ok: { key: ResolvedKey; session: PublicSessionContext | null }) => {
+    const accountOf = async (request: FastifyRequest, reply: FastifyReply, ok: { key: ResolvedKey; session: PublicSessionContext | null }, opts: { /** The person who signed in, whoever they act for: a door that takes the child's key itself. */ themself?: true } = {}) => {
       const claim = ok.key.scope.claim;
       const signsIn = claim !== null && claim !== undefined && claim.email !== undefined && (claim.strategy === 'email-link' || claim.verify === 'email-code');
       if (!signsIn || ok.session?.kind === 'token') {
@@ -7164,7 +7167,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         fail(reply, 403, 'PUBLIC_CLAIM_LEVEL', 'Confirm the code we emailed you first.');
         return null;
       }
-      const found = await resolveResource(request, reply, ok, claim.ref, 'read', { bypassClaimGate: true });
+      const found = await resolveResource(request, reply, ok, claim.ref, 'read', { bypassClaimGate: true, ...(opts.themself === true ? { themself: true as const } : {}) });
       if (found === null) return null;
       const rows = (await found.db
         .selectFrom(found.table.id)
@@ -8056,6 +8059,70 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         return answer(made.row, made.created);
       },
     );
+
+    /* ----------------------------------------------------------- booking door */
+
+    // A place booked by what a person holds, for themself or a child they follow (`routes/public/book.ts`).
+    registerBookPublic(app as unknown as FastifyInstance, {
+      meta,
+      writes,
+      gate: (request, reply, limit) => gate(request, reply, limit),
+      fail,
+      preflight,
+      keySecret: clientKeySecretBytes,
+      place: async (request, reply, ok, ref) => {
+        const signedIn = { key: ok.key, session: ok.session };
+        const account = await accountOf(request, reply, signedIn, { themself: true });
+        if (account === null) return null;
+        const missing = () => {
+          fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such resource.');
+          return null;
+        };
+        const entry = ok.key.scope.byRef.get(ref);
+        if (account.row === null || ok.key.managedBy === null || entry?.book === undefined) return missing();
+        if (request.headers[GUARDIAN_FOR_HEADER] !== undefined && entry.book.guardian !== true) return missing();
+        // The child's session for this one request, when the header names one: only through a link that reaches, read now.
+        const acting = { key: ok.key, session: ok.session };
+        const found = await resolveResource(request, reply, acting, ref, 'read', { guardian: true });
+        if (found === null || acting.session === null) return null;
+        // The entry's own switches hold for its door as for a create.
+        for (const setting of found.resource.requireSetting) {
+          if (setting.when !== 'anonymous' && request.method !== 'GET' && !(await switches.isOn(ok.key.connectionId, setting.table, setting.column, setting.in))) {
+            fail(reply, 403, 'PUBLIC_SWITCHED_OFF', 'This is not open online right now.');
+            return null;
+          }
+        }
+        personal.add(request);
+        const context = await publicWriteContext(request, signedIn);
+        const appKey = ok.key.managedBy;
+        const rehearsedBy = deps.rehearsal === undefined ? null : await rehearsing(request);
+        const sampleAt = (table: ResolvedTable) => ({ connectionId: ok.key.connectionId, db: found.db, dialect: found.dialect, table });
+        const keyOf = (table: ResolvedTable, row: Row): Row => Object.fromEntries(table.primaryKey.map((column) => [column, row[column]]));
+        return {
+          found,
+          person: String(acting.session.grant.value),
+          caller: rowKeyOf(account.found.table, account.row),
+          context,
+          rehearsing: rehearsedBy !== null,
+          paysOnline: () => paymentsOnFor(request, ok.key, found.table.id),
+          // A rehearsal's booking gets a test link, and only once it is a sample row: never a live one.
+          payUrl: async (row) => (rehearsedBy !== null && !(await isSampleRow(meta, sampleAt(found.table), keyOf(found.table, row))) ? null : payUrlOf(request, ok, found.table, row, true, rehearsedBy)),
+          entered: async (rows) => {
+            await stampRowSurface(request, ok.key.connectionId, found.table, rows[0]!.row);
+            await touchKey(ok.key.keyId);
+            if (rehearsedBy === null || deps.rehearsal === undefined) return;
+            for (const { table, row } of rows) {
+              await stampRehearsalRow({ meta, ledgerFor: deps.rehearsal.ledgerFor }, sampleAt(table), keyOf(table, row), appKey, Date.now(), rehearsedBy).catch((error: unknown) => request.log.warn({ err: error }, 'rehearsal: a booking could not be entered as sample data'));
+            }
+          },
+          shown: (row) => {
+            const projected: Record<string, unknown> = {};
+            for (const column of found.resource.expose) projected[column] = row[column];
+            return wallTimesAsInstants(projected, found.table.columns, found.dialect);
+          },
+        };
+      },
+    });
 
     /* ---------------------------------------------------------- calendar feed */
 

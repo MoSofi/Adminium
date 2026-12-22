@@ -117,6 +117,12 @@ export const LEARNING_043_FLOOR = '0.4.3';
  */
 export const LEARNING_044_FLOOR = '0.4.4';
 
+/**
+ * The first Adminium that books a place by what a person holds: the table's rule (`table.book`) and the person's own
+ * door to it (`publicAccess.book`). The release round sets the real version here, in this one edit.
+ */
+export const BOOK_FLOOR = '0.4.9';
+
 /** Whether a formula compares two of its row's columns (`same`). */
 function comparesColumns(formula: unknown): boolean {
   if (Array.isArray(formula)) return formula.some(comparesColumns);
@@ -421,6 +427,9 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'sampleData.people',
   'app.seeds',
   'table.occupies',
+  // A place in a class booked by what a person holds (`table.book`), and the person's own door to it.
+  'table.book',
+  'publicAccess.book',
   // A row that takes two resources for the same time, each judged on its own (a class: its teacher and its room).
   'table.occupies.two',
   // Dated rows made from a weekly timetable, kept in step with it, with the moments booking opens and closes worked out on each.
@@ -869,6 +878,9 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'ledger.manyActions',
   // A posting given back and posted again when a column it reads changes while it stands.
   'posting.onChange',
+  // The give-back's own inputs (`postings[].reverse.map`), and a link handed to an offer as a tag (`adjust.lines[].what`).
+  'posting.reverse.map',
+  'adjust.what.link-tag',
   // The plan a membership's period is paid for, written by the engine.
   'memberships.periodPlan',
   'memberships.trialPeriods',
@@ -881,6 +893,8 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'column.legalVersion',
   // The most messages of a kind one install sends in a day; past it they wait to be released.
   'outbox.dailyCap',
+  // Messages that wait for the end of the quiet hours.
+  'outbox.quiet',
   // A reminder before a member's renewal, led by the days the admin set; a reminder led by more than 14 days.
   'outbox.beforeMemberships',
   'outbox.beforeLong',
@@ -1039,6 +1053,8 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'app.seeds': '0.3.28',
   // A row takes a resource for a time: no two overlap, within the resource's hours.
   'table.occupies': '0.3.28',
+  'table.book': BOOK_FLOOR,
+  'publicAccess.book': BOOK_FLOOR,
   // Two resources in one rule, each under its own lock; the refusal names the one that is taken.
   'table.occupies.two': TIMETABLE_FLOOR,
   // Rows made from weekly slots so many weeks ahead: moved with their slot, left alone where changed by hand, refusals written down.
@@ -1436,6 +1452,8 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'adjuster.person.groups.active': '0.4.0-rc.14',
   'ledger.manyActions': '0.4.0-rc.14',
   'posting.onChange': '0.4.0-rc.15',
+  'posting.reverse.map': BOOK_FLOOR,
+  'adjust.what.link-tag': BOOK_FLOOR,
   'table.quiz': QUIZ_FLOOR,
   // Captions and M4A in a file column, and a guest's Office document, zip or recording: a release before refuses the kind.
   'file.mediaKinds': GATED_MEDIA_FLOOR,
@@ -1453,6 +1471,7 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   // The order's legal texts, a producer's daily cap and a mail's must-carry blocks: the same release as the legal texts.
   'column.legalVersion': LEGAL_FLOOR,
   'outbox.dailyCap': LEGAL_FLOOR,
+  'outbox.quiet': BOOK_FLOOR,
   'outbox.beforeMemberships': MEMBERSHIPS_MIN,
   'outbox.beforeLong': MEMBERSHIPS_MIN,
   'emailTemplates.mustCarry': LEGAL_FLOOR,
@@ -1752,6 +1771,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
     if (isDoc(entry) && entry['guardian'] !== undefined) out.push({ word: 'publicAccess.guardian', path: `publicAccess.${String(e)}.guardian` });
     if (isDoc(entry) && entry['seats'] !== undefined) out.push({ word: 'publicAccess.seats', path: `publicAccess.${String(e)}.seats` });
     if (isDoc(entry) && entry['calendar'] !== undefined) out.push({ word: 'publicAccess.calendar', path: `publicAccess.${String(e)}.calendar` });
+    if (isDoc(entry) && entry['book'] !== undefined) out.push({ word: 'publicAccess.book', path: `publicAccess.${String(e)}.book` });
     if (isDoc(entry) && entry['sessionCode'] !== undefined) out.push({ word: 'publicAccess.sessionCode', path: `publicAccess.${String(e)}.sessionCode` });
     if (isDoc(entry) && isDoc(entry['holds'])) holdsWords(entry['holds'], entry, `publicAccess.${String(e)}`, out);
     list(isDoc(entry) ? entry['filters'] : undefined).forEach((filter, f) => {
@@ -1778,8 +1798,20 @@ export function installFloorWords(document: unknown): ManifestWord[] {
     if (table['postings'] !== undefined) out.push({ word: 'table.postings', path: `${at}.postings` });
     list(table['postings']).forEach((posting, p) => {
       if (isDoc(posting) && posting['onChange'] !== undefined) out.push({ word: 'posting.onChange', path: `${at}.postings.${String(p)}.onChange` });
+      if (isDoc(posting) && isDoc(posting['reverse']) && posting['reverse']['map'] !== undefined) out.push({ word: 'posting.reverse.map', path: `${at}.postings.${String(p)}.reverse.map` });
     });
     if (table['adjust'] !== undefined) out.push({ word: 'table.adjust', path: `${at}.adjust` });
+    if (isDoc(table['adjust'])) {
+      list(table['adjust']['lines']).forEach((part, p) => {
+        if (!isDoc(part)) return;
+        // A part is a child table's lines, or the row itself.
+        const of = typeof part['table'] === 'string' ? list(schema['tables']).find((one) => isDoc(one) && one['ref'] === part['table']) : table;
+        const links = new Set(list(isDoc(of) ? of['columns'] : undefined).flatMap((column) => (isDoc(column) && (column['type'] === 'fk' || (isDoc(column['rules']) && column['rules']['addOnLink'] !== undefined)) ? [column['ref']] : [])));
+        list(part['what']).forEach((what, w) => {
+          if (isDoc(what) && what['as'] === 'tag' && links.has(what['column'])) out.push({ word: 'adjust.what.link-tag', path: `${at}.adjust.lines.${String(p)}.what.${String(w)}` });
+        });
+      });
+    }
     if (table['check'] !== undefined) out.push({ word: 'table.check', path: `${at}.check` });
     if (table['review'] !== undefined) out.push({ word: 'table.review', path: `${at}.review` });
     if (table['quiz'] !== undefined) out.push({ word: 'table.quiz', path: `${at}.quiz` });
@@ -1822,6 +1854,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
       const byLedger = addOn && isDoc(document['addOn']) && list(document['addOn']['ledgers']).some((ledger) => isDoc(ledger) && isDoc(ledger['writes']) && Object.prototype.hasOwnProperty.call(ledger['writes'], table['ref'] as string));
       if (actions.includes('read_pii') || actions.includes('delete') || (byLedger && (actions.includes('create') || actions.includes('update')))) out.push({ word: 'appGrants.more', path: `${at}.appGrants.actions` });
     }
+    if (table['book'] !== undefined) out.push({ word: 'table.book', path: `${at}.book` });
     if (table['occupies'] !== undefined) out.push({ word: 'table.occupies', path: `${at}.occupies` });
     if (isDoc(table['occupies']) && Array.isArray(table['occupies']['resource'])) out.push({ word: 'table.occupies.two', path: `${at}.occupies.resource` });
     if (table['timetable'] !== undefined) out.push({ word: 'table.timetable', path: `${at}.timetable` });
@@ -2082,6 +2115,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
   if (list(outbox['producers']).length > OUTBOX_PRODUCERS_EARLIER) out.push({ word: 'outbox.moreProducers', path: 'outbox.producers' });
   list(outbox['producers']).forEach((producer, p) => {
     if (isDoc(producer) && producer['payments'] !== undefined) out.push({ word: 'outbox.producerPayments', path: `outbox.producers.${String(p)}.payments` });
+    if (isDoc(producer) && producer['quiet'] !== undefined) out.push({ word: 'outbox.quiet', path: `outbox.producers.${String(p)}.quiet` });
     if (isDoc(producer) && producer['dailyCap'] !== undefined) out.push({ word: 'outbox.dailyCap', path: `outbox.producers.${String(p)}.dailyCap` });
     if (isDoc(producer) && producer['each'] !== undefined) out.push({ word: 'outbox.each', path: `outbox.producers.${String(p)}.each` });
     // One message to each of many on a reminder, and a producer by the clock (plan 92 LA41).

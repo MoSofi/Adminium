@@ -198,6 +198,12 @@ export const postingMappingSchema = z.union([
 export type PostingMapping = z.infer<typeof postingMappingSchema>;
 
 const phaseSchema = z.object({ on: postingPointSchema }).strict();
+/**
+ * The give-back, with inputs of its own: read only then, from the row as it
+ * is given back, so they are never frozen (whether the business called it
+ * off). An input the posting hands over anyway is said in its `map` alone.
+ */
+const reversePhaseSchema = phaseSchema.extend({ map: z.record(inputName, postingMappingSchema).refine((map) => Object.keys(map).length > 0, { message: 'name one input at least' }).optional() }).strict();
 
 export const postingSchema = z
   .object({
@@ -209,7 +215,7 @@ export const postingSchema = z
     via: refSchema.optional(),
     reserve: phaseSchema.optional(),
     post: phaseSchema.optional(),
-    reverse: phaseSchema.optional(),
+    reverse: reversePhaseSchema.optional(),
     map: z.record(inputName, postingMappingSchema),
     multipliers: z.record(inputName, postingMappingSchema).optional(),
     /** Until when a hold lasts; needed when the action holds. */
@@ -243,6 +249,11 @@ export const postingSchema = z
   })
   .strict();
 export type Posting = z.infer<typeof postingSchema>;
+
+/** What a posting hands over at a phase: its `map`, and at the give-back the give-back's own inputs beside it. */
+export function postingMapAt(posting: Pick<Posting, 'map' | 'reverse'>, phase: (typeof POSTING_PHASES)[number]): Posting['map'] {
+  return phase === 'reverse' && posting.reverse?.map !== undefined ? { ...posting.reverse.map, ...posting.map } : posting.map;
+}
 
 export const postingsSchema = z
   .array(postingSchema)
@@ -404,6 +415,7 @@ export function postingIssues(
       }
     };
     for (const [input, mapping] of Object.entries(posting.map)) mapped(mapping, here('map', input), `the input "${input}"`);
+    for (const [input, mapping] of Object.entries(posting.reverse?.map ?? {})) mapped(mapping, here('reverse', 'map', input), `the input "${input}"`);
     for (const [name, mapping] of Object.entries(posting.multipliers ?? {})) mapped(mapping, here('multipliers', name), `the multiplier "${name}"`);
     if (posting.heldUntil !== undefined) {
       mapped(posting.heldUntil, here('heldUntil'), 'how long a hold lasts');
@@ -473,6 +485,11 @@ export function postingFitIssues(posting: Posting, ledger: Ledger, facts: { time
   }
   for (const input of Object.keys(posting.map)) {
     if (action.inputs[input] === undefined) out.push({ path: ['map', input], message: `the action "${posting.into.action}" takes no input "${input}"` });
+  }
+  for (const input of Object.keys(posting.reverse?.map ?? {})) {
+    if (action.inputs[input] === undefined) out.push({ path: ['reverse', 'map', input], message: `the action "${posting.into.action}" takes no input "${input}"` });
+    else if (posting.map[input] !== undefined) out.push({ path: ['reverse', 'map', input], message: `"${input}" is handed over by the posting itself ("map"): the give-back names only inputs of its own` });
+    else if ((action.decides ?? []).some((rule) => rule.input === input)) out.push({ path: ['reverse', 'map', input], message: `"${input}" is decided by Adminium when it is taken: the give-back does not say it` });
   }
   for (const phase of POSTING_PHASES) {
     if (posting[phase] !== undefined && !action.phases.includes(phase)) {

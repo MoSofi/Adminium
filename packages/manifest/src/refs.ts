@@ -73,6 +73,11 @@ export const addOnSettingRefSchema = z
 export const settingSourceSchema = z.union([settingRefSchema, addOnSettingRefSchema]);
 export type SettingSource = z.infer<typeof settingSourceSchema>;
 
+/** A stretch of the day nobody is told anything in, on the business's own clock: from one time of day to another, over midnight too. An empty setting: none. */
+const timeOfDay = z.union([z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'a time such as 22:00'), settingRefSchema]);
+export const quietSchema = z.object({ from: timeOfDay, to: timeOfDay }).strict();
+export type Quiet = z.infer<typeof quietSchema>;
+
 /**
  * A number the manifest states, or one the app's own settings row holds — so
  * a venue can change its capacity without a new release. `{table, column}`

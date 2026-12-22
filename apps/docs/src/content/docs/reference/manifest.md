@@ -253,6 +253,7 @@ the database.
 | `connectedAccounts` | no | Each row may connect its own outside account (a team member's calendar) through the add-ons it names: `{ "from", "address"?, "name"?, "active"? }`. `from` lists add-ons the app requires or suggests, `address` is the column a connect link is sent to, `name` the column naming the person, and `active` a bool whose row, switched off, has its connection ended. A role's `accounts:@:connect`, `send-link` and `disconnect` grants name who may act. Needs Adminium 0.3.71. |
 | `occupies` | no | Rows that take a resource for a time (a room for an hour, a van for a day), never overlapping; see [A resource and a time](#a-resource-and-a-time). A table has one of `capacity`, `booking` and `occupies`. Needs Adminium 0.3.28. |
 | `timetable` | no | Dated rows Adminium makes from a weekly timetable and keeps in step with it (the classes of a studio); see [A weekly timetable](#a-weekly-timetable). |
+| `book` | no | Places in a class (a course, a tour), booked by what a person holds: a membership, a pack, a price of its own, or nothing; see [A place booked by what a person holds](#a-place-booked-by-what-a-person-holds). Needs Adminium 0.4.9. |
 | `states` | no | The states a row moves through, what is locked in each, and the child tables tied to them; see [States](#states). |
 | `unique` | no | 1–8 sets of 2–4 columns no two rows may hold the same values in together; see [Columns unique together](#columns-unique-together). |
 | `module` | no | The [part](#parts) of the app the table belongs to. Needs Adminium 0.3.28. |
@@ -2547,6 +2548,165 @@ Checked against the manifest:
 - A child row's table has a foreign key `via` to this table. `via` is neither typed nor set.
 - A column is set or typed, not both.
 
+### A place booked by what a person holds
+
+`book` is written on the table of bookings: a person's place in a class. It says which column is
+what and what may pay for a place, and Adminium keeps the rest: who may book, whose membership or
+pack pays, how many places there are, what a cancel gives back. A place is booked in one save with
+what pays for it, or not at all. Needs Adminium 0.4.9 (the words `table.book` and
+`publicAccess.book`).
+
+```json
+"capacity": { "kind": "parent", "via": "session_id", "size": { "column": "places" },
+              "countWhere": { "column": "state", "values": ["held", "booked", "attended", "no_show"] },
+              "lockBy": "session_id" },
+"unique": [["session_id", "person_id", "stands"]],
+"book": {
+  "session": { "column": "session_id", "starts": "starts_at", "ends": "ends_at",
+    "where": [{ "column": "state", "in": ["planned"] }], "closed": { "column": "state", "in": ["cancelled"] },
+    "opens": "opens_at", "online": "online_places", "cancelUntil": "cancel_until" },
+  "person": { "column": "person_id" }, "by": "booked_by_id", "payer": "payer_id",
+  "stands": "stands", "returned": { "column": "gives_back", "in": [1] },
+  "key": "client_key", "fills": "fills", "refilled": "refilled",
+  "state": { "column": "state", "held": "held", "booked": "booked", "came": "attended",
+    "cancelled": "cancelled", "late": "late_cancelled", "closed": "class_cancelled", "lapsed": "lapsed" },
+  "way": { "column": "way", "values": { "membership": "membership", "pack": "pack", "single": "single", "free": "free" } },
+  "channel": { "column": "channel", "online": "online", "desk": "desk", "list": "list" },
+  "membership": { "column": "membership_id",
+    "plan": { "table": "plans", "name": "name", "perWeek": "per_week", "perMonth": "per_month" },
+    "covers": [{ "everything": { "column": "covers", "in": ["all"] },
+                 "table": "plan_kinds", "plan": "plan_id", "column": "kind_id", "session": "kind_id" }] },
+  "pack": { "sold": { "table": "order_lines", "for": "for_person_id",
+    "order": { "column": "order_id", "table": "orders", "buyer": "person_id",
+               "gone": { "column": "state", "in": ["withdrawn", "refunded"] }, "used": "classes_used" } } },
+  "single": { "where": [{ "column": "price", "empty": false }], "price": "price", "total": "total" },
+  "free": { "where": [{ "column": "free", "in": [true] }] }
+}
+```
+
+| Field | Rule |
+|---|---|
+| `session` | The class: `column` (this table's link to it, the one its `parent` [limit](#capacity) counts by), `starts`, `ends`, `where` (it can be booked at all), `public?` (online too), `closed?` (called off), `opens?` and `membersOpen?` (from when it is booked online; for members, if earlier), `online?` (how many places are booked online), `cancelUntil?` (free to cancel until), `ages?` (`{ "from", "to" }`, whole years on the class's day), `fee?` (`{ "on", "amount" }`, a membership's flat fee for a late cancel: told before the cancel, asked for by the app). |
+| `person`, `by`, `payer` | Whose place it is, who booked it (they or a guardian) and whose membership or pack pays: three links to the people. `person` may have `where` (who may book), `born` and `name`. |
+| `stands` | A whole number a formula works out: 1 while the booking keeps anything it took, empty after. `unique` with the class and the person, so a person has one standing booking a class. |
+| `returned` | A formula column and its values: the booking gave everything back. |
+| `key` | A unique text of at least 64 characters: the retry key, kept hashed. |
+| `fills`, `refilled` | The late cancel a booking takes the place of (a link to this table), and the yes on that one once it is certain. |
+| `freeUntil`, `excused` | Free to cancel until, for this booking alone; `{ "column", "asked" }`: excused by staff, and when the person said they have a reason they can show. Both optional. |
+| `state` | The table's `states` column with its states. `held`, `booked` and `came` take a place and are counted by the limit; the others take none. |
+| `way`, `channel` | The choices that say what paid, and where it was booked. A way is offered only when it has a value and its own block. |
+| `membership` | `column` links the member row of an app's [`memberships`](/guides/memberships/). `plan` names the plan's `perWeek`, `perMonth` and `aheadDays` columns (empty: no limit, 0: none). Weeks run Monday to Sunday, months from the day the membership began. Every one of `covers` must hold. |
+| `pack` | Packs of the add-on the table's [`adjust`](#a-price-an-add-on-lowers) names, typed as a code and spent by its `uses` posting; `adjust.order.customer.link` is `payer`. `sold` reads for whom alone a pack was bought. `gone`: what was booked ahead with it is cancelled. `used`: Adminium writes how many classes that have begun it was used for. |
+| `single` | `where`, `price` (the class's), `total` (the booking's), `toGiveBack?`. Online, the place is held until it is paid; at the desk it is booked with something to pay. Never chosen for a person: they press it. |
+| `free` | `where`: the class is said to be free. An empty price never is. |
+| `spot` | `{ "column", "table", "room", "number", "where"?, "session", "asked": { "table", "column" }, "out"?: { "table", "spot", "from", "until" } }`: a spot of the class's room, where the room asks for one. |
+| `signed`, `owes` | A text everybody signs once, and what somebody owes: online booking waits for both. |
+| `marks` | `{ "table", "person", "booking", "at", "where", "most", "days", "block", "until" }`: so many marks in so many days stop booking for so many days. Adminium keeps `until`, a column of the person. |
+| `desk` | `{ "reason", "may" }`: what staff may set aside (`block`, `owes`, `age`, `free`), and the column the reason is kept in. |
+| `list` | The waiting list of a full class, below. Needs `freeUntil`. |
+| `newcomer` | An offer sold once, to somebody new, below. |
+
+With the rule, nothing else puts a booking in a place: a create, or a change of who, which class or
+what pays, answers `403 BOOK_DOOR_ONLY` from a form, a bulk edit, a file, a rule, a key or a hook.
+Moves out of a place, and between came and missed, go on as the table's `states` say. A write that
+would make a booking stand again after it gave everything back is refused too: book them again.
+
+**Cancelling.** In time, everything comes back, and booking again is a new row. Late, what paid is
+kept and the booking stands; the person may take it back on the same row, for nothing. When
+somebody else takes that place for good (paid, and past their own free moment), it is given back.
+
+**By itself**, within a minute, Adminium closes every booking of a class called off, also those
+cancelled late or missed; cancels what is booked past the end or into the pause of a membership, or
+with a pack given back; writes `refilled`, the person's `until` and the sale's `used`.
+
+**The waiting list** (`list`) is a table of its own, one row a class and person:
+
+```json
+"list": {
+  "table": "waiting_list", "session": "session_id", "person": "person_id", "by": "added_by_id",
+  "booking": "booking_id", "spot": "spot_id", "priority": "priority", "joined": "joined_at",
+  "state": { "column": "state", "waiting": "waiting", "offered": "offered", "booked": "booked",
+             "left": "left", "closed": "closed" },
+  "offered": "offered_at", "until": "offer_until", "lapsed": "lapsed_at",
+  "passed": { "at": "passed_at", "why": "why" },
+  "on": "list_on", "cutoff": "list_until",
+  "minutes": 30, "most": 3, "lapse": { "most": 2, "days": 30, "back": 14 },
+  "quiet": { "from": "22:00", "to": "07:00" },
+  "promoted": { "column": "promoted", "minutes": 60 }
+}
+```
+
+- When a place frees, the first in line whose membership or pack pays is booked, their row settled in
+  the same save. `priority` (the business's to set, the higher the sooner) goes before `joined`.
+- Somebody with nothing that pays is **offered** the place to buy for `minutes`, where the class has a
+  price and the app takes payments online. An offer is made once a class, however it ends. One paid
+  for at the last moment has five minutes more. `lapse.most` offers let go by in `lapse.days` days put
+  somebody last on every list for `lapse.back` days.
+- Somebody who cannot be booked is **passed over**: `passed` says when and why, once. They go on
+  waiting and are asked again when a place next frees.
+- The list closes at `cutoff` (a moment of the class; absent: its start) and with a class called off.
+  `on` is a yes/no of the class. `most` is how many classes ahead one person waits for.
+- Somebody booked from the list gives the place back for nothing until `promoted.minutes` before the
+  class, or the class's own `cancelUntil` if that is later. The booking says `promoted`.
+- In the `quiet` hours nothing is offered, and somebody is booked only if there is time, once they are
+  told in the morning, to say no. Else the place is open to everybody. Each end is a time or
+  `{ "table", "column" }` of the settings.
+- Every number may be a settings column. Adminium writes all of the table but `priority`: a create or
+  a change from anywhere else answers `403 BOOK_DOOR_ONLY`. The table's `states` allow `waiting` to
+  every other state, `offered` to `booked`, `waiting`, `left` and `closed`, and `booked` and `left`
+  back to `waiting`.
+
+**An offer for newcomers** (`newcomer`) names the lines of a sale that are sold to somebody new:
+
+```json
+"newcomer": {
+  "table": "order_lines", "for": "for_person_id",
+  "order": { "column": "order_id", "table": "orders", "buyer": "person_id" },
+  "when": { "column": "intro", "in": [true] }, "column": "product_id",
+  "counts": { "column": "state", "in": ["open", "paid"] },
+  "before": [{ "table": "bookings", "person": "person_id",
+               "where": [{ "column": "state", "in": ["booked", "attended"] }] }],
+  "reason": "intro_reason"
+}
+```
+
+Somebody is new with no line in an order that `counts` (`lines?` narrows which) and no row of
+`before`. It is judged as the sale is saved, for the line's own person or else the buyer, and two
+sales at once cannot both be the first. A refusal is told on `column`: `newcomers-only`, or
+`needs-sign-in` when nobody is known to buy. Staff sell it all the same with `reason` filled; no
+public entry may write that column. Such a line is saved with its order, never alone, and no line
+becomes one later (`sold-with-order`).
+
+**The person's door** is `book` on a public entry: their own read of the table (`claimedBy` the
+person, level `verified`, `GET`), with `"guardian": true` for a child's too.
+
+| Route | What it does |
+|---|---|
+| `GET /api/v1/public/book/<ref>/<class key>` | What the person holds for the class, the best first, what a cancel costs, the spots taken. |
+| `POST /api/v1/public/book/<ref>/<class key>` | Books: `{ "key", "way"?, "id"?, "spot"?, "total"? }`. `201` made, `200` for the same key again or a late cancel taken back. A price answers with `payUrl`. |
+| `POST /api/v1/public/book/<ref>/<class key>/cancel` | `{ "accept": "free" \| "late", "reasonToShow"?: true }`. `free` never costs anything: past the moment it is refused as `late`, with what would be lost. |
+| `GET /api/v1/public/book/<ref>/mine` | The coming bookings, and what pays for each. |
+| `POST`, `DELETE /api/v1/public/book/<ref>/<class key>/wait` | Joins a full class's list, or leaves it; an offer is given up the same way. |
+| `GET /api/v1/public/book/<ref>/waiting` | What they wait for: their position, what would pay, an offer and until when, and `until`, the last moment a freed place books the next in line. |
+| `GET /api/v1/public/book/<ref>/me` | Whether they may buy for themself (`buys`) and whether an offer for newcomers is for them (`newcomer`). |
+
+A guardian names the child in `x-adminium-public-for`. A refusal is `409 PUBLIC_BOOK_REFUSED` with
+`params.reason`: `closed`, `started`, `person`, `booked`, `rules`, `blocked`, `owes`, `age`,
+`age-unknown`, `overlap`, `opens`, `nothing`, `no-membership`, `starts`, `ends`, `cover`, `week`,
+`month`, `no-pack`, `pack-cover`, `pack-from`, `pack-ends`, `used-up`, `pack`, `not-sold`, `minor`,
+`pays-off`, `held`, `not-free`, `ask`, `full`, `spot-needed`, `spot`, `spot-taken`, `total`, `late`,
+`key`, `not-booked`, `paying`, or of the list `list-off`, `list-over`, `list-most`, `not-full` and
+`not-waiting`. A holding that is not theirs is answered as one that does not exist,
+and somebody else's debt as `ask`. In the public client: `book.sheet`, `book.place`, `book.cancel`,
+`book.mine`, `book.wait`, `book.leave`, `book.waiting`, `book.me`.
+
+**The desk's door** is `GET` and `POST /api/v1/data/<connection>/<table>/book`, `…/book/cancel` and
+`…/book/spot`, for a role that may create bookings, on a class it reaches; the person by key when it
+reaches them, or by their exact address. It has every place, waits for no opening, and books until
+the class is over. `GET …/book/list?session=` reads who waits, in line, with what each would be booked
+by; `POST …/book/wait` and `…/book/leave` put somebody on the list and take them off. A refusal is
+`409 BOOK_REFUSED` with the same reasons.
+
 ### Postings
 
 A table's `postings` hand its rows to a [ledger](#ledgers) an add-on keeps, in the same save. How
@@ -2576,6 +2736,7 @@ they behave, with every way of writing a row, is in
 | `needs` | no | An app's [`addOns.features`](#add-ons) id: the posting runs only while that feature is on. |
 | `via` | no | A foreign key of this table: its rows are **lines** of the row the key names, and every point but a create is judged on that parent row. |
 | `reserve`, `post`, `reverse` | one of the first two | `{ "on": <point> }`. `reverse` is required for an action that holds, and for an action that decides an amount when the row is created. |
+| `reverse.map` | no | Inputs of the give-back alone, read from the row as it is given back and written like `map` (`{ "called_off": "called_off" }`). They are never frozen, so the save that calls something off can say so. An input in `map` is not said here again. Needs Adminium 0.4.9. |
 | `map` | yes | An input of the action → where it is read: a column, `{ "row": true }` (the row itself), `{ "parent": "<column>" }` (under `via`), `{ "setting": "<column>" }` (the add-on's settings row), `{ "value": … }`. Every input the action needs is mapped, and nothing else. |
 | `multipliers` | no | The same, for `night`, `guest` and `guest_night` (which is `night × guest` when not mapped). |
 | `heldUntil` | with a `reserve` of an action that holds | A date-and-time column of the row, or `{ "parent": "<column>" }`. Nothing else: a hold ends at a moment a row keeps. |
@@ -5756,6 +5917,7 @@ the update's check, which sends `"publicAccess": true` to `POST /api/v1/apps/{ke
 | `visibleWith` | no | `{ "table", "via", "entry"? }`. The entry reaches a row only where the entry on `table` (on the same key) reaches the row it belongs to: an invoice's lines are exactly as visible as the invoice. `entry` names the parent by its `name` when two entries read `table`. See [Rows visible with their parent](#rows-visible-with-their-parent). |
 | `name` | no | The entry's own name, a lower-case letter then up to 39 lower-case letters, digits and `_`, unique on its key: what a child's `visibleWith.entry` and a held row's `holds.via.entry` name when two entries of the key read one table (the catalogue anyone reads, and the courses a person holds). A handle only: the endpoint keeps the address Adminium gives it. Needs Adminium 0.4.0-rc.19. |
 | `enrol` | no | A person enrols themself free, by a credit of their own membership, or by a membership whose plan opens the course, through Adminium's door on their own read of their enrolments: `{ "target", "person"?, "values"?, "at"?, "free"?, "credit"?, "membership"? }`. See [The enrol door](#the-enrol-door). Needs Adminium 0.4.0-rc.19. |
+| `book` | no | `{ "guardian"?: true }`: a person books, cancels and sees what they hold through Adminium's door on their own read of their bookings, and with `guardian` for a child they follow. See [A place booked by what a person holds](#a-place-booked-by-what-a-person-holds). Needs Adminium 0.4.9. |
 | `level` | no | `lookup` (the default) or `verified`: the session the entry needs. Only with `claimedBy` or `visibleWith`. |
 | `files` | no | 1–8 `text` columns holding a file, which a signed-in person may download: the file the row names, never one by its id. From Adminium 0.4.0-rc.20 (`publicAccess.files.list`) also a `json` column holding a list of files (a learner's on a hand-in): `GET /public/files/<entry>/<row>/<column>?file=<id>` serves the one asked for, among those the row holds, and nothing else. Each is in `select`. Needs a `claim`, `claimedBy` or `visibleWith`. |
 | `uploads` | no | 1–8 `writable` file columns a guest may upload into, each with a `file.upload` rule ([Guests' uploads](#guests-uploads)). Also on each level of `children`. A column in both `uploads` and `files` may be written and read back. Needs Adminium 0.3.43. |

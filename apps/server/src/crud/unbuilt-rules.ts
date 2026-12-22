@@ -225,6 +225,8 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'column.legalVersion',
   // A producer's daily cap (`outbox/producers.ts`) and a mail's must-carry blocks (`outbox/must-carry.ts`).
   'outbox.dailyCap',
+  // A message made in the quiet hours waits for their end (outbox/producers.ts).
+  'outbox.quiet',
   'emailTemplates.mustCarry',
   // A link to its own table that may not make a row its own ancestor (`crud/change-guards.ts`).
   'changes.notLoop',
@@ -253,6 +255,8 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'app.seeds',
   // A row takes a resource for a time: no two overlap, within the resource's hours; held by the lock a booking's write holds.
   'table.occupies',
+  // A place booked by what a person holds: the judge and the one save (book/), and every other writer kept out (book/gate.ts).
+  'table.book',
   // …or two resources at once, each under its own lock (crud/booking-guard.ts plainNeed).
   'table.occupies.two',
   // Dated rows made from weekly slots by a job (timetable/run.ts), their moments worked out in every save (timetable/fill.ts).
@@ -583,6 +587,9 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'ledger.manyActions',
   // A posting given back and posted again when a column it reads changes while it stands (crud/ledger-points.ts reposted).
   'posting.onChange',
+  // The give-back's own inputs (crud/ledger-write.ts mapOrRefuse); a link as an offer's tag (crud/adjust/load.ts).
+  'posting.reverse.map',
+  'adjust.what.link-tag',
   // The plan a period pays for, written with the period (memberships/mirror.ts periodValues), and a no-card trial's
   // credits written as a trial period (memberships/signup.ts).
   'memberships.periodPlan',
@@ -733,6 +740,8 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'publicAccess.name',
   'publicAccess.holds.viaTwo',
   'publicAccess.enrol',
+  // The booking door on a person's own entry (routes/public/book.ts).
+  'publicAccess.book',
   'rules.linkBy',
   'formula.shortName',
   // Plan 92's mail asks: past 32 producers (outbox/producers.ts reads any number the manifest allows).
