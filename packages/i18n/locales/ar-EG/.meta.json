@@ -49667,6 +49667,42 @@
     "status": "mt",
     "srcHash": "48142c2d47a3"
   },
+  "studio.privacy.children.active": {
+    "status": "mt",
+    "srcHash": "de6cac9eb60f"
+  },
+  "studio.privacy.children.download": {
+    "status": "mt",
+    "srcHash": "a479c9c34e87"
+  },
+  "studio.privacy.children.downloadLabel": {
+    "status": "mt",
+    "srcHash": "a0c7eb53fe0f"
+  },
+  "studio.privacy.children.ended": {
+    "status": "mt",
+    "srcHash": "5982133cf892"
+  },
+  "studio.privacy.children.eraseLabel": {
+    "status": "mt",
+    "srcHash": "3bb2bf1ba750"
+  },
+  "studio.privacy.children.heading": {
+    "status": "mt",
+    "srcHash": "cd08a9ac869a"
+  },
+  "studio.privacy.children.noName": {
+    "status": "mt",
+    "srcHash": "f922925cb2f3"
+  },
+  "studio.privacy.children.sub": {
+    "status": "mt",
+    "srcHash": "ada2a6b90f98"
+  },
+  "studio.privacy.children.waiting": {
+    "status": "mt",
+    "srcHash": "7577814227ce"
+  },
   "studio.privacy.downloads.asked": {
     "status": "mt",
     "srcHash": "c89c1463c9c0"
@@ -49714,6 +49750,10 @@
   "studio.privacy.erase.confirm": {
     "status": "mt",
     "srcHash": "ef8073be8df3"
+  },
+  "studio.privacy.erase.confirmName": {
+    "status": "mt",
+    "srcHash": "6e124f17d6d3"
   },
   "studio.privacy.erase.confirmPhone": {
     "status": "mt",
@@ -49822,6 +49862,10 @@
   "studio.privacy.erase.mismatch": {
     "status": "mt",
     "srcHash": "3f0c1f6b3f02"
+  },
+  "studio.privacy.erase.nameMismatch": {
+    "status": "mt",
+    "srcHash": "40e718848003"
   },
   "studio.privacy.erase.nothingGoes": {
     "status": "mt",

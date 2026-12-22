@@ -5921,6 +5921,7 @@ export default {
         "membershipsKept": "Name und Adresse werden entfernt, sobald die Mitgliedschaft beendet ist."
       },
       "mismatch": "Das ist nicht dieselbe Adresse. Geben Sie sie erneut ein.",
+      "nameMismatch": "Das ist nicht derselbe Name. Geben Sie ihn noch einmal ein.",
       "failed": "Die Löschung wurde nicht beendet. Löschen Sie erneut, um sie abzuschließen: Was schon erledigt ist, bleibt erledigt.",
       "title": "Alles über diese Person löschen?",
       "cancel": "Abbrechen",
@@ -5937,6 +5938,7 @@ export default {
       "sharedTitle": "Eine ihrer Nummern steht auch bei jemand anderem",
       "sharedBody": "{numbers}: eine geteilte oder weitergegebene Nummer. Nur ihre eigenen SMS-Daten werden gelöscht. Die SMS und Unterhaltungen der Nummer mit der anderen Person bleiben.",
       "confirmPhone": "Geben Sie zur Bestätigung die Nummer ein",
+      "confirmName": "Zur Bestätigung den Namen des Kindes eingeben",
       "phoneMismatch": "Das ist nicht dieselbe Nummer. Geben Sie sie erneut ein."
     },
     "title": "Datenschutz & öffentliche Seiten",
@@ -6327,6 +6329,17 @@ export default {
     },
     "tracking": {
       "tab": "Tracking"
+    },
+    "children": {
+      "heading": "Kinder ohne eigene Adresse",
+      "sub": "Jedes wird einzeln heruntergeladen und gelöscht. Wird diese Person gelöscht, bleiben sie.",
+      "active": "Derzeit verknüpft",
+      "waiting": "Noch nicht bestätigt",
+      "ended": "Nicht mehr verknüpft",
+      "noName": "Kein Name (Datensatz {key})",
+      "download": "Herunterladen",
+      "downloadLabel": "Alles über {name} herunterladen",
+      "eraseLabel": "Löschen… alles über {name}"
     }
   },
   "marketingMail": {

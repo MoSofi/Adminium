@@ -119,7 +119,21 @@ export interface PersonFound {
   found: boolean;
   person: { name: string | null; company: string | null } | null;
   sources: FoundSource[];
+  /** The children with no address of their own whom they follow, or followed. */
+  children?: GuardedChild[];
 }
+
+/** A child with no address: found under their guardian's, and downloaded and erased by themself. */
+export interface GuardedChild {
+  connectionId: string;
+  table: string;
+  key: string;
+  app: string;
+  name: string | null;
+  /** `waiting`: the link was never confirmed; `ended`: it is over. */
+  link: 'active' | 'waiting' | 'ended';
+}
+const named = ({ connectionId, table, key }: GuardedChild) => ({ connectionId, table, key });
 
 export async function findPerson(address: string): Promise<PersonFound> {
   return (await api.post<{ data: PersonFound }>('/api/v1/privacy/find', { address })).data;
@@ -205,6 +219,21 @@ export async function previewPhoneErasure(phone: string): Promise<ErasePreview> 
 /** The erasure by phone, confirmed by the number typed again. Both go in the body, never in an address. */
 export async function erasePhonePerson(phone: string, confirm: string): Promise<EraseResult> {
   return (await api.post<{ data: EraseResult }>('/api/v1/privacy/phone/erase', { phone, confirm })).data;
+}
+
+/** What erasing a child would do, asked for through the guardian's address. */
+export async function previewChildErasure(address: string, child: GuardedChild): Promise<ErasePreview> {
+  return (await api.post<{ data: ErasePreview }>('/api/v1/privacy/child/erase/preview', { address, child: named(child) })).data;
+}
+
+/** The erasure of a child, confirmed by the child's name typed again. */
+export async function eraseChild(address: string, child: GuardedChild, confirm: string): Promise<EraseResult> {
+  return (await api.post<{ data: EraseResult }>('/api/v1/privacy/child/erase', { address, child: named(child), confirm })).data;
+}
+
+/** "Download everything" for a child, asked for through the guardian's address. */
+export async function requestChildExport(address: string, child: GuardedChild): Promise<PrivacyExport> {
+  return (await api.post<{ data: PrivacyExport }>('/api/v1/privacy/child/exports', { address, child: named(child) })).data;
 }
 
 // --- a person with a staff account -------------------------------------------------

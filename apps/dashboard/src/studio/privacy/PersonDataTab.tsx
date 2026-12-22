@@ -72,7 +72,7 @@ import { useAppToasts } from '../../pages/toasts.js';
 import { AuditLink } from './AuditLink.js';
 import { EraseDialog, type EraseSubject } from './EraseDialog.js';
 import { isStaffAddress, lockedWords, staffAddressWords } from './privacyWords.js';
-import { PRIVACY_EXPORTS_QUERY_KEY, exportDownloadHref, findPerson, privacyExportsQuery, requestExport, requestPhoneExport, type FoundSource, type PersonFound, type PrivacyExport, type SourceKind } from './privacyApi.js';
+import { PRIVACY_EXPORTS_QUERY_KEY, exportDownloadHref, findPerson, privacyExportsQuery, requestChildExport, requestExport, requestPhoneExport, type FoundSource, type GuardedChild, type PersonFound, type PrivacyExport, type SourceKind } from './privacyApi.js';
 
 const ICONS: Record<SourceKind, LucideIcon> = {
   people: Contact,
@@ -263,10 +263,10 @@ export function PersonDataTab(): ReactNode {
     }
   }
 
-  async function download(address: string): Promise<void> {
+  async function download(address: string, child?: GuardedChild): Promise<void> {
     setAsking(true);
     try {
-      await requestExport(address);
+      await (child === undefined ? requestExport(address) : requestChildExport(address, child));
       await queryClient.invalidateQueries({ queryKey: PRIVACY_EXPORTS_QUERY_KEY });
       toasts.push({ variant: 'success', title: t('studio:privacy.person.downloadQueued', 'The download is being made. It shows under Downloads when it’s ready.') });
     } catch (failure) {
@@ -328,7 +328,7 @@ export function PersonDataTab(): ReactNode {
       )}
 
       {found === null || done !== null ? null : found.found ? (
-        <ResultCard found={found} asking={asking} onDownload={() => void download(found.address)} onErase={() => setErasing({ kind: 'address', address: found.address })} />
+        <ResultCard found={found} asking={asking} onDownload={() => void download(found.address)} onErase={() => setErasing({ kind: 'address', address: found.address })} onChildDownload={(child) => void download(found.address, child)} onChildErase={(child) => setErasing({ kind: 'child', address: found.address, child })} />
       ) : (
         <section role="status" className="flex flex-col items-center gap-2.5 rounded-lg border border-border bg-surface px-[var(--card-pad)] py-10 text-center shadow-card" data-testid="privacy-none">
           <div className="flex size-14 items-center justify-center rounded-lg bg-surface-3 text-fg-muted">
@@ -474,7 +474,22 @@ function PhoneCard({ phone, onPhone, onErase }: { phone: string; onPhone: (next:
   );
 }
 
-function ResultCard({ found, asking, onDownload, onErase }: { found: PersonFound; asking: boolean; onDownload: () => void; onErase: () => void }): ReactNode {
+/** How a child stands to the person found, in a few words. */
+function linkWords(link: GuardedChild['link']): string {
+  if (link === 'active') return t('studio:privacy.children.active', 'Linked now');
+  return link === 'ended' ? t('studio:privacy.children.ended', 'No longer linked') : t('studio:privacy.children.waiting', 'Not confirmed yet');
+}
+
+interface ResultCardProps {
+  found: PersonFound;
+  asking: boolean;
+  onDownload: () => void;
+  onErase: () => void;
+  onChildDownload: (child: GuardedChild) => void;
+  onChildErase: (child: GuardedChild) => void;
+}
+
+function ResultCard({ found, asking, onDownload, onErase, onChildDownload, onChildErase }: ResultCardProps): ReactNode {
   const navigate = useNavigate();
   // The do-not-email list is the e-mail screens' (`settings.manage`): no "Open" for a reader it would refuse.
   const bootstrap = useQuery(bootstrapQuery());
@@ -534,6 +549,34 @@ function ResultCard({ found, asking, onDownload, onErase }: { found: PersonFound
             </div>
           );
         })}
+        {(found.children ?? []).length === 0 ? null : (
+          <div data-testid="privacy-children">
+            <div className="border-b border-border bg-surface-2 px-[var(--card-pad)] pb-1.5 pt-2.5">
+              <h3 className="text-micro uppercase text-fg-subtle">{t('studio:privacy.children.heading', 'Children with no address of their own')}</h3>
+              <p className="text-caption text-fg-subtle">{t('studio:privacy.children.sub', 'Each is downloaded and erased separately. Erasing this person leaves them.')}</p>
+            </div>
+            <ul>
+              {(found.children ?? []).map((child) => {
+                const name = child.name ?? t('studio:privacy.children.noName', 'No name (record {key})', { key: child.key });
+                return (
+                  <li key={`${child.connectionId}-${child.table}-${child.key}`} className="flex min-h-[var(--hit,34px)] flex-wrap items-center gap-x-3 gap-y-2 border-b border-border px-[var(--card-pad)] py-[var(--row-py,13px)] text-[length:var(--cell-fs,13px)]" data-testid="privacy-child">
+                    <Contact aria-hidden className="size-4 shrink-0 text-fg-muted" />
+                    <span className="min-w-[140px] flex-1">
+                      <bdi className="font-semibold [overflow-wrap:anywhere]">{name}</bdi>
+                      <span className="block text-caption text-fg-subtle">{linkWords(child.link)}</span>
+                    </span>
+                    <Button variant="secondary" size="sm" iconLeft={<Download />} disabled={asking} onClick={() => onChildDownload(child)} aria-label={t('studio:privacy.children.downloadLabel', 'Download everything about {name}', { name })} className="font-bold max-sm:min-h-11" data-testid="privacy-child-download">
+                      {t('studio:privacy.children.download', 'Download')}
+                    </Button>
+                    <Button variant="outline" size="sm" iconLeft={<Trash2 />} onClick={() => onChildErase(child)} aria-label={t('studio:privacy.children.eraseLabel', 'Erase… everything about {name}', { name })} className="border-danger font-bold text-danger hover:bg-danger-soft max-sm:min-h-11" data-testid="privacy-child-erase">
+                      {t('studio:privacy.person.erase', 'Erase…')}
+                    </Button>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        )}
         <div className="flex flex-wrap items-center gap-3 p-[var(--card-pad)]">
           <Button variant="secondary" iconLeft={<Download />} loading={asking} onClick={onDownload} className="font-bold max-sm:min-h-11" data-testid="privacy-download">
             {t('studio:privacy.person.download', 'Download everything')}

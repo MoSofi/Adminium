@@ -128,6 +128,18 @@ A link they accepted, or the office checked, after that day is not asked about. 
 doors answer `endsUnlessAgreed`. The link is all that ends: what a guardian bought for them stays
 theirs to use.
 
+## A child's data, for the owner
+
+A child with no address cannot be searched for. Studio → Privacy → **A person's data** therefore lists
+them under their guardian's address, with whether the link stands now. Each child is downloaded and
+erased separately, confirmed by the child's name. Erasing the guardian leaves the children, and
+erasing a child leaves the guardian.
+
+Erasing a child empties their name and date of birth and whatever the app says to forget, takes their
+health answers and files, and ends every link to them. A membership the guardian pays for is cancelled
+at the end of the period that is paid, and stays the guardian's record. A child who has an address of
+their own is found by it. The app needs its `people` block and a `state.ended` for this.
+
 ## Rows for families
 
 ```json

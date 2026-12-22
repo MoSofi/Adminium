@@ -5921,6 +5921,7 @@ export default {
         "membershipsKept": "Jméno a adresa zmizí, jakmile členství skončí."
       },
       "mismatch": "To není stejná adresa. Zadejte ji znovu.",
+      "nameMismatch": "To není stejné jméno. Napište ho znovu.",
       "failed": "Vymazání se nedokončilo. Vymažte znovu a dokončete ho: co už je hotové, zůstane hotové.",
       "title": "Vymazat vše o této osobě?",
       "cancel": "Zrušit",
@@ -5937,6 +5938,7 @@ export default {
       "sharedTitle": "Jedno z jejich čísel je i v řádku někoho jiného",
       "sharedBody": "{numbers}: sdílená nebo předaná linka. Smažou se jen jejich vlastní SMS záznamy. SMS a konverzace čísla s druhou osobou zůstanou.",
       "confirmPhone": "Pro potvrzení zadejte číslo",
+      "confirmName": "Pro potvrzení napište jméno dítěte",
       "phoneMismatch": "To není stejné číslo. Zadejte ho znovu."
     },
     "title": "Soukromí a veřejné stránky",
@@ -6327,6 +6329,17 @@ export default {
     },
     "tracking": {
       "tab": "Tracking"
+    },
+    "children": {
+      "heading": "Děti bez vlastní adresy",
+      "sub": "Každé se stahuje a maže zvlášť. Smazání této osoby je ponechá.",
+      "active": "Nyní propojeno",
+      "waiting": "Zatím nepotvrzeno",
+      "ended": "Už nepropojeno",
+      "noName": "Bez jména (záznam {key})",
+      "download": "Stáhnout",
+      "downloadLabel": "Stáhnout vše o osobě {name}",
+      "eraseLabel": "Smazat… vše o osobě {name}"
     }
   },
   "marketingMail": {

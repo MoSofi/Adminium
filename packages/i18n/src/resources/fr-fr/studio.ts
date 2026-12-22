@@ -5921,6 +5921,7 @@ export default {
         "membershipsKept": "Son nom et son adresse sont retirés une fois l’adhésion terminée."
       },
       "mismatch": "Ce n’est pas la même adresse. Saisissez-la à nouveau.",
+      "nameMismatch": "Ce n’est pas le même nom. Saisissez-le à nouveau.",
       "failed": "L’effacement n’est pas allé au bout. Effacez à nouveau pour le terminer : ce qui est fait reste fait.",
       "title": "Effacer tout ce qui concerne cette personne ?",
       "cancel": "Annuler",
@@ -5937,6 +5938,7 @@ export default {
       "sharedTitle": "Un de ses numéros figure aussi sur la ligne de quelqu’un d’autre",
       "sharedBody": "{numbers} : une ligne partagée ou transmise. Seules ses propres données SMS sont supprimées. Les SMS et conversations du numéro avec l’autre personne restent.",
       "confirmPhone": "Saisissez le numéro pour confirmer",
+      "confirmName": "Saisissez le nom de l’enfant pour confirmer",
       "phoneMismatch": "Ce n’est pas le même numéro. Saisissez-le à nouveau."
     },
     "title": "Confidentialité et pages publiques",
@@ -6327,6 +6329,17 @@ export default {
     },
     "tracking": {
       "tab": "Tracking"
+    },
+    "children": {
+      "heading": "Enfants sans adresse à eux",
+      "sub": "Chacun est téléchargé et effacé séparément. Effacer cette personne les laisse en place.",
+      "active": "Lié actuellement",
+      "waiting": "Pas encore confirmé",
+      "ended": "N’est plus lié",
+      "noName": "Sans nom (fiche {key})",
+      "download": "Télécharger",
+      "downloadLabel": "Télécharger tout sur {name}",
+      "eraseLabel": "Effacer… tout sur {name}"
     }
   },
   "marketingMail": {

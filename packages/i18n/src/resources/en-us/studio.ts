@@ -5921,6 +5921,7 @@ export default {
         "membershipsKept": "Their name and address go once the membership has ended."
       },
       "mismatch": "That isn’t the same address. Type it again.",
+      "nameMismatch": "That isn’t the same name. Type it again.",
       "failed": "The erasure did not finish. Erase again to finish it: what was already done stays done.",
       "title": "Erase everything about this person?",
       "cancel": "Cancel",
@@ -5937,6 +5938,7 @@ export default {
       "sharedTitle": "A number of theirs is also on someone else’s row",
       "sharedBody": "{numbers}: a shared or passed-on line. Only their own text records go. The texts and conversations of the number with the other person stay.",
       "confirmPhone": "Type the number to confirm",
+      "confirmName": "Type the child’s name to confirm",
       "phoneMismatch": "That isn’t the same number. Type it again."
     },
     "title": "Privacy & public pages",
@@ -6327,6 +6329,17 @@ export default {
     },
     "tracking": {
       "tab": "Tracking"
+    },
+    "children": {
+      "heading": "Children with no address of their own",
+      "sub": "Each is downloaded and erased separately. Erasing this person leaves them.",
+      "active": "Linked now",
+      "waiting": "Not confirmed yet",
+      "ended": "No longer linked",
+      "noName": "No name (record {key})",
+      "download": "Download",
+      "downloadLabel": "Download everything about {name}",
+      "eraseLabel": "Erase… everything about {name}"
     }
   },
   "marketingMail": {

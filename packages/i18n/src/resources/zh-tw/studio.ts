@@ -5921,6 +5921,7 @@ export default {
         "membershipsKept": "會員資格結束後，其姓名和地址將被移除。"
       },
       "mismatch": "地址不一致。請重新輸入。",
+      "nameMismatch": "姓名不一致。請重新輸入。",
       "failed": "刪除未完成。再次刪除即可完成：已完成的部分保持完成。",
       "title": "刪除有關此人的所有內容？",
       "cancel": "取消",
@@ -5937,6 +5938,7 @@ export default {
       "sharedTitle": "其某個號碼也在他人的記錄中",
       "sharedBody": "{numbers}：共用或已轉給他人的號碼。只刪除其本人的簡訊記錄。該號碼與另一人的簡訊和對話會保留。",
       "confirmPhone": "輸入號碼以確認",
+      "confirmName": "輸入孩子的姓名以確認",
       "phoneMismatch": "號碼不一致。請重新輸入。"
     },
     "title": "隱私與公開頁面",
@@ -6327,6 +6329,17 @@ export default {
     },
     "tracking": {
       "tab": "Tracking"
+    },
+    "children": {
+      "heading": "沒有自己電子郵件地址的孩子",
+      "sub": "每個孩子單獨下載和清除。清除此人不會影響他們。",
+      "active": "目前已關聯",
+      "waiting": "尚未確認",
+      "ended": "已不再關聯",
+      "noName": "無姓名（記錄 {key}）",
+      "download": "下載",
+      "downloadLabel": "下載關於 {name} 的全部內容",
+      "eraseLabel": "清除……關於 {name} 的全部內容"
     }
   },
   "marketingMail": {

@@ -93,6 +93,8 @@ export const privacyFindReply = z.object({
     found: z.boolean(),
     person: z.object({ name: z.string().nullable(), company: z.string().nullable() }).nullable(),
     sources: z.array(sourceView),
+    /** The children with no address of their own whom this person follows, or followed: each is downloaded and erased by itself. */
+    children: z.array(z.object({ connectionId: z.string(), table: z.string(), key: z.string(), app: z.string(), name: z.string().nullable(), link: z.enum(['active', 'waiting', 'ended']) })),
   }),
 });
 
@@ -113,6 +115,10 @@ export const whatStaysReply = z.object({ data: z.object({ items: z.array(staysIt
 
 /** The erasure, confirmed by the address typed again (any case, spaces around it or not). */
 export const eraseBody = z.object({ address: addressField, confirm: addressField });
+/** A child with no address, named by the guardian's and by what the search answered of them. */
+export const childBody = z.object({ address: addressField, child: z.object({ connectionId: z.string().min(1).max(64), table: z.string().min(1).max(200), key: z.string().min(1).max(200) }).strict() }).strict();
+/** Confirmed by the child's name typed again (their key, for one with no name). */
+export const childEraseBody = childBody.extend({ confirm: z.string().trim().min(1).max(320) }).strict();
 
 /** A column of theirs that cannot be emptied (not null, and neither text nor yes/no): left as it is. */
 const leftColumn = z.object({ connectionId: z.string(), table: z.string(), column: z.string(), rows: z.number() });

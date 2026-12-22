@@ -3125,7 +3125,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   // An erasure's and a download's half of a person's memberships, by their address.
   const membershipPrivacy = { ...membershipDeps, manager };
   const membershipErasure: MembershipErasure = {
-    preview: (address, apps) => liveMembershipsOf(membershipPrivacy, address, apps),
+    preview: (address, apps, rows) => liveMembershipsOf(membershipPrivacy, address, apps, rows),
     keepRows: (address, apps) => liveMemberRowsOf(membershipPrivacy, address, apps),
     forget: (address, apps, rows) => forgetMemberships(membershipPrivacy, address, apps, rows),
   };
