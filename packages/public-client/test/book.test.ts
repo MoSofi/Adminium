@@ -51,6 +51,14 @@ describe('the booking door', () => {
     expect(header(calls[1]!.init, 'x-adminium-public-for')).toBe('5');
   });
 
+  it('asks how the person stands: new here, or stopped until a day', async () => {
+    const answer = { newcomer: true };
+    const { c, calls } = client(() => json(200, { data: answer }));
+    expect(await c.book.me('bookings_verified', { for: 5 })).toEqual(answer);
+    expect(calls[0]!.url).toBe('https://studio.example.com/api/v1/public/book/bookings_verified/me');
+    expect(header(calls[0]!.init, 'x-adminium-public-for')).toBe('5');
+  });
+
   it('throws a refusal with its reason', async () => {
     const { c } = client(() => json(409, { error: { code: 'PUBLIC_BOOK_REFUSED', message: 'late', params: { reason: 'late', loses: { kind: 'credit', mark: false, fee: null } } } }));
     const refused = await c.book.cancel('bookings_verified', 3, { accept: 'free' }).catch((error: unknown) => error);

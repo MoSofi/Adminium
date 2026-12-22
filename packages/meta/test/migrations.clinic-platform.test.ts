@@ -230,7 +230,7 @@ for (const dialect of TEST_DIALECTS) {
         await challenges.recordFailure(later.id);
         expect(await challenges.failuresSince(subject, T0)).toBe(1);
 
-        expect(await challenges.purgeBefore(T0 + 2 * MIN)).toBe(2);
+        expect(await challenges.purgeBefore(T0 + 12 * MIN)).toBe(2);
         expect(await challenges.findById(first.id)).toBeNull();
       });
 
