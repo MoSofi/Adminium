@@ -72,6 +72,7 @@ that a route exists and what it answers.
 | `GET` | `/api/v1/public/guardians` |  | 200, 401, 403, 404, 429, 503 |
 | `POST` | `/api/v1/public/guardians/children` |  | 200, 201, 400, 401, 403, 404, 409, 429, 503 |
 | `POST` | `/api/v1/public/guardians/children/{key}/login` |  | 202, 400, 401, 403, 404, 409, 429, 503 |
+| `DELETE` | `/api/v1/public/guardians/children/{key}/login` |  | 200, 400, 401, 403, 404, 409, 429, 503 |
 | `POST` | `/api/v1/public/guardians/invites` |  | 202, 400, 401, 403, 404, 409, 429, 503 |
 | `POST` | `/api/v1/public/guardians/{id}/accept` |  | 200, 401, 403, 404, 409, 429, 503 |
 | `POST` | `/api/v1/public/guardians/{id}/end` |  | 200, 401, 403, 404, 409, 429, 503 |
@@ -100,4 +101,3 @@ that a route exists and what it answers.
 | `POST` | `/api/v1/public/memberships/pay` |  | 200, 400, 401, 403, 404, 409, 429, 503 |
 | `POST` | `/api/v1/public/memberships/preview` |  | 200, 400, 401, 403, 404, 409, 429, 503 |
 | `POST` | `/api/v1/public/memberships/resume` |  | 200, 400, 401, 403, 404, 409, 429, 503 |
-| `POST` | `/api/v1/public/memberships/start` |  | 200, 400, 401, 403, 404, 409, 429, 503 |

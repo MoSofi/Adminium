@@ -143,7 +143,6 @@ import { registerQuizPublic } from './quiz.js';
 import { registerHealthPublic, type HealthPublicDeps } from './health.js';
 import { registerProofsPublic, type ProofPublicDeps } from './proofs.js';
 import { CANCEL_FORM_JOB_KIND, cancelFormPayload, registerCancelFormJob, runCancelForm, type CancelFormDeps } from '../../memberships/cancel-form.js';
-import type { NotificationPublisher } from '../../notifications/notify.js';
 import { customerFeedNonces, customerFeedOf, makeCustomerFeedToken } from '../../calendar/customer-feed.js';
 import { feedUrl } from '../../calendar/feed.js';
 import { storedPublicOrigin } from '../../email/door-reach.js';
