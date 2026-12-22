@@ -10,5 +10,5 @@
 | `references/public-api/keys.md` | Keys | 1894 |
 | `references/public-api/calling-the-api.md` | Calling the API | 7455 |
 | `references/public-api/keys-for-your-own-scripts.md` | Keys for your own scripts | 979 |
-| `references/public-api/routes.md` | The public API: every route | 7888 |
-| `references/public-api/routes-2.md` | The public API: every route | 4238 |
+| `references/public-api/routes.md` | The public API: every route | 7897 |
+| `references/public-api/routes-2.md` | The public API: every route | 4615 |

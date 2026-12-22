@@ -31,10 +31,14 @@ that a route exists and what it answers.
 | `GET` | `/api/v1/public/add-ons/{key}/settings` |  | 200, 401, 403, 404, 429, 503 |
 | `GET` | `/api/v1/public/assets/{keyId}/{ref}/{rowId}/{column}/{fileId}` |  | 404, 429, 503 |
 | `GET` | `/api/v1/public/availability/{ref}` |  | 200, 400, 401, 403, 404, 429, 503 |
+| `GET` | `/api/v1/public/book/{ref}/me` |  | 200, 400, 401, 403, 404, 409, 429, 503 |
 | `GET` | `/api/v1/public/book/{ref}/mine` |  | 200, 400, 401, 403, 404, 409, 429, 503 |
+| `GET` | `/api/v1/public/book/{ref}/waiting` |  | 200, 400, 401, 403, 404, 409, 429, 503 |
 | `GET` | `/api/v1/public/book/{ref}/{session}` |  | 200, 400, 401, 403, 404, 409, 429, 503 |
 | `POST` | `/api/v1/public/book/{ref}/{session}` |  | 200, 201, 400, 401, 403, 404, 409, 429, 503 |
 | `POST` | `/api/v1/public/book/{ref}/{session}/cancel` |  | 200, 400, 401, 403, 404, 409, 429, 503 |
+| `POST` | `/api/v1/public/book/{ref}/{session}/wait` |  | 200, 201, 400, 401, 403, 404, 409, 429, 503 |
+| `DELETE` | `/api/v1/public/book/{ref}/{session}/wait` |  | 200, 400, 401, 403, 404, 409, 429, 503 |
 | `GET` | `/api/v1/public/calendar-feed` |  | 200, 401, 403, 404, 429, 503 |
 | `DELETE` | `/api/v1/public/calendar-feed` |  | 200, 401, 403, 404, 429, 503 |
 | `POST` | `/api/v1/public/calendar-feed/renew` |  | 200, 401, 403, 404, 429, 503 |
@@ -97,7 +101,3 @@ that a route exists and what it answers.
 | `POST` | `/api/v1/public/memberships/pause` |  | 200, 400, 401, 403, 404, 409, 429, 503 |
 | `POST` | `/api/v1/public/memberships/pause-preview` |  | 200, 400, 401, 403, 404, 409, 429, 503 |
 | `POST` | `/api/v1/public/memberships/pay` |  | 200, 400, 401, 403, 404, 409, 429, 503 |
-| `POST` | `/api/v1/public/memberships/preview` |  | 200, 400, 401, 403, 404, 409, 429, 503 |
-| `POST` | `/api/v1/public/memberships/resume` |  | 200, 400, 401, 403, 404, 409, 429, 503 |
-| `POST` | `/api/v1/public/memberships/start` |  | 200, 400, 401, 403, 404, 409, 429, 503 |
-| `POST` | `/api/v1/public/memberships/undo-cancel` |  | 200, 400, 401, 403, 404, 409, 429, 503 |
