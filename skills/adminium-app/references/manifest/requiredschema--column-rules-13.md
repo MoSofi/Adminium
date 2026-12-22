@@ -2,6 +2,23 @@
 
 # Manifest spec: requiredSchema — Column rules
 
+`on` is one trigger or a list of 2–3: `{ "column", "changed": true }`, any change of another
+column of the row, or `{ "column", "values" }`, that column moving to one of 1–16 values (a
+transfer accepted). The watched column is not a code itself, not `json` or `blob`, and a `changed`
+trigger watches a column a person changes or a stamp writes (a holder stamped in as an offer is
+taken renews too).
+
+The new code is written in the same statement as the change: the old one stops as the write
+commits, and every session a [token link](https://docs.adminium.dev/reference/manifest/#a-persons-own-rows) on that column opened stops with
+it. What never renews: a create (it makes a code anyway), an import or other history, a change that
+sends back the value the row already holds, and a server action that writes the code itself (a
+[new link](https://docs.adminium.dev/reference/manifest/#a-rows-own-link)). A [timed move's](https://docs.adminium.dev/reference/manifest/#timed-moves) `set` renews like any other change.
+Undoing a change of hands renews once more, so neither the old code nor the one handed on works
+after it; see [Undo of a move](https://docs.adminium.dev/reference/manifest/#undo-of-a-move). A renewed code is never shown to a public caller
+in the change's reply, and only to staff who may read the table.
+
+#### Stamps
+
 A stamp writes a value when a row is created, or when another column changes to one of a list of
 values: the time a patient checked in, who took a payment.
 
@@ -49,16 +66,3 @@ its own children.
                           "map": { "net7": 7, "net14": 14, "net30": 30, "on-receipt": 0 } } },
     "on": { "column": "status", "values": ["sent"] } } } }
 ```
-
-A change is judged against the stored row, so sending a status the row already holds stamps
-nothing again. A create that already holds one of the values (a walk-in written as checked in)
-is stamped too. A stamp wins over a value the writer sent. Between its moments a stamped column
-is Adminium's, and a value a writer sends there is dropped, with two exceptions for staff: an
-`addDays` date (the desk may still move a due date) and a `byOrigin` column with no `staff`
-value. A `byOrigin` value that is itself `now`, `today`, `user-name` or `user-id` writes what that
-stamp would.
-
-A public write stamps like any other write, except `user-name` and `user-id`: a browser key is
-nobody, so they write nothing. What it knows of the person is their own signed-in row, which is
-what `claim` reads. For an automation, `user-name` is the rule's name. Sample data, an app's seed
-rows and undo stamp nothing, since a stamp of today's time over history would be false.

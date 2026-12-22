@@ -2782,8 +2782,11 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
         // What each changed record agrees to be, judged on the row as changed.
         const agrees = action === 'update' ? await recordAgrees(ctx) : null;
 
-        await ctx.db.transaction().execute(async (trx) => {
-          const tdb = trx as unknown as Kysely<SourceDatabase>;
+        // Written with the totals and the followers they move (`inBatch`).
+        const written = (): Parameters<typeof writes.afterEach>[3] =>
+          events.map((event) => (action === 'delete' ? { record: event.before, before: null } : { record: event.after ?? event.before, before: event.before }));
+        const planned = live.map(({ pk, i }) => ({ pk, values: action === 'delete' ? undefined : prepared[i]?.values }));
+        const changeRows = async (tdb: Kysely<SourceDatabase>): Promise<void> => {
           for (const [i, id] of request.body.ids.entries()) {
             const pk = pks[i] as Row;
             const before = out.has(i) ? undefined : await startRow(ctx, pk, action, tdb);
@@ -2823,7 +2826,13 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
               mapDbError(error, ctx.table);
             }
           }
-        });
+        };
+        try {
+          await writes.inBatch(ctx.target, { rows: planned, context, run: changeRows, written: () => [{ action, rows: written() }] });
+        } catch (error) {
+          if (error instanceof AppError) throw error;
+          mapDbError(error, ctx.table);
+        }
 
         const okCount = results.filter((r) => r.ok).length;
         /*
@@ -2892,16 +2901,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
             ...(action === 'delete' ? { reason, by: actorOfRequest(request) } : {}),
           });
         }
-        await writes.afterEach(
-          action,
-          ctx.target,
-          context,
-          events.map((event) =>
-            action === 'delete'
-              ? { record: event.before, before: null }
-              : { record: event.after ?? event.before, before: event.before },
-          ),
-        );
+        await writes.afterEach(action, ctx.target, context, written(), { settled: true });
         return { results, undoToken };
       },
     );

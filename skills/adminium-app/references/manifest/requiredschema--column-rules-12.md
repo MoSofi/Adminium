@@ -2,6 +2,25 @@
 
 # Manifest spec: requiredSchema — Column rules
 
+Every miss is one answer: no such code, a code switched off, expired, another show's, or two that
+fold alike are all refused `422` `VALIDATION_FAILED` on the typed column with the code `unknown`
+(through the public API, `PUBLIC_WRITE_REFUSED` with `reason: "unknown"`), so a guesser learns no
+more from one miss than from another. A code whose uses are all taken, counted by a
+[parent limit](https://docs.adminium.dev/reference/manifest/#parent-limits) through the link, is refused on the typed column as `used-up`.
+Emptying the typed column empties the link, and every copy made through it: a code taken off
+takes its discount with it. A bulk edit, a form's child rows and an import find each row's code
+the same way, and an unknown code refuses just that row. A table resolves at most two typed codes.
+
+A code typed to **read** rows rather than write one (a presale code that shows its ticket type) is
+a public entry's [`unlockBy`](https://docs.adminium.dev/reference/manifest/#codes-that-unlock-rows).
+
+#### Bands
+
+A `band` fills a foreign key with the row of a band table a number of this row falls in: a line's
+quantity picks its product's price break, an order's weight its delivery band. A `copy` then takes
+the band's multiplier or price through the link, and the formulas do the rest. The browser never
+names the band row; Adminium picks it.
+
 ```json
 { "ref": "break_id", "type": "fk", "references": "price_breaks", "nullable": true,
   "rules": { "band": { "table": "price_breaks", "min": "min_qty", "value": "qty",
@@ -95,20 +114,3 @@ what makes a new code:
 { "ref": "code", "type": "text", "nullable": true,
   "rules": { "code": { "length": 8, "renew": { "on": { "column": "holder_customer_id", "changed": true } } } } }
 ```
-
-`on` is one trigger or a list of 2–3: `{ "column", "changed": true }`, any change of another
-column of the row, or `{ "column", "values" }`, that column moving to one of 1–16 values (a
-transfer accepted). The watched column is not a code itself, not `json` or `blob`, and a `changed`
-trigger watches a column a person changes or a stamp writes (a holder stamped in as an offer is
-taken renews too).
-
-The new code is written in the same statement as the change: the old one stops as the write
-commits, and every session a [token link](https://docs.adminium.dev/reference/manifest/#a-persons-own-rows) on that column opened stops with
-it. What never renews: a create (it makes a code anyway), an import or other history, a change that
-sends back the value the row already holds, and a server action that writes the code itself (a
-[new link](https://docs.adminium.dev/reference/manifest/#a-rows-own-link)). A [timed move's](https://docs.adminium.dev/reference/manifest/#timed-moves) `set` renews like any other change.
-Undoing a change of hands renews once more, so neither the old code nor the one handed on works
-after it; see [Undo of a move](https://docs.adminium.dev/reference/manifest/#undo-of-a-move). A renewed code is never shown to a public caller
-in the change's reply, and only to staff who may read the table.
-
-#### Stamps

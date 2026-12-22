@@ -13,62 +13,13 @@
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { FOLLOW_CHUNK } from '../src/crud/follow.js';
+import { FOLLOW_CHUNK, FOLLOW_EACH_MAX } from '../src/crud/follow.js';
+import { gigs } from './gigs.helpers.js';
 import { LEGS, said, wholeServer, type WholeServer } from './whole-server.helpers.js';
 
 vi.mock('../src/version.js', () => ({ APP_VERSION: '0.4.10' }));
 
-const id = { ref: 'id', type: 'int', role: 'pk' };
-const en = (text: string) => ({ 'en-US': text });
-const follows = (from: string) => ({ rules: { copy: { via: 'show_id', from, mode: 'always', follow: true } } });
 const MANY = FOLLOW_CHUNK * 2 + 1;
-
-function gigs(): Record<string, unknown> {
-  return {
-    kind: 'app',
-    manifestVersion: 1,
-    key: 'gig',
-    name: 'Gig',
-    version: '0.1.0',
-    publisher: { id: 'adminium', name: 'Adminium', url: 'https://adminium.dev' },
-    license: 'MIT',
-    description: { key: 'mft.gig.desc', fallback: 'Gigs.' },
-    categories: ['crm'],
-    compatibility: { minAdminiumVersion: '0.4.10', engines: ['postgres', 'mysql', 'sqlite'] },
-    navGroups: [{ key: 'gigs', label: en('Gigs'), order: 1 }],
-    requiredSchema: {
-      prefixed: true,
-      tables: [
-        {
-          ref: 'shows',
-          columns: [
-            id,
-            { ref: 'name', type: 'text', maxLength: 80 },
-            { ref: 'doors_at', type: 'timestamptz', nullable: true },
-            { ref: 'price', type: 'decimal', nullable: true, rules: { validation: { max: 900 } } },
-            { ref: 'owed', type: 'decimal', nullable: true, rules: { rollup: { from: 'tickets', via: 'show_id', sum: 'due' } } },
-          ],
-        },
-        {
-          ref: 'tickets',
-          columns: [
-            id,
-            { ref: 'show_id', type: 'fk', references: 'shows' },
-            { ref: 'places', type: 'int', default: 1 },
-            { ref: 'note', type: 'text', maxLength: 40, nullable: true },
-            { ref: 'doors_at', type: 'timestamptz', nullable: true, ...follows('doors_at') },
-            { ref: 'eve_at', type: 'timestamptz', nullable: true, rules: { stamp: { set: { moment: { column: 'doors_at', minus: { days: 1 } } }, on: { columns: ['doors_at'] } } } },
-            { ref: 'price', type: 'decimal', nullable: true, ...follows('price') },
-            { ref: 'due', type: 'decimal', nullable: true, rules: { formula: { mul: ['price', 'places'] } } },
-          ],
-        },
-      ],
-    },
-    roles: [],
-    pages: [{ ref: 'gig-shows', template: 'page-crud', title: { key: 't.shows', fallback: 'Shows' }, nav: { group: 'gigs', icon: 'list', order: 1 }, bindings: { rows: 'shows' } }],
-    frontends: [{ side: 'staff', kind: 'spa', entry: 'index.html', routes: { desk: '/' } }],
-  };
-}
 
 for (const [dialect, reachable] of LEGS) {
   describe.skipIf(!reachable)(`thousands of rows that follow one, on ${dialect}`, () => {
@@ -118,6 +69,32 @@ for (const [dialect, reachable] of LEGS) {
       const places = rows.reduce((sum, row) => sum + Number(row['places']), 0);
       expect(Number((await s.rows('SELECT owed FROM gig_shows WHERE id = 1'))[0]!['owed'])).toBe(12.5 * places);
     });
+
+    it('refuses a change that more than so many would each take a value of their own from, and keeps nothing of it', async () => {
+      const OWN = FOLLOW_EACH_MAX + 1;
+      await s.rows(`INSERT INTO gig_shows (id, name, price) VALUES (3, 'Numbered', 10)`);
+      for (let from = 0; from < OWN; from += 1000)
+        await s.rows(`INSERT INTO gig_tickets (id, show_id, places, price, due) VALUES ${Array.from({ length: Math.min(1000, OWN - from) }, (_one, i) => `(${String(20_000 + from + i)}, 3, ${String(from + i + 1)}, 10, ${String(10 * (from + i + 1))})`).join(', ')}`);
+      const refused = await s.change('owner', 'shows', 3, { price: 12.5 });
+      expect(said(refused), refused.body).toBe('409 FOLLOW_TOO_MANY');
+      expect(Number((await s.rows('SELECT price FROM gig_shows WHERE id = 3'))[0]!['price'])).toBe(10);
+      expect(Number((await s.rows('SELECT COUNT(*) AS n FROM gig_tickets WHERE show_id = 3 AND price <> 10'))[0]!['n'])).toBe(0);
+      // Over two shows changed at once it is one save too.
+      await s.rows(`INSERT INTO gig_shows (id, name, price) VALUES (4, 'Half', 10)`);
+      await s.rows(`UPDATE gig_tickets SET show_id = 4 WHERE show_id = 3 AND id < ${String(20_000 + OWN / 2)}`);
+      const both = await s.send('owner', 'POST', `/api/v1/data/${s.connectionId}/${s.t('shows')}/bulk`, { action: 'update', ids: [3, 4], values: { price: 12.5 } });
+      expect(said(both), both.body).toBe('409 FOLLOW_TOO_MANY');
+      expect((both.json() as { error: { message: string } }).error.message).toContain('Change fewer rows at once.');
+      expect(Number((await s.rows('SELECT COUNT(*) AS n FROM gig_shows WHERE id IN (3, 4) AND price = 10'))[0]!['n'])).toBe(2);
+      expect(Number((await s.rows('SELECT COUNT(*) AS n FROM gig_tickets WHERE show_id IN (3, 4) AND price <> 10'))[0]!['n'])).toBe(0);
+      await s.rows('UPDATE gig_tickets SET show_id = 3 WHERE show_id = 4');
+      // The same rows, all taking one value: no limit is near.
+      expect(said(await s.change('owner', 'shows', 3, { doors_at: '2027-05-10T18:00:00.000Z' }))).toBe('ok');
+      // One fewer, and the price goes through too.
+      await s.rows('DELETE FROM gig_tickets WHERE id = 20000');
+      expect(said(await s.change('owner', 'shows', 3, { price: 12.5 }))).toBe('ok');
+      await s.rows('DELETE FROM gig_tickets WHERE show_id = 3');
+    }, 120_000);
 
     it('leaves every one as it was when the last of them cannot be written', async () => {
       const before = await s.rows('SELECT id, doors_at FROM gig_tickets WHERE show_id = 1 ORDER BY id');

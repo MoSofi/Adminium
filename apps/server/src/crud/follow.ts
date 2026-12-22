@@ -38,6 +38,20 @@ type Db = Kysely<SourceDatabase>;
 /** The most child rows one change moves: a show's tickets, a stay's extras, a list's lines. */
 export const FOLLOW_MAX = 50_000;
 
+/**
+ * …of which so many take values no other of them takes (an amount worked out
+ * from each row's own number): each is a statement of its own, and the rows
+ * stay held until the last is written. Everybody else who writes them waits
+ * ten seconds and is then refused, so all of it has to be done well before.
+ */
+export const FOLLOW_EACH_MAX = 10_000;
+
+/**
+ * The most child rows that follow the rows of one multi-row write together: it is one save too. Past it the write is
+ * refused before anything is written, since rows saved first and followers after could be left apart by a stop.
+ */
+export const FOLLOW_BATCH_MAX = FOLLOW_MAX;
+
 /** How many child rows are read, worked out and written at a time, within the one write. */
 export const FOLLOW_CHUNK = 500;
 
@@ -113,6 +127,30 @@ function tooMany(table: ResolvedTable, count: number): ConflictError {
   });
 }
 
+const spelled = (count: number): string => count.toLocaleString('en-US');
+
+/** …and of a change too many of whose followers take a value of their own: seen part of the way, and all of it taken back. */
+function tooManyOwn(table: ResolvedTable, batch: boolean): ConflictError {
+  return new ConflictError(
+    `More than ${spelled(FOLLOW_EACH_MAX)} ${table.name} rows would each take a value of their own in this one save, so nothing was changed. ${batch ? 'Change fewer rows at once.' : 'Change them in smaller steps.'}`,
+    'FOLLOW_TOO_MANY',
+    { table: table.id, max: FOLLOW_EACH_MAX },
+  );
+}
+
+/** Refuse, before anything is written, a multi-row write more than `max` child rows follow together. */
+export async function refuseTooManyTogether(db: Db, view: SnapshotView, rules: TableRules | null, table: ResolvedTable, rows: BatchRows, max: number): Promise<void> {
+  const followers = await countFollowers(db, view, rules, table, rows);
+  const count = followers.reduce((sum, one) => sum + one.count, 0);
+  if (count <= max) return;
+  const most = followers.reduce((a, b) => (b.count > a.count ? b : a));
+  throw new ConflictError(
+    `${spelled(count)} rows${followers.length === 1 ? ` of ${most.table.name}` : ''} follow the ${spelled(rows.length)} rows changed here, and one save moves ${spelled(max)} at most, so nothing was changed. Change fewer rows at once.`,
+    'FOLLOW_TOO_MANY',
+    { table: most.table.id, count, max },
+  );
+}
+
 /**
  * Refuse, before anything is written, a change of `row` more than
  * {@link FOLLOW_MAX} child rows follow (a multi-row write, whose follow runs
@@ -133,6 +171,37 @@ export async function refuseTooManyFollowers(db: Db, view: SnapshotView, moved: 
     const count = Number(counted?.n ?? 0);
     if (count > FOLLOW_MAX) throw tooMany(table, count);
   }
+}
+
+type BatchRows = readonly { pk?: Row | undefined; values?: Row | undefined }[];
+
+/** How many child rows follow all the changed rows of one write, at most, per child table: counted without holding them. */
+async function countFollowers(db: Db, view: SnapshotView, rules: TableRules | null, table: ResolvedTable, rows: BatchRows): Promise<{ table: ResolvedTable; count: number }[]> {
+  const seen = new Set<string>();
+  const out: { table: ResolvedTable; count: number }[] = [];
+  for (const follow of rules?.follows ?? []) {
+    const id = `${follow.child}\u0000${follow.via}`;
+    const moved = rows.filter((row) => row.pk !== undefined && row.values !== undefined && Object.prototype.hasOwnProperty.call(row.values, follow.from));
+    if (moved.length === 0 || seen.has(id)) continue;
+    seen.add(id);
+    const [only, ...more] = table.primaryKey;
+    if (only === undefined || more.length > 0) continue;
+    const keys = moved.map((row) => row.pk![only]);
+    const child = view.table(follow.child);
+    const counted = (await db
+      .selectFrom(child.id)
+      .select((eb) => eb.fn.countAll().as('n'))
+      .where((eb) =>
+        eb(
+          db.dynamic.ref(follow.via),
+          'in',
+          follow.key === only ? (keys as never) : (eb.selectFrom(table.id).select(follow.key as never).where(only as never, 'in', keys as never) as never),
+        ),
+      )
+      .executeTakeFirst()) as { n?: unknown } | undefined;
+    out.push({ table: child, count: Number(counted?.n ?? 0) });
+  }
+  return out;
 }
 
 function rulesOf(view: SnapshotView, tableId: string): TableRules | null {
@@ -184,12 +253,16 @@ export async function followChanged(input: {
   hold?: boolean;
   /** The most rows it moves before it refuses; a write whose rows were counted before they were written moves them all. */
   max?: number;
+  /** The statements a multi-row write has made for its followers so far, over all its rows; absent, this change's own are counted. */
+  statements?: { made: number } | undefined;
   /** Writes the same changed columns to child rows by their keys (the write service's own statement): at most {@link FOLLOW_CHUNK} of them. */
   write: (table: ResolvedTable, pks: Row[], set: Row) => Promise<void>;
 }): Promise<Followed[]> {
   const { db, dialect, view, rules, before, after } = input;
   if (rules?.follows === undefined) return [];
   const out: Followed[] = [];
+  const statements = input.statements ?? { made: 0 };
+  const counted = input.statements !== undefined || input.max === undefined;
   // In table order: two writers moving two parents with the same child tables take them alike.
   const children = [...byChild(rules)].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
   for (const [child, follows] of children) {
@@ -213,12 +286,12 @@ export async function followChanged(input: {
     if (hold) query = dialect === 'postgres' ? query.forNoKeyUpdate() : query.forUpdate();
     const keys = (await query.execute()) as Row[];
     if (keys.length > max) {
-      const counted = (await db
+      const all = (await db
         .selectFrom(table.id)
         .select((eb) => eb.fn.countAll().as('n'))
         .where((eb) => eb(db.dynamic.ref(via), '=', key))
         .executeTakeFirst()) as { n?: unknown } | undefined;
-      throw tooMany(table, Number(counted?.n ?? keys.length));
+      throw tooMany(table, Number(all?.n ?? keys.length));
     }
     const written: Followed['rows'] = [];
     // A save keeps of each row only the links its totals are found by; a quote shows the rows, and keeps them whole.
@@ -250,6 +323,8 @@ export async function followChanged(input: {
         alike.set(spelled, group);
         written.push({ record: kept({ ...row, ...next }), before: kept(row) });
       }
+      statements.made += alike.size;
+      if (counted && statements.made > FOLLOW_EACH_MAX) throw tooManyOwn(table, input.statements !== undefined);
       for (const { set, pks } of alike.values()) await input.write(table, pks, set);
     }
     if (written.length > 0) out.push({ table, rules: childRules, rows: written });

@@ -116,8 +116,7 @@ The rules that keep a follow sound:
   totals behind.
 
 Up to 50,000 rows follow one changed row, all in its own save: nobody reads some of them moved and
-others not. More refuse the whole write, `409` `FOLLOW_TOO_MANY` (`details.table`, `details.count`),
-rather than leave some behind. Before Adminium 0.4.11 the most was 500. A bulk edit, an import or a
-public batch that would move a paid balance below zero through its followers, or could not write
-them under the caller's role, or would move more than that, is refused before anything is written:
-`409` `BALANCE_ONE_AT_A_TIME`. Make such changes one row at a time.
+others not. When each of them works out a value of its own from what it takes (an amount from its own
+quantity), the most is 10,000, since each is then written by itself. More refuse the whole write,
+`409` `FOLLOW_TOO_MANY` (`details.table`, `details.count`), rather than leave some behind. Before
+Adminium 0.4.12 the most was 500.
