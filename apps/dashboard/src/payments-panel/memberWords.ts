@@ -32,6 +32,8 @@ export function chipWord(chip: MemberChip): string {
       return t('payments:member.status.signupClosed', 'Sign-up closed');
     case 'firstPayment':
       return t('payments:member.status.firstPayment', 'Waiting for the first payment');
+    case 'scheduled':
+      return t('payments:member.status.scheduled', 'Starts later');
   }
 }
 

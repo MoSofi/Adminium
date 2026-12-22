@@ -5645,6 +5645,7 @@ export default {
         "ended": "Afsluttet",
         "ending": "Slutter",
         "firstPayment": "Venter på første betaling",
+        "scheduled": "Starter senere",
         "lapsed": "Bortfaldet",
         "pastDue": "Forfalden",
         "paused": "På pause",

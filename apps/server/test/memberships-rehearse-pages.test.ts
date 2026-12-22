@@ -130,7 +130,7 @@ for (const engine of META_ENGINES) {
     it("names the plan, never its key, and says a trial's end and the joining fee taken today", async () => {
       const firstChargeAt = clock + 14 * DAY;
       const trial = await signedUp({ firstChargeAt, joiningFee: '10.00' });
-      expect(await signupPage(trial)).toEqual({ label: 'Gold', name: 'Gold', amount: '49.00', currency: 'EUR', status: 'open', interval: 'month', intervalCount: 1, firstChargeAt, joiningFee: '10.00', dueToday: '10.00' });
+      expect(await signupPage(trial)).toEqual({ label: 'Gold', name: 'Gold', amount: '49.00', currency: 'EUR', status: 'open', interval: 'month', intervalCount: 1, firstChargeAt, firstChargeFor: 'trial', joiningFee: '10.00', dueToday: '10.00' });
       const now = await signedUp({ joiningFee: '10.00' });
       expect(await signupPage(now)).toMatchObject({ label: 'Gold', amount: '49.00', firstChargeAt: null, joiningFee: '10.00', dueToday: '59.00' });
       // No name sent: nothing shown, rather than the key.

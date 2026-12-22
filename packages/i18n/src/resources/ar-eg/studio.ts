@@ -5645,6 +5645,7 @@ export default {
         "ended": "منتهية",
         "ending": "تنتهي",
         "firstPayment": "بانتظار الدفعة الأولى",
+        "scheduled": "تبدأ لاحقًا",
         "lapsed": "منقضية",
         "pastDue": "متأخرة السداد",
         "paused": "متوقفة مؤقتًا",

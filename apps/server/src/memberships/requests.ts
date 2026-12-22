@@ -29,7 +29,6 @@
  * then, and signing in keeps it; or, at a service that ends only at once, that
  * nothing can.
  */
-import { addInterval } from '@adminium/add-on-contracts';
 import type { MembershipEntry } from '@adminium/manifest';
 import { connectionTenantConfig, membershipsRepo, type DsnCrypto, type Membership, type MembershipCancelRequest, type MembershipPeriod, type MetaDb } from '@adminium/meta';
 
@@ -42,6 +41,7 @@ import { cancelDeclared, endOfDay, recordSeriousRequest } from './cancel-form.js
 import { readPlan } from './link.js';
 import { dayText, momentText } from './moments.js';
 import type { MembershipPlan } from './plans.js';
+import { tellRequest } from './request-rows.js';
 import { entryOf } from './settle.js';
 import { cancelNow, runningPeriod, unusedPart, type RefundFn } from './staff.js';
 import { DAY_MS } from './states.js';
@@ -61,13 +61,13 @@ const refused = (message: string): Extract<ActionAnswer, { ok: false }> => ({ ok
  * paid period that ran then (else what is paid now), or of the minimum term.
  */
 export function earliestFromReceipt(
-  membership: Pick<Membership, 'paidThrough' | 'createdAt'>,
+  membership: Pick<Membership, 'paidThrough' | 'createdAt'> & Partial<Pick<Membership, 'startsAt' | 'termMovedBy' | 'pauseUntil'>>,
   plan: Pick<MembershipPlan, 'minimumPeriods' | 'interval' | 'intervalCount'> | null,
   periods: readonly Pick<MembershipPeriod, 'kind' | 'state' | 'startsAt' | 'endsAt'>[],
   receivedAt: number,
 ): number | null {
   const ran = periods.find((one) => one.kind === 'period' && (one.state === 'paid' || one.state === 'refunded') && one.startsAt <= receivedAt && one.endsAt > receivedAt);
-  return cancelTakesAt({ paidThrough: ran?.endsAt ?? membership.paidThrough, createdAt: membership.createdAt }, plan, addInterval);
+  return cancelTakesAt({ ...membership, paidThrough: ran?.endsAt ?? membership.paidThrough }, plan);
 }
 
 /** The app's clock. */
@@ -136,7 +136,7 @@ export async function recordLetter(
   }
   if (input.kind !== 'extraordinary') return { ok: true, endsAt, request: false };
   const fresh = (await repo.get(membership.id)) ?? membership;
-  await recordSeriousRequest(deps.meta, fresh, { source: 'letter', reason: deps.crypto.encrypt(reason), address: null, locale: input.locale, receivedAt: input.receivedAt, wishedOn: wished, fallbackAt: fresh.status === 'ended' ? null : endsAt }, now);
+  await recordSeriousRequest(deps, entry, fresh, { source: 'letter', reason: deps.crypto.encrypt(reason), address: null, locale: input.locale, receivedAt: input.receivedAt, wishedOn: wished, fallbackAt: fresh.status === 'ended' ? null : endsAt }, now);
   const app = await appOf(deps, entry, membership).catch(() => ({ appName: membership.appKey }));
   await tellPaymentManagers(
     { meta: deps.meta, now: () => now, ...(deps.hub === undefined ? {} : { hub: deps.hub }) },
@@ -211,6 +211,8 @@ export async function decideRequest(
     endsAt = membership.status === 'ended' ? membership.endedAt : (endingOf(membership) ?? request.fallbackAt);
   }
   if (decided === null) return refused('This request changed meanwhile. Look again.');
+  // The app hears that it was decided, not how: what it kept for it goes.
+  await tellRequest(deps, entry, membership, decided).catch(() => false);
   await sendDecision(deps, entry, membership, decided, { endsAt, endedNow: decision.accept && decision.end === 'now', refund: decision.accept && refunded !== false ? decision.refund : null });
   return { ok: true, request: decided, refunded };
 }

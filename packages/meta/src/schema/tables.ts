@@ -2614,6 +2614,18 @@ export interface AdminiumMembershipsTable {
   cancelledBy: ColumnType<string | null, string | null | undefined, string | null>;
   /** When that cancel arrived (wave 0235). */
   cancelReceivedAt: ColumnType<number | null, number | null | undefined, number | null>;
+  /** When it starts (wave 0260), where that is not when it was made; null otherwise. */
+  startsAt: ColumnType<number | null, number | null | undefined, number | null>;
+  /** Ended by a withdrawal (wave 0263): `contract`, `renewal`, or null. */
+  withdrawal: ColumnType<string | null, string | null | undefined, string | null>;
+  /** The day a member's own pause ends (wave 0261); null for one staff made. */
+  pauseUntil: ColumnType<number | null, number | null | undefined, number | null>;
+  /** What its pauses added to the minimum term, in milliseconds (wave 0261). */
+  termMovedBy: ColumnType<number | null, number | null | undefined, number | null>;
+  /** The joining fee agreed, for a pay-link membership that starts later (wave 0260); decimal text. */
+  joiningFee: ColumnType<string | null, string | null | undefined, string | null>;
+  /** The row of who pays (wave 0260), where that is not the member; null otherwise. */
+  payerKey: ColumnType<string | null, string | null | undefined, string | null>;
   needsLook: BoolColumn;
   needsLookReason: string | null;
   /** Unique while live; null once ended. */
@@ -2751,10 +2763,38 @@ export interface AdminiumMembershipCancelRequestsTable {
   decidedBy: Id | null;
   decidedAt: Ts | null;
   /** When an accepted end was carried out. */
+  /** The app's row that tells it of the request (wave 0262), and what that row says: `open` or `decided`. */
+  rowKey: ColumnType<string | null, string | null | undefined, string | null>;
+  rowState: ColumnType<string | null, string | null | undefined, string | null>;
   doneAt: Ts | null;
   version: number;
   createdAt: Ts;
   updatedAt: Ts;
+}
+
+/** Wave 0261 — a pause a member made themself, and where it stands. */
+export interface AdminiumMembershipPausesTable {
+  id: Id;
+  membershipId: Id;
+  connectionId: Id;
+  pauseKey: string | null;
+  periods: number;
+  fromAt: Ts;
+  untilAt: Ts;
+  movesTerm: BoolColumn;
+  fee: string | null;
+  currency: string;
+  attemptId: Id | null;
+  /** `unpaid`, `booked`, `running`, `over` or `dropped`. */
+  state: string;
+  /** The membership's id while the pause is open; null once it is not. */
+  openSlot: string | null;
+  toldAt: Ts | null;
+  tries: number;
+  nextTryAt: Ts | null;
+  createdAt: Ts;
+  updatedAt: Ts;
+  endedAt: Ts | null;
 }
 
 /** Wave 0235 — a dearer price offered to a member, and their yes. */
@@ -4077,6 +4117,7 @@ export interface MetaDB {
   adminium_membership_notices: AdminiumMembershipNoticesTable;
   adminium_membership_cancel_requests: AdminiumMembershipCancelRequestsTable;
   adminium_membership_price_offers: AdminiumMembershipPriceOffersTable;
+  adminium_membership_pauses: AdminiumMembershipPausesTable;
   adminium_trial_history: AdminiumTrialHistoryTable;
   adminium_quiz_keys: AdminiumQuizKeysTable;
   adminium_quiz_draws: AdminiumQuizDrawsTable;
@@ -4328,6 +4369,7 @@ export const META_TABLE_NAMES = [
   'adminium_membership_notices',
   'adminium_membership_cancel_requests',
   'adminium_membership_price_offers',
+  'adminium_membership_pauses',
   'adminium_trial_history',
   'adminium_quiz_keys',
   'adminium_quiz_draws',

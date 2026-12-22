@@ -16,7 +16,7 @@ import { membershipsRepo, paymentSettingsRepo, type MemberTableName } from '@adm
 import { z } from 'zod';
 
 import type { JobRegistry } from '../jobs/registry.js';
-import { canTakeBack, cancelAtEnd, undoCancel, type ActionDeps } from './actions.js';
+import { canTakeBack, cancelAtEnd, CANCELLABLE_STATUSES, undoCancel, type ActionDeps } from './actions.js';
 import { entryOf } from './settle.js';
 
 export const MEMBERSHIPS_END_EVERY_JOB = 'memberships.end-every';
@@ -77,7 +77,7 @@ export async function runEndEvery(deps: ActionDeps, name: MemberTableName, undo:
     const atOnce = new Set(kept.atOnce);
     let before: string | null = null;
     for (;;) {
-      const page = await repo.ofTable(name, { statuses: ['trialing', 'active', 'past_due', 'paused'], before, limit: PAGE });
+      const page = await repo.ofTable(name, { statuses: CANCELLABLE_STATUSES, before, limit: PAGE });
       if (page.length === 0) break;
       before = page[page.length - 1]!.id;
       for (const one of page) {

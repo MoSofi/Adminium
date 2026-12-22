@@ -68,13 +68,14 @@ export function endOfDay(day: string): string | null {
 /** The least notice a member gets of an earlier end: three days. */
 export const NOTICE_DAYS = 3;
 
-export type MemberChip = 'current' | 'trial' | 'pastDue' | 'lapsed' | 'pausing' | 'paused' | 'ending' | 'ended' | 'signupOpen' | 'signupClosed' | 'firstPayment';
+export type MemberChip = 'current' | 'trial' | 'pastDue' | 'lapsed' | 'pausing' | 'paused' | 'ending' | 'ended' | 'signupOpen' | 'signupClosed' | 'firstPayment' | 'scheduled';
 
 /**
  * The chip a membership wears. "Pausing" is a pause booked from the
  * end of what is paid while it still runs; "Ending" is a cancel at the
  * period's end; "Sign-up open" a join still open at the service; a pay-link
- * membership not yet paid waits for its first payment.
+ * membership not yet paid waits for its first payment; "Starts later" one
+ * joined with its first day still ahead.
  */
 export function chipOf(membership: Pick<MemberView, 'status' | 'way' | 'pauseFrom' | 'cancelAtPeriodEnd' | 'signupOpen'>): MemberChip {
   if (membership.status === 'ended') return 'ended';
@@ -83,6 +84,7 @@ export function chipOf(membership: Pick<MemberView, 'status' | 'way' | 'pauseFro
   if (membership.status === 'paused') return 'paused';
   if (membership.pauseFrom !== null) return 'pausing';
   if (membership.cancelAtPeriodEnd || membership.status === 'cancelling') return 'ending';
+  if (membership.status === 'scheduled') return 'scheduled';
   if (membership.status === 'trialing') return 'trial';
   if (membership.status === 'past_due') return 'pastDue';
   if (membership.status === 'lapsed') return 'lapsed';
@@ -101,4 +103,5 @@ export const CHIP_TONES: Record<MemberChip, 'pos' | 'info' | 'warn' | 'danger' |
   signupOpen: 'info',
   signupClosed: 'neutral',
   firstPayment: 'info',
+  scheduled: 'info',
 };

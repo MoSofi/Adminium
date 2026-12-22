@@ -32,7 +32,7 @@ import { createReadStream } from 'node:fs';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize, sep } from 'node:path';
 
-import { DEMO_SIGNUP_CARDS, type DemoCard, type DemoPaymentBackend, type DemoRenewalCard, type DemoSignupCard, type DemoSubscriptionBackend } from '@adminium/add-on-contracts';
+import { DEMO_SIGNUP_CARDS, FIRST_CHARGE_REASONS, type DemoCard, type DemoPaymentBackend, type DemoRenewalCard, type DemoSignupCard, type DemoSubscriptionBackend } from '@adminium/add-on-contracts';
 import { filesRepo, membershipsRepo, paymentAttemptsRepo, paymentSettingsRepo, type MetaDb } from '@adminium/meta';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
@@ -111,6 +111,7 @@ const demoSignupReply = demoReply.extend({
   interval: z.string(),
   intervalCount: z.number().int(),
   firstChargeAt: z.number().nullable(),
+  firstChargeFor: z.enum(FIRST_CHARGE_REASONS),
   joiningFee: z.string().nullable(),
   dueToday: z.string(),
 });
@@ -340,6 +341,7 @@ export function payPageRoutes(deps: PayPageDeps): FastifyPluginAsyncZod {
           interval: signup.interval,
           intervalCount: signup.intervalCount,
           firstChargeAt: signup.firstChargeAt,
+          firstChargeFor: signup.firstChargeFor,
           joiningFee: signup.joiningFee,
           dueToday: signup.dueToday,
         };

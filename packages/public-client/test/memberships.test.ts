@@ -83,6 +83,26 @@ describe('what a person holds, and what they do with it', () => {
     expect(calls.some((call) => call.url.includes('/challenge'))).toBe(false);
   });
 
+  it('joins for a child, and pauses only as it was previewed', async () => {
+    const terms = { from: '2027-02-10T09:00:00.000Z', until: '2027-04-10T08:00:00.000Z', periods: 2, shortest: 1, longest: 3, left: 2, fee: '5.00', currency: 'EUR', movesTerm: true, termEndsAt: '2027-07-10T08:00:00.000Z', termEndsAfter: '2027-09-10T08:00:00.000Z', quote: 'a'.repeat(32) };
+    const { c, calls } = client((url) => (url.endsWith('/start') ? { data: { id: 'mbr_2', next: 'scheduled', url: null, startsAt: '2027-01-25T01:00:00.000Z' } } : url.endsWith('/pause-preview') ? { data: terms } : { data: { done: true, url: url.endsWith('/pause') ? 'https://shop.example/pay/x' : null } }));
+    expect(await c.memberships.start({ plan: '7', way: 'link', for: '12', legal: { version: '1', earlyStart: false } })).toEqual({ id: 'mbr_2', next: 'scheduled', url: null, startsAt: '2027-01-25T01:00:00.000Z' });
+    expect(await c.memberships.previewPause('mbr_2')).toEqual(terms);
+    await c.memberships.previewPause('mbr_2', 2);
+    expect(await c.memberships.pause('mbr_2', terms)).toEqual({ url: 'https://shop.example/pay/x' });
+    await c.memberships.payPause('mbr_2');
+    await c.memberships.resume('mbr_2');
+    const sent = calls.filter((call) => call.init?.method === 'POST' && !call.url.includes('/challenge')).map((call) => [call.url.split('/memberships/')[1], body(call.init)]);
+    expect(sent.at(0)).toEqual(['start', expect.objectContaining({ for: '12' })]);
+    expect(sent.slice(-5)).toEqual([
+      ['pause-preview', { id: 'mbr_2' }],
+      ['pause-preview', { id: 'mbr_2', periods: 2 }],
+      ['pause', { id: 'mbr_2', periods: 2, quote: 'a'.repeat(32) }],
+      ['pause', { id: 'mbr_2' }],
+      ['resume', { id: 'mbr_2' }],
+    ]);
+  });
+
   it('reads the figure of an upgrade before it is confirmed', async () => {
     const { c, calls } = client(() => ({ data: { amount: '121.08', currency: 'USD', until: '2026-10-12T22:00:00.000Z', then: '280.00' } }));
     expect(await c.memberships.preview('mbr_1', '9')).toEqual({ amount: '121.08', currency: 'USD', until: '2026-10-12T22:00:00.000Z', then: '280.00' });

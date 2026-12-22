@@ -16,7 +16,7 @@
 import { LEGAL_EDIT_GRANT, LEGAL_FLOOR } from './legal.js';
 import { LEAVE_MIN, LEAVE_TEAM_MIN } from './leave-shape.js';
 import { DESK_MIN } from './desk-shape.js';
-import { MEMBERSHIPS_MIN } from './memberships.js';
+import { MEMBERSHIPS_MIN, MEMBERSHIP_PEOPLE_FLOOR } from './memberships.js';
 import { BEFORE_LEAD_MAX_EARLIER, OUTBOX_PRODUCERS_BEFORE, OUTBOX_PRODUCERS_EARLIER } from './outbox.js';
 import { placeholdersIn } from './placeholders.js';
 
@@ -204,6 +204,10 @@ function learningAsksWords(document: Doc, out: ManifestWord[]): void {
   });
   list(document['memberships']).forEach((entry, m) => {
     if (isDoc(entry) && isDoc(entry['plans']) && entry['plans']['content'] !== undefined) out.push({ word: 'memberships.content', path: `memberships.${String(m)}.plans.content` });
+    if (isDoc(entry) && isDoc(entry['member']) && entry['member']['startsAt'] !== undefined) out.push({ word: 'memberships.startsAt', path: `memberships.${String(m)}.member.startsAt` });
+    if (isDoc(entry) && isDoc(entry['member']) && entry['member']['payer'] !== undefined) out.push({ word: 'memberships.payer', path: `memberships.${String(m)}.member.payer` });
+    if (isDoc(entry) && (entry['pauses'] !== undefined || (isDoc(entry['plans']) && entry['plans']['memberPause'] !== undefined))) out.push({ word: 'memberships.memberPause', path: `memberships.${String(m)}.plans.memberPause` });
+    if (isDoc(entry) && entry['requests'] !== undefined) out.push({ word: 'memberships.requests', path: `memberships.${String(m)}.requests` });
   });
 }
 
@@ -875,6 +879,14 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'roles.secondFactor',
   // A membership's withdrawal by what its plan sells: recorded content ends the right at first access.
   'memberships.content',
+  // A membership that starts after the withdrawal period (MEMBERSHIP_PEOPLE_FLOOR).
+  'memberships.startsAt',
+  // A payer who is not the member: a guardian joining for a child (MEMBERSHIP_PEOPLE_FLOOR).
+  'memberships.payer',
+  // A pause the member makes themself, by the plan's own rules (MEMBERSHIP_PEOPLE_FLOOR).
+  'memberships.memberPause',
+  // A serious-reason cancel told to the app, by its ref alone (MEMBERSHIP_PEOPLE_FLOOR).
+  'memberships.requests',
   // A signed-in person downloads their own data from the customer side.
   'publicAccess.download',
   // A child of a list anyone reads (a published course's outline).
@@ -1415,6 +1427,10 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'recordClasses.noPerson': LEARNING_ASKS_FLOOR,
   'roles.secondFactor': LEARNING_ASKS_FLOOR,
   'memberships.content': LEARNING_ASKS_FLOOR,
+  'memberships.startsAt': MEMBERSHIP_PEOPLE_FLOOR,
+  'memberships.payer': MEMBERSHIP_PEOPLE_FLOOR,
+  'memberships.memberPause': MEMBERSHIP_PEOPLE_FLOOR,
+  'memberships.requests': MEMBERSHIP_PEOPLE_FLOOR,
   'publicAccess.download': LEARNING_ASKS_FLOOR,
   'publicAccess.visibleWith.open': LEARNING_ASKS_FLOOR,
   issues: LEARNING_ASKS_FLOOR,

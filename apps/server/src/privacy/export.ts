@@ -206,7 +206,7 @@ export interface PrivacyExportDeps extends PrivacyFindDeps {
   /** A person's support requests on a desk (`desk/export.ts`); none are written without it. */
   desk?: Pick<DeskExport, 'filesFor'> | undefined;
   /** A person's memberships, by their address (`memberships/privacy.ts`): without service refs or page addresses. */
-  memberships?: { exportOf(address: string, apps: AppScope): Promise<Record<string, unknown>[]> } | undefined;
+  memberships?: { exportOf(address: string, apps: AppScope, rows: readonly { connectionId: string; table: string; key: string }[]): Promise<Record<string, unknown>[]> } | undefined;
   now?: () => number;
 }
 
@@ -263,7 +263,8 @@ export async function runPrivacyExport(payload: PrivacyExportPayload, deps: Priv
       attachments.push(...desk.attachments);
     }
     if (deps.memberships !== undefined && staffId === null && phone === null) {
-      const memberships = await deps.memberships.exportOf(searchAddress(subject), scope.apps);
+      rows ??= await findPersonRows({ meta, manager: deps.manager, erasedName: await erasedNameOf(meta), now }, searchAddress(subject), scope.apps);
+      const memberships = await deps.memberships.exportOf(searchAddress(subject), scope.apps, foundRowsOf(rows));
       if (memberships.length > 0) extra.push({ id: 'memberships', rows: memberships });
     }
     if (deps.texts !== undefined) {

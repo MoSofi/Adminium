@@ -163,6 +163,7 @@ export default {
     "leave": "Leave without paying",
     "gone": "This demo payment cannot be continued. Go back to the pay page.",
     "trialThen": "Free trial until {date}, then {amount} each period.",
+    "startsOn": "Starts on {date}: the first {amount} is charged then, and the same each period after.",
     "joiningFee": "Plus a one-time joining fee of {amount}.",
     "dueToday": "Charged today: {amount}"
   },

@@ -238,8 +238,9 @@ function headLines(view: MemberPanelView, locale: string): { icon: LucideIcon; t
   const put = (id: string, icon: LucideIcon, key: string, fallback: string, args: Record<string, string>): void => {
     out.push({ id, icon, text: t(key, fallback, args) });
   };
-  if (chip === 'paused' && m.pauseFrom !== null) put('paused', CirclePause, 'payments:member.pausedSince', 'Paused since {date}', { date: dayOf(m.pauseFrom, locale) });
-  else if (m.paidThrough !== null && ['current', 'pausing', 'ending', 'pastDue'].includes(chip)) put('paid', CalendarCheck, 'payments:member.paidThrough', 'Paid through {date}', { date: dayOf(m.paidThrough, locale) });
+  if ((chip === 'paused' || chip === 'pausing') && m.pauseFrom !== null && m.pauseUntil != null) put('pausesUntil', CirclePause, 'payments:member.pausesUntil', 'Pauses from {date} to {until}, asked for by the member. It resumes by itself.', { date: dayOf(m.pauseFrom, locale), until: dayOf(m.pauseUntil, locale) });
+  else if (chip === 'paused' && m.pauseFrom !== null) put('paused', CirclePause, 'payments:member.pausedSince', 'Paused since {date}', { date: dayOf(m.pauseFrom, locale) });
+  if (m.paidThrough !== null && ['current', 'pausing', 'ending', 'pastDue'].includes(chip)) put('paid', CalendarCheck, 'payments:member.paidThrough', 'Paid through {date}', { date: dayOf(m.paidThrough, locale) });
   if (chip === 'current' && m.renewsOn !== null) {
     if (m.way === 'link') put('renews', Mail, 'payments:member.renewsLink', 'Renews by pay link · {amount} · the period from {date}', { amount: money(m.priceAmount), date: dayOf(m.renewsOn, locale) });
     else put('renews', RefreshCw, 'payments:member.renews', 'Renews {date} · {amount} · {way}', { date: dayOf(m.renewsOn, locale), amount: money(m.priceAmount), way: wayWord(m) });
@@ -267,6 +268,7 @@ function headLines(view: MemberPanelView, locale: string): { icon: LucideIcon; t
     if (m.way === 'trial') put('trial', Hourglass, 'payments:member.trialNoCard', 'Trial ends {date} · no card yet', { date: dayTimeOf(m.trialEndsAt, locale) });
     else put('trial', Hourglass, 'payments:member.trialCard', 'Trial ends {date} · first charge {amount} · {way}', { date: dayTimeOf(m.trialEndsAt, locale), amount: money(m.priceAmount), way: wayWord(m) });
   }
+  if (chip === 'scheduled' && m.startsAt != null) put('starts', Hourglass, 'payments:member.startsOn', 'Starts {date} · first charge {amount} · nothing is charged or open before', { date: dayOf(m.startsAt, locale), amount: money(m.priceAmount) });
   if (chip === 'ending') {
     if (m.paidThrough !== null) put('ends', CalendarX, 'payments:member.ends', 'Ends {date}: access until {last}.', { date: dayOf(m.paidThrough, locale), last: lastDayOf(m.paidThrough, locale) });
     else put('ends', CalendarX, 'payments:member.endsPlain', 'Ends at the end of its period.', {});
@@ -279,7 +281,7 @@ function headLines(view: MemberPanelView, locale: string): { icon: LucideIcon; t
   }
   if (chip === 'lapsed') put('lapsed', CircleX, 'payments:member.lapsed', 'The renewal failed and the payment service gave up. The member can come back by paying.', {});
   // Still running until the pause begins: "Paused since" is only for a membership the pause has reached.
-  if (chip === 'pausing' && m.pauseFrom !== null) put('pausing', CirclePause, 'payments:member.pausesFrom', 'Pauses from {date}. Nothing is charged until someone resumes.', { date: dayOf(m.pauseFrom, locale) });
+  if (chip === 'pausing' && m.pauseFrom !== null && m.pauseUntil == null) put('pausing', CirclePause, 'payments:member.pausesFrom', 'Pauses from {date}. Nothing is charged until someone resumes.', { date: dayOf(m.pauseFrom, locale) });
   if (chip === 'ended' && m.endedAt !== null) put('ended', CalendarX, 'payments:member.endedOn', 'Ended {date}', { date: dayOf(m.endedAt, locale) });
   if (m.quantity > 1) put('quantity', Info, 'payments:member.quantity', '{count} places', { count: String(m.quantity) });
   return out;

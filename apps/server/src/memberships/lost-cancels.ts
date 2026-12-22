@@ -30,7 +30,7 @@
  *
  * Looked for until every one could be asked of its service, then never again.
  */
-import { addInterval, isProviderError } from '@adminium/add-on-contracts';
+import { isProviderError } from '@adminium/add-on-contracts';
 import type { MembershipEntry } from '@adminium/manifest';
 import { auditRepo, membershipsRepo, paymentSettingsRepo, type Membership, type MembershipSettings } from '@adminium/meta';
 import { z } from 'zod';
@@ -165,7 +165,7 @@ export async function healLostCancels(deps: SettleDeps & Pick<UkNoticeDeps, 'con
     const inTrial = membership.trialEndsAt !== null && cancelledAt < membership.trialEndsAt;
     const end = inTrial ? membership.trialEndsAt : earliestFromReceipt(membership, plan, periods, cancelledAt);
     const charged = end !== null && periods.some((one) => one.kind === 'period' && (one.state === 'paid' || one.state === 'disputed') && one.startsAt >= end);
-    const answer = await cancelAtEnd(deps, entry, membership, cancelTakesAt(membership, plan, addInterval));
+    const answer = await cancelAtEnd(deps, entry, membership, cancelTakesAt(membership, plan));
     if (!answer.ok) {
       tally.away += 1;
       continue;

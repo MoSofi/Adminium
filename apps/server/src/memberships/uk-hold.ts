@@ -10,6 +10,7 @@ import { addInterval } from '@adminium/add-on-contracts';
 
 import { businessCountry } from '../privacy/business.js';
 import type { MembershipPlan } from './plans.js';
+import { termStart } from './terms.js';
 
 /** The first moment the UK rules reach: a membership made before it never does (s.275(3)). */
 export const UK_RULES_FROM = Date.UTC(2027, 0, 1);
@@ -29,9 +30,9 @@ export function ukCovers(membership: Pick<Membership, 'createdAt'>): boolean {
 /** Steps the renewal walks take at most: a daily plan over five years. */
 export const WALK_CAP = 2000;
 
-/** Where the contract's six-month marks are counted from: a trial's first charge, else the start. */
-export function contractBase(membership: Pick<Membership, 'createdAt' | 'trialEndsAt'>): number {
-  return membership.trialEndsAt !== null && membership.trialEndsAt > membership.createdAt ? membership.trialEndsAt : membership.createdAt;
+/** Where the contract's six-month marks are counted from: a trial's first charge, else the day it starts. */
+export function contractBase(membership: Pick<Membership, 'createdAt' | 'trialEndsAt'> & Partial<Pick<Membership, 'startsAt'>>): number {
+  return membership.trialEndsAt !== null && membership.trialEndsAt > membership.createdAt ? membership.trialEndsAt : termStart(membership);
 }
 
 /**
@@ -85,7 +86,7 @@ export async function ukHoldsAppMail(
   }
   if (about === 'ended') {
     // From running or cancelling: a cancel's end, a cancel now or a withdrawal, each told by the engine; a cancelled trial too.
-    const cancelled = before === 'cancelling' || before === 'active' || before === 'paused' || (before === 'trialing' && membership.cancelAtPeriodEnd);
+    const cancelled = before === 'cancelling' || before === 'active' || before === 'paused' || before === 'scheduled' || (before === 'trialing' && membership.cancelAtPeriodEnd);
     if (!cancelled) return false;
   }
   return ukRulesOn(meta, await repo.settingsFor(membership).catch(() => null));

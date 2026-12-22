@@ -286,8 +286,8 @@ for (const engine of META_ENGINES) {
 
     it('cancels at the period end, takes the cancel back, and holds the minimum term', async () => {
       const member = await paid();
-      expect(cancelTakesAt(member, plan({ minimumPeriods: 3 }), addInterval)).toBe(addInterval(member.createdAt, 'month', 3));
-      expect(cancelTakesAt(member, plan(), addInterval)).toBe(member.paidThrough);
+      expect(cancelTakesAt(member, plan({ minimumPeriods: 3 }))).toBe(addInterval(member.createdAt, 'month', 3));
+      expect(cancelTakesAt(member, plan())).toBe(member.paidThrough);
       expect(await cancelAtEnd(deps(), mapping, member, member.paidThrough)).toEqual({ ok: true });
       const ending = (await repo().get(member.id))!;
       expect(ending).toMatchObject({ status: 'cancelling', cancelAtPeriodEnd: true, renewsOn: null });
