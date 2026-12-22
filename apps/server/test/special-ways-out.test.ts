@@ -23,6 +23,8 @@ import { INSIDE_HEADER } from '../src/special/wall.js';
 import { loadSnapshotView } from '../src/data-io/snapshot-view.js';
 import { rowLimitContextForUser, rowLimitContextOf } from '../src/crud/row-limit-context.js';
 import { rowLimitFor } from '../src/crud/row-limit.js';
+import { createWriteService } from '../src/crud/write-service.js';
+import { writeStores } from '../src/crud/write-stores.js';
 import { generateApiKey } from '../src/rbac/api-keys.js';
 import { resolvePermissionSet } from '../src/rbac/resolver.js';
 import { TEST_SECRET } from './helpers.js';
@@ -182,6 +184,23 @@ describe.each(LEGS)('the ways out of a special table — %s', (dialect, availabl
     expect((await w.as('anna', 'GET', w.data('health_answers', `/${answerId}`))).statusCode).toBe(200);
     expect((await w.as('anna', 'GET', w.data('proof_files'))).statusCode).toBe(403);
     expect((await w.as('anna', 'DELETE', w.data('health_consents', '/1'))).statusCode).toBe(403);
+  });
+
+  it.skipIf(!available)('nothing that writes for somebody writes one: a rule, a file brought in, a step, a sample, an undo', async () => {
+    const writes = createWriteService(writeStores(w.h.meta));
+    const view = await loadSnapshotView(w.h.meta, w.h.connectionId);
+    const { db } = await w.h.manager.data(w.h.connectionId);
+    for (const ref of SPECIAL) {
+      const target = { connectionId: w.h.connectionId, view, table: view.table(w.id[ref]!), db, dialect };
+      for (const origin of ['automation', 'import', 'undo', 'public', 'system', 'dashboard'] as const) {
+        const context = { origin, hops: 0, actor: null, request: null } as never;
+        const values = { consent_version: 9 };
+        await expect(writes.check('create', target, context, [values]), `${origin} makes ${ref}`).rejects.toMatchObject({ details: { reason: 'special' } });
+        await expect(writes.create({ target, values, context } as never), `${origin} makes ${ref}`).rejects.toMatchObject({ details: { reason: 'special' } });
+        await expect(writes.update({ target, pk: { id: 1 }, values, before: { id: 1 }, context } as never), `${origin} changes ${ref}`).rejects.toMatchObject({ details: { reason: 'special' } });
+        await expect(writes.delete({ target, pk: { id: 1 }, before: { id: 1 }, context } as never), `${origin} removes ${ref}`).rejects.toMatchObject({ details: { reason: 'special' } });
+      }
+    }
   });
 
   it.skipIf(!available)('an API key opens none, the owner’s own included', async () => {

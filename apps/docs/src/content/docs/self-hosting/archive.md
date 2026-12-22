@@ -20,7 +20,9 @@ One file holds the whole instance, as far as one file can:
 | A list of installed catalog apps and add-ons with their versions | The packages themselves: after a restore they show as **Missing** in Admin until they are downloaded again (from Admin, or all at once by the [operator endpoint](/self-hosting/operator-endpoint/#post-apiv1operatorreinstall)), and each is checked again when it is. |
 | Secrets (connection strings, mail and AI keys), still encrypted with `ADMINIUM_SECRET` | Sessions, password-reset and invitation links, add-on trust, the Designer's live switch, and **Allow databases on this server**. |
 
-The file holds password hashes and encrypted secrets: keep it as safe as the server.
+The file holds password hashes and encrypted secrets: keep it as safe as the server. It also holds every
+row of a local SQLite database as it is, health answers and proofs included, and keeps what somebody withdraws
+after it was made: see [What Adminium cannot close](/guides/apps/health-questions/#what-adminium-cannot-close).
 
 ### Archiving a running instance
 
