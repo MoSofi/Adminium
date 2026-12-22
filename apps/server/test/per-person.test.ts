@@ -8,6 +8,7 @@
  * sent together, a refused create used to spend another's count.
  */
 import { validateManifest } from '@adminium/manifest';
+import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { app as studio } from '../../../packages/manifest/test/memberships-fixture.js';
@@ -31,6 +32,8 @@ function manifest(): Doc {
     { ref: 'posts', columns: [pk, fk('person_id', 'customers'), text('title', 40), { ref: 'kind', type: 'enum', enum: ['talk', 'news'], default: 'talk' }] },
     { ref: 'comments', columns: [pk, fk('post_id', 'posts'), text('body', 200)] },
     { ref: 'orders', columns: [pk, fk('customer_id', 'customers'), text('item', 40), { ref: 'state', type: 'enum', enum: ['open', 'paid'], default: 'open' }, text('client_key', 80, { nullable: true, unique: true })] },
+    { ref: 'albums', columns: [pk, fk('person_id', 'customers'), text('name', 40)] },
+    { ref: 'photos', columns: [pk, fk('album_id', 'albums'), text('caption', 40)] },
     { ref: 'notes', columns: [pk, fk('customer_id', 'customers', { nullable: true }), text('note', 200)] },
   );
   doc['frontends'] = [
@@ -42,6 +45,10 @@ function manifest(): Doc {
     { table: 'posts', methods: ['GET', 'POST'], select: ['id', 'title', 'kind'], writable: ['title', 'kind'], requires: ['title'], level: 'verified', claimedBy: { table: 'customers', column: 'person_id' }, perPerson: { hour: 2, day: 3 } },
     { table: 'comments', methods: ['GET', 'POST'], select: ['id', 'post_id', 'body'], writable: ['post_id', 'body'], requires: ['body'], level: 'verified', visibleWith: { table: 'posts', via: 'post_id' }, perPerson: { hour: 1 } },
     { table: 'orders', methods: ['GET', 'POST'], select: ['id', 'item', 'state'], writable: ['item', 'client_key'], requires: ['item'], defaults: { state: 'open' }, level: 'verified', claimedBy: { table: 'customers', column: 'customer_id' }, clientKey: 'client_key', dryRun: true, perPerson: { hour: 1 } },
+    // The same posts made by another entry, and photos made below an album as well as one by one: neither says a number of its own.
+    { table: 'posts', name: 'ask', methods: ['POST'], select: ['id', 'title'], writable: ['title'], requires: ['title'], level: 'verified', claimedBy: { table: 'customers', column: 'person_id' } },
+    { table: 'albums', methods: ['GET', 'POST'], select: ['id', 'name'], writable: ['name'], requires: ['name'], level: 'verified', claimedBy: { table: 'customers', column: 'person_id' }, dryRun: true, children: { photos: { via: 'album_id', writable: ['caption'], select: ['id'], max: 5 } } },
+    { table: 'photos', methods: ['GET', 'POST'], select: ['id', 'caption'], writable: ['album_id', 'caption'], requires: ['caption'], level: 'verified', visibleWith: { table: 'albums', via: 'album_id' }, perPerson: { hour: 3 } },
     { table: 'notes', methods: ['POST'], select: ['id', 'note'], writable: ['note'], requires: ['note'], level: 'verified', claimedBy: { table: 'customers', column: 'customer_id', optional: true }, humanCheck: true, anonymous: { perIpHour: 2 }, perPerson: { hour: 1 } },
   ];
   return doc;
@@ -58,7 +65,7 @@ describe.each(LEGS)('one person’s creates — %s', (dialect, available) => {
     if (!parsed.ok) throw new Error(JSON.stringify(parsed.issues));
     h = await installInvoicing(dialect, manifest());
     await mailReady(h.meta);
-    const people = ['mia', 'noor', 'ola', 'pia', 'raj', 'sam', 'tess'];
+    const people = ['mia', 'noor', 'ola', 'pia', 'raj', 'sam', 'tess', 'zoe', 'uma'];
     for (const [i, name] of people.entries()) await h.rows(`insert into customers (id, name, email) values (${String(i + 1)}, '${name}', '${name}@example.com')`);
     shop = await servePublic(h, (h.reply['publicAccess'] as { keys: Record<string, string> }).keys['customer']!);
     g = guest(shop, h);
@@ -155,6 +162,47 @@ describe.each(LEGS)('one person’s creates — %s', (dialect, available) => {
     const stranger = await make('notes_verified', { note: 'A stranger’s' }, undefined, { address, proof: 'write' });
     expect(stranger).toMatchObject({ status: 409, error: { code: 'PUBLIC_LIMIT_REACHED' } });
     expect(stranger.error?.params).toBeUndefined();
+  });
+
+  it.skipIf(!available)('counts what another entry makes of the same table, and the rows below a create', async () => {
+    const zoe = await g.signIn('zoe@example.com');
+    const asked = await make('posts_verified_2', { title: 'By the other door' }, zoe);
+    expect(asked.status, asked.text).toBe(201);
+    expect((await post(zoe)).status).toBe(201);
+    expect(await make('posts_verified_2', { title: 'Once more' }, zoe)).toMatchObject(over('hour'));
+    expect(await post(zoe)).toMatchObject(over('hour'));
+    const album = async (photos: number, dry = '') => {
+      const res = await g.request('POST', `/records/albums_verified${dry}`, { payload: { values: { name: 'Summer' }, children: { photos: Array.from({ length: photos }, (_, n) => ({ values: { caption: `No. ${String(n)}` } })) } }, session: zoe });
+      return { status: res.statusCode, id: Number((res.json() as { data?: { id: number } }).data?.id), text: res.body, error: (res.json() as { error?: Doc }).error };
+    };
+    // A quote makes none; more than the hour holds is refused whole.
+    expect((await album(3, '/dry-run')).status).toBe(200);
+    expect(await album(4)).toMatchObject(over('hour'));
+    const kept = await album(2);
+    expect(kept.status, kept.text).toBe(201);
+    expect(await album(2)).toMatchObject(over('hour'));
+    expect((await make('photos_verified', { album_id: kept.id, caption: 'The third' }, zoe)).status).toBe(201);
+    expect(await make('photos_verified', { album_id: kept.id, caption: 'A fourth' }, zoe)).toMatchObject(over('hour'));
+    // An album itself is not limited.
+    expect((await album(0)).status).toBe(201);
+    expect(await h.rows('select id from photos')).toHaveLength(3);
+  });
+
+  it.skipIf(!available)('a row that stands is counted, whatever fails after it', async () => {
+    const uma = await g.signIn('uma@example.com');
+    // The log refuses the line of the create, once the row is written.
+    await sql`create trigger no_line before insert on adminium_audit_log when new.action = 'public.record.create' begin select raise(abort, 'full'); end`.execute(h.meta.db);
+    try {
+      expect((await post(uma, 'One')).status).toBe(503);
+      expect((await make('orders_verified', { item: 'Lamp', client_key: 'order-of-uma-0000000001' }, uma)).status).toBe(503);
+    } finally {
+      await sql`drop trigger no_line`.execute(h.meta.db);
+    }
+    expect(await h.rows(`select title from posts where person_id = 9`)).toHaveLength(1);
+    expect(await h.rows(`select item from orders where customer_id = 9`)).toHaveLength(1);
+    expect((await post(uma, 'Two')).status).toBe(201);
+    expect(await post(uma, 'Three')).toMatchObject(over('hour'));
+    expect(await make('orders_verified', { item: 'Desk', client_key: 'order-of-uma-0000000002' }, uma)).toMatchObject(over('hour'));
   });
 
   it.skipIf(!available)('keeps no name of who was counted', async () => {

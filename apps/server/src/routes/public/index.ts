@@ -66,8 +66,9 @@ import { legalInstallOf, legalWordOf } from '../../legal/store.js';
 import { legalForRefs, servedLegal, serverLanguageOf } from '../../legal/served.js';
 import { LegalVersionRefused } from '../../legal/order-version.js';
 import type { ConnectionManager, SourceDatabase } from '../../connections/manager.js';
-import { copyFileIds, purgeRowFiles, scrubAuditImages, scrubRemovedRows, type ImageTarget } from '../../privacy/erase-meta.js';
-import { forgetChoice, forgottenFiles, ForgetStepGone, type ForgetChoice, type ForgottenRow } from '../../privacy/forget-choice.js';
+import { scrubAuditImages, scrubRemovedRows, type ImageTarget } from '../../privacy/erase-meta.js';
+import { forgetChoice, ForgetStepGone, type ForgetChoice, type ForgottenRow } from '../../privacy/forget-choice.js';
+import { filesOf, LET_GO_JOB, letGoOf, noteLetGo, registerLetGoJob, type LetGoDeps } from '../../privacy/let-go.js';
 import { blankOwnCopies, keptOn, ownCopyTables } from '../../privacy/forget-copies.js';
 import { parcelRowsOfPerson } from '../../privacy/forget-labels.js';
 import { eraseLabelsOfRows } from '../../shipping/labels.js';
@@ -259,7 +260,7 @@ import {
   subjectOf,
   tryCode,
 } from '../../public-api/claim-code.js';
-import { chargePerson, type PersonCharge } from '../../public-api/person-caps.js';
+import { capsOn, chargePeople, type PersonCharge } from '../../public-api/person-caps.js';
 import { capKey, chargeAnonymous, linkFreeText, notPlain, PLAIN_TEXT_REFUSED, plainColumn, plainRule } from '../../public-api/anonymous-caps.js';
 import { notPlainOn, recentPlainTextOn } from '../../public-api/plain-text-on.js';
 import { appContact } from '../../outbox/sender.js';
@@ -1894,7 +1895,9 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
       }
       // A search spends the list's own counter as well as its own: never more reads of the list than the list allows.
       if (searching && listRate !== null && !admit(reply, limiter.hitEndpoint({ ...counted, ref, kind: key.kind }, listRate, cost))) return null;
-      if (!admit(reply, limiter.hitEndpoint({ ...counted, ref: bucket ?? ref, kind: key.kind }, rated, cost))) return null;
+      // Searches are counted by the person, however many browsers they are signed in on: each may read the whole table.
+      const byPerson = searching && session !== null && session !== undefined ? { ...counted, sessionId: `${session.grant.ref}:${session.guardian ?? String(session.grant.value)}` } : counted;
+      if (!admit(reply, limiter.hitEndpoint({ ...byPerson, ref: bucket ?? ref, kind: key.kind }, rated, cost))) return null;
     } else if (!admit(reply, limiter.hit(counts, counted))) {
       return null;
     }
@@ -2299,16 +2302,34 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
     return { ...session, grant: { ...session.grant, value: value as never }, guardian: String(session.grant.value) };
   };
 
-  /** Who a create is counted for where the entry limits what one signed-in person makes (`perPerson`); undefined when it does not, or nobody signed in. */
-  const personChargeOf = (
+  /**
+   * Who a create is counted for, a table at a time, where an entry of the key limits what one signed-in person makes of
+   * it (`perPerson`): the row itself, and the rows made below it. Empty when none does, or nobody signed in.
+   */
+  const personChargesOf = (
     ok: { key: ResolvedKey; session: PublicSessionContext | null },
-    found: { resource: CompiledResource; table: ResolvedTable },
+    found: { resource: CompiledResource; table: ResolvedTable; view: SnapshotView },
     ref: string,
-  ): PersonCharge | undefined => {
-    const caps = found.resource.perPerson;
-    if (caps === undefined || ok.session === null) return undefined;
-    const people = ok.key.scope.byRef.get(ok.session.grant.ref)?.table ?? ok.session.grant.ref;
-    return { caps, key: capSecret, keyId: ok.key.keyId, connectionId: ok.key.connectionId, table: found.table.id, ref, session: ok.session, people };
+    below: readonly { table: string; rows: number }[] = [],
+  ): PersonCharge[] => {
+    const session = ok.session;
+    if (session === null) return [];
+    const limited = [...ok.key.scope.byRef.values()].filter((entry) => entry.perPerson !== undefined);
+    if (limited.length === 0) return [];
+    const entries = limited.flatMap((entry) => {
+      try {
+        return [{ entry, table: found.view.table(entry.table).id }];
+      } catch {
+        return [];
+      }
+    });
+    const people = ok.key.scope.byRef.get(session.grant.ref)?.table ?? session.grant.ref;
+    const makes = new Map([[found.table.id, 1]]);
+    for (const { table, rows } of below) if (rows > 0) makes.set(table, (makes.get(table) ?? 0) + rows);
+    return [...makes].flatMap(([table, times]) => {
+      const caps = capsOn(entries, table, table === found.table.id ? found.resource.perPerson : undefined);
+      return caps === undefined ? [] : [{ caps, key: capSecret, keyId: ok.key.keyId, connectionId: ok.key.connectionId, table, ref, session, people, times }];
+    });
   };
   const personLimit = (reply: FastifyReply, per: 'hour' | 'day') =>
     fail(reply, 409, 'PUBLIC_LIMIT_REACHED', per === 'hour' ? 'You have made as many of these as one person can in an hour. Please try again later.' : 'You have made as many of these as one person can in a day. Please try again tomorrow.', { per });
@@ -2858,6 +2879,9 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
       await sendChildLoginAgain({ meta, manager, crypto: addressCrypto, addressSecret }, { keyId: keyed.keyId, appKey: keyed.managedBy, ref: identity.ref, ...at, address, waiting: inOrder, base, surface, locale, now });
     };
     // A link's job on the shared queue, and the watch on a signed-in person's address.
+    /** What a forgotten person's rows let go of (`privacy/let-go.ts`), for the delete and for the job that makes sure. */
+    const letGoDeps: LetGoDeps = { meta, storage: deps.storage, calendars: deps.calendars, changed: (connectionId, table) => invalidateWidgetData(app, connectionId, table) };
+    if (app.hasDecorator('jobs') && !app.jobs.registry.has(LET_GO_JOB)) registerLetGoJob(app.jobs.registry, { ...letGoDeps, manager });
     if (app.hasDecorator('jobs')) registerSignInLinkJob(app.jobs.registry, { ...linkDeps, waiting: sendWaiting, logger: app.log, hostFor: hostForOf(app), ownAddress: deps.deskLinks?.ownAddress });
     if (deps.stats !== undefined) {
       const stats = deps.stats;
@@ -4084,9 +4108,10 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
       }
       // A quote is never charged, nor told a cap is spent: a cap counts what was made, a quote makes nothing, and its
       // save is told (the plain-text rule, which judges the values, is the quote's as the save's).
-      const mine = dry ? undefined : personChargeOf(ok, found, ref);
-      if (mine !== undefined) {
-        const charge = await chargePerson(challenges, mine, Date.now());
+      const below = (nodes: readonly TreeNode[]): { table: string; rows: number }[] => nodes.flatMap((node) => [{ table: node.target.table.id, rows: 1 }, ...below(node.children)]);
+      const mine = dry ? [] : personChargesOf(ok, found, ref, below(level1));
+      if (mine.length > 0) {
+        const charge = await chargePeople(challenges, mine, Date.now());
         if (!charge.ok) return personLimit(reply, charge.per);
         releasePerson = charge.release;
       }
@@ -4160,6 +4185,8 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
       }
       let rootRow: Row | null = null;
       let outcome: TreeOutcome;
+      /** The rows are there: an error after this (the audit row, a rule's event) takes nothing back of what was counted for them. */
+      let stands = false;
       try {
         // A quote finds and makes nobody, and holds nothing: it asks of the person what the save would refuse first.
         if (dry && finder !== null && people !== null && !signedInPerson && plausibleAddress(values[finder.email])) {
@@ -4214,7 +4241,10 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
           ...(ownRows === undefined ? {} : { ownRows }),
           ...(finds && people !== null ? { locks: personLocks(target(people.table), people.table.id, values[finder!.email]) } : {}),
           ...(carry === undefined ? {} : { inside: carry }),
-          announce,
+          announce: async (row) => {
+            stands = true;
+            await announce(row);
+          },
           mapError: refuseTree,
         });
         try {
@@ -4232,6 +4262,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
           }
         }
       } catch (error) {
+        if (stands) throw error;
         // Nothing was made: the guest's files wait for the next try, and a signed-in person's count is as it was.
         await held.release();
         await releasePerson?.();
@@ -4440,7 +4471,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
             values,
             context,
             caps: found.resource.anonymous,
-            person: personChargeOf(ok, found, request.params.ref),
+            person: personChargesOf(ok, found, request.params.ref),
             charge: found.resource.anonymous !== null && (ok.session === null || found.resource.claim === null) ? { keyId: ok.key.keyId, ref: request.params.ref, ip: request.ip } : null,
             mapError: refuseWriteThrough(found.resource, 'create', found.table),
             recorded: async (_row, createdRef) => {
@@ -6708,6 +6739,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         const video = await deps.video.find(value.trim());
         if (video === null || video.connectionId !== ok.key.connectionId || video.entityTable !== entityTable || video.entityId !== entityId || video.column !== column) return null;
         await touchKey(ok.key.keyId);
+        await firstAccessOf(meta, found.gave, 1, Date.now());
         return { kind: 'video', video, resource: found.resource, entityTable, entityId };
       }
       const fileId = fileIdOf(value);
@@ -6727,6 +6759,8 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
       const mail = file.kind === MAIL_FILE_KIND ? ((await deps.mailFileServed?.(file.id)) ?? null) : undefined;
       if (mail === null) return null;
       await touchKey(ok.key.keyId);
+      // A film opened by its link is opened, whether or not its list was read first.
+      await firstAccessOf(meta, found.gave, 1, Date.now());
       return { file, mail, resource: found.resource, entityTable, entityId };
     };
     /** The rows of a page whose pictures a signed-in reader asks for: those they may read, and the files each names. */
@@ -6764,12 +6798,15 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
       });
       await withheld.prepare(found.db, result.data);
       const read = new Map(result.data.map((row) => [pkLabel(found.table, row), withheld.apply(row)[column]]));
-      return [...asked].flatMap(([label, id]) => {
+      const pictured = [...asked].flatMap(([label, id]) => {
         const value = read.get(label);
         const one = fileIdOf(value);
         const files = one === null ? fileIdsIn(value) : [one];
         return files.length === 0 ? [] : [{ asked: id, tableId: found.table.id, entityId: label, files }];
       });
+      // Pictures asked for are rows opened, as a read of the list is.
+      await firstAccessOf(meta, found.gave, pictured.length, Date.now());
+      return pictured;
     };
     const linkDoor: Pick<MediaRouteDeps, 'keyById' | 'keyRefusal' | 'sessionAlive'> = {
       keyById: async (keyId) => {
@@ -8943,15 +8980,6 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
             return fail(reply, 409, 'PUBLIC_MEMBERSHIP_RUNNING', STILL_PAYING[paying.reason], { reason: paying.reason, ...(paying.until === null ? {} : { until: new Date(paying.until).toISOString() }) });
           }
         }
-        /*
-         * What somebody else pays for them ends with what was paid, as when the
-         * owner erases them: nobody goes on paying for a person with no name.
-         * First of all, so a payment service that cannot be told leaves them as they were.
-         */
-        if (deps.memberships?.endPaidByOthers !== undefined && found.table.primaryKey.length === 1) {
-          const ended = await deps.memberships.endPaidByOthers([{ connectionId: ok.key.connectionId, table: found.table.id, key: rowKeyOf(found.table, row) }]);
-          if (ended.away > 0) return fail(reply, 503, 'PUBLIC_UPSTREAM_UNAVAILABLE', 'This cannot be done right now. Try again later.');
-        }
         // What they chose, held against the tables as they are now, before anything is changed.
         let chosen: ForgetChoice | null = null;
         if (answer !== undefined) {
@@ -8970,6 +8998,15 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
             request.log.warn({ err: error }, 'what a person chose about what they made cannot be done');
             return fail(reply, 409, 'PUBLIC_WRITE_REFUSED', 'That write was refused.');
           }
+        }
+        /*
+         * What somebody else pays for them ends with what was paid, as when the
+         * owner erases them: nobody goes on paying for a person with no name.
+         * Before anything of theirs is changed, so a payment service that cannot be told leaves them as they were.
+         */
+        if (deps.memberships?.endPaidByOthers !== undefined && found.table.primaryKey.length === 1) {
+          const ended = await deps.memberships.endPaidByOthers([{ connectionId: ok.key.connectionId, table: found.table.id, key: rowKeyOf(found.table, row) }]);
+          if (ended.away > 0) return fail(reply, 503, 'PUBLIC_UPSTREAM_UNAVAILABLE', 'This cannot be done right now. Try again later.');
         }
         const oldAddress = row[person.claim.email];
         const values: Row = {};
@@ -9029,35 +9066,19 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
             return fail(reply, 409, 'PUBLIC_WRITE_REFUSED', 'That write was refused.');
           }
         }
-        // What the rows a choice wrote let go of: their files, their words in the log and the removed rows, their lines in staff calendars.
-        const letGo = async (rows: readonly ForgottenRow[]): Promise<void> => {
-          if (rows.length === 0) return;
-          for (const table of new Set(rows.map((one) => one.table.id))) invalidateWidgetData(app, ok.key.connectionId, table);
-          // Out of reach at once, then deleted. One that cannot be deleted now is in the bin, whose sweep tries again.
-          try {
-            const files = await copyFileIds(meta, forgottenFiles(ok.key.connectionId, rows));
-            for (const id of files) await filesRepo(meta).markDeleted(id, now);
-            if (deps.storage !== undefined) await purgeRowFiles(meta, deps.storage, files, now);
-          } catch (error) {
-            request.log.warn({ err: error }, 'a forgotten person\'s files could not all be deleted');
-          }
-          try {
-            const byTable = new Map<string, Map<string, string[]>>();
-            for (const one of rows) byTable.set(one.table.id, (byTable.get(one.table.id) ?? new Map<string, string[]>()).set(one.key, one.emptied));
-            const images = [...byTable].map(([table, columns]): ImageTarget => ({ connectionId: ok.key.connectionId, table, keys: [...columns.keys()], columns, own: false }));
-            const removed = await scrubRemovedRows(meta, images, []);
-            await scrubAuditImages(meta, [...images, ...removed.copies]);
-          } catch (error) {
-            request.log.warn({ err: error }, 'what the log kept of a forgotten person\'s rows could not all be emptied');
-          }
-          await deps.calendars?.onErased({ address: '', rows: rows.map((one) => ({ connectionId: ok.key.connectionId, table: one.table.id, key: one.key })) }).catch((error: unknown) => {
-            request.log.warn({ err: error }, 'a forgotten person\'s calendar events could not be queued');
-          });
+        // What the rows a choice writes let go of: written down before the write stands, done once it does (`privacy/let-go.ts`).
+        const letGone: LetGoDeps = {
+          ...letGoDeps,
+          failed: (error, what) => request.log.warn({ err: error, what }, 'what a forgotten person\'s rows let go of could not all be removed; tried again later'),
+        };
+        const letGo = async (rows: readonly ForgottenRow[]): Promise<void> => letGoOf(letGone, ok.key.connectionId, rows, await filesOf(meta, ok.key.connectionId, rows));
+        const coming = async (rows: readonly ForgottenRow[]): Promise<void> => {
+          if (app.hasDecorator('jobs')) await noteLetGo(meta, (job) => app.jobs.enqueue(job), ok.key.connectionId, rows);
         };
         // Somebody with a great many rows: most of them now, a part at a time, so the last transaction holds few.
         if (chosen !== null) {
           try {
-            if (!(await chosen.before(found.db, letGo))) return busy(reply);
+            if (!(await chosen.before(found.db, letGo, coming))) return busy(reply);
           } catch (error) {
             request.log.warn({ err: error }, 'what a forgotten person made could not be changed');
             if (lostRace(error)) return busy(reply);
@@ -9113,7 +9134,23 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
           if (error instanceof LegalVersionRefused) return legalRefused(reply, error);
           throw error;
         }
+        /*
+         * It stands. Signed out everywhere before anything else is seen to:
+         * another browser of theirs may have been writing all along, and what
+         * it wrote since the choice read their rows is chosen about too.
+         */
+        await sessions.endBySubject(person.subject, 'forgotten', now);
         await letGo(left);
+        for (let tries = 1; chosen !== null; tries += 1) {
+          try {
+            await chosen.after(found.db, letGo, coming);
+            break;
+          } catch (error) {
+            if (lostRace(error) && tries < 3) continue;
+            request.log.warn({ err: error }, 'what a forgotten person wrote during the delete could not be changed');
+            break;
+          }
+        }
         // Those rows were written without an announcement, now committed: what they put in staff calendars is written again, nameless.
         if (blanked.length > 0) {
           await deps.calendars?.onErased({ address: '', rows: blanked.map((one) => ({ connectionId: ok.key.connectionId, ...one })) }).catch((error: unknown) => {
@@ -9142,7 +9179,6 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         } catch (error) {
           request.log.warn({ err: error }, 'what the log kept of a forgotten person could not all be emptied');
         }
-        await sessions.endBySubject(person.subject, 'forgotten', now);
         if (typeof oldAddress === 'string' && oldAddress !== '') {
           await challenges.revokeLinks(linkSubject(hashAddress(addressSecret, oldAddress)), [ok.key.keyId], now);
           if (plausibleAddress(oldAddress)) {

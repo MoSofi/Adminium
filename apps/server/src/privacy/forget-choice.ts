@@ -95,7 +95,11 @@ function stepsOn(view: SnapshotView, person: ResolvedTable, steps: readonly Forg
   });
 }
 
-const rolesOf = (step: Step): Map<string, ErasedRole> => new Map((step.empty ?? []).map((column) => [column, step.resolved.columns.get(column)?.logicalType === 'json' ? 'json' : 'other']));
+const rolesIn = (table: ResolvedTable, columns: readonly string[]): Map<string, ErasedRole> => new Map(columns.map((column) => [column, table.columns.get(column)?.logicalType === 'json' ? 'json' : 'other']));
+const rolesOf = (step: Step): Map<string, ErasedRole> => rolesIn(step.resolved, step.empty ?? []);
+
+/** Whether a row still holds something in columns a choice empties: its delete was refused, or it was filled again since. */
+export const stillFilled = (table: ResolvedTable, row: Row, columns: readonly string[]): boolean => Object.keys(blankRow(table, row, rolesIn(table, columns), 'sqlite', '', new Map()).values).length > 0;
 
 /** A value a choice sets, as the column keeps it: a yes or a no where the database keeps those as a number (a bool on SQLite) is one here too. */
 function storedAs(step: Step, column: string, value: string | boolean, dialect: Dialect): unknown {
@@ -230,33 +234,54 @@ function grouped(starts: readonly ClimbStart[]): ClimbStart[] {
   return [...out].map(([rollup, keys]) => ({ rollup, keys: [...keys.values()] }));
 }
 
+/** The rows the next write of `limit` rows takes, as it would leave them. Nothing is written or held. */
+async function rowsComing(db: Db, input: ForgetChoiceInput, steps: readonly Step[], limit: number): Promise<ForgottenRow[]> {
+  const out: ForgottenRow[] = [];
+  for (const step of steps) {
+    if (out.length >= limit) break;
+    for (const row of await rowsOf(db, input.dialect, step, input.personKey, limit - out.length, false)) out.push({ table: step.resolved, key: rowKeyOf(step.resolved, row), before: row, emptied: changeOf(step, row, input.dialect).emptied });
+  }
+  return out;
+}
+
 export interface ForgetChoice {
   /**
    * Before the transaction: nothing for most people; for somebody with more than {@link AT_ONCE} rows, batches of
    * them, each in a transaction of its own, until few enough are left. False when time ran out first.
    * `wrote` hears of each batch once it stands: its files and what the log kept go then, for asking again finds these rows no more.
+   * `coming` hears of it right before, and of the rows left for the transaction: a server stopped after the write has them written down (`let-go.ts`).
    */
-  before(db: Db, wrote: (rows: readonly ForgottenRow[]) => Promise<void>, now?: () => number): Promise<boolean>;
+  before(db: Db, wrote: (rows: readonly ForgottenRow[]) => Promise<void>, coming?: (rows: readonly ForgottenRow[]) => Promise<void>, now?: () => number): Promise<boolean>;
   /** Inside the transaction that empties the person's own row: every row that is left. */
   inside(db: Db): Promise<ForgottenRow[]>;
+  /** Once the person's sessions have ended: what one of them still wrote while the delete ran, in a transaction of its own. */
+  after(db: Db, wrote: (rows: readonly ForgottenRow[]) => Promise<void>, coming?: (rows: readonly ForgottenRow[]) => Promise<void>): Promise<void>;
 }
 
 /** One choice, ready to be carried out. Throws {@link ForgetStepGone} when the app's tables are not as it names them. */
 export function forgetChoice(input: ForgetChoiceInput): ForgetChoice {
   const steps = stepsOn(input.view, input.person, input.steps, input.kept);
   return {
-    async before(db, wrote, now = Date.now) {
+    async before(db, wrote, coming = async () => undefined, now = Date.now) {
       const until = now() + BATCHES_FOR_MS;
       while ((await rowsToWrite(db, input.dialect, steps, input.personKey, AT_ONCE + 1)) > AT_ONCE) {
         if (now() > until) return false;
+        await coming(await rowsComing(db, input, steps, BATCH));
         const done = await db.transaction().execute((trx) => writeSteps(trx, input, steps, BATCH));
         await wrote(done);
         // Nothing moved though rows are left: a value the database gives back differently than it was written. The transaction below settles it.
         if (done.length === 0) break;
       }
+      await coming(await rowsComing(db, input, steps, AT_ONCE));
       return true;
     },
     inside: (db) => writeSteps(db, input, steps, null),
+    async after(db, wrote, coming = async () => undefined) {
+      const late = await rowsComing(db, input, steps, AT_ONCE);
+      if (late.length === 0) return;
+      await coming(late);
+      await wrote(await db.transaction().execute((trx) => writeSteps(trx, input, steps, null)));
+    },
   };
 }
 

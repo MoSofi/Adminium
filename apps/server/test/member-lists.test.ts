@@ -161,6 +161,14 @@ describe.each(LEGS)("a member's lists — %s", (dialect, available) => {
     await start('2', '7');
     olas = await start('3', '8');
     const keys = (h.reply['publicAccess'] as { keys: Record<string, string> }).keys;
+    // The order lines at 60 because somebody said so, as an app made on this Adminium may: the usual number, named.
+    const { scopeId } = await h.meta.db.selectFrom('adminium_public_keys').select('scopeId').where('id', '=', keys['customer']!).executeTakeFirstOrThrow();
+    const scope = await h.meta.db.selectFrom('adminium_public_scopes').select('document').where('id', '=', scopeId).executeTakeFirstOrThrow();
+    const document = JSON.parse(scope.document) as { resources: { ref: string; rate?: { max: number; windowMs: number; usual?: true } }[] };
+    const lines = document.resources.find((one) => one.ref === 'order_lines_verified')!;
+    expect(lines.rate).toEqual({ max: 60, windowMs: 60_000, usual: true });
+    delete lines.rate!.usual;
+    await h.meta.db.updateTable('adminium_public_scopes').set({ document: JSON.stringify(document) }).where('id', '=', scopeId).execute();
     shop = await servePublic(h, keys['customer']!);
     g = guest(shop, h);
     mia = await g.signIn('mia@example.com');
@@ -309,6 +317,8 @@ describe.each(LEGS)("a member's lists — %s", (dialect, available) => {
     for (let n = 0; n < 31 && last === 200; n += 1) last = (await search()).status;
     expect(last).toBe(429);
     expect((await ask(POSTS, {}, noor)).status).toBe(200);
+    // Another browser of hers is the same person; somebody else is not.
+    expect((await ask(POSTS, { q: 'hello' }, await g.signIn('noor@example.com'))).status).toBe(429);
     expect((await ask(POSTS, { q: 'hello' }, mia)).status).toBe(200);
   });
 
@@ -322,6 +332,10 @@ describe.each(LEGS)("a member's lists — %s", (dialect, available) => {
     // Another list, and another session, are as before.
     expect((await ask(LINES, { limit: '1' }, one)).status).toBe(200);
     expect((await ask(ORDERS, { limit: '1' }, two)).status).toBe(200);
+    // An author who says 60 means 60.
+    const said: number[] = [];
+    for (let i = 0; i < 61; i += 1) said.push((await ask(LINES, { limit: '1' }, two)).status);
+    expect([said[59], said[60]]).toEqual([200, 429]);
     const stranger: number[] = [];
     for (let i = 0; i < 61; i += 1) stranger.push((await g.request('GET', ORDERS, { address: '203.0.113.60' })).statusCode);
     expect([stranger[59], stranger[60]]).toEqual([404, 429]);

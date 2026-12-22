@@ -210,6 +210,20 @@ export function manifestWarnings(manifest: Manifest): ManifestIssue[] {
       message: `anonymous counts only what nobody signed in for, and every create on "${entry.table}" here is signed in, so it counts nothing: limit what one person makes with perPerson`,
     });
   });
+  // A table one person makes so many rows of, which somebody not signed in makes as many of as they like: signing out goes round the number.
+  (manifest.publicAccess ?? []).forEach((entry, e) => {
+    const signedIn = entry.level !== undefined || (entry.claimedBy !== undefined && entry.claimedBy.optional !== true) || entry.visibleWith !== undefined || entry.holds !== undefined || entry.claim !== undefined;
+    if (signedIn || entry.claimedBy?.optional !== true && entry.claimedBy !== undefined || !entry.methods.includes('POST')) return;
+    const { perValue, perKeyHour, perIpHour } = entry.anonymous ?? {};
+    if (perValue !== undefined || perKeyHour !== undefined || perIpHour !== undefined) return;
+    const made = [entry.table, ...Object.keys(entry.children ?? {})];
+    const limited = made.find((table) => (manifest.publicAccess ?? []).some((other) => other.table === table && other.perPerson !== undefined && (other.key ?? 'customer') === (entry.key ?? 'customer')));
+    if (limited === undefined) return;
+    out.push({
+      path: `publicAccess.${String(e)}`,
+      message: `perPerson limits what a signed-in person makes of "${limited}", and this entry makes its rows for somebody who is not signed in, with no limit: say one with anonymous (perIpHour), or ask for a sign-in`,
+    });
+  });
   // A plain-text column longer than its plain text takes: the end of what a guest types is refused.
   out.push(...plainTextLengthWarnings(manifest.publicAccess ?? [], manifest.requiredSchema?.tables ?? []));
   // A picture visitors see, in a column that takes files larger than one served to them.

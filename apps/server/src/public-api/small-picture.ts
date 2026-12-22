@@ -41,15 +41,15 @@ interface WorkerInput {
   side: number;
 }
 
-/** `none`: this picture has no small one. `busy`: ask again another time. */
-export type SmallPicture = { kind: 'made'; bytes: Buffer } | { kind: 'none' } | { kind: 'busy' };
+/** `none`: this picture has no small one. `busy`: ask again another time. `slow`: it took too long, for itself or for a server with much to do. */
+export type SmallPicture = { kind: 'made'; bytes: Buffer } | { kind: 'none' } | { kind: 'busy' } | { kind: 'slow' };
 
 /** Whether a picture of this kind and size is worth making small. */
 export function worthSmall(picture: { mime: string; width: number; height: number }): boolean {
   return picture.mime !== 'image/gif' && Math.max(picture.width, picture.height) > SMALL_PICTURE_SIDE && picture.width * picture.height <= LIMITS.pixels;
 }
 
-function inThread(bytes: Buffer, mime: string): Promise<Buffer | null> {
+function inThread(bytes: Buffer, mime: string): Promise<Buffer | null | 'slow'> {
   // A copy the thread owns: a Buffer may be a window on a pool shared with other data.
   const own = new Uint8Array(bytes.byteLength);
   own.set(bytes);
@@ -79,7 +79,10 @@ function inThread(bytes: Buffer, mime: string): Promise<Buffer | null> {
       resolve(made === null ? null : Buffer.from(made.buffer, made.byteOffset, made.byteLength));
       void worker.terminate().catch(() => undefined);
     };
-    const timer = setTimeout(() => settle(null), LIMITS.timeoutMs);
+    const timer = setTimeout(() => {
+      if (!settled) resolve('slow');
+      settle(null);
+    }, LIMITS.timeoutMs);
     worker.stdout.resume();
     worker.stderr.resume();
     worker.once('message', (made: Uint8Array | null) => settle(made));
@@ -108,6 +111,7 @@ export async function makeSmall(bytes: Buffer, mime: string): Promise<SmallPictu
   running = true;
   try {
     const made = await inThread(bytes, mime);
+    if (made === 'slow') return { kind: 'slow' };
     // One that came out larger than what it was made from is not worth keeping.
     return made === null || made.length >= bytes.length ? { kind: 'none' } : { kind: 'made', bytes: made };
   } finally {

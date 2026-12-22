@@ -4769,8 +4769,9 @@ nothing else: no joins, no codes, no columns of a row it links to. A mail holds 
   person was put out, or the row was hidden or removed; `failed` when the entry is not there any more. When the database
   cannot be asked the message waits: it never goes unjudged.
 - A mail with `readsAs` carries no `attach`, keeps no `was`, and lists only the reader's own rows.
-- **Only the row it is about is judged.** Another row the message links is printed as the template says: link the row
-  `readsAs` names, and take the rest from a list.
+- **Only the row it is about is judged, so only that row is printed.** A template that names another row, by another
+  link or through this one (`{{comment.post.title}}`), is refused at install, and one that staff edited later prints
+  nothing there. Take the rest from a list.
 - The message rows themselves are data of your app. An entry that shows a person their messages must be judged the same way.
 
 The words are `outbox.readsAs`, `outbox.except`, `outbox.onlyWithRows` and `emailTemplates.rowsAsReader`.
@@ -7070,8 +7071,11 @@ the manifest names.
 
 `hour` (1–1000) is the last 60 minutes and `day` (1–5000) the last 24 hours; give one or both. The
 count belongs to the person's own row, so a second device or a new sign-in shares it, and to the
-table, so two entries that make the same rows share it too. A guardian who writes for a child counts
-as the child. A create that is refused, a retry of one that went through, and a quote count nothing.
+table: another entry of the key that makes the same rows is held to it too, by the smallest number
+any of them says, and so are rows made as `children` of another create, each counted. A guardian who
+writes for a child counts as the child. A create that is refused, a retry of one that went through,
+and a quote count nothing. The check warns where an entry without a sign-in makes the same rows with
+no limit of its own.
 
 Over it, the create is refused `409` `PUBLIC_LIMIT_REACHED` with `params.per`, `hour` or `day`. The
 entry needs `POST` and a sign-in (`claimedBy`, `visibleWith`, `holds` or `level`), and takes no

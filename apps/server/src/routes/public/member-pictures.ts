@@ -50,6 +50,10 @@ import { publicErrorReply, type PublicErrorCode } from './schema.js';
 export const PICTURE_LINK_ROWS = 100;
 export const PICTURE_LINKS_MAX = 200;
 
+/** How often a picture that takes too long to make small is tried, and how long is waited before the next time (twice as long after the second). */
+export const SLOW_TRIES = 3;
+export const SLOW_WAIT_MS = 10 * 60_000;
+
 /** One row an entry gave this reader: its key as they asked for it, where its files belong, and the files its column names. */
 export interface PicturedRow {
   asked: string;
@@ -125,12 +129,14 @@ const pictureQuery = z.object({ size: z.literal('small').optional() });
 
 export function registerMemberPictures(app: FastifyInstance, deps: MemberPictureDeps): void {
   const files = filesRepo(deps.meta);
-  const now = deps.now ?? Date.now;
+  const now = deps.now ?? (() => Date.now());
   const cache = createPictureCache();
   const kept = deps.storage === undefined ? null : createPictureStore(deps.storage);
   const keptSmall = deps.storage === undefined ? null : createPictureStore(deps.storage, 'small');
   /** Pictures found to have no small one: shown as they are, without being unpacked again. */
   const noSmall = new Set<string>();
+  /** Pictures that took too long, how often, and until when none is made: one slow moment of the server is not for good, and one hard picture is not tried for ever. */
+  const slow = new Map<string, { tries: number; until: number }>();
   const making = new Map<string, Promise<boolean>>();
   const none = (reply: FastifyReply) => deps.fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such resource.');
 
@@ -152,7 +158,16 @@ export function registerMemberPictures(app: FastifyInstance, deps: MemberPicture
     const source = cleanPicture(bytes, file.mime);
     const made = worthSmall(source) ? await makeSmall(source.bytes, source.mime) : { kind: 'none' as const };
     if (made.kind === 'busy') return false;
-    if (made.kind === 'none') {
+    if (made.kind === 'slow') {
+      const tries = (slow.get(file.id)?.tries ?? 0) + 1;
+      if (tries < SLOW_TRIES) {
+        if (slow.size >= 10_000) slow.clear();
+        slow.set(file.id, { tries, until: now() + tries * SLOW_WAIT_MS });
+        return false;
+      }
+    }
+    if (made.kind === 'none' || made.kind === 'slow') {
+      slow.delete(file.id);
       if (noSmall.size >= 10_000) noSmall.clear();
       noSmall.add(file.id);
       return false;
@@ -165,7 +180,7 @@ export function registerMemberPictures(app: FastifyInstance, deps: MemberPicture
 
   /** Send the small copy, made first when there is none; null when the picture is to be shown as it is. */
   const sendSmall = async (request: FastifyRequest, reply: FastifyReply, file: StoredFile, column: string): Promise<FastifyReply | null> => {
-    if (keptSmall === null || noSmall.has(file.id)) return null;
+    if (keptSmall === null || noSmall.has(file.id) || (slow.get(file.id)?.until ?? 0) > now()) return null;
     try {
       let head = await keptSmall.head(file);
       if (head === null) {

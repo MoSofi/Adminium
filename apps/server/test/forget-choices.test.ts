@@ -11,17 +11,32 @@
  * admission); the pictures are deleted; a table that fails leaves everything as
  * it was; and somebody with thousands of rows is done all the same.
  */
-import { filesRepo, manifestsRepo, newId } from '@adminium/meta';
+import { filesRepo, manifestsRepo, membershipsRepo, newId, snapshotsRepo } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { forgetChoicesApp } from '../../../packages/manifest/test/forget-choices-fixture.js';
 import { AT_ONCE } from '../src/privacy/forget-choice.js';
+import { LET_GO_AFTER_MS, LET_GO_JOB } from '../src/privacy/let-go.js';
 import { NO_SECRETS } from '../src/privacy/sources.js';
 import { installInvoicing, LEGS, type InvoicingHarness } from './invoicing-install.helpers.js';
 import { guest, mailReady } from './person-fixture.js';
 import { servePublic, type Served } from './public-lane.helpers.js';
 
 vi.mock('../src/version.js', () => ({ APP_VERSION: '0.4.11' }));
+/** `during`: run once, right after the delete stands; `stopped`: the server ends there, and lets go of nothing. The job is the real one. */
+const seam = vi.hoisted(() => ({ during: null as (() => Promise<void>) | null, stopped: false }));
+vi.mock('../src/privacy/let-go.js', async (original) => {
+  const real = await original<typeof import('../src/privacy/let-go.js')>();
+  return {
+    ...real,
+    letGoOf: async (...input: Parameters<typeof real.letGoOf>) => {
+      const { during } = seam;
+      seam.during = null;
+      await during?.();
+      if (!seam.stopped) await real.letGoOf(...input);
+    },
+  };
+});
 
 const AT = '2026-12-01 10:00:00';
 
@@ -30,7 +45,7 @@ describe.each(LEGS)('delete my details, with a choice — %s', (dialect, availab
   let shop: Served;
   let g: ReturnType<typeof guest>;
   const files: Record<string, string> = {};
-  const PEOPLE = ['mia', 'noor', 'ola', 'pia', 'wil', 'eve'];
+  const PEOPLE = ['mia', 'noor', 'ola', 'pia', 'wil', 'eve', 'ann', 'ben', 'cat'];
   const n = (value: unknown): number => Number(value);
   const yes = (value: unknown): boolean => value === true || value === 1 || value === '1';
   const one = async (sql: string) => (await h.rows(sql))[0]!;
@@ -190,16 +205,79 @@ describe.each(LEGS)('delete my details, with a choice — %s', (dialect, availab
     await totalsHold();
   }, 120_000);
 
+  /** A picture of a post, attached to it. */
+  const pictureOf = async (post: number) => (await filesRepo(h.meta).create({ filename: `${String(post)}.png`, mime: 'image/png', sizeBytes: 5, sha256: '0'.repeat(64), kind: 'upload', attachedAt: Date.now(), entity: { connectionId: h.connectionId, table: 'posts', pk: { id: post }, label: String(post) } })).id;
+  /** The jobs a delete wrote down, as the worker runs them once they are due. */
+  const later = async () => {
+    const jobs = await h.meta.db.selectFrom('adminium_jobs').selectAll().where('kind', '=', LET_GO_JOB).where('status', '=', 'pending').execute();
+    const handler = shop.composed.jobs.registry.get(LET_GO_JOB)!;
+    for (const job of jobs) {
+      expect(Number(job.runAt) - Number(job.createdAt)).toBeGreaterThanOrEqual(LET_GO_AFTER_MS - 1_000);
+      await handler.handler(handler.schema.parse(typeof job.payload === 'string' ? JSON.parse(job.payload) : job.payload) as never, {} as never);
+    }
+    await h.meta.db.deleteFrom('adminium_jobs').where('kind', '=', LET_GO_JOB).execute();
+    return jobs.length;
+  };
+
+  it.skipIf(!available)('a second browser of theirs is signed out the moment the delete stands, and what it still wrote goes too', async () => {
+    const [here, there] = [await g.signIn('ann@example.com'), await g.signIn('ann@example.com')];
+    const picture = await pictureOf(21);
+    await h.rows(`insert into posts (id, space_id, author_id, title, state, posted_at) values (20, 1, 7, 'Before', 'shown', '${AT}')`);
+    let asked = 0;
+    seam.during = async () => {
+      asked = (await g.request('GET', '/records/customers_claimed', { session: there })).statusCode;
+      // Written by a request that was let in before the delete stood.
+      await h.rows(`insert into posts (id, space_id, author_id, title, picture, state, posted_at) values (21, 1, 7, 'Late', '${picture}', 'shown', '${AT}')`);
+    };
+    const res = await leave(here, { choice: 'remove' });
+    expect(res.statusCode, res.body).toBe(200);
+    expect(asked).toBeGreaterThanOrEqual(400);
+    expect(await h.rows('select title, picture, state from posts where author_id = 7 order by id')).toEqual([20, 21].map(() => ({ title: '', picture: null, state: 'taken_back' })));
+    expect(await filesRepo(h.meta).findById(picture)).toBeNull();
+    await h.rows(`update spaces set post_count = (select count(*) from posts where space_id = spaces.id and state = 'shown')`);
+    await later();
+  });
+
+  it.skipIf(!available)('lets go of the files later, when the server stopped right after the delete stood', async () => {
+    await later();
+    const picture = await pictureOf(30);
+    await h.rows(`insert into posts (id, space_id, author_id, title, picture, state, posted_at) values (30, 1, 8, 'Cake', '${picture}', 'shown', '${AT}')`);
+    seam.stopped = true;
+    expect((await leave(await g.signIn('ben@example.com'), { choice: 'remove' })).statusCode).toBe(200);
+    seam.stopped = false;
+    expect(await one('select picture from posts where id = 30')).toEqual({ picture: null });
+    expect(await filesRepo(h.meta).findById(picture)).toMatchObject({ deletedAt: null });
+    expect(await later()).toBeGreaterThan(0);
+    expect(await filesRepo(h.meta).findById(picture)).toBeNull();
+  });
+
+  it.skipIf(!available)('lets go of nothing later, when the delete was refused', async () => {
+    const picture = await pictureOf(40);
+    await h.rows(`insert into posts (id, space_id, author_id, title, picture, state, posted_at) values (40, 1, 9, 'Pie', '${picture}', 'shown', '${AT}')`);
+    const session = await g.signIn('cat@example.com');
+    await refusing('customers', async () => {
+      expect((await leave(session, { choice: 'remove' })).statusCode).toBeGreaterThanOrEqual(400);
+    });
+    expect(await later()).toBeGreaterThan(0);
+    expect(await filesRepo(h.meta).findById(picture)).toMatchObject({ deletedAt: null });
+    expect(await one('select title, picture from posts where id = 40')).toEqual({ title: 'Pie', picture });
+  });
+
   it.skipIf(!available)('is refused, with nothing changed, on a table the law has come to keep', async () => {
     // The app's file as installed now says the law keeps the comments: the choice made before that changes none.
     const entry = (await manifestsRepo(h.meta, NO_SECRETS).list('app')).find((row) => row.row.manifestKey === 'studio')!;
     const document = structuredClone(entry.document) as { requiredSchema: { tables: Record<string, unknown>[] } };
     document.requiredSchema.tables.find((table) => table['ref'] === 'comments')!['keep'] = { law: 'tax' };
     await h.meta.db.updateTable('adminium_manifests').set({ manifest: JSON.stringify(document) } as never).where('id', '=', entry.row.id).execute();
+    // Somebody else pays for her membership: a delete that is refused does not end it.
+    const tables = (JSON.parse(JSON.stringify((await snapshotsRepo(h.meta).latest(h.connectionId))!.schema)) as { tables: { id: string; name: string }[] }).tables;
+    const held = await membershipsRepo(h.meta).start({ connectionId: h.connectionId, appKey: 'studio', membersTable: tables.find((table) => table.name === 'memberships')!.id, customerKey: '6', payerKey: '3', way: 'link', provider: null, mode: 'live', planKey: '7', priceAmount: '30.00', currency: 'EUR', quantity: 1, status: 'active' });
+    if (!held.ok) throw new Error('slot taken');
     const before = await all();
     const res = await leave(await g.signIn('eve@example.com'), { choice: 'remove' });
     expect(res.statusCode, res.body).toBe(409);
     expect((res.json() as { error: { code: string } }).error.code).toBe('PUBLIC_WRITE_REFUSED');
     expect(await all()).toBe(before);
+    expect(await membershipsRepo(h.meta).get(held.membership.id)).toMatchObject({ status: 'active', cancelAtPeriodEnd: false });
   });
 });

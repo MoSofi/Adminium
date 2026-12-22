@@ -23,6 +23,7 @@ import { cleanPicture } from '../src/public-api/picture.js';
 import { pictureLinkEnd, pictureLinkKey, readPictureToken, signPictureToken } from '../src/public-api/picture-token.js';
 import { briefMemory } from '../src/public-api/brief-memory.js';
 import { averaged, makeSmall, smallHere, worthSmall } from '../src/public-api/small-picture.js';
+import { SLOW_WAIT_MS } from '../src/routes/public/member-pictures.js';
 import { adminPasswordHash, ADMIN_PASSWORD, sessionCookie } from './auth-helpers.js';
 import { TEST_SECRET } from './helpers.js';
 import { installInvoicing, LEGS, writerFor, type InvoicingHarness } from './invoicing-install.helpers.js';
@@ -98,6 +99,19 @@ function photo(width = 1200, height = 900, shift = 0): Buffer {
   }
   return PNG.sync.write(out);
 }
+
+/** What the next pictures made small come to, in place of the making. */
+const next = vi.hoisted(() => ({ answers: [] as ('slow' | 'busy')[] }));
+vi.mock('../src/public-api/small-picture.js', async (original) => {
+  const real = await original<typeof import('../src/public-api/small-picture.js')>();
+  return {
+    ...real,
+    makeSmall: async (bytes: Buffer, mime: string) => {
+      const kind = next.answers.shift();
+      return kind === undefined ? real.makeSmall(bytes, mime) : { kind };
+    },
+  };
+});
 
 describe('what the check says', () => {
   const said = (change: (entries: Doc[], tables: Doc[]) => void): string => {
@@ -182,6 +196,13 @@ describe('a picture made small', () => {
     const all = await Promise.all([makeSmall(png({ width: 2000, height: 2000 }).bytes, 'image/png'), makeSmall(Buffer.from('nothing'), 'image/jpeg'), makeSmall(photo(800, 800), 'image/png')]);
     expect(all.map((one) => one.kind)).toEqual(['none', 'none', 'made']);
   }, 60_000);
+  it('turns away what comes when the line is full, at once', async () => {
+    const line = Array.from({ length: 41 }, () => makeSmall(Buffer.from('nothing'), 'image/png'));
+    const from = Date.now();
+    expect(await makeSmall(Buffer.from('nothing'), 'image/png')).toEqual({ kind: 'busy' });
+    expect(Date.now() - from).toBeLessThan(1_000);
+    expect((await Promise.all(line)).every((one) => one.kind === 'none' || one.kind === 'busy')).toBe(true);
+  }, 30_000);
   it('leaves alone a GIF, a small one, and one too large to unpack', () => {
     expect(worthSmall({ mime: 'image/gif', width: 2000, height: 2000 })).toBe(false);
     expect(worthSmall({ mime: 'image/png', width: 640, height: 300 })).toBe(false);
@@ -355,6 +376,54 @@ describe.each(LEGS)('pictures and films only members see — %s', (dialect, avai
     // A GIF has no small one: it is shown as it is.
     const second = (await links(FEED, 'pictures', [1], noor)).data[1]!;
     expect((await show(second.small)).headers['content-type']).toBe('image/gif');
+  });
+
+  it.skipIf(!available)('a small one that could not be made at once is shown whole, and made another time', async () => {
+    const type = async (url: string) => String((await show(url)).headers['content-type']);
+    const cover = async () => (await links(FEED, 'pictures', [1], noor)).data[0]!.small;
+    const talk = async () => (await links(TALK, 'photo', [1], noor)).data[0]!.small;
+    const real = Date.now;
+    let ahead = 0;
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => real() + ahead);
+    try {
+      // Too many at once: whole now, small the next time it is asked for.
+      next.answers = ['busy'];
+      expect(await type(await cover())).toBe('image/png');
+      // Too slow: not tried again at once, only later.
+      next.answers = ['slow'];
+      expect(await type(await cover())).toBe('image/png');
+      expect(await type(await cover())).toBe('image/png');
+      expect(next.answers).toEqual([]);
+      ahead = SLOW_WAIT_MS + 1_000;
+      expect(await type(await cover())).toBe('image/webp');
+      // Too slow every time: given up.
+      next.answers = ['slow', 'slow', 'slow'];
+      for (let i = 0; i < 5; i += 1) {
+        expect(await type(await talk())).toBe('image/png');
+        ahead += 3 * SLOW_WAIT_MS;
+      }
+      expect(next.answers).toEqual([]);
+    } finally {
+      clock.mockRestore();
+      next.answers = [];
+    }
+  });
+
+  it.skipIf(!available)('a picture or a film asked for is what was paid for opened: it is noted, once', async () => {
+    const of = () => h.meta.db.selectFrom('adminium_memberships').select(['id', 'firstAccessAt']).where('customerKey', '=', '2').where('status', '=', 'active').executeTakeFirstOrThrow();
+    const never = async () => h.meta.db.updateTable('adminium_memberships').set({ firstAccessAt: null }).where('id', '=', (await of()).id).execute();
+    for (const open of [() => links(FEED, 'cover', [1], noor), () => filmLink(FEED, 1, noor)]) {
+      await never();
+      await open();
+      const first = (await of()).firstAccessAt;
+      expect(first).not.toBeNull();
+      await open();
+      expect((await of()).firstAccessAt).toBe(first);
+    }
+    // Asked for, and nothing there for them: nothing was opened.
+    await never();
+    expect((await links(FEED, 'cover', [3, 999], noor)).data).toEqual([]);
+    expect((await of()).firstAccessAt).toBeNull();
   });
 
   it.skipIf(!available)('a link passed on opens in no tab and on no other website, and is no link once changed', async () => {
