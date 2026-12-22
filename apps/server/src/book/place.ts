@@ -32,6 +32,8 @@ import type { RecordWriteService, WriteContext, WriteTarget } from '../crud/writ
 import type { SourceDatabase } from '../connections/manager.js';
 import { AppError } from '../errors.js';
 import type { Kysely } from 'kysely';
+import { rowsOf } from '../public-api/enrol.js';
+import { lineOf, waitedFor } from './line.js';
 import { askPacks, readBook, type BookAt, type BookFor, type BookKnows, type BookRead, type PackAnswers } from './facts.js';
 import { judgeBook, type BookAsk, type BookPlan, type BookReason } from './judge.js';
 import { tellBooked, type BookTeller, type TellDeps } from './tell.js';
@@ -61,6 +63,8 @@ const TRIES = 4;
 
 export interface BookDeps extends TellDeps {
   writes: RecordWriteService;
+  /** Those who wait go first: the list is moved on before somebody else is judged (`list.ts`). Never throws. */
+  first?: ((input: { at: BookAt; db: Db; knows: BookKnows; session: string; except: string }) => Promise<void>) | undefined;
 }
 
 export interface PlaceInput {
@@ -78,8 +82,12 @@ export interface PlaceInput {
   total?: string | undefined;
   /** Why the desk set a rule aside. */
   reason?: string | undefined;
+  /** Whether those who wait and were not asked yet go first: judged under the locks. */
+  inLine?: true | undefined;
   /** The rows just made, before anybody is told of them: a rehearsal's are entered as sample rows first, so no mail takes one for real. */
   entered?: ((rows: readonly { table: ResolvedTable; row: Row }[]) => Promise<void>) | undefined;
+  /** Moved up from the waiting list: until when the place can be given back for nothing. */
+  promoted?: { freeUntil: number } | undefined;
   /** Whether whoever books for somebody else still may: asked again under the locks, on the save's own transaction. */
   mayBookFor?: ((db: Db) => Promise<boolean>) | undefined;
 }
@@ -114,8 +122,12 @@ export function doorContext(at: BookAt, context: WriteContext, by: BookAsk['by']
 
 const samePlan = (a: BookPlan, b: BookPlan): boolean => (Object.keys(a) as (keyof BookPlan)[]).every((key) => a[key] === b[key]);
 
+/** What a booking says of having come from the list. */
+const promotedValues = (at: BookAt, promoted: PlaceInput['promoted']): Row =>
+  promoted === undefined || at.rule.list === undefined ? {} : { [at.rule.list.promoted.column]: true, ...(at.rule.freeUntil === undefined ? {} : { [at.rule.freeUntil]: new Date(promoted.freeUntil).toISOString() }) };
+
 /** What the new row holds, by the plan. */
-function rowFor(at: BookAt, input: Pick<PlaceInput, 'who' | 'ask' | 'key' | 'reason'>, plan: Pick<BookPlan, 'way' | 'membership' | 'payer' | 'spot' | 'fills' | 'state'>): Row {
+function rowFor(at: BookAt, input: Pick<PlaceInput, 'who' | 'ask' | 'key' | 'reason'> & Partial<Pick<PlaceInput, 'promoted'>>, plan: Pick<BookPlan, 'way' | 'membership' | 'payer' | 'spot' | 'fills' | 'state'>): Row {
   const { rule } = at;
   return {
     [rule.session.column]: input.who.session,
@@ -131,6 +143,7 @@ function rowFor(at: BookAt, input: Pick<PlaceInput, 'who' | 'ask' | 'key' | 'rea
     ...(plan.fills === null ? {} : { [rule.fills]: plan.fills }),
     ...(input.key === null ? {} : { [rule.key]: input.key }),
     ...(rule.desk === undefined || input.reason === undefined ? {} : { [rule.desk.reason]: input.reason }),
+    ...promotedValues(at, input.promoted),
   };
 }
 
@@ -180,12 +193,17 @@ export async function bookPlace(deps: BookDeps, input: PlaceInput): Promise<Plac
   for (let attempt = 1; attempt <= TRIES; attempt += 1) {
     const before = await madeBy(at, db, who, input.key);
     if (before !== null) return { row: before, created: false, replayed: true, plan: null, read: null };
+    // A place that freed a second ago is the list's, not whoever pressed first.
+    const inLine = ask.by === 'door' && at.rule.list !== undefined && deps.first !== undefined;
+    if (inLine) await deps.first!({ at, db, knows, session: who.session, except: who.person });
     const looked = await lookAt(at, db, knows, who, ask.by);
     if (looked === null) throw new BookRefused('closed');
     const verdict = judgeBook(looked.read.facts, ask);
     if (!verdict.ok) throw new BookRefused(verdict.reason, verdict.params);
     try {
-      return verdict.plan.back === null ? await make(deps, input, looked, verdict.plan) : await takeBack(deps, input, looked, verdict.plan);
+      // …and looked at again under the class's lock: one freed since then is asked about first, but for the last try.
+      const asked = inLine && attempt < TRIES ? { ...input, inLine: true as const } : input;
+      return verdict.plan.back === null ? await make(deps, asked, looked, verdict.plan) : await takeBack(deps, asked, looked, verdict.plan);
     } catch (error) {
       if (!(error instanceof PlanMoved)) throw error;
       last = error;
@@ -204,6 +222,7 @@ async function stillStands(input: PlaceInput, trx: Db, answers: PackAnswers, pla
   const verdict = judgeBook(read.facts, ask);
   if (!verdict.ok) throw new BookRefused(verdict.reason, verdict.params);
   if (!samePlan(verdict.plan, plan)) throw new PlanMoved();
+  if (input.inLine === true && read.facts.offer === null && (await waitedFor(at, trx, read.session, who.person, read.facts.now))) throw new PlanMoved();
   return read;
 }
 
@@ -217,6 +236,7 @@ async function make(deps: BookDeps, input: PlaceInput, looked: { read: BookRead;
   const codes = plan.pack === null ? undefined : adjust?.codes;
   if (plan.pack !== null && codes === undefined) throw new BookRefused('no-pack');
   let read = looked.read;
+  let line = null as ListWritten | null;
   const outcome = await deps.writes.createTree({
     root: {
       name: 'booking',
@@ -240,7 +260,7 @@ async function make(deps: BookDeps, input: PlaceInput, looked: { read: BookRead;
       }
       read = await stillStands(input, trx, looked.answers, plan);
     },
-    expect: async (_trx, root, _rows, adjusted) => {
+    expect: async (trx, root, _rows, adjusted) => {
       if (plan.pack !== null) {
         const priced = adjusted?.find((one) => one.table === at.table.id);
         const heldBack = priced?.heldBack === undefined ? null : saidBySave(priced.heldBack);
@@ -252,6 +272,7 @@ async function make(deps: BookDeps, input: PlaceInput, looked: { read: BookRead;
         if (used.length !== 1 || used[0]!.voucher !== plan.pack || left > 0.004) throw new BookRefused('pack');
       }
       if (plan.way === 'single' && input.total !== undefined && Math.abs(Number(root[rule.single!.total] ?? 0) - Number(input.total)) > 0.004) throw new BookRefused('total', { total: String(root[rule.single!.total] ?? '0') });
+      line = await offTheList(deps, input, trx, root);
     },
     announce: async () => undefined,
     mapError: (error) => {
@@ -273,6 +294,7 @@ async function make(deps: BookDeps, input: PlaceInput, looked: { read: BookRead;
     postings: outcome.postings,
     below: outcome.rows.slice(1).map((row) => ({ table: row.node.target.table, row: row.record })),
   });
+  await tellList(deps, input, line);
   let row = outcome.root;
   // An add-on took the whole price off: there is nothing to pay, so nothing is waited for.
   if (plan.state === 'held' && Number(row[rule.single!.total] ?? 0) <= 0) row = await moveTo(deps, input, row, rule.state.booked);
@@ -294,8 +316,10 @@ async function takeBack(deps: BookDeps, input: PlaceInput, looked: { read: BookR
   const { rule } = at;
   const was = looked.read.own!;
   let read = looked.read;
+  let line = null as ListWritten | null;
   const values: Row = {
     [rule.state.column]: rule.state.booked,
+    ...promotedValues(at, input.promoted),
     ...(rule.spot === undefined ? {} : { [rule.spot.column]: plan.spot }),
     // The key of this ask, so its retry is answered: the first one made the booking and is long over.
     ...(input.key === null ? {} : { [rule.key]: input.key }),
@@ -317,13 +341,54 @@ async function takeBack(deps: BookDeps, input: PlaceInput, looked: { read: BookR
     // Still the late cancel that was looked at: not taken back by another press, and nobody has its place.
     refine: (query) => query.where((eb) => eb.and([eb(eb.ref(rule.state.column as never), '=', rule.state.late as never), eb(eb.ref(rule.stands as never), '=', 1 as never)])),
     skipIfNone: true,
-    inside: async (trx) => {
+    inside: async (trx, after) => {
       read = await stillStands(input, trx, looked.answers, plan, was);
+      line = await offTheList(deps, input, trx, after);
     },
     mapError,
     announce: async () => undefined,
   });
   if (outcome.count === 0 || outcome.after === null) throw new PlanMoved();
   await tellBooked(deps, at, input.teller, { table: at.table, action: 'update', before: was, after: outcome.after, postings: outcome.postings });
+  await tellList(deps, input, line);
   return { row: outcome.after, created: false, replayed: false, plan, read };
+}
+
+/** A waiting list's row changed in a booking's own save, told once that has committed. */
+interface ListWritten {
+  table: ResolvedTable;
+  before: Row;
+  after: Row;
+}
+
+/**
+ * The person's own row on the class's waiting list, settled in the booking's
+ * own save: they are in, and wait no longer. One whose place waits for its
+ * payment keeps its offer until that is in (`list.ts`).
+ */
+async function offTheList(deps: BookDeps, input: PlaceInput, trx: Db, booking: Row): Promise<ListWritten | null> {
+  const { at, who } = input;
+  const line = lineOf(at);
+  if (line === null) return null;
+  const { rule } = line;
+  const [row] = await rowsOf({ db: trx as never, view: at.view, dialect: at.dialect }, line.table, [
+    { column: rule.session, op: 'eq', value: who.session as never },
+    { column: rule.person, op: 'eq', value: who.person as never },
+    { column: rule.state.column, op: 'in', value: [rule.state.waiting, rule.state.offered] as never },
+  ], 1);
+  if (row === undefined) return null;
+  const held = String(booking[at.rule.state.column]) === at.rule.state.held;
+  const outcome = await deps.writes.update({
+    target: { ...targetOf(at, trx), table: line.table },
+    pk: { [line.key]: row[line.key] },
+    before: row,
+    values: { [rule.booking]: booking[at.key], ...(held ? {} : { [rule.state.column]: rule.state.booked }) },
+    context: doorContext(at, input.context, input.ask.by, null),
+    announce: async () => undefined,
+  });
+  return outcome.after === null ? null : { table: line.table, before: row, after: outcome.after };
+}
+
+async function tellList(deps: BookDeps, input: PlaceInput, line: ListWritten | null): Promise<void> {
+  if (line !== null) await tellBooked(deps, input.at, input.teller, { table: line.table, action: 'update', before: line.before, after: line.after });
 }

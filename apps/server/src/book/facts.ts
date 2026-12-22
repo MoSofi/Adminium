@@ -31,6 +31,7 @@ import type { CustomerKeyOf } from '../public-api/customer-key.js';
 import { conditionFilter, holdsAll, rowsOf, type EnrolCondition } from '../public-api/enrol.js';
 import { ageOn, minorNow, type MinorSpec } from '../public-api/minors.js';
 import type { RecordFilter } from '../crud/filters.js';
+import { lineOf, openOffers } from './line.js';
 import { addDays, blockOf, dayAt, dayStarts, monthFrom, weekOf, type Days, type Mark } from './calendar.js';
 import type { BookFacts, HeldMembership, HeldPack, Limit, OwnBooking } from './judge.js';
 
@@ -357,6 +358,9 @@ export async function readBook(at: BookAt, db: Db, knows: BookKnows, who: BookFo
   const taken = here.filter((row) => takesPlace(at, row));
   const online = (row: Row) => String(row[rule.channel.column]) !== rule.channel.desk;
   const spotKey = rule.spot?.column;
+  const line = lineOf(at);
+  const offers = line === null ? [] : await openOffers(at, line, db, who.session, new Set(taken.map((row) => String(row[at.key]))), now);
+  const [mine, others] = [offers.find((one) => one.person === who.person), offers.filter((one) => one.person !== who.person)];
   // (One that filled a place and was cancelled late itself still paid for it: it goes on filling it.)
   const named = new Set(here.filter((row) => standsNow(at, row)).map((row) => text(row[rule.fills])).filter((key): key is string => key !== null));
   const late = here.filter((row) => String(row[rule.state.column]) === rule.state.late && standsNow(at, row) && booleanOf(row[rule.refilled]) !== true && !named.has(String(row[at.key])));
@@ -441,8 +445,9 @@ export async function readBook(at: BookAt, db: Db, knows: BookKnows, who: BookFo
     overlap: beside === undefined ? null : String(beside.row[rule.session.column]),
     taken: taken.map((row) => ({ key: String(row[at.key]), online: online(row), spot: spotKey === undefined ? null : text(row[spotKey]) })),
     late: late.map((row) => ({ key: String(row[at.key]), online: online(row) })),
-    // (Nobody is offered a place yet: the waiting list counts its open offers here.)
-    offered: 0,
+    offered: others.length,
+    offeredSpots: others.flatMap((one) => (one.spot === null ? [] : [one.spot])),
+    offer: mine === undefined ? null : { until: mine.until, spot: mine.spot },
     memberships,
     packs,
     paysOnline: knows.paysOnline,

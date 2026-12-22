@@ -3231,6 +3231,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     viewFor: (connectionId: string) => factsViewFor(meta, connectionId),
     zoneOf: async (connectionId: string) => (await connectionTenantConfig(meta, connectionId))?.timezone ?? 'UTC',
     refund: (input: Parameters<typeof refundHeld>[1]) => refundHeld(paymentRefundDeps, input),
+    paysOnline: async (input: { connectionId: string; appKey: string; tableId: string }) => publicPayOf !== null && (await publicPayOf.takesPaymentsFor(input.connectionId, input.appKey, input.tableId)),
     enqueue: (input: EnqueueJobInput) => jobs.enqueue(input),
   };
   registerBookKeepHandler(jobs.registry, bookKeep);

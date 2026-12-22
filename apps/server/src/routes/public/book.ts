@@ -6,9 +6,11 @@
  * `x-adminium-public-for`, for a child they follow.
  *
  *   GET  /public/book/:ref/mine              what they booked, and what pays for each
+ *   GET  /public/book/:ref/waiting           what they wait for: where they stand, what would pay, a place offered
  *   GET  /public/book/:ref/:session          the class for this person: what they hold, best first
  *   POST /public/book/:ref/:session          book it
  *   POST /public/book/:ref/:session/cancel   give it up
+ *   POST /public/book/:ref/:session/wait     wait for a full class; DELETE: no longer
  *
  * `:ref` is the person's own read of their bookings; `:session` a class's key.
  * A booking is named by its class, never by its own key: a person has one
@@ -32,6 +34,8 @@ import { bookAt, standsNow, takesPlace, wayOf, type BookAt, type BookKnows } fro
 import { bookHome, isGuardian, knowsOf, type BookHome } from '../../book/home.js';
 import { bookPlace, BookRefused, lookAt, type DoorReason } from '../../book/place.js';
 import { bookingView, namesOf, sheetOf } from '../../book/sheet.js';
+import { firstInLine, joinList, leaveList, lineView, WaitRefused, wouldPay, type WaitReason } from '../../book/list.js';
+import { lineOf } from '../../book/line.js';
 import type { SourceDatabase } from '../../connections/manager.js';
 import type { ResolvedTable, SnapshotView } from '../../crud/identifiers.js';
 import type { Row } from '../../crud/mask.js';
@@ -106,6 +110,16 @@ const bookingViewReply = z.object({
   late: z.boolean(),
   loses: lossView,
 });
+export const waitView = z.object({
+  state: z.enum(['waiting', 'offered']),
+  position: z.number(),
+  since: z.string().nullable(),
+  offer: z.object({ until: z.string(), at: z.string().nullable(), spot: z.string().nullable() }).nullable(),
+  ended: z.enum(['late', 'taken']).nullable(),
+  passed: z.string().nullable(),
+});
+const usesView = z.object({ way: z.string(), name: z.string().nullable() }).nullable();
+const lineReply = z.object({ on: z.boolean(), waiting: z.number(), until: z.string().nullable(), me: waitView.nullable(), uses: usesView });
 export const sheetReply = z.object({
   data: z.object({
     session: z.string(),
@@ -133,9 +147,12 @@ export const sheetReply = z.object({
     rules: z.object({ signed: z.boolean() }),
     spots: z.object({ taken: z.array(z.string()), out: z.array(z.object({ id: z.string(), until: z.string().nullable() })) }).nullable(),
     cancel: z.object({ freeUntil: z.string(), fee: z.string().nullable() }),
+    list: lineReply.nullable(),
     buys: z.enum(['yes', 'no', 'ask-born']),
   }),
 });
+const waitedReply = z.object({ data: z.object({ joined: z.boolean(), list: lineReply.nullable() }) });
+const waitingReply = z.object({ data: z.array(waitView.extend({ session: z.string(), startsAt: z.string(), until: z.string().nullable(), uses: usesView })) });
 const bookedReply = z.object({
   data: z.object({
     booking: z.record(z.string(), z.unknown()),
@@ -155,7 +172,12 @@ export const cancelledReply = z.object({
 const mineReply = z.object({ data: z.array(bookingViewReply.extend({ session: z.string(), startsAt: z.string() })) });
 
 /** What each refusal says, for a page with no words of its own; it shows `params.reason` in the reader's language. */
-export const BOOK_REFUSALS: Readonly<Record<DoorReason, string>> = {
+export const BOOK_REFUSALS: Readonly<Record<DoorReason | WaitReason, string>> = {
+  'list-off': 'This class has no waiting list.',
+  'list-over': 'The waiting list has closed.',
+  'list-most': 'You are waiting for enough classes already.',
+  'not-full': 'There is a place: book it.',
+  'not-waiting': 'You are not on this list.',
   closed: 'This class cannot be booked.',
   started: 'This class has started.',
   person: 'Ask at the desk.',
@@ -205,7 +227,7 @@ export function registerBookPublic(app: FastifyInstance, deps: BookPublicDeps): 
     return null;
   };
   const refused = (reply: FastifyReply, error: unknown): FastifyReply => {
-    if (error instanceof BookRefused) return fail(reply, 409, 'PUBLIC_BOOK_REFUSED', BOOK_REFUSALS[error.reason], { reason: error.reason, ...error.params });
+    if (error instanceof BookRefused || error instanceof WaitRefused) return fail(reply, 409, 'PUBLIC_BOOK_REFUSED', BOOK_REFUSALS[error.reason], { reason: error.reason, ...error.params });
     if (error instanceof AppError && (error.code === 'CAPACITY_BUSY' || error.code === 'WRITE_CONFLICT' || error.code === 'NUMBER_BUSY')) return fail(reply, 409, 'PUBLIC_SLOT_BUSY', 'Many people are booking right now. Try again in a moment.');
     throw error;
   };
@@ -243,7 +265,7 @@ export function registerBookPublic(app: FastifyInstance, deps: BookPublicDeps): 
   };
   const who = (here: Here, session: string) => ({ session, person: here.of.person, caller: here.of.caller });
 
-  for (const path of ['/public/book/:ref/mine', '/public/book/:ref/:session', '/public/book/:ref/:session/cancel']) app.options(path, { schema: { hide: true } }, preflight);
+  for (const path of ['/public/book/:ref/mine', '/public/book/:ref/waiting', '/public/book/:ref/:session/wait', '/public/book/:ref/:session', '/public/book/:ref/:session/cancel']) app.options(path, { schema: { hide: true } }, preflight);
 
   app.get<{ Params: z.infer<typeof refParams> }>(
     '/public/book/:ref/mine',
@@ -300,7 +322,7 @@ export function registerBookPublic(app: FastifyInstance, deps: BookPublicDeps): 
       const db = of.found.db;
       try {
         const placed = await bookPlace(
-          { writes, meta, app },
+          { writes, meta, app, first: (input) => firstInLine({ writes, meta, app }, { ...input, home, context: of.context }, request.log) },
           {
             at,
             db,
@@ -341,6 +363,85 @@ export function registerBookPublic(app: FastifyInstance, deps: BookPublicDeps): 
           { at, db: of.found.db, session: request.params.session, person: of.person, accept: request.body.accept, reasonToShow: request.body.reasonToShow, context: of.context, teller: { by: 'door', keyId: ok.key.keyId }, by: 'door' },
         );
         return reply.send({ data: { booking: of.shown(done.row), late: done.late, gaveBack: done.gaveBack, loses: done.loses } });
+      } catch (error) {
+        return refused(reply, error);
+      }
+    },
+  );
+
+  /** The list of a class as the person stands on it, with what would pay. */
+  const listOf = async (here: Here, session: string) => {
+    const { at, of, knows } = here;
+    const looked = await lookAt(at, of.found.db, knows, who(here, session), 'list');
+    if (looked === null) return null;
+    const line = await lineView(at, of.found.db, looked.read.session, of.person, Date.now());
+    const pays = wouldPay(looked.read);
+    return line === null ? null : { ...line, uses: pays.ok ? { way: pays.way!, name: pays.name } : null, startsAt: looked.read.facts.session.startsAt };
+  };
+
+  app.get<{ Params: z.infer<typeof refParams> }>(
+    '/public/book/:ref/waiting',
+    { config: { rateLimitBucket: 'public', audit: auditExempt('Reads the lists the person waits on.') }, schema: { params: refParams, response: { 200: waitingReply, ...errors } } },
+    async (request, reply) => {
+      const here = await hereOf(request, reply, request.params.ref, 'public-read');
+      if (here === null) return reply;
+      const { at, of } = here;
+      const line = lineOf(at);
+      const store = { db: of.found.db as never, view: at.view, dialect: at.dialect };
+      const rows =
+        line === null ? [] : await rowsOf(store, line.table, [{ column: line.rule.person, op: 'eq', value: of.person as never }, { column: line.rule.state.column, op: 'in', value: [line.rule.state.waiting, line.rule.state.offered] as never }], 100);
+      const data = [];
+      for (const row of rows) {
+        const session = String(row[line!.rule.session]);
+        const list = await listOf(here, session);
+        if (list?.me == null || list.startsAt <= Date.now()) continue;
+        data.push({ ...list.me, session, startsAt: new Date(list.startsAt).toISOString(), until: list.until, uses: list.uses });
+      }
+      return reply.send({ data: data.sort((a, b) => a.startsAt.localeCompare(b.startsAt)) });
+    },
+  );
+
+  const waited = async (here: Here, session: string, joined: boolean) => {
+    const list = await listOf(here, session);
+    if (list === null) return { data: { joined, list: null } };
+    const { startsAt: _startsAt, ...view } = list;
+    return { data: { joined, list: view } };
+  };
+
+  app.post<{ Params: z.infer<typeof bookParams> }>(
+    '/public/book/:ref/:session/wait',
+    { config: { rateLimitBucket: 'public', audit: audited('rbac') }, schema: { params: bookParams, response: { 200: waitedReply, 201: waitedReply, ...errors } } },
+    async (request, reply) => {
+      const here = await hereOf(request, reply, request.params.ref, 'public-write');
+      if (here === null) return reply;
+      const { ok, at, of, knows, home } = here;
+      const { session } = request.params;
+      if (!(await publicClass(here, session))) return notFound(reply) ?? reply;
+      try {
+        const done = await joinList({ writes, meta, app }, { at, db: of.found.db, knows, home, context: of.context }, who(here, session), {
+          by: 'door',
+          teller: { by: 'door', keyId: ok.key.keyId },
+          ...(of.caller === of.person ? {} : { mayWaitFor: (trx: Kysely<SourceDatabase>) => isGuardian(at, trx, home, of.caller, of.person) }),
+        });
+        return reply.status(done.joined ? 201 : 200).send(await waited(here, session, done.joined));
+      } catch (error) {
+        return refused(reply, error);
+      }
+    },
+  );
+
+  app.delete<{ Params: z.infer<typeof bookParams> }>(
+    '/public/book/:ref/:session/wait',
+    { config: { rateLimitBucket: 'public', audit: audited('rbac') }, schema: { params: bookParams, response: { 200: waitedReply, ...errors } } },
+    async (request, reply) => {
+      const here = await hereOf(request, reply, request.params.ref, 'public-write');
+      if (here === null) return reply;
+      const { ok, at, of, knows, home } = here;
+      const { session } = request.params;
+      if (!couldBe(at, session)) return notFound(reply) ?? reply;
+      try {
+        await leaveList({ writes, meta, app }, { at, db: of.found.db, knows, home, context: of.context }, { session, person: of.person }, { by: 'door', teller: { by: 'door', keyId: ok.key.keyId } });
+        return reply.send(await waited(here, session, false));
       } catch (error) {
         return refused(reply, error);
       }

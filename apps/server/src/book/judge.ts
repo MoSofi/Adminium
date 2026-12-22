@@ -168,8 +168,11 @@ export interface BookFacts {
   overlap: string | null;
   taken: readonly TakenPlace[];
   late: readonly LatePlace[];
-  /** Places offered to somebody on the waiting list and not yet answered, this person's own left out. */
+  /** Places offered to somebody on the waiting list and not yet answered, this person's own left out; and the spots kept for them. */
   offered: number;
+  offeredSpots: readonly string[];
+  /** This person's own open offer, and the spot it keeps. */
+  offer: { until: number; spot: string | null } | null;
   memberships: readonly HeldMembership[];
   packs: readonly HeldPack[];
   /** Whether a price can be paid online now. */
@@ -314,9 +317,9 @@ function filledBy(facts: BookFacts, by: BookAsk['by'], taken: { all: number; onl
   return null;
 }
 
-function spotFor(facts: BookFacts, ask: BookAsk, own: string | null): { ok: true; spot: string | null } | ({ ok: false } & Refusal) {
+export function spotFor(facts: BookFacts, ask: BookAsk, own: string | null): { ok: true; spot: string | null } | ({ ok: false } & Refusal) {
   if (facts.spots === null) return typeof ask.spot === 'string' ? no('spot') : { ok: true, spot: null };
-  const free = (key: string) => !facts.taken.some((one) => one.spot === key);
+  const free = (key: string) => !facts.taken.some((one) => one.spot === key) && !facts.offeredSpots.includes(key);
   const usable = (key: string) => facts.spots!.some((spot) => spot.key === key && spot.usable);
   if (typeof ask.spot === 'string') {
     if (!usable(ask.spot)) return no('spot');
@@ -324,7 +327,11 @@ function spotFor(facts: BookFacts, ask: BookAsk, own: string | null): { ok: true
   }
   // A late cancel taken back sits where it sat, while nobody else does.
   if (own !== null && usable(own) && free(own)) return { ok: true, spot: own };
-  if (ask.spot === null || ask.spot === undefined) return no('spot-needed');
+  if (ask.spot === null || ask.spot === undefined) {
+    // The spot they were offered is theirs without being named.
+    const kept = facts.offer?.spot ?? null;
+    return kept !== null && usable(kept) && free(kept) ? { ok: true, spot: kept } : no('spot-needed');
+  }
   const { prefer } = ask.spot;
   if (prefer !== null && usable(prefer) && free(prefer)) return { ok: true, spot: prefer };
   const found = [...facts.spots].sort((a, b) => a.number - b.number).find((spot) => spot.usable && free(spot.key));

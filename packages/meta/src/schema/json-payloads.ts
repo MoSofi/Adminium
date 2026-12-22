@@ -1675,7 +1675,7 @@ export const overridePatchSchema = z.discriminatedUnion('op', [
         fills: bookingName,
         refilled: bookingName,
         freeUntil: bookingName.optional(),
-        ...Object.fromEntries(['excused', 'membership', 'pack', 'single', 'free', 'spot', 'signed', 'owes', 'marks', 'desk'].map((part) => [part, z.record(z.string(), z.unknown()).optional()])),
+        ...Object.fromEntries(['excused', 'membership', 'pack', 'single', 'free', 'spot', 'signed', 'owes', 'marks', 'desk', 'list'].map((part) => [part, z.record(z.string(), z.unknown()).optional()])),
         state: z.record(z.string(), bookingName),
         way: z.record(z.string(), z.unknown()),
         channel: z.record(z.string(), bookingName),

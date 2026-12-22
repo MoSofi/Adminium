@@ -37,13 +37,20 @@
  * of who, what or how it pays, is refused by name to the dashboard, a bulk
  * edit, a file, an undo, a rule and a key (`BOOK_DOOR_ONLY`).
  *
+ * THE WAITING LIST (`list`). A full class may be waited for, one row a person.
+ * When a place frees, Adminium books the next person who holds something that
+ * pays, as themself, through the same judge and the same save; who holds
+ * nothing that pays, and may buy the class singly, is offered the place for so
+ * many minutes, once. At night nobody is booked who could not still say no
+ * after they are told, and nothing is offered: the place is open to everybody.
+ *
  * Every table sits under a key called `table`, so the installer maps it to
  * the real one. Pure, and nothing imported from the manifest's schema file.
  */
 import { z } from 'zod';
 
 import { enrolConditionSchema } from './enrol.js';
-import { numberOrSetting, refSchema, scalarSchema, valueFits, type ColumnShape, type ReferenceIssue, type TableIndex } from './refs.js';
+import { numberOrSetting, quietSchema, refSchema, scalarSchema, valueFits, type ColumnShape, type ReferenceIssue, type TableIndex } from './refs.js';
 
 const conditions = (most: number) => z.array(enrolConditionSchema).min(1).max(most);
 const values = z.array(scalarSchema).min(1).max(8);
@@ -212,6 +219,40 @@ export const bookSchema = z
       .strict()
       .optional(),
     desk: z.object({ reason: refSchema, may: z.array(z.enum(BOOK_OVERRIDES)).min(1).max(BOOK_OVERRIDES.length) }).strict().optional(),
+    list: z
+      .object({
+        table: refSchema,
+        /** The list's links: to the class, the person, who put them there, and the booking they were given. */
+        session: refSchema,
+        person: refSchema,
+        by: refSchema,
+        booking: refSchema,
+        /** Higher goes first; the business sets it. Then who waits longest. */
+        priority: refSchema.optional(),
+        joined: refSchema,
+        state: z.object({ column: refSchema, waiting: refSchema, offered: refSchema, booked: refSchema, left: refSchema, closed: refSchema }).strict(),
+        /** When a place was offered (once a row, for ever), until when, and which spot. */
+        offered: refSchema,
+        until: refSchema,
+        spot: refSchema.optional(),
+        /** When an offer was let go by, and when they were first passed over, with why: they go on waiting. */
+        lapsed: refSchema,
+        passed: z.object({ at: refSchema, why: refSchema }).strict(),
+        /** The class's yes/no, and until when its list moves on. */
+        on: refSchema.optional(),
+        cutoff: refSchema.optional(),
+        /** How long an offer stands, in minutes; how many classes one person waits for at once. */
+        minutes: numberOrSetting,
+        most: numberOrSetting,
+        /** So many offers let go by in so many days: last on every list for so many days. */
+        lapse: z.object({ most: numberOrSetting, days: numberOrSetting, back: numberOrSetting }).strict(),
+        /** Nobody is told anything between these times of day (`22:00`). */
+        quiet: quietSchema.optional(),
+        /** The booking's yes "from the list", and until how long before the class it can be given back for nothing. */
+        promoted: z.object({ column: refSchema, minutes: numberOrSetting }).strict(),
+      })
+      .strict()
+      .optional(),
   })
   .strict()
   .refine((book) => Object.keys(book.way.values).length > 0, { message: 'a place is paid with something: name one way at least', path: ['way', 'values'] });
@@ -247,7 +288,13 @@ export function bookDecidedColumns(book: Book): string[] {
     ...(book.freeUntil === undefined ? [] : [book.freeUntil]),
     ...(book.excused === undefined ? [] : [book.excused.asked]),
     ...(book.desk === undefined ? [] : [book.desk.reason]),
+    ...(book.list === undefined ? [] : [book.list.promoted.column]),
   ];
+}
+
+/** The columns of the waiting list only Adminium writes: every one the rule names but the business's own priority. */
+export function bookListColumns(list: NonNullable<Book['list']>): string[] {
+  return [list.session, list.person, list.by, list.booking, list.joined, list.state.column, list.offered, list.until, ...(list.spot === undefined ? [] : [list.spot]), list.lapsed, list.passed.at, list.passed.why];
 }
 
 /** The table's one `parent` limit whose link is the class: how many places there are, and which states take one. */
@@ -451,6 +498,42 @@ export function bookIssues(
     }
   }
   if (book.desk !== undefined) column(own, book.desk.reason, ['desk', 'reason'], (c) => c.type === 'text', 'a text');
+  const list = book.list;
+  if (list !== undefined) {
+    const at = (...rest: (string | number)[]) => ['list', ...rest];
+    const of = ctx.index.table(list.table);
+    link(list.table, list.session, sessions, at('session'));
+    link(list.table, list.person, people, at('person'));
+    link(list.table, list.by, people, at('by'));
+    link(list.table, list.booking, own, at('booking'));
+    if (list.spot !== undefined) link(list.table, list.spot, book.spot?.table, at('spot'));
+    if (book.spot !== undefined && list.spot === undefined) issue(at('spot'), 'an offer keeps the spot it is for: name the list\'s link to the spots');
+    if (list.priority !== undefined) column(list.table, list.priority, at('priority'), whole, 'a whole number');
+    for (const name of ['joined', 'offered', 'until', 'lapsed'] as const) column(list.table, list[name], at(name), moment, 'a moment');
+    column(list.table, list.passed.at, at('passed', 'at'), moment, 'a moment');
+    column(list.table, list.passed.why, at('passed', 'why'), (c) => c.type === 'text' && (c.maxLength === undefined || c.maxLength >= 20), 'a text of 20 characters');
+    const listState = column(list.table, list.state.column, at('state', 'column'), (c) => c.type === 'enum', 'a choice of states');
+    for (const [name, value] of Object.entries(list.state)) if (name !== 'column' && listState !== undefined && !valueFits(listState, value)) issue(at('state', name), `"${String(value)}" is not a value of "${list.table}.${list.state.column}"`);
+    if (of !== undefined && (of as { states?: { column: string } }).states?.column !== list.state.column) issue(at('state', 'column'), `the list's moves are kept by "${list.table}"'s own "states", on "${list.state.column}"`);
+    if (list.on !== undefined) column(sessions, list.on, at('on'), yes, 'a yes or no');
+    if (list.cutoff !== undefined) column(sessions, list.cutoff, at('cutoff'), moment, 'a moment');
+    if (book.freeUntil === undefined) issue(at('promoted'), 'somebody moved up late can still say no for a while: name the booking\'s own moment ("freeUntil")');
+    column(own, list.promoted.column, at('promoted', 'column'), yes, 'a yes or no');
+    for (const [path, value] of [[['minutes'], list.minutes], [['most'], list.most], [['lapse', 'most'], list.lapse.most], [['lapse', 'days'], list.lapse.days], [['lapse', 'back'], list.lapse.back], [['promoted', 'minutes'], list.promoted.minutes]] as const) {
+      if (typeof value === 'object') column(value.table, value.column, at(...path), whole, 'a whole number');
+    }
+    for (const side of ['from', 'to'] as const) {
+      const value = list.quiet?.[side];
+      if (typeof value === 'object') column(value.table, value.column, at('quiet', side), (c) => c.type === 'text', 'a time of day, as text');
+    }
+    const sets = ((of as { unique?: readonly (readonly string[])[] } | undefined)?.unique ?? []).map((set) => [...set].sort().join(' '));
+    if (of !== undefined && !sets.includes([list.session, list.person].sort().join(' '))) issue(at('table'), `one row a person and class: "${list.session}" and "${list.person}" are unique together on "${list.table}"`);
+    for (const ref of bookListColumns(list)) {
+      const rules = (of?.columns.find((c) => c.ref === ref) as { rules?: Record<string, unknown> } | undefined)?.rules ?? {};
+      const decided = ['copy', 'formula', 'rollup', 'stamp', 'code', 'sequence'].find((rule) => rules[rule] !== undefined);
+      if (decided !== undefined) issue(at('table'), `"${list.table}.${ref}" is written by Adminium as the list moves, so it carries no "${decided}" rule`);
+    }
+  }
   for (const ref of bookDecidedColumns(book)) {
     const rules = raw(ref)?.rules ?? {};
     const decided = ['copy', 'formula', 'rollup', 'stamp', 'code', 'sequence'].find((rule) => rules[rule] !== undefined);

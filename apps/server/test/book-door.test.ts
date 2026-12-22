@@ -10,94 +10,40 @@ import { membershipsRepo } from '@adminium/meta';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { classStudio } from '../../../packages/manifest/test/class-studio-fixture.js';
-import { cancelPlace } from '../src/book/cancel.js';
-import { bookAt, type BookAt } from '../src/book/facts.js';
-import { bookHome, guardiansOf, isGuardian, knowsOf, type BookHome } from '../src/book/home.js';
-import { createBookKeepWatch, keepBookings } from '../src/book/keep.js';
-import type { BookAsk } from '../src/book/judge.js';
-import { bookPlace, BookRefused, lookAt } from '../src/book/place.js';
+import { guardiansOf } from '../src/book/home.js';
+import { createBookKeepWatch } from '../src/book/keep.js';
+import { lookAt } from '../src/book/place.js';
 import { sheetOf } from '../src/book/sheet.js';
 import type { Row } from '../src/crud/mask.js';
-import { installInvoicing, LEGS, writerFor, type InvoicingHarness } from './invoicing-install.helpers.js';
+import { DAY, HOUR, iso, openStudio, type Studio } from './book-studio.helpers.js';
+import { LEGS } from './invoicing-install.helpers.js';
 
 // The release that reads the rule.
 vi.mock('../src/version.js', async (load) => ({ ...(await load<typeof import('../src/version.js')>()), APP_VERSION: '0.4.9' }));
 
-const HOUR = 3_600_000;
-const DAY = 24 * HOUR;
-
 describe.each(LEGS)('a place in a class — %s', (dialect, available) => {
-  let h: InvoicingHarness;
-  let w: Awaited<ReturnType<typeof writerFor>>;
-  let at: BookAt;
-  let home: BookHome;
-  let kind: Row;
-  let room: Row;
+  let h: Studio['h'];
+  let w: Studio['w'];
+  let at: Studio['at'];
+  let home: Studio['home'];
   let plan: Row;
   let weekly: Row;
-  let hour = 0;
-  let people = 0;
-
-  const iso = (moment: number) => new Date(moment).toISOString();
-  const person = async (more: Row = {}) => {
-    people += 1;
-    return w.create('people', { name: `Person ${String(people)}`, email: `p${String(people)}@studio.test`, born_on: '1990-05-05', ...more });
-  };
-  /** A class at an hour of its own, weeks ahead. */
-  const klass = async (more: Row = {}, starts = Math.floor(Date.now() / HOUR) * HOUR + 14 * DAY + (hour += 2) * HOUR) =>
-    w.create('sessions', { kind_id: kind['id'], room_id: room['id'], places: 9, starts_at: iso(starts), ends_at: iso(starts + HOUR), cancel_until: iso(starts - 12 * HOUR), ...more });
-  const member = async (who: Row, of: Row, more: Row = {}, start: Row = {}) => {
-    const table = w.targetOf('memberships').table.id;
-    const last = async () => Number((await h.rows(`SELECT MAX(id) AS id FROM ${h.real('memberships')}`))[0]!['id']);
-    await h.rows(`INSERT INTO ${h.real('memberships')} (person_id, plan_id, email, status) VALUES (${String(who['id'])}, ${String(of['id'])}, 'x@x.test', 'active')`);
-    const key = String(await last());
-    const repo = membershipsRepo(h.meta);
-    const made = await repo.start({ connectionId: h.connectionId, appKey: home.appKey, membersTable: table, customerKey: String(who['id']), way: 'link', provider: null, mode: 'live', planKey: String(of['id']), priceAmount: '89.00', currency: 'EUR', quantity: 1, status: 'active', memberKey: key, slotPerPlan: true, ...start } as never);
-    if (!made.ok) throw new Error('that slot is taken');
-    if (start['status'] === undefined) await repo.move(made.membership.id, made.membership.version, { status: 'active', paidThrough: Date.now() + 90 * DAY, ...more } as never);
-    return made.membership.id;
-  };
-  const knows = (more: { paysOnline?: boolean } = {}) => knowsOf({ meta: h.meta, writes: w.writes }, at, w.targetOf('bookings').db, home, w.desk, more);
-  let keys = 0;
-  const book = async (session: Row, who: Row, ask: Partial<BookAsk> = {}, more: { caller?: Row; key?: string; total?: string; reason?: string; paysOnline?: boolean } = {}) =>
-    bookPlace(
-      { writes: w.writes, meta: h.meta },
-      {
-        at,
-        db: w.targetOf('bookings').db,
-        knows: await knows(more),
-        who: { session: String(session['id']), person: String(who['id']), caller: String((more.caller ?? who)['id']) },
-        ask: { by: 'door', want: { way: 'best' }, ...ask },
-        context: ask.by === 'desk' ? w.desk : { ...w.desk, origin: 'public', actor: null },
-        teller: { by: 'job' },
-        key: more.key ?? `key-${String((keys += 1))}`,
-        total: more.total,
-        reason: more.reason,
-        ...(more.caller === undefined ? {} : { mayBookFor: (trx: Parameters<typeof isGuardian>[1]) => isGuardian(at, trx, home, String(more.caller!['id']), String(who['id'])) }),
-      },
-    );
-  const cancel = (session: Row, who: Row, accept: 'free' | 'late' = 'late', more: { asStudio?: boolean; excused?: boolean; reasonToShow?: boolean } = {}) =>
-    cancelPlace({ writes: w.writes, meta: h.meta }, { at, db: w.targetOf('bookings').db, session: String(session['id']), person: String(who['id']), accept, context: w.desk, teller: { by: 'job' }, by: 'door', ...more });
-  const said = (run: Promise<unknown>): Promise<string> => run.then(() => 'ok', (error: unknown) => (error instanceof BookRefused ? error.reason : ((error as { code?: string }).code ?? String(error))));
-  const tally = (list: string[]) => Object.fromEntries([...new Set(list)].sort().map((one) => [one, list.filter((other) => other === one).length]));
-  const bookings = (where: string) => h.rows(`SELECT * FROM ${h.real('bookings')} WHERE ${where} ORDER BY id`);
-  const freeUntil = (id: unknown, moment: number) => h.rows(`UPDATE ${h.real('bookings')} SET free_until = '${iso(moment).slice(0, 19).replace('T', ' ')}' WHERE id = ${String(id)}`);
-  const refunds: string[] = [];
-  const keep = () =>
-    keepBookings({ meta: h.meta, manager: h.manager, writes: w.writes, viewFor: async () => w.view, zoneOf: async () => 'Europe/Berlin', refund: async ({ row }) => void refunds.push(String(row['id'])) }, h.connectionId);
+  let person: Studio['person'];
+  let klass: Studio['klass'];
+  let member: Studio['member'];
+  let knows: Studio['knows'];
+  let book: Studio['book'];
+  let cancel: Studio['cancel'];
+  let said: Studio['said'];
+  let tally: Studio['tally'];
+  let bookings: Studio['bookings'];
+  let freeUntil: Studio['freeUntil'];
+  let refunds: Studio['refunds'];
+  let keep: Studio['keep'];
 
   beforeAll(async () => {
     if (!available) return;
-    h = await installInvoicing(dialect, classStudio(), undefined, { 'customer/index.html': '<!doctype html><html></html>' }, { database: 'class_studio' });
-    w = await writerFor(h, 'Europe/Berlin');
-    const target = w.targetOf('bookings');
-    at = bookAt({ connectionId: h.connectionId, view: w.view, dialect: target.dialect, zone: 'Europe/Berlin', table: target.table })!;
-    home = (await bookHome(h.meta, at))!;
-    kind = await w.create('kinds', { name: 'Yoga' });
-    room = await w.create('rooms', { name: 'Hall' });
-    plan = await w.create('membership_plans', { name: 'Unlimited', price: '89.00' });
-    weekly = await w.create('membership_plans', { name: 'One a week', price: '39.00', per_week: 1 });
+    ({ h, w, at, home, plan, weekly, person, klass, member, knows, book, cancel, said, tally, bookings, freeUntil, refunds, keep } = await openStudio(dialect));
   }, 180_000);
   afterAll(async () => {
     if (available) await h.close();
@@ -200,7 +146,7 @@ describe.each(LEGS)('a place in a class — %s', (dialect, available) => {
   }, 60_000);
 
   it.skipIf(!available)('gives a spot to one of two, and none that is out of order', async () => {
-    const bikes = await w.create('rooms', { name: `Bikes ${String(hour)}`, pick_spot: true });
+    const bikes = await w.create('rooms', { name: 'Bikes', pick_spot: true });
     const spots = [await w.create('spots', { room_id: bikes['id'], number: 1 }), await w.create('spots', { room_id: bikes['id'], number: 2 })].map((row) => String(row['id']));
     const session = await klass({ free: true, room_id: bikes['id'] });
     const two = [await person(), await person()];

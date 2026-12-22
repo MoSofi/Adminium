@@ -174,7 +174,7 @@ export { personImportIssues, personImportSchema, type PersonImport } from './per
 export { INVITED_BY_APP, PEOPLE_MANAGE_GRANT, followsFromSchema, invitedByAppSchema, staffAccountsIssues, staffAccountsSchema, type FollowsFrom, type InvitedByApp, type StaffAccounts } from './staff-accounts.js';
 export { connectedAccountsSchema, type ConnectedAccountsRule } from './connected-accounts.js';
 export { BOOKING_CALENDAR_NOTICE_MAX, bookingCalendarSchema, type BookingCalendar } from './booking-calendar.js';
-export { BOOK_OVERRIDES, BOOK_WAYS, bookDecidedColumns, bookEntrySchema, bookLimit, bookSchema, type Book, type BookEntry, type BookOverride, type BookWay } from './book.js';
+export { BOOK_OVERRIDES, BOOK_WAYS, bookDecidedColumns, bookEntrySchema, bookLimit, bookListColumns, bookSchema, type Book, type BookEntry, type BookOverride, type BookWay } from './book.js';
 export { PROOF_DAYS_MAX, SPECIAL_FLOOR, proofPersons, specialIssues, specialProofSchema, specialSchema, type Special, type SpecialProof } from './special.js';
 export { HEALTH_ALONE_MAX, HEALTH_DAYS_MAX, HEALTH_MONTHS_MAX, healthIssues, healthSchema, type Health } from './health.js';
 export { TIMETABLE_WEEKS_MAX, timetableDecidedColumns, timetableIssues, timetableSchema, type Timetable, type TimetableColumnRule, type TimetableLevel } from './timetable.js';
@@ -672,7 +672,7 @@ export {
   type ShapePart,
 } from './shapes.js';
 
-export { addOnSettingRefSchema, isRef, settingSourceSchema, type SettingSource } from './refs.js';
+export { addOnSettingRefSchema, isRef, quietSchema, settingSourceSchema, type Quiet, type SettingSource } from './refs.js';
 
 export { TABLE_SHAPES, shapeTables, tableShapeIssues, tableShapeOf, type TableShapeIssue } from './table-shapes.js';
 

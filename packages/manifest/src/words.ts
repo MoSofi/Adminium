@@ -880,6 +880,8 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'column.legalVersion',
   // The most messages of a kind one install sends in a day; past it they wait to be released.
   'outbox.dailyCap',
+  // Messages that wait for the end of the quiet hours.
+  'outbox.quiet',
   // A reminder before a member's renewal, led by the days the admin set; a reminder led by more than 14 days.
   'outbox.beforeMemberships',
   'outbox.beforeLong',
@@ -1440,6 +1442,7 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   // The order's legal texts, a producer's daily cap and a mail's must-carry blocks: the same release as the legal texts.
   'column.legalVersion': LEGAL_FLOOR,
   'outbox.dailyCap': LEGAL_FLOOR,
+  'outbox.quiet': BOOK_FLOOR,
   'outbox.beforeMemberships': MEMBERSHIPS_MIN,
   'outbox.beforeLong': MEMBERSHIPS_MIN,
   'emailTemplates.mustCarry': LEGAL_FLOOR,
@@ -2070,6 +2073,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
   if (list(outbox['producers']).length > OUTBOX_PRODUCERS_EARLIER) out.push({ word: 'outbox.moreProducers', path: 'outbox.producers' });
   list(outbox['producers']).forEach((producer, p) => {
     if (isDoc(producer) && producer['payments'] !== undefined) out.push({ word: 'outbox.producerPayments', path: `outbox.producers.${String(p)}.payments` });
+    if (isDoc(producer) && producer['quiet'] !== undefined) out.push({ word: 'outbox.quiet', path: `outbox.producers.${String(p)}.quiet` });
     if (isDoc(producer) && producer['dailyCap'] !== undefined) out.push({ word: 'outbox.dailyCap', path: `outbox.producers.${String(p)}.dailyCap` });
     if (isDoc(producer) && producer['each'] !== undefined) out.push({ word: 'outbox.each', path: `outbox.producers.${String(p)}.each` });
     // One message to each of many on a reminder, and a producer by the clock (plan 92 LA41).

@@ -25,6 +25,8 @@ const facts = (more: Partial<BookFacts> = {}, session: Partial<BookFacts['sessio
   taken: [],
   late: [],
   offered: 0,
+  offeredSpots: [],
+  offer: null,
   memberships: [membership()],
   packs: [],
   paysOnline: true,

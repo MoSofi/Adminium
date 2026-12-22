@@ -8,6 +8,8 @@
  *   POST /data/:connectionId/:table/book                           book it
  *   POST /data/:connectionId/:table/book/cancel                    give it up, excuse it, or call it off
  *   POST /data/:connectionId/:table/book/spot                      another spot
+ *   GET  /data/:connectionId/:table/book/list?session=             who waits, in line, and what each would be booked by
+ *   POST /data/:connectionId/:table/book/wait, …/book/leave        put somebody on the list, or take them off
  *
  * The right is the table's CREATE, for each of them: a role that only marks who
  * came (an instructor's update) neither books, cancels, excuses nor moves
@@ -36,6 +38,8 @@ import { bookAt, marksOf, minorOf, wayOf, type BookAt } from '../../book/facts.j
 import { blockOf } from '../../book/calendar.js';
 import { bookHome, childrenOf, guardiansOf, isGuardian, knowsOf, type BookHome } from '../../book/home.js';
 import { bookPlace, BookRefused, doorContext, lookAt, targetOf } from '../../book/place.js';
+import { lineOf } from '../../book/line.js';
+import { joinList, leaveList, lineFor, WaitRefused } from '../../book/list.js';
 import { namesOf, sheetOf } from '../../book/sheet.js';
 import { tellBooked } from '../../book/tell.js';
 import type { SourceDatabase } from '../../connections/manager.js';
@@ -47,7 +51,7 @@ import { requestWriteContext, type RecordWriteService, type WriteTarget } from '
 import { AppError, NotFoundError, ValidationFailedError } from '../../errors.js';
 import { normaliseAddress, plausibleAddress } from '../../public-api/claim-code.js';
 import { rowsOf } from '../../public-api/enrol.js';
-import { BOOK_REFUSALS, cancelledReply, sheetReply } from '../public/book.js';
+import { BOOK_REFUSALS, cancelledReply, sheetReply, waitView } from '../public/book.js';
 import { CLIENT_KEY_FORMAT, clientKeyHash } from '../public/tree.js';
 import { dataTableParams } from './schema.js';
 
@@ -93,6 +97,9 @@ const placeBody = z
   })
   .strict();
 const cancelBody = z.object({ session: key, person: key, excused: z.literal(true).optional(), asStudio: z.literal(true).optional() }).strict();
+const listQuery = z.object({ session: key }).strict();
+const waitBody = z.object({ session: key, ...whoShape, payer: key.optional() }).strict();
+const leaveBody = z.object({ session: key, person: key }).strict();
 const spotBody = z.object({ session: key, person: key, spot: z.string().min(1).max(64) }).strict();
 
 const rowReply = z.record(z.string(), z.unknown());
@@ -111,7 +118,7 @@ const staffSheetReply = z.object({
 });
 
 const refusedAs = (error: unknown): never => {
-  if (error instanceof BookRefused) throw new AppError(409, 'BOOK_REFUSED', BOOK_REFUSALS[error.reason], { reason: error.reason, ...error.params });
+  if (error instanceof BookRefused || error instanceof WaitRefused) throw new AppError(409, 'BOOK_REFUSED', BOOK_REFUSALS[error.reason], { reason: error.reason, ...error.params });
   throw error;
 };
 
@@ -148,8 +155,13 @@ export function bookStaffRoutes<Context extends BookContext>(instance: FastifyIn
     if (rows.length !== 1) throw new NotFoundError('Nobody has that address.');
     return String(rows[0]![at.people.key]);
   };
-  const peopleOf = async (ctx: Context, at: BookAt, keys: readonly string[]): Promise<Row[]> =>
-    keys.length === 0 ? [] : rowsOf({ db: ctx.db as never, view: at.view, dialect: at.dialect }, at.people.table, [{ column: at.people.key, op: 'in', value: [...new Set(keys)] as never }], 21);
+  /** Of the list's row, what the rule names: its table may be read by other rules than the bookings'. */
+  const listRow = (at: BookAt, row: Row): Row => {
+    const line = lineOf(at)!;
+    return Object.fromEntries([line.key, line.rule.session, line.rule.person, line.rule.state.column, line.rule.joined, line.rule.until].map((column) => [column, row[column] ?? null]));
+  };
+  const peopleOf = async (ctx: Context, at: BookAt, keys: readonly string[], most = 21): Promise<Row[]> =>
+    keys.length === 0 ? [] : rowsOf({ db: ctx.db as never, view: at.view, dialect: at.dialect }, at.people.table, [{ column: at.people.key, op: 'in', value: [...new Set(keys)] as never }], most);
   const namedAs = (at: BookAt, row: Row): { id: string; name: string | null } => {
     const name = at.rule.person.name === undefined ? null : row[at.rule.person.name];
     return { id: String(row[at.people.key]), name: name === null || name === undefined ? null : String(name) };
@@ -247,6 +259,64 @@ export function bookStaffRoutes<Context extends BookContext>(instance: FastifyIn
           { at, db: ctx.db, session, person, accept: 'late', excused, asStudio, context: requestWriteContext(request, 'dashboard'), teller: { by: 'desk', request }, by: 'desk' },
         );
         return { data: { booking: deps.shown(ctx, done.row), late: done.late, gaveBack: done.gaveBack, loses: done.loses } };
+      } catch (error) {
+        return refusedAs(error);
+      }
+    },
+  );
+
+  app.get(
+    '/data/:connectionId/:table/book/list',
+    {
+      config: { audit: auditExempt('Reads who waits for a class.') },
+      schema: {
+        params: dataTableParams,
+        querystring: listQuery,
+        response: { 200: z.object({ data: z.array(waitView.extend({ id: z.string(), person: z.object({ id: z.string(), name: z.string().nullable() }), books: z.boolean(), reason: z.string().nullable(), way: z.string().nullable(), holding: z.string().nullable() })) }) },
+      },
+    },
+    async (request) => {
+      const { ctx, at, home } = await hereOf(request);
+      const session = await classOf(request, ctx, at, request.query.session);
+      const context = requestWriteContext(request, 'dashboard');
+      const knows = await knowsOf({ meta, writes }, at, ctx.db, home, context);
+      const rows = await lineFor({ at, db: ctx.db, knows, home, context }, session, Date.now());
+      const people = new Map((await peopleOf(ctx, at, rows.map((row) => row.person), rows.length)).map((row) => [String(row[at.people.key]), namedAs(at, row)]));
+      return { data: rows.map(({ view, person, ...row }) => ({ ...row, ...view, person: people.get(person) ?? { id: person, name: null } })) };
+    },
+  );
+
+  app.post(
+    '/data/:connectionId/:table/book/wait',
+    { config: { audit: audited('rbac') }, schema: { params: dataTableParams, body: waitBody, response: { 200: z.object({ data: z.object({ joined: z.boolean(), row: rowReply }) }) } } },
+    async (request) => {
+      const { ctx, at, home } = await hereOf(request);
+      const { session, person: named, email, payer } = request.body;
+      await classOf(request, ctx, at, session);
+      const person = await personOf(request, ctx, at, { person: named, email });
+      const caller = await payerFor(ctx, at, home, person, payer);
+      const context = requestWriteContext(request, 'dashboard');
+      const knows = await knowsOf({ meta, writes }, at, ctx.db, home, context);
+      try {
+        const done = await joinList({ writes, meta, app: instance }, { at, db: ctx.db, knows, home, context }, { session, person, caller }, { by: 'desk', teller: { by: 'desk', request } });
+        return { data: { joined: done.joined, row: listRow(at, done.row) } };
+      } catch (error) {
+        return refusedAs(error);
+      }
+    },
+  );
+
+  app.post(
+    '/data/:connectionId/:table/book/leave',
+    { config: { audit: audited('rbac') }, schema: { params: dataTableParams, body: leaveBody, response: { 200: z.object({ data: z.object({ row: rowReply }) }) } } },
+    async (request) => {
+      const { ctx, at, home } = await hereOf(request);
+      const { session, person } = request.body;
+      await classOf(request, ctx, at, session);
+      const context = requestWriteContext(request, 'dashboard');
+      const knows = await knowsOf({ meta, writes }, at, ctx.db, home, context);
+      try {
+        return { data: { row: listRow(at, await leaveList({ writes, meta, app: instance }, { at, db: ctx.db, knows, home, context }, { session, person }, { by: 'desk', teller: { by: 'desk', request } })) } };
       } catch (error) {
         return refusedAs(error);
       }

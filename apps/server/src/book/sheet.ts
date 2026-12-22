@@ -20,6 +20,7 @@ import { booleanOf } from '../crud/write-values.js';
 import { membershipsRepo } from '@adminium/meta';
 import { rowsOf } from '../public-api/enrol.js';
 import { cancelNow, type Loss } from './cancel.js';
+import { lineView, wouldPay, type LineView } from './list.js';
 import { standsNow, takesPlace, wayOf, type BookAt, type BookKnows, type BookRead } from './facts.js';
 import { fullFor, stoppedBy, waysOf, type BookAsk, type BookReason, type WayOf } from './judge.js';
 
@@ -71,6 +72,8 @@ export interface Sheet {
   /** By their keys; every other spot of the room is free. */
   spots: { taken: string[]; out: { id: string; until: string | null }[] } | null;
   cancel: { freeUntil: string; fee: string | null };
+  /** The class's waiting list; null: it has none. `uses`: what the person would be booked by, or why not. */
+  list: (LineView & { uses: { way: string; name: string | null } | null }) | null;
   /** Whether the person may buy for themself; `ask-born`: once their date of birth is known. */
   buys: 'yes' | 'no' | 'ask-born';
 }
@@ -181,6 +184,8 @@ export async function sheetOf(at: BookAt, db: Db, knows: BookKnows, read: BookRe
     }
     views.push(view);
   }
+  const line = await lineView(at, db, session, facts.person.key, facts.now);
+  const pays = wouldPay(read);
   const fee = rule.session.fee;
   const membershipFirst = ways.find((one) => one.ok)?.way === 'membership';
   const charged = fee !== undefined && membershipFirst && (booleanOf(session[fee.on]) === true || Number(session[fee.on]) === 1) && Number(session[fee.amount]) > 0 ? String(session[fee.amount]) : null;
@@ -201,6 +206,7 @@ export async function sheetOf(at: BookAt, db: Db, knows: BookKnows, read: BookRe
             out: facts.spots.filter((spot) => !spot.usable).map((spot) => ({ id: spot.key, until: spot.outUntil })),
           },
     cancel: { freeUntil: iso(Math.min(facts.session.cancelUntil ?? facts.session.startsAt, facts.session.startsAt)), fee: charged },
+    list: line === null ? null : { ...line, uses: pays.ok ? { way: pays.way!, name: pays.name } : null },
     buys: facts.caller.minor === null ? 'ask-born' : facts.caller.minor ? 'no' : 'yes',
   };
 }

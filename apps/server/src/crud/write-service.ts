@@ -3321,7 +3321,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
         decided,
         clock,
         ...(history ? { created: createdBy(context) } : {}),
-        ...(target.table.table?.book === undefined ? {} : { booked: throughBookDoor(context) }),
+        ...(target.table.table?.book === undefined && target.table.table?.bookList === undefined ? {} : { booked: throughBookDoor(context) }),
         zone: await zoneFor(rules, target),
         origin: context.origin,
         declared: context.declared,

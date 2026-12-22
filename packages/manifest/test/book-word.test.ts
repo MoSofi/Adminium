@@ -43,6 +43,11 @@ describe('the booking rule', () => {
     ['a cover that links something else', (b) => (b['membership']['covers'][0]['session'] = 'room_id'), /covers\.0\.session: "sessions\.room_id" is not a link to "kinds"/],
     ['packs with no price rule', (b) => { b['pack'] = {}; b['way']['values']['pack'] = 'pack'; }, /pack: a pack is typed on the booking and spent by its price rule/],
     ['marks counted at no moment', (b) => (b['marks']['at'] = 'counts'), /marks\.at: "marks\.counts" is not a moment/],
+    ['a list in no table of the app', (b) => (b['list']['table'] = 'queue'), /list\.session: "queue" is not a table of this app/],
+    ['an offer that keeps no spot', (b) => delete b['list']['spot'], /list\.spot: an offer keeps the spot it is for/],
+    ['quiet hours that are no time', (b) => (b['list']['quiet']['from'] = { table: 'settings', column: 'gone' }), /list\.quiet\.from: "settings" has no column "gone"/],
+    ['a state the list never has', (b) => (b['list']['state']['closed'] = 'over'), /list\.state\.closed: "over" is not a value/],
+    ['a list with no later free moment', (b) => delete b['freeUntil'], /list\.promoted: somebody moved up late can still say no/],
     ['a fee that is no amount', (b) => (b['session']['fee']['amount'] = 'fee_on'), /session\.fee\.amount: "sessions\.fee_on" is not an amount of money/],
   ])('refuses %s', (_name, change, message) => {
     expect(withBook(change)).toContainEqual(expect.stringMatching(message));

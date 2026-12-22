@@ -34,7 +34,8 @@ const refuse = (message: string, table: string, details: Record<string, unknown>
 export const throughBookDoor = (context: Pick<WriteContext, 'origin' | 'stamps' | 'book'>): boolean => context.book !== undefined || (context.origin === 'import' && context.stamps !== 'left-out');
 
 interface Gate {
-  rule: Book;
+  /** Null: the waiting list of such a rule, every column of which below is Adminium's. */
+  rule: Book | null;
   takes: ReadonlySet<string>;
   /** The door's own columns, with who and what is booked. */
   columns: ReadonlySet<string>;
@@ -44,19 +45,25 @@ const GATES = new WeakMap<EffectiveTable, Gate | null>();
 function gateOf(table: ResolvedTable): Gate | null {
   const effective = table.table;
   const rule = effective?.book;
-  if (effective === undefined || rule === undefined) return null;
+  if (effective === undefined || (rule === undefined && effective.bookList === undefined)) return null;
   let gate = GATES.get(effective);
-  if (gate === undefined) {
+  if (gate === undefined && rule === undefined) {
+    gate = { rule: null, takes: new Set(), columns: new Set(effective.bookList) };
+    GATES.set(effective, gate);
+  }
+  if (gate === undefined && rule !== undefined) {
     const takes = bookLimit(effective.capacityRules as unknown, rule.session.column)?.takes ?? [];
     gate = { rule, takes: new Set(takes), columns: new Set([rule.session.column, rule.person.column, ...(rule.spot === undefined ? [] : [rule.spot.column]), ...bookDecidedColumns(rule)]) };
     GATES.set(effective, gate);
   }
-  return gate;
+  return gate ?? null;
 }
 
 /** A new booking made past the door. */
 export function refuseBookedCreate(table: ResolvedTable): void {
-  if (gateOf(table) === null) return;
+  const gate = gateOf(table);
+  if (gate === null) return;
+  if (gate.rule === null) refuse('Somebody is put on a waiting list through booking, which looks at who it is for and whether the class is full.', table.id);
   refuse('A place is booked through booking, which looks at who it is for and what pays for it.', table.id);
 }
 
@@ -65,6 +72,10 @@ export function refuseBookedChange(table: ResolvedTable, stored: Row, after: Row
   const gate = gateOf(table);
   if (gate === null) return;
   const kept = changed.filter((column) => gate.columns.has(column));
+  if (gate.rule === null) {
+    if (kept.length > 0) refuse('Adminium moves the waiting list on: who is on it, their turn and what they were offered.', table.id, { columns: kept });
+    return;
+  }
   if (kept.length > 0) refuse('Who is booked, where, and what pays for it is changed through booking.', table.id, { columns: kept });
   const { rule, takes } = gate;
   const state = (row: Row) => String(row[rule.state.column]);

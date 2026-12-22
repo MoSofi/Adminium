@@ -223,6 +223,8 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'column.legalVersion',
   // A producer's daily cap (`outbox/producers.ts`) and a mail's must-carry blocks (`outbox/must-carry.ts`).
   'outbox.dailyCap',
+  // A message made in the quiet hours waits for their end (outbox/producers.ts).
+  'outbox.quiet',
   'emailTemplates.mustCarry',
   // A link to its own table that may not make a row its own ancestor (`crud/change-guards.ts`).
   'changes.notLoop',

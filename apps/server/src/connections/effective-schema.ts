@@ -19,7 +19,7 @@ import type {
   SemanticTag,
   TableModel,
 } from '@adminium/engine';
-import { isLegacyCapacity, type BookingCalendar, type CapacityKind, type CapacityRule, type DeskTableKey, type FormulaExpr, type LeaveTableKey, type Timetable, type Book } from '@adminium/manifest';
+import { bookListColumns, isLegacyCapacity, type BookingCalendar, type CapacityKind, type CapacityRule, type DeskTableKey, type FormulaExpr, type LeaveTableKey, type Timetable, type Book } from '@adminium/manifest';
 import { isChangeEffect, type CreateRequires, type LateMove, type Moment, type StateEffect, type TimedMove, type LinkedCondition, type SettingCondition, type StateCondition, type TimeCondition } from '@adminium/manifest';
 import type { SchemaOverride, StoredAdjust, StoredCheck, StoredPosting } from '@adminium/meta';
 
@@ -925,6 +925,8 @@ export interface EffectiveTable extends Omit<TableModel, 'columns'> {
   occupies?: TableOccupiesRule;
   /** A place booked by what a person holds, through the booking door alone (`table.book`); its tables are ids in the snapshot. */
   book?: Book;
+  /** The columns of a waiting list only Adminium writes: said by the bookings' own rule (`book.list`), on the list's table. */
+  bookList?: readonly string[];
   /** Dated rows made from a weekly timetable (`table.timetable`). */
   timetable?: TableTimetableRule;
   /** The table of leave requests (`table.leave`). */
@@ -1834,6 +1836,9 @@ export function applyOverrides(
       }
       case 'table.book': {
         if (table !== undefined) table.book = value as unknown as Book;
+        const list = table?.book?.list;
+        const listed = list === undefined ? undefined : tables.get(list.table);
+        if (list !== undefined && listed !== undefined) listed.bookList = bookListColumns(list);
         break;
       }
       case 'table.timetable': {
