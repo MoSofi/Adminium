@@ -62,7 +62,8 @@ them does, and go `n` after the last of it ended.
 
 Each entry reads as one of [`health.kept.by`](https://docs.adminium.dev/reference/manifest/#health-questions). The period runs from the end of the last of them, or from `from` if
 that is later: a row is never younger than the period when it goes, and one about somebody nothing ever held goes that long after it was
-written. Somebody who comes back holds their rows again. It is asked every night, on the business's calendar. A row that names nobody
+written. Somebody who comes back holds their rows again. A row of `while` that no longer holds and has no end day counts as nothing, so an app that adds its
+`ended` column in an update fills it for the rows that ended before. It is asked every night, on the business's calendar. A row that names nobody
 stays, and so does a row of somebody on hold (**Privacy → Records**).
 
 - **No copy is left.** There is no undo and no removed row's history, and the row's values are taken out of the audit log. The log still
