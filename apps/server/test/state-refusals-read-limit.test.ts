@@ -119,9 +119,9 @@ const MANIFEST = {
       { ref: 'dinners', columns: [id, { ref: 'doors_at', type: 'timestamptz' }, { ref: 'seats', type: 'int' }] },
       {
         ref: 'covers',
-        columns: [id, { ref: 'dinner_id', type: 'fk', references: 'dinners' }, { ref: 'people', type: 'int', default: 1 }, { ref: 'status', type: 'enum', enum: ['booked', 'seated'], default: 'booked' }],
+        columns: [id, { ref: 'dinner_id', type: 'fk', references: 'dinners' }, { ref: 'people', type: 'int', default: 1 }, { ref: 'status', type: 'enum', enum: ['booked', 'seated', 'cancelled'], default: 'booked' }],
         capacity: { kind: 'parent', via: 'dinner_id', size: { column: 'seats' }, amount: 'people', countWhere: { column: 'status', values: ['booked', 'seated'] } },
-        states: { column: 'status', initial: 'booked', moves: { booked: [{ to: 'seated', requires: { time: { after: { column: 'doors_at', via: 'dinner_id' } } } }] } },
+        states: { column: 'status', initial: 'booked', moves: { booked: [{ to: 'seated', requires: { time: { after: { column: 'doors_at', via: 'dinner_id' } } } }, 'cancelled'], cancelled: [{ to: 'booked', undo: true }] } },
       },
     ],
   },
@@ -495,25 +495,54 @@ for (const [dialect, available] of legs) {
       });
 
       it("a parent's state is not told to a role that does not read the parent at all", async () => {
-        const refused = await post({ cookie: porter.cookie }, 'extras', { stay_id: 1, label: 'cot' });
-        expect(refused).toMatchObject({ code: 'RECORD_LOCKED', message: 'This row cannot be changed now.' });
-        expect(refused.details).not.toHaveProperty('state');
-        without(refused, 'departed');
+        for (const headers of [{ cookie: porter.cookie }, { authorization: `Bearer ${porterKey}` }]) {
+          const refused = await post(headers, 'extras', { stay_id: 1, label: 'cot' });
+          expect(refused).toMatchObject({ code: 'RECORD_LOCKED', message: 'This row cannot be changed now.' });
+          expect(refused.details).not.toHaveProperty('state');
+          without(refused, 'departed');
+        }
         expect((await post({ cookie: owner }, 'extras', { stay_id: 1, label: 'cot' })).details).toMatchObject({ state: 'departed' });
       });
 
       it('the places left, and the moment a move opens, are told to whoever reads the row they are read from', async () => {
         const values = { dinner_id: dinner, people: 40 };
         expect(await post({ cookie: owner }, 'covers', values)).toMatchObject({ code: 'CAPACITY_FULL', details: { left: 37 } });
-        const full = await post({ cookie: porter.cookie }, 'covers', values);
-        expect(full.code).toBe('CAPACITY_FULL');
-        expect(full.details).not.toHaveProperty('left');
+        const byKey = { authorization: `Bearer ${porterKey}` };
+        for (const headers of [{ cookie: porter.cookie }, byKey]) {
+          const full = await post(headers, 'covers', values);
+          expect(full.code).toBe('CAPACITY_FULL');
+          expect(full.details).not.toHaveProperty('left');
+        }
         const cover = await make('covers', { dinner_id: dinner, people: 2 });
-        const seat = async (cookie: string) => told(await s.app.inject({ method: 'PATCH', url: data(`${s.table.covers}/${String(cover)}`), headers: { cookie }, payload: { values: { status: 'seated' } } }));
-        expect(await seat(owner)).toMatchObject({ code: 'STATE_MOVE_REFUSED', details: { at: '2999-03-04T18:47:00.000Z' } });
-        const early = await seat(porter.cookie);
-        expect(early).toMatchObject({ code: 'STATE_MOVE_REFUSED', message: 'This move cannot be made now.' });
-        without(early, '2999');
+        const seat = async (headers: Record<string, string>) => told(await s.app.inject({ method: 'PATCH', url: data(`${s.table.covers}/${String(cover)}`), headers, payload: { values: { status: 'seated' } } }));
+        expect(await seat({ cookie: owner })).toMatchObject({ code: 'STATE_MOVE_REFUSED', details: { at: '2999-03-04T18:47:00.000Z' } });
+        for (const headers of [{ cookie: porter.cookie }, byKey]) {
+          const early = await seat(headers);
+          expect(early).toMatchObject({ code: 'STATE_MOVE_REFUSED', message: 'This move cannot be made now.' });
+          without(early, '2999');
+        }
+      });
+
+      it('an undo that is refused is told as the person undoing it reads the rows', async () => {
+        const small = await make('dinners', { doors_at: '2999-05-06T18:00:00.000Z', seats: 37 });
+        /** A cover for six called off, its places but two taken meanwhile, and the undo asked for. */
+        const undone = async (cookie: string) => {
+          const cover = await make('covers', { dinner_id: small, people: 6 });
+          const off = await s.app.inject({ method: 'PATCH', url: data(`${s.table.covers}/${String(cover)}`), headers: { cookie }, payload: { values: { status: 'cancelled' } } });
+          expect(off.statusCode, off.body).toBe(200);
+          const { undoToken } = off.json() as { undoToken: string | null };
+          expect(typeof undoToken, off.body).toBe('string');
+          const others = await make('covers', { dinner_id: small, people: 35 });
+          const back = await s.app.inject({ method: 'POST', url: `/api/v1/data/undo/${undoToken!}`, headers: { cookie } });
+          expect(back.statusCode, back.body).toBe(409);
+          const gone = await s.app.inject({ method: 'DELETE', url: data(`${s.table.covers}/${String(others)}`), headers: { cookie: owner } });
+          expect(gone.statusCode, gone.body).toBe(200);
+          return told(back);
+        };
+        expect(await undone(owner)).toMatchObject({ code: 'CAPACITY_FULL', details: { left: 2 } });
+        const refused = await undone(porter.cookie);
+        expect(refused.code).toBe('CAPACITY_FULL');
+        expect(refused.details).not.toHaveProperty('left');
       });
     });
 
