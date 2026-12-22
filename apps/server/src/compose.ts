@@ -561,7 +561,8 @@ import { createLinkRights, paymentLinksRoutes } from './routes/payments/links.js
 import { paymentLinkEmailRoutes } from './routes/payments/link-email.js';
 import { paymentPanelRoutes } from './routes/payments/panel.js';
 import { consentRoutes, emailColumnOf } from './routes/consent/index.js';
-import { queuePaymentReceipt, receiptSentFor } from './payments/emails.js';
+import { queuePaymentReceipt } from './payments/emails.js';
+import { createReceiptMail } from './payments/receipt-mail.js';
 import { mailDoorRoutes } from './routes/mail-door/index.js';
 import { calendarFeedDoor, calendarFeedRoutes } from './routes/calendar-feed/index.js';
 import { leaveRoutes } from './routes/leave/index.js';
@@ -624,7 +625,7 @@ import { paymentRefundRoutes } from './routes/payments/refunds.js';
 import { anyLiveOn, paymentAddOnKeys, readerOnlyAddOnKeys, readyInMode } from './payments/ready.js';
 import { CARD_TERMINAL_CONTRACT, CARD_TERMINAL_VERSION, DEMO_PAYMENT_ORIGIN, PAYMENT_MODES, SUBSCRIPTION_PROVIDER_CONTRACT, SUBSCRIPTION_PROVIDER_VERSION, createDemoPaymentBackend, createDemoSubscriptionBackend, createDemoTerminalBackend, type PaymentMode } from '@adminium/add-on-contracts';
 import { createMembershipChanges } from './memberships/changes.js';
-import { endRemovedTestMembers, recordSampleMembers } from './memberships/sample.js';
+import { endRemovedTestMembers, recordSampleMembers, recordWaitingSampleMembers } from './memberships/sample.js';
 import { claimMembershipEvent } from './memberships/events.js';
 import { periodMoneyMoved } from './memberships/money.js';
 import { membershipSweepReads, planMembershipSweeps, registerMembershipsSweepHandler } from './memberships/sweep.js';
@@ -677,7 +678,8 @@ import { createExportEverything } from './export/everything.js';
 import { archiveSigningKey } from './archive/mac.js';
 import { appForkRoutes } from './routes/apps/forks.js';
 import { ownSurfaceRoutes } from './routes/apps/own-surfaces.js';
-import { publicApiRegistrationBlocked, publicRoutes } from './routes/public/index.js';
+import { publicRoutes } from './routes/public/index.js';
+import { publicApiMissing, publicApiRegistrationBlocked } from './public-api/serving.js';
 import type { PublicRateLimiter } from './public-api/limiter.js';
 import { publicAdminRoutes } from './routes/public-admin/index.js';
 import { appRoutes } from './routes/apps/index.js';
@@ -3117,8 +3119,11 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     await endRemovedTestMembers(membershipDeps, connectionId, rows);
   };
   recordSampleMembersOnRows = async (connectionId, manifest, rows) => {
-    await recordSampleMembers({ ...membershipDeps, currencyOf: (id) => paymentSources.connectionCurrency(id), warn: (fields, message) => app.log.warn(fields, message) }, connectionId, manifest, rows);
+    await recordSampleMembers({ ...membershipDeps, warn: (fields, message) => app.log.warn(fields, message) }, connectionId, manifest, rows);
   };
+  // Those that had no currency to be recorded in: when one is set, and once an hour (a currency the app itself keeps).
+  const recordWaitingMembers = async (connectionId: string): Promise<number> =>
+    await recordWaitingSampleMembers({ ...membershipDeps, manifestOf: async (key, on) => (await findSampleApp(meta, key, { connectionId: on }))?.manifest ?? null }, connectionId);
   // Telling payment managers what needs them (every 5 minutes), and the daily check that recorded payments are still there.
   const paymentWatchDeps = {
     meta,
@@ -3172,6 +3177,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   // The moves time makes: trials and cancellings ending, pay links falling due, stale sign-ups (`memberships/daily.ts`).
   registerMembershipsDailyJob(jobs.registry, {
     ...membershipDeps,
+    waitingSample: recordWaitingMembers,
     appName: withdrawalMoney.appName,
     // An owner's refund, pre-filled when they accepted a serious reason for a later day, given when that day comes.
     refund: async (attemptId: string, amount: string, key: string) =>
@@ -3882,9 +3888,10 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           manager,
           meta,
           // Every key's compiled scope carries the connection's zone and currency.
-          onTenantChanged: () => {
+          onTenantChanged: (connectionId) => {
             publicResolver.invalidate();
             apiCatalogue.invalidate();
+            void recordWaitingMembers(connectionId).catch((error: unknown) => app.log.warn({ err: error, connectionId }, 'memberships: the waiting sample members could not be recorded'));
           },
         }),
       );
@@ -4527,7 +4534,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           catalogue: apiCatalogue,
           docsEnabled: () => docsGate.isEnabled(),
           apiEnabled: () => publicGate.isEnabled(),
-          registered: env.ADMINIUM_PUBLIC_API_ORIGINS !== undefined,
+          registered: publicApiRegistrationBlocked(env) === null,
           surfaceForHost: (request) => app.surfaceForHost(request),
         }),
       );
@@ -4613,6 +4620,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
             publicResolver.invalidate(keyId);
           },
         },
+        // What the environment lacks for this server's own pages to call the public API: the app's page says it.
+        publicApiMissing: publicApiMissing(env),
         // Who allows a folder app's public access here, and the queue the folder's own applies run in.
         ...(opts.project === undefined
           ? {}
@@ -4768,7 +4777,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           },
           refreshServed: () => installedApps.refresh(),
           publicApi: {
-            registered: env.ADMINIUM_PUBLIC_API_ORIGINS !== undefined,
+            registered: publicApiRegistrationBlocked(env) === null,
+            blocked: publicApiRegistrationBlocked(env),
             isEnabled: async () => (await settingsRepo(meta).get('publicApi.enabled')) === true,
             enable: async (key) => {
               await settingsRepo(meta).set('publicApi.enabled', true, { updatedBy: null });
@@ -5118,7 +5128,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           skinContractOf,
           skinSources,
           // A skin's preview is the shop's own pages: with the public API off they read nothing, and the Designer says why.
-          publicApiState: async () => (env.ADMINIUM_PUBLIC_API_ORIGINS === undefined ? 'unserved' : (await publicGate.isEnabled()) ? 'on' : 'off'),
+          publicApiState: async () => (publicApiMissing(env).length > 0 ? 'unserved' : (await publicGate.isEnabled()) ? 'on' : 'off'),
           installedApps: async () => {
             const seen = new Map<string, string>();
             for (const one of await appManifests.list('app')) {
@@ -5607,7 +5617,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     networkFeatures: env.ADMINIUM_NETWORK_FEATURES,
     desktop: env.ADMINIUM_RUNTIME === 'desktop',
     trustProxy: env.ADMINIUM_TRUST_PROXY,
-    receiptSent: (attempt) => receiptSentFor(meta, attempt),
+    receiptSent: createReceiptMail({ meta, sources: paymentSources, outboxes: () => outboxProducers.live(), secret: env.ADMINIUM_SECRET }),
     providerFor: paymentProviderLookup,
     cardTesting,
     // An install's own settings name its business while Studio's Legal texts have none.

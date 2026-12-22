@@ -610,6 +610,13 @@ describe('an answer, checked', () => {
     expect(errorsOf(with_({ qname: 42 }))).toEqual({ qname: 'text' });
     expect(errorsOf(with_({ qname: 'x'.repeat(201) }))).toEqual({ qname: 'too-long' });
     expect(errorsOf(with_({ qname: '😀'.repeat(200) }))).toEqual({});
+    // Letters sent apart from their marks are put together, and counted so; spaces around a text and control characters are not kept.
+    const apart = checkAnswer(f, with_({ qname: 'Zoe\u0308'.repeat(50) }), ctx);
+    expect(apart.ok && apart.values['qname']).toBe('Zoë'.repeat(50));
+    expect(errorsOf(with_({ qname: 'e\u0308'.repeat(200) }))).toEqual({});
+    expect(errorsOf(with_({ qname: 'e\u0308'.repeat(201) }))).toEqual({ qname: 'too-long' });
+    expect(errorsOf(with_({ qname: ` ${' '.repeat(1000)}Dana\u0007` }))).toEqual({});
+    expect(errorsOf(with_({ qname: ' \u0007 ' }))).toEqual({ qname: 'required' });
     expect(errorsOf(with_({ qmail: 'dana@meridian' }))).toEqual({ qmail: 'email' });
     expect(errorsOf(with_({ qmail: 'dana meridian@x.example' }))).toEqual({ qmail: 'email' });
     expect(errorsOf(with_({ qphone: '12345' }))).toEqual({ qphone: 'phone' });

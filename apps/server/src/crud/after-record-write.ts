@@ -190,7 +190,7 @@ declare module 'fastify' {
     /** A person's manager changed: whoever decides their open leave now is told (`leave/watch.ts`); decorated by compose. Never throws. */
     leavePeople: { onRecordEvent(event: RecordWriteEvent): Promise<void> };
     /** A row a person rehearsing their app's checkout made on its staff screens is a sample row (`payments/rehearsal.ts`). Never throws. */
-    rehearsalRows: { onCreate(input: { connectionId: string; table: ResolvedTable; pk: Row; userId: string }): Promise<void> };
+    rehearsalRows: { onCreate(input: { connectionId: string; table: ResolvedTable; pk: Row; userId: string; made: 'door' | 'staff' }): Promise<void> };
   }
 }
 
@@ -396,11 +396,11 @@ export async function afterRecordWrite(
 
   invalidateWidgetData(app, connectionId, table.id);
 
-  // A row a person rehearsing their app's checkout made on its staff screens: a sample row from the start (the
-  // public door enters its own rows, with the rows below them).
+  // A record a person rehearsing their app's checkout made on its staff screens, to be paid: a sample row from the
+  // start (the public door enters its own rows, with the rows below them). What else they type is theirs.
   const maker = input.request?.user?.id;
   if (action === 'create' && input.origin !== 'public' && typeof maker === 'string' && app.hasDecorator('rehearsalRows')) {
-    await app.rehearsalRows.onCreate({ connectionId, table, pk: entity.pk as Row, userId: maker });
+    await app.rehearsalRows.onCreate({ connectionId, table, pk: entity.pk as Row, userId: maker, made: 'staff' });
   }
 
   // Before/after images are PII-redacted in the audit trail, and carry no

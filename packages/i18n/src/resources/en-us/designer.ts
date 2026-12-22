@@ -1619,7 +1619,7 @@ export default {
     "apiOffBody": "The shop’s pages read their products, prices and basket through the public API. Turn on “Serve the public API” on the Public API page in Admin, then reload the preview.",
     "apiOffOpen": "Open the Public API page",
     "apiUnservedTitle": "The shop can’t read its products here: this server doesn’t serve its public API.",
-    "apiUnservedBody": "Set ADMINIUM_PUBLIC_API_ORIGINS (for example to self) and restart the server, then reload the preview.",
+    "apiUnservedBody": "Studio › API keys says what this server needs. Set it, restart the server, then reload the preview.",
     "copyReading": "Reading {name} off the shop: its colours and faces…",
     "copyNotWorn": "The shop never said it wears {name}: this release may not take a look from its settings yet. Nothing was written.",
     "copyUnread": "The look could not be read: {message}",

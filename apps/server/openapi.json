@@ -1611,11 +1611,18 @@
                         },
                         "otpauthUrl": {
                           "type": "string"
+                        },
+                        "qrSvg": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         }
                       },
                       "required": [
                         "secret",
-                        "otpauthUrl"
+                        "otpauthUrl",
+                        "qrSvg"
                       ],
                       "additionalProperties": false
                     }
@@ -194694,6 +194701,17 @@
                     "registered": {
                       "type": "boolean"
                     },
+                    "missing": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "origins",
+                          "self",
+                          "proxy"
+                        ]
+                      }
+                    },
                     "origins": {
                       "type": "array",
                       "items": {
@@ -194707,6 +194725,7 @@
                   "required": [
                     "enabled",
                     "registered",
+                    "missing",
                     "origins",
                     "docsEnabled"
                   ],
@@ -194750,6 +194769,17 @@
                     "registered": {
                       "type": "boolean"
                     },
+                    "missing": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "origins",
+                          "self",
+                          "proxy"
+                        ]
+                      }
+                    },
                     "origins": {
                       "type": "array",
                       "items": {
@@ -194763,6 +194793,7 @@
                   "required": [
                     "enabled",
                     "registered",
+                    "missing",
                     "origins",
                     "docsEnabled"
                   ],
@@ -210997,6 +211028,17 @@
                         "granted": {
                           "type": "boolean"
                         },
+                        "missing": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "origins",
+                              "self",
+                              "proxy"
+                            ]
+                          }
+                        },
                         "decides": {
                           "type": "string",
                           "enum": [
@@ -211008,7 +211050,8 @@
                       },
                       "required": [
                         "apiOn",
-                        "granted"
+                        "granted",
+                        "missing"
                       ],
                       "additionalProperties": false
                     }
@@ -211619,6 +211662,17 @@
                         "granted": {
                           "type": "boolean"
                         },
+                        "missing": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "origins",
+                              "self",
+                              "proxy"
+                            ]
+                          }
+                        },
                         "decides": {
                           "type": "string",
                           "enum": [
@@ -211630,7 +211684,8 @@
                       },
                       "required": [
                         "apiOn",
-                        "granted"
+                        "granted",
+                        "missing"
                       ],
                       "additionalProperties": false
                     }
@@ -240277,6 +240332,15 @@
             },
             "in": "query",
             "name": "limit",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 8000
+            },
+            "in": "query",
+            "name": "ids",
             "required": false
           }
         ],

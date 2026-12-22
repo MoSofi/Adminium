@@ -139,13 +139,15 @@ export interface ProjectAppsOptions {
   sampleEverAdded?: ((key: string) => Promise<boolean>) | undefined;
   /**
    * The public API of this server: whether its routes exist at all (they are
-   * registered at boot, and only when `ADMINIUM_PUBLIC_API_ORIGINS` is set),
+   * registered at boot, and only when the environment allows it: `blocked` says why not),
    * whether it is switched on, and how to switch it on. An app's customer
    * side reaches nothing without it. Absent in a composition with no public API.
    */
   publicApi?:
     | {
         registered: boolean;
+        /** Why its routes do not exist, as a sentence; null when they do. */
+        blocked?: string | null;
         isEnabled(): Promise<boolean>;
         /** Switch it on for this app, and record that the folder did. */
         enable(key: string): Promise<void>;
@@ -278,7 +280,9 @@ export function createProjectApps(opts: ProjectAppsOptions): ProjectApps {
     if (!opts.publicApi.registered) {
       if (!saidApiOff.has(key)) {
         opts.log(
-          `App "${key}": its public access is made, and this server has no public API: set ADMINIUM_PUBLIC_API_ORIGINS (for its own pages, "self") and restart.`,
+          opts.publicApi.blocked?.startsWith('the public API') === true
+            ? `App "${key}": its public access is made, and this server has no public API: ${opts.publicApi.blocked} Then restart.`
+            : `App "${key}": its public access is made, and this server has no public API: set ADMINIUM_PUBLIC_API_ORIGINS (for its own pages, "self") and restart.`,
         );
       }
       saidApiOff.add(key);

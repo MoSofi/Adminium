@@ -69,6 +69,9 @@ export const BACK_AFTER_MS = 3000;
 
 /** How often the way-back page asks again while the provider has not said. */
 export const BACK_POLL_MS = 3000;
+/** How soon a paid page whose receipt is not known yet asks again, and how often at most. */
+export const RECEIPT_POLL_MS = 1500;
+const RECEIPT_ASKS = 8;
 /** After this many asks the page says it is taking long, and keeps asking more slowly. */
 const BACK_SLOW_AFTER = 20;
 
@@ -155,6 +158,7 @@ export function PayApp({ route }: { route: Exclude<PayRoute, { kind: 'demo' } | 
   /** The last refusal was one of those: offer the other ways, not "Try again". */
   const [finalRefusal, setFinalRefusal] = useState(false);
   const [asks, setAsks] = useState(0);
+  const [receiptAsks, setReceiptAsks] = useState(0);
   const [copied, setCopied] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   /** In Studio's preview: the logo being shown (saved or just uploaded), and the sample lines kept while the switch is off. */
@@ -221,6 +225,21 @@ export function PayApp({ route }: { route: Exclude<PayRoute, { kind: 'demo' } | 
     }, delay);
     return () => window.clearTimeout(timer);
   }, [route, page, asks]);
+
+  // Paid, and the receipt still being written: asks again shortly. A failed ask, or an answer that is no longer "paid", leaves the page as it is.
+  const receiptOpen = route.kind === 'back' && page?.state === 'paid' && page.attempt !== null && page.attempt.receiptSent === null;
+  useEffect(() => {
+    if (route.kind !== 'back' || !receiptOpen || receiptAsks >= RECEIPT_ASKS) return undefined;
+    const timer = window.setTimeout(() => {
+      void fetchBack(route.nonce)
+        .then((next) => {
+          if (next.state === 'paid') setPage(next);
+        })
+        .catch(() => undefined)
+        .finally(() => setReceiptAsks((count) => count + 1));
+    }, RECEIPT_POLL_MS);
+    return () => window.clearTimeout(timer);
+  }, [route, receiptOpen, receiptAsks]);
 
   // Paid, on the way back from the service: the page says so, then takes the customer back to the
   // app on its own. Never beside a frame (that tab is closed, not left), never on a link opened again
@@ -355,8 +374,9 @@ export function PayApp({ route }: { route: Exclude<PayRoute, { kind: 'demo' } | 
       case 'paid': {
         if (route.kind === 'link' || page.attempt === null) return { tone: 'positive', icon: CircleCheck, title: t('pay:paid.already', 'This is paid. Thank you.'), paras: [] };
         const paid = money(page.attempt.amount, payable?.currency ?? 'EUR', tag);
-        const receipt = page.attempt.receiptSent ? t('pay:paid.receiptSent', 'A receipt is on its way to your email.') : t('pay:paid.receiptAsk', 'Ask {shop} if you need a receipt.', { shop: shopWord });
-        return { tone: 'positive', icon: CircleCheck, title: t('pay:paid.title', 'Thank you. Your payment of {amount} arrived.', { amount: paid }), paras: [receipt] };
+        // Not known yet: nothing is said of a receipt, rather than sending the customer to ask for one already on its way.
+        const receipt = page.attempt.receiptSent === null ? [] : [page.attempt.receiptSent ? t('pay:paid.receiptSent', 'A receipt is on its way to your email.') : t('pay:paid.receiptAsk', 'Ask {shop} if you need a receipt.', { shop: shopWord })];
+        return { tone: 'positive', icon: CircleCheck, title: t('pay:paid.title', 'Thank you. Your payment of {amount} arrived.', { amount: paid }), paras: receipt };
       }
       case 'processing': {
         const date = page.processing === null ? '' : shortDate(page.processing.startedAt, tag);

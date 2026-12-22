@@ -2,6 +2,16 @@
 
 # Manifest spec: requiredSchema — Column rules
 
+```json
+{ "ref": "break_id", "type": "fk", "references": "price_breaks", "nullable": true,
+  "rules": { "band": { "table": "price_breaks", "min": "min_qty", "value": "qty",
+                       "scope": [{ "column": "product_id", "equals": "product_id" }] } } },
+{ "ref": "multiplier", "type": "decimal", "scale": 4, "nullable": true,
+  "rules": { "copy": { "via": "break_id", "from": "multiplier", "mode": "always" } } },
+{ "ref": "line_total", "type": "decimal", "scale": 2, "nullable": true,
+  "rules": { "formula": { "round": [{ "mul": ["unit_price", "qty", { "coalesce": ["multiplier", 1] }] }, 2] } } }
+```
+
 | Field | Rule |
 |---|---|
 | `table` | The band table. The rule's own column is a nullable foreign key to it. |
@@ -102,11 +112,3 @@ after it; see [Undo of a move](https://docs.adminium.dev/reference/manifest/#und
 in the change's reply, and only to staff who may read the table.
 
 #### Stamps
-
-A stamp writes a value when a row is created, or when another column changes to one of a list of
-values: the time a patient checked in, who took a payment.
-
-```json
-{ "ref": "checked_in_at", "type": "timestamptz", "nullable": true,
-  "rules": { "stamp": { "set": "now", "on": { "column": "status", "values": ["checked_in"] } } } }
-```

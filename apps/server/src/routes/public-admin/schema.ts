@@ -192,16 +192,26 @@ export const publicKeyClassroomsBody = z.object({ classrooms: classroomsSchema }
 export const publicKeyGetReply = z.object({ key: publicKeyDto });
 export const publicKeyOkReply = z.object({ ok: z.literal(true) });
 
+/**
+ * `origins`: `ADMINIUM_PUBLIC_API_ORIGINS` is unset. `self`: it is set and does not list `self`.
+ * `proxy`: `HOST` is not this computer's own and `ADMINIUM_TRUST_PROXY` is off.
+ */
+export const publicApiMissing = z.enum(['origins', 'self', 'proxy']);
+
 /** The runtime off switch (level 2). */
 export const publicApiStateReply = z.object({
   /** Level 2 — the settings boolean the operator controls. */
   enabled: z.boolean(),
   /**
-   * Level 1 — whether `ADMINIUM_PUBLIC_API_ORIGINS` opted this instance in at
-   * all. Read-only here: it is an env var and a restart, and the page has to
-   * say so rather than offering a toggle that silently does nothing.
+   * Level 1 — whether this server serves the public API at all: opted in
+   * with `ADMINIUM_PUBLIC_API_ORIGINS`, and not refused for listening beyond
+   * this computer with no proxy named. Read-only here: it is an env var and a
+   * restart, and the page has to say so rather than offering a toggle that
+   * silently does nothing.
    */
   registered: z.boolean(),
+  /** What the pages this server serves itself lack to call it, each an env var and a restart. Empty when nothing. */
+  missing: z.array(publicApiMissing),
   origins: z.array(z.string()),
   /**
    * Whether `/api-docs` and `GET /api/v1/api-docs` are served.

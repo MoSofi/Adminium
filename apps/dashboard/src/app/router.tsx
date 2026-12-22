@@ -73,10 +73,9 @@ import { isHostedPlanSurface } from './capabilities.js';
 import { followLanguage } from './followLanguage.js';
 import { requestIdForError, stateIdForError } from './query.js';
 
-/** The people who sign in here whose name holds what was typed: who a mention may name. */
-const peopleByName: PeopleSource = async (query) =>
-  (await api.get<{ people: { id: string; name: string }[] }>(`/api/v1/people?limit=8&q=${encodeURIComponent(query)}`)).people;
-
+/** The people who sign in here whose name holds what was typed (who a mention may name), or who the given ids are. */
+const peopleByName: PeopleSource = async (query, ids) =>
+  (await api.get<{ people: { id: string; name: string }[] }>(`/api/v1/people?${ids === undefined ? `limit=8&q=${encodeURIComponent(query)}` : `ids=${ids.map(encodeURIComponent).join()}`}`)).people;
 
 // --- lazy route components --------------------------------------------------
 /**

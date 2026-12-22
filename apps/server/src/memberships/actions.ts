@@ -408,8 +408,8 @@ async function askBack(deps: WithdrawDeps, membership: Membership & { withdrawal
     const amount = owedBack(membership, period, now, recorded);
     if (amount === null) continue;
     const attempt = await paymentAttemptsRepo(deps.meta).byId(period.attemptId);
-    const done = attempt === null ? 'owed' : await giveBack(deps, membership, period, attempt, amount);
-    if (done !== 'owed') refunded = addAmounts(refunded, amount);
+    const done = attempt === null ? null : await giveBack(deps, membership, period, attempt, amount);
+    if (done !== null && done.outcome !== 'owed') refunded = addAmounts(refunded, done.amount);
   }
   return refunded;
 }

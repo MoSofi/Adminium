@@ -1731,6 +1731,7 @@ export function appRoutes(deps: AppRoutesDeps): FastifyPluginAsyncZod {
             granted:
               row.row.connectionId !== null &&
               (await publicEndpointsRepo(deps.meta).listByConnection(row.row.connectionId)).some((endpoint) => endpoint.managedBy === key),
+            missing: [...(deps.publicApiMissing ?? [])],
             // An app of the folder: who allows its access here, so the page names a place that exists.
             ...(row.row.source === FOLDER_SOURCE && deps.folderAccess !== undefined ? { decides: deps.folderAccess.decides } : {}),
           };

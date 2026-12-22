@@ -601,15 +601,15 @@ export function paymentAttemptsRepo(meta: MetaDb) {
     /**
      * Flags a recorded payment for a person (a refund it is owed), or clears
      * that flag (null): only while it stays recorded, and only the flag of
-     * that code is cleared.
+     * that code is cleared. `flaggedAt`: a flag corrected keeps the moment it was first set.
      */
-    async flagRecorded(id: string, problem: AttemptProblem | null, at: number = Date.now(), clearing?: string): Promise<boolean> {
+    async flagRecorded(id: string, problem: AttemptProblem | null, at: number = Date.now(), clearing?: string, flaggedAt: number = at): Promise<boolean> {
       let query = db.updateTable('adminium_payment_attempts').where('id', '=', id).where('state', '=', 'recorded');
       if (problem === null) {
         if (clearing === undefined) throw new RangeError('Clearing a flag names its code.');
         query = query.where('problemCode', '=', clearing);
       }
-      const values = problem === null ? { problem: null, problemCode: null, updatedAt: at } : { problem: packJson(problem), problemCode: problem.code.slice(0, 40), flaggedAt: at, updatedAt: at };
+      const values = problem === null ? { problem: null, problemCode: null, updatedAt: at } : { problem: packJson(problem), problemCode: problem.code.slice(0, 40), flaggedAt, updatedAt: at };
       return affected((await query.set(values).executeTakeFirst()).numUpdatedRows) === 1;
     },
 
@@ -812,6 +812,12 @@ export function paymentAttemptsRepo(meta: MetaDb) {
     /** Attempts with a dispute in a state, newest first (Activity, notices). */
     async disputed(state: 'open' | 'closed', limit = 200): Promise<PaymentAttempt[]> {
       const rows = await db.selectFrom('adminium_payment_attempts').selectAll().where('disputeState', '=', state).orderBy('disputedAt', 'desc').limit(limit).execute();
+      return rows.map(decodeAttempt);
+    },
+
+    /** Attempts whose dispute was closed at or after `since`, the latest first. */
+    async disputesClosed(since: number, limit = 200): Promise<PaymentAttempt[]> {
+      const rows = await db.selectFrom('adminium_payment_attempts').selectAll().where('disputeState', '=', 'closed').where('disputeClosedAt', '>=', since).orderBy('disputeClosedAt', 'desc').limit(limit).execute();
       return rows.map(decodeAttempt);
     },
 

@@ -103,6 +103,8 @@ export default {
       "duplicate": "Bereits hinzugefügt.",
       "form": "Einige Werte wurden abgelehnt. Prüfen Sie die markierten Felder.",
       "mentionUnknown": "Eine hier erwähnte Person meldet sich hier nicht an. Geben Sie @ ein und wählen Sie sie aus der Liste.",
+      "cannotOpen": "Diese Person kann diese Datensätze noch nicht öffnen. Sie braucht eine Rolle, die sie öffnet, und, falls die Rolle das verlangt, einen in ihrem Konto eingerichteten zweiten Faktor.",
+      "cannotOpenSecondFactor": "Diese Person hat ihren zweiten Faktor noch nicht eingerichtet, und ohne ihn öffnet ihre Rolle nichts. Bitten Sie sie, ihn unter „Passwort & Sitzungen“ einzurichten, und speichern Sie dann erneut.",
       "tooManyMentions": "Hier werden zu viele Personen erwähnt. Erwähnen Sie weniger.",
       "fileNotHere": "Diese Datei kann hier nicht gespeichert werden. Laden Sie sie über dieses Feld erneut hoch.",
       "fileType": "Diese Art von Datei wird hier nicht angenommen.",
@@ -137,7 +139,11 @@ export default {
       "back": "Zurück",
       "next": "Weiter"
     },
-    "unavailable": "Dieses Feld kann nicht angezeigt werden: Nichts verknüpft diesen Datensatz mit den Zeilen, die es nennt."
+    "unavailable": "Dieses Feld kann nicht angezeigt werden: Nichts verknüpft diesen Datensatz mit den Zeilen, die es nennt.",
+    "person": {
+      "people": "Personen",
+      "none": "Niemand mit diesem Namen meldet sich hier an. Eingeladene Personen erscheinen, sobald sie angenommen haben."
+    }
   },
   "combobox": {
     "placeholder": "Auswählen…",

@@ -2318,7 +2318,7 @@ export default {
       "title": "Schlüssel"
     },
     "notRegistered": {
-      "body": "Setzen Sie ADMINIUM_PUBLIC_API_ORIGINS auf genau die Origins, die diese API aufrufen dürfen, und starten Sie neu. Bis dahin werden diese Routen überhaupt nicht ausgeliefert.",
+      "body": "Ihre Routen werden überhaupt nicht ausgeliefert, bis der Server mit dem gestartet wird, was sie brauchen. ADMINIUM_PUBLIC_API_ORIGINS führt auf, wer sie aufrufen darf: self für die Seiten dieses Servers und die genaue Adresse jeder anderen Website.",
       "title": "Auf diesem Server nicht aktiviert"
     },
     "origins": {
@@ -2355,6 +2355,12 @@ export default {
     "toggle": {
       "hint": "Wenn Sie dies abschalten, endet jede öffentliche Anfrage sofort. Es wird nichts gelöscht — Schlüssel, Scopes und Daten bleiben alle erhalten.",
       "label": "Öffentliche API ausliefern"
+    },
+    "needs": {
+      "where": "Setzen Sie dies in der Umgebung des Servers (in einem Projekt: in der Datei .env in seinem Ordner) und starten Sie Adminium dann neu:",
+      "copy": "Kopieren",
+      "self": "Ergänzen Sie die Liste in ADMINIUM_PUBLIC_API_ORIGINS nach einem Komma um self. Damit dürfen die Seiten, die dieser Server selbst ausliefert, die API aufrufen, und keine andere Website.",
+      "proxy": "Dieser Server nimmt auch Verbindungen von anderen Computern an. Steht er hinter einem Reverse Proxy, setzen Sie den ersten Wert; nutzt ihn nur dieser Computer, den zweiten:"
     }
   },
   "remap": {
@@ -2838,7 +2844,7 @@ export default {
       "failed": "Der Schalter wurde nicht umgestellt. Versuchen Sie es erneut.",
       "heading": "Öffentliche API",
       "notRegistered": {
-        "body": "Setzen Sie ADMINIUM_PUBLIC_API_ORIGINS und starten Sie neu. Bis dahin bewirken diese Schalter nichts.",
+        "body": "Diese Schalter bewirken nichts, bis der Server mit dem gestartet wird, was die öffentliche API braucht.",
         "title": "Auf diesem Server nicht aktiviert"
       }
     },
@@ -4219,7 +4225,7 @@ export default {
       }
     },
     "note": {
-      "notRegistered": "Die öffentliche API ist auf diesem Server nicht aktiviert. Setzen Sie ADMINIUM_PUBLIC_API_ORIGINS und starten Sie neu — hier erstellte Schlüssel funktionieren ab dann.",
+      "notRegistered": "Dieser Server wurde ohne das gestartet, was die öffentliche API braucht, daher funktioniert noch kein Schlüssel. Hier erstellte Schlüssel funktionieren, sobald es gesetzt ist.",
       "off": "Die öffentliche API ist ausgeschaltet, daher funktioniert derzeit kein Schlüssel.",
       "offLink": "Server-Einstellungen öffnen"
     },
@@ -4466,6 +4472,7 @@ export default {
     "crumb": "Apps",
     "sampleLedger": "Adminiums Liste der Beispieldatensätze",
     "customerApiOff": "Diese Seiten öffnen sich, können aber nichts lesen oder speichern: Die öffentliche API ist ausgeschaltet. Schalten Sie sie unter Verwaltung › API-Schlüssel ein.",
+    "customerNotServed": "Diese Seiten öffnen sich, können aber nichts lesen oder speichern: Die öffentliche API ist eingeschaltet, doch dieser Server wurde ohne das gestartet, was er dafür braucht.",
     "customerNoAccess": "Diese Seiten öffnen sich, können aber nichts lesen oder speichern: Die App wurde ohne ihren öffentlichen Zugriff installiert. Aktualisieren Sie die App und erlauben Sie ihn.",
     "phone": "Handy-App",
     "phoneLine": "Diese App hat eine Handy-App für Kunden. Adminium liefert sie an niemanden aus: Sie läuft auf einem Handy und erreicht mit einem eigenen Schlüssel, was Gäste erreichen dürfen. Wer die Kundenansichten abschaltet, hält auch sie an.",
@@ -4475,12 +4482,12 @@ export default {
     "customerConfigDecides": "Diese Seiten öffnen sich, können aber nichts lesen oder speichern: Die adminium.config.ts dieses Servers erlaubt den öffentlichen Zugriff der App nicht. Setzen Sie dort apps.{key}.publicAccess auf true und starten Sie neu.",
     "customerTrouble": {
       "title": "Kunden können diese App noch nicht nutzen",
+      "alsoNeeds": "Der Schalter allein reicht nicht: Dieser Server wurde ohne das gestartet, was die öffentliche API braucht.",
       "at": "Kunden, die {addresses} öffnen, sehen einen Fehler.",
       "switchOn": "Öffentliche API einschalten",
       "switching": "Wird eingeschaltet…",
       "openApiKeys": "API-Schlüssel öffnen",
       "askAdmin": "Bitten Sie jemanden, der auf diesem Server die API-Schlüssel verwaltet, sie einzuschalten.",
-      "notRegistered": "Der Schalter ist an, aber dieser Server wurde ohne öffentliche API gestartet, daher wird noch nichts bereitgestellt. Öffnen Sie die API-Schlüssel, um zu sehen, was er braucht.",
       "switchedOn": "Die öffentliche API ist an. Kunden können diese App jetzt nutzen."
     }
   },

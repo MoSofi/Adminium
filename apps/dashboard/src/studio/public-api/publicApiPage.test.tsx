@@ -225,7 +225,7 @@ describe.skip('PublicApiPage', () => {
     // Level 1 needs a restart. A switch here could only ever look broken.
     await renderPage({ registered: false });
     expect(await screen.findByText(/Not enabled on this server/)).toBeTruthy();
-    expect(screen.getByText(/ADMINIUM_PUBLIC_API_ORIGINS/)).toBeTruthy();
+    expect(screen.getByText('ADMINIUM_PUBLIC_API_ORIGINS=self')).toBeTruthy();
     expect(screen.queryByRole('switch')).toBeNull();
   });
 

@@ -103,6 +103,8 @@ export default {
       "duplicate": "Již přidáno.",
       "form": "Některé hodnoty byly odmítnuty. Zkontrolujte označená pole.",
       "mentionUnknown": "Někdo, kdo je zde zmíněn, se sem nepřihlašuje. Napište @ a vyberte ho ze seznamu.",
+      "cannotOpen": "Tato osoba zatím tyto záznamy nemůže otevřít. Potřebuje roli, která je otevírá, a pokud to role vyžaduje, i druhý faktor nastavený na svém účtu.",
+      "cannotOpenSecondFactor": "Tato osoba si nenastavila druhý faktor a její role bez něj nic neotevírá. Požádejte ji, ať si ho nastaví v části „Heslo a relace“, a pak uložte znovu.",
       "tooManyMentions": "Je zde zmíněno příliš mnoho lidí. Zmiňte jich méně.",
       "fileNotHere": "Tento soubor zde nelze uložit. Nahrajte ho znovu z tohoto pole.",
       "fileType": "Tento druh souboru se zde nepřijímá.",
@@ -137,7 +139,11 @@ export default {
       "back": "Zpět",
       "next": "Pokračovat"
     },
-    "unavailable": "Toto pole nelze zobrazit: nic nespojuje tento záznam s řádky, na které odkazuje."
+    "unavailable": "Toto pole nelze zobrazit: nic nespojuje tento záznam s řádky, na které odkazuje.",
+    "person": {
+      "people": "osob",
+      "none": "Nikdo s tímto jménem se sem nepřihlašuje. Pozvaný člověk se objeví, jakmile pozvánku přijme."
+    }
   },
   "combobox": {
     "placeholder": "Vyberte…",

@@ -1619,7 +1619,7 @@ export default {
     "apiOffBody": "Les pages de la boutique lisent les produits, les prix et le panier par l’API publique. Activez « Servir l’API publique » sur la page API publique de l’Administration, puis rechargez l’aperçu.",
     "apiOffOpen": "Ouvrir la page API publique",
     "apiUnservedTitle": "La boutique ne peut pas lire ses produits ici : ce serveur ne sert pas son API publique.",
-    "apiUnservedBody": "Définissez ADMINIUM_PUBLIC_API_ORIGINS (par exemple sur self) et redémarrez le serveur, puis rechargez l’aperçu.",
+    "apiUnservedBody": "Studio › Clés API indique ce dont ce serveur a besoin. Définissez-le, redémarrez le serveur, puis rechargez l’aperçu.",
     "copyReading": "Lecture de {name} sur la boutique : ses couleurs et ses polices…",
     "copyNotWorn": "La boutique n’a jamais indiqué qu’elle porte {name} : cette version ne prend peut-être pas encore de style depuis ses réglages. Rien n’a été écrit.",
     "copyUnread": "Le style n’a pas pu être lu : {message}",

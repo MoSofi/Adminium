@@ -52,7 +52,7 @@ import { seedSourceConnection } from '../../connections/seed.js';
 import { storageCryptoFromSecret } from '../../files/crypto.js';
 import { embeddedMetaWarning } from '../../meta/store.js';
 import { prepareProject } from '../../project/boot.js';
-import { publicApiRegistrationBlocked } from '../../routes/public/index.js';
+import { publicApiRegistrationBlocked } from '../../public-api/serving.js';
 import { findProject } from '../../project/locate.js';
 import { markRunning, refuseIfRunning } from '../../project/running.js';
 import { withDefaults } from '../../project/config.js';

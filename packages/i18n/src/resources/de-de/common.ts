@@ -1856,7 +1856,9 @@ export default {
         "title": "Speichern Sie Ihre Wiederherstellungscodes"
       },
       "reveal": "Einrichtungsschlüssel anzeigen",
-      "secretHelper": "Fügen Sie den Einrichtungslink in Ihre Authenticator-App ein oder tippen Sie den Schlüssel von Hand ein.",
+      "secretHelper": "Scannen nicht möglich? Fügen Sie den Einrichtungslink in Ihre Authenticator-App ein oder tippen Sie den Schlüssel von Hand ein.",
+      "qr": "QR-Code zum Scannen mit Ihrer Authenticator-App",
+      "scan": "Scannen Sie diesen Code mit einer Authenticator-App auf Ihrem Telefon und geben Sie dann den angezeigten Code ein. Er wird nur jetzt angezeigt.",
       "secret": "Einrichtungsschlüssel",
       "title": "Zwei-Faktor-Authentifizierung"
     },

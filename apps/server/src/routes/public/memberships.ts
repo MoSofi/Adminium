@@ -42,7 +42,7 @@ import { z } from 'zod';
 import { audited, auditExempt } from '../../audit/coverage.js';
 import type { Row } from '../../crud/mask.js';
 import { canTakeBack, cancelAtEnd, CANCELLABLE_STATUSES, cancelTakesAt, changePlan, manageCard, previewUpgrade, servicePriceRef, undoCancel, withdraw, withdrawalEnded, type ActionAnswer, type ActionDeps } from '../../memberships/actions.js';
-import { planOf, renewalNoticeDays, type MembershipPlan } from '../../memberships/plans.js';
+import { planCurrency, planOf, renewalNoticeDays, type MembershipPlan } from '../../memberships/plans.js';
 import { COOLING_OFF_DAYS, coolingOffPeriod, minimumTotal, UK_RULES_FROM, ukRulesOn } from '../../memberships/uk.js';
 import { acceptPrice, openOffer } from '../../memberships/price-consent.js';
 import { declinedResume } from '../../memberships/pause-rows.js';
@@ -322,11 +322,9 @@ export function registerMembershipsPublic(app: FastifyInstance, deps: Membership
   async function plansOf(request: FastifyRequest, ok: Ok, entry: MembershipEntry): Promise<MembershipPlan[] | null> {
     const rows = await deps.readTable(request, ok, entry.plans.table);
     if (rows === null) return null;
-    const named = entry.plans.currency;
     // A column of the plan's row is read by the plan itself; the business's own currency from its settings row.
-    const held = 'setting' in named ? await deps.settingOf?.(ok.key.connectionId, named.setting.table, named.setting.column) : null;
-    const currency = 'fixed' in named ? named.fixed : 'connection' in named ? await deps.currencyOf(ok.key.connectionId) : 'setting' in named ? (typeof held === 'string' && held.trim() !== '' ? held.trim().toUpperCase() : null) : null;
-    if ('setting' in named && currency === null) return [];
+    const currency = await planCurrency(entry, ok.key.connectionId, { connectionCurrency: deps.currencyOf, setting: async (...at) => deps.settingOf?.(...at) });
+    if ('setting' in entry.plans.currency && currency === null) return [];
     const plans: MembershipPlan[] = [];
     for (const { key, row } of rows) {
       const plan = planOf(entry, key, row, currency);

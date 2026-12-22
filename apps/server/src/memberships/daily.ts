@@ -35,7 +35,8 @@
  *     a fresh read of the service in this run, never a move down without one.
  *     With the service unreachable, or network features off, nothing moves.
  *
- * Before all of these, once: cancels a payment service was never told of are
+ * Before all of these, once: a sample's members that waited for a currency are
+ * recorded (`sample.ts`), cancels a payment service was never told of are
  * made good (`lost-cancels.ts`), and people who deleted their own details and
  * are still charged are marked for a person to look at (`deleted-payers.ts`).
  *
@@ -46,12 +47,14 @@
  * counted and stops nobody.
  */
 import type { MembershipEntry } from '@adminium/manifest';
-import { membershipsRepo, type EnqueueJobInput, type Membership, type MembershipSettings } from '@adminium/meta';
+import { membershipsRepo, paymentAttemptsRepo, refundsRepo, type EnqueueJobInput, type Membership, type MembershipSettings, type MetaDb, type PaymentAttempt } from '@adminium/meta';
 import { z } from 'zod';
 
 import type { JobRegistry } from '../jobs/registry.js';
+import { REFUND_OWED } from '../payments/refund-moves.js';
 import { cancelAtEnd } from './actions.js';
 import { markDeletedPayers } from './deleted-payers.js';
+import { DISPUTE_WAIT_MS } from './give-back.js';
 import { billStart, renewLink, RENEW_DAYS_DEFAULT, startLink } from './link.js';
 import { healLostCancels } from './lost-cancels.js';
 import { beforeStart, termStart } from './terms.js';
@@ -80,6 +83,8 @@ export type MembershipsDailyDeps = SettleDeps &
     refund?: RefundFn | undefined;
     /** An app's name as staff know it, where they are told of money owed back. */
     appName?: ((connectionId: string, appKey: string) => Promise<string>) | undefined;
+    /** Records the sample members that had no currency to be recorded in (`sample.ts`). */
+    waitingSample?: ((connectionId: string) => Promise<unknown>) | undefined;
   };
 
 export interface MembershipsDailyTally {
@@ -183,6 +188,8 @@ export async function runMembershipsDaily(deps: MembershipsDailyDeps, connection
   if (tables.length === 0) return tally;
   const entries = new Map<string, { settings: MembershipSettings; entry: MembershipEntry | null }>();
   for (const settings of tables) entries.set(`${settings.appKey}\u0000${settings.membersTable}`, { settings, entry: await entryOf(settings) });
+  // A sample's members that had no currency to be recorded in: now, where there is one.
+  await deps.waitingSample?.(connectionId).catch(() => undefined);
   // Cancels a payment service was never told of, looked for once.
   try {
     tally.healed += (await healLostCancels(deps, connectionId))?.healed ?? 0;
@@ -229,6 +236,15 @@ export async function runMembershipsDaily(deps: MembershipsDailyDeps, connection
     if (one.way !== 'provider' || !(await repo.periodsOf(one.id)).some((period) => period.state === 'due' && period.providerRef !== null)) continue;
     await settleMembership(deps, one.id).catch(() => undefined);
   }
+  // The money of a withdrawal waits for a dispute: looked at once it was decided, whoever was told of that, and once it has
+  // waited long enough for one that nobody told the end of. Asked for once (one key a period); one marked owed is staff's.
+  const attempts = paymentAttemptsRepo(deps.meta);
+  const waited = (await attempts.disputed('open', 1000)).filter((one) => one.dispute !== null && now() - one.dispute.at >= DISPUTE_WAIT_MS);
+  for (const held of [...waited, ...(await attempts.disputesClosed(now() - DISPUTE_DECIDED_MS, 1000))]) {
+    if (held.payable.connectionId !== connectionId || held.payable.kind !== 'profile' || held.problem?.code === REFUND_OWED) continue;
+    if (await bankMayStillSay(deps.meta, held, now())) continue;
+    await deps.withdrawnCharge?.(held.id).catch(() => undefined);
+  }
   // What ended or was paused while nobody was told (a server stopped in between): the last three days' ends, every pause.
   if (deps.changes !== undefined) for (const one of await repo.endedSince(connectionId, now() - 3 * DAY_MS)) await deps.changes.tell(one).catch(() => false);
   try {
@@ -237,6 +253,18 @@ export async function runMembershipsDaily(deps: MembershipsDailyDeps, connection
     tally.failed += 1;
   }
   return tally;
+}
+
+/** How long a decided dispute is looked at again: whoever was told of it, and whatever stopped in between. */
+const DISPUTE_DECIDED_MS = 60 * DAY_MS;
+/** How long a payment service sends an event again that nobody took. */
+const EVENT_AGAIN_MS = 3 * DAY_MS;
+
+/** Whether what the bank gave back of a dispute not won is still to be written down: looked at before, it would be asked for twice. */
+async function bankMayStillSay(meta: MetaDb, attempt: PaymentAttempt, at: number): Promise<boolean> {
+  const dispute = attempt.dispute;
+  if (dispute === null || dispute.closedAt === null || dispute.outcome === 'won' || at - dispute.closedAt >= EVENT_AGAIN_MS) return false;
+  return !(await refundsRepo(meta).forAttempt(attempt.id)).some((one) => one.source === 'dispute' && one.createdAt >= dispute.at);
 }
 
 /** What time asks of one membership, done now; counted in the tally. */

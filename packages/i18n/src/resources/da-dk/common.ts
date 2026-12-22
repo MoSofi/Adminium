@@ -1856,7 +1856,9 @@ export default {
         "title": "Gem dine gendannelseskoder"
       },
       "reveal": "Vis opsætningsnøgle",
-      "secretHelper": "Indsæt opsætningslinket i din godkendelsesapp, eller skriv nøglen ind i hånden.",
+      "secretHelper": "Kan du ikke scanne? Indsæt opsætningslinket i din godkendelsesapp, eller skriv nøglen ind i hånden.",
+      "qr": "QR-kode til at scanne med din godkendelsesapp",
+      "scan": "Scan koden med en godkendelsesapp på din telefon, og skriv så den kode, appen viser. Den vises kun nu.",
       "secret": "Opsætningsnøgle",
       "title": "Tofaktorgodkendelse"
     },

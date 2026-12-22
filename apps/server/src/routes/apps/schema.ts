@@ -10,6 +10,7 @@
 import { z } from 'zod';
 
 import { packageReviewDto } from '../add-ons/schema.js';
+import { publicApiMissing } from '../public-admin/schema.js';
 import { planReply } from '../schema-ddl/schema.js';
 
 /**
@@ -1503,6 +1504,12 @@ export const appSettingsReply = z.object({
     .object({
       apiOn: z.boolean(),
       granted: z.boolean(),
+      /**
+       * What this server's environment lacks for its own pages to call the
+       * public API, each a setting and a restart: with any, the switch alone
+       * serves nothing. As `GET /public-api` answers it.
+       */
+      missing: z.array(publicApiMissing),
       /**
        * For an app of the project folder: who allows its public access on
        * this server. `person`: someone who may manage API keys, on this page

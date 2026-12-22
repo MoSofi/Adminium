@@ -601,6 +601,40 @@ export function followedStamps(rules: TableRules | null, table: ResolvedTable, s
   return out;
 }
 
+/** A stamp a follow works out again by itself: a moment of the row's own columns, fired when a copied one changes. */
+function momentOfCopies(stamp: ColumnStamp, copied: readonly string[]): boolean {
+  if (typeof stamp.set !== 'object' || !('moment' in stamp.set) || momentVias(stamp.set.moment).length > 0) return false;
+  return triggersOf(stamp).some((trigger) => typeof trigger === 'object' && 'columns' in trigger && trigger.columns.some((column) => copied.includes(column)));
+}
+
+/** The columns {@link followedMoments} may write when a follow rewrites `copied`. */
+export function followedMomentColumns(rules: TableRules | null, copied: readonly string[]): string[] {
+  return (rules?.stamps ?? []).filter((stamp) => momentOfCopies(stamp, copied)).map((stamp) => stamp.column);
+}
+
+/**
+ * The moments a follow works out again (the evening before a show, when its
+ * doors move to another day): a stamp counted from a column of the row and
+ * from nothing else, that fires whenever that column changes. A follow is
+ * such a change, and the same column gives the same moment whoever writes
+ * it. Every other stamp says when something was done, and stays.
+ */
+export async function followedMoments(
+  rules: TableRules | null,
+  table: ResolvedTable,
+  stored: Row,
+  next: Row,
+  read: Pick<MomentContext, 'db' | 'zone' | 'settings'>,
+): Promise<Row> {
+  const out: Row = {};
+  for (const stamp of rules?.stamps ?? []) {
+    if (!momentOfCopies(stamp, Object.keys(next)) || !stampFires(stamp, 'update', next, stored)) continue;
+    const at = await momentOf((stamp.set as { moment: Parameters<typeof momentOf>[0] }).moment, { ...read, table, row: { ...stored, ...next }, linked: new Map() });
+    out[stamp.column] = at === null ? null : (renderNow({ logicalType: stamp.logicalType }, at) ?? instantFor(at));
+  }
+  return out;
+}
+
 /** Whether a column holds something: a yes-or-no column only when it says yes (a stored `0` or `false` is a no). */
 function filled(table: ResolvedTable, column: string, value: unknown): boolean {
   if (table.columns.get(column)?.logicalType === 'boolean') return value === true || value === 1 || value === '1' || value === 't' || value === 'true';

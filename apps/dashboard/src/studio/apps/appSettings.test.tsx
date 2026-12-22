@@ -223,7 +223,7 @@ function stubFetch() {
       if (url === '/api/v1/apps/pos/enable') return Promise.resolve(jsonResponse(200, { key: 'pos', status: 'installed' }));
       if (url === '/api/v1/apps/pos/domains') return Promise.resolve(jsonResponse(200, { domains: {} }));
       if (url === '/api/v1/public-api' && method === 'PUT') {
-        if (publicApiReply.enabled === true) settings = { ...settings, publicAccess: { apiOn: true, granted: true } };
+        if (publicApiReply.enabled === true) settings = { ...settings, publicAccess: { ...(settings.publicAccess as Record<string, unknown>), apiOn: true, granted: true } };
         return Promise.resolve(jsonResponse(200, publicApiReply));
       }
       if (url.startsWith('/api/v1/connections')) return Promise.resolve(jsonResponse(200, { connections: [] }));
@@ -294,12 +294,28 @@ describe('an app whose customer screens are on and cannot answer', () => {
     await waitFor(() => expect(screen.queryByTestId('app-customer-trouble')).toBeNull());
   });
 
-  it('says when the switch is on and the server has no public API at all', async () => {
-    settings = { ...settings, publicAccess: { apiOn: false, granted: true } };
-    publicApiReply = { enabled: false, registered: false, origins: [], docsEnabled: false };
+  it('says what the server lacks before the switch and after it, and stays until the server has it', async () => {
+    settings = { ...settings, publicAccess: { apiOn: false, granted: true, missing: ['origins', 'proxy'] } };
+    publicApiReply = { enabled: true, registered: false, missing: ['origins', 'proxy'], origins: [], docsEnabled: false };
     await renderPage();
-    await userEvent.click(screen.getByRole('button', { name: 'Switch on the public API' }));
-    expect((await screen.findByRole('alert')).textContent).toContain('started without a public API');
+    const notice = () => screen.getByTestId('app-customer-trouble');
+    expect(notice().textContent).toContain('The switch alone is not enough');
+    expect(within(notice()).getByText('ADMINIUM_PUBLIC_API_ORIGINS=self')).toBeTruthy();
+    await userEvent.click(within(notice()).getByRole('button', { name: 'Switch on the public API' }));
+    // On, and the customers' pages still cannot answer: nothing says they can.
+    await waitFor(() => expect(notice().textContent).toContain('the public API is switched on, and this server was started without what it needs'));
+    expect(within(notice()).queryByRole('button', { name: 'Switch on the public API' })).toBeNull();
+    for (const line of ['ADMINIUM_PUBLIC_API_ORIGINS=self', 'ADMINIUM_TRUST_PROXY=on', 'HOST=127.0.0.1']) expect(within(notice()).getByText(line)).toBeTruthy();
+    expect(notice().textContent).toContain('then restart Adminium');
+    expect(screen.queryByText('The public API is on. Customers can use this app now.')).toBeNull();
+  });
+
+  it('asks for self to be added where the server lists other sites only, and never for those to be dropped', async () => {
+    settings = { ...settings, publicAccess: { apiOn: true, granted: true, missing: ['self'] } };
+    await renderPage();
+    const notice = screen.getByTestId('app-customer-trouble');
+    expect(notice.textContent).toContain('Add self to the list in ADMINIUM_PUBLIC_API_ORIGINS');
+    expect(within(notice).queryByText('ADMINIUM_PUBLIC_API_ORIGINS=self')).toBeNull();
   });
 
   it('asks for someone who manages API keys, with no switch, for a reader who may not flip it', async () => {

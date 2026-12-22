@@ -2318,7 +2318,7 @@ export default {
       "title": "Nøgler"
     },
     "notRegistered": {
-      "body": "Sæt ADMINIUM_PUBLIC_API_ORIGINS til de præcise origins, der må kalde det, og genstart så. Indtil da serveres disse ruter slet ikke.",
+      "body": "Dens ruter serveres slet ikke, før serveren er startet med det, de skal bruge. ADMINIUM_PUBLIC_API_ORIGINS angiver, hvem der må kalde den: self for denne servers sider og den præcise adresse på ethvert andet websted.",
       "title": "Ikke slået til på denne server"
     },
     "origins": {
@@ -2355,6 +2355,12 @@ export default {
     "toggle": {
       "hint": "Slår du dette fra, stopper enhver offentlig forespørgsel med det samme. Intet slettes — nøgler, scopes og data bevares alle.",
       "label": "Servér det offentlige API"
+    },
+    "needs": {
+      "where": "Sæt dette i serverens miljø (i et projekt: filen .env i projektets mappe), og genstart så Adminium:",
+      "copy": "Kopiér",
+      "self": "Føj self til listen i ADMINIUM_PUBLIC_API_ORIGINS efter et komma. Så må de sider, serveren selv leverer, kalde API’en, og ingen andre websteder.",
+      "proxy": "Serveren tager også imod forbindelser fra andre computere. Står den bag en reverse proxy, så sæt den første af disse; bruges den kun af denne computer, så sæt den anden:"
     }
   },
   "remap": {
@@ -2838,7 +2844,7 @@ export default {
       "failed": "Kontakten blev ikke ændret. Prøv igen.",
       "heading": "Offentligt API",
       "notRegistered": {
-        "body": "Sæt ADMINIUM_PUBLIC_API_ORIGINS, og genstart. Indtil da ændrer disse kontakter ingenting.",
+        "body": "Disse kontakter ændrer ingenting, før serveren er startet med det, den offentlige API skal bruge.",
         "title": "Ikke slået til på denne server"
       }
     },
@@ -4219,7 +4225,7 @@ export default {
       }
     },
     "note": {
-      "notRegistered": "Det offentlige API er ikke slået til på denne server. Sæt ADMINIUM_PUBLIC_API_ORIGINS, og genstart — nøgler oprettet her virker fra da af.",
+      "notRegistered": "Serveren blev startet uden det, den offentlige API skal bruge, så ingen nøgle virker endnu. Nøgler oprettet her virker, når det er sat.",
       "off": "Det offentlige API er slået fra, så ingen nøgle virker lige nu.",
       "offLink": "Åbn serverindstillinger"
     },
@@ -4466,6 +4472,7 @@ export default {
     "crumb": "Apps",
     "sampleLedger": "Adminiums liste over eksempelposter",
     "customerApiOff": "Siderne åbner, men de kan hverken læse eller gemme noget: den offentlige API er slået fra. Slå den til under Administration › API-nøgler.",
+    "customerNotServed": "Siderne åbner, men de kan hverken læse eller gemme noget: den offentlige API er slået til, men serveren blev startet uden det, den skal bruge for at levere den.",
     "customerNoAccess": "Siderne åbner, men de kan hverken læse eller gemme noget: appen blev installeret uden sin offentlige adgang. Opdater appen, og tillad den.",
     "phone": "Telefonapp",
     "phoneLine": "Denne app har en telefonapp til kunder. Adminium viser den ikke til nogen: Den kører på en telefon og når det, gæster må nå, med sin egen nøgle. Slår du kundeskærmene fra, stopper den også.",
@@ -4475,12 +4482,12 @@ export default {
     "customerConfigDecides": "Siderne åbner, men de kan hverken læse eller gemme noget: serverens adminium.config.ts tillader ikke appens offentlige adgang. Sæt apps.{key}.publicAccess til true dér, og genstart.",
     "customerTrouble": {
       "title": "Kunder kan ikke bruge denne app endnu",
+      "alsoNeeds": "Kontakten alene er ikke nok: serveren blev startet uden det, den offentlige API skal bruge.",
       "at": "Kunder, der åbner {addresses}, ser en fejl.",
       "switchOn": "Slå den offentlige API til",
       "switching": "Slår til…",
       "openApiKeys": "Åbn API-nøgler",
       "askAdmin": "Bed en, der administrerer API-nøgler på denne server, om at slå den til.",
-      "notRegistered": "Kontakten er slået til, men serveren blev startet uden en offentlig API, så intet serveres endnu. Åbn API-nøgler for at se, hvad den mangler.",
       "switchedOn": "Den offentlige API er slået til. Kunder kan bruge denne app nu."
     }
   },

@@ -116,8 +116,10 @@ export const auth2faEnrollReply = z.object({
   data: z.object({
     /** Base32 secret for manual entry. Shown once; encrypted at rest. */
     secret: z.string(),
-    /** `otpauth://totp/...` — render as a QR code client-side. */
+    /** `otpauth://totp/...`, as an authenticator app takes it. */
     otpauthUrl: z.string(),
+    /** The same as a QR code to scan (an SVG): as secret as the key itself. Null when the address is too long for one. */
+    qrSvg: z.string().nullable(),
   }),
 });
 export type Auth2faEnrollReply = z.infer<typeof auth2faEnrollReply>;
