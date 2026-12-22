@@ -48,6 +48,10 @@ export const InputGroup = data['InputGroup'] as never;
 export const Menu = data['Menu'] as never;
 export const MenuItem = data['MenuItem'] as never;
 export const ConfirmModal = data['ConfirmModal'] as never;
+/** The three phone parts: undefined on a host older than 0.4.11 (`MapViewProps`, `SignaturePadProps` and `PhotoInputProps` type them). */
+export const MapView = data['MapView'] as never;
+export const SignaturePad = data['SignaturePad'] as never;
+export const PhotoInput = data['PhotoInput'] as never;
 export const Link = data['Link'] as never;
 export const useRecords = data['useRecords'] as never;
 export const useRecord = data['useRecord'] as never;
@@ -66,6 +70,8 @@ export const useFormTables = data['useFormTables'] as never;
 export const useUpload = data['useUpload'] as never;
 /** Undefined on a host older than 0.3.64: a page asks `host.data.useLiveTable` before it follows a table. */
 export const useLiveTable = data['useLiveTable'] as never;
+/** Undefined on a host older than 0.4.11: a page asks `host.data.useQueueSession` before it keeps saves on the phone. */
+export const useQueueSession = data['useQueueSession'] as never;
 /** Undefined on a host older than 0.3.64: a page asks `host.data.openAssistant` before it offers "Ask Milo". */
 export const openAssistant = data['openAssistant'] as never;
 /** Undefined on a host older than 0.4.5: a page asks `studio?.available` before it offers Adminium Studio. */

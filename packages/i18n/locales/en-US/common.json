@@ -2633,5 +2633,11 @@
     "endTitle": "End this link?",
     "endBody": "It stops working now, also in messages already sent.",
     "endConfirm": "End the link"
+  },
+  "signOutKept": {
+    "title": "Sign out and lose what was not sent?",
+    "body": "{count, plural, one {# save was} other {# saves were}} made without a signal and never sent, or refused. Signing out deletes them from this device, with their photos. To keep them, stay signed in and open the page they were made on.",
+    "stay": "Stay signed in",
+    "confirm": "Sign out and delete them"
   }
 }

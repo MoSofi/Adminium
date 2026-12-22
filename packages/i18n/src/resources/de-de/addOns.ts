@@ -62,5 +62,8 @@ export default {
       "namesLeftTitle": "Im Kalender von {person} steht möglicherweise noch der Name eines Kunden",
       "namesLeftBody": "Einige Termine im Kalender {calendar} konnten nicht entfernt werden, bevor diese Verbindung endete. Bitte {person}, sie dort zu löschen."
     }
+  },
+  "dataKit": {
+    "partFailed": "Dieser Teil der Seite konnte nicht geladen werden. Laden Sie die Seite neu, um es erneut zu versuchen."
   }
 } as const;

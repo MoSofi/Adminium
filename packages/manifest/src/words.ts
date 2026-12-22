@@ -1014,6 +1014,8 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'payments.withdraw',
   // Whose a row of an add-on's table is: a staff column, or `belongs` (ADD_ON_ROWS_FLOOR).
   'addOn.belongs',
+  // An add-on whose pages show maps: its install asks whether they are shown (ADD_ON_ROWS_FLOOR).
+  'addOn.maps',
   // An app's role held to the person's (or their team's) rows of an add-on's table (ADD_ON_ROWS_FLOOR).
   'roles.tables.own',
   // Pages that say how far a row has come, by a private link, and the mails and texts that carry one (STATUS_PAGES_FLOOR).
@@ -1558,6 +1560,7 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'column.secondFactor': LEARNING_044_FLOOR,
   'payments.withdraw': LEARNING_044_FLOOR,
   'addOn.belongs': ADD_ON_ROWS_FLOOR,
+  'addOn.maps': ADD_ON_ROWS_FLOOR,
   'roles.tables.own': ADD_ON_ROWS_FLOOR,
   statusPages: STATUS_PAGES_FLOOR,
   'outbox.statusLinks': STATUS_PAGES_FLOOR,
@@ -2324,6 +2327,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
 function addOnRowWords(document: Doc, out: ManifestWord[]): void {
   const schema = isDoc(document['requiredSchema']) ? document['requiredSchema'] : {};
   if (document['kind'] === 'add-on') {
+    if (document['maps'] !== undefined) out.push({ word: 'addOn.maps', path: 'maps' });
     list(schema['tables']).forEach((table, t) => {
       if (!isDoc(table)) return;
       if (table['belongs'] !== undefined) out.push({ word: 'addOn.belongs', path: `requiredSchema.tables.${String(t)}.belongs` });

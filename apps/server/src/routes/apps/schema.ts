@@ -208,6 +208,8 @@ const addOnPlanWire = z.object({
   warnings: z.array(z.string()).optional(),
   /** Its status pages that show personal data to whoever holds a link. */
   personalStatusPages: z.array(z.object({ page: z.string(), title: z.record(z.string(), z.string()), shows: z.array(z.record(z.string(), z.string())) })).optional(),
+  /** Its pages show maps, and nobody has said yet whether this server shows them. */
+  maps: z.literal(true).optional(),
 });
 
 /**

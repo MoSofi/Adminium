@@ -2643,5 +2643,11 @@ export default {
     "endTitle": "Ukončit tento odkaz?",
     "endBody": "Teď přestane fungovat, i v už odeslaných zprávách.",
     "endConfirm": "Ukončit odkaz"
+  },
+  "signOutKept": {
+    "title": "Odhlásit se a přijít o neodeslané?",
+    "body": "{count, plural, one {# záznam byl uložen} few {# záznamy byly uloženy} many {# záznamu bylo uloženo} other {# záznamů bylo uloženo}} bez signálu a nikdy neodesláno, nebo odmítnuto. Odhlášením se z tohoto zařízení smažou i s fotkami. Chcete-li je zachovat, zůstaňte přihlášeni a otevřete stránku, na které vznikly.",
+    "stay": "Zůstat přihlášen",
+    "confirm": "Odhlásit se a smazat je"
   }
 } as const;

@@ -4,6 +4,9 @@
 
 | File | What it covers | Bytes |
 |---|---|---|
+| `references/guides/inventory--for-app-builders.md` | For app builders | 1597 |
+| `references/guides/discounts-and-codes--overview.md` | Discounts, codes and refunds worked out by Adminium | 879 |
+| `references/guides/discounts-and-codes--a-price-rule.md` | A price rule | 1737 |
 | `references/guides/discounts-and-codes--when-the-price-is-asked.md` | When the price is asked | 1060 |
 | `references/guides/discounts-and-codes--who-is-buying.md` | Who is buying | 728 |
 | `references/guides/discounts-and-codes--a-code-typed-on-an-order.md` | A code typed on an order | 1259 |

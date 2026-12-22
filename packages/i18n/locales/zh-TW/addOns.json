@@ -52,5 +52,8 @@
       "namesLeftTitle": "{person} 的行事曆可能仍顯示客戶姓名",
       "namesLeftBody": "在此連線結束前，未能從 {calendar} 行事曆中移除部分活動。請 {person} 在該行事曆中刪除它們。"
     }
+  },
+  "dataKit": {
+    "partFailed": "頁面的這個部分無法載入。請重新載入頁面後再試。"
   }
 }

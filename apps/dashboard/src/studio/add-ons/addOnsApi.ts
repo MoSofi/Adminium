@@ -212,6 +212,8 @@ export interface InstallPlan {
   requiresSchemaChange: boolean;
   /** The status pages that show personal data to whoever holds a record's link. Absent when none, and from an older server. */
   personalStatusPages?: PersonalStatusPage[];
+  /** Its pages show maps, and nobody has said yet whether this server shows them. */
+  maps?: true;
 }
 
 export const addOnsQuery = queryOptions({
@@ -327,6 +329,8 @@ export async function installAddOn(input: {
   connectionId?: string;
   /** The identity of the plan the person agreed to. */
   planChecksum?: string;
+  /** The person's answer to the plan's `maps`. */
+  maps?: boolean;
   /** The person ticked "Allow public access". */
   publicAccess?: boolean;
 }): Promise<{ addOn: AddOnDto; plan: InstallPlan; publicAccessByApp?: Record<string, SettledAccess> }> {

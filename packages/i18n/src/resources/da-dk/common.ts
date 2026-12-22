@@ -2643,5 +2643,11 @@ export default {
     "endTitle": "Afslut dette link?",
     "endBody": "Det holder op med at virke nu, også i beskeder, der allerede er sendt.",
     "endConfirm": "Afslut linket"
+  },
+  "signOutKept": {
+    "title": "Log ud og mist det, der ikke er sendt?",
+    "body": "{count, plural, one {# registrering blev} other {# registreringer blev}} gemt uden signal og aldrig sendt, eller afvist. Når du logger ud, slettes de fra denne enhed sammen med deres billeder. Bliv logget ind, og åbn den side, de blev lavet på, for at beholde dem.",
+    "stay": "Bliv logget ind",
+    "confirm": "Log ud, og slet dem"
   }
 } as const;

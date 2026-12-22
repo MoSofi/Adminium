@@ -11,7 +11,7 @@
  *   pnpm --filter @adminium/i18n gen:a11y-keys
  */
 
-/** `namespace:key` — 4913 entries. */
+/** `namespace:key` — 4912 entries. */
 export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'addOns:failed.title',
   'addOns:noBundle.title',
@@ -836,6 +836,7 @@ export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'common:shownIn.kind.report',
   'common:shownIn.none',
   'common:shownIn.saveFailed',
+  'common:signOutKept.title',
   'common:slipCode.failedTitle',
   'common:slipCode.label',
   'common:states.appDisabled.title',
@@ -871,11 +872,9 @@ export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'common:states.screensOff.title',
   'common:states.suspended.primary',
   'common:states.suspended.title',
-  'common:statusLink.endConfirm',
   'common:statusLink.endTitle',
   'common:statusLink.failed',
   'common:statusLink.link',
-  'common:statusLink.renewConfirm',
   'common:statusLink.renewTitle',
   'common:team.actionFailed',
   'common:team.empty.filtered.title',

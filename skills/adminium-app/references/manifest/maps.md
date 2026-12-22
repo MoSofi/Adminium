@@ -7,6 +7,10 @@ fetched by each person's browser from a map server, so whether maps are shown is
 the whole install. The install check of the **first** app that says this asks, with the tick on;
 once somebody has answered, no later install asks again. Needs Adminium 0.3.28.
 
+An add-on whose pages use the [`MapView` part](https://docs.adminium.dev/guides/add-ons-with-tables/#on-a-phone) says
+`"maps": true` at the top of its own manifest, and its install check asks the same question, on
+its own or as one of the add-ons an app brings. Needs Adminium 0.4.11.
+
 Until somebody answers, maps are shown: the core's own map widget works on a fresh install. The
 answer is changed in **Settings → Maps**, and the operator can switch maps off for the install
 whatever it says ([`ADMINIUM_MAP_SERVER=off`](https://docs.adminium.dev/self-hosting/env-vars/#adminium_map_server)).

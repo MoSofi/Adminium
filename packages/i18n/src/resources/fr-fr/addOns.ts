@@ -62,5 +62,8 @@ export default {
       "namesLeftTitle": "L’agenda de {person} peut encore afficher le nom d’un client",
       "namesLeftBody": "Certains événements de l’agenda {calendar} n’ont pas pu être supprimés avant la fin de cette connexion. Demandez à {person} de les y supprimer."
     }
+  },
+  "dataKit": {
+    "partFailed": "Cette partie de la page n’a pas pu être chargée. Rechargez la page pour réessayer."
   }
 } as const;

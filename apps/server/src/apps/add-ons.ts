@@ -672,6 +672,8 @@ export async function runAddOnSteps(
     publicAccess?: boolean | undefined;
     /** The app's install or update allowed what an add-on it updates gives apps' roles more of its tables (`ROLE_TABLES_WIDER`). */
     roleTables?: boolean | undefined;
+    /** The person's answer to whether maps are shown, for an add-on installed with the app that asks. */
+    maps?: boolean | undefined;
     /** …and what an add-on it updates widens for the keys already using its endpoints (`PUBLIC_WIDER`). */
     publicWider?: boolean | undefined;
   },
@@ -692,6 +694,7 @@ export async function runAddOnSteps(
         settle: 'caller',
         // Its OWN key is the add-on's to make, and is made under the same say.
         ...(input.publicAccess === true ? { publicAccess: true } : {}),
+        ...(input.maps === undefined ? {} : { maps: input.maps }),
       });
       done.installed.push({ key: step.key, name: step.name, version: step.version });
     }

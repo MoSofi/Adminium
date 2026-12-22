@@ -95,6 +95,7 @@ read or a write the role does not grant is refused the same way.
 | `useFormTables()` | A forms add-on: the tables an app opens to forms (its `publicAccess` entry under the key `forms`), each with its app's name and the columns an answer may fill, the link columns marked (filled only from a named survey's invitation). A page lists them and reads none of their rows. From Adminium 0.3.40. |
 | `useUpload(table, column)` | `upload(key, file, { name? })` puts a file into a file column of one of the add-on's own rows: the bytes are judged by the column's rule, then the row is saved with the file. Answers the reference the column holds, the file's id, name, type, size, and `removed`: what was taken out of an SVG. See [Files in its own columns](#files-in-its-own-columns). From Adminium 0.3.43. |
 | `useLiveTable(table, { enabled? })` | Follows one of the add-on's own tables: whenever a row of it is written, by anybody and through any door, the page's lists and rows of that table are read again. Only while the reader may read the table; nothing of the row is handed to the page. From Adminium 0.3.64. |
+| `useQueueSession()` | The session an [offline queue](#saves-made-with-no-signal) sends through, as the signed-in person. From Adminium 0.4.11. |
 | `openAssistant({ prompt? })` | Not a hook: a call for a button's press. Opens the assistant's panel beside the page, with `prompt` (cut to 4,000 characters) in its box for the person to read and send; nothing is sent by the call. Answers `false`, and opens nothing, for someone who may not use the assistant. From Adminium 0.3.64. |
 | `studio` | Not a hook: Adminium Studio's calls, where the server's operator switched Studio on. `studio.available` is true only there, for someone whose role has **Make content with AI**: ask it before offering anything (`studio` itself is absent before 0.4.5). `presets()` lists what Studio makes for the apps installed here, in the person's language, each with its inputs, the record columns it `reads` (of the record, a row it links to, the rows that link to it, or the one row of a settings table, never a secret or personal column), its outputs and its credits, and beside them `tables`: for each app and add-on installed here, its short table names as this database names them (`{ "ecommerce-shop": { "products": "ecommerce_shop_products" } }`), which a page uses in its record picker, a run's `record` and its saves; `credits()` what the account has left. `run({ preset, inputs, record? })` runs one: inputs are words or `{ fileId }` of a picture the person may read (at most the preset's `max_pictures`, 4 unless it says more and never past 8, 5 MiB each), `record` is `{ connectionId, table, id }` (the table by its real name, or the preset's short name). Only the columns the preset reads leave the server, as the person reads them, and pictures only cleaned. Texts come back as they were made; each picture, and each file that is no picture (a print PDF, an MP4 video, kept only where the server takes that kind), as the person's own new file (`fileId`), marked as made with AI, which a save puts into a column; `notes` say what was changed on the way, or a file that was not kept. A long job answers 202 with its id and `poll_after` (and `queued: true` while it waits its turn): `poll(id)` until it is no longer `running`. A job's results are kept on the server the first time a poll finds it done, for its person alone, after a restart too, for a week. A refusal is thrown with the server's `code` and Studio's own `message` (`STUDIO_NO_CREDITS` carries `billing_url` in `details`, for an "Add credits" button). |
 | `ai` | Not a hook: own-key AI, through this server's own AI connection and picture maker, for someone whose role has **Make content with AI** (`ai` itself is absent before 0.4.5). `ai.text({ prompt, system?, schema?, maxTokens? })` answers a prompt (at most 32,000 characters; a system text at most 8,000; at most 8,000 tokens back) on the person's daily AI allowance, the one the assistant counts; with a JSON `schema` (its root an object, at most 16 KB) the reply comes back as `json`, checked against it and asked again once when it does not fit. `ai.pictures({ prompt, shape?, count?, connectionId? })` makes up to 4 pictures with the picture service chosen for the Designer, on the same daily counts, each kept as the person's own new file (`fileId`), marked as made with AI. No picture goes in: the services take words only. A refusal is thrown with the server's `code` (`AI_ALLOWANCE_USED` carries `resetsAt` in `details`). |
@@ -103,7 +104,8 @@ The parts are `Card`, `Grid`, `Stack`, `Sheet` (with `SheetHeader`, `SheetBody`,
 `StickyBar`, `Divider`, `Skeleton`, `DataTable`, `Stat`, `KeyValueList`, `StatusPill`,
 `ProgressBar`, `Pagination`, `MonoText`, `Field`, `Input`, `NumberInput`, `Textarea`, `DateInput`,
 `Select`, `Combobox`, `Switch`, `Checkbox`, `RadioGroup`, `RadioCard`, `ToggleChip`, `InputGroup`,
-`Menu`, `MenuItem`, `ConfirmModal` and `Link`.
+`Menu`, `MenuItem`, `ConfirmModal` and `Link`, and three for work [on a phone](#on-a-phone):
+`MapView`, `SignaturePad` and `PhotoInput`.
 
 Three things to know:
 
@@ -152,6 +154,62 @@ sentence that names what was wrong). A file whose save is refused is thrown away
 `useUpload` is absent from an Adminium older than 0.3.43. Check for it before offering an upload
 (`host.data.useUpload` is undefined there), and ask for 0.3.43 in
 `compatibility.minAdminiumVersion` once the add-on relies on it.
+
+### On a phone
+
+Three parts for a page somebody uses outdoors. They are the parts an app's own screens
+[mount](/guides/apps/kit-parts/), drawn in the reader's language and theme, and each fetches its
+code only when a page draws it. They need Adminium 0.4.11 (`host.data.MapView` is undefined
+before).
+
+```tsx
+const { MapView, SignaturePad, PhotoInput } = host.data;
+
+<MapView
+  pins={stops.map((stop) => ({ id: String(stop.id), lat: stop.lat, lng: stop.lng, label: stop.name }))}
+  selected={open}
+  onSelect={setOpen}
+  route
+  aria-label={words.stops}
+/>
+<SignaturePad table="proofs" column="signature" value={signature} onChange={setSignature} label={words.sign} />
+<PhotoInput table="proofs" column="photos" value={photos} onChange={setPhotos} max={4} label={words.photos} />
+```
+
+- **`MapView`** draws pins, and the same places as a list beside them, so nobody needs the map to
+  read the page. A pin with no position is left out. `route` draws the way through the pins in
+  their order and says how long it is; hand it a function to measure it yourself. `onMovePin(id,
+  { lat, lng })` lets a pin be dragged, or moved with the keyboard: save the new place there, and
+  answer `{ refused: 'why' }` to put it back. Whether maps are shown is the server's setting, so
+  say [`"maps": true`](/reference/manifest/#maps) in the manifest for the install to ask. With maps
+  off, the list is what is drawn.
+- **`SignaturePad`** and **`PhotoInput`** put files into a [file column](#files-in-its-own-columns)
+  of one of the add-on's own tables. They send the bytes, and hand `onChange` the reference to
+  save with the row. The reader needs the same rights as for `useUpload`.
+
+### Saves made with no signal
+
+`@adminiumjs/app-kit/offline` keeps a save on the phone when there is no signal and sends it, once
+and in order, when there is one again. On an add-on's page, give it the session from
+`useQueueSession()`:
+
+```tsx
+import { openQueue, phoneStore } from '@adminiumjs/app-kit/offline';
+
+const session = host.data.useQueueSession();
+const queue = useMemo(() => openQueue({ session, store: phoneStore(session.storeName) }), [session]);
+useEffect(() => queue.watch(), [queue]);
+```
+
+- **A table it creates rows in needs a retry key**, or a reply lost on the way could make a row
+  twice: a `text` column, `unique`, nullable and at least 43 long, with the
+  [`retryKey` rule](/reference/manifest/#column-rules).
+- **It sends to the add-on's own tables only**, under the person's own rights. A rule of the table
+  that refuses a line leaves it in the list with the reason.
+- **What is kept belongs to one person.** When somebody else signs in on the same phone, nothing is
+  sent as them. Signing out asks first while something was not sent, and then deletes it.
+- **A photo or a signature waits too**: hand `queue.fetchFor(…)` to the part as its `fetch`.
+- A page that opens again finds what it had kept. Opening the page itself still needs a signal.
 
 ### Reading an app's prices
 

@@ -62,5 +62,8 @@ export default {
       "namesLeftTitle": "{person}’s calendar may still show a customer’s name",
       "namesLeftBody": "Some events in the {calendar} calendar could not be removed before this connection ended. Ask {person} to delete them there."
     }
+  },
+  "dataKit": {
+    "partFailed": "This part of the page could not be loaded. Reload the page to try again."
   }
 } as const;

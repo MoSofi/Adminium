@@ -4666,6 +4666,8 @@ export const addOnManifestSchema = z
     /** Generated pages over the add-on's own tables. */
     pages: z.array(pageSchema).min(1).optional(),
     ...installBlocksShape,
+    /** The add-on's pages show maps: its install asks for them as an app's does (see the app's `maps`). */
+    maps: z.literal(true).optional(),
     /** Other add-ons this one works with when they are there. Never one it needs. */
     addOns: addOnsSchema.pick({ suggests: true }).strict().optional(),
   })

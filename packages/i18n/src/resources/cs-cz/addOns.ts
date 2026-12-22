@@ -62,5 +62,8 @@ export default {
       "namesLeftTitle": "V kalendáři uživatele {person} může být stále vidět jméno zákazníka",
       "namesLeftBody": "Některé události v kalendáři {calendar} se nepodařilo odstranit před ukončením tohoto připojení. Požádejte uživatele {person} o jejich smazání."
     }
+  },
+  "dataKit": {
+    "partFailed": "Tuto část stránky se nepodařilo načíst. Zkuste stránku načíst znovu."
   }
 } as const;

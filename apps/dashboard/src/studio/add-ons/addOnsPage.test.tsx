@@ -964,6 +964,19 @@ describe('AddOnsPage', () => {
       expect(sent).not.toHaveProperty('connectionId');
     });
 
+    it('one whose pages show maps asks whether they are shown, and the install carries the answer', async () => {
+      const user = userEvent.setup();
+      const asks = planned(SHOP);
+      const { calls } = await renderPage({ respond: (method, url) => (method === 'GET' && url.endsWith('/holiday-calendars/plan') ? { ...asks, body: { ...asks.body, plan: { ...asks.body.plan, maps: true } } } : undefined) });
+      await user.click(await screen.findByRole('button', { name: 'Install' }));
+      const dialog = await screen.findByRole('dialog');
+      const tick = await within(dialog).findByRole('checkbox', { name: /Show maps/ });
+      await user.click(tick);
+      await user.click(within(dialog).getByRole('button', { name: 'Install' }));
+      await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.url === '/api/v1/add-ons')).toBe(true));
+      expect(calls.find((c) => c.method === 'POST' && c.url === '/api/v1/add-ons')?.body).toMatchObject({ maps: false });
+    });
+
     it('an add-on that makes nothing beside tables is shown no list of what else is added', async () => {
       const user = userEvent.setup();
       await renderPage();

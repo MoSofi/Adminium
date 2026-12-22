@@ -382,6 +382,8 @@ export function InstallAppWizard({ onClose, preselected, quick = false, onMoreCh
   const dirty = JSON.stringify(answers) !== JSON.stringify(checked);
   const connectionName = connections.find((connection) => connection.id === connectionId)?.name ?? '';
   const addOnRows: readonly AppAddOnRow[] = plan?.addOns ?? [];
+  // Maps are asked for by the app, or by an add-on that comes with it.
+  const asksMaps = plan?.maps === true || addOnRows.some((row) => row.action === 'install' && isSelected(row, addOnPicks) && row.plan?.maps === true);
   const appName = staged?.name ?? '';
   // What holds the install on the add-ons' account, in words; null when nothing does.
   const addOnHint = addOnRows.length === 0 ? null : addOnBlock(appName, addOnRows, addOnPicks);
@@ -480,7 +482,7 @@ export function InstallAppWizard({ onClose, preselected, quick = false, onMoreCh
         // a version that moved since answers SCHEMA_DRIFT, and is checked again.
         ...(addOnRows.length === 0 ? {} : { addOns: addOnChoicesOf(addOnRows, addOnPicks) }),
         ...(plan?.modules === undefined ? {} : { modules: partChoicesOf(plan.modules, partPicks) }),
-        ...(plan?.maps === true ? { maps: showMaps } : {}),
+        ...(asksMaps ? { maps: showMaps } : {}),
         ...((plan?.refundGrants ?? []).some((grant) => refundsUnticked.has(grant.role)) ? { refundsUnticked: (plan?.refundGrants ?? []).filter((grant) => refundsUnticked.has(grant.role)).map((grant) => grant.role) } : {}),
         ...shippingAnswerOf(plan?.shippingGrants, shippingUnticked),
         // Shown on the check: what an add-on it updates gives other apps' roles more of its tables. The Install button is the say.
@@ -824,7 +826,7 @@ export function InstallAppWizard({ onClose, preselected, quick = false, onMoreCh
             tables={plan.create.length + addOnRows.filter((row) => isSelected(row, addOnPicks)).reduce((sum, row) => sum + (row.plan?.create.length ?? 0), 0)}
           />
         )}
-        {plan.maps === true ? (
+        {asksMaps ? (
           <MapsInstallCard checked={showMaps} onChange={setShowMaps} server={queryClient.getQueryData(bootstrapQuery().queryKey)?.maps?.server} />
         ) : null}
         {plan.sampleData === true ? <SampleInstallCard checked={addSample} onChange={setAddSample} withAddOns={addOnRows.length > 0} /> : null}

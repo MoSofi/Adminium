@@ -4564,6 +4564,9 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           credentialCrypto: addOnCredentialCryptoFromSecret(env.ADMINIUM_SECRET),
         }),
         rebuildRuntime: () => rebuildAddOnRuntime(),
+        mapsAnswered: () => {
+          if (app.hasDecorator('maps')) app.maps.drop();
+        },
         core: () => installCore,
         // Uploaded bytes the server's operator has not passed are not installed (`add-ons/package-review.ts`).
         packageReviews: app.packageReviews,
@@ -5468,6 +5471,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           credentialCrypto: addOnCredentialCryptoFromSecret(env.ADMINIUM_SECRET),
           schemaTarget: addOnInstaller.schemaTarget,
           movePages: addOnInstaller.movePages,
+          mapsAnswered: addOnInstaller.mapsAnswered,
           catalog: addOnCatalog,
           // The host's own add-ons: an admin may switch their pages off, never uninstall them.
           operatorAddOns: () => operatorAddOnKeys(operatorAddOnsFolder),

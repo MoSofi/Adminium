@@ -86,6 +86,8 @@ const SCREENS: Readonly<Record<string, readonly string[]>> = {
   'consent/RecordConsentPanel.tsx': ['consent/ConsentPanel.tsx', 'consent/consentDialogs.tsx', 'consent/consentWords.ts'],
   // A record's status page (`statusLink`): the panel the record page fetches where a status page opens the table.
   'status-links/StatusLinkPanel.tsx': [],
+  // A sign-out that would delete unsent saves (`signOutKept`): the shell fetches the question only then.
+  'shell/SignOutKept.tsx': [],
   // "Shown in" (`shownIn`): each piece waits for its words wherever a lazy screen draws it (email, reports, rules, a workspace's delete).
   // "Set by the operator" (`operatorLock`, plan 75): the chip and the first-run consent each wait for their words.
   'settings/SetByOperator.tsx': [],

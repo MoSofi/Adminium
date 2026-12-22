@@ -62,5 +62,8 @@ export default {
       "namesLeftTitle": "{person} 的日历可能仍显示客户姓名",
       "namesLeftBody": "在此连接结束前，未能从 {calendar} 日历中移除部分日程。请让 {person} 在该日历中删除它们。"
     }
+  },
+  "dataKit": {
+    "partFailed": "页面的这一部分无法加载。请重新加载页面后再试。"
   }
 } as const;

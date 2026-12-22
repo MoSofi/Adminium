@@ -62,5 +62,8 @@ export default {
       "namesLeftTitle": "Kalenderen for {person} kan stadig vise en kundes navn",
       "namesLeftBody": "Nogle begivenheder i kalenderen {calendar} kunne ikke fjernes, før denne forbindelse sluttede. Bed {person} om at slette dem der."
     }
+  },
+  "dataKit": {
+    "partFailed": "Denne del af siden kunne ikke indlæses. Genindlæs siden for at prøve igen."
   }
 } as const;

@@ -5,8 +5,8 @@
 Three things switch maps off. Any one is enough, and while maps are off the page's security
 policy names **no outside server at all**:
 
-- **Settings → Maps → Show maps.** For the whole install. An app that shows maps asks this when
-  it is installed, with the tick on.
+- **Settings → Maps → Show maps.** For the whole install. An app or an add-on that shows maps asks
+  this when it is installed, with the tick on.
 - **`ADMINIUM_MAP_SERVER=off`.** The operator's no; the switch in Settings then does nothing.
 - **The desktop app.** It shows no outside map.
 

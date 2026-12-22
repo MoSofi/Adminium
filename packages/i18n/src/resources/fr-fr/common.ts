@@ -2643,5 +2643,11 @@ export default {
     "endTitle": "Mettre fin à ce lien ?",
     "endBody": "Il cesse de fonctionner maintenant, y compris dans les messages déjà envoyés.",
     "endConfirm": "Mettre fin au lien"
+  },
+  "signOutKept": {
+    "title": "Se déconnecter et perdre ce qui n’a pas été envoyé ?",
+    "body": "{count, plural, one {# enregistrement a été fait} other {# enregistrements ont été faits}} sans réseau et jamais envoyé, ou refusé. La déconnexion les supprime de cet appareil, avec leurs photos. Pour les garder, restez connecté et ouvrez la page où ils ont été faits.",
+    "stay": "Rester connecté",
+    "confirm": "Se déconnecter et les supprimer"
   }
 } as const;

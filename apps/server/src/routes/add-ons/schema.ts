@@ -313,6 +313,8 @@ export const installPlanDto = z.object({
   warnings: z.array(z.string()).optional(),
   /** The status pages that show personal data to whoever holds a private link: each page's name, and what it shows, by its labels in every language. Absent when none does. */
   personalStatusPages: z.array(z.object({ page: z.string(), title: z.record(z.string(), z.string()), shows: z.array(z.record(z.string(), z.string())) })).optional(),
+  /** Its pages show maps and nobody has said yet whether this server shows them: the install takes the answer as `maps`. Absent otherwise. */
+  maps: z.literal(true).optional(),
 });
 
 /**
@@ -402,6 +404,8 @@ export const installAddOnBody = z.object({
   /** The `checksum` of the plan the person looked at; a database that moved since answers 409 `SCHEMA_DRIFT`. */
   planChecksum: z.string().min(1).max(128).optional(),
   publicAccess: publicConsent,
+  /** The answer to the plan's `maps`: whether maps are shown on this server. Shown when it is not said; ignored once it was answered. */
+  maps: z.boolean().optional(),
 });
 
 export const installAddOnReply = z.object({

@@ -78,7 +78,7 @@ import {
 import type { z } from 'zod';
 
 import { lenientMinimum, type CatalogClient } from '../add-ons/catalog.js';
-import { addOnManifestFromStore, type AddOnInstallerDeps } from '../add-ons/install.js';
+import { addOnManifestFromStore, mapsUnanswered, type AddOnInstallerDeps } from '../add-ons/install.js';
 import { addOnsHereFor, asInstalledHere, modulesFor, unknownPicks } from './app-modules.js';
 import { forgetClosedDoors } from '../rbac/app-parts.js';
 import { builtOnTables, shapeProblems, shapeRecordsFor, shapesForPlan } from './app-shapes.js';
@@ -1517,7 +1517,7 @@ export function createAppInstallService(deps: AppRoutesDeps) {
         ...(slugs.clashes.length === 0 ? {} : { pageClashes: slugs.clashes }),
         sampleData: manifest.kind === 'app' && manifest.sampleData !== undefined,
         // Whether this install asks if maps are shown: the app shows maps, and nobody has answered for this install yet.
-        ...(manifest.kind === 'app' && manifest.maps === true && (await settingsRepo(deps.meta).get('maps.enabled')) === null ? { maps: true } : {}),
+        ...((await mapsUnanswered(deps.meta, manifest)) ? { maps: true } : {}),
         ...(addOnGrantsOf(manifest).length === 0 ? {} : { addOnGrants: addOnGrantsOf(manifest).map((grant) => (isAdded(grant.role, grant.addOn) ? { ...grant, added: true as const } : grant)) }),
         // The roles that would find, download and erase anybody the workspace keeps: said before anyone agrees.
         ...(privacyGrantsOf(manifest).length === 0 ? {} : { privacyGrants: privacyGrantsOf(manifest).map((grant) => (isAdded(grant.role) ? { ...grant, added: true as const } : grant)) }),
@@ -3653,6 +3653,7 @@ export function createAppInstallService(deps: AppRoutesDeps) {
           actor: { id: userId, label: userLabel, kind: actor.kind, superAdmin: actor.superAdmin, can: actor.can },
           manifestRowId: rowId,
           publicAccess: grantsPublicAccess,
+          maps: input.maps,
           roleTables: input.roleTables === true,
           publicWider: input.publicWider === true,
         });
@@ -3750,7 +3751,7 @@ export function createAppInstallService(deps: AppRoutesDeps) {
       stage = 'finish';
       await placeFromManifest(manifest, userId);
       // Maps, asked once for the whole install by the first app that shows them: shown unless the installer said no.
-      if (manifest.kind === 'app' && manifest.maps === true && (await settingsRepo(deps.meta).get('maps.enabled')) === null) {
+      if (await mapsUnanswered(deps.meta, manifest)) {
         await settingsRepo(deps.meta).set('maps.enabled', input.maps ?? true, { updatedBy: userId });
         deps.mapsAnswered?.();
       }

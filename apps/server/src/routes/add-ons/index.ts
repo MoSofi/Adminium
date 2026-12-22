@@ -284,6 +284,8 @@ export interface AddOnRoutesDeps {
   unbuiltWords?: Readonly<Record<string, string>> | undefined;
   /** A landing pages add-on's stored pages, moved to the format its new version writes (`AddOnInstallerDeps.movePages`). */
   movePages?: AddOnInstallerDeps['movePages'];
+  /** Told when an install answers whether maps are shown (`AddOnInstallerDeps.mapsAnswered`). */
+  mapsAnswered?: AddOnInstallerDeps['mapsAnswered'];
   /**
    * The add-on runtime as it stands, read AFTER a rebuild: connecting an add-on
    * to an installed app makes the app's documents that add-on draws, and only
@@ -918,6 +920,7 @@ export function addOnRoutes(deps: AddOnRoutesDeps): FastifyPluginAsyncZod {
     core: deps.core,
     unbuiltWords: deps.unbuiltWords,
     movePages: deps.movePages,
+    mapsAnswered: deps.mapsAnswered,
   };
 
   /** The connect block of an oauth2 manifest, narrowed. */
@@ -2135,6 +2138,7 @@ export function addOnRoutes(deps: AddOnRoutesDeps): FastifyPluginAsyncZod {
           connectionId: request.body.connectionId,
           planChecksum: request.body.planChecksum,
           publicAccess: request.body.publicAccess,
+          maps: request.body.maps,
           actor: actorOf(request),
           host: {
             log: request.log,

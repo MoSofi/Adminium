@@ -2643,5 +2643,11 @@ export default {
     "endTitle": "Diesen Link beenden?",
     "endBody": "Er funktioniert ab sofort nicht mehr, auch nicht in schon gesendeten Nachrichten.",
     "endConfirm": "Link beenden"
+  },
+  "signOutKept": {
+    "title": "Abmelden und nicht Gesendetes verlieren?",
+    "body": "{count, plural, one {# Eintrag wurde} other {# Einträge wurden}} ohne Netz gespeichert und nie gesendet oder abgelehnt. Beim Abmelden werden sie mit ihren Fotos von diesem Gerät gelöscht. Um sie zu behalten, bleiben Sie angemeldet und öffnen Sie die Seite, auf der sie entstanden sind.",
+    "stay": "Angemeldet bleiben",
+    "confirm": "Abmelden und löschen"
   }
 } as const;

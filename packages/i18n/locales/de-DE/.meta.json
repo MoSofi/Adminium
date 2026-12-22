@@ -83,6 +83,10 @@
     "status": "mt",
     "srcHash": "009bc13b9030"
   },
+  "addOns.dataKit.partFailed": {
+    "status": "mt",
+    "srcHash": "8b999f366750"
+  },
   "addOns.failed.body": {
     "status": "mt",
     "srcHash": "9660c98e233c"
@@ -10922,6 +10926,22 @@
   "common.shownIn.unseenChip": {
     "status": "mt",
     "srcHash": "a0a206cabf7e"
+  },
+  "common.signOutKept.body": {
+    "status": "mt",
+    "srcHash": "a1a5b46260b7"
+  },
+  "common.signOutKept.confirm": {
+    "status": "mt",
+    "srcHash": "501d1dbeca70"
+  },
+  "common.signOutKept.stay": {
+    "status": "mt",
+    "srcHash": "e5f5f70f7283"
+  },
+  "common.signOutKept.title": {
+    "status": "mt",
+    "srcHash": "513c4f69b427"
   },
   "common.slipCode.back": {
     "status": "mt",

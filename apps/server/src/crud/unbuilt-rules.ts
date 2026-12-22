@@ -806,6 +806,7 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   // Whose a row of an add-on's table is, and an app's role held to the person's rows there (crud/row-limit.ts reads the
   // add-on's tables as any other; apps/manifest-role-tables.ts writes the reach, held to the add-on's words).
   'addOn.belongs',
+  'addOn.maps',
   'roles.tables.own',
   // A page that says how far a row has come, by its private link (status/, routes/status-door, routes/status-links),
   // and the mails and texts that carry the link (outbox/status-link.ts).

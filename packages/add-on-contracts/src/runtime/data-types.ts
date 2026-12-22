@@ -337,6 +337,141 @@ export interface UseLiveTableResult {
   connected: boolean;
 }
 
+/* ─── The phone parts (from Adminium 0.4.11; absent before) ─── */
+
+/** One place on a map. */
+export interface MapViewPin {
+  /** The row's key, as text: what `onSelect` and `onMovePin` are called with. */
+  id: string;
+  /** A row's position as its columns hold it, number or decimal text. One that is no position is left out of the map. */
+  lat: number | string | null;
+  lng: number | string | null;
+  /** The place's name, in the reader's words: said by its pin and written in the list beside the map. */
+  label: string;
+  /** Default `accent`. */
+  tone?: 'neutral' | 'accent' | 'pos' | 'warn' | 'danger' | 'info';
+  /** `town`: only the middle of its town is known. Drawn hollow, and marked so. */
+  by?: 'town' | 'exact';
+}
+
+/** One leg of a way, as the server measured it. */
+export interface MapViewLeg {
+  distanceM: number | null;
+  durationS: number | null;
+  /** A straight line and not a road. */
+  estimate: boolean;
+  unknown?: true | undefined;
+}
+
+export interface MapViewWay {
+  /** One between each two neighbours. */
+  legs: readonly MapViewLeg[];
+  line?: { type: 'LineString'; coordinates: number[][] } | undefined;
+}
+
+/**
+ * A map with a list of the same places beside it. Whether maps are shown is
+ * the owner's setting; switched off, the list stands alone and nothing is
+ * asked of the map server. An add-on that draws one says `maps: true` in its
+ * manifest, so the owner is asked at its install.
+ */
+export interface MapViewProps {
+  pins: readonly MapViewPin[];
+  /** The `id` of the pin that is picked. Left out, the map keeps what the person picks. */
+  selected?: string | null;
+  onSelect?: (pinId: string) => void;
+  /**
+   * Saves a pin put on a new spot, by pointer or keyboard; giving it turns
+   * that on. Answer the save's promise: a rejection, or `{ refused }` with
+   * the reason in the reader's words, puts the pin back and says why.
+   */
+  onMovePin?: (pinId: string, at: { lat: number; lng: number }) => void | Promise<void | { refused: string }>;
+  /**
+   * Makes the pins the stops of a way, in their order. `true` lets this
+   * server measure it: along roads where the owner allows that, else in
+   * straight lines marked "about". A function answers a way of the page's own.
+   */
+  route?: boolean | ((stops: readonly { lat: number; lng: number }[]) => Promise<MapViewWay>);
+  /** Default `km`. */
+  units?: 'km' | 'mi';
+  /** The list's heading for a screen reader. */
+  listLabel?: string;
+  /** Said in place of the map while there is no pin. */
+  emptyLabel?: string;
+  /** The map's name for a screen reader. */
+  'aria-label'?: string;
+}
+
+/** What the signature pad and the photo field share: the file column of one of the add-on's own tables. */
+interface FilePartProps {
+  /** The add-on's own short name for the table. */
+  table: string;
+  /** The file column the files are for: its rule says what it takes. */
+  column: string;
+  label?: string;
+  'aria-label'?: string;
+  disabled?: boolean;
+  /** Drawn as wrong, and said so (the save was refused for it). */
+  invalid?: boolean;
+  /**
+   * Used in place of the browser's `fetch` for the files. An offline queue's
+   * `fetchFor(fetch)` keeps them on the phone until the row that names them is sent.
+   */
+  fetch?: (input: string, init?: RequestInit) => Promise<Response>;
+}
+
+/**
+ * A pad signed with a finger, a pen or the mouse, or by typing the name. What
+ * is kept is sent for the column, and `onChange` gets its id: the page names
+ * it in the row it saves. A signature signed over before that is thrown away.
+ */
+export interface SignaturePadProps extends FilePartProps {
+  /** The file id the column holds now. */
+  value?: string | null;
+  onChange: (fileId: string | null) => void;
+}
+
+/**
+ * Photos from the phone's camera or its pictures, each made smaller, sent for
+ * the column and shown with a button that takes it out. `onChange` gets the
+ * ids the field holds, in order: the page names them in the row it saves.
+ */
+export interface PhotoInputProps extends FilePartProps {
+  value?: readonly string[];
+  /** Default 6. */
+  max?: number;
+  /** The longest side a photo is sent at, in pixels. Default 2048. */
+  maxSide?: number;
+  onChange: (fileIds: string[]) => void;
+  /** Whether a photo is still being sent: a page waits before it saves. */
+  onBusy?: (busy: boolean) => void;
+}
+
+/** How a queued save ended: `unknown` when no answer came. */
+export type QueueSaved = { state: 'saved'; row: DataRow } | { state: 'refused'; error: { status: number; code: string; message: string; details?: unknown } } | { state: 'unknown' };
+
+/**
+ * What an offline queue (`openQueue` of `@adminiumjs/app-kit/offline`) sends
+ * a page's saves through: the add-on's own tables by their short names, as
+ * the signed-in person. If somebody else signs in on the browser meanwhile,
+ * it sends nothing and answers a 401, so what was kept waits for its person.
+ */
+export interface QueueSessionResult {
+  readonly connectionId: string;
+  /** What to call the store: one per add-on, install, database and person. `phoneStore(session.storeName)`. */
+  readonly storeName: string;
+  now: () => Date;
+  /** With the retry key the table keeps in its `retryKey` column: the same key again answers the row the first one made. */
+  create: (table: string, values: Readonly<Record<string, unknown>>, key: string) => Promise<QueueSaved>;
+  update: (table: string, id: string | number, values: Readonly<Record<string, unknown>>, more?: { seen?: Readonly<Record<string, unknown>> }) => Promise<QueueSaved>;
+  /** One of the table's declared actions, or a state's own name, from the state it was pressed in. */
+  act: (table: string, id: string | number, action: string, from: string, more?: { values?: Readonly<Record<string, unknown>>; stateColumn?: string }) => Promise<QueueSaved>;
+  get: (table: string, id: string | number) => Promise<DataRow | null>;
+  list: (table: string, query?: { where?: { column: string; op: 'eq'; value: unknown }; limit?: number }) => Promise<{ rows: DataRow[] }>;
+  /** The queue's own files, for a column of one of the add-on's own tables: `POST /files?…` and `DELETE /files/:id`. Nothing else is sent. */
+  call: <T = unknown>(method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE', path: string, body?: unknown, headers?: Record<string, string>) => Promise<T>;
+}
+
 /**
  * Adminium Studio (`host.data.studio`, from Adminium 0.4.5; absent before): presets that make texts and
  * pictures for a record, run on adminium.app with the account's AI credits. Every call is the signed-in
@@ -613,6 +748,11 @@ export interface AddOnDataHooks {
    * itself is handed to the page.
    */
   useLiveTable: (table: string, options?: { enabled?: boolean }) => UseLiveTableResult;
+  /**
+   * The session an offline queue sends this page's saves through (from Adminium 0.4.11; absent
+   * before). The same object while the person, the add-on and its database are the same.
+   */
+  useQueueSession: () => QueueSessionResult;
   /**
    * Opens the assistant's panel (Milo) beside the page (from Adminium 0.3.64;
    * absent before), with `prompt`, when given, in its box: the person reads

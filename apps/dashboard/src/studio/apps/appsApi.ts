@@ -430,6 +430,8 @@ export interface AppAddOnPlan {
   problems: { code: string; message: string; table: string; column?: string }[];
   requiresSchemaChange: boolean;
   personalStatusPages?: PersonalStatusPage[];
+  /** Its pages show maps, and nobody has said yet whether this server shows them. */
+  maps?: true;
 }
 
 /** What the install did to the add-ons — the done line. */
