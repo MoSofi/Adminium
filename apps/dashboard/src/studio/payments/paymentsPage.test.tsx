@@ -99,6 +99,7 @@ function stub(data: PaymentsSetup, save?: { status: number; body: unknown }, way
       calls.push({ method, url, body: init?.body === undefined ? undefined : (JSON.parse(String(init.body)) as unknown) });
       if (url === '/api/v1/payments/setup') return Promise.resolve(jsonResponse(200, { data }));
       if (url === '/api/v1/payments/ways' && method === 'GET') return Promise.resolve(jsonResponse(200, { data: { ways, manualMethods: [] } }));
+      if (url === '/api/v1/payments/hand-ways') return Promise.resolve(jsonResponse(200, { data: { ways: [{ way: 'cash', on: true, lockedBy: [] }], saidBy: [] } }));
       if (url === '/api/v1/payments/ways/preview') return Promise.resolve(jsonResponse(200, { data: [] }));
       if (url.endsWith('/methods')) return Promise.resolve(jsonResponse(200, { data: { mode: 'test', methods: [] } }));
       if (save !== undefined) return Promise.resolve(jsonResponse(save.status, save.body));
