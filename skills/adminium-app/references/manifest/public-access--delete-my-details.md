@@ -28,7 +28,7 @@ stays as it is. A table with `keep` stays whole. The rows are written directly: 
 booking is judged again, and no mail or rule runs. The manifest is refused when no copy of the person
 has a `via`.
 
-`choices` (Adminium 0.4.11 or later) lets the person say what becomes of what they made: 2–4 answers
+`choices` (Adminium 0.4.12 or later) lets the person say what becomes of what they made: 2–4 answers
 by name (`a–z`, digits, `-`, `_`), each a list of 1–12 tables. The delete takes `{ "choice": "<name>" }`
 and is refused without one (`400` `PUBLIC_FORGET_CHOICE`). See
 [what becomes of what they made](https://docs.adminium.dev/guides/apps/identity-and-own-links/#what-becomes-of-what-they-made).

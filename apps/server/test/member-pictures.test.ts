@@ -32,7 +32,7 @@ import { guest, mailReady } from './person-fixture.js';
 import { gif, png } from './picture-images.js';
 import { ORIGIN, servePublic, type Served } from './public-lane.helpers.js';
 
-vi.mock('../src/version.js', () => ({ APP_VERSION: '0.4.11' }));
+vi.mock('../src/version.js', () => ({ APP_VERSION: '0.4.12' }));
 
 const DAY = 86_400_000;
 type Doc = Record<string, unknown>;
@@ -46,7 +46,7 @@ const NOT_HIDDEN = [{ column: 'hidden', op: 'eq', value: false }];
 
 function manifest(): Doc {
   const doc = studio();
-  (doc['compatibility'] as Doc)['minAdminiumVersion'] = '0.4.11';
+  (doc['compatibility'] as Doc)['minAdminiumVersion'] = '0.4.12';
   (doc['requiredSchema'] as { tables: Doc[] }).tables.push(
     { ref: 'spaces', columns: [pk, text('name', 80)] },
     { ref: 'plan_spaces', columns: [pk, fk('plan_id', 'membership_plans'), fk('space_id', 'spaces')] },

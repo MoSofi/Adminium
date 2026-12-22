@@ -55,7 +55,7 @@ message, however large the table: 5000 are written in one look, and the next min
 none of `due`, `batchMinutes`, `holdSeconds` and `repeatBy`. Needs Adminium 0.4.0-rc.19 (the word
 `outbox.every`).
 
-From Adminium 0.4.11 (the word `outbox.everySetting`) `day` and `at` may each be read from the app's settings row, so the
+From Adminium 0.4.12 (the word `outbox.everySetting`) `day` and `at` may each be read from the app's settings row, so the
 business picks them: `"day": { "setting": { "table": "settings", "column": "weekly_day" } }`, an enum column of the seven
 days, and `"at": { "setting": { … } }`, a text column holding `08:00`. A setting that is empty or cannot be read sends
 none. A day or a time changed after this week's message went does not send that week's again.
@@ -63,7 +63,7 @@ none. A day or a time changed after this week's message went does not send that 
 #### Mail that holds only what its reader may read
 
 A mail reads the database itself, so it can print what a page would refuse: a post of a group the reader has left, a
-draft hidden a minute ago. From Adminium 0.4.11 a producer and a list are judged by a public entry, as the page is.
+draft hidden a minute ago. From Adminium 0.4.12 a producer and a list are judged by a public entry, as the page is.
 
 ```json
 "publicAccess": [{ "table": "comments", "name": "answers", "methods": ["GET"], "level": "verified",

@@ -14,7 +14,7 @@ import { installInvoicing, LEGS } from './invoicing-install.helpers.js';
 import { guest, mailReady } from './person-fixture.js';
 import { servePublic } from './public-lane.helpers.js';
 
-vi.mock('../src/version.js', () => ({ APP_VERSION: '0.4.11' }));
+vi.mock('../src/version.js', () => ({ APP_VERSION: '0.4.12' }));
 vi.mock('../src/crud/unbuilt-rules.js', async (original) => ({ ...(await original<typeof import('../src/crud/unbuilt-rules.js')>()), refuseUnbuiltManifest: () => undefined }));
 
 type Doc = Record<string, unknown>;
@@ -99,7 +99,7 @@ describe.each(LEGS)('a calendar feed beside a list for holders — %s', (dialect
     const doc = school(BY_MEMBERSHIP, { holds: undefined, visibleWith: { table: 'classes', via: 'class_id', holds: true } });
     const entries = (doc as { publicAccess: Doc[] }).publicAccess;
     entries.push({ table: 'classes', methods: ['GET'], select: ['id', 'name'], level: 'verified', holds: BY_MEMBERSHIP });
-    (doc as { compatibility: Doc }).compatibility['minAdminiumVersion'] = '0.4.11';
+    (doc as { compatibility: Doc }).compatibility['minAdminiumVersion'] = '0.4.12';
     const { linkOf, fetched } = await open(doc);
     // In the class, with no membership: the app shows no session, and neither does the feed.
     const shut = await fetched(await linkOf('mia@example.com'));

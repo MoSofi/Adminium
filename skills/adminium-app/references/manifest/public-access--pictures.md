@@ -31,4 +31,4 @@ There a column may also be `json` with a `file` rule that takes only pictures (t
 
 The page asks `POST /api/v1/public/picture-links/{ref}` for addresses, each also in a small size.
 See [Pictures only members see](https://docs.adminium.dev/guides/apps/public-pictures/#pictures-only-members-see). Needs
-Adminium 0.4.11.
+Adminium 0.4.12.

@@ -4715,7 +4715,7 @@ message, however large the table: 5000 are written in one look, and the next min
 none of `due`, `batchMinutes`, `holdSeconds` and `repeatBy`. Needs Adminium 0.4.0-rc.19 (the word
 `outbox.every`).
 
-From Adminium 0.4.11 (the word `outbox.everySetting`) `day` and `at` may each be read from the app's settings row, so the
+From Adminium 0.4.12 (the word `outbox.everySetting`) `day` and `at` may each be read from the app's settings row, so the
 business picks them: `"day": { "setting": { "table": "settings", "column": "weekly_day" } }`, an enum column of the seven
 days, and `"at": { "setting": { … } }`, a text column holding `08:00`. A setting that is empty or cannot be read sends
 none. A day or a time changed after this week's message went does not send that week's again.
@@ -4723,7 +4723,7 @@ none. A day or a time changed after this week's message went does not send that 
 #### Mail that holds only what its reader may read
 
 A mail reads the database itself, so it can print what a page would refuse: a post of a group the reader has left, a
-draft hidden a minute ago. From Adminium 0.4.11 a producer and a list are judged by a public entry, as the page is.
+draft hidden a minute ago. From Adminium 0.4.12 a producer and a list are judged by a public entry, as the page is.
 
 ```json
 "publicAccess": [{ "table": "comments", "name": "answers", "methods": ["GET"], "level": "verified",
@@ -6027,7 +6027,7 @@ the update's check, which sends `"publicAccess": true` to `POST /api/v1/apps/{ke
 | `withhold` | no | Columns left out of a row for some readers. See [Withheld columns](#withheld-columns). |
 | `limits` | no | Limits on a change a guest makes. See [Limits on a guest's change](#limits-on-a-guests-change). |
 | `unlockBy` | no | Rows readable only with a code that unlocks them. See [Codes that unlock rows](#codes-that-unlock-rows). |
-| `pictures` | no | 1–6 image columns any visitor may see (1–4 before Adminium 0.3.91), or, on an entry read at level `verified`, signed-in people alone (from 0.4.11). See [Pictures](#pictures). |
+| `pictures` | no | 1–6 image columns any visitor may see (1–4 before Adminium 0.3.91), or, on an entry read at level `verified`, signed-in people alone (from 0.4.12). See [Pictures](#pictures). |
 | `assets` | no | 1–8 file columns of product assets (models, fonts, SVG pieces) any visitor's browser may load. See [Assets](#assets). Needs Adminium 0.3.43. |
 | `media` | no | 1–8 file columns of films, recordings and captions a page plays by a signed link: a signed-in person's on an entry with a claim, anyone's on one that only reads. See [Media](#media). Needs Adminium 0.4.0-rc.16. |
 | `everySurface` | no | `true`: the entry answers on every [customer surface](/guides/apps/building-a-side/#which-customer-surface-it-is) of the install, whatever its audience and on one switched off. For what a shop must keep reachable for everyone: its legal pages and the form to cancel a contract. |
@@ -6295,7 +6295,7 @@ lines stay as hidden as the draft.
 | `table` | The parent's table. Exactly one other entry on the same key reads it with `GET`: that entry is the parent. |
 | `via` | This table's foreign key to the parent, or the parent's foreign key to this table. |
 | `entry` | The parent's `name`, when more than one entry on the key reads `table` (a catalogue anyone reads beside the courses a person holds). Needs Adminium 0.4.0-rc.19. |
-| `holds` | `true`: the parent's own `holds` is asked too. See [below](#rows-seen-only-with-a-parent-open-to-holders). Needs Adminium 0.4.11. |
+| `holds` | `true`: the parent's own `holds` is asked too. See [below](#rows-seen-only-with-a-parent-open-to-holders). Needs Adminium 0.4.12. |
 
 A row is reached only where the parent entry reaches the row it belongs to, with the parent's
 filters and claim. An entry may be at most two steps from the entry its person claims (a
@@ -6314,7 +6314,7 @@ reads writes nothing, so it does not count.
 #### Rows seen only with a parent open to holders
 
 A parent's filters and claim always count for its children. Its `holds` counts only where the child
-says so, with `"holds": true` (from 0.4.11):
+says so, with `"holds": true` (from 0.4.12):
 
 ```json
 { "table": "posts", "name": "feed", "methods": ["GET"], "level": "verified",
@@ -6679,7 +6679,7 @@ stays as it is. A table with `keep` stays whole. The rows are written directly: 
 booking is judged again, and no mail or rule runs. The manifest is refused when no copy of the person
 has a `via`.
 
-`choices` (Adminium 0.4.11 or later) lets the person say what becomes of what they made: 2–4 answers
+`choices` (Adminium 0.4.12 or later) lets the person say what becomes of what they made: 2–4 answers
 by name (`a–z`, digits, `-`, `_`), each a list of 1–12 tables. The delete takes `{ "choice": "<name>" }`
 and is refused without one (`400` `PUBLIC_FORGET_CHOICE`). See
 [what becomes of what they made](/guides/apps/identity-and-own-links/#what-becomes-of-what-they-made).
@@ -6854,7 +6854,7 @@ There a column may also be `json` with a `file` rule that takes only pictures (t
 
 The page asks `POST /api/v1/public/picture-links/{ref}` for addresses, each also in a small size.
 See [Pictures only members see](/guides/apps/public-pictures/#pictures-only-members-see). Needs
-Adminium 0.4.11.
+Adminium 0.4.12.
 
 ### Guests' uploads
 
@@ -6992,7 +6992,7 @@ file the column of that row names, read as `GET /public/files` reads it. The rep
 the player's source on the API's origin; it lasts the film's length and half an hour (three hours
 when its length is unknown), and is refused once the session ends, the key is revoked, the entry
 stops playing the column, the person may no longer read the row (a membership that ended, a row
-hidden; from 0.4.11) or the file leaves the row. A link the player is refused for (`410
+hidden; from 0.4.12) or the file leaves the row. A link the player is refused for (`410
 PUBLIC_MEDIA_EXPIRED`, `401 PUBLIC_MEDIA_SESSION_ENDED`) is asked for again, and played from the
 second it reached. The page keeps a person's place with `PUT /public/media/positions` every half
 minute or so, and reads it back with `GET /public/media/positions`. See
@@ -7061,7 +7061,7 @@ the manifest names.
 
 ### Limits on what one person makes
 
-`perPerson` limits how many rows one signed-in person makes through an entry (from 0.4.11):
+`perPerson` limits how many rows one signed-in person makes through an entry (from 0.4.12):
 
 ```json
 { "table": "posts", "methods": ["GET", "POST"], "level": "verified",

@@ -173,28 +173,28 @@ export const DESK_INTAKE_FLOOR = '0.4.5';
 export const TIMETABLE_FLOOR = '0.4.9';
 
 /** The first Adminium whose signed-in members filter, search, sort and count the lists they read. */
-export const MEMBER_LISTS_FLOOR = '0.4.11';
+export const MEMBER_LISTS_FLOOR = '0.4.12';
 
 /** The first Adminium that limits how many rows one signed-in person makes in an hour and a day. */
-export const PER_PERSON_FLOOR = '0.4.11';
+export const PER_PERSON_FLOOR = '0.4.12';
 
 /** The first Adminium whose child rows are seen only where their parent's `holds` lets the person in too. */
-export const PARENT_HOLDS_FLOOR = '0.4.11';
+export const PARENT_HOLDS_FLOOR = '0.4.12';
 
 /** The first Adminium that shows pictures to signed-in people alone, by links bound to the reader. */
-export const MEMBER_PICTURES_FLOOR = '0.4.11';
+export const MEMBER_PICTURES_FLOOR = '0.4.12';
 
 /** The first Adminium that asks whether a person was let in before they join and pay (`memberships.startRequires`). */
-export const START_REQUIRES_FLOOR = '0.4.11';
+export const START_REQUIRES_FLOOR = '0.4.12';
 
 /** What becomes of what a person made, said by them as they delete their details. */
-export const FORGET_CHOICES_FLOOR = '0.4.11';
+export const FORGET_CHOICES_FLOOR = '0.4.12';
 
 /** The first Adminium where a member may leave with some months' notice after the first term, and that writes the day a membership ends. */
-export const MEMBERSHIP_NOTICE_FLOOR = '0.4.11';
+export const MEMBERSHIP_NOTICE_FLOOR = '0.4.12';
 
 /** Mail judged for its reader (`outbox.producers[].readsAs`, `except`, `onlyWithRows`, a rows block's `from.entry`), and a clock kept in a setting. */
-export const READER_MAIL_FLOOR = '0.4.11';
+export const READER_MAIL_FLOOR = '0.4.12';
 
 /** Families and the desk: a minor by birth date, a child a guardian adds, the ways money is recorded by hand, a pass read at the door. */
 export const FAMILY_FLOOR = '0.4.9';

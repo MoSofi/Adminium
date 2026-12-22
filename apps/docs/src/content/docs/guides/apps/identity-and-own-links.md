@@ -387,7 +387,7 @@ The identity entry names what is emptied:
 | `forget.stamp` | A nullable `timestamptz`, not in `columns`. |
 | `forget.links` | `true` to stop the person's own links too ([below](#stopping-own-links-too)). |
 | `forget.copies` | `true` to also empty the person's copies on the rows linked to them ([below](#emptying-their-copies-too)). Needs Adminium 0.3.71. |
-| `forget.choices` | 2 to 4 named answers to what becomes of what the person made ([below](#what-becomes-of-what-they-made)). Needs Adminium 0.4.11. |
+| `forget.choices` | 2 to 4 named answers to what becomes of what the person made ([below](#what-becomes-of-what-they-made)). Needs Adminium 0.4.12. |
 
 See the [manifest reference](/reference/manifest/#delete-my-details).
 
@@ -417,7 +417,7 @@ empties each copy the app declares in `people[].copies` with a `via` link:
 ### What becomes of what they made
 
 Posts, comments and pictures are not a copy of the person: they stay as they are, unless the app asks.
-With `forget.choices` (from Adminium 0.4.11) it asks the person who leaves:
+With `forget.choices` (from Adminium 0.4.12) it asks the person who leaves:
 
 ```json
 "forget": { "columns": ["name", "email"], "stamp": "forgotten_at",

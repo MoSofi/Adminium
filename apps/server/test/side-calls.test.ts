@@ -144,7 +144,7 @@ describe('a side’s calls, read from its source', () => {
       const mine = { table: 'orders', methods: ['GET'], select: ['id', 'placed_on'], level: 'verified', claimedBy: { table: 'customers', column: 'customer_id' } };
       const found = messages({ ...SHOP, publicAccess: [...SHOP.publicAccess, mine] });
       expect(found).toEqual([expect.stringContaining('publicAccess[2].orderable')]);
-      expect(found[0]).toContain('to "0.4.11"');
+      expect(found[0]).toContain('to "0.4.12"');
       expect(messages({ ...SHOP, publicAccess: [...SHOP.publicAccess, { ...mine, orderable: ['placed_on'] }] })).toEqual([]);
       expect(messages({ ...SHOP, publicAccess: [...SHOP.publicAccess, { ...mine, level: 'lookup' }] })).toEqual([expect.stringContaining('publicAccess[2] cannot declare "orderable"')]);
     });

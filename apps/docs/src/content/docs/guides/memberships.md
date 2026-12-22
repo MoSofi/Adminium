@@ -117,7 +117,7 @@ sentence naming the column when one is missing or of the wrong type.
 | `joiningFee` | money, optional | A one-off fee charged with the first period. |
 | `maxPeriods` | whole number, optional | "3 monthly payments": the membership ends after this many paid periods of this plan, refunded ones included. Map `periods.plan` too, so that a member who changes plans is counted right. Empty: until cancelled. |
 | `minimumPeriods` | whole number, optional | A cancel takes effect at the later of the end of the paid period and the end of this many periods. |
-| `noticeMonths` | whole number, nullable, optional | Months of notice, 1 to 12, once the first term is over: see [A month's notice](#a-months-notice-after-the-first-term). Empty or 0: a cancel ends with what is paid. Adminium 0.4.11. |
+| `noticeMonths` | whole number, nullable, optional | Months of notice, 1 to 12, once the first term is over: see [A month's notice](#a-months-notice-after-the-first-term). Empty or 0: a cancel ends with what is paid. Adminium 0.4.12. |
 | `content` | optional | `{ "column", "recorded": [values] }`: what a plan sells. A plan whose column holds one of `recorded` sells recorded content only, and is withdrawn from by its own rule ([Withdrawal](#withdrawal)). Needs `member.legal`, and Adminium 0.4.0-rc.17 (the word `memberships.content`). |
 | `memberPause` | optional | A pause the member makes themself, by columns of the plan: see [A pause the member makes](#a-pause-the-member-makes). Adminium 0.4.9. |
 
@@ -147,7 +147,7 @@ forms above.
 | `renewsAt` | timestamptz | The next renewal. Empty when it will not renew. |
 | `trialEndsAt` | timestamptz, optional | When a trial ends. |
 | `startsAt` | timestamptz, nullable, optional | The day a membership starts, when that is after the day it was joined. Naming it turns the [later start](#starting-after-the-withdrawal-period) on. Adminium 0.4.9. |
-| `endsAt` | timestamptz, nullable, optional | The moment a cancelled membership ends, so your pages, filters and mail can say it. Emptied when the cancel is taken back. Adminium 0.4.11 (the word `memberships.endsAt`). |
+| `endsAt` | timestamptz, nullable, optional | The moment a cancelled membership ends, so your pages, filters and mail can say it. Emptied when the cancel is taken back. Adminium 0.4.12 (the word `memberships.endsAt`). |
 | `pausesAt` | timestamptz, optional | When a pause booked by staff starts, so your mail can say it. |
 | `priceMovesAt` | timestamptz, optional | When the plan's new price is first charged, so your mail can say it. |
 | `way` | enum or text | How the member pays: `provider`, `link` or `trial`. An enum must hold those three values. |
@@ -221,7 +221,7 @@ that knows a later start take a joining fee at sign-up.
 
 ### A month's notice after the first term
 
-Adminium 0.4.11 (the word `memberships.noticeMonths`). A yearly member who cancels in May would otherwise be a member,
+Adminium 0.4.12 (the word `memberships.noticeMonths`). A yearly member who cancels in May would otherwise be a member,
 and out of pocket, until March. In Germany a consumer's contract that renewed by itself can be ended at any time with a
 month's notice at most (§ 309 Nr. 9 BGB). Map a whole-number column of the plans table, and the day on the member row:
 
@@ -275,7 +275,7 @@ row's `email` is the guardian's.
 
 ### Only people your app let in
 
-Adminium 0.4.11 (the word `memberships.startRequires`). Some places decide who may join: a club votes, a community reads
+Adminium 0.4.12 (the word `memberships.startRequires`). Some places decide who may join: a club votes, a community reads
 an application, a studio wants a first visit. Without this word a person who still waits can already pay, and you would
 have to give the money back. Name the row that says they were let in:
 
@@ -583,7 +583,7 @@ The public client's `memberships` (Adminium 0.4.0-rc.14) makes the calls under t
 |---|---|---|
 | `available({ members? })` | none | The active plans and which ways of joining are open: `{ plans, ways: { provider, trial, trialWithCard, link } }`. Every way is `false` while memberships are off, the app's payments are off, or no live payment service can take them: show no Join button then. |
 | `start({ plan, way, for?, quantity?, legal?, locale? })` | proved | Joins; with `for`, a child the guardian follows. Answers `{ id, next, url, startsAt }`: `next: 'page'` with the service's page (or the pay page for a pay link) to send the person to, `next: 'trialing'` when a no-card trial began at once, or `next: 'scheduled'` when it starts on `startsAt` with nothing to pay before. A human-check proof is owed; the client solves it. |
-| `mine({ members? })` | proved | `{ member, memberships }`: whether the person is current now, and each membership (running, or ended in the last 90 days) with its `status`, `current`, `plan`, `nextPlan`, `way`, `paidThrough`, `renewsAt`, `trialEndsAt`, `endsAt` and the `actions` open to them now. From Adminium 0.4.9 also `startsAt` (a later start), `for` and `paidByOther` (a guardian pays), and `pause` (the member's own). From 0.4.11 `cancelTakesAt`, `cancelGivesBack` and `givesBack` ([a month's notice](#a-months-notice-after-the-first-term)). |
+| `mine({ members? })` | proved | `{ member, memberships }`: whether the person is current now, and each membership (running, or ended in the last 90 days) with its `status`, `current`, `plan`, `nextPlan`, `way`, `paidThrough`, `renewsAt`, `trialEndsAt`, `endsAt` and the `actions` open to them now. From Adminium 0.4.9 also `startsAt` (a later start), `for` and `paidByOther` (a guardian pays), and `pause` (the member's own). From 0.4.12 `cancelTakesAt`, `cancelGivesBack` and `givesBack` ([a month's notice](#a-months-notice-after-the-first-term)). |
 | `pay(id)` | proved | A pay-link member's period due: the pay page. |
 | `cancel(id, { locale? })` | proved | At the end of the paid period, or of the minimum term when that is later; sooner where the plan has a [notice](#a-months-notice-after-the-first-term). |
 | `undoCancel(id)` | proved | Takes a cancel back while the paid time runs, where the service can. |
@@ -869,7 +869,7 @@ manifest uses:
 | `periods.plan` | 0.4.0-rc.14 |
 | A screen that uses `client.memberships` | 0.4.0-rc.14 (and the public client of that release) |
 | `member.startsAt`, `member.payer`, `plans.memberPause` with `pauses`, `requests` | 0.4.9 |
-| `plans.noticeMonths`, `member.endsAt`, `startRequires` | 0.4.11 |
+| `plans.noticeMonths`, `member.endsAt`, `startRequires` | 0.4.12 |
 | Member prices: Offers' `group-member` (Offers declares `adjuster.person.groups.active` and more than 16 ledger actions) | 0.4.0-rc.14 |
 
 Bookings needs 0.4.0-rc.14. A server below the floor tells the operator to upgrade instead of

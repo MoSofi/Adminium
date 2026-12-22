@@ -22,7 +22,7 @@ import { installInvoicing, LEGS, type InvoicingHarness } from './invoicing-insta
 import { guest, mailOf, mailReady } from './person-fixture.js';
 import { servePublic, type Served } from './public-lane.helpers.js';
 
-vi.mock('../src/version.js', () => ({ APP_VERSION: '0.4.11' }));
+vi.mock('../src/version.js', () => ({ APP_VERSION: '0.4.12' }));
 
 const DAY = 86_400_000;
 const MINUTE = 60_000;
