@@ -51,6 +51,8 @@ export interface OutsideChannel {
   hold: OutsideHold | null;
   holdSince: number | null;
   holdToldAt: number | null;
+  /** The number of the document outside that is the reason. */
+  holdAbout: string | null;
   trouble: string | null;
   troubleSince: number | null;
   troubleToldAt: number | null;
@@ -58,6 +60,8 @@ export interface OutsideChannel {
   lease: string | null;
   leaseUntil: number | null;
   tickedAt: number | null;
+  /** After a time without ticks: since when it cannot be found out what went on outside. */
+  awaySince: number | null;
   sentAt: number | null;
   lookedAt: number | null;
   lookToldAt: number | null;
@@ -204,6 +208,7 @@ function channelOf(row: Selectable<AdminiumOutsideChannelsTable>): OutsideChanne
     notBefore: Number(row.notBefore),
     leaseUntil: num(row.leaseUntil),
     tickedAt: num(row.tickedAt),
+    awaySince: num(row.awaySince),
     sentAt: num(row.sentAt),
     lookedAt: num(row.lookedAt),
     lookToldAt: num(row.lookToldAt),
@@ -275,6 +280,7 @@ function newRow({ parts: _parts, as, code, needsId, correctsId, ...rest }: Prepa
   };
 }
 
+const NO_HOLD = { hold: null, holdSince: null, holdToldAt: null, holdAbout: null } as const;
 const NO_TROUBLE = { trouble: null, troubleSince: null, troubleToldAt: null, notBefore: 0 } as const;
 
 class RestartRefused extends Error {}
@@ -296,7 +302,7 @@ export function outsideSendsRepo(meta: MetaDb) {
   async function endPassingHold(id: string, at: number): Promise<void> {
     await db
       .updateTable('adminium_outside_channels')
-      .set({ hold: null, holdSince: null, holdToldAt: null, updatedAt: at })
+      .set({ ...NO_HOLD, updatedAt: at })
       .where('id', '=', id)
       .where('hold', 'in', [...OUTSIDE_PASSING_HOLDS])
       .execute();
@@ -409,9 +415,7 @@ export function outsideSendsRepo(meta: MetaDb) {
         id: newId('och'),
         ...input,
         state: 'open',
-        hold: null,
-        holdSince: null,
-        holdToldAt: null,
+        ...NO_HOLD,
         trouble: null,
         troubleSince: null,
         troubleToldAt: null,
@@ -419,6 +423,7 @@ export function outsideSendsRepo(meta: MetaDb) {
         lease: null,
         leaseUntil: null,
         tickedAt: null,
+        awaySince: null,
         sentAt: null,
         lookedAt: null,
         lookToldAt: null,
@@ -516,15 +521,15 @@ export function outsideSendsRepo(meta: MetaDb) {
       await db.updateTable('adminium_outside_channels').set({ lease: null, leaseUntil: null }).where('id', '=', id).where('lease', '=', token).execute();
     },
 
-    async stampChannel(id: string, change: Partial<Pick<OutsideChannel, 'tickedAt' | 'sentAt' | 'lookedAt' | 'notBefore'>>): Promise<void> {
+    async stampChannel(id: string, change: Partial<Pick<OutsideChannel, 'tickedAt' | 'awaySince' | 'sentAt' | 'lookedAt' | 'notBefore'>>): Promise<void> {
       await db.updateTable('adminium_outside_channels').set({ ...change, ...(change.lookedAt === undefined ? {} : { lookToldAt: null }) }).where('id', '=', id).execute();
     },
 
-    /** Holds a channel. A hold only a person ends is never replaced; the same one again changes nothing. */
-    async hold(id: string, reason: OutsideHold, at: number): Promise<boolean> {
+    /** Holds a channel. A hold only a person ends is never replaced; the same one again changes nothing. `about`: the number of the document that is the reason. */
+    async hold(id: string, reason: OutsideHold, at: number, about: string | null = null): Promise<boolean> {
       const done = await db
         .updateTable('adminium_outside_channels')
-        .set({ hold: reason, holdSince: at, holdToldAt: null, updatedAt: at })
+        .set({ hold: reason, holdSince: at, holdToldAt: null, holdAbout: about, awaySince: null, updatedAt: at })
         .where('id', '=', id)
         .where((eb) => eb.or([eb('hold', 'is', null), eb.and([eb('hold', '!=', reason), eb('hold', 'in', [...OUTSIDE_PASSING_HOLDS])])]))
         .executeTakeFirst();
@@ -537,7 +542,7 @@ export function outsideSendsRepo(meta: MetaDb) {
     async release(id: string, reason: OutsideHold, here: { instanceId: string; origin: string | null }, at: number): Promise<boolean> {
       const done = await db
         .updateTable('adminium_outside_channels')
-        .set({ hold: null, holdSince: null, holdToldAt: null, tickedAt: at, ...here, updatedAt: at })
+        .set({ ...NO_HOLD, tickedAt: at, awaySince: null, ...here, updatedAt: at })
         .where('id', '=', id)
         .where('hold', '=', reason)
         .executeTakeFirst();
@@ -625,6 +630,26 @@ export function outsideSendsRepo(meta: MetaDb) {
         .where('remoteId', 'is', null)
         .where('putAt', 'is', null)
         .execute();
+    },
+
+    /**
+     * Those of these marks whose document this store has, or has asked for
+     * without knowing how it ended. Any other was made by somebody else in
+     * this line's name.
+     */
+    async askedFor(channelId: string, marks: readonly string[]): Promise<Set<string>> {
+      const known = new Set<string>();
+      for (let at = 0; at < marks.length; at += 200) {
+        const rows = await db
+          .selectFrom('adminium_outside_sends')
+          .select('mark')
+          .where('channelId', '=', channelId)
+          .where('mark', 'in', marks.slice(at, at + 200))
+          .where((eb) => eb.or([eb('remoteId', 'is not', null), eb('putAt', 'is not', null)]))
+          .execute();
+        for (const { mark } of rows) known.add(mark);
+      }
+      return known;
     },
 
     /** Which of these sources have no send yet. */

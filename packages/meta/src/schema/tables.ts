@@ -2043,6 +2043,7 @@ export interface AdminiumOutsideChannelsTable {
   hold: string | null;
   holdSince: Ts | null;
   holdToldAt: Ts | null;
+  holdAbout: string | null;
   trouble: string | null;
   troubleSince: Ts | null;
   troubleToldAt: Ts | null;
@@ -2050,6 +2051,7 @@ export interface AdminiumOutsideChannelsTable {
   lease: string | null;
   leaseUntil: Ts | null;
   tickedAt: Ts | null;
+  awaySince: Ts | null;
   sentAt: Ts | null;
   lookedAt: Ts | null;
   lookToldAt: Ts | null;

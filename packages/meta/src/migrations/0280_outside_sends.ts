@@ -60,6 +60,8 @@ export async function up(db: Kysely<unknown>, c: ColumnHelpers): Promise<void> {
     .addColumn('hold', c.str(16))
     .addColumn('hold_since', c.ts)
     .addColumn('hold_told_at', c.ts)
+    /** The number of the document outside that is the reason. */
+    .addColumn('hold_about', c.str(64))
     .addColumn('trouble', c.str(16))
     .addColumn('trouble_since', c.ts)
     .addColumn('trouble_told_at', c.ts)
@@ -68,6 +70,8 @@ export async function up(db: Kysely<unknown>, c: ColumnHelpers): Promise<void> {
     .addColumn('lease', c.str(40))
     .addColumn('lease_until', c.ts)
     .addColumn('ticked_at', c.ts)
+    /** After a time without ticks: since when it cannot be found out what went on outside. */
+    .addColumn('away_since', c.ts)
     .addColumn('sent_at', c.ts)
     .addColumn('looked_at', c.ts)
     /** People were told that nobody could look for days. */

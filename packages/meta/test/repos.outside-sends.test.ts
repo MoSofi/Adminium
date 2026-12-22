@@ -461,6 +461,33 @@ for (const dialect of TEST_DIALECTS) {
       expect(await repo.channel(channel.id)).toMatchObject({ tickedAt: 1, sentAt: 2, lookedAt: 3, notBefore: 4 });
     });
 
+    it('keeps which document a hold is about, and lets go of it with the hold', async () => {
+      await repo.stampChannel(channel.id, { awaySince: T0 });
+      expect(await repo.hold(channel.id, 'sign-in', T0)).toBe(true);
+      expect(await repo.channel(channel.id)).toMatchObject({ hold: 'sign-in', holdAbout: null, awaySince: null });
+      expect(await repo.hold(channel.id, 'away', T0 + 1, 'INV-7')).toBe(true);
+      expect(await repo.hold(channel.id, 'stopped', T0 + 2)).toBe(false);
+      expect(await repo.channel(channel.id)).toMatchObject({ hold: 'away', holdAbout: 'INV-7' });
+      await repo.release(channel.id, 'away', { instanceId: 'one', origin: null }, T0 + 3);
+      expect(await repo.channel(channel.id)).toMatchObject({ hold: null, holdAbout: null, tickedAt: T0 + 3 });
+    });
+
+    it('says which marks it has a document for, or has asked for without an answer', async () => {
+      const marks = ['MARK0001', 'MARK0002', 'MARK0003', 'MARK0004'];
+      const ids: string[] = [];
+      for (const [at, mark] of marks.entries()) {
+        ids.push(await made(String(at), { mark, ...(at === 3 ? { as: 'prepared' } : {}) }));
+        if (at < 3) await claimed();
+      }
+      await repo.settle(ids[0]!, 'me', 'looking', { to: 'sent', how: 'found', remoteId: 'r', remoteVersion: null }, T0);
+      expect(await repo.startPut(ids[1]!, 'me', figures, T0, T0 + MIN, T0 + MIN)).toBe(true);
+      await repo.settle(ids[2]!, 'me', 'looking', { to: 'approved', nextAt: T0, tried: true, code: 'busy' }, T0);
+      expect([...(await repo.askedFor(channel.id, [...marks, 'MARK9999']))].sort()).toEqual(['MARK0001', 'MARK0002']);
+      expect(await repo.askedFor(channel.id, [])).toEqual(new Set());
+      const elsewhere = await repo.openChannel({ ...PLACE, remoteKey: 'Company-B' }, T0);
+      expect(await repo.askedFor(elsewhere.id, marks)).toEqual(new Set());
+    });
+
     it('looks back at what was sent, and tells a new drift once', async () => {
       const ids: string[] = [];
       for (const source of ['1', '2', '3']) {
