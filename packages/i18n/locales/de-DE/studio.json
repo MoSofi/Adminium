@@ -5116,6 +5116,25 @@
       "choose": "Auswählen …",
       "add": "Hinzufügen"
     },
+    "handWays": {
+      "title": "Von Hand erfassbare Zahlungsarten",
+      "help": "Für Zahlungen außerhalb von Adminium. Eine Einstellung für den ganzen Betrieb: Die Zahlung am Empfang, der Zahlungsbereich und eine außerhalb geleistete Erstattung nehmen nur diese an.",
+      "bank": "Überweisung",
+      "bankHelp": "Auf das Konto des Betriebs gezahlt",
+      "till": "Kassenbon",
+      "tillHelp": "An der eigenen Kasse des Betriebs bezahlt. Die Bonnummer ist erforderlich.",
+      "card": "Kartenterminal",
+      "cardHelp": "Am eigenen Kartenterminal des Betriebs bezahlt",
+      "cash": "Bargeld",
+      "cashHelp": "Vom Personal gezählt und hier erfasst",
+      "cheque": "Scheck",
+      "chequeHelp": "Abgegeben oder per Post geschickt",
+      "other": "Sonstiges",
+      "otherHelp": "Jede andere Art, in der Notiz genannt",
+      "unavailable": "Nicht verfügbar",
+      "locked": "Laut einer installierten App erfasst dieser Betrieb das hier nicht: {apps}.",
+      "said": "Festgelegt durch {apps}. Wird die App entfernt, entfällt die Sperre."
+    },
     "loading": "Wird geladen …",
     "payables": {
       "issue": {

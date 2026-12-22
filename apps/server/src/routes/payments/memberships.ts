@@ -48,6 +48,7 @@ import { audited, auditExempt } from '../../audit/coverage.js';
 import { tableRulesFor } from '../../crud/column-rules.js';
 import type { ResolvedTable, SnapshotView } from '../../crud/identifiers.js';
 import { isUniqueViolation } from '../../crud/decided-columns.js';
+import { DESK_HAND_WAYS, handWaysNow, receiptOf, requireHandWay } from '../../payments/hand-ways.js';
 import { HAND_REFERENCE_PREFIX } from '../../crud/write-service.js';
 import { ForbiddenError, NotFoundError, UnauthorizedError, ValidationFailedError } from '../../errors.js';
 import { grantKeyOn } from '../../installs/resolve.js';
@@ -240,6 +241,8 @@ const memberReply = z.object({
     membership: memberView,
     periods: z.array(periodView),
     actions: z.array(z.enum(STAFF_ACTIONS)),
+    /** The ways a desk payment is recorded here (`payments/hand-ways.ts`). */
+    deskWays: z.array(z.enum(DESK_HAND_WAYS)),
     /** What cancel now offers back of the period running now, or null when nothing was paid online for it. */
     unused: z.object({ periodId: z.string(), amount: z.string() }).nullable(),
     /** The test panel's steps for a test membership; empty for a live one, or for a person who may not rehearse. */
@@ -266,7 +269,7 @@ const actionBody = z.discriminatedUnion('action', [
   z.object({ id, action: z.enum(['pause', 'resume', 'cancel', 'undo-cancel', 'move-price']) }).strict(),
   z.object({ id, action: z.literal('change'), plan: z.string().min(1).max(255) }).strict(),
   z.object({ id, action: z.literal('upgrade'), plan: z.string().min(1).max(255) }).strict(),
-  z.object({ id, action: z.literal('desk-payment'), periodId: id, way: z.enum(['card', 'cash', 'bank-transfer']), reference: z.string().max(64).nullable(), key: z.string().regex(/^[A-Za-z0-9_-]{8,40}$/) }).strict(),
+  z.object({ id, action: z.literal('desk-payment'), periodId: id, way: z.enum(DESK_HAND_WAYS), reference: z.string().max(64).nullable(), key: z.string().regex(/^[A-Za-z0-9_-]{8,40}$/) }).strict(),
   z.object({ id, action: z.literal('cancel-now'), refund: z.string().regex(/^\d{1,12}(\.\d{1,4})?$/).nullable() }).strict(),
   z.object({ id, action: z.literal('end-trial'), endsAt: z.string().datetime() }).strict(),
   /** A cancellation that arrived by letter or e-mail, with the moment it arrived: that moment sets the end. */
@@ -326,7 +329,7 @@ const settingsBody = z
 const iso = (at: number | null): string | null => (at === null ? null : new Date(at).toISOString());
 
 /** A desk payment's way, as a refusal names it. */
-const WAY_WORDS: Record<'card' | 'cash' | 'bank-transfer', string> = { card: 'card', cash: 'cash', 'bank-transfer': 'bank transfer' };
+const WAY_WORDS: Record<(typeof DESK_HAND_WAYS)[number], string> = { card: 'card', cash: 'cash', 'bank-transfer': 'bank transfer', 'till-receipt': 'till receipt' };
 
 /** Whether a column takes a value: the values its database or its admin fixed, when it has any. */
 function columnTakes(found: { table: ResolvedTable; target: { view: SnapshotView } }, column: string, value: string): boolean {
@@ -663,6 +666,7 @@ export function membershipStaffRoutes(deps: MembershipStaffDeps): FastifyPluginA
               disputedAt: iso(period.disputedAt),
             })),
             actions: staffActionsOf(membership, rights, await repo.settingsFor(membership)),
+            deskWays: await handWaysNow(meta).then((open) => DESK_HAND_WAYS.filter((way) => open.includes(way))),
             unused: running === null || running.attemptId === null ? null : { periodId: running.id, amount: unusedPart(running, at) },
             rehearse: rights.manage ? rehearseStepsOf(membership) : [],
             plan: plan === null ? null : lineOf(plan),
@@ -787,6 +791,8 @@ export function membershipStaffRoutes(deps: MembershipStaffDeps): FastifyPluginA
 
     /** A due period paid at the desk: the payment row the app keeps, as the manual payment writes it, then the period paid. */
     async function deskPayment(request: FastifyRequest, person: { id: string; label: string }, membership: Membership, entry: MembershipEntry, body: Extract<z.infer<typeof actionBody>, { action: 'desk-payment' }>): Promise<ActionAnswer> {
+      await requireHandWay(meta, body.way);
+      receiptOf(body.way, body.reference, 'reference');
       const period = (await repo.periodsOf(membership.id)).find((one) => one.id === body.periodId);
       if (period === undefined || period.state !== 'due' || period.periodKey === null) return { ok: false, code: 'NOT_NOW', message: 'This period is not due.' };
       const ref = { kind: 'profile' as const, connectionId: membership.connectionId, tableName: entry.periods.table, rowKey: period.periodKey };

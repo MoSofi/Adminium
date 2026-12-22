@@ -5116,6 +5116,25 @@
       "choose": "Vælg…",
       "add": "Tilføj"
     },
+    "handWays": {
+      "title": "Betalingsmåder, personalet må registrere manuelt",
+      "help": "Til betalinger uden for Adminium. Én indstilling for virksomheden: betaling i receptionen, betalingspanelet og en refusion givet udenfor tager kun disse.",
+      "bank": "Bankoverførsel",
+      "bankHelp": "Betalt til virksomhedens konto",
+      "till": "Kassebon",
+      "tillHelp": "Betalt ved virksomhedens egen kasse. Bonnummeret er påkrævet.",
+      "card": "Kortterminal",
+      "cardHelp": "Betalt på virksomhedens egen kortterminal",
+      "cash": "Kontant",
+      "cashHelp": "Tælles af personalet og registreres her",
+      "cheque": "Check",
+      "chequeHelp": "Afleveret eller sendt med posten",
+      "other": "Andet",
+      "otherHelp": "Enhver anden måde, angivet i noten",
+      "unavailable": "Ikke tilgængelig",
+      "locked": "En installeret app siger, at virksomheden ikke registrerer det her: {apps}.",
+      "said": "Angivet af {apps}. Fjernes appen, ophæves låsen."
+    },
     "loading": "Indlæser…",
     "payables": {
       "issue": {

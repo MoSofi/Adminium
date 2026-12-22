@@ -39,6 +39,8 @@ interface Overrides {
   methods?: () => { status: number; body: unknown };
   /** Answers a PUT of one way. */
   put?: () => { status: number; body: unknown };
+  /** Answers the ways staff may record by hand. */
+  hand?: unknown;
 }
 
 function stub(ways: WayView[], offered: WayOffer[] = [], overrides: Overrides = {}): Call[] {
@@ -50,6 +52,7 @@ function stub(ways: WayView[], offered: WayOffer[] = [], overrides: Overrides = 
       const method = init?.method ?? 'GET';
       calls.push({ method, url, body: init?.body === undefined ? undefined : (JSON.parse(String(init.body)) as unknown) });
       if (url === '/api/v1/payments/ways' && method === 'GET') return Promise.resolve(jsonResponse(200, { data: { ways, manualMethods: ['bank-transfer', 'cash-on-delivery', 'other'] } }));
+      if (url === '/api/v1/payments/hand-ways' && method === 'GET') return Promise.resolve(jsonResponse(200, { data: overrides.hand ?? { ways: [], saidBy: [] } }));
       if (url === '/api/v1/payments/ways/preview') return Promise.resolve(jsonResponse(200, { data: offered }));
       if (url === '/api/v1/payments/payables') return Promise.resolve(jsonResponse(200, { data: { profiles: [], shapes: [] } }));
       if (url === '/api/v1/payments/pay-page') return Promise.resolve(jsonResponse(200, { data: { shopName: 'Crumb & Co', logoFileId: null, contactEmail: null, contactPhone: null, shopCountry: 'DE', showLines: true } }));
@@ -194,5 +197,27 @@ describe('WaysTab', () => {
     expect(screen.queryByRole('button', { name: /Edit/ })).toBeNull();
     expect(screen.queryByTestId('payments-ways-add-manual')).toBeNull();
     expect(screen.queryByRole('button', { name: /Add the ways/ })).toBeNull();
+  });
+
+  it('shows the ways staff may record by hand: what an app rules out is locked and named, the rest is switched', async () => {
+    const one = (name: string, on: boolean, lockedBy: string[] = []) => ({ way: name, on, lockedBy });
+    const hand = { ways: [one('bank-transfer', true), one('cash', false, ['Fitness Studio']), one('card', true), one('cheque', false, ['Fitness Studio']), one('other', false, ['Fitness Studio']), one('till-receipt', false)], saidBy: ['Fitness Studio'] };
+    const { user, calls } = renderTab([], { overrides: { hand } });
+    const cash = await screen.findByTestId('payments-hand-way-cash');
+    expect(cash.textContent).toContain('Unavailable');
+    expect(cash.textContent).toContain('An installed app says this business does not record it here: Fitness Studio.');
+    expect(within(cash).queryByRole('switch')).toBeNull();
+    expect(screen.getByTestId('payments-hand-ways-said').textContent).toContain('Removing the app lifts the lock.');
+    await user.click(within(screen.getByTestId('payments-hand-way-till-receipt')).getByRole('switch', { name: 'Till receipt' }));
+    await waitFor(() => expect(calls.find((call) => call.method === 'PUT' && call.url === '/api/v1/payments/hand-ways')?.body).toEqual({ on: { 'till-receipt': true } }));
+  });
+
+  it('keeps the last way on, and lets nobody switch who does not manage payments', async () => {
+    const hand = { ways: [{ way: 'bank-transfer', on: true, lockedBy: [] }, { way: 'cash', on: false, lockedBy: [] }], saidBy: [] };
+    renderTab([], { canManage: false, overrides: { hand } });
+    const row = await screen.findByTestId('payments-hand-way-cash');
+    expect(within(row).getByRole('switch').hasAttribute('disabled')).toBe(true);
+    expect(within(screen.getByTestId('payments-hand-way-bank-transfer')).getByRole('switch').hasAttribute('disabled')).toBe(true);
+    expect(screen.queryByTestId('payments-hand-ways-said')).toBeNull();
   });
 });

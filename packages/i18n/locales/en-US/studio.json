@@ -5116,6 +5116,25 @@
       "choose": "Choose…",
       "add": "Add"
     },
+    "handWays": {
+      "title": "Ways staff may record by hand",
+      "help": "For payments made outside Adminium. One setting for the business: the desk payment, the payments panel and a refund given outside take only these.",
+      "bank": "Bank transfer",
+      "bankHelp": "Paid into the business's account",
+      "till": "Till receipt",
+      "tillHelp": "Paid at the business's own till. The receipt number is required.",
+      "card": "Card terminal",
+      "cardHelp": "Paid on the business's own card terminal",
+      "cash": "Cash",
+      "cashHelp": "Counted by staff and recorded here",
+      "cheque": "Cheque",
+      "chequeHelp": "Handed in or sent by post",
+      "other": "Other",
+      "otherHelp": "Any other way, said in the note",
+      "unavailable": "Unavailable",
+      "locked": "An installed app says this business does not record it here: {apps}.",
+      "said": "Said by {apps}. Removing the app lifts the lock."
+    },
     "loading": "Loading…",
     "payables": {
       "issue": {

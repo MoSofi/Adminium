@@ -5116,6 +5116,25 @@
       "choose": "Choisir…",
       "add": "Ajouter"
     },
+    "handWays": {
+      "title": "Moyens que l’équipe peut enregistrer à la main",
+      "help": "Pour les paiements effectués hors d’Adminium. Un seul réglage pour l’entreprise : le paiement à l’accueil, le panneau des paiements et un remboursement effectué à l’extérieur n’acceptent que ceux-ci.",
+      "bank": "Virement bancaire",
+      "bankHelp": "Versé sur le compte de l’entreprise",
+      "till": "Ticket de caisse",
+      "tillHelp": "Payé à la caisse de l’entreprise. Le numéro du ticket est obligatoire.",
+      "card": "Terminal de paiement",
+      "cardHelp": "Payé sur le terminal de l’entreprise",
+      "cash": "Espèces",
+      "cashHelp": "Compté par l’équipe et enregistré ici",
+      "cheque": "Chèque",
+      "chequeHelp": "Remis sur place ou envoyé par courrier",
+      "other": "Autre",
+      "otherHelp": "Tout autre moyen, précisé dans la note",
+      "unavailable": "Indisponible",
+      "locked": "Une application installée indique que cette entreprise ne l’enregistre pas ici : {apps}.",
+      "said": "Indiqué par {apps}. Supprimer l’application lève le verrou."
+    },
     "loading": "Chargement…",
     "payables": {
       "issue": {

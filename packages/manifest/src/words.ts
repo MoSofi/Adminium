@@ -937,6 +937,8 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'publicAccess.guardians.adds',
   'publicAccess.guardians.comesOfAge',
   'publicAccess.family',
+  // The ways money is recorded by hand (FAMILY_FLOOR).
+  'payments.handWays',
   // Plan 92's review asks (LEARNING_REVIEW_FLOOR): a write the guardian alone makes for a student.
   'publicAccess.guardian.only',
   // The state a guardian link waits in again once an address change took its proofs.
@@ -1477,6 +1479,7 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'publicAccess.guardians.adds': FAMILY_FLOOR,
   'publicAccess.guardians.comesOfAge': FAMILY_FLOOR,
   'publicAccess.family': FAMILY_FLOOR,
+  'payments.handWays': FAMILY_FLOOR,
   'publicAccess.guardian.only': LEARNING_REVIEW_FLOOR,
   'publicAccess.guardians.invited': LEARNING_REVIEW_FLOOR,
   'belongs.throughVia': LEARNING_REVIEW_FLOOR,
@@ -1662,6 +1665,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
     // Payables any app carries, and what a payable says beyond the payments screen's mapping.
     const local = isDoc(document['publisher']) && document['publisher']['id'] === 'local';
     const payables = isDoc(document['payments']) ? list(document['payments']['payables']) : [];
+    if (isDoc(document['payments']) && document['payments']['handWays'] !== undefined) out.push({ word: 'payments.handWays', path: 'payments.handWays' });
     if (!local && payables.length > 0) out.push({ word: 'payments.appPayables', path: 'payments.payables' });
     const EXTRAS = ['shape', 'payableWhen', 'returnTo', 'receipt', 'onlyOnline', 'instantOnly', 'refunds', 'refundOn'];
     const PAYMENT_EXTRAS = ['paidAt', 'provider', 'approvalCode', 'last4', 'currency', 'refundedElsewhere', 'tip'];

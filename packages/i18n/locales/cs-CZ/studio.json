@@ -5116,6 +5116,25 @@
       "choose": "Vyberte…",
       "add": "Přidat"
     },
+    "handWays": {
+      "title": "Způsoby, které může personál zapsat ručně",
+      "help": "Pro platby mimo Adminium. Jedno nastavení pro celou firmu: platba na recepci, panel plateb i vrácení peněz mimo systém přijímají jen tyto způsoby.",
+      "bank": "Bankovní převod",
+      "bankHelp": "Zaplaceno na účet firmy",
+      "till": "Účtenka z pokladny",
+      "tillHelp": "Zaplaceno na vlastní pokladně firmy. Číslo účtenky je povinné.",
+      "card": "Platební terminál",
+      "cardHelp": "Zaplaceno na vlastním terminálu firmy",
+      "cash": "Hotovost",
+      "cashHelp": "Spočítá personál a zapíše sem",
+      "cheque": "Šek",
+      "chequeHelp": "Odevzdaný nebo zaslaný poštou",
+      "other": "Jiné",
+      "otherHelp": "Jakýkoli jiný způsob, uvedený v poznámce",
+      "unavailable": "Nedostupné",
+      "locked": "Nainstalovaná aplikace uvádí, že to tato firma zde nezapisuje: {apps}.",
+      "said": "Určuje {apps}. Odebráním aplikace se zámek zruší."
+    },
     "loading": "Načítá se…",
     "payables": {
       "issue": {

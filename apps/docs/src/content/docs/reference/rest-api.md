@@ -1213,6 +1213,8 @@ POST /api/v1/payments/readers/pairing/finish
 PATCH /api/v1/payments/readers/{id}
 DELETE /api/v1/payments/readers/{id}
 GET /api/v1/payments/ways
+GET /api/v1/payments/hand-ways
+PUT /api/v1/payments/hand-ways
 PUT /api/v1/payments/ways/{source}/{method}
 DELETE /api/v1/payments/ways/{source}/{method}
 POST /api/v1/payments/ways/preview

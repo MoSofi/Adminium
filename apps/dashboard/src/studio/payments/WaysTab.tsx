@@ -17,7 +17,7 @@
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
-import { ArrowDown, ArrowUp, Banknote, CreditCard, Eye, Landmark, Plus, Trash2, Wallet } from 'lucide-react';
+import { ArrowDown, ArrowUp, Banknote, CreditCard, Eye, Landmark, Lock, Plus, ReceiptText, Trash2, Wallet } from 'lucide-react';
 import {
   Alert,
   Badge,
@@ -60,6 +60,10 @@ import {
   type ServiceView,
   type WayRules,
   type WayView,
+  type HandWayView,
+  PAYMENTS_HAND_WAYS_QUERY_KEY,
+  paymentsHandWaysQuery,
+  saveHandWay,
 } from './paymentsApi.js';
 import { FOLLOWS_CARDS, PREVIEW_COUNTRIES, PREVIEW_CURRENCIES, countryName, money, wayName } from './paymentsWords.js';
 
@@ -490,6 +494,81 @@ function ServiceGroup({ service, ways, canManage, rowProps }: { service: Service
   );
 }
 
+// ─── The ways staff may record by hand ──────────────────────────────────────
+
+const HAND_ORDER: readonly HandWayView['way'][] = ['bank-transfer', 'till-receipt', 'card', 'cash', 'cheque', 'other'];
+
+function handWord(way: HandWayView['way']): { name: string; help: string } {
+  switch (way) {
+    case 'bank-transfer':
+      return { name: t('studio:payments.handWays.bank', 'Bank transfer'), help: t('studio:payments.handWays.bankHelp', "Paid into the business's account") };
+    case 'till-receipt':
+      return { name: t('studio:payments.handWays.till', 'Till receipt'), help: t('studio:payments.handWays.tillHelp', "Paid at the business's own till. The receipt number is required.") };
+    case 'card':
+      return { name: t('studio:payments.handWays.card', 'Card terminal'), help: t('studio:payments.handWays.cardHelp', "Paid on the business's own card terminal") };
+    case 'cash':
+      return { name: t('studio:payments.handWays.cash', 'Cash'), help: t('studio:payments.handWays.cashHelp', 'Counted by staff and recorded here') };
+    case 'cheque':
+      return { name: t('studio:payments.handWays.cheque', 'Cheque'), help: t('studio:payments.handWays.chequeHelp', 'Handed in or sent by post') };
+    default:
+      return { name: t('studio:payments.handWays.other', 'Other'), help: t('studio:payments.handWays.otherHelp', 'Any other way, said in the note') };
+  }
+}
+
+function HandWaysCard({ canManage }: { canManage: boolean }) {
+  const client = useQueryClient();
+  const list = useQuery(paymentsHandWaysQuery());
+  const save = useMutation({
+    mutationFn: ({ way, on }: { way: HandWayView['way']; on: boolean }) => saveHandWay(way, on),
+    onSettled: async () => client.invalidateQueries({ queryKey: PAYMENTS_HAND_WAYS_QUERY_KEY }),
+  });
+  if (list.isPending || list.isError) return null;
+  const ways = HAND_ORDER.flatMap((way) => list.data.ways.filter((one) => one.way === way));
+  const last = ways.filter((one) => one.on).length === 1;
+  return (
+    <Card data-testid="payments-hand-ways">
+      <CardHeader className="flex flex-wrap items-center gap-3">
+        <IconTile icon={<ReceiptText />} />
+        <div className="min-w-0 flex-1">
+          <h2 className="text-[14.5px] font-bold">{t('studio:payments.handWays.title', 'Ways staff may record by hand')}</h2>
+          <p className="text-[12.5px] text-fg-muted">
+            {t('studio:payments.handWays.help', 'For payments made outside Adminium. One setting for the business: the desk payment, the payments panel and a refund given outside take only these.')}
+          </p>
+        </div>
+      </CardHeader>
+      <CardBody className="flex flex-col gap-3">
+        <ul className="flex flex-col">
+          {ways.map((one) => {
+            const words = handWord(one.way);
+            const locked = one.lockedBy.length > 0;
+            const id = `payments-hand-way-${one.way}`;
+            return (
+              <li key={one.way} className="flex items-start gap-3 border-b border-border py-2.5 last:border-b-0" data-testid={id}>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className={locked ? 'text-[13.5px] font-semibold text-fg-muted' : 'text-[13.5px] font-semibold'}>{words.name}</span>
+                    {locked ? <Badge tone="neutral">{t('studio:payments.handWays.unavailable', 'Unavailable')}</Badge> : null}
+                  </div>
+                  <p className="text-[12.5px] text-fg-muted">
+                    {locked ? t('studio:payments.handWays.locked', 'An installed app says this business does not record it here: {apps}.', { apps: one.lockedBy.join(', ') }) : words.help}
+                  </p>
+                </div>
+                {locked ? <Lock className="mt-0.5 size-4 shrink-0 text-fg-muted" aria-hidden="true" /> : <Switch id={`${id}-switch`} aria-label={words.name} checked={one.on} disabled={!canManage || save.isPending || (one.on && last)} onCheckedChange={(on) => save.mutate({ way: one.way, on })} />}
+              </li>
+            );
+          })}
+        </ul>
+        {list.data.saidBy.length > 0 ? (
+          <p className="text-[12.5px] text-fg-muted" data-testid="payments-hand-ways-said">
+            {t('studio:payments.handWays.said', 'Said by {apps}. Removing the app lifts the lock.', { apps: list.data.saidBy.join(', ') })}
+          </p>
+        ) : null}
+        {save.isError ? <Alert tone="danger" role="alert" title={errorText(save.error)} /> : null}
+      </CardBody>
+    </Card>
+  );
+}
+
 // ─── The tab ────────────────────────────────────────────────────────────────
 
 export function WaysTab({ services, canManage }: { services: ServiceView[]; canManage: boolean }): ReactNode {
@@ -595,6 +674,7 @@ export function WaysTab({ services, canManage }: { services: ServiceView[]; canM
           {addManual.isError || move.isError ? <p role="alert" className="text-[12.5px] text-danger">{errorText(addManual.error ?? move.error)}</p> : null}
         </CardBody>
       </Card>
+      <HandWaysCard canManage={canManage} />
       {rulesOf !== null ? <RulesDrawer way={rulesOf} onClose={() => setRulesOf(null)} onlyForChoices={onlyForChoices} shopCountry={page.data?.shopCountry ?? null} /> : null}
       {bankOf !== null ? <BankDrawer way={bankOf} onClose={() => setBankOf(null)} /> : null}
     </div>

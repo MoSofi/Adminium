@@ -5116,6 +5116,25 @@
       "choose": "请选择…",
       "add": "添加"
     },
+    "handWays": {
+      "title": "员工可手动登记的方式",
+      "help": "用于在 Adminium 之外完成的付款。整个企业共用一项设置：前台收款、付款面板以及在外部给出的退款都只接受这些方式。",
+      "bank": "银行转账",
+      "bankHelp": "已付至企业账户",
+      "till": "收银小票",
+      "tillHelp": "在企业自己的收银台付款。必须填写小票编号。",
+      "card": "刷卡机",
+      "cardHelp": "在企业自己的刷卡机上付款",
+      "cash": "现金",
+      "cashHelp": "由员工清点并在此登记",
+      "cheque": "支票",
+      "chequeHelp": "当面交付或邮寄",
+      "other": "其他",
+      "otherHelp": "任何其他方式，在备注中说明",
+      "unavailable": "不可用",
+      "locked": "已安装的应用表明该企业不在此登记此方式：{apps}。",
+      "said": "由 {apps} 指定。移除该应用即可解除锁定。"
+    },
     "loading": "正在加载…",
     "payables": {
       "issue": {

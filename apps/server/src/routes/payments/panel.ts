@@ -62,6 +62,8 @@ import { exactAmount, fromMinorUnits, pkOfRowKey, resolvePayable, rowKeyOf, type
 import { recordedByOf, setPaidStatus, writePaymentRow, type PaymentActor } from '../../payments/record.js';
 import { refundableOf, refundRefusalOf } from '../../payments/refunds.js';
 import { OutsideRefundRefused, recordOutsideRefund } from '../../payments/money-events.js';
+import { HAND_WAYS } from '@adminium/manifest';
+import { handWaysNow, handWaysState, receiptOf, requireHandWay } from '../../payments/hand-ways.js';
 import { isTestPayable } from '../../payments/test-payables.js';
 import { PERMISSIONS } from '../../rbac/permissions.js';
 import { createPublicViews } from '../../public-api/runtime.js';
@@ -83,9 +85,6 @@ export interface PaymentPanelDeps {
   writes?: RecordWriteService;
 }
 
-/** The ways a payment is recorded by hand: the invoice shape's own words for them. */
-export const HAND_WAYS = ['bank-transfer', 'cash', 'card', 'cheque', 'other'] as const;
-export type HandWay = (typeof HAND_WAYS)[number];
 
 const recordQuery = z.object({
   connectionId: z.string().min(1).max(64),
@@ -104,6 +103,8 @@ const paymentFields = {
   note: z.string().trim().max(500).nullable(),
   approvalCode: z.string().trim().max(32).nullable(),
   last4: z.string().trim().max(32).nullable(),
+  /** The number on the till receipt, which `till-receipt` needs and no other way takes. */
+  receipt: z.string().trim().max(64).nullable().optional(),
   /** Made by the dialog when it opened; the same key twice records once. */
   // `hand_<key>` is written to a 64-character reference column: 59 at most.
   key: z.string().regex(/^[A-Za-z0-9_-]{16,59}$/),
@@ -115,6 +116,10 @@ const refundBody = recordQuery.extend({
   amount: z.string().trim().min(1).max(32),
   /** The day it was given back, `YYYY-MM-DD`. */
   refundedOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  /** How it was given back. Asked for where the business says which ways it records (`payments/hand-ways.ts`). */
+  way: z.enum(HAND_WAYS).optional(),
+  /** The number on the till receipt, for `till-receipt`. */
+  receipt: z.string().trim().max(64).nullable().optional(),
 });
 const refundReply = z.object({ data: z.object({ ref: z.string(), refunded: z.string(), left: z.string() }) });
 
@@ -167,6 +172,8 @@ const panelView = z.object({
   mayChange: z.boolean(),
   /** A payment can be recorded by hand now. */
   mayRecord: z.boolean(),
+  /** The ways it may be recorded by hand (`payments/hand-ways.ts`). */
+  handWays: z.array(z.enum(HAND_WAYS)),
   /** May refund online payments: a signed-in person holding the refund permission. */
   mayRefund: z.boolean(),
   waiting: z.array(waitingView),
@@ -441,6 +448,7 @@ export function paymentPanelRoutes(deps: PaymentPanelDeps): FastifyPluginAsyncZo
       links: await linksOn(request),
       mayChange,
       mayRecord: mayChange && handOk && payable.currency !== '' && positive(payable.due),
+      handWays: await handWaysNow(meta),
       mayRefund,
       waiting: attempts
         .filter((attempt) => attempt.state === 'processing')
@@ -636,6 +644,8 @@ export function paymentPanelRoutes(deps: PaymentPanelDeps): FastifyPluginAsyncZo
         if (compareAmounts(amount, payable.due) === 1) {
           throw new ValidationFailedError(`More than the ${payable.due} ${payable.currency} that is due.`, { field: 'amount', reason: 'BALANCE_EXCEEDED', due: payable.due });
         }
+        await requireHandWay(meta, body.way);
+        const receipt = receiptOf(body.way, body.receipt, 'receipt');
         const terminal = body.way === 'card';
         if (terminal) {
           if (body.approvalCode === null || !/^[A-Za-z0-9]{1,12}$/.test(body.approvalCode)) {
@@ -672,7 +682,8 @@ export function paymentPanelRoutes(deps: PaymentPanelDeps): FastifyPluginAsyncZo
                 method: body.way,
                 manual: true,
                 note,
-                reference: `${HAND_REFERENCE_PREFIX}${body.key}`,
+                // The till's own number, where there is one: one receipt is one payment.
+                reference: receipt ?? `${HAND_REFERENCE_PREFIX}${body.key}`,
                 paidAt: shopNoon,
                 provider: null,
                 approvalCode: terminal ? body.approvalCode : null,
@@ -684,7 +695,9 @@ export function paymentPanelRoutes(deps: PaymentPanelDeps): FastifyPluginAsyncZo
             } catch (error) {
               // The same key already wrote its row (a retry after a lost answer) — and only then: another
               // unique column colliding is a refusal, never "already on file".
-              if (!isUniqueViolation(error) || !(await referenceWritten(ref.connectionId!, into.tableName, into.reference, `hand_${body.key}`))) throw error;
+              if (!isUniqueViolation(error)) throw error;
+              if (receipt !== null && (await referenceWritten(ref.connectionId!, into.tableName, into.reference, receipt))) throw new ValidationFailedError('This receipt number is on another payment already.', { field: 'receipt', reason: 'RECEIPT_USED' });
+              if (receipt !== null || !(await referenceWritten(ref.connectionId!, into.tableName, into.reference, `hand_${body.key}`))) throw error;
               already = true;
             }
           } else {
@@ -697,7 +710,7 @@ export function paymentPanelRoutes(deps: PaymentPanelDeps): FastifyPluginAsyncZo
                 amount,
                 currency: payable.currency,
                 method: body.way,
-                methodNote: null,
+                methodNote: receipt,
                 provider: null,
                 mode: 'live',
                 attemptId: null,
@@ -727,7 +740,7 @@ export function paymentPanelRoutes(deps: PaymentPanelDeps): FastifyPluginAsyncZo
           await app.rbac.audit(request, {
             category: 'payments',
             action: 'payments.payment.recorded',
-            changes: { after: { kind: ref.kind, connectionId: ref.connectionId, tableName: ref.tableName, rowKey: ref.rowKey, amount, currency: payable.currency, way: body.way, paidOn: body.paidOn } },
+            changes: { after: { kind: ref.kind, connectionId: ref.connectionId, tableName: ref.tableName, rowKey: ref.rowKey, amount, currency: payable.currency, way: body.way, ...(receipt === null ? {} : { receipt }), paidOn: body.paidOn } },
           });
         }
         return { data: { key: body.key, already, due: sameAmount(due, '0') ? '0' : due } };
@@ -752,6 +765,10 @@ export function paymentPanelRoutes(deps: PaymentPanelDeps): FastifyPluginAsyncZo
         if (await moneyHidden(request, sources, body.connectionId, found.table)) throw new ForbiddenError('You may not record a refund on this record.', 'TABLE_FORBIDDEN');
         const ref: PayableRef = { kind, connectionId: body.connectionId, tableName: found.table.id, rowKey };
         if (!(await mayRefundPayment(meta, request, ref))) throw new ForbiddenError('Recording a refund needs the right to refund payments.', 'FORBIDDEN', { permission: PERMISSIONS.paymentsRefund });
+        // Where the business says which ways it records, a refund says which it was; elsewhere it may.
+        if (body.way === undefined && (await handWaysState(meta)).saidBy.length > 0) throw new ValidationFailedError('Say how it was given back.', { field: 'way', reason: 'HAND_WAY', ways: await handWaysNow(meta) });
+        if (body.way !== undefined) await requireHandWay(meta, body.way);
+        const receipt = body.way === undefined ? null : receiptOf(body.way, body.receipt, 'receipt');
         const now = app.rbac.now();
         const day = Date.parse(`${body.refundedOn}T12:00:00Z`);
         if (Number.isNaN(day) || day > now + 36 * 3600_000) throw new ValidationFailedError('The day it was refunded cannot be in the future.', { field: 'refundedOn', reason: 'DATE' });
@@ -770,7 +787,7 @@ export function paymentPanelRoutes(deps: PaymentPanelDeps): FastifyPluginAsyncZo
         await app.rbac.audit(request, {
           category: 'payments',
           action: 'payments.refund.recorded',
-          changes: { after: { kind: ref.kind, connectionId: ref.connectionId, tableName: ref.tableName, rowKey: ref.rowKey, payment: body.payment, amount: body.amount, refundedOn: body.refundedOn, outside: true } },
+          changes: { after: { kind: ref.kind, connectionId: ref.connectionId, tableName: ref.tableName, rowKey: ref.rowKey, payment: body.payment, amount: body.amount, refundedOn: body.refundedOn, outside: true, ...(body.way === undefined ? {} : { way: body.way }), ...(receipt === null ? {} : { receipt }) } },
         });
         return { data: done };
       },

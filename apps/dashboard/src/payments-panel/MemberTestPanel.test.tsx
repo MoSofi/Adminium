@@ -49,6 +49,7 @@ function viewOf(rehearse: RehearseStep[], way: MemberView['way'] = 'provider'): 
     plan: null,
     plans: [],
     mayRefund: false,
+    deskWays: ['card', 'cash', 'bank-transfer'],
   };
 }
 

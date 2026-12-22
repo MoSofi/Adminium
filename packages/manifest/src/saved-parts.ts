@@ -374,9 +374,18 @@ export const savedPaymentWaySchema = z
   .strict();
 export type SavedPaymentWay = z.infer<typeof savedPaymentWaySchema>;
 
+/** The ways staff may record money by hand. `card`: the business's own terminal; `till-receipt`: paid at its own till, with the receipt's number. */
+export const HAND_WAYS = ['bank-transfer', 'cash', 'card', 'cheque', 'other', 'till-receipt'] as const;
+export type HandWay = (typeof HAND_WAYS)[number];
+
 export const savedPaymentsSchema = z
   .object({
     payables: z.array(savedPayableEntrySchema).max(16).optional(),
+    /**
+     * The ways this business records money by hand. Every desk payment, recorded payment and refund given outside on the
+     * install then takes these and no other, in this app and beside it. From Adminium 0.4.9.
+     */
+    handWays: z.array(z.enum(HAND_WAYS)).min(1).max(HAND_WAYS.length).refine((ways) => new Set(ways).size === ways.length, { message: 'each way is named once' }).optional(),
     ways: z.array(savedPaymentWaySchema).max(32).optional(),
     /** The pay page's plain settings: its name, the shop's country, whether lines are listed. Never a logo or a contact. */
     payPage: z

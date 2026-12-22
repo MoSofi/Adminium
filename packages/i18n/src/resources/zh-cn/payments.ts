@@ -102,7 +102,8 @@ export default {
       "cash": "现金",
       "card": "我们自己的刷卡终端",
       "cheque": "支票",
-      "other": "其他"
+      "other": "其他",
+      "till-receipt": "收银小票"
     },
     "date": "日期",
     "note": "备注",
@@ -112,6 +113,8 @@ export default {
     "approvalErr": "只能使用字母和数字，最多 12 个。",
     "last4": "卡号后四位",
     "last4Err": "只输入卡号后四位。",
+    "receipt": "小票编号",
+    "receiptErr": "请输入收银小票上的编号。",
     "cardNumber": "这看起来像完整的卡号。请勿在此填写卡号。",
     "amountErr": "请输入大于零的金额。",
     "overDue": "这超过了待付的 {amount}。",
@@ -308,10 +311,13 @@ export default {
       "card": "刷卡机",
       "cardHint": "您自己的刷卡机",
       "cash": "现金",
+      "till": "收银小票",
+      "tillHint": "在您自己的收银台付款：需要小票编号",
       "cashHint": "在前台点清",
       "done": "已记录 {amount} · 前台 · {way}",
       "fixed": "由方案确定",
       "reference": "参考号",
+      "receipt": "小票编号",
       "submit": "记录 {amount}",
       "title": "在前台收款",
       "way": "方式"

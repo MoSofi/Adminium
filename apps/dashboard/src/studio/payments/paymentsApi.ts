@@ -294,6 +294,27 @@ export function paymentsWaysQuery() {
   });
 }
 
+/** One way staff may record money by hand; `lockedBy` names the apps that say this business does not. */
+export interface HandWayView {
+  way: 'bank-transfer' | 'cash' | 'card' | 'cheque' | 'other' | 'till-receipt';
+  on: boolean;
+  lockedBy: string[];
+}
+
+export const PAYMENTS_HAND_WAYS_QUERY_KEY = ['payments', 'hand-ways'] as const;
+
+export function paymentsHandWaysQuery() {
+  return queryOptions({
+    queryKey: PAYMENTS_HAND_WAYS_QUERY_KEY,
+    queryFn: async () => (await api.get<{ data: { ways: HandWayView[]; saidBy: string[] } }>('/api/v1/payments/hand-ways')).data,
+    retry: false,
+  });
+}
+
+export async function saveHandWay(way: HandWayView['way'], on: boolean): Promise<void> {
+  await api.put('/api/v1/payments/hand-ways', { on: { [way]: on } });
+}
+
 export function providerMethodsQuery(source: string) {
   return queryOptions({
     queryKey: ['payments', 'methods', source] as const,

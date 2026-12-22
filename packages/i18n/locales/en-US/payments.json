@@ -92,7 +92,8 @@
       "cash": "Cash",
       "card": "Card on our own terminal",
       "cheque": "Cheque",
-      "other": "Other"
+      "other": "Other",
+      "till-receipt": "Till receipt"
     },
     "date": "Date",
     "note": "Note",
@@ -102,6 +103,8 @@
     "approvalErr": "Use letters and digits only, up to 12.",
     "last4": "Last four digits",
     "last4Err": "Enter the last four digits only.",
+    "receipt": "Receipt number",
+    "receiptErr": "Enter the number on the till receipt.",
     "cardNumber": "This looks like a full card number. Never write card numbers here.",
     "amountErr": "Enter an amount above zero.",
     "overDue": "That is more than the {amount} that is due.",
@@ -298,10 +301,13 @@
       "card": "Card terminal",
       "cardHint": "Your own card terminal",
       "cash": "Cash",
+      "till": "Till receipt",
+      "tillHint": "Paid at your own till: the receipt number is needed",
       "cashHint": "Counted at the desk",
       "done": "Recorded {amount} · Desk · {way}",
       "fixed": "set by the plan",
       "reference": "Reference",
+      "receipt": "Receipt number",
       "submit": "Record {amount}",
       "title": "Take a desk payment",
       "way": "Way"

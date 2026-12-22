@@ -18,9 +18,11 @@ import { keptPaymentsRepo, payableProfilesRepo, permissionsRepo, rolesRepo, sett
 
 import { errorEnvelope } from '../src/errors.js';
 import { holdsCardNumber, passesLuhn } from '../src/payments/card-number.js';
+import { handWaysState, setHandWays } from '../src/payments/hand-ways.js';
 import { createPayableSources } from '../src/payments/payables.js';
 import { rbacPlugin } from '../src/plugins/rbac.js';
 import { paymentPanelRoutes } from '../src/routes/payments/panel.js';
+import { sayHandWays } from './hand-ways.helpers.js';
 import { installInvoicing, invoicingManifest, invoicingTables, LEGS, writerFor, type InvoicingHarness } from './invoicing-install.helpers.js';
 
 type Writer = Awaited<ReturnType<typeof writerFor>>;
@@ -414,5 +416,47 @@ describe.each(LEGS)('the Payment panel — %s', (dialect, available) => {
     const read = (await panel(owner, depositsId, deposit['id'])).json().data;
     expect(read).toMatchObject({ paid: '25.00', mayRecord: false });
     expect(read.payments[0]).toMatchObject({ recordedBy: 'Mara Lind', way: 'bank-transfer' });
+  });
+
+  it.runIf(available)('takes only the ways the business records, for everybody, and a till receipt by its number once', async () => {
+    const invoice = await sentInvoice('200.00');
+    const other = await sentInvoice('40.00');
+    const offered = async () => (await panel(owner, invoicesId, invoice['id'])).json().data.handWays as string[];
+    const why = (answer: { statusCode: number; json(): { error: { details?: { reason?: string; field?: string } } } }) => `${String(answer.statusCode)} ${answer.json().error.details?.reason ?? ''}`;
+    // Nobody says anything: as it always was, a till receipt left out.
+    expect(await offered()).toEqual(['bank-transfer', 'cash', 'card', 'cheque', 'other']);
+    expect(why(await record(owner, invoicesId, invoice['id'], { way: 'till-receipt', receipt: '0417' }))).toBe('422 HAND_WAY');
+    await sayHandWays(h.meta, ['bank-transfer', 'card', 'till-receipt']);
+    try {
+      expect(await offered()).toEqual(['bank-transfer', 'card', 'till-receipt']);
+      // The owner no more than the clerk, on this record or on one whose payments Adminium keeps.
+      const deposit = await w.create('deposits', { label: 'DEP-9', amount: '60.00', currency: 'EUR' });
+      for (const way of ['cash', 'cheque', 'other']) {
+        for (const who of [owner, clerk]) expect(why(await record(who, invoicesId, invoice['id'], { way })), way).toBe('422 HAND_WAY');
+        expect(why(await record(owner, depositsId, deposit['id'], { way })), way).toBe('422 HAND_WAY');
+      }
+      expect(await paymentsOf(invoice)).toEqual([]);
+      for (const receipt of [undefined, null, '', '   ', 'hand_0417', '<b>']) expect(why(await record(clerk, invoicesId, invoice['id'], { way: 'till-receipt', receipt })), String(receipt)).toBe('422 RECEIPT');
+      const same = key();
+      expect((await record(clerk, invoicesId, invoice['id'], { way: 'till-receipt', receipt: ' 0417 ', key: same })).statusCode).toBe(200);
+      expect((await record(clerk, invoicesId, invoice['id'], { way: 'till-receipt', receipt: '0417', key: same })).json().data).toMatchObject({ already: true });
+      expect((await paymentsOf(invoice)).map((row) => [row['payment_ref'], row['method']])).toEqual([['0417', 'till-receipt']]);
+      // One receipt is one payment.
+      expect(why(await record(clerk, invoicesId, other['id'], { way: 'till-receipt', receipt: '0417', amount: '40.00' }))).toBe('422 RECEIPT_USED');
+      expect((await record(owner, depositsId, deposit['id'], { way: 'till-receipt', receipt: '0418', amount: '60.00' })).statusCode).toBe(200);
+      const [kept] = await keptPaymentsRepo(h.meta).forPayable({ kind: 'profile', connectionId: h.connectionId, tableName: depositsId, rowKey: String(deposit['id']) });
+      expect(kept).toMatchObject({ method: 'till-receipt', methodNote: '0418' });
+      // Switched off by hand beside what the app says; never the last one, never one the app rules out.
+      await setHandWays(h.meta, { card: false }, Date.now());
+      expect(await offered()).toEqual(['bank-transfer', 'till-receipt']);
+      await expect(setHandWays(h.meta, { cash: true }, Date.now())).rejects.toMatchObject({ details: { reason: 'LOCKED' } });
+      await expect(setHandWays(h.meta, { 'bank-transfer': false, 'till-receipt': false }, Date.now())).rejects.toMatchObject({ details: { reason: 'LAST_WAY' } });
+      expect((await handWaysState(h.meta)).ways.find((one) => one.way === 'cash')).toMatchObject({ on: false, lockedBy: [expect.any(String)] });
+    } finally {
+      await sayHandWays(h.meta, null);
+      await setHandWays(h.meta, { card: true }, Date.now());
+    }
+    // The app gone: cash again.
+    expect((await record(owner, invoicesId, other['id'], { amount: '40.00' })).statusCode).toBe(200);
   });
 });
