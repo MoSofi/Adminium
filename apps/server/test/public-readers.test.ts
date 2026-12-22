@@ -4,9 +4,14 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { familyAsk, readersFor } from '../src/public-api/readers.js';
 
-const plain = { ref: 'classes' };
-const kids = { ref: 'kids', family: true as const };
-const screen = { ref: 'here', ofStaff: true as const };
+interface Reader {
+  ref: string;
+  family?: true;
+  ofStaff?: true;
+}
+const plain: Reader = { ref: 'classes' };
+const kids: Reader = { ref: 'kids', family: true };
+const screen: Reader = { ref: 'here', ofStaff: true };
 
 describe('the readers of a table', () => {
   it('leave out a screen’s always, and a family’s unless the person is in one; asked once, and only where it matters', async () => {
