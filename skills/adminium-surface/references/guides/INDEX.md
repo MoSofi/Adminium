@@ -13,7 +13,7 @@
 | `references/guides/building-a-side--a-staff-side--whether-a-rule-is-switched-on.md` | A staff side — Whether a rule is switched on | 1608 |
 | `references/guides/building-a-side--a-staff-side--the-copy-s-landing-pages.md` | A staff side — The copy's Landing pages | 3206 |
 | `references/guides/building-a-side--a-staff-side--its-place-in-the-dashboard.md` | A staff side — Its place in the dashboard | 3575 |
-| `references/guides/building-a-side--a-customer-side.md` | A customer side | 5128 |
+| `references/guides/building-a-side--a-customer-side.md` | A customer side | 5244 |
 | `references/guides/building-a-side--a-customer-side--which-customer-surface-it-is.md` | A customer side — Which customer surface it is | 6297 |
 | `references/guides/building-a-side--pages-and-their-addresses.md` | Pages and their addresses | 3134 |
 | `references/guides/building-a-side--every-copy-of-the-app.md` | Every copy of the app | 2535 |
@@ -36,7 +36,7 @@
 | `references/guides/from-an-html-site--before-you-say-it-works.md` | Before you say it works | 910 |
 | `references/guides/public-access--overview.md` | An app's public access | 539 |
 | `references/guides/public-access--what-the-install-shows-first.md` | What the install shows first | 1590 |
-| `references/guides/public-access--what-the-install-makes.md` | What the install makes | 2035 |
+| `references/guides/public-access--what-the-install-makes.md` | What the install makes | 2070 |
 | `references/guides/public-access--orders-with-their-lines.md` | Orders with their lines | 592 |
 | `references/guides/public-access--guests-finding-their-own-booking.md` | Guests finding their own booking | 1498 |
 | `references/guides/public-access--a-person-s-own-rows.md` | A person's own rows | 3259 |

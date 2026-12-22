@@ -13,7 +13,7 @@
 | `references/guides/phone-app--what-it-does-not-do-yet.md` | What it does not do yet | 646 |
 | `references/guides/public-access--overview.md` | An app's public access | 539 |
 | `references/guides/public-access--what-the-install-shows-first.md` | What the install shows first | 1590 |
-| `references/guides/public-access--what-the-install-makes.md` | What the install makes | 2035 |
+| `references/guides/public-access--what-the-install-makes.md` | What the install makes | 2070 |
 | `references/guides/public-access--orders-with-their-lines.md` | Orders with their lines | 592 |
 | `references/guides/public-access--guests-finding-their-own-booking.md` | Guests finding their own booking | 1498 |
 | `references/guides/public-access--a-person-s-own-rows.md` | A person's own rows | 3259 |

@@ -49,9 +49,10 @@ Five things a customer screen needs that the example above leaves out:
     `{ "entry": "variants", "on": "product_id", "columns": ["colour", "size"] }`. Every condition
     must hold on one of those rows, and each column must be in that other list's `select`.
 
-  Every other column must be in that entry's `select`. Only an entry with `"methods": ["GET"]`, no
-  sign-in and no code may declare these, and `compatibility.minAdminiumVersion` in
-  `manifest/app.json` must be `0.3.68` or later. See
+  Every other column must be in that entry's `select`. Only an entry with `"methods": ["GET"]` and no
+  code may declare these: a list with no sign-in, or (all but `via`) a signed-in person's list at
+  `"level": "verified"`. `compatibility.minAdminiumVersion` in `manifest/app.json` must be `0.3.68`
+  or later, and `0.4.10` for a signed-in list. See
   [Filters, search and sort on public lists](https://docs.adminium.dev/guides/apps/shopper-lists/). Anything undeclared is
   refused with `400 PUBLIC_QUERY_REFUSED`: sort or narrow the rows in the screen instead. To keep
   rows out of the public list for everyone, write `publicAccess[n].filters`: that is decided by

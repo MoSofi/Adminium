@@ -44,8 +44,8 @@ For each line, one public endpoint on the app's real table:
 - **A records endpoint**, named after the table, with the methods the app asked for. It exposes
   the columns the app lists, or else every column it declares for that table, and the writable
   columns and fixed filters the app names. It returns 50 rows by default and at most 200, or the
-  page size the app sets. A list anyone reads may also let a shopper filter, search, sort and count
-  it: see [Filters, search and sort on public lists](/guides/apps/shopper-lists/).
+  page size the app sets. A list anyone reads, or one a signed-in person reads, may also let its
+  reader filter, search, sort and count it: see [Filters, search and sort on public lists](/guides/apps/shopper-lists/).
 - **An availability endpoint**, named *table*`_availability`, when the app takes bookings against
   a limit per time slot or a [booking rule](/guides/apps/booking-rules/). It answers only whether
   each time is **free** or **full**, and never returns a row, a name or a count. See
