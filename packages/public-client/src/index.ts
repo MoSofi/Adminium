@@ -237,6 +237,12 @@ export const PUBLIC_ERROR_CODES = [
    */
   'PUBLIC_QUIZ_REFUSED',
   /**
+   * The health door did not keep, confirm or show something. `error.params.reason`: `age-unknown` (ask for the date of
+   * birth), `guardian-only`, `self-only`, `consent` (the box was not ticked), `version` (the consent was reworded: read
+   * it again), `both` (answer again, so both agree), `nothing`, `not-asked`, `changed` (look again).
+   */
+  'PUBLIC_HEALTH_REFUSED',
+  /**
    * The legal texts version an order sent is not one this install takes now
    * (409): someone published new texts while the page was open.
    * `error.legalVersionMoved.latest` is the newest number: read the texts
@@ -812,6 +818,86 @@ export interface PublicMemberships {
   /** A dearer price offered, accepted (Adminium 0.4.4): it is charged from the renewal `priceOffer.from` names, or the next one after now. */
   acceptPrice(id: string): Promise<{ url: string | null }>;
   cancelForm(input: PublicCancelFormInput): Promise<PublicCancelFormReceipt>;
+}
+
+/** The health questions of an app as they stand: a form's own vocabulary (`@adminium/add-on-contracts/forms`). */
+export interface PublicHealthForm {
+  title: Record<string, string>;
+  intro?: Record<string, string>;
+  sections: unknown[];
+  questions: unknown[];
+  languages: string[];
+  defaultLanguage: string;
+  /** Its own box, drawn alone and unticked under the questions, and the version that is sent with a yes. */
+  consent: { words: Record<string, string>; version: number };
+}
+
+export interface PublicHealthKept {
+  /** `waiting`: for a second yes, and read by no one on the staff until it comes. */
+  state: 'waiting' | 'kept';
+  /** The questions as they were asked, and what was said. */
+  asked: unknown[];
+  values: Record<string, unknown>;
+  language: string;
+  consentVersion: number;
+  givenBy: 'self' | 'guardian';
+  givenAt: string | null;
+  confirmedAt: string | null;
+  /** Without a word from anybody they are deleted then; sooner where nothing holds them any more. */
+  confirmBy: string | null;
+  /** The yes that is waited for is this reader's. */
+  yours: boolean;
+}
+
+export interface PublicHealthState {
+  form: PublicHealthForm | null;
+  kept: PublicHealthKept | null;
+  may: { answer: boolean; why: string | null; both: boolean };
+}
+
+/**
+ * Health questions a signed-in person may answer about themself, or a guardian
+ * for a child they follow (`for`: the child's key). From Adminium 0.4.6.
+ *
+ * Never a condition of anything: draw them apart from joining and booking, and
+ * let a person go on without them. Nothing is kept without `consent: true`,
+ * from a box nobody ticked for them. `withdraw` has deleted the answers when
+ * it answers. A refusal is `PUBLIC_HEALTH_REFUSED` with `params.reason`; an
+ * answer a question does not take is `PUBLIC_WRITE_REJECTED` with
+ * `params.questions`, a code by question id. An app that asks nothing answers
+ * `PUBLIC_REF_NOT_FOUND`.
+ */
+export interface PublicHealth {
+  mine(options?: { for?: string; signal?: AbortSignal }): Promise<PublicHealthState>;
+  /** In place of whatever was there. `waiting` where a second person's yes is needed. */
+  answer(input: { for?: string; language: string; values: Record<string, unknown>; consent: boolean; version: number }): Promise<{ state: 'waiting' | 'kept'; version: number }>;
+  /** The second yes, by the one who did not answer. */
+  agree(input: { for?: string; consent: boolean; version: number }): Promise<{ state: 'waiting' | 'kept'; version: number }>;
+  /** "Still right": kept another year. */
+  confirm(input: { for?: string; consent: boolean; version: number }): Promise<{ state: 'waiting' | 'kept'; version: number }>;
+  withdraw(options?: { for?: string }): Promise<{ withdrawn: boolean }>;
+}
+
+/** Whether a proof is taken for a row now: until when, of which kinds and how large, and whether one is there. */
+export interface PublicProofState {
+  open: boolean;
+  until: string | null;
+  given: boolean;
+  kinds: string[];
+  maxBytes: number;
+}
+
+/**
+ * One file for one row of the app's, by the person that row names (a letter
+ * for a request that waits for a decision). `table` is the app's short name
+ * for the row's table. The file is opened by the business's owner alone, never
+ * handed back here, and deleted with the decision. From Adminium 0.4.6.
+ */
+export interface PublicProofs {
+  state(table: string, id: string | number, signal?: AbortSignal): Promise<PublicProofState>;
+  /** The file, in place of an earlier one. Refused `PUBLIC_UPLOAD_REFUSED` with `params.reason` (`closed`, `too-big`, `kind`, `found`, `cap`, `quota`, `changed`). */
+  give(table: string, id: string | number, file: Blob, signal?: AbortSignal): Promise<PublicProofState>;
+  takeBack(table: string, id: string | number): Promise<PublicProofState>;
 }
 
 /** What a support desk's customer sees of one request (`client.desk`). `state` is the customer's state, never the staff's. */
@@ -2105,6 +2191,10 @@ export interface PublicClient {
   payments: PublicPayments;
   /** Texts: whether they can come, and where the signed-in person stands (see {@link PublicTexts}). */
   texts: PublicTexts;
+  /** Health questions a person may answer about themself, or for their child (see {@link PublicHealth}). */
+  health: PublicHealth;
+  /** One file for one row, by the person it is about (see {@link PublicProofs}). */
+  proofs: PublicProofs;
   /** A support desk's customer side (see {@link PublicDesk}). */
   desk: PublicDesk;
   /** Memberships: the plans, joining, and what the signed-in person holds (see {@link PublicMemberships}). */
@@ -3192,6 +3282,40 @@ export function createPublicClient(
       };
       return memberships;
     })(),
+
+    health: {
+      async mine(options) {
+        const query = options?.for === undefined ? '' : `?${new URLSearchParams({ for: options.for }).toString()}`;
+        return (await request<{ data: PublicHealthState }>(`/api/v1/public/health${query}`, options?.signal === undefined ? {} : { signal: options.signal })).data;
+      },
+      async answer(input) {
+        return (await request<{ data: { state: 'waiting' | 'kept'; version: number } }>('/api/v1/public/health', { method: 'PUT', body: JSON.stringify(input) })).data;
+      },
+      async agree(input) {
+        return (await request<{ data: { state: 'waiting' | 'kept'; version: number } }>('/api/v1/public/health/agree', { method: 'POST', body: JSON.stringify(input) })).data;
+      },
+      async confirm(input) {
+        return (await request<{ data: { state: 'waiting' | 'kept'; version: number } }>('/api/v1/public/health/confirm', { method: 'POST', body: JSON.stringify(input) })).data;
+      },
+      async withdraw(options) {
+        const query = options?.for === undefined ? '' : `?${new URLSearchParams({ for: options.for }).toString()}`;
+        return (await request<{ data: { withdrawn: boolean } }>(`/api/v1/public/health${query}`, { method: 'DELETE' })).data;
+      },
+    } satisfies PublicHealth,
+
+    proofs: {
+      async state(table, id, signal) {
+        return (await request<{ data: PublicProofState }>(`/api/v1/public/proofs/${encodeURIComponent(table)}/${encodeURIComponent(String(id))}`, signal === undefined ? {} : { signal })).data;
+      },
+      async give(table, id, file, signal) {
+        // Their session is the check: no human proof is owed.
+        const init: RequestInit = { method: 'POST', body: file, ...(signal === undefined ? {} : { signal }) };
+        return (await request<{ data: PublicProofState }>(`/api/v1/public/proofs/${encodeURIComponent(table)}/${encodeURIComponent(String(id))}`, init, { 'content-type': file.type === '' ? 'application/octet-stream' : file.type })).data;
+      },
+      async takeBack(table, id) {
+        return (await request<{ data: PublicProofState }>(`/api/v1/public/proofs/${encodeURIComponent(table)}/${encodeURIComponent(String(id))}`, { method: 'DELETE' })).data;
+      },
+    } satisfies PublicProofs,
 
     desk: (() => {
       const base = '/api/v1/public/desk';

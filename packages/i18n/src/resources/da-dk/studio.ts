@@ -5875,7 +5875,8 @@ export default {
         "foundPeople": "{count, plural, one {# post} other {# poster}} om, hvor de blev fundet, i {label}, med de e-mails, der fortalte dem det",
         "reviews": "{count, plural, one {# anmeldelse} other {# anmeldelser}} i {label}, beholdt uden navn",
         "shippingLabels": "{count, plural, one {# fil med forsendelseslabel} other {# filer med forsendelseslabels}}",
-        "surfaceInvites": "{count, plural, one {# invitation til en kundeflade} other {# invitationer til kundeflader}}"
+        "surfaceInvites": "{count, plural, one {# invitation til en kundeflade} other {# invitationer til kundeflader}}",
+        "special": "{count, plural, one {# post opbevaret for sig, med sin fil} other {# poster opbevaret for sig, med deres filer}}: helbredssvar, dokumentation"
       },
       "stays": {
         "forGood": "Gemmes for altid.",

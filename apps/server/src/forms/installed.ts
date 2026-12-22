@@ -46,6 +46,8 @@ export interface FormsAddOnTables {
   answers: ResolvedTable | null;
   invitations: ResolvedTable | null;
   files: ResolvedTable | null;
+  /** The answers to health questions, apart from every other (a special table). */
+  health: ResolvedTable | null;
   settings: ResolvedTable | null;
 }
 
@@ -102,6 +104,7 @@ export async function formsAddOnsOn(meta: MetaDb, connectionId: string, view: Sn
       answers: of(addOn.block.answers),
       invitations: of(addOn.block.invitations),
       files: of(addOn.block.files),
+      health: of(addOn.block.health),
       settings: of(settingsRef),
     };
   });

@@ -165,7 +165,7 @@ Forty-eight namespaces. Counts are operations, not paths.
 | `/api/v1/presence` | 1 | Someone is using this dashboard: an empty answer the dashboard asks for once a minute while its person is active, only where the operator set ADMINIUM_PRESENCE=on, for a proxy that counts any request as use |
 | `/api/v1/privacy/*` | 41 | A person’s data by their e-mail address — finding everything kept about them, downloading it as a .zip of JSON and CSV, erasing them in place (with a preview of what goes and what stays), and how long things are kept — plus the privacy notice (business name, notice address), the sender’s postal address and visitor counting (Off, Counts only or Per visitor, and the visitor banner’s words). Needs privacy.manage (only the Super Admin holds it unless granted) and a signed-in person; the postal address needs settings.manage. |
 | `/api/v1/project/*` | 13 | A project folder on the server that runs one — which pages and schema customizations differ from the deployed files, settling a page changed on both sides, the changed copies `adminium pull --from` writes into the project, running the project’s actions, the built files of its own pages and widgets, and what Admin shows about the project |
-| `/api/v1/public/*` | 102 | The scoped public API for customer- and staff-facing pages (off by default) |
+| `/api/v1/public/*` | 113 | The scoped public API for customer- and staff-facing pages (off by default) |
 | `/api/v1/public-api/*` | 3 | Turn the public API on or off, and see whether this instance opted in |
 | `/api/v1/public-endpoints/*` | 5 | Build the endpoints a key can be granted — source, columns, filters, methods and limits |
 | `/api/v1/public-keys/*` | 6 | Issue, reveal, rotate and revoke the browser-safe keys your pages use |
@@ -1370,6 +1370,15 @@ GET /api/v1/public/records/{ref}/{id}/quiz/attempts/{n}
 PUT /api/v1/public/records/{ref}/{id}/quiz/attempts/{n}/answers
 POST /api/v1/public/records/{ref}/{id}/quiz/attempts/{n}/hand-in
 GET /api/v1/public/records/{ref}/{id}/quiz/attempts/{n}/result
+GET /api/v1/public/health
+PUT /api/v1/public/health
+DELETE /api/v1/public/health
+POST /api/v1/public/health/agree
+POST /api/v1/public/health/confirm
+POST /api/v1/public/desk/files
+GET /api/v1/public/proofs/{table}/{id}
+POST /api/v1/public/proofs/{table}/{id}
+DELETE /api/v1/public/proofs/{table}/{id}
 GET /api/v1/public/guardians
 POST /api/v1/public/guardians/{id}/prove
 POST /api/v1/public/guardians/{id}/accept
@@ -1391,11 +1400,11 @@ POST /api/v1/public/memberships/manage
 POST /api/v1/public/memberships/change
 POST /api/v1/public/memberships/preview
 POST /api/v1/public/memberships/join
-POST /api/v1/public/memberships/withdraw
-POST /api/v1/public/memberships/accept-price
 POST /api/v1/public/memberships/pause-preview
 POST /api/v1/public/memberships/pause
 POST /api/v1/public/memberships/resume
+POST /api/v1/public/memberships/withdraw
+POST /api/v1/public/memberships/accept-price
 GET /api/v1/public/texts/standing
 GET /api/v1/public/texts
 POST /api/v1/public/session/revoke-all
@@ -1416,7 +1425,6 @@ GET /api/v1/public/session
 DELETE /api/v1/public/session
 GET /api/v1/public/legal
 GET /api/v1/public/legal/versions/{number}
-POST /api/v1/public/desk/files
 ```
 
 ### `/public-api`

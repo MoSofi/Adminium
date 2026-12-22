@@ -177,6 +177,8 @@ export interface PrivacyRoutesDeps {
   mailIn?: EraseDeps['mailIn'];
   /** A person's memberships: a live one cancelled at its period's end, its member row kept until then. */
   memberships?: EraseDeps['memberships'];
+  /** What is kept apart about a person: counted for the preview, gone with them. */
+  special?: EraseDeps['special'];
   /** Whether a mailbox or mail service is connected, so the keeping table shows received mail before any arrives. */
   mailConnected?: (() => Promise<boolean>) | undefined;
   /** The view counter of this process: told a new level at once (`views/counter.ts`). */
@@ -207,7 +209,7 @@ export function privacyRoutes(deps: PrivacyRoutesDeps): FastifyPluginAsyncZod {
   const { meta, secret } = deps;
   const settings = settingsRepo(meta);
   const exports = privacyExportsRepo(meta);
-  const eraseDeps = { meta, manager: deps.manager, consent: deps.consent, storage: deps.storage, secret, signIns: deps.signIns, answerFiles: deps.answerFiles, chatForget: deps.chatForget, reviewInstalls: deps.reviewInstalls, calendars: deps.calendars, deskLinks: deps.deskLinks, desk: deps.desk, texts: deps.texts, mailIn: deps.mailIn, memberships: deps.memberships };
+  const eraseDeps = { meta, manager: deps.manager, consent: deps.consent, storage: deps.storage, secret, signIns: deps.signIns, answerFiles: deps.answerFiles, chatForget: deps.chatForget, reviewInstalls: deps.reviewInstalls, calendars: deps.calendars, deskLinks: deps.deskLinks, desk: deps.desk, texts: deps.texts, mailIn: deps.mailIn, memberships: deps.memberships, special: deps.special };
 
   /** Locked keys refused rather than read as "nothing found" (or, for an erasure, half done). */
   async function unlocked<T>(work: () => Promise<T>): Promise<T> {

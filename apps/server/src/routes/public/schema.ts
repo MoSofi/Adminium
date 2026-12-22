@@ -754,6 +754,11 @@ export const PUBLIC_ERROR_CODES = [
    */
   'PUBLIC_QUIZ_REFUSED',
   /**
+   * The health door did not keep, confirm or show something: `params.reason` says why — `age-unknown`, `guardian-only`,
+   * `self-only` (403), `consent` (400), `version`, `nothing`, `both`, `not-asked`, `changed` (409).
+   */
+  'PUBLIC_HEALTH_REFUSED',
+  /**
    * The legal texts version an order sent is not one this install takes now
    * (409, `params.latest` the newest number): the page reads the texts again
    * and shows them before the order is placed again.

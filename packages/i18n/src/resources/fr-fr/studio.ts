@@ -5875,7 +5875,8 @@ export default {
         "foundPeople": "{count, plural, one {# fiche} other {# fiches}} indiquant où la personne a été trouvée dans {label}, avec les e-mails qui l’en ont informée",
         "reviews": "{count, plural, one {# avis} other {# avis}} dans {label}, conservés sans leur nom",
         "shippingLabels": "{count, plural, one {# fichier d’étiquette d’expédition} other {# fichiers d’étiquette d’expédition}}",
-        "surfaceInvites": "{count, plural, one {# invitation à un espace client} other {# invitations à des espaces clients}}"
+        "surfaceInvites": "{count, plural, one {# invitation à un espace client} other {# invitations à des espaces clients}}",
+        "special": "{count, plural, one {# enregistrement conservé à part, avec son fichier} other {# enregistrements conservés à part, avec leurs fichiers}} : réponses de santé, justificatifs"
       },
       "stays": {
         "forGood": "Conservé pour toujours.",

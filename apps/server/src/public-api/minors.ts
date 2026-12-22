@@ -44,7 +44,7 @@ export function plausibleBirth(born: string, today: string): boolean {
 }
 
 /** A birth date as `YYYY-MM-DD`: text as it is stored, a driver's Date by its own calendar day. */
-function dayOf(value: unknown): string | null {
+export function dayOf(value: unknown): string | null {
   if (value instanceof Date) {
     if (Number.isNaN(value.getTime())) return null;
     // A driver hands a plain date back at local midnight, or at midnight UTC.

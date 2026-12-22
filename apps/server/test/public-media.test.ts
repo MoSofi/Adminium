@@ -17,7 +17,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { filesRepo, mediaPositionsRepo, publicSessionsRepo, rolesRepo, usersRepo } from '@adminium/meta';
+import { filesRepo, mediaPositionsRepo, newId, publicSessionsRepo, rolesRepo, usersRepo } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { mediaKey, signMediaToken, type MediaClaim } from '../src/public-api/media-token.js';
@@ -311,6 +311,23 @@ describe.each(LEGS)('a film by its signed link — %s', (dialect, available) => 
     expect(served.codeOf(ended)).toBe('PUBLIC_MEDIA_SESSION_ENDED');
     // Ben's own link plays on.
     expect((await play(((await link(lessons(), 3, 'film', ben)).json() as { data: { path: string } }).data.path)).statusCode).toBe(200);
+  });
+
+  it.skipIf(!available)('stops with its link once its table is marked special', async () => {
+    const res = await link(trailers(), 1, 'film');
+    expect(res.statusCode, res.body).toBe(200);
+    const { path } = (res.json() as { data: { path: string } }).data;
+    expect((await play(path)).statusCode).toBe(200);
+    const table = (await writerFor(h)).targetOf('trailers').table.id;
+    // The mark alone, as an update has just written it: the key's own scope is still the one from before.
+    const now = Date.now();
+    await h.meta.db
+      .insertInto('adminium_schema_overrides')
+      .values({ id: newId('ovr'), connectionId: h.connectionId, op: 'table.special', tableName: table, columnName: null, value: JSON.stringify({ subject: 'title' }), origin: 'user', status: 'active', createdAt: now, updatedAt: now } as never)
+      .execute();
+    expect((await play(path)).statusCode).toBe(404);
+    await h.meta.db.deleteFrom('adminium_schema_overrides').where('op', '=', 'table.special' as never).execute();
+    expect((await play(path)).statusCode).toBe(200);
   });
 
   it.skipIf(!available)('stops every link of a key once it is revoked', async () => {

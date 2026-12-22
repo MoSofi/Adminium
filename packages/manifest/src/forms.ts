@@ -35,13 +35,15 @@ export const addOnFormsSchema = z
     answers: refSchema,
     invitations: refSchema.optional(),
     files: refSchema.optional(),
+    /** The answers to health questions, apart from every other: a `special` table (see `special.ts`). */
+    health: refSchema.optional(),
   })
   .strict();
 export type AddOnForms = z.infer<typeof addOnFormsSchema>;
 
-/** The four parts a forms block names. */
+/** The parts a forms block names. */
 export type FormsPart = keyof AddOnForms;
-export const FORMS_PARTS = ['forms', 'answers', 'invitations', 'files'] as const satisfies readonly FormsPart[];
+export const FORMS_PARTS = ['forms', 'answers', 'invitations', 'files', 'health'] as const satisfies readonly FormsPart[];
 
 /**
  * The longest name of the table an answer became that every answers table
@@ -114,8 +116,8 @@ const { text, moment, json, whole, choice, link } = contractColumns;
 export const FORMS_COLUMNS: Readonly<Record<FormsPart, Readonly<Record<string, FormsColumn>>>> = {
   forms: {
     slug: { types: ['text'], unique: true },
-    /** A quiz (plan 92, LA4) came after forms add-ons shipped without it: they gain it in their own release. A quiz is never served by a forms door. */
-    kind: { ...choice(['form', 'survey']), mayAlso: ['quiz'] },
+    /** A quiz, and health questions, came after forms add-ons shipped without them: they gain them in their own release. Neither is ever served by a forms door. */
+    kind: { ...choice(['form', 'survey']), mayAlso: ['quiz', 'health'] },
     state: choice(['draft', 'live', 'closed']),
     definition: json(),
     settings: json(),
@@ -166,7 +168,29 @@ export const FORMS_COLUMNS: Readonly<Record<FormsPart, Readonly<Record<string, F
     uploaded_at: moment(),
     expires_at: moment(true),
   },
+  /** One row a person and app: their answers to that app's health questions, with what they were asked and what they agreed to. */
+  health: {
+    form_id: link('forms'),
+    app: text(80),
+    person_table: text(FORMS_BECAME_TABLE_MAX),
+    person_key: text(200),
+    /** The guardian who answered for them; empty: they did themself. */
+    given_by: text(200, true),
+    language: text(10),
+    /** The questions as they were asked, so an answer reads whole without the form. */
+    asked: json(),
+    values: json(),
+    consent_wording: text(2000),
+    consent_version: whole(),
+    given_at: moment(),
+    /** When everybody whose yes it needs had given it; empty while one is waited for, and then no staff member reads the row. */
+    agreed_at: moment(true),
+    confirmed_at: moment(true),
+  },
 };
+
+/** Whose a health answer is: the columns no two rows share together. */
+export const HEALTH_ANSWER_KEY = ['app', 'person_table', 'person_key'] as const;
 
 /** The column an answer row links its invitation by, when the block names invitations. */
 export const ANSWER_INVITATION_COLUMN = 'invitation_id';
@@ -186,6 +210,8 @@ export interface FormsTableShape {
     default?: unknown;
   }[];
   appGrants?: { actions: readonly string[] } | undefined;
+  special?: { subject: string; proof?: unknown } | undefined;
+  unique?: readonly (readonly string[])[] | undefined;
 }
 
 /** The parts of the add-on the checks read beside its tables. */
@@ -273,7 +299,14 @@ export function formsBlockIssues(block: AddOnForms, m: FormsAddOnShape): Referen
     });
 
     // A table only Adminium writes: every other column is one its insert may leave out.
-    if (part === 'answers' || part === 'files') {
+    if (part === 'health') {
+      if (table.special?.subject !== 'person_key' || table.special.proof !== undefined) out.push({ path: at(part), message: `"${ref}" holds health answers: make it special, { "subject": "person_key" }` });
+      const sameKey = (set: readonly string[]) => set.length === HEALTH_ANSWER_KEY.length && HEALTH_ANSWER_KEY.every((column) => set.includes(column));
+      if (!(table.unique ?? []).some(sameKey)) out.push({ path: at(part), message: `"${ref}" holds one row a person and app: give it "unique": [["${HEALTH_ANSWER_KEY.join('", "')}"]]` });
+    } else if (table.special !== undefined) {
+      out.push({ path: at(part), message: `"${ref}" holds the ${part}, which staff list and read: only the health answers are special` });
+    }
+    if (part === 'answers' || part === 'files' || part === 'health') {
       table.columns.forEach((column, c) => {
         if (contract[column.ref] !== undefined || column.role === 'pk' || column.nullable === true || column.default !== undefined || m.decided?.(ref, column.ref) === true) return;
         out.push({ path: columnAt(c), message: `"${ref}" is written by Adminium alone, which never fills "${column.ref}": make it nullable or give it a default` });

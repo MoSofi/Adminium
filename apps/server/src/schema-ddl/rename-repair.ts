@@ -350,6 +350,12 @@ export function renamedInListing(value: unknown, table: string, from: string, to
         changed = true;
       }
     }
+    // …and the moment it is counted around.
+    const near = next['near'] as Record<string, unknown> | undefined;
+    if (near !== undefined && near['column'] === from) {
+      next['near'] = { ...near, column: to };
+      changed = true;
+    }
     // …and the column the listing counts only while it holds some values.
     const when = next['while'] as Record<string, unknown> | undefined;
     if (when !== undefined && when['column'] === from) {

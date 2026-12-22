@@ -25,6 +25,9 @@ export const FORM_SETTINGS_CODES = [
   'survey-settings-on-form',
   /** A quiz becomes no row: the engine writes the attempt, and the app's own row is the student's go. */
   'quiz-becomes',
+  /** Health answers become no row, tell nobody and are asked by no invitation: they are read where they are kept. */
+  'health-becomes',
+  'health-tell',
   /** An anonymous survey keeps no names, so it cannot link answers to them. */
   'survey-anonymous-names',
   /** The map names a question the form does not have. */
@@ -71,6 +74,11 @@ function settingsIssues(definition: FormDefinition, settings: FormSettings): For
   if (definition.kind === 'survey' && settings.survey === undefined) report('survey-settings-missing', 'survey');
   if (definition.kind !== 'survey' && settings.survey !== undefined) report('survey-settings-on-form', 'survey');
   if (definition.kind === 'quiz' && settings.becomes !== null) report('quiz-becomes', 'becomes');
+  if (definition.kind === 'health') {
+    if (settings.becomes !== null) report('health-becomes', 'becomes');
+    if (settings.tell.length > 0) report('health-tell', 'tell');
+    if (settings.tellWhen !== undefined) report('health-tell', 'tellWhen');
+  }
   if (settings.survey?.mode === 'anonymous' && settings.survey.linkNames) report('survey-anonymous-names', 'survey', 'linkNames');
 
   const becomes = settings.becomes;

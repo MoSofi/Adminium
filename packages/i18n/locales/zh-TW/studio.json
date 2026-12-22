@@ -5865,7 +5865,8 @@
         "foundPeople": "{label} 中關於其被找到之處的 {count, plural, other {# 筆紀錄}}，以及告知其本人的電子郵件",
         "reviews": "{label} 中的 {count, plural, other {# 則評價}}，保留但不含姓名",
         "shippingLabels": "{count, plural, other {# 個託運標籤檔案}}",
-        "surfaceInvites": "{count, plural, other {# 個客戶介面邀請}}"
+        "surfaceInvites": "{count, plural, other {# 個客戶介面邀請}}",
+        "special": "{count, plural, other {# 筆單獨保存的記錄及其檔案}}：健康回答、證明"
       },
       "stays": {
         "forGood": "永久保留。",

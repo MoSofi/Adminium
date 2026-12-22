@@ -135,6 +135,8 @@ export interface EraseDeps {
   mailIn?: MailErasure | undefined;
   /** Their memberships (`memberships/privacy.ts`): by the address alone. */
   memberships?: MembershipErasure | undefined;
+  /** What is kept apart about them (`special/person.ts`): found by their own rows, never by an address, and gone for good with its files. */
+  special?: SpecialErasure | undefined;
   now?: (() => number) | undefined;
 }
 
@@ -151,6 +153,12 @@ export interface MembershipErasure {
   keepRows(address: string, apps: AppScope): Promise<TheirRow[]>;
   /** Cancels the live ones at their period's end, marks them, and empties the ended ones; `rows`, the person's own, find those somebody else pays for. */
   forget(address: string, apps: AppScope, rows: readonly TheirRow[]): Promise<{ kept: number; emptied: number }>;
+}
+
+/** What an erasure does to the special tables' rows about somebody. */
+export interface SpecialErasure {
+  count(rows: readonly TheirRow[]): Promise<number>;
+  erase(rows: readonly TheirRow[]): Promise<number>;
 }
 
 /** Their rows less those kept whole (a live membership's member row). */
@@ -267,7 +275,7 @@ function joinRows(found: PersonRows, staff: StaffTarget | undefined): PersonRows
 }
 
 /** What goes, as the erase dialog counts it. */
-export type GoesKind = 'people' | 'copy' | 'outbox' | 'consent' | 'consent-confirmations' | 'campaign-mail' | 'files' | 'shipping-labels' | 'form-answers' | 'form-invitations' | 'form-files' | 'chat-conversations' | 'page-visits' | 'found-people' | 'reviews' | 'text-records' | 'surface-invites' | 'received-mail' | 'desk';
+export type GoesKind = 'people' | 'special' | 'copy' | 'outbox' | 'consent' | 'consent-confirmations' | 'campaign-mail' | 'files' | 'shipping-labels' | 'form-answers' | 'form-invitations' | 'form-files' | 'chat-conversations' | 'page-visits' | 'found-people' | 'reviews' | 'text-records' | 'surface-invites' | 'received-mail' | 'desk';
 
 export interface GoesItem {
   kind: GoesKind;
@@ -533,6 +541,9 @@ async function previewTarget(deps: EraseDeps, address: string, phone: PhoneTarge
       goes.push({ kind: 'form-invitations', count: one.invitations.length, connectionId: one.connectionId, table: one.addOn.invitations.id, app: one.addOn.key, label: one.addOn.invitations.table.label ?? one.addOn.invitations.name });
     }
   }
+  // Counted, and named only as what it is: which table it is in would say what it is about.
+  const apart = deps.special === undefined ? 0 : await deps.special.count(theirRows(rows));
+  if (apart > 0) goes.push({ kind: 'special', count: apart });
   for (const one of whole ? await findChatRows(deps, address, theirRows(rows)) : []) {
     const table = one.addOn.conversations;
     if (table !== null && one.conversations.length > 0) goes.push({ kind: 'chat-conversations', count: one.conversations.length, connectionId: one.connectionId, table: table.id, app: one.addOn.key, label: table.table.label ?? table.name });
@@ -640,6 +651,10 @@ async function eraseTarget(deps: EraseDeps, address: string, phone: PhoneTarget 
   const counts: Record<string, number> = {};
   if (forgotten !== null && forgotten.kept > 0) counts['membership-kept'] = forgotten.kept;
   if (forgotten !== null && forgotten.emptied > 0) counts['membership-emptied'] = forgotten.emptied;
+
+  // Before anything else of theirs goes: what the law protects most, by their rows' keys, with its files.
+  const apart = deps.special === undefined || only !== undefined ? 0 : await deps.special.erase(theirRows(rows));
+  if (apart > 0) counts['special'] = apart;
 
   // 1. Still stopped, by the hash alone. The do-not-email list is the workspace's: an erasure for some apps leaves it.
   //    The keeping sweep's stops the found person: a source that finds them again is refused.
