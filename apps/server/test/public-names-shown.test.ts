@@ -36,6 +36,7 @@ function manifest(floor = NAMES_SHOWN_FLOOR, change?: (entries: Doc[]) => void):
     { ref: 'vouchers', columns: [pk, text('holder_email', 120, { rules: { normalize: 'email' } }), text('label', 80)] },
     { ref: 'notes', columns: [pk, text('body', 80)] },
     { ref: 'flags', columns: [pk, fk('customer_id', 'customers'), fk('post_id', 'posts', { nullable: true }), fk('voucher_id', 'vouchers', { nullable: true }), fk('note_id', 'notes', { nullable: true }), text('why', 80, { nullable: true })] },
+    { ref: 'hidden_people', columns: [pk, fk('customer_id', 'customers'), fk('hidden_id', 'customers')] },
     { ref: 'bills', columns: [pk, fk('customer_id', 'customers'), fk('voucher_id', 'vouchers'), text('retry', 64, { unique: true })] },
   );
   doc['frontends'] = [
@@ -45,8 +46,8 @@ function manifest(floor = NAMES_SHOWN_FLOOR, change?: (entries: Doc[]) => void):
   const entries: Doc[] = [
     { table: 'customers', methods: ['GET'], select: ['name', 'email'], claim: { verify: 'email-link', email: 'email' }, humanCheck: true },
     { table: 'posts', methods: ['GET'], select: ['id', 'title'], level: 'verified', holds: COVER },
-    { table: 'vouchers', methods: ['GET'], select: ['id', 'label'], level: 'verified', heldBy: { address: 'holder_email' } },
-    mine('flags', { methods: ['GET', 'POST', 'PATCH', 'PUT'], select: ['id', 'post_id', 'why'], writable: ['post_id', 'voucher_id', 'note_id', 'why'] }),
+    { table: 'vouchers', methods: ['GET'], select: ['id', 'label'], level: 'verified' },
+    mine('flags', { methods: ['GET', 'POST', 'PATCH'], select: ['id', 'post_id', 'why'], writable: ['post_id', 'voucher_id', 'note_id', 'why'] }),
     mine('bills', { methods: ['POST'], writable: ['voucher_id', 'retry'], clientKey: 'retry' }),
   ];
   change?.(entries);
@@ -72,6 +73,8 @@ describe('what the check says', () => {
 
   it('from it on: a row no entry of the key shows, and nothing of the rest', () => {
     expect(warnings(NAMES_SHOWN_FLOOR)).toEqual([expect.stringMatching(/^"flags\.note_id" names a row of "notes", and no entry of the same key reads that table/)]);
+    // Somebody else, named in the table people sign in by.
+    expect(warnings(NAMES_SHOWN_FLOOR, (entries) => { flags(entries)['writable'] = ['post_id']; entries.push(mine('hidden_people', { methods: ['POST'], writable: ['hidden_id'] })); })).toEqual([expect.stringContaining('shows each person their own row')]);
   });
 });
 
@@ -107,14 +110,17 @@ describe.each(LEGS)('what a caller names is a row they may see — %s', (dialect
     }
     const keyId = (h.reply['publicAccess'] as { keys: Record<string, string> }).keys['customer']!;
     const { scopeId } = await h.meta.db.selectFrom('adminium_public_keys').select('scopeId').where('id', '=', keyId).executeTakeFirstOrThrow();
-    const edit = async (change: (resource: { actions: string[]; namesShown?: true }) => void) => {
+    type Kept = { ref: string; actions: string[]; namesShown?: true; heldBy?: string };
+    const edit = async (change: (resource: Kept) => void, ref = 'flags_verified') => {
       const row = await h.meta.db.selectFrom('adminium_public_scopes').select('document').where('id', '=', scopeId).executeTakeFirstOrThrow();
-      const document = JSON.parse(row.document) as { resources: { ref: string; actions: string[]; namesShown?: true }[] };
-      change(document.resources.find((one) => one.ref === 'flags_verified')!);
+      const document = JSON.parse(row.document) as { resources: Kept[] };
+      change(document.resources.find((one) => one.ref === ref)!);
       await h.meta.db.updateTable('adminium_public_scopes').set({ document: JSON.stringify(document) }).where('id', '=', scopeId).execute();
     };
-    // A batch door is made on an Adminium, never by a released app: opened here on what the key was given.
-    await edit((resource) => resource.actions.push('batch'));
+    // A batch and a replace are doors made on an Adminium, never by a released app: opened here on what the key was given.
+    await edit((resource) => resource.actions.push('batch', 'replace'));
+    // Rows held by a proved address are an add-on's list: made one here the same way.
+    await edit((resource) => { resource.heldBy = 'holder_email'; }, 'vouchers_verified');
     const serve = async () => {
       await shop?.close();
       shop = await servePublic(h, keyId);

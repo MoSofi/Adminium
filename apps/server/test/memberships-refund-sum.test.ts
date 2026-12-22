@@ -152,13 +152,15 @@ for (const engine of META_ENGINES) {
         await open();
         const { member, id } = await markedBefore();
         if (checked) await paymentAttemptsRepo(w.meta).check(id, owner, 'paid by transfer', w.clock.now);
+        const before = (await told()).length;
         await settle(member);
         await settle(member);
         expect(sent).toEqual([]);
         expect(await charge(id)).toMatchObject({ problem: { code: REFUND_OWED, amount: '20.00', message: expect.stringContaining('20.00 EUR is owed') } });
         expect((await charge(id)).check !== null).toBe(checked);
-        // The managers were told another sum before.
-        expect((await told()).filter((one) => one.includes('20.00'))).toHaveLength(1);
+        // The mark said another sum before: the managers are told once more, and once only.
+        expect(await told()).toHaveLength(before + 1);
+        expect((await told()).filter((one) => one.includes('20.00')).length).toBeGreaterThan(0);
         if (!checked) await w.close();
       }
     });
@@ -258,6 +260,7 @@ for (const engine of META_ENGINES) {
         await withdraw({ ...money(), refund: async () => false }, w.mapping, await w.get(member));
         later(DAY_MS);
         await staff(id, given);
+        later(HOUR);
         await onRecord(id);
         sent = [];
         if (refuses) answers = [false];

@@ -6469,7 +6469,8 @@ a create, a change, a replace and a batch, and there is no word to write for it.
 - A change is asked about what it names anew. A row may keep what it names already, also when its
   owner may no longer see it.
 - A column whose table no entry of the key reads takes no value at all from a caller. The manifest
-  check warns of each: add an entry that reads the table, or take the column out of `writable`.
+  check warns of each: add an entry that reads the table, or take the column out of `writable`. The
+  table people sign in by shows each person their own row alone, so it is no way to name others.
 - The column an entry's own gate judges on a new row (`holds.via`) is judged by the gate.
 
 An app written for an older Adminium is asked this only on a create with rows below it, one with a

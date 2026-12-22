@@ -285,7 +285,7 @@ export function gatedReferenceWarnings(publicAccess: readonly PublicAccess[], ta
 
 /**
  * Advice about a create or a change whose every row named is refused: an app written for an Adminium that holds what
- * its callers name to what they may see, with no list of those rows on the entry's key.
+ * its callers name to what they may see, with no list of those rows on the entry's key, or one of their own row only.
  */
 export function unreadReferenceWarnings(publicAccess: readonly PublicAccess[], tables: readonly NamingTable[]): ManifestIssue[] {
   const out: ManifestIssue[] = [];
@@ -293,10 +293,17 @@ export function unreadReferenceWarnings(publicAccess: readonly PublicAccess[], t
     if (entry.visibleWith !== undefined || !entry.methods.some((method) => method === 'POST' || method === 'PATCH' || method === 'PUT')) return;
     const judged = entry.holds === undefined ? [] : heldColumns(entry.holds);
     for (const column of namingColumns(entry, tables)) {
-      if (judged.includes(column.ref) || readersOf(publicAccess, entry, column.references).length > 0) continue;
+      const readers = readersOf(publicAccess, entry, column.references);
+      // The table people sign in by, read through their own row alone: they can name nobody else.
+      const themselves = readers.length > 0 && readers.every((one) => one.claim !== undefined);
+      if (judged.includes(column.ref) || (readers.length > 0 && !themselves)) continue;
       out.push({
         path: `publicAccess.${String(e)}.writable`,
-        message: `"${entry.table}.${column.ref}" names a row of "${column.references}", and no entry of the same key reads that table: a caller names only rows they may see, so every value here is refused. Add an entry that reads it, or take the column out of writable`,
+        message:
+          `"${entry.table}.${column.ref}" names a row of "${column.references}", and ` +
+          (themselves
+            ? `the only entry of the same key that reads that table shows each person their own row: a caller names only rows they may see, so naming anybody else is refused. Name a table they read others in, or add an entry that shows the rows they may name`
+            : `no entry of the same key reads that table: a caller names only rows they may see, so every value here is refused. Add an entry that reads it, or take the column out of writable`),
       });
     }
   });
