@@ -44,6 +44,7 @@ import { lookUpIssues, lookUpSchema, type LookUp, type LookUpTable } from './loo
 import { pageBoardIssues } from './page-board.js';
 import { pageCalendarIssues } from './page-calendar.js';
 import { keptFromStaff, pageConfigIssues } from './page-config.js';
+import { statusPageIssues, statusPagesSchema } from './status-pages.js';
 import { emailTemplateSchema, mustCarryIssues, outboxIssues, outboxProducerSchema, outboxSchema } from './outbox.js';
 import { CHAT_KEY, FORMS_KEY, PUBLIC_ENTRIES_MAX, SITE_KEY, chatKeyReserved, siteKeyReserved, codeWhereSchema, personalColumn, plainTextMax, plainTextRef, publicAccessIssues, publicAccessSchema, publicKeysSchema, shareCodeColumns, unlistedColumn, type PublicAccess } from './public-access.js';
 import { appGrantsIssues, appGrantsSchema, reachWider, roleTableHold, type AppGrantTableShape, type RoleTableHold } from './app-grants.js';
@@ -3674,6 +3675,7 @@ export function appReferenceIssues(
   out.push(...settingTableIssues(m));
   out.push(...slotPartyIssues(m));
   out.push(...outboxIssues(m, index));
+  out.push(...statusPageIssues(m as never, index));
   const staffColumn = (table: string, column: string): boolean => tables.get(table)?.columns.find((c) => c.ref === column)?.rules?.staff === true;
   out.push(...belongsIssues(m.requiredSchema.tables, index, staffColumn, m.roles ?? []));
   out.push(...roleLimitIssues(m.roles ?? [], index, rowTablesOf(m.requiredSchema.tables)));
@@ -4470,6 +4472,8 @@ const installBlocksShape = {
   publicKeys: publicKeysSchema.optional(),
   /** The emails: an outbox table and what queues rows in it (see `outbox.ts`). */
   outbox: outboxSchema.optional(),
+  /** Pages that say how far one row has come, for whoever holds its link (see `status-pages.ts`). */
+  statusPages: statusPagesSchema.optional(),
   /** The templates the outbox sends, in each language shipped. */
   emailTemplates: z.array(emailTemplateSchema).max(64).optional(),
   sampleData: sampleDataSchema.optional(),

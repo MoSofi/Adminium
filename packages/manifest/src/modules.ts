@@ -280,6 +280,14 @@ export function withoutModules<T>(manifest: T, gone: readonly string[]): T {
     }
   }
 
+  // A page of a table that is not made goes, and so do the lines of one: a link is never left to half a page.
+  if (Array.isArray(out['statusPages'])) {
+    const kept = list(out['statusPages']).filter((page) => !(isDoc(page) && (onGoneTable(page['table']) || (typeof page['person'] === 'string' && lostColumns.get(text(page['table']) ?? '')?.has(page['person']) === true))));
+    for (const page of kept) if (isDoc(page) && isDoc(page['lines']) && onGoneTable(page['lines']['table'])) delete page['lines'];
+    if (kept.length === 0) delete out['statusPages'];
+    else out['statusPages'] = kept;
+  }
+
   if (Array.isArray(out['seeds'])) {
     const kept = list(out['seeds']).filter((seed) => !(isDoc(seed) && onGoneTable(seed['table'])));
     if (kept.length === 0) delete out['seeds'];
@@ -306,6 +314,14 @@ export function withoutModules<T>(manifest: T, gone: readonly string[]): T {
       // A kind nothing queues any more is not a kind of this install; one sent by hand keeps its place.
       const had = new Set(list((isDoc(manifest['outbox']) ? manifest['outbox']['producers'] : undefined) as unknown).flatMap((producer) => (isDoc(producer) && typeof producer['kind'] === 'string' ? [producer['kind']] : [])));
       if (isDoc(outbox['kinds'])) for (const kind of Object.keys(outbox['kinds'])) if (had.has(kind) && !sent.has(kind)) delete outbox['kinds'][kind];
+    }
+    // A status link goes with its kind, and with its page.
+    if (Array.isArray(outbox['statusLinks'])) {
+      const kinds = isDoc(outbox['kinds']) ? outbox['kinds'] : {};
+      const pages = new Set(list(out['statusPages']).flatMap((page) => (isDoc(page) ? [page['id']] : [])));
+      const kept = list(outbox['statusLinks']).filter((entry) => !(isDoc(entry) && (kinds[String(entry['kind'])] === undefined || !pages.has(entry['page']))));
+      if (kept.length === 0) delete outbox['statusLinks'];
+      else outbox['statusLinks'] = kept;
     }
     // A kind that went says no class either.
     if (isDoc(outbox['classes'])) {

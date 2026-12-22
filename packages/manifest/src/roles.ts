@@ -1114,7 +1114,7 @@ export function storedTotalIssues(
 }
 
 /** The blocks of a manifest that read rows for somebody other than the person signed in: a visitor, a rule, a mail, a printed page. */
-const BLOCKS_THAT_READ_FOR_OTHERS = ['publicAccess', 'documents', 'outbox', 'emailTemplates', 'automations'] as const;
+const BLOCKS_THAT_READ_FOR_OTHERS = ['publicAccess', 'documents', 'outbox', 'emailTemplates', 'automations', 'statusPages'] as const;
 
 /**
  * Every place one of those blocks names a private table. A private table's

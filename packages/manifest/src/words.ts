@@ -179,6 +179,8 @@ export const FAMILY_FLOOR = '0.4.9';
  * to the person's rows there. The release round sets the real version here, in this one edit.
  */
 export const ADD_ON_ROWS_FLOOR = '0.4.10';
+/** The first Adminium that serves a status page. The release round sets the real version here, in this one edit. */
+export const STATUS_PAGES_FLOOR = '0.4.10';
 
 /** Whether an entry's chain of `visibleWith` parents ends on an entry that asks nothing of its reader (`openChild`, raw). */
 function openParent(entries: readonly unknown[], index: number, seen: ReadonlySet<number> = new Set()): boolean {
@@ -1014,6 +1016,9 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'addOn.belongs',
   // An app's role held to the person's (or their team's) rows of an add-on's table (ADD_ON_ROWS_FLOOR).
   'roles.tables.own',
+  // Pages that say how far a row has come, by a private link, and the mails and texts that carry one (STATUS_PAGES_FLOOR).
+  'statusPages',
+  'outbox.statusLinks',
 ] as const;
 export type ManifestWordName = (typeof INSTALL_FLOOR_WORD_NAMES)[number];
 
@@ -1554,6 +1559,8 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'payments.withdraw': LEARNING_044_FLOOR,
   'addOn.belongs': ADD_ON_ROWS_FLOOR,
   'roles.tables.own': ADD_ON_ROWS_FLOOR,
+  statusPages: STATUS_PAGES_FLOOR,
+  'outbox.statusLinks': STATUS_PAGES_FLOOR,
 };
 
 /** The kinds of file a column takes from the release that cleans SVG and reads models and fonts whole (`ASSET_FILE_KINDS`). */
@@ -2308,6 +2315,8 @@ export function installFloorWords(document: unknown): ManifestWord[] {
   if (document['kind'] !== 'add-on') learning043Words(document, out);
   learningNextWords(document, out);
   addOnRowWords(document, out);
+  if (document['statusPages'] !== undefined) out.push({ word: 'statusPages', path: 'statusPages' });
+  if (isDoc(document['outbox']) && document['outbox']['statusLinks'] !== undefined) out.push({ word: 'outbox.statusLinks', path: 'outbox.statusLinks' });
   return out;
 }
 

@@ -467,6 +467,9 @@ const recipientSchema = z
   })
   .strict();
 
+/** A message kind that prints the link of the row it is about, and the outbox link naming that row when several could. */
+const statusLinkSchema = z.object({ kind: z.string().min(1).max(40), page: z.string().min(1).max(40), link: z.string().min(1).max(40).optional() }).strict();
+
 export const outboxSchema = z
   .object({
     table: refSchema,
@@ -615,6 +618,13 @@ export const outboxSchema = z
       .strict()
       .optional(),
     /**
+     * The kinds whose template may print `{{status_link}}`: the private link
+     * to the status page of the row the message is about, made when the
+     * message goes (`status-pages.ts`). A text may carry it too, to a page
+     * that shows no personal data. From Adminium 0.4.10.
+     */
+    statusLinks: z.array(statusLinkSchema).min(1).max(OUTBOX_PRODUCERS_MAX).optional(),
+    /**
      * At most {@link OUTBOX_PRODUCERS_MAX}:
      * a sanity bound, not a cost — each producer is one more check on a
      * write of its table and, for a reminder, one bounded query a minute.
@@ -626,6 +636,7 @@ export const outboxSchema = z
   })
   .strict();
 export type Outbox = z.infer<typeof outboxSchema>;
+export type StatusLinkKind = z.infer<typeof statusLinkSchema>;
 
 /**
  * One block of a template, in the shape the template store keeps. The `html`

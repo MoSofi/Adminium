@@ -388,8 +388,24 @@ export {
   type EmailTemplate,
   type EmailRowsData,
   type Outbox,
+  type StatusLinkKind,
   type OutboxProducer,
 } from './outbox.js';
+export {
+  STATUS_LINES_MAX,
+  STATUS_LINK_DAYS,
+  STATUS_LINK_DAYS_MAX,
+  STATUS_LINK_VARIABLE,
+  STATUS_PAGES_MAX,
+  neverOnStatusPage,
+  statusLinkColumn,
+  statusPageColumns,
+  statusPageSchema,
+  statusPagesSchema,
+  statusPersonal,
+  type StatusPage,
+  type StatusShown,
+} from './status-pages.js';
 export {
   PAGE_VIEWS_MAX,
   pageEnvelopeFieldSchema,
@@ -798,7 +814,7 @@ export {
   type PartOrigin,
 } from './compose.js';
 export { EMBED_MAX_PATHS, EMBED_MODES, embedOfDocument, frontendEmbedSchema, isEmbedPath, type EmbedMode, type EmbedScreen, type FrontendEmbed } from './embed.js';
-export { ADD_ON_INSTALL_BLOCKS, ADD_ON_ROWS_FLOOR, CONSENT_CONFIRM_FLOOR, DESK_INTAKE_FLOOR, FAMILY_FLOOR, FILE_COLUMN_EARLIER_MAX_BYTES, GATED_MEDIA_FLOOR, INSTALL_FLOOR_WORD_NAMES, LEARNING_GATES_FLOOR, PUBLIC_ENTRIES_EARLIER_MAX, QUIZ_FLOOR, REVIEW_MODERATION_FLOOR, SCHOOL_PEOPLE_FLOOR, SMS_WORDS_FLOOR, STAFF_PERSON_FLOOR, TIMETABLE_FLOOR, WORD_FLOORS, installFloorWords, type ManifestWord, type ManifestWordName } from './words.js';
+export { ADD_ON_INSTALL_BLOCKS, ADD_ON_ROWS_FLOOR, STATUS_PAGES_FLOOR, CONSENT_CONFIRM_FLOOR, DESK_INTAKE_FLOOR, FAMILY_FLOOR, FILE_COLUMN_EARLIER_MAX_BYTES, GATED_MEDIA_FLOOR, INSTALL_FLOOR_WORD_NAMES, LEARNING_GATES_FLOOR, PUBLIC_ENTRIES_EARLIER_MAX, QUIZ_FLOOR, REVIEW_MODERATION_FLOOR, SCHOOL_PEOPLE_FLOOR, SMS_WORDS_FLOOR, STAFF_PERSON_FLOOR, TIMETABLE_FLOOR, WORD_FLOORS, installFloorWords, type ManifestWord, type ManifestWordName } from './words.js';
 export {
   LEDGERS_MAX,
   LEDGER_ACTIONS_MAX,

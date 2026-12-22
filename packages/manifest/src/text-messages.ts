@@ -9,7 +9,9 @@
  *
  * A text is not private and a phone number gets reassigned, so nothing that
  * opens a door travels by SMS: no sign-in link, no minted link, no code, no QR
- * value. No template asks for a "YES" either, because a provider reads that
+ * value. The one exception is a status page's link (`{{status_link}}`): it
+ * only shows how far one row is, shows no personal data, ends by itself and
+ * can be renewed. No template asks for a "YES" either, because a provider reads that
  * reply as an opt-in. This file holds that check once: the validator asks it at
  * install and on save, and the send path asks it again for every message.
  *

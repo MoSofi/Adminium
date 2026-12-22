@@ -1,0 +1,145 @@
+// SPDX-License-Identifier: MIT
+/**
+ * A status page: what an app may say of it, and what it is refused. Whoever
+ * holds the link reads the page, so each refusal here is one thing a stranger
+ * with a forwarded mail does not get to see.
+ */
+import { describe, expect, it } from 'vitest';
+
+import { installFloorWords, STATUS_LINK_DAYS_MAX, STATUS_PAGES_FLOOR, statusPageColumns, statusPersonal, validateManifest, withoutModules, WORD_FLOORS } from '../src/index.js';
+import { deliveries } from './deliveries-fixture.js';
+import { workshop, type Doc } from './status-pages-fixture.js';
+
+const said = (doc: Doc): string[] => {
+  const result = validateManifest(doc);
+  return result.ok ? [] : result.issues.map((issue) => `${issue.path}: ${issue.message}`);
+};
+const changed = (change: (doc: Doc) => void): string => {
+  const doc = workshop();
+  change(doc);
+  return said(doc).join('\n');
+};
+const page = (doc: Doc): Doc => doc['statusPages'][0];
+const en = (text: string) => ({ 'en-US': text });
+const table = (doc: Doc, ref: string): Doc => doc['requiredSchema'].tables.find((one: Doc) => one['ref'] === ref);
+
+describe('a status page', () => {
+  it('is an app’s word and an add-on’s, from its own release', () => {
+    expect(said(workshop())).toEqual([]);
+    const addOn = deliveries({}, { statusPages: [{ id: 'delivery', table: 'stops', title: en('Your delivery'), steps: { column: 'state', path: [{ in: ['out'], label: en('On its way') }] }, until: { after: 'done_at' } }] });
+    const stops = table(addOn, 'stops');
+    stops['columns'].push({ ref: 'done_at', type: 'timestamptz', nullable: true });
+    expect(said(addOn)).toEqual([]);
+    expect(installFloorWords(workshop()).map((one) => one.word)).toEqual(expect.arrayContaining(['statusPages', 'outbox.statusLinks']));
+    expect([WORD_FLOORS['statusPages'], WORD_FLOORS['outbox.statusLinks']]).toEqual([STATUS_PAGES_FLOOR, STATUS_PAGES_FLOOR]);
+    expect(changed((doc) => (doc['compatibility'].minAdminiumVersion = '0.4.9'))).toContain('"statusPages" is read by Adminium 0.4.10 and later');
+  });
+
+  it('names a table of its own, once, and a moment its link ends after', () => {
+    expect(changed((doc) => (page(doc)['table'] = 'bikes'))).toContain('"bikes" is not a table of this manifest');
+    expect(changed((doc) => doc['statusPages'].push(structuredClone(page(doc))))).toContain('"repair" is declared twice');
+    expect(changed((doc) => (page(doc)['until'] = { after: 'bike' }))).toContain('"jobs.bike" is not a day or a moment that may be empty');
+    expect(changed((doc) => (page(doc)['until'] = { after: 'ready_at', days: STATUS_LINK_DAYS_MAX + 1 }))).not.toBe('');
+    expect(changed((doc) => delete page(doc)['until'])).not.toBe('');
+    expect(changed((doc) => (table(doc, 'jobs')['columns'].find((c: Doc) => c['ref'] === 'collected_at')['nullable'] = false))).toContain('a link works on while it is');
+  });
+
+  it('has steps of one choice column, a state in one of them', () => {
+    expect(changed((doc) => (page(doc)['steps'].column = 'bike'))).toContain('"jobs.bike" is not a choice of states');
+    expect(changed((doc) => page(doc)['steps'].path[0].in.push('lost'))).toContain('"lost" is not one of "state"\'s values');
+    expect(changed((doc) => page(doc)['steps'].path[1].in.push('waiting'))).toContain('"waiting" is a step already');
+    expect(changed((doc) => page(doc)['steps'].stopped[0].in.push('ready'))).toContain('"ready" is a step already');
+    expect(changed((doc) => (page(doc)['steps'].path[0].at = 'number'))).toContain('"jobs.number" is not a day or a moment');
+    // A state with no step is no mistake: the page shows no step for it.
+    expect(changed((doc) => page(doc)['steps'].path.splice(1, 1))).toBe('');
+  });
+
+  it.each([
+    ['desk_key', 'a secret'],
+    ['pickup_code', 'a code'],
+    ['mechanic_id', 'a member of staff'],
+    ['customer_id', 'a link to another row'],
+    ['extra', 'kept as json'],
+    ['id', 'kept as a key'],
+  ])('never shows %s, marked or not', (column, why) => {
+    for (const personal of [{}, { personal: true }]) expect(changed((doc) => page(doc)['show'].push({ column, label: en('It'), ...personal }))).toContain(`"jobs.${column}" is ${why}`);
+  });
+
+  it('shows personal data only when the page says so, and names it for the owner', () => {
+    expect(changed((doc) => page(doc)['show'].push({ column: 'pickup_address', label: en('Address') }))).toContain('"jobs.pickup_address" holds personal data');
+    const doc = workshop();
+    page(doc)['show'].push({ column: 'pickup_address', label: en('Address'), personal: true });
+    // The text would send the link to a page that now shows an address.
+    expect(said(doc).join('\n')).toContain('"job_ready_text" is a text, and "repair" shows personal data (jobs.pickup_address)');
+    doc['outbox'].statusLinks.pop();
+    doc['textTemplates'][0].locales['en-US'].body = '{{appName}}: your bike is ready.';
+    expect(said(doc)).toEqual([]);
+    expect(statusPersonal(doc)).toEqual([{ page: 'repair', table: 'jobs', column: 'pickup_address' }]);
+    expect(statusPersonal(workshop())).toEqual([]);
+    // Lines are read by the same people.
+    expect(changed((d) => page(d)['lines'].show.push({ column: 'phone', label: en('Phone') }))).toContain('"parts.phone" is not a column');
+    expect(
+      changed((d) => {
+        table(d, 'parts')['columns'].push({ ref: 'phone', type: 'text', maxLength: 20, nullable: true });
+        page(d)['lines'].show.push({ column: 'phone', label: en('Phone') });
+      }),
+    ).toContain('"parts.phone" holds personal data');
+  });
+
+  it('is never of a table that is closed to all but its people', () => {
+    for (const [word, value, why] of [
+      ['private', true, 'private'],
+      ['readLog', { subject: 'customer_id' }, 'read-logged'],
+    ] as const) {
+      expect(changed((doc) => (table(doc, 'jobs')[word] = value))).toContain(`"jobs" is ${why}: nobody reads it through a link`);
+    }
+    expect(changed((doc) => (table(doc, 'parts')['private'] = true))).toContain('"parts" is private: nobody reads it through a link');
+  });
+
+  it('draws a window between two of one kind, and lines through their link', () => {
+    expect(changed((doc) => (page(doc)['show'][3].to = 'due_on'))).toContain('a window runs between two times, two days or two moments');
+    expect(changed((doc) => (page(doc)['show'][0].to = 'bike'))).toContain('a window runs between');
+    expect(changed((doc) => (page(doc)['lines'].via = 'name'))).toContain('"parts.name" is not a link to "jobs"');
+    expect(changed((doc) => (page(doc)['person'] = 'bike'))).toContain('"jobs.bike" is not a link to whose row it is');
+  });
+
+  it('gives every column it reads, for the check of who may hand the link out', () => {
+    const columns = statusPageColumns(page(workshop()) as never).map((one) => `${one.table}.${one.column}`);
+    expect(columns).toEqual(['jobs.state', 'jobs.ready_at', 'jobs.collected_at', 'jobs.number', 'jobs.bike', 'jobs.total', 'jobs.from_at', 'jobs.to_at', 'jobs.due_on', 'parts.name', 'parts.qty']);
+  });
+});
+
+describe('a message that carries the link', () => {
+  it('is of a kind that is sent, to a page that is there, about a row the outbox names', () => {
+    expect(changed((doc) => (doc['outbox'].statusLinks[0].kind = 'later'))).toContain('"later" is not one of the outbox\'s kinds');
+    expect(changed((doc) => (doc['outbox'].statusLinks[0].page = 'order'))).toContain('"order" is not one of the statusPages');
+    expect(changed((doc) => delete doc['outbox'].links)).toContain('the outbox has no link to "jobs"');
+    expect(changed((doc) => doc['outbox'].statusLinks.push({ kind: 'job_ready', page: 'repair' }))).toContain('"job_ready" is named twice');
+    const two = (doc: Doc) => {
+      table(doc, 'messages')['columns'].push({ ref: 'old_job_id', type: 'fk', references: 'jobs', nullable: true });
+      doc['outbox'].links.old = 'old_job_id';
+    };
+    expect(changed(two)).toContain('the outbox has several links to "jobs" (job, old)');
+    expect(
+      changed((doc) => {
+        two(doc);
+        for (const entry of doc['outbox'].statusLinks) entry.link = 'job';
+      }),
+    ).toBe('');
+  });
+
+  it('prints it, and no other message does', () => {
+    expect(changed((doc) => doc['outbox'].statusLinks.shift())).toContain('"workshop-ready" prints {{status_link}}, which is filled only for a kind the outbox names in statusLinks: name "job_ready" there');
+    expect(changed((doc) => doc['outbox'].statusLinks.push({ kind: 'thanks', page: 'repair' }))).toContain('"thanks" is sent with "workshop-thanks", which prints no {{status_link}}');
+  });
+
+  it('goes with the page when the part it belongs to is not made', () => {
+    const doc = workshop();
+    table(doc, 'parts')['module'] = 'stock';
+    expect(withoutModules(doc, ['stock'])['statusPages'][0].lines).toBeUndefined();
+    table(doc, 'jobs')['module'] = 'stock';
+    const without = withoutModules(doc, ['stock']);
+    expect(without['statusPages']).toBeUndefined();
+    expect(without['outbox'].statusLinks).toBeUndefined();
+  });
+});
