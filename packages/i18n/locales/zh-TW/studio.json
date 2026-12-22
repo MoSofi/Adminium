@@ -2308,7 +2308,7 @@
       "title": "金鑰"
     },
     "notRegistered": {
-      "body": "請將 ADMINIUM_PUBLIC_API_ORIGINS 設為允許呼叫它的確切來源，然後重新啟動。在那之前，這些路由完全不會提供服務。",
+      "body": "在伺服器帶著所需設定啟動之前，它的路由完全不會提供服務。ADMINIUM_PUBLIC_API_ORIGINS 列出誰可以呼叫它：self 表示此伺服器的頁面，其他網站則填寫確切位址。",
       "title": "此伺服器未啟用"
     },
     "origins": {
@@ -2345,6 +2345,12 @@
     "toggle": {
       "hint": "關閉後會立即中止所有公開請求。不會刪除任何東西——金鑰、範圍與資料都會保留。",
       "label": "提供公開 API"
+    },
+    "needs": {
+      "where": "在伺服器的環境變數中設定以下內容（在專案中即其資料夾裡的 .env 檔案），然後重新啟動 Adminium：",
+      "copy": "複製",
+      "self": "在 ADMINIUM_PUBLIC_API_ORIGINS 的清單中以逗號隔開加入 self。這樣只有此伺服器自己提供的頁面可以呼叫 API，其他網站不行。",
+      "proxy": "此伺服器也接受其他電腦的連線。如果它位於反向代理之後，請設定第一項；如果只有這台電腦使用它，請設定第二項："
     }
   },
   "remap": {
@@ -2828,7 +2834,7 @@
       "failed": "開關未能切換，請再試一次。",
       "heading": "公開 API",
       "notRegistered": {
-        "body": "請設定 ADMINIUM_PUBLIC_API_ORIGINS 並重新啟動。在那之前，這些開關不會有任何作用。",
+        "body": "在伺服器帶著公開 API 所需的設定啟動之前，這些開關不會有任何作用。",
         "title": "此伺服器未啟用"
       }
     },
@@ -4209,7 +4215,7 @@
       }
     },
     "note": {
-      "notRegistered": "此伺服器未啟用公開 API。請設定 ADMINIUM_PUBLIC_API_ORIGINS 並重新啟動——之後在這裡建立的金鑰就能使用。",
+      "notRegistered": "此伺服器啟動時缺少公開 API 所需的設定，因此還沒有金鑰可用。設定之後，在這裡建立的金鑰就能使用。",
       "off": "公開 API 已關閉，因此目前所有金鑰都無法使用。",
       "offLink": "開啟伺服器設定"
     },
@@ -4456,6 +4462,7 @@
     "crumb": "應用程式",
     "sampleLedger": "Adminium 的範例記錄清單",
     "customerApiOff": "這些頁面可以開啟，但無法讀取或儲存任何內容：公開 API 已關閉。請在管理後台 › API 金鑰中開啟。",
+    "customerNotServed": "這些頁面可以開啟，但無法讀取或儲存任何內容：公開 API 已開啟，但此伺服器啟動時缺少提供它所需的設定。",
     "customerNoAccess": "這些頁面可以開啟，但無法讀取或儲存任何內容：安裝應用程式時未啟用其公開存取。請更新應用程式並允許它。",
     "phone": "手機應用程式",
     "phoneLine": "此應用程式附有給顧客用的手機應用程式。Adminium 不會提供給任何人：它在手機上執行，並用專屬金鑰存取訪客可以存取的內容。關閉顧客畫面也會讓它停止。",
@@ -4465,12 +4472,12 @@
     "customerConfigDecides": "這些頁面可以開啟，但無法讀取或儲存任何內容：此伺服器的 adminium.config.ts 不允許此應用程式的公開存取。請在其中將 apps.{key}.publicAccess 設為 true，然後重新啟動。",
     "customerTrouble": {
       "title": "顧客暫時還不能使用此應用程式",
+      "alsoNeeds": "只打開開關還不夠：此伺服器啟動時缺少公開 API 所需的設定。",
       "at": "開啟 {addresses} 的顧客會看到錯誤。",
       "switchOn": "開啟公開 API",
       "switching": "正在開啟…",
       "openApiKeys": "開啟 API 金鑰",
       "askAdmin": "請此伺服器上管理 API 金鑰的人開啟它。",
-      "notRegistered": "開關已開啟，但此伺服器啟動時沒有公開 API，因此尚未提供任何內容。開啟 API 金鑰查看它需要什麼。",
       "switchedOn": "公開 API 已開啟。顧客現在可以使用此應用程式了。"
     }
   },

@@ -2318,7 +2318,7 @@ export default {
       "title": "Clés"
     },
     "notRegistered": {
-      "body": "Définissez ADMINIUM_PUBLIC_API_ORIGINS avec les origines exactes autorisées à l’appeler, puis redémarrez. D’ici là, ces routes ne sont pas servies du tout.",
+      "body": "Ses routes ne sont pas servies du tout tant que le serveur n’est pas démarré avec ce qu’il leur faut. ADMINIUM_PUBLIC_API_ORIGINS indique qui peut l’appeler : self pour les pages de ce serveur, et l’adresse exacte de tout autre site.",
       "title": "Non activée sur ce serveur"
     },
     "origins": {
@@ -2355,6 +2355,12 @@ export default {
     "toggle": {
       "hint": "La désactiver arrête immédiatement toutes les requêtes publiques. Rien n’est supprimé — les clés, les portées et les données sont conservées.",
       "label": "Servir l’API publique"
+    },
+    "needs": {
+      "where": "Définissez ceci dans l’environnement du serveur (dans un projet, le fichier .env de son dossier), puis redémarrez Adminium :",
+      "copy": "Copier",
+      "self": "Ajoutez self à la liste de ADMINIUM_PUBLIC_API_ORIGINS, après une virgule. Les pages que ce serveur sert lui-même pourront appeler l’API, et aucun autre site.",
+      "proxy": "Ce serveur accepte aussi les connexions d’autres ordinateurs. S’il est derrière un proxy inverse, définissez la première ligne ; si seul cet ordinateur l’utilise, la seconde :"
     }
   },
   "remap": {
@@ -2838,7 +2844,7 @@ export default {
       "failed": "L’interrupteur n’a pas changé. Réessayez.",
       "heading": "API publique",
       "notRegistered": {
-        "body": "Définissez ADMINIUM_PUBLIC_API_ORIGINS et redémarrez. D’ici là, ces interrupteurs ne changent rien.",
+        "body": "Ces interrupteurs ne changent rien tant que le serveur n’est pas démarré avec ce dont l’API publique a besoin.",
         "title": "Non activée sur ce serveur"
       }
     },
@@ -4219,7 +4225,7 @@ export default {
       }
     },
     "note": {
-      "notRegistered": "L’API publique n’est pas activée sur ce serveur. Définissez ADMINIUM_PUBLIC_API_ORIGINS et redémarrez — les clés créées ici fonctionneront dès lors.",
+      "notRegistered": "Ce serveur a démarré sans ce dont l’API publique a besoin : aucune clé ne fonctionne encore. Les clés créées ici fonctionneront une fois que ce sera défini.",
       "off": "L’API publique est désactivée, donc aucune clé ne fonctionne pour le moment.",
       "offLink": "Ouvrir les paramètres du serveur"
     },
@@ -4466,6 +4472,7 @@ export default {
     "crumb": "Apps",
     "sampleLedger": "La liste des enregistrements d’exemple d’Adminium",
     "customerApiOff": "Ces pages s’ouvrent, mais elles ne peuvent rien lire ni enregistrer : l’API publique est désactivée. Activez-la dans Administration › Clés API.",
+    "customerNotServed": "Ces pages s’ouvrent, mais elles ne peuvent rien lire ni enregistrer : l’API publique est activée, mais ce serveur a démarré sans ce qu’il lui faut pour la servir.",
     "customerNoAccess": "Ces pages s’ouvrent, mais elles ne peuvent rien lire ni enregistrer : l’application a été installée sans son accès public. Mettez-la à jour et autorisez-le.",
     "phone": "Application mobile",
     "phoneLine": "Cette application a une application mobile pour les clients. Adminium ne la sert à personne : elle s’exécute sur un téléphone et atteint, avec une clé à elle, ce que les invités peuvent atteindre. Désactiver les écrans clients l’arrête aussi.",
@@ -4475,12 +4482,12 @@ export default {
     "customerConfigDecides": "Ces pages s’ouvrent, mais elles ne peuvent rien lire ni enregistrer : le fichier adminium.config.ts de ce serveur n’autorise pas l’accès public de l’application. Mettez-y apps.{key}.publicAccess à true, puis redémarrez.",
     "customerTrouble": {
       "title": "Les clients ne peuvent pas encore utiliser cette app",
+      "alsoNeeds": "L’interrupteur seul ne suffit pas : ce serveur a démarré sans ce dont l’API publique a besoin.",
       "at": "Les clients qui ouvrent {addresses} voient une erreur.",
       "switchOn": "Activer l’API publique",
       "switching": "Activation…",
       "openApiKeys": "Ouvrir les clés d’API",
       "askAdmin": "Demandez à une personne qui gère les clés d’API sur ce serveur de l’activer.",
-      "notRegistered": "L’interrupteur est activé, mais ce serveur a démarré sans API publique : rien n’est encore servi. Ouvrez les clés d’API pour voir ce qu’il lui faut.",
       "switchedOn": "L’API publique est activée. Les clients peuvent maintenant utiliser cette app."
     }
   },

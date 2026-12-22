@@ -3962,6 +3962,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       before: prior,
       after,
       currency,
+      zone: (childRules) => zoneFor(childRules, target),
       hold: !dry,
       ...(mode === 'after-commit' ? { max: Number.POSITIVE_INFINITY } : {}),
       // Adminium's own columns (a copy, the formulas over it): written as a settle writes, judged by no state or seal.
@@ -5053,7 +5054,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
         // And the order a line, a typed code or a refund is part of.
         const orders = pricing === null ? [] : await holdOrders(db, pricing, { target: within, rules, rows: [placed] });
         // A copy that follows its parent, read again from the parent as held: a change of it meanwhile would not have reached this row.
-        const followed = brand(await followNow({ db, dialect: target.dialect, rules, values: placed, currency, stamps: { table: target.table, stored: null } }));
+        const followed = brand(await followNow({ db, dialect: target.dialect, rules, values: placed, currency, stamps: { table: target.table, stored: null, zone: () => zoneFor(rules, target) } }));
         const counted = brand(afterCounted(rules, 'create', context.origin, followed, await claimSequences(rules, 'create', within, followed, opts.sequences)));
         const out = await insertWithCodes(within, counted, codes, input.mapError);
         // Its days, what they charge and who is told: in this transaction, so a refusal takes the row back too.
@@ -5487,7 +5488,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
                 ? brand({ ...prepared.checked, ...(await leave!.decide(trx, leaveHere)) })
                 : prepared.checked;
           // The root was prepared before the write began: a copy that follows its parent is read again from the parent, held.
-          const current = !dry && row === rootRow ? brand(await followNow({ db: trx, dialect: within.dialect, rules: prepared.rules, values: placed, currency, stamps: { table: within.table, stored: null } })) : placed;
+          const current = !dry && row === rootRow ? brand(await followNow({ db: trx, dialect: within.dialect, rules: prepared.rules, values: placed, currency, stamps: { table: within.table, stored: null, zone: () => zoneFor(prepared.rules, within) } })) : placed;
           const counted = dry ? current : brand(afterCounted(prepared.rules, 'create', context.origin, current, await claimSequences(prepared.rules, 'create', within, current, opts.sequences)));
           let out: { row: Row; values: CheckedRow };
           try {
@@ -5946,11 +5947,11 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
         // A copy that follows its parent, when the change moves the row to another parent: read from that parent as held.
         if (!dry && (rules?.copies ?? []).some((copy) => copy.follow === true && Object.prototype.hasOwnProperty.call(written, copy.via))) {
           // The copies only: the formulas that read them are worked out again just below, from the row as held.
-          const fresh = await followNow({ db, dialect: target.dialect, rules, values: { ...(prior ?? {}), ...written }, written: Object.keys(written), currency, stamps: { table: target.table, stored: prior } });
+          const fresh = await followNow({ db, dialect: target.dialect, rules, values: { ...(prior ?? {}), ...written }, written: Object.keys(written), currency, stamps: { table: target.table, stored: prior, zone: () => zoneFor(rules, target) } });
           const copied: Row = { ...written };
           for (const copy of rules?.copies ?? []) if (copy.follow === true && Object.prototype.hasOwnProperty.call(written, copy.via)) copied[copy.column] = fresh[copy.column];
-          // And a date worked out again from a copy read again (`stamp.follows`): none without the word.
-          for (const stamp of rules?.stamps ?? []) if (stamp.follows !== undefined && !sameValue(fresh[stamp.column], { ...(prior ?? {}), ...written }[stamp.column])) copied[stamp.column] = fresh[stamp.column];
+          // And a date or a moment worked out again from a copy read again.
+          for (const stamp of rules?.stamps ?? []) if (!sameValue(fresh[stamp.column], { ...(prior ?? {}), ...written }[stamp.column])) copied[stamp.column] = fresh[stamp.column];
           written = brand(copied);
         }
         // The price by the night again, from the row as held: another writer may have moved the dates it reads meanwhile.

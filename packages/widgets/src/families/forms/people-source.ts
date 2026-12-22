@@ -8,7 +8,8 @@ import { createContext, useContext } from 'react';
 
 import type { MentionPerson } from './mentions.js';
 
-export type PeopleSource = (query: string) => Promise<readonly MentionPerson[]>;
+/** The people whose name holds what was typed; or, with `ids`, who those ids are, whoever they are now. */
+export type PeopleSource = (query: string, ids?: readonly string[]) => Promise<readonly MentionPerson[]>;
 
 const PeopleSourceContext = createContext<PeopleSource | null>(null);
 

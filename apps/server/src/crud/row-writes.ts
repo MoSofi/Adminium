@@ -486,6 +486,11 @@ export interface StaffWriteOptions {
   parentLater?: boolean | undefined;
   /** A new row saved under a record this same save makes: what that record was sent (its owner is whose the row will be). */
   parentValues?: Row | undefined;
+  /**
+   * Whether the writer may be told that the person they name has no second factor yet: what an account has set up
+   * is for whoever manages people. Asked only on a refusal; anyone else reads that the person cannot open it, no more.
+   */
+  tellsWhy?: (() => Promise<boolean>) | undefined;
 }
 
 /** The tables read through this one, by the person its `column` holds (a listing with a link to a person's row is not asked). */
@@ -494,8 +499,8 @@ function readThrough(model: { tables: readonly EffectiveTable[] }, tableId: stri
 }
 
 /** The listing rule's refusal: the person column, and that its person could not open what it lists them on. */
-function cannotOpen(column: string): ValidationFailedError {
-  return new ValidationFailedError('Some values were refused.', { fields: { [column]: { code: 'cannot-open' } } });
+function cannotOpen(column: string, reason?: 'second-factor'): ValidationFailedError {
+  return new ValidationFailedError('Some values were refused.', { fields: { [column]: { code: 'cannot-open', ...(reason === undefined ? {} : { reason }) } } });
 }
 
 /** The model the listing rule reads: the tables (their ways and keys) and their links. */
@@ -508,10 +513,10 @@ export type ListingModel = { tables: readonly EffectiveTable[]; relations: RowLi
  * read once listed (see {@link assertListedCanOpen}). True for a column no
  * table is read through, with nothing read.
  */
-async function listedOpens(meta: MetaDb, db: Db, model: ListingModel, connectionId: string, table: EffectiveTable, column: string, userId: string, values: Row, before: Row | null): Promise<boolean> {
+async function listedOpens(meta: MetaDb, db: Db, model: ListingModel, connectionId: string, table: EffectiveTable, column: string, userId: string, values: Row, before: Row | null, asIf: { withSecondFactor?: boolean } = {}): Promise<boolean> {
   const opened = readThrough(model, table.id, column);
   if (opened.length === 0) return true;
-  const theirs = await resolvePermissionSet(meta, { kind: 'user', id: userId, label: userId });
+  const theirs = await resolvePermissionSet(meta, { kind: 'user', id: userId, label: userId }, asIf);
   const readable = opened.filter((other) => permissionSetAllows(theirs, `table:${connectionId}:${other.id}:read`));
   /*
    * And the very row this listing is against is one they would read once
@@ -816,7 +821,11 @@ export async function assertStaffColumns(ctx: RowLimitContext | null, meta: Meta
       const user = typeof named === 'string' ? await usersRepo(meta).findById(named) : null;
       if (user === null || user.status === 'suspended') throw new ValidationFailedError('Some values were refused.', { fields: { [column]: { code: 'not-found' } } });
       // Listed against rows of other tables: somebody who reads at least one of them (the listing rule, below).
-      if (opts.connectionId !== undefined && !(await listedOpens(meta, db, model, opts.connectionId, table, column, user.id, values, before))) throw cannotOpen(column);
+      if (opts.connectionId !== undefined && !(await listedOpens(meta, db, model, opts.connectionId, table, column, user.id, values, before))) {
+        // Their roles would open it, and wait for a second factor: said only to who may see people's accounts.
+        const waits = (await opts.tellsWhy?.()) === true && (await listedOpens(meta, db, model, opts.connectionId, table, column, user.id, values, before, { withSecondFactor: true }));
+        throw cannotOpen(column, waits ? 'second-factor' : undefined);
+      }
       /*
        * A ROW HANDED OVER GOES TO SOMEBODY WHO CAN WORK IT. Not to a person
        * who has not arrived or is a sample; not to one whose roles do not

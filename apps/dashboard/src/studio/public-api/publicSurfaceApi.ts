@@ -25,6 +25,9 @@ import { ApiError, api } from '../../app/api.js';
 
 export type PublicSide = 'staff' | 'customer';
 
+/** `origins`: no list at all. `self`: the list has no `self`. `proxy`: the server listens beyond this computer with no proxy named. */
+export type PublicApiMissing = 'origins' | 'self' | 'proxy';
+
 /** Mirrors `publicApiStateReply`. */
 export interface PublicApiState {
   /** Level 2 — the settings toggle this page owns. */
@@ -35,6 +38,8 @@ export interface PublicApiState {
    * rather than rendering a control that would silently do nothing.
    */
   registered: boolean;
+  /** What this server's own pages lack to call it, each a setting and a restart. Absent from an older server. */
+  missing?: PublicApiMissing[];
   origins: string[];
 }
 

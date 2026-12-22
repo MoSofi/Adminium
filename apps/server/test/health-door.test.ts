@@ -361,7 +361,12 @@ describe.each(LEGS)('health answers — %s', (dialect, available) => {
     expect(reason(await give('lena', { version: 3 }))).toBe('not-asked');
     expect((await health('lena')).json()['data']).toMatchObject({ form: null, kept: { state: 'kept' } });
     expect((await w.me('DELETE', '/health', 'lena')).json()['data'].withdrawn).toBe(true);
-    expect((await health('lena')).statusCode).toBe(404);
+    // Nothing asked and nothing kept: said so, as an answer and not as a failure, to her and to nobody else.
+    const none = await health('lena');
+    expect([none.statusCode, none.json()['data']]).toEqual([200, { form: null, kept: null, may: { answer: false, why: 'not-asked', both: false } }]);
+    expect((await health('jana', 3)).json()['data']).toMatchObject({ form: null, kept: null, may: { answer: false } });
+    expect((await health(null)).statusCode).toBe(404);
+    expect((await give('lena', { version: 3 })).statusCode).not.toBe(200);
     await form({ state: 'live', published: published(HEALTH, {}) });
   });
 

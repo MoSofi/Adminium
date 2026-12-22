@@ -83,6 +83,22 @@ function pauseRulesOf(word: MembershipEntry['plans']['memberPause'], row: Row, c
   };
 }
 
+/** Where a mapping's currency is read: the database's own, or a column of the app's one-row settings table. */
+export interface CurrencySources {
+  connectionCurrency(connectionId: string): Promise<string | null>;
+  setting?(connectionId: string, tableName: string, column: string): Promise<unknown>;
+}
+
+/** The currency an app's plans are sold in, or null: none is set yet, or each plan's own row says it (`column`). */
+export async function planCurrency(entry: Pick<MembershipEntry, 'plans'>, connectionId: string, sources: CurrencySources): Promise<string | null> {
+  const named = entry.plans.currency;
+  if ('fixed' in named) return named.fixed;
+  if ('connection' in named) return sources.connectionCurrency(connectionId);
+  if (!('setting' in named)) return null;
+  const held = await sources.setting?.(connectionId, named.setting.table, named.setting.column);
+  return typeof held === 'string' && held.trim() !== '' ? held.trim().toUpperCase() : null;
+}
+
 /** The plan a row of the plans table is, or null when it does not read whole. `currency` is the one the mapping names, read already. */
 export function planOf(entry: Pick<MembershipEntry, 'plans'>, key: string, row: Row, currency: string | null): MembershipPlan | null {
   const plans = entry.plans;

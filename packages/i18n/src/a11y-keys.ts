@@ -11,7 +11,7 @@
  *   pnpm --filter @adminium/i18n gen:a11y-keys
  */
 
-/** `namespace:key` — 4908 entries. */
+/** `namespace:key` — 4911 entries. */
 export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'addOns:failed.title',
   'addOns:noBundle.title',
@@ -798,6 +798,7 @@ export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'common:security.twoFactor.disableTitle',
   'common:security.twoFactor.enrollFailed',
   'common:security.twoFactor.hide',
+  'common:security.twoFactor.qr',
   'common:security.twoFactor.recovery.copy',
   'common:security.twoFactor.recovery.title',
   'common:security.twoFactor.reveal',
@@ -3546,6 +3547,7 @@ export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'studio:publicApi.keys.nameLabel',
   'studio:publicApi.keys.scopeIsAuthTitle',
   'studio:publicApi.keys.scopeLabel',
+  'studio:publicApi.needs.copy',
   'studio:publicApi.notRegistered.title',
   'studio:publicApi.scopes.connectionLabel',
   'studio:publicApi.scopes.deleteConfirm',
@@ -4342,6 +4344,7 @@ export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'ui:formDialog.control.reveal',
   'ui:formDialog.cta.create',
   'ui:formDialog.lines.remove',
+  'ui:formDialog.person.people',
   'ui:formDialog.quick.clear',
   'ui:formDialog.quick.nextWeek',
   'ui:formDialog.quick.pickDate',

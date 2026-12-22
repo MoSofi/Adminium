@@ -110,6 +110,7 @@ import {
   type SecuritySettings,
   type WorkspaceSettingsData,
 } from './workspaceApi.js';
+import { PublicApiNeeds } from '../public-api/PublicApiNeeds.js';
 import { LocalDatabasesCard } from './LocalDatabasesCard.js';
 import { BounceCard } from '../marketing/BounceCard.js';
 import { SenderMarketingBlock } from '../marketing/SenderMarketingBlock.js';
@@ -1636,10 +1637,17 @@ function PublicApiCard(): ReactNode {
             <Alert
               tone="info"
               title={t('studio:settingsHub.apiCard.notRegistered.title', 'Not enabled on this server')}
-              body={t(
-                'studio:settingsHub.apiCard.notRegistered.body',
-                'Set ADMINIUM_PUBLIC_API_ORIGINS and restart. Until then these switches change nothing.',
-              )}
+              body={
+                <>
+                  <p className="mb-2">
+                    {t(
+                      'studio:settingsHub.apiCard.notRegistered.body',
+                      'These switches change nothing until the server is started with what the public API needs.',
+                    )}
+                  </p>
+                  <PublicApiNeeds missing={current.missing ?? ['origins']} />
+                </>
+              }
             />
           </div>
         )}

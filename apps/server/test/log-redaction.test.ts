@@ -94,6 +94,8 @@ describe('secrets do not survive the log at any depth', () => {
     const out = logged((log) => {
       // otpauthUrl is a STRING containing the seed, so no key-name rule below it helps.
       log.info({ enroll: { otpauthUrl: `otpauth://totp/a?secret=${SECRET}` } }, 'totp');
+      // The seed drawn as a code: a reader of the log could scan it.
+      log.info({ enroll: { qrSvg: `<svg>${SECRET}</svg>` } }, 'code');
       // recoveryCodes is an ARRAY — a scrubber that only censored strings would print it.
       log.info({ result: { recoveryCodes: [SECRET, SECRET] } }, 'recovery');
       // export/redaction.ts already refuses to EXPORT last_error for this reason.

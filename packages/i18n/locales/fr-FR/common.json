@@ -1846,7 +1846,9 @@
         "title": "Enregistrez vos codes de récupération"
       },
       "reveal": "Afficher la clé de configuration",
-      "secretHelper": "Collez le lien de configuration dans votre application d’authentification, ou saisissez la clé à la main.",
+      "secretHelper": "Impossible de scanner ? Collez le lien de configuration dans votre application d’authentification, ou saisissez la clé à la main.",
+      "qr": "Code QR à scanner avec votre application d’authentification",
+      "scan": "Scannez ce code avec une application d’authentification sur votre téléphone, puis saisissez le code qu’elle affiche. Il n’est montré que maintenant.",
       "secret": "Clé de configuration",
       "title": "Authentification à deux facteurs"
     },

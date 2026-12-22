@@ -206,7 +206,8 @@ function rowLimitsOf(roles: readonly RoleRowsDraft[]): { rowLimits?: RowLimits }
 /** A table grant that changes rows: what nobody holds on a table of a part that is off. */
 const WRITES = /:(create|update|delete|import)$/;
 
-export async function resolvePermissionSet(meta: MetaDb, principal: RbacPrincipal): Promise<PermissionSet> {
+/** `withSecondFactor`: as if the person had set one up, to tell somebody what the missing one withholds. Never to decide what they may do. */
+export async function resolvePermissionSet(meta: MetaDb, principal: RbacPrincipal, asIf: { withSecondFactor?: boolean } = {}): Promise<PermissionSet> {
   const roles = rolesRepo(meta);
   if (principal.kind === 'api-key') {
     const role = await roles.findById(principal.roleId);
@@ -215,7 +216,7 @@ export async function resolvePermissionSet(meta: MetaDb, principal: RbacPrincipa
   }
   const held = await roles.rolesForUser(principal.id);
   // A role that needs a second factor asks whether the person has one; nobody else pays for the read.
-  const withoutSecondFactor = held.some((role) => role.secondFactor) && (await usersRepo(meta).findById(principal.id))?.totpEnabled !== true;
+  const withoutSecondFactor = asIf.withSecondFactor !== true && held.some((role) => role.secondFactor) && (await usersRepo(meta).findById(principal.id))?.totpEnabled !== true;
   const set = await resolveForRoles(meta, held, { withoutSecondFactor });
   // The people of the teams they lead: read only for someone a limit of theirs asks it of, so nobody else pays for it.
   const led = asksForTeam(set.rowLimits) ? await teamsRepo(meta).leadReach(principal.id) : { ids: [], capped: false };

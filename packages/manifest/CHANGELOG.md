@@ -1,5 +1,15 @@
 # @adminium/manifest
 
+## 0.4.11
+
+### Patch Changes
+
+- 86d0399: A row a visitor adds may name only rows they may see, and that now counts what they hold. Where a list is open only to people who hold something (a membership, an enrolment), a new row that points at one of its rows is refused unless the person holds that row, with the same answer as for a row that does not exist. Until now the filters, the owner and the parent of that list were asked, and not what it is open for, so trying numbers told which rows there are. This is asked where references were asked already: a create seen with a parent, a create with rows below it or a retry key, and a batch. The manifest check now warns where a create should have such a row checked, with the two ways to do it.
+  
+  A key you made by hand can now be refused where it named a row its person does not hold.
+- 5d94e89: A spot out of order is no longer counted as a free place. Where a class's room has its spots picked, the class has no more places than spots to stand on that day: it is full when those are taken, at the door, at the desk and for the waiting list, which opens, and books or offers nobody a place that isn't there. When the spot is back in order the list moves on at once. Somebody booked on a spot that breaks keeps their place, and with it one of the spots that work. A booking rule may name a column of the class where Adminium writes how many spots can be used (`spot.usable`), for a page that counts free places itself.
+- @adminium/add-on-contracts@0.4.11
+
 ## 0.4.10
 
 ### Patch Changes
