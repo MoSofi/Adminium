@@ -1827,7 +1827,7 @@ else that can be taken twice by mistake. Needs Adminium 0.3.28.
 
 | Field | Required | Rule |
 |---|---|---|
-| `resource` | yes | What is taken: a column of the table, usually a foreign key. Or two of them, `["teacher_id", "room_id"]`, for a row that takes both at once (needs Adminium 0.4.6); see below. |
+| `resource` | yes | What is taken: a column of the table, usually a foreign key. Or two of them, `["teacher_id", "room_id"]`, for a row that takes both at once (needs Adminium 0.4.9); see below. |
 | `start` | one of `start`, `day` | A `timestamptz` column: when the row starts, read in the venue's time zone. Comes with `minutes` or `end`, one of the two. |
 | `minutes` | with `start` | An `int` column: how long the row lasts. |
 | `end` | with `start` | A `timestamptz` column: when the row ends. It must be after the start. |
@@ -1901,7 +1901,7 @@ Needs Adminium 0.3.44.
 `timetable` sits on a table of dated rows (the classes of a studio) and makes them from a table of
 weekly slots: one row a slot a week, so many weeks ahead, on the venue's clock. It keeps the rows to
 come in step with their slot, leaves alone what somebody changed by hand, and writes down each row it
-could not make. Needs Adminium 0.4.6. An app's word only, never an add-on's.
+could not make. Needs Adminium 0.4.9. An app's word only, never an add-on's.
 
 ```json
 "timetable": {
@@ -1959,7 +1959,7 @@ nothing.
   hand stays.
 - Another weekday: an empty row moves to the new day of its week. One somebody is in stays on its day.
 - Switched off, ended, or a day that is closed: an empty row is deleted, or cancelled while other rows
-  still name it. One somebody is in stays until a person cancels it. If the slot or the day opens again,
+  still name it. One somebody is in stays until a person cancels it, or the last person takes their booking back. If the slot or the day opens again,
   the empty ones are made again.
 - A slot has one row a week. A week that has one already, a cancelled one too, gets no second: a
   cancelled class never comes back.
@@ -3567,6 +3567,25 @@ a person is read from:
 | a column | `column`: a staff column of this table. `set` says whom a writer limited on the table may put there: `self` (the default: only themselves), `team` (somebody in a team they lead) or `anyone`. With `person`, `column` is instead a link to a row of the app, and `person` names the staff column on that row (a ticket's `assignee_id` to an agent's `user_id`). |
 | a listing | `through`: `table` lists people against rows; `link` is the listing's column that equals this row's key, or this row's `on` column when it is not the key; `user` is the listing's staff column (or, with `person`, a link to a row that holds one). `from` and `to` are date columns of the listing: the listing counts from the first to the second, by the business's day, and either may be empty. `while` makes a listing row count only while another column of it holds one of some values (`{ "column": "kind", "in": ["helper"] }`) or is empty, or not (`{ "column": "ended_on", "isNull": true }`, for a nullable column): a member row whose end is set lists nobody, from that moment, on every read. Not the `user` or the `link` column. `while` needs Adminium 0.3.28. In place of `user`, `via`: a link of the listing, and the people of the row it points at are this row's people while the listing counts (a person is a teacher's while they hold a place in a class of the teacher's, or an active enrolment on a course of theirs). The row it points at is judged by its own ways; a listing's link takes none of the two links below, and a path crosses one at most. A rule's step to "the people listed" does not read such a listing. Needs Adminium 0.4.0-rc.19. `near` counts the listing around the day of a moment it holds: `{ "column": "starts_at", "daysBefore": 1, "daysAfter": 0 }` is from the day before a class to the end of its day, by the business's calendar (0 to 31 days either side; a `timestamptz` column). Needs Adminium 0.4.6. |
 | a parent | `via`: a link of this table. Whoever reaches the row it points at reaches this one. |
+
+**A stand-in.** A column way with `person` holds a writer who is limited on the table to themselves, so the
+front desk that runs a class's location could not put another teacher on it. `standIn` lets them, and only them:
+
+```json
+"belongs": [
+  { "through": { "table": "location_staff", "link": "location_id", "on": "location_id", "user": "user_id" } },
+  { "column": "teacher_id", "person": "user_id",
+    "standIn": { "roles": ["manager", "desk"], "place": "location_id",
+                 "among": { "table": "teacher_locations", "link": "teacher_id", "place": "location_id" } } }
+]
+```
+
+The writer holds one of `roles`, and is listed at the row's `place` by a `through` way on that column (with `on` and
+`user` alone), both where the row stands and where the save leaves it. The person they name is listed by `among` at
+that place: `link` holds what the column holds, `place` the place. They need no account. Anybody else is refused with
+`COLUMN_FORBIDDEN` (403): `details.reason` is `staff-column`, or `not-there` for a person not listed there. A teacher
+still neither gives a class away nor takes one, whatever role they hold at another location. The audit log keeps who
+put whom. Needs Adminium 0.4.9.
 
 A row is reached through at most two links (`via` of a table that is itself reached `via`
 another). The listing a way goes through cannot itself be reached through the table it lists

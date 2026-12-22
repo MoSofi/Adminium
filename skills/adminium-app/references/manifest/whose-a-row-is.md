@@ -30,6 +30,25 @@ a person is read from:
 | a listing | `through`: `table` lists people against rows; `link` is the listing's column that equals this row's key, or this row's `on` column when it is not the key; `user` is the listing's staff column (or, with `person`, a link to a row that holds one). `from` and `to` are date columns of the listing: the listing counts from the first to the second, by the business's day, and either may be empty. `while` makes a listing row count only while another column of it holds one of some values (`{ "column": "kind", "in": ["helper"] }`) or is empty, or not (`{ "column": "ended_on", "isNull": true }`, for a nullable column): a member row whose end is set lists nobody, from that moment, on every read. Not the `user` or the `link` column. `while` needs Adminium 0.3.28. In place of `user`, `via`: a link of the listing, and the people of the row it points at are this row's people while the listing counts (a person is a teacher's while they hold a place in a class of the teacher's, or an active enrolment on a course of theirs). The row it points at is judged by its own ways; a listing's link takes none of the two links below, and a path crosses one at most. A rule's step to "the people listed" does not read such a listing. Needs Adminium 0.4.0-rc.19. `near` counts the listing around the day of a moment it holds: `{ "column": "starts_at", "daysBefore": 1, "daysAfter": 0 }` is from the day before a class to the end of its day, by the business's calendar (0 to 31 days either side; a `timestamptz` column). Needs Adminium 0.4.6. |
 | a parent | `via`: a link of this table. Whoever reaches the row it points at reaches this one. |
 
+**A stand-in.** A column way with `person` holds a writer who is limited on the table to themselves, so the
+front desk that runs a class's location could not put another teacher on it. `standIn` lets them, and only them:
+
+```json
+"belongs": [
+  { "through": { "table": "location_staff", "link": "location_id", "on": "location_id", "user": "user_id" } },
+  { "column": "teacher_id", "person": "user_id",
+    "standIn": { "roles": ["manager", "desk"], "place": "location_id",
+                 "among": { "table": "teacher_locations", "link": "teacher_id", "place": "location_id" } } }
+]
+```
+
+The writer holds one of `roles`, and is listed at the row's `place` by a `through` way on that column (with `on` and
+`user` alone), both where the row stands and where the save leaves it. The person they name is listed by `among` at
+that place: `link` holds what the column holds, `place` the place. They need no account. Anybody else is refused with
+`COLUMN_FORBIDDEN` (403): `details.reason` is `staff-column`, or `not-there` for a person not listed there. A teacher
+still neither gives a class away nor takes one, whatever role they hold at another location. The audit log keeps who
+put whom. Needs Adminium 0.4.9.
+
 A row is reached through at most two links (`via` of a table that is itself reached `via`
 another). The listing a way goes through cannot itself be reached through the table it lists
 for. Each staff column a way names, and each link a `via` follows, should be first in one of the
@@ -83,17 +102,4 @@ on the parent reads every row and each changes only their own:
 "limits": { "notes": { "rows": {
   "read":   { "reach": "own" },
   "update": { "reach": "own", "by": "author_id" } } } }
-```
-
-A rep reads every note of the deals they reach, and changes the ones `author_id` names them in.
-The column must be a staff column (`rules.staff`).
-
-`notBy`, on an update or a delete reach, takes out the rows a staff column names the person in: of
-the row itself, or `<link>.<staff column>` of the row one of its foreign keys names. A sales
-manager changes her team's targets and never her own, and any starter's goal but her own:
-
-```json
-"limits": {
-  "targets":       { "rows": { "read": { "reach": "team" }, "update": { "reach": "team", "notBy": "rep_id" } } },
-  "starter_goals": { "rows": { "update": { "reach": "all", "notBy": "starter_id.user_id" } } } }
 ```

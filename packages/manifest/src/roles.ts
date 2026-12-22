@@ -298,8 +298,23 @@ export type ListingWhile = z.infer<typeof listingWhileSchema>;
 /** A listing counted only around the day of a moment it holds: from so many days before that day to so many after it. */
 const listingNearSchema = z.object({ column: refSchema, daysBefore: z.number().int().min(0).max(31), daysAfter: z.number().int().min(0).max(31) }).strict();
 
+/**
+ * `standIn`, on a way whose `column` links to a person's row (a class's teacher): who may put ANOTHER person there. A
+ * holder of one of `roles` who is listed at the row's `place` by one of the table's own listings (the front desk of the
+ * location), and only a person `among` lists at that place (somebody who teaches there). The person themself still
+ * neither gives the row away nor takes one: whoever reaches the row by being in that column is not listed at its place.
+ */
+const standInSchema = z
+  .object({
+    roles: z.array(z.string().regex(/^[a-z][a-z0-9-]*$/, 'a role key')).min(1).max(8),
+    place: refSchema,
+    among: z.object({ table: refSchema, link: refSchema, place: refSchema }).strict(),
+  })
+  .strict();
+export type StandIn = z.infer<typeof standInSchema>;
+
 export const belongsWaySchema = z.union([
-  z.object({ column: refSchema, person: refSchema.optional(), set: z.enum(STAFF_SET_RULES).optional(), identity: z.literal(true).optional() }).strict(),
+  z.object({ column: refSchema, person: refSchema.optional(), set: z.enum(STAFF_SET_RULES).optional(), identity: z.literal(true).optional(), standIn: standInSchema.optional() }).strict(),
   z
     .object({
       through: z
@@ -624,7 +639,7 @@ export function rowTablesOf(tables: readonly BelongsTableShape[]): RowTables {
  * people belong to directly, and a private table that is reached any way but
  * by its own staff columns.
  */
-export function belongsIssues<C extends ColumnShape>(tables: readonly BelongsTableShape[], index: TableIndex<C>, isStaff: (table: string, column: string) => boolean): ReferenceIssue[] {
+export function belongsIssues<C extends ColumnShape>(tables: readonly BelongsTableShape[], index: TableIndex<C>, isStaff: (table: string, column: string) => boolean, roles: readonly RoleShape[] = []): ReferenceIssue[] {
   const out: ReferenceIssue[] = [];
   const byRef = new Map(tables.map((table) => [table.ref, table]));
   // A listing counts by the day: a time of day would make "today" a question of whose clock.
@@ -685,6 +700,7 @@ export function belongsIssues<C extends ColumnShape>(tables: readonly BelongsTab
         if (table.private === true && way.person !== undefined) out.push({ path: [...at, 'person'], message: 'a private table is reached by its own staff columns only' });
         if (way.identity === true && way.person !== undefined) out.push({ path: [...at, 'identity'], message: 'an identity column holds the person itself: not a link to a row that names them' });
         if (way.identity === true && way.set !== undefined) out.push({ path: [...at, 'identity'], message: 'an identity column says who the row is about, so no writer picks it: remove "set"' });
+        if (way.standIn !== undefined) out.push(...standInIssues(table, way, way.standIn, index, roles, [...at, 'standIn']));
         return;
       }
       if (table.private === true) {
@@ -770,6 +786,38 @@ export function belongsIssues<C extends ColumnShape>(tables: readonly BelongsTab
       else if (answer === 'far') out.push({ path: [...at, 'via'], message: `a row is reached through at most ${String(BELONGS_VIA_MAX_STEPS)} links` });
       if (byRef.get(parent)?.private === true) out.push({ path: [...at, 'via'], message: `"${parent}" is private: no other table's rows are reached through it` });
     });
+  });
+  return out;
+}
+
+/** A listing that names its staff member itself and always counts: the only kind a stand-in's place is judged by. */
+const plainListing = (way: BelongsWay): { table: string; on: string } | null =>
+  'through' in way && way.through.on !== undefined && way.through.user !== undefined && [way.through.person, way.through.via, way.through.from, way.through.to, way.through.near, way.through.while].every((part) => part === undefined) ? { table: way.through.table, on: way.through.on } : null;
+
+/** Everything wrong with a way's `standIn`, as the manifest can see it. */
+function standInIssues<C extends ColumnShape>(table: BelongsTableShape, way: Extract<BelongsWay, { column: string }>, rule: StandIn, index: TableIndex<C>, roles: readonly RoleShape[], at: (string | number)[]): ReferenceIssue[] {
+  const out: ReferenceIssue[] = [];
+  const say = (path: (string | number)[], message: string) => void out.push({ path: [...at, ...path], message });
+  if (way.person === undefined) say([], `"${table.ref}.${way.column}" holds a staff member itself: a stand-in is put in a link to a person's row (person)`);
+  if (way.set === 'anyone') say([], '"set": "anyone" already lets everybody who may change the row put anybody there: remove one of the two');
+  const place = index.column(table.ref, rule.place);
+  if (place === undefined) say(['place'], `"${table.ref}" has no column "${rule.place}"`);
+  else if (!(table.belongs ?? []).some((other) => plainListing(other)?.on === rule.place)) say(['place'], `nobody is listed at "${table.ref}.${rule.place}": the table's "belongs" needs a listing on it that names its staff member (through with on and user, and nothing else)`);
+  const among = rule.among;
+  if (index.table(among.table) === undefined) say(['among', 'table'], `"${among.table}" is not a table of this manifest`);
+  else {
+    const same = (mine: ColumnShape | undefined, ref: string, key: 'link' | 'place') => {
+      const theirs = index.column(among.table, ref);
+      if (theirs === undefined) say(['among', key], `"${among.table}" has no column "${ref}"`);
+      else if (mine !== undefined && (mine.type !== theirs.type || (mine.type === 'fk' && mine.references !== theirs.references))) say(['among', key], `"${among.table}.${ref}" does not hold what "${table.ref}.${mine.ref}" holds`);
+    };
+    same(index.column(table.ref, way.column), among.link, 'link');
+    same(place, among.place, 'place');
+  }
+  rule.roles.forEach((key, r) => {
+    const role = roles.find((one) => one.key === key);
+    if (role === undefined) say(['roles', r], `"${key}" is not a role of this app`);
+    else if (![`table:@${table.ref}:update`, `table:@${table.ref}:create`].some((grant) => grantsOf(role, roles).has(grant))) say(['roles', r], `"${key}" may not change "${table.ref}", so it puts nobody there`);
   });
   return out;
 }

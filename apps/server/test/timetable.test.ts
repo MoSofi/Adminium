@@ -19,7 +19,7 @@ import { studio, type Studio } from './timetable-world.helpers.js';
 import { LEGS, said } from './whole-server.helpers.js';
 
 // The release that first reads the word.
-vi.mock('../src/version.js', async (original) => ({ ...(await original<typeof import('../src/version.js')>()), APP_VERSION: '0.4.6' }));
+vi.mock('../src/version.js', async (original) => ({ ...(await original<typeof import('../src/version.js')>()), APP_VERSION: '0.4.9' }));
 
 const ZONE = 'Europe/Berlin';
 const today = venueClock(new Date(), ZONE).day;
@@ -148,10 +148,24 @@ for (const [dialect, available] of LEGS) {
       expect(moved.filter((row) => row.day! <= want[2]!).map((row) => [row.id, row.day, row.start])).toEqual(want.map((day, n) => [rows[n]!.id, day, wall(day, '11:00')]));
       // The person takes the booking back: the class follows the slot at last.
       await change('bookings', booking, { state: 'cancelled' });
-      await s.change('owner', 'slots', one['id'], { minutes: 45 });
-      await s.jobs();
       expect((await s.classes(one['id']))[1]).toMatchObject({ id: rows[1]!.id, day: dayPlus(DAYS[1]!, next) });
       await change('slots', one['id'], { active: false });
+    });
+
+    it('takes a kept class away as its last person leaves, and asks for nothing while somebody is in it', async () => {
+      const one = await slot({ starts: '20:00' });
+      await s.jobs();
+      const rows = await s.classes(one['id']);
+      const [first, second] = [await book(rows[1]!.id, 'Eva'), await book(rows[1]!.id, 'Finn')];
+      await change('slots', one['id'], { active: false });
+      expect((await s.classes(one['id'])).map((row) => row.id)).toEqual([rows[1]!.id]);
+      const queued = async () => (await s.meta.db.selectFrom('adminium_jobs').select('id').where('kind', '=', 'app.timetable').where('status', '=', 'pending').execute()).length;
+      expect((await s.change('owner', 'bookings', first, { state: 'cancelled' })).statusCode).toBe(200);
+      expect(await queued()).toBe(0);
+      expect((await s.change('owner', 'bookings', second, { state: 'cancelled' })).statusCode).toBe(200);
+      expect(await queued()).toBe(1);
+      await s.jobs();
+      expect((await s.classes(one['id'])).map((row) => [row.id, row.state])).toEqual([[rows[1]!.id, 'cancelled']]);
     });
 
     it('never brings a cancelled class back, under its own day or another', async () => {

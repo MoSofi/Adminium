@@ -64,7 +64,8 @@ export function studioManifest(change: (tables: Record<string, Record<string, un
     { ref: 'rooms', keyField: 'name', belongs: byPlace, columns: [id, fk('place_id', 'places'), text('name')] },
     { ref: 'kinds', keyField: 'name', columns: [id, text('name'), int('kept_back', { default: 0 }), bool('list_on', true), ...ownRules] },
     { ref: 'pay_rules', keyField: 'name', columns: [id, text('name'), { ref: 'base', type: 'money', default: 0 }] },
-    { ref: 'teachers', keyField: 'name', columns: [id, text('name'), fk('pay_rule_id', 'pay_rules', opt)] },
+    { ref: 'teachers', keyField: 'name', columns: [id, text('name'), text('user_id', 64, { ...opt, rules: { staff: true } }), fk('pay_rule_id', 'pay_rules', opt)] },
+    { ref: 'teacher_places', columns: [id, fk('teacher_id', 'teachers'), fk('place_id', 'places')] },
     {
       ref: 'slots',
       belongs: byPlace,
@@ -77,7 +78,8 @@ export function studioManifest(change: (tables: Record<string, Record<string, un
     {
       ref: 'classes',
       keyField: 'title',
-      belongs: byPlace,
+      // Its place's staff, and its teacher; the front desk and the manager of the place may put another teacher of the place on it.
+      belongs: [...byPlace, { column: 'teacher_id', person: 'user_id', standIn: { roles: ['manager', 'desk'], place: 'place_id', among: { table: 'teacher_places', link: 'teacher_id', place: 'place_id' } } }],
       unique: [['slot_id', 'slot_on']],
       occupies: { resource: ['teacher_id', 'room_id'], start: 'starts_at', end: 'ends_at', countWhere: { column: 'state', values: ['planned', 'taught'] } },
       timetable: TIMETABLE,
@@ -118,9 +120,11 @@ export function studioManifest(change: (tables: Record<string, Record<string, un
     license: 'MIT',
     description: { key: 'd', fallback: 'Classes.' },
     categories: ['operations'],
-    compatibility: { minAdminiumVersion: '0.4.6' },
+    compatibility: { minAdminiumVersion: '0.4.9' },
     requiredSchema: { prefixed: true, tables },
     roles: [
+      { key: 'desk', name: 'Front desk', permissions: ['app:@:staff', ...['places', 'rooms', 'kinds', 'teachers', 'classes'].flatMap((table) => grants(table, 'read')), ...grants('classes', 'create', 'update')], limits: { classes: { rows: { read: own, update: own } } } },
+      { key: 'teacher', name: 'Teacher', permissions: ['app:@:staff', ...['teachers', 'classes'].flatMap((table) => grants(table, 'read')), ...grants('classes', 'update')], limits: { classes: { rows: { read: own, update: own } } } },
       {
         key: 'manager',
         name: 'Manager',
@@ -171,8 +175,8 @@ const num = (value: unknown): number | null => (value === null || value === unde
 const yes = (value: unknown): boolean => value === true || value === 1 || value === '1';
 
 /** The studio, open for business in Berlin: two places, a room or two each, three teachers, two kinds of class. */
-export async function studio(dialect: Dialect, change?: Parameters<typeof studioManifest>[0]): Promise<Studio> {
-  const s = await wholeServer(dialect, studioManifest(change), { people: { mia: ['manager'] } });
+export async function studio(dialect: Dialect, change?: Parameters<typeof studioManifest>[0], people: Record<string, readonly string[]> = {}): Promise<Studio> {
+  const s = await wholeServer(dialect, studioManifest(change), { people: { mia: ['manager'], ...people } });
   await s.meta.db.updateTable('adminium_connections').set({ timezone: 'Europe/Berlin' }).where('id', '=', s.connectionId).execute();
   const real = (ref: string): string => s.t(ref).slice(s.t(ref).lastIndexOf('.') + 1);
   const add: Studio['add'] = async (ref, values, who = 'owner') => {

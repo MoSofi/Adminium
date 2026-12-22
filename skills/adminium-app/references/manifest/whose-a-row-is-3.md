@@ -2,6 +2,15 @@
 
 # Manifest spec: Whose a row is
 
+A row of a table reached through its parent (`via`) is hung, by a writer held to some rows of it,
+only under a parent their reach of THAT table reaches: a parent that is theirs (or somebody's
+they lead, with `team`), or nobody's when the reach takes `unowned` rows. Reading the parent is
+not enough: the account manager above reads every won deal and comments only on a deal he is on
+(403, reason `parent-not-theirs`). A row a staff column of its own names them in (a stamp of
+its maker, say) is theirs whatever its parent, unless every reach of theirs on the table leaves a
+listing out (`notThrough`, above); a table that also lists people `through`, or reads a person
+from a linked row, is not judged this way.
+
 Apart from any limit, **the columns that decide whose a row is** (the staff columns the table's
 own `belongs` names) are changed only by somebody the stored row names in one of them, or who
 leads that person where the role's reach is `team`. Somebody who reaches the row another way (a
