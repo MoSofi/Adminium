@@ -13,6 +13,10 @@
       "types": "./vitest/index.d.ts",
       "default": "./vitest/index.js"
     },
+    "./vitest-shards": {
+      "types": "./vitest/shards.d.ts",
+      "default": "./vitest/shards.js"
+    },
     "./prettier": "./prettier.json"
   },
   "scripts": {

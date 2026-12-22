@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 import { coverage, workers } from '@adminium/config/vitest';
+import { shardSequencer } from '@adminium/config/vitest-shards';
 import { defineConfig } from 'vitest/config';
 
 /**
@@ -20,6 +21,8 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   test: {
     ...workers(),
+    // CI runs this suite in shards (`--shard=i/n`), dealt by measured file durations: packages/config/vitest/shards.js.
+    sequence: { sequencer: shardSequencer(new URL('./test/shard-timings.json', import.meta.url)) },
     /**
      * Floors are the WEAKEST configuration's reading, rounded down.
      *
@@ -44,7 +47,8 @@ export default defineConfig({
     // 584 total branches on consecutive runs, ~0.3 of a point — so a floor a
     // quarter-point under the measurement is decided by noise, not coverage.
     // Every number here still clears with room.
-    coverage: coverage({ statements: 93, branches: 90 }),
+    // Remapped from the source AST, as apps/server's is, so that merged shards count the branches an unsharded run counts.
+    coverage: { ...coverage({ statements: 93, branches: 90 }), experimentalAstAwareRemapping: true },
     hookTimeout: 60_000,
     testTimeout: 30_000,
   },

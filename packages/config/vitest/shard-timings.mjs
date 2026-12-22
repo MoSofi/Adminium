@@ -1,17 +1,18 @@
 // SPDX-License-Identifier: MIT
 /**
  * Write test/shard-timings.json from a vitest JSON report: each test file's
- * duration in milliseconds, keyed by its path from apps/server. The CI shards
- * are dealt by these numbers (test/shard-sequencer.ts).
+ * duration in milliseconds, keyed by its path from the package it is run in.
+ * The CI shards are dealt by these numbers (shards.js).
  *
- * `suite (server)` runs this over the merged report of every shard and
- * uploads the result as the `server-shard-timings` artifact. To refresh the
+ * `suite (server)` and `suite (meta)` run this over the merged report of every
+ * shard and upload the result as `<package>-shard-timings`. To refresh the
  * committed file, take it from a run that had MySQL on (the nightly, or a
  * dispatch with `mysql`), since those are the runs the limit has to fit:
  *
  *   gh run download <run id> -n server-shard-timings -D apps/server/test
+ *   gh run download <run id> -n meta-shard-timings -D packages/meta/test
  *
- * Usage (from apps/server): node scripts/shard-timings.mjs <report.json> [out]
+ * Usage (from the package): node ../../packages/config/vitest/shard-timings.mjs <report.json> [out]
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { relative, sep } from 'node:path';
@@ -19,7 +20,7 @@ import process from 'node:process';
 
 const [report, out = 'test/shard-timings.json'] = process.argv.slice(2);
 if (!report) {
-  process.stderr.write('usage: node scripts/shard-timings.mjs <vitest json report> [out]\n');
+  process.stderr.write('usage: node ../../packages/config/vitest/shard-timings.mjs <vitest json report> [out]\n');
   process.exit(2);
 }
 
