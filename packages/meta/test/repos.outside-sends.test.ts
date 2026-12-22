@@ -446,10 +446,15 @@ for (const dialect of TEST_DIALECTS) {
     it('keeps since when a place is in trouble, and tells once', async () => {
       await repo.trouble(channel.id, 'down', T0);
       await repo.trouble(channel.id, 'busy', T0 + 5);
-      expect(await repo.channel(channel.id)).toMatchObject({ trouble: 'down', troubleSince: T0, troubleToldAt: null });
+      expect(await repo.channel(channel.id)).toMatchObject({ trouble: 'busy', troubleSince: T0, troubleToldAt: null });
       await repo.markChannelTold(channel.id, 'trouble', T0 + 6);
       await repo.markChannelTold(channel.id, 'hold', T0 + 6);
       expect(await repo.channel(channel.id)).toMatchObject({ troubleToldAt: T0 + 6, holdToldAt: T0 + 6 });
+      // Another cause: still the same trouble since then, and told again only after a day.
+      await repo.trouble(channel.id, 'down', T0 + 7);
+      expect(await repo.channel(channel.id)).toMatchObject({ trouble: 'down', troubleSince: T0, troubleToldAt: T0 + 6 });
+      await repo.trouble(channel.id, 'busy', T0 + 7 + 86_400_000);
+      expect(await repo.channel(channel.id)).toMatchObject({ trouble: 'busy', troubleSince: T0, troubleToldAt: null });
       await repo.trouble(channel.id, null, T0 + 7);
       expect(await repo.channel(channel.id)).toMatchObject({ trouble: null, troubleSince: null });
       await repo.stampChannel(channel.id, { tickedAt: 1, sentAt: 2, lookedAt: 3, notBefore: 4 });
