@@ -140,6 +140,8 @@ const ownPaymentsSchema = z
      */
     country: refSchema.optional(),
     fee: refSchema.optional(),
+    /** The number of the till receipt a payment recorded by hand names (`till-receipt`). Without it, the number goes in `reference`. From Adminium 0.4.9. */
+    receipt: refSchema.optional(),
     amountUnit: z.enum(['units', 'minor']).optional(),
     /**
      * Dated money events (plan 92 LA21): a table of the app's own that
@@ -643,11 +645,20 @@ export function savedPartsIssues(m: SavedPartsManifest, index: TableIndex): Refe
         ['tip', kept.tip],
         ['country', kept.country],
         ['fee', kept.fee],
+        ['receipt', kept.receipt],
       ] as const;
       for (const [name, ref] of named) {
         if (ref !== undefined && !index.has(kept.table, ref)) out.push({ path: at('payments', name), message: `"${kept.table}" has no column "${ref}"` });
       }
       if (!index.has(kept.table, kept.method.column)) out.push({ path: at('payments', 'method', 'column'), message: `"${kept.table}" has no column "${kept.method.column}"` });
+      // Each way the business records by hand is one the payments' own column takes, in its words.
+      const method = index.column(kept.table, kept.method.column) as { type: string; enum?: readonly string[] } | undefined;
+      if (method?.type === 'enum') {
+        for (const way of m.payments?.handWays ?? []) {
+          const word = kept.method.values[way] ?? way;
+          if (!(method.enum ?? []).includes(word)) out.push({ path: at('payments', 'method', 'values'), message: `"${way}" is recorded by hand here (payments.handWays), and "${word}" is not one of "${kept.table}.${kept.method.column}"'s values: name the one it is` });
+        }
+      }
       // Adminium writes each payment's reference once, and it says the payment is the provider's: unique, and never a stranger's to write.
       // (A file made on an Adminium carries the table as the database has it: its unique index is read where it installs.)
       const reference = index.column(kept.table, kept.reference) as { type: string; unique?: boolean } | undefined;

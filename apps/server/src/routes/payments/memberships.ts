@@ -792,7 +792,7 @@ export function membershipStaffRoutes(deps: MembershipStaffDeps): FastifyPluginA
     /** A due period paid at the desk: the payment row the app keeps, as the manual payment writes it, then the period paid. */
     async function deskPayment(request: FastifyRequest, person: { id: string; label: string }, membership: Membership, entry: MembershipEntry, body: Extract<z.infer<typeof actionBody>, { action: 'desk-payment' }>): Promise<ActionAnswer> {
       await requireHandWay(meta, body.way);
-      receiptOf(body.way, body.reference, 'reference');
+      const receipt = receiptOf(body.way, body.reference, 'reference');
       const period = (await repo.periodsOf(membership.id)).find((one) => one.id === body.periodId);
       if (period === undefined || period.state !== 'due' || period.periodKey === null) return { ok: false, code: 'NOT_NOW', message: 'This period is not due.' };
       const ref = { kind: 'profile' as const, connectionId: membership.connectionId, tableName: entry.periods.table, rowKey: period.periodKey };
@@ -814,13 +814,14 @@ export function membershipStaffRoutes(deps: MembershipStaffDeps): FastifyPluginA
           return { ok: false, code: 'NOT_NOW', message: `This app's payments cannot be marked as paid by ${WAY_WORDS[body.way]}. Choose another way.` };
         }
         // The reference staff typed goes in the reference column; with none, the request's own key does.
-        const typed = body.reference === null || body.reference.trim() === '' ? null : body.reference.trim();
+        // A till receipt's number goes in the app's column for it, where it keeps one.
+        const typed = body.reference === null || body.reference.trim() === '' || (receipt !== null && into.receipt != null) ? null : body.reference.trim();
         const reference = typed ?? `${HAND_REFERENCE_PREFIX}${body.key}`;
         // Written already (a retry after a lost answer): the period's payment with this reference.
         if (await referenceOn(found, into, reference)) fresh = false;
         else {
           try {
-            const written = await writePaymentRow(recordDeps, payable, { ref, amount: period.amount, currency: period.currency, method, manual: true, note: body.reference, reference, paidAt: at, provider: null, approvalCode: null, cardLast4: null, actor, request });
+            const written = await writePaymentRow(recordDeps, payable, { ref, amount: period.amount, currency: period.currency, method, manual: true, note: body.reference, reference, paidAt: at, provider: null, approvalCode: null, cardLast4: null, receipt, actor, request });
             if (written === 'refused') return { ok: false, code: 'NOT_NOW', message: "The payment cannot be written into this period's payments." };
             if (membership.mode === 'test') await listPaymentOfSampleRow(recordDeps, payable, written);
           } catch (error) {

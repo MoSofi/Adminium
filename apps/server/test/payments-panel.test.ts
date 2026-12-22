@@ -446,6 +446,14 @@ describe.each(LEGS)('the Payment panel — %s', (dialect, available) => {
       expect((await record(owner, depositsId, deposit['id'], { way: 'till-receipt', receipt: '0418', amount: '60.00' })).statusCode).toBe(200);
       const [kept] = await keptPaymentsRepo(h.meta).forPayable({ kind: 'profile', connectionId: h.connectionId, tableName: depositsId, rowKey: String(deposit['id']) });
       expect(kept).toMatchObject({ method: 'till-receipt', methodNote: '0418' });
+      // An app with a column for the number keeps it there, and the reference stays Adminium's.
+      const profiles = payableProfilesRepo(h.meta);
+      const profile = (await profiles.byTable(h.connectionId, invoicesId))!;
+      const third = await sentInvoice('15.00');
+      await profiles.update(profile.id, { mapping: { ...profile.mapping!, payments: { ...profile.mapping!.payments, receipt: 'method_note' } } as PayableMapping });
+      expect((await record(clerk, invoicesId, third['id'], { way: 'till-receipt', receipt: '0417', amount: '15.00' })).statusCode).toBe(200);
+      expect((await paymentsOf(third)).map((row) => [String(row['payment_ref']).slice(0, 5), row['method_note']])).toEqual([['hand_', '0417']]);
+      await profiles.update(profile.id, { mapping: profile.mapping! });
       // Switched off by hand beside what the app says; never the last one, never one the app rules out.
       await setHandWays(h.meta, { card: false }, Date.now());
       expect(await offered()).toEqual(['bank-transfer', 'till-receipt']);

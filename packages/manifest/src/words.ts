@@ -939,6 +939,7 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'publicAccess.family',
   // The ways money is recorded by hand (FAMILY_FLOOR).
   'payments.handWays',
+  'payments.receipt',
   // Plan 92's review asks (LEARNING_REVIEW_FLOOR): a write the guardian alone makes for a student.
   'publicAccess.guardian.only',
   // The state a guardian link waits in again once an address change took its proofs.
@@ -1480,6 +1481,7 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'publicAccess.guardians.comesOfAge': FAMILY_FLOOR,
   'publicAccess.family': FAMILY_FLOOR,
   'payments.handWays': FAMILY_FLOOR,
+  'payments.receipt': FAMILY_FLOOR,
   'publicAccess.guardian.only': LEARNING_REVIEW_FLOOR,
   'publicAccess.guardians.invited': LEARNING_REVIEW_FLOOR,
   'belongs.throughVia': LEARNING_REVIEW_FLOOR,
@@ -1682,6 +1684,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
       if (status !== null && status['set'] !== undefined) out.push({ word: 'payments.statusSet', path: `payments.payables.${String(p)}.status.set` });
       if (payments !== null && payments['events'] !== undefined) out.push({ word: 'payments.events', path: `payments.payables.${String(p)}.payments.events` });
       if (payments !== null && (payments['country'] !== undefined || payments['fee'] !== undefined)) out.push({ word: 'payments.evidence', path: `payments.payables.${String(p)}.payments` });
+      if (payments !== null && payments['receipt'] !== undefined) out.push({ word: 'payments.receipt', path: `payments.payables.${String(p)}.payments.receipt` });
       const refundOn = isDoc(payable['refundOn']) ? payable['refundOn'] : null;
       if (refundOn !== null && ((isDoc(refundOn['before']) && refundOn['before']['binds'] !== undefined) || list(refundOn['moves']).some((move) => isDoc(move) && list(move['by']).includes('staff')))) {
         out.push({ word: 'payments.refundOnStaff', path: `payments.payables.${String(p)}.refundOn` });

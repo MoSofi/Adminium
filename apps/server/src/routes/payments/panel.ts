@@ -670,6 +670,7 @@ export function paymentPanelRoutes(deps: PaymentPanelDeps): FastifyPluginAsyncZo
         try {
           if (payable.recordInto.kind === 'table') {
             const into = payable.recordInto;
+            const referenced = into.receipt == null ? receipt : null;
             // The day typed is the shop's: noon on the shop's clock, so its date column and its moment both
             // say that day. Noon UTC is the next day already at UTC+12 and beyond (Fiji, New Zealand, Kiribati).
             const zone = (ref.connectionId === null ? null : await sources.table(ref.connectionId, into.tableName))?.target.timezone ?? 'UTC';
@@ -682,8 +683,9 @@ export function paymentPanelRoutes(deps: PaymentPanelDeps): FastifyPluginAsyncZo
                 method: body.way,
                 manual: true,
                 note,
-                // The till's own number, where there is one: one receipt is one payment.
-                reference: receipt ?? `${HAND_REFERENCE_PREFIX}${body.key}`,
+                // The till's own number, in the app's column for it; without one it is the reference, and one receipt is one payment.
+                reference: referenced ?? `${HAND_REFERENCE_PREFIX}${body.key}`,
+                receipt,
                 paidAt: shopNoon,
                 provider: null,
                 approvalCode: terminal ? body.approvalCode : null,
@@ -696,8 +698,8 @@ export function paymentPanelRoutes(deps: PaymentPanelDeps): FastifyPluginAsyncZo
               // The same key already wrote its row (a retry after a lost answer) — and only then: another
               // unique column colliding is a refusal, never "already on file".
               if (!isUniqueViolation(error)) throw error;
-              if (receipt !== null && (await referenceWritten(ref.connectionId!, into.tableName, into.reference, receipt))) throw new ValidationFailedError('This receipt number is on another payment already.', { field: 'receipt', reason: 'RECEIPT_USED' });
-              if (receipt !== null || !(await referenceWritten(ref.connectionId!, into.tableName, into.reference, `hand_${body.key}`))) throw error;
+              if (referenced !== null && (await referenceWritten(ref.connectionId!, into.tableName, into.reference, referenced))) throw new ValidationFailedError('This receipt number is on another payment already.', { field: 'receipt', reason: 'RECEIPT_USED' });
+              if (referenced !== null || !(await referenceWritten(ref.connectionId!, into.tableName, into.reference, `hand_${body.key}`))) throw error;
               already = true;
             }
           } else {
