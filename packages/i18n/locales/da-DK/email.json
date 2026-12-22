@@ -979,6 +979,7 @@
     "ends": "Dit medlemskab slutter {endsOn}. Indtil da forbliver alt som det er.",
     "look": "Vi kunne ikke straks knytte den til et medlemskab. Nogen ser på den og skriver til dig.",
     "undo": "Sendte du den ikke, eller har du fortrudt? Log ind inden da, og behold dit medlemskab.",
+    "undoNot": "Det er afsluttet hos betalingstjenesten og kan ikke fortrydes. Sendte du den ikke, eller har du fortrudt? Skriv til os, eller meld dig ind igen, når det er ophørt.",
     "notice": "Gem denne e-mail til dine optegnelser.",
     "footer": "{appName}",
     "endsLatest": "Dit medlemskab slutter senest {endsOn}. Indtil da forbliver alt som det er.",
@@ -1533,11 +1534,12 @@
   "membershipFormEnding": {
     "name": "Medlemskab ophører snart",
     "subject": "Dit medlemskab ophører den {endsOn} — {appName}",
-    "preheader": "Var det ikke dig? Log ind for at beholde det.",
+    "preheader": "På grund af en opsigelse, vi har modtaget.",
     "heading": "Dit medlemskab ophører den {endsOn}",
     "ends": "Dit medlemskab ophører den {endsOn} på grund af en opsigelse, vi modtog den {receivedAt}.",
     "keepAccount": "Var det ikke dig? Log ind på din konto hos os inden da for at beholde det.",
     "keep": "Var det ikke dig? Log ind på {page} inden da for at beholde det.",
+    "keepNot": "Var det ikke dig? Det er afsluttet hos betalingstjenesten og kan ikke fortrydes. Skriv til os, eller meld dig ind igen, når det er ophørt.",
     "footer": "{appName}"
   },
   "membershipPriceOffer": {

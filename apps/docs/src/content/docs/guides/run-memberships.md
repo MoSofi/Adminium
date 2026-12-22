@@ -210,8 +210,14 @@ until someone looks.
 ## PayPal: what is different
 
 - The REST app needs **Subscriptions**. The add-on's check says so when it may not use them.
-- A member can end a membership at PayPal only at once, and it cannot be taken back. A cancel at
-  the end of the period is kept by Adminium, which ends it when the paid time runs out.
+- PayPal ends a membership only at once, and it cannot be taken back. When a member cancels,
+  Adminium tells PayPal straight away, so nothing more is charged, and keeps the days already paid
+  for. The mails to the member say it cannot be taken back. A member bound by a minimum term is
+  charged to its end, and PayPal is told then.
+- **Before Adminium 0.4.7** such a cancel did not reach PayPal, and the member went on being charged.
+  Within an hour of the update Adminium finds those memberships and cancels them for good. It refunds
+  nothing by itself: it tells the payment managers how many members were charged after the end they
+  had asked for, and marks each "needs a look".
 - A change of what a member pays waits for them to approve it at PayPal, and applies from their next
   period. Until they approve, they keep their price.
 - PayPal has no card page: a member changes how they pay in their PayPal account.
@@ -295,8 +301,9 @@ the end of the period each member paid for. Nobody loses a paid day. Each member
 app's own mail. Every payment manager and the Super Admin are told.
 
 You choose a day at least three days ahead until which it can be taken back: each membership it
-cancelled whose paid time has not run out then renews as before. A paused membership paid by card
-ends at once at the service (its paid days still run), and that cannot be taken back.
+cancelled whose paid time has not run out then renews as before. A membership paid through PayPal,
+and a paused one paid by card, ends at once at the service (its paid days still run), and that
+cannot be taken back.
 
 You need this before:
 

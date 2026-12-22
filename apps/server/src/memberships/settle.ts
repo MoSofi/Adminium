@@ -20,7 +20,8 @@
  *      is paid time, recorded nowhere, and flagged.
  *   4. MONEY. A charged period refunded in full (or its dispute lost) paid
  *      for nothing; one with an open dispute is flagged and still counts
- *      (`money.ts`).
+ *      (`money.ts`). A plan of a fixed number of periods is told to end after
+ *      the last one, where the service keeps no count of its own.
  *   5. MOVE. The status, read by date (`states.ts`), compare-and-set on the
  *      membership's version; then the app's member row is brought in step.
  *      Never into past due while a period's bank debit is still processing,
@@ -41,6 +42,7 @@ import type { SubscriptionLookup } from '../payments/subscription-providers.js';
 import { MEMBERSHIPS_SETTLE_JOB } from './settle-job.js';
 import { mirrorMember, mirrorNewPeriod, mirrorPeriodState, type MirrorDeps } from './mirror.js';
 import { moneyStateOfAttempt } from './money.js';
+import { servedOut, type Served } from './served.js';
 import { moveFor, readProviderState, type LookReason } from './states.js';
 import { entryOf, quantityTimes } from './plans.js';
 
@@ -170,6 +172,12 @@ async function paidAttempt(deps: SettleDeps, periodsTable: string, membership: M
   return attempt.id;
 }
 
+/** Whether a plan of a fixed number of periods has been paid as often as it says, at a service that does not count them itself (`served.ts`). */
+export async function lastPeriodPaid(deps: MirrorDeps, entry: MembershipEntry, membership: Membership, leaving?: boolean): Promise<Served> {
+  const price = membership.priceId === null ? null : await membershipsRepo(deps.meta).price(membership.priceId);
+  return price === null || price.cyclesEnforced ? 'no' : servedOut(deps, entry, membership, price.maxCycles, leaving);
+}
+
 /** Asks the service how one membership stands and writes it down. */
 export async function settleMembership(deps: SettleDeps, membershipId: string): Promise<SettleOutcome> {
   const now = deps.now ?? (() => Date.now());
@@ -224,7 +232,7 @@ export async function settleMembership(deps: SettleDeps, membershipId: string): 
   }
 
   // 2. Check what the subscription still is.
-  const state = refOrThrow(await service.status(membership.subscriptionRef!));
+  let state = refOrThrow(await service.status(membership.subscriptionRef!));
   let look = lookAt(membership, state);
   if (look === 'binding') {
     await flag(deps, membership, look, now());
@@ -276,13 +284,22 @@ export async function settleMembership(deps: SettleDeps, membershipId: string): 
     else if (money === 'paid' && kept.state === 'disputed') await mirrorPeriodState(deps, entry, membership.connectionId, kept.periodKey, 'paid', 'disputed');
   }
 
+  // A plan of a fixed number of periods, at a service that keeps no count of its own: the last one paid, it is told to stop there.
+  if (state.status === 'active' && !state.cancelAtPeriodEnd && state.cancelAt === null && look !== 'price') {
+    // Leaving its plan only where the service holds the next one's price: a change never approved leaves nothing.
+    const last = await lastPeriodPaid(deps, entry, membership, next !== null);
+    if (last === 'yes') state = refOrThrow(await service.cancel(membership.subscriptionRef!, { at: 'period_end' }));
+    // Never ended early on a guess: a person counts. A reason it was marked for before stands.
+    else if (last === 'unsure' && !membership.needsLook) look ??= 'periodCount';
+  }
+
   // 5. The status, read by date, then the mirror.
   const paidThrough = paidThroughOf(await repo.periodsOf(membership.id));
   const moved = await moveWith(
     deps,
     membership,
     (current) => {
-      let reading = readProviderState(state, paidThrough, now());
+      let reading = readProviderState(state, paidThrough, now(), { trialEndsAt: current.status === 'trialing' || current.status === 'cancelling' ? current.trialEndsAt : null });
       // A bank debit still on its way may yet be paid: no past-due move while one is.
       if (reading.status === 'past_due' && processing && current.status !== 'past_due') reading = { ...reading, status: current.status };
       // A pause booked from paid-through: the service pauses at once, but the member keeps the days paid; the daily job moves it on the day.

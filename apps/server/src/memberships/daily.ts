@@ -8,12 +8,15 @@
  *     keeps it, until that sign-up ends);
  *   - `cancelling` ends once it is paid through;
  *   - a pay-link member who asked on the cancel page to end on a later day
- *     (`ends_on`) is cancelled once the period that reaches it is paid;
+ *     (`ends_on`) is cancelled once the period that reaches it is paid; so is
+ *     one bound to a later end at a service that ends only at once;
  *   - a pay-link member's next period is written due ahead of the end
  *     (`link.ts`), and a member still unpaid at `paid_through` turns `past_due` under
  *     the rule in force, and ends once its grace (or, under lock, the 30 days a
  *     late payment may still come in) has passed;
  *   - a pay-link sign-up nobody paid ends after two days;
+ *   - a plan of a fixed number of periods, all paid, whose service was never
+ *     told to stop, is told;
  *   - under the UK rules, a cancelled membership's end-of-contract notice,
  *     the reminders before a trial's first charge and before a renewal, and
  *     the renewal cooling-off notice go out (`uk.ts`);
@@ -28,6 +31,9 @@
  *     a fresh read of the service in this run, never a move down without one.
  *     With the service unreachable, or network features off, nothing moves.
  *
+ * Before all of these, once: cancels a payment service was never told of are
+ * made good (`lost-cancels.ts`).
+ *
  * Ending a pay-link membership voids its periods still due, which ends their
  * pay pages (the payments row-left watch); money that lands after that goes
  * to a person. Every move is compare-and-set on the version, so a run again,
@@ -39,10 +45,12 @@ import { membershipsRepo, type EnqueueJobInput, type Membership, type Membership
 import { z } from 'zod';
 
 import type { JobRegistry } from '../jobs/registry.js';
+import { cancelAtEnd } from './actions.js';
 import { renewLink, RENEW_DAYS_DEFAULT } from './link.js';
+import { healLostCancels } from './lost-cancels.js';
 import { PRICE_SWAP_LEAD_MS, swapPrice } from './staff.js';
 import { mirrorMember, mirrorPeriodState } from './mirror.js';
-import { entryOf, ServiceAway, settleMembership, type SettleDeps } from './settle.js';
+import { entryOf, lastPeriodPaid, ServiceAway, settleMembership, type SettleDeps } from './settle.js';
 import { DAY_MS, PROVIDER_RULE_CAP_MS, ruleOnPastDue } from './states.js';
 import { ukCovers, ukNoticesOf, type UkNoticeDeps } from './uk.js';
 import { sendUsPriceNotice } from './price-consent.js';
@@ -65,6 +73,8 @@ export type MembershipsDailyDeps = SettleDeps &
 
 export interface MembershipsDailyTally {
   ended: number;
+  /** Lost cancels made good (`lost-cancels.ts`). */
+  healed: number;
   /** Pay-link renewals written due. */
   renewed: number;
   /** Booked pauses begun. */
@@ -94,6 +104,8 @@ export function dueOf(membership: Membership, now: number, renewDaysBefore: numb
     if (status === 'trialing') return membership.trialEndsAt !== null && membership.trialEndsAt <= now && (membership.subscriptionRef !== null || stale) ? 'settle' : null;
     if (status === 'cancelling') return paidOut || membership.paidThrough === null ? 'settle' : null;
     if (status === 'past_due') return membership.graceEndsAt !== null && membership.graceEndsAt <= now ? 'settle' : null;
+    // A later end this service cannot be told ahead: told once the period that reaches it is paid.
+    if (status === 'active' && membership.endsOn !== null && membership.paidThrough !== null && membership.paidThrough >= membership.endsOn) return 'ends-on';
     // A pause booked from paid-through begins there, read from the service then.
     if (status === 'active' && membership.pauseFrom !== null && membership.pauseFrom <= now) return 'settle';
     // A price moved by staff: swapped at the service a few days before the renewal it starts at.
@@ -149,6 +161,12 @@ export async function runMembershipsDaily(deps: MembershipsDailyDeps, connection
   if (tables.length === 0) return tally;
   const entries = new Map<string, { settings: MembershipSettings; entry: MembershipEntry | null }>();
   for (const settings of tables) entries.set(`${settings.appKey}\u0000${settings.membersTable}`, { settings, entry: await entryOf(settings) });
+  // Cancels a payment service was never told of, looked for once.
+  try {
+    tally.healed += (await healLostCancels(deps, connectionId))?.healed ?? 0;
+  } catch {
+    tally.failed += 1;
+  }
   let after: string | null = null;
   for (;;) {
     const page = await repo.livePage(after, PAGE, connectionId);
@@ -194,6 +212,14 @@ export async function stepOne(deps: MembershipsDailyDeps, settings: MembershipSe
     });
     if (outcome === null) tally.away += 1;
     else tally.settled += 1;
+  } else if (due === null && membership.way === 'provider' && membership.status === 'active' && !membership.cancelAtPeriodEnd && membership.endsOn === null && (await lastPeriodPaid(deps, entry, membership).then((last) => last === 'yes' || (last === 'unsure' && !membership.needsLook)))) {
+    // Its fixed number of periods is paid and its service was not told: told now, not once it has charged another. One nobody can count is marked for a person.
+    const outcome = await settleMembership(deps, membership.id).catch((error: unknown) => {
+      if (error instanceof ServiceAway) return null;
+      throw error;
+    });
+    if (outcome === null) tally.away += 1;
+    else tally.settled += 1;
   } else if (due === 'pause') {
     const paused = await repo.move(membership.id, membership.version, { status: 'paused', renewsOn: null }, at);
     if (paused !== null) {
@@ -204,6 +230,10 @@ export async function stepOne(deps: MembershipsDailyDeps, settings: MembershipSe
     if ((await swapPrice(deps, entry, membership, at)) === 'swapped') tally.priced += 1;
   } else if (due === 'renew') {
     if ((await renewLink(deps, entry, membership, settings.renewDaysBefore, at)) === 'written') tally.renewed += 1;
+  } else if (due === 'ends-on' && membership.way === 'provider') {
+    const told = await cancelAtEnd(deps, entry, membership, null);
+    if (told.ok) tally.settled += 1;
+    else tally.away += 1;
   } else if (due === 'ends-on') {
     const moved = await repo.move(membership.id, membership.version, { cancelAtPeriodEnd: true, status: 'cancelling', renewsOn: null }, at);
     if (moved !== null && moved.memberKey !== null) await mirrorMember(deps, entry, moved);
@@ -220,7 +250,7 @@ export async function stepOne(deps: MembershipsDailyDeps, settings: MembershipSe
 }
 
 /** An empty tally. */
-export const noTally = (): MembershipsDailyTally => ({ ended: 0, renewed: 0, paused: 0, priced: 0, pastDue: 0, settled: 0, away: 0, notices: 0, decided: 0, failed: 0 });
+export const noTally = (): MembershipsDailyTally => ({ ended: 0, healed: 0, renewed: 0, paused: 0, priced: 0, pastDue: 0, settled: 0, away: 0, notices: 0, decided: 0, failed: 0 });
 
 const payloadSchema = z.object({ connectionId: z.string().min(1).max(64) }).strict();
 

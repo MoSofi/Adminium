@@ -201,6 +201,7 @@ export default {
       "prices": "Memberships of {app} on a price set at {provider}, not one of its plans: {n}.",
       "pastDue": "Memberships of {app} past due: {n}.",
       "stuck": "Events about memberships that could not be settled: {n}.",
+      "chargedAfter": "Memberships of {app} that PayPal went on charging after the member had cancelled: {n}. They are cancelled for good now, and nothing was refunded. See Payments → Memberships, and give back what was charged after each cancellation.",
       "endedTalking": "A membership ended here, and its subscription at {provider} still sends news. Check that {provider} stopped charging it.",
       "silent": "Memberships renewed at {provider} and no news came. Renewals are found by asking, more slowly.",
       "putRight": "Member rows of {app} that no longer said what their memberships do, now put right: {n}.",
@@ -347,12 +348,14 @@ export default {
     "lapsed": "The renewal failed and the payment service gave up. The member can come back by paying.",
     "look": {
       "amount": "A period was charged another amount than the price this membership keeps.",
+      "chargedAfter": "PayPal went on charging after the member had cancelled. The membership is cancelled for good now. Give back what was charged after the cancellation.",
       "binding": "The subscription at the payment service is not the one this membership signed up for. The member has no access until someone looks.",
       "discounted": "A discount applies at the payment service. The member has no access until someone looks.",
       "foreign": "The subscription was changed at the payment service in a way Adminium never makes. The member has no access until someone looks.",
       "mapping": "The app's memberships could not be read.",
       "noMoney": "A period is marked paid at the payment service with no payment behind it.",
       "other": "Something about this membership needs a look.",
+      "periodCount": "This plan has a fixed number of payments, and the member changed plans on the way. Adminium cannot tell how many were paid on this plan, so it did not end the membership. Count them, and cancel it once the last one is paid.",
       "price": "The payment service charges another price than the one this membership keeps.",
       "second": "A second subscription for this membership was found at the payment service: it was cancelled and what it took refunded."
     },

@@ -5580,8 +5580,8 @@ export default {
         "stateUntil": "Každé členství skončí na konci svého období, zadáno {date}: zatím {count, plural, one {# členství} few {# členství} many {# členství} other {# členství}}. Lze vzít zpět do {until}.",
         "tooLate": "Den, do kdy to šlo vzít zpět, uplynul.",
         "nothingToUndo": "Není co vzít zpět.",
-        "pausedAtOnce": "Pozastavené členství placené kartou skončí u platební služby okamžitě. Zaplacené dny dál běží, ale u něj to nelze vzít zpět.",
-        "undoneExcept": "Vzato zpět, kromě {count, plural, one {# pozastaveného členství: skončilo} few {# pozastavených členství: skončila} many {# pozastaveného členství: skončilo} other {# pozastavených členství: skončila}} u platební služby a skončí, až vyprší zaplacené dny."
+        "pausedAtOnce": "Členství placené přes PayPal skončí u PayPalu okamžitě a pozastavené členství placené kartou u své platební služby. Zaplacené dny dál běží, ale u nich to nelze vzít zpět.",
+        "undoneExcept": "Vzato zpět, kromě {count, plural, one {# členství: skončilo} few {# členství: skončila} many {# členství: skončilo} other {# členství: skončila}} u platební služby a skončí, až vyprší zaplacené dny."
       },
       "fail": "Když se obnovení nepovede",
       "failHelp": "Nic není předvoleno. Zvolte, co se hodí k vašemu podnikání.",

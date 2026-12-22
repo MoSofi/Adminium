@@ -201,6 +201,7 @@ export default {
       "prices": "Mitgliedschaften von {app} zu einem bei {provider} festgelegten Preis statt zu einem ihrer Tarife: {n}.",
       "pastDue": "Überfällige Mitgliedschaften von {app}: {n}.",
       "stuck": "Ereignisse zu Mitgliedschaften, die nicht verbucht werden konnten: {n}.",
+      "chargedAfter": "Mitgliedschaften von {app}, für die PayPal nach der Kündigung weiter abgebucht hat: {n}. Sie sind jetzt endgültig gekündigt; erstattet wurde nichts. Sehen Sie unter Zahlungen → Mitgliedschaften nach und zahlen Sie zurück, was nach der jeweiligen Kündigung abgebucht wurde.",
       "endedTalking": "Eine Mitgliedschaft wurde hier beendet, doch ihr Abonnement bei {provider} meldet sich weiter. Prüfen Sie, ob {provider} keine Zahlungen mehr einzieht.",
       "silent": "Bei {provider} wurden Mitgliedschaften verlängert, aber es kam keine Nachricht. Verlängerungen werden nun langsamer durch Nachfragen gefunden.",
       "putRight": "Mitgliederzeilen von {app}, die nicht mehr zu ihren Mitgliedschaften passten und korrigiert wurden: {n}.",
@@ -347,12 +348,14 @@ export default {
     "lapsed": "Die Verlängerung ist fehlgeschlagen, und der Zahlungsdienst hat aufgegeben. Das Mitglied kann durch Bezahlen zurückkommen.",
     "look": {
       "amount": "Ein Zeitraum wurde mit einem anderen Betrag berechnet als dem Preis, den diese Mitgliedschaft behält.",
+      "chargedAfter": "PayPal hat nach der Kündigung des Mitglieds weiter abgebucht. Die Mitgliedschaft ist jetzt endgültig gekündigt. Zahlen Sie zurück, was nach der Kündigung abgebucht wurde.",
       "binding": "Das Abonnement beim Zahlungsdienst ist nicht das, mit dem diese Mitgliedschaft abgeschlossen wurde. Das Mitglied hat keinen Zugang, bis jemand nachsieht.",
       "discounted": "Beim Zahlungsdienst gilt ein Rabatt. Das Mitglied hat keinen Zugang, bis jemand nachsieht.",
       "foreign": "Das Abonnement wurde beim Zahlungsdienst auf eine Weise geändert, die Adminium nie vornimmt. Das Mitglied hat keinen Zugang, bis jemand nachsieht.",
       "mapping": "Die Mitgliedschaften der App konnten nicht gelesen werden.",
       "noMoney": "Ein Zeitraum ist beim Zahlungsdienst als bezahlt markiert, ohne dass eine Zahlung dahintersteht.",
       "other": "An dieser Mitgliedschaft muss jemand etwas prüfen.",
+      "periodCount": "Dieser Tarif hat eine feste Zahl an Zahlungen, und das Mitglied hat zwischendurch den Tarif gewechselt. Adminium kann nicht sicher sagen, wie viele davon auf diesen Tarif entfielen, und hat die Mitgliedschaft nicht beendet. Zählen Sie nach und kündigen Sie sie, sobald die letzte bezahlt ist.",
       "price": "Der Zahlungsdienst berechnet einen anderen Preis als den, den diese Mitgliedschaft behält.",
       "second": "Beim Zahlungsdienst wurde ein zweites Abonnement für diese Mitgliedschaft gefunden: Es wurde gekündigt und das Abgebuchte erstattet."
     },

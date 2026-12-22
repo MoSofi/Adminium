@@ -39,6 +39,8 @@ export const LOOKS = {
   amount: 'A period was charged another amount than the price this membership keeps.',
   noMoney: 'A period is marked paid at the payment service with no payment behind it.',
   mapping: "The app's memberships could not be read.",
+  periodCount: 'The plan has a fixed number of payments and the member changed plans on the way: how many were paid on this one is not certain, so it was not ended.',
+  chargedAfter: 'The payment service went on charging after the member had cancelled. It is cancelled for good now; nothing was refunded.',
   second: 'A second subscription for this membership was found at the payment service: it was cancelled and what it took refunded.',
 } as const;
 export type LookReason = keyof typeof LOOKS;
@@ -70,8 +72,10 @@ export interface ProviderReading {
  * is the end of what the member paid for as the engine holds it (its paid
  * periods, less a refunded or lost one).
  */
-export function readProviderState(state: Pick<SubscriptionState, 'status' | 'currentPeriodEnd' | 'firstChargeAt' | 'cancelAtPeriodEnd' | 'cancelAt' | 'pausedBy'>, paidThrough: number | null, now: number, opts: { staffEndedNow?: boolean } = {}): ProviderReading {
-  const ahead = paidThrough !== null && paidThrough > now;
+export function readProviderState(state: Pick<SubscriptionState, 'status' | 'currentPeriodEnd' | 'firstChargeAt' | 'cancelAtPeriodEnd' | 'cancelAt' | 'pausedBy'>, paidThrough: number | null, now: number, opts: { staffEndedNow?: boolean; trialEndsAt?: number | null } = {}): ProviderReading {
+  // A trial cancelled at a service that ends only at once runs to its own end here.
+  const until = paidThrough ?? opts.trialEndsAt ?? null;
+  const ahead = until !== null && until > now;
   const ending = state.cancelAtPeriodEnd || state.cancelAt !== null;
   const renewsOn = ending || state.status === 'ended' || state.status === 'lapsed' || state.status === 'paused' ? null : state.currentPeriodEnd;
   const reading = (status: MembershipStatus, trialEndsAt: number | null = null): ProviderReading => ({ status, renewsOn: status === 'pending' ? null : renewsOn, cancelAtPeriodEnd: ending, trialEndsAt });
