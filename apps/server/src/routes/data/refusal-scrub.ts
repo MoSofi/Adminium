@@ -32,7 +32,7 @@ import { stringsOf } from '../../crud/read-view.js';
 import type { RowLimitContext } from '../../crud/row-limit.js';
 import { rowTestOf } from '../../crud/row-limit-context.js';
 import { reachedKeys } from '../../crud/row-writes.js';
-import type { Db } from '../../crud/write-context.js';
+import type { Db } from '../../crud/capacity/count.js';
 
 /** What a refusal may always say: where it happened and which rule, never a value of the row. */
 const STRUCTURAL: ReadonlySet<string> = new Set([
