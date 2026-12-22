@@ -236,6 +236,9 @@ const DESCRIPTIONS = {
   roles: 'RBAC roles, their permission sets, and which rows each reaches',
   'scheduled-reports': 'Recurring exports delivered on a schedule',
   'schema-import': 'Parse a schema file (SQL, Prisma, Drizzle, the JSON IR, …) into the IR',
+  'status-links':
+    'A record’s status page by private link: which pages a table’s records have, a link to copy, a new one that ends ' +
+    'the old, ending it, and the links one person copied, for whoever manages accounts',
   search: 'Cross-resource search for the command palette',
   surfaces: 'Hosted app surfaces — placement in the dashboard, and attaching your own domains',
   settings: 'Instance settings — defaults, branding, email, security, telemetry',
