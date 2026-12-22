@@ -2065,6 +2065,8 @@ export interface AdminiumOutsideSendsTable {
   source: string;
   number: string;
   day: string;
+  /** Another day than its own, chosen by a person. */
+  asDay: string | null;
   currency: string;
   total: number;
   tax: number | null;
@@ -2108,6 +2110,8 @@ export interface AdminiumOutsidePartsTable {
   tableName: string;
   rowKey: string;
   aspect: string;
+  /** What of the row was booked: whole minor units by line. */
+  figures: JsonColumn | null;
 }
 
 export interface AdminiumPictureUseTable {

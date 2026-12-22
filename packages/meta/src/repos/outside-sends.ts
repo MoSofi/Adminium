@@ -16,11 +16,12 @@
  * ended. While it stands a send may be neither left out nor approved anew.
  */
 import type { Selectable, Updateable } from 'kysely';
+import { z } from 'zod';
 
 import type { MetaDb } from '../connect.js';
 import { newId } from '../ids.js';
 import type { AdminiumOutsideChannelsTable, AdminiumOutsideSendsTable } from '../schema/tables.js';
-import { affected, isDuplicateKeyError } from './util.js';
+import { affected, isDuplicateKeyError, packJson, readJsonOrNull } from './util.js';
 
 export const OUTSIDE_SEND_STATES = ['prepared', 'approved', 'looking', 'putting', 'unsure', 'sent', 'needs-you', 'closed-month', 'left-out'] as const;
 export type OutsideSendState = (typeof OUTSIDE_SEND_STATES)[number];
@@ -32,7 +33,8 @@ export const OUTSIDE_PERSON_HOLDS = ['copied', 'restored', 'away', 'stopped', 'p
 export type OutsideHold = (typeof OUTSIDE_PASSING_HOLDS)[number] | (typeof OUTSIDE_PERSON_HOLDS)[number];
 
 export type OutsideDrift = 'changed' | 'void' | 'gone' | 'twice' | 'app';
-export type OutsideHow = 'put' | 'found' | 'hand';
+/** `put`: created by us. `found`: there already. `hand`: a person said so. `file`: written into a file. */
+export type OutsideHow = 'put' | 'found' | 'hand' | 'file';
 
 export interface OutsideChannel {
   id: string;
@@ -70,6 +72,8 @@ export interface OutsideSend {
   source: string;
   number: string;
   day: string;
+  /** Another day than its own, chosen by a person: its month is closed. */
+  asDay: string | null;
   currency: string;
   total: number;
   tax: number | null;
@@ -107,8 +111,28 @@ export interface OutsidePart {
   connectionId: string;
   tableName: string;
   rowKey: string;
-  /** What about the row this send is. `whole` unless said. */
+  /** Which matter about the row this send is, at most 16 characters. `whole` unless said. */
   aspect?: string;
+  /** What of the row it books, so a later change can be booked as a difference. */
+  figures?: PartFigures | null;
+}
+
+/** Whole minor units by line. The names are the rules' own (`sales`, `cards`), never a person's. */
+export const partFiguresSchema = z.record(z.string().regex(/^[a-z0-9][a-z0-9_.:-]{0,39}$/), z.union([z.number().int(), z.array(z.number().int()).max(8)]));
+export type PartFigures = z.infer<typeof partFiguresSchema>;
+
+/** A row's part, and where the send it is in stands. */
+export interface BookedPart extends Required<OutsidePart> {
+  sendId: string;
+  state: OutsideSendState;
+  code: string | null;
+}
+
+/** Why a send waits for a person. `ref`: the id of an account, a tax code or a document outside. */
+export interface OutsideStuck {
+  code: string;
+  part?: string | null;
+  ref?: string | null;
 }
 
 /** The figures of a send, as its document has them now. */
@@ -127,14 +151,29 @@ export interface PrepareInput extends OutsideFigures {
   source: string;
   mark: string;
   parts: readonly OutsidePart[];
-  /** By itself: no person has to press Send. */
-  approved: boolean;
+  /** `approved`: by itself, no person has to press Send. `left-out`: written down, and never sent. */
+  as: 'prepared' | 'approved' | 'left-out' | OutsideStuck;
+  /** With `left-out`: why. */
+  code?: string;
   needsId?: string | null;
   correctsId?: string | null;
 }
 
 /** `known`: this source has its send. `row-taken`: a row of it is in another send, so this one waits for a person. */
 export type Prepared = { made: true; id: string } | { made: false; why: 'known' } | { made: false; why: 'row-taken'; id: string };
+
+/** What a waiting send's rows say now. */
+export interface OutsideRewrite {
+  /** The digest it had when it was read: another writer's change is not overwritten. */
+  was: string;
+  figures: OutsideFigures;
+  parts: readonly OutsidePart[];
+  needsId?: string | null;
+  correctsId?: string | null;
+}
+
+/** `moved-on`: it is no longer waiting, or changed meanwhile. */
+export type Rewritten = 'done' | 'moved-on' | 'row-taken';
 
 /** What ends a claim, or moves a send while its claim is held. */
 export type OutsideMove =
@@ -192,7 +231,7 @@ function sendOf(row: Selectable<AdminiumOutsideSendsTable>): OutsideSend {
   };
 }
 
-const partRow = (channelId: string, sendId: string, part: OutsidePart) => ({ id: newId('oup'), channelId, sendId, connectionId: part.connectionId, tableName: part.tableName, rowKey: part.rowKey, aspect: part.aspect ?? 'whole' });
+const partRow = (channelId: string, sendId: string, part: OutsidePart) => ({ id: newId('oup'), channelId, sendId, connectionId: part.connectionId, tableName: part.tableName, rowKey: part.rowKey, aspect: part.aspect ?? 'whole', figures: part.figures == null ? null : packJson(partFiguresSchema.parse(part.figures)) });
 
 const NO_CODE = { code: null, part: null, ref: null } as const;
 
@@ -207,6 +246,46 @@ export function outsideSendsRepo(meta: MetaDb) {
   async function send(id: string): Promise<OutsideSend | null> {
     const row = await db.selectFrom('adminium_outside_sends').selectAll().where('id', '=', id).executeTakeFirst();
     return row === undefined ? null : sendOf(row);
+  }
+
+  /** Brings a waiting send and its rows to `to.figures`, both or neither. */
+  async function rewrite(id: string, channelId: string, from: readonly OutsideSendState[], to: OutsideRewrite, change: Updateable<AdminiumOutsideSendsTable>): Promise<Rewritten> {
+    try {
+      return await db.transaction().execute(async (trx) => {
+        const done = await trx
+          .updateTable('adminium_outside_sends')
+          .set({ ...to.figures, ...change, needsId: to.needsId ?? null, correctsId: to.correctsId ?? null })
+          .where('id', '=', id)
+          .where('state', 'in', [...from])
+          .where('bodyHash', '=', to.was)
+          .where('remoteId', 'is', null)
+          .where('putAt', 'is', null)
+          .executeTakeFirst();
+        if (affected(done.numUpdatedRows) !== 1) return 'moved-on';
+        await trx.deleteFrom('adminium_outside_parts').where('sendId', '=', id).execute();
+        for (const part of to.parts) await trx.insertInto('adminium_outside_parts').values(partRow(channelId, id, part)).execute();
+        return 'done';
+      });
+    } catch (error) {
+      if (!isDuplicateKeyError(error)) throw error;
+      return 'row-taken';
+    }
+  }
+
+  /** Makes a waiting send wait for a person. Told anew only when the reason is another one. */
+  async function stick(id: string, why: OutsideStuck, at: number): Promise<void> {
+    const to = { code: why.code, part: why.part ?? null, ref: why.ref ?? null };
+    const now = await send(id);
+    if (now === null) return;
+    const same = now.state === 'needs-you' && now.code === to.code && now.part === to.part && now.ref === to.ref;
+    await db
+      .updateTable('adminium_outside_sends')
+      .set({ state: 'needs-you', ...to, updatedAt: at, ...(same ? {} : { toldAt: null }) })
+      .where('id', '=', id)
+      .where('state', 'in', ['prepared', 'needs-you'])
+      .where('remoteId', 'is', null)
+      .where('putAt', 'is', null)
+      .execute();
   }
 
   const sends = (channelId: string) => db.selectFrom('adminium_outside_sends').selectAll().where('channelId', '=', channelId);
@@ -394,14 +473,16 @@ export function outsideSendsRepo(meta: MetaDb) {
      * day that could not be written must be seen, not skipped.
      */
     async prepare(input: PrepareInput, at: number): Promise<Prepared> {
-      const { parts, approved, needsId, correctsId, ...rest } = input;
+      const { parts, as, code, needsId, correctsId, ...rest } = input;
+      const stuck = typeof as === 'object' ? { code: as.code, part: as.part ?? null, ref: as.ref ?? null } : null;
       const id = newId('ous');
       const row: Selectable<AdminiumOutsideSendsTable> = {
         id,
         ...rest,
-        state: approved ? 'approved' : 'prepared',
+        asDay: null,
+        state: typeof as === 'object' ? 'needs-you' : as,
         approvedBy: null,
-        approvedAt: approved ? at : null,
+        approvedAt: as === 'approved' ? at : null,
         needsId: needsId ?? null,
         correctsId: correctsId ?? null,
         nextAt: at,
@@ -410,7 +491,7 @@ export function outsideSendsRepo(meta: MetaDb) {
         claimUntil: null,
         putAt: null,
         puts: 0,
-        ...NO_CODE,
+        ...(stuck ?? { ...NO_CODE, code: code ?? null }),
         remoteId: null,
         remoteVersion: null,
         how: null,
@@ -437,7 +518,7 @@ export function outsideSendsRepo(meta: MetaDb) {
       }
       if (await known()) return { made: false, why: 'known' };
       try {
-        await db.insertInto('adminium_outside_sends').values({ ...row, state: 'needs-you', approvedAt: null, code: 'row-taken' }).execute();
+        await db.insertInto('adminium_outside_sends').values({ ...row, state: 'needs-you', approvedAt: null, ...NO_CODE, code: 'row-taken' }).execute();
       } catch (error) {
         // Another refusal than the one meant (the channel is gone) must not read as "it is there".
         if (!isDuplicateKeyError(error) || !(await known())) throw error;
@@ -446,50 +527,97 @@ export function outsideSendsRepo(meta: MetaDb) {
       return { made: false, why: 'row-taken', id };
     },
 
-    /** One still waiting for its yes, brought to what its rows say now. False: it moved on, or a new row of it is in another send. */
-    async refresh(id: string, channelId: string, figures: OutsideFigures, parts: readonly OutsidePart[], at: number): Promise<boolean> {
-      try {
-        return await db.transaction().execute(async (trx) => {
-          const done = await trx
-            .updateTable('adminium_outside_sends')
-            .set({ ...figures, updatedAt: at })
-            .where('id', '=', id)
-            .where('state', '=', 'prepared')
-            .executeTakeFirst();
-          if (affected(done.numUpdatedRows) !== 1) return false;
-          await trx.deleteFrom('adminium_outside_parts').where('sendId', '=', id).execute();
-          for (const part of parts) await trx.insertInto('adminium_outside_parts').values(partRow(channelId, id, part)).execute();
-          return true;
-        });
-      } catch (error) {
-        if (!isDuplicateKeyError(error)) throw error;
-        return false;
+    /** One that waits, brought to what its rows say now, and to `prepared` if it was stuck. */
+    async refresh(id: string, channelId: string, to: OutsideRewrite, at: number): Promise<Rewritten> {
+      return rewrite(id, channelId, ['prepared', 'needs-you'], to, { state: 'prepared', ...NO_CODE, updatedAt: at });
+    },
+
+    stick,
+
+    /** Looked at, and nothing to do: the next look takes another. */
+    async touch(id: string, at: number): Promise<void> {
+      await db.updateTable('adminium_outside_sends').set({ updatedAt: at }).where('id', '=', id).execute();
+    },
+
+    /** The rows of one that never went are gone. */
+    async dropGone(id: string, at: number): Promise<void> {
+      await db
+        .updateTable('adminium_outside_sends')
+        .set({ state: 'left-out', ...NO_CODE, code: 'gone', updatedAt: at })
+        .where('id', '=', id)
+        .where('state', 'in', ['prepared', 'needs-you'])
+        .where('remoteId', 'is', null)
+        .where('putAt', 'is', null)
+        .execute();
+    },
+
+    /** Which of these sources have no send yet. */
+    async fresh(channelId: string, kind: string, sources: readonly string[]): Promise<string[]> {
+      const known = new Set<string>();
+      for (let at = 0; at < sources.length; at += 200) {
+        const rows = await db.selectFrom('adminium_outside_sends').select('source').where('channelId', '=', channelId).where('kind', '=', kind).where('source', 'in', sources.slice(at, at + 200)).execute();
+        for (const { source } of rows) known.add(source);
       }
+      return [...new Set(sources)].filter((source) => !known.has(source));
+    },
+
+    /** Those that wait, and those stuck for one of `codes`, not looked at since `before`; longest ago first. */
+    async waiting(channelId: string, codes: readonly string[], before: number, limit: number): Promise<OutsideSend[]> {
+      const rows = await sends(channelId)
+        .where('updatedAt', '<', before)
+        .where('remoteId', 'is', null)
+        .where('putAt', 'is', null)
+        .where((eb) => eb.or([eb('state', '=', 'prepared'), eb.and([eb('state', '=', 'needs-you'), eb('code', 'in', [...codes])])]))
+        .orderBy('updatedAt')
+        .orderBy('id')
+        .limit(limit)
+        .execute();
+      return rows.map(sendOf);
     },
 
     async partsOf(sendId: string): Promise<Required<OutsidePart>[]> {
-      return db.selectFrom('adminium_outside_parts').select(['connectionId', 'tableName', 'rowKey', 'aspect']).where('sendId', '=', sendId).orderBy('id').execute();
+      const rows = await db.selectFrom('adminium_outside_parts').select(['connectionId', 'tableName', 'rowKey', 'aspect', 'figures']).where('sendId', '=', sendId).orderBy('id').execute();
+      return rows.map((row) => ({ ...row, figures: readJsonOrNull<PartFigures>(row.figures) }));
+    },
+
+    /** Every part of these rows, in whatever send: what was booked for them so far. */
+    async booked(channelId: string, connectionId: string, tableName: string, rowKeys: readonly string[]): Promise<BookedPart[]> {
+      const found: BookedPart[] = [];
+      for (let at = 0; at < rowKeys.length; at += 200) {
+        const rows = await db
+          .selectFrom('adminium_outside_parts as p')
+          .innerJoin('adminium_outside_sends as s', 's.id', 'p.sendId')
+          .select(['p.connectionId', 'p.tableName', 'p.rowKey', 'p.aspect', 'p.figures', 'p.sendId', 's.state', 's.code'])
+          .where('p.channelId', '=', channelId)
+          .where('p.connectionId', '=', connectionId)
+          .where('p.tableName', '=', tableName)
+          .where('p.rowKey', 'in', rowKeys.slice(at, at + 200))
+          .orderBy('p.id')
+          .execute();
+        found.push(...rows.map((row) => ({ ...row, state: row.state as OutsideSendState, figures: readJsonOrNull<PartFigures>(row.figures) })));
+      }
+      return found;
     },
 
     /**
-     * A person says yes: to one that waited, or to one that was stuck and is
-     * put right. Never to one with a document outside, one whose create has no
-     * known end, or one whose rows belong to another send. `seen` is the
-     * digest of what they looked at: figures that changed since are not what
-     * they said yes to.
+     * Yes: to one that waited, or to one that was stuck and is put right.
+     * `to.was` is the digest the store has, and `to.figures` what goes. Never
+     * for one with a document outside, or one whose create has no known end.
+     * `by` null: a rule that goes by itself.
      */
-    async approve(id: string, seen: string, by: string, at: number, change: { day?: string } = {}): Promise<boolean> {
-      const done = await db
-        .updateTable('adminium_outside_sends')
-        .set({ state: 'approved', approvedBy: by, approvedAt: at, nextAt: at, tries: 0, puts: 0, ...NO_CODE, toldAt: null, ...change, updatedAt: at })
-        .where('id', '=', id)
-        .where('state', 'in', ['prepared', 'needs-you', 'closed-month'])
-        .where('bodyHash', '=', seen)
-        .where('remoteId', 'is', null)
-        .where('putAt', 'is', null)
-        .where((eb) => eb.or([eb('code', 'is', null), eb('code', '!=', 'row-taken')]))
-        .executeTakeFirst();
-      return affected(done.numUpdatedRows) === 1;
+    async approve(id: string, channelId: string, to: OutsideRewrite, by: string | null, at: number, asDay?: string | null): Promise<Rewritten> {
+      return rewrite(id, channelId, by === null ? ['prepared', 'needs-you'] : ['prepared', 'needs-you', 'closed-month'], to, {
+        state: 'approved',
+        approvedBy: by,
+        approvedAt: at,
+        nextAt: at,
+        tries: 0,
+        puts: 0,
+        ...NO_CODE,
+        toldAt: null,
+        ...(asDay === undefined ? {} : { asDay }),
+        updatedAt: at,
+      });
     },
 
     /** A person asks for another look at one whose creates were never answered. */
@@ -517,14 +645,17 @@ export function outsideSendsRepo(meta: MetaDb) {
       return affected(done.numUpdatedRows) === 1;
     },
 
-    /** A person says the document outside is this one, though its figures differ. */
+    /**
+     * A person says the document outside is this one, though its figures
+     * differ, or though a person typed it (`number-used`, whose `ref` is it).
+     */
     async sameAsThere(id: string, by: string, at: number): Promise<boolean> {
       const done = await db
         .updateTable('adminium_outside_sends')
-        .set({ state: 'sent', how: 'hand', settledBy: by, sentAt: at, ...NO_CODE, updatedAt: at })
+        .set((eb) => ({ state: 'sent', how: 'hand', remoteId: eb.fn.coalesce('remoteId', 'ref'), settledBy: by, sentAt: at, putAt: null, ...NO_CODE, updatedAt: at }))
         .where('id', '=', id)
         .where('state', '=', 'needs-you')
-        .where('remoteId', 'is not', null)
+        .where((eb) => eb.or([eb('remoteId', 'is not', null), eb.and([eb('code', '=', 'number-used'), eb('ref', 'is not', null)])]))
         .executeTakeFirst();
       return affected(done.numUpdatedRows) === 1;
     },
@@ -662,9 +793,9 @@ export function outsideSendsRepo(meta: MetaDb) {
 
     // ─── Looking back ───────────────────────────────────────────────────────
 
-    /** Sent since `since` and never looked at again: these are asked for by number, which also finds doubles. */
-    async neverLooked(channelId: string, since: number, limit: number): Promise<OutsideSend[]> {
-      return (await sends(channelId).where('state', '=', 'sent').where('sentAt', '>=', since).where('lookedAt', 'is', null).orderBy('sentAt').orderBy('id').limit(limit).execute()).map(sendOf);
+    /** Sent from `since` to before `before` and never looked at again: these are asked for by number, which also finds doubles. */
+    async neverLooked(channelId: string, since: number, before: number, limit: number): Promise<OutsideSend[]> {
+      return (await sends(channelId).where('state', '=', 'sent').where('sentAt', '>=', since).where('sentAt', '<', before).where('lookedAt', 'is', null).orderBy('sentAt').orderBy('id').limit(limit).execute()).map(sendOf);
     },
 
     /** Sent since `since` and last looked at before `before`, longest ago first. */

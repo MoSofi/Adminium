@@ -14,9 +14,11 @@
  *    is asked for, and stands for as long as nobody knows how it ended.
  *  - `outside_parts`: the app's rows inside a send. A row is in one send of a
  *    channel for each `aspect`, and the database enforces it: a sale cannot
- *    be both an invoice and a line in a day's total. `aspect` is `whole`
- *    today. It is in the key from the start because a payment's fee is a
- *    second matter about the same row, and a unique key is hard to widen.
+ *    be both an invoice and a line in a day's total. An aspect is one matter
+ *    about the row: the sale in it, the money in it, a later difference
+ *    (`sale.2`). It is in the key from the start because a unique key is hard
+ *    to widen. `figures` is what of the row was booked, in whole minor units
+ *    by line, so that a later change of the row can be booked as a difference.
  *
  * What a send says about its document are figures and a digest. No customer's
  * name, address or line text is kept, and no words of the outside service.
@@ -81,6 +83,8 @@ export async function up(db: Kysely<unknown>, c: ColumnHelpers): Promise<void> {
     .addColumn('source', exact(OUTSIDE_SOURCE_WIDTH), (col) => col.notNull())
     .addColumn('number', exact(64), (col) => col.notNull())
     .addColumn('day', c.str(10), (col) => col.notNull())
+    /** Another day than its own, chosen by a person: its month is closed. */
+    .addColumn('as_day', c.str(10))
     .addColumn('currency', c.str(3), (col) => col.notNull())
     /** Whole minor units. */
     .addColumn('total', c.bigint, (col) => col.notNull())
@@ -132,7 +136,8 @@ export async function up(db: Kysely<unknown>, c: ColumnHelpers): Promise<void> {
     .addColumn('connection_id', c.str(36), (col) => col.notNull())
     .addColumn('table_name', exact(CONNECTED_TABLE_WIDTH), (col) => col.notNull())
     .addColumn('row_key', exact(CONNECTED_ROW_WIDTH), (col) => col.notNull())
-    .addColumn('aspect', c.str(8), (col) => col.notNull())
+    .addColumn('aspect', c.str(16), (col) => col.notNull())
+    .addColumn('figures', c.json)
     .addForeignKeyConstraint('fk_adminium_outside_parts_send', ['send_id'], metaTable('outside_sends'), ['id'], (cb) => cb.onDelete('cascade'))
     .execute();
   await createIndexUnlessMade(db, c.dialect, 'uq_adminium_outside_parts_row', metaTable('outside_parts'), ['channel_id', 'connection_id', 'table_name', 'row_key', 'aspect'], { unique: true });
