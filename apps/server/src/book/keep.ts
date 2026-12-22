@@ -555,8 +555,13 @@ async function moveClass(deps: KeepDeps, at: BookAt, db: Db, session: string, op
   return pass;
 }
 
-/** What waits in the queue goes before these looks: a mail never stands behind a hundred classes. */
-const AFTER_MAIL = -1;
+/**
+ * These looks go before what waits in the queue. There are few: one a minute
+ * for a connection, and one for a class somebody waits for as its place frees;
+ * each is short. Behind three hundred mails a class called off, a pack's used
+ * classes and a freed place would wait for minutes.
+ */
+const BEFORE_MAIL = 1;
 
 const listPayload = z.object({ connectionId: z.string().min(1).max(64), table: z.string().min(1).max(256), session: z.string().min(1).max(200) }).strict();
 /** One look a class and second: an event while a look runs is a look of its own, never lost in it. */
@@ -565,7 +570,7 @@ const askList = (connectionId: string, table: string, session: string, at: numbe
   payload: { connectionId, table, session },
   dedupeKey: `${BOOK_LIST_JOB}:${connectionId}:${session}:${String(Math.floor(at / 1000))}`,
   maxAttempts: 3,
-  priority: AFTER_MAIL,
+  priority: BEFORE_MAIL,
 });
 
 const payloadSchema = z.object({ connectionId: z.string().min(1).max(64) }).strict();
@@ -587,7 +592,7 @@ export function registerBookKeepHandler(registry: JobRegistry, deps: KeepDeps): 
   );
 }
 
-const ask = (connectionId: string): EnqueueJobInput => ({ kind: BOOK_KEEP_JOB, payload: { connectionId }, dedupeKey: `${BOOK_KEEP_JOB}:${connectionId}`, maxAttempts: 1, priority: AFTER_MAIL });
+const ask = (connectionId: string): EnqueueJobInput => ({ kind: BOOK_KEEP_JOB, payload: { connectionId }, dedupeKey: `${BOOK_KEEP_JOB}:${connectionId}`, maxAttempts: 1, priority: BEFORE_MAIL });
 
 /** Once a minute: a look for each connection that keeps bookings. */
 export async function enqueueBookKeep(deps: Pick<KeepDeps, 'manager' | 'viewFor'> & { enqueue: (input: EnqueueJobInput) => Promise<unknown> }): Promise<number> {
