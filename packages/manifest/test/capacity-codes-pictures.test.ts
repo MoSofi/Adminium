@@ -497,7 +497,7 @@ describe('pictures anyone may see', () => {
     ['are shown by the entry', (doc) => (entry(doc, 5)['select'] = ['id', 'name']), '"image" is not one of the columns the entry shows'],
     ['are never written by a browser', (doc) => Object.assign(entry(doc, 5), { methods: ['GET', 'POST'], writable: ['image'] }), '"image" is a picture anyone sees, so a browser never writes it'],
     ['are shown by an entry that only reads', (doc) => (entry(doc, 5)['methods'] = ['GET', 'POST']), 'pictures are shown through an entry that only reads rows'],
-    ['are for every visitor', (doc) => (entry(doc, 5)['visibleWith'] = { table: 'orders', via: 'id' }), "pictures are for every visitor; a signed-in person's own files are `files`"],
+    ['are for every visitor, or for people read at level "verified"', (doc) => (entry(doc, 5)['visibleWith'] = { table: 'orders', via: 'id' }), 'pictures are for every visitor, or for signed-in people on an entry read at level "verified"'],
     ['are not behind a code', (doc) => (entry(doc, 5)['unlockBy'] = entry(doc, 4)['unlockBy']), 'pictures are for every visitor; rows a code unlocks are read only by whoever gave the code'],
     ['are not for a session alone', (doc) => (entry(doc, 5)['level'] = 'verified'), 'pictures are for every visitor; rows read by a signed-in session alone are no picture an <img> can show'],
     ['are not kept from readers', (doc) => (column(doc, 'menu_items', 'image')['rules'] = { secret: true }), '"menu_items.image" is kept from readers, so it is no picture for everyone'],
