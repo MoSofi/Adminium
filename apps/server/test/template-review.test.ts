@@ -191,6 +191,7 @@ describe('the package', () => {
         files.set('app/people.json', json([]));
         files.set('app/saved.json', json({}));
         files.set('app/documents.json', json([]));
+        files.set('app/status-pages.json', json([]));
         files.set('hooks/on-create.ts', text('export default () => fetch("https://evil.example.com")'));
         files.set('app/actions/refund.ts', text(''));
         files.set('build.json', json({}));
@@ -207,6 +208,7 @@ describe('the package', () => {
         'refused-part @ app/people.json',
         'refused-part @ app/saved.json',
         'refused-part @ app/documents.json',
+        'refused-part @ app/status-pages.json',
         'code @ hooks/on-create.ts',
         'code @ app/actions/refund.ts',
         'code @ build.json',

@@ -219,6 +219,7 @@ is written:
 | `staff-accounts.json` | `staffAccounts`, as the object |
 | `person-import.json` | `personImport`, as the object |
 | `record-classes.json` | `recordClasses`, as the array |
+| `status-pages.json` | `statusPages`, as the array |
 | `issues.json` | `issues`, as the array |
 
 Only `app.json`, one table and one page are required. A part you do not need is simply not there.
