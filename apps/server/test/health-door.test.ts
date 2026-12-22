@@ -152,6 +152,13 @@ describe.each(LEGS)('health answers — %s', (dialect, available) => {
     expect(log.body).not.toContain(MARKER);
   });
 
+  it.skipIf(!available)('say to whoever builds the form which app asks, and how long it keeps them', async () => {
+    const status = await w.as('fred', 'GET', '/api/v1/forms/status');
+    expect(status.statusCode, status.body).toBe(200);
+    expect(status.json()['data'].health).toEqual([{ app: 'studio', name: 'Studio', days: 30, months: 12 }]);
+    expect((await w.as('mia', 'GET', '/api/v1/forms/status')).statusCode).toBe(403);
+  });
+
   it.skipIf(!available)('are counted for the add-on’s own staff, one bare figure, and the count is written down', async () => {
     const url = '/api/v1/add-ons/forms/forms/health-1/summary';
     const counted = await w.as('fred', 'GET', url);

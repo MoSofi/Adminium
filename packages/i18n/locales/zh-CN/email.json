@@ -1561,5 +1561,16 @@
     "heading": "自 {from} 起您将支付 {amount}",
     "change": "您的会员价格将从 {previous} 调整为 {amount}，自 {from} 起收取。",
     "footer": "{appName}"
+  },
+  "stillRight": {
+    "name": "待确认的信息",
+    "subject": "这些信息仍然正确吗？ — {appName}",
+    "preheader": "到您自己的页面看一眼即可。",
+    "heading": "您告诉我们的信息仍然正确吗？",
+    "intro": "您曾在自己的页面上向 {appName} 提供过一些信息，关于您本人或您照顾的孩子。只有在您确认信息仍然正确时，我们才会继续保存。",
+    "until": "如果没有收到您的回复，我们将于 {until} 删除它。其他一切不变。",
+    "action": "打开我的页面",
+    "notice": "如需保留，请登录并告诉我们它仍然正确。您也可以在那里修改，或立即删除。为保护您的隐私，本邮件不说明具体内容。",
+    "footer": "{appName}"
   }
 }

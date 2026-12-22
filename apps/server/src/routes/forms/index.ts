@@ -9,7 +9,9 @@
  *                       tab say: the mail answer above, whether strangers can
  *                       reach the pages, whether the privacy notice is set,
  *                       the public address, the listed websites, and the
- *                       roles a form may tell
+ *                       roles a form may tell; and the apps that ask health
+ *                       questions through the add-on, with how long each keeps
+ *                       the answers
  *
  * `/forms/mail` is read by anyone signed in: it says nothing but which of two
  * settings is missing, so the builder can say why no mail goes (the answer is
@@ -28,6 +30,8 @@ import type { FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 
+import type { AddOnInstalls } from '../../apps/table-ref.js';
+import type { SnapshotView } from '../../crud/identifiers.js';
 import { loadSnapshotView } from '../../data-io/snapshot-view.js';
 import { storedPublicOrigin } from '../../email/door-reach.js';
 import { ForbiddenError } from '../../errors.js';
@@ -36,6 +40,7 @@ import { formsMailBlocked } from '../../forms/mail.js';
 import { formsReach, proxyUncheckedOf, type FormsReachFacts } from '../../forms/reach.js';
 import { REACHABILITY_STATES } from '../../payments/reachability.js';
 import { readWebsites } from '../../forms/websites.js';
+import { healthOf } from '../../health/word.js';
 import { roleNamesFor } from '../../i18n/label-for.js';
 import { privacyNoticeReady } from '../../privacy/business.js';
 
@@ -44,6 +49,8 @@ export interface FormsStaffDeps {
   secret: string;
   /** The facts the reach answer reads (the forms door's own); absent, the status read is not served. */
   reach?: FormsReachFacts | undefined;
+  /** The add-ons installed here; absent, no app is said to ask health questions. */
+  installs?: (() => Promise<AddOnInstalls>) | undefined;
 }
 
 const mailAnswer = z.object({
@@ -74,7 +81,16 @@ export const doorStatusData = z.object({
   roles: z.array(z.object({ id: z.string(), name: z.string() })),
 });
 
-export const formsStatusReply = z.object({ data: doorStatusData });
+/** An app that asks its people health questions, for the builder of a health form: what its rules say, and nothing of any answer. */
+const healthApp = z.object({
+  app: z.string(),
+  name: z.string(),
+  /** Days the answers outlive the last thing that held them, and months they are kept with nothing said again. */
+  days: z.number(),
+  months: z.number(),
+});
+
+export const formsStatusReply = z.object({ data: doorStatusData.extend({ health: z.array(healthApp) }) });
 
 /**
  * Everything a door's settings page shows of the server, for the person
@@ -107,17 +123,37 @@ export async function readDoorStatus(meta: MetaDb, secret: string, reach: FormsR
 export function formsStaffRoutes(deps: FormsStaffDeps): FastifyPluginAsyncZod {
   const { meta } = deps;
 
-  /** Whether this person may read the forms of an installed forms add-on, on any database. */
-  async function readsSomeForms(can: (permission: string) => Promise<boolean>): Promise<boolean> {
+  /** The databases where this person may read the forms of an installed forms add-on. */
+  async function formsRead(can: (permission: string) => Promise<boolean>): Promise<SnapshotView[]> {
+    const views: SnapshotView[] = [];
     const stored = (await storedFormsAddOns(meta)).filter((addOn) => addOn.status === 'installed');
     for (const connectionId of new Set(stored.map((addOn) => addOn.connectionId))) {
       const view = await loadSnapshotView(meta, connectionId, { forOthers: true }).catch(() => null);
       if (view === null) continue;
       for (const addOn of await formsAddOnsOn(meta, connectionId, view, stored)) {
-        if (addOn.forms !== null && (await can(`table:${connectionId}:${addOn.forms.id}:read`))) return true;
+        if (addOn.forms === null || !(await can(`table:${connectionId}:${addOn.forms.id}:read`))) continue;
+        views.push(view);
+        break;
       }
     }
-    return false;
+    return views;
+  }
+
+  /** The apps on those databases that ask health questions now, each once. */
+  async function healthApps(views: readonly SnapshotView[]): Promise<z.infer<typeof healthApp>[]> {
+    if (deps.installs === undefined || views.length === 0) return [];
+    const installs = await deps.installs();
+    const out = new Map<string, z.infer<typeof healthApp>>();
+    for (const { connectionId } of views) {
+      // The special tables with their marks: the view for others has none of them.
+      const view = await loadSnapshotView(meta, connectionId);
+      const apps = await meta.db.selectFrom('adminium_manifests').select('manifestKey').where('kind', '=', 'app').where('connectionId', '=', connectionId).where('status', '=', 'installed').execute();
+      for (const { manifestKey } of apps) {
+        const found = await healthOf(meta, installs, view, manifestKey);
+        if (found.state === 'here' && found.setup.asks) out.set(manifestKey, { app: manifestKey, name: found.setup.name, days: found.setup.word.kept.days, months: found.setup.word.kept.months });
+      }
+    }
+    return [...out.values()].sort((a, b) => a.name.localeCompare(b.name));
   }
 
   return async (app) => {
@@ -137,16 +173,17 @@ export function formsStaffRoutes(deps: FormsStaffDeps): FastifyPluginAsyncZod {
           tags: ['forms'],
           summary: 'What a forms builder shows about its forms',
           description:
-            'Whether mail a stranger causes goes, whether strangers can reach the pages, whether the privacy notice is set, the public address, the listed websites, and the roles a form may tell. For a signed-in person who may read the forms of an installed forms add-on.',
+            'Whether mail a stranger causes goes, whether strangers can reach the pages, whether the privacy notice is set, the public address, the listed websites, the roles a form may tell, and the apps that ask health questions with how long they keep the answers. For a signed-in person who may read the forms of an installed forms add-on.',
           response: { 200: formsStatusReply },
         },
       },
       async (request) => {
         // A signed-in person only (the session is what `requireAuth` asks for), and one the add-on lets read its forms.
-        if (!(await readsSomeForms((permission) => request.can(permission)))) {
+        const views = await formsRead((permission) => request.can(permission));
+        if (views.length === 0) {
           throw new ForbiddenError('Only someone who may read a forms add-on’s forms reads its status.', 'FORBIDDEN', { reason: 'forms-read' });
         }
-        return { data: await readDoorStatus(meta, deps.secret, reach, request) };
+        return { data: { ...(await readDoorStatus(meta, deps.secret, reach, request)), health: await healthApps(views) } };
       },
     );
   };

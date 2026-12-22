@@ -71,6 +71,7 @@ export const INSTANCE_SYSTEM_EMAIL_KEYS = [
   'membership-form-ending',
   'membership-price-offer',
   'membership-price-notice',
+  'still-right',
   'chat-reply',
   'connect-link',
   'account-connected',
