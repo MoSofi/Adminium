@@ -9,7 +9,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { validateManifest } from '../src/index.js';
+import { validateManifest, WORD_FLOORS } from '../src/index.js';
 
 type Doc = Record<string, unknown>;
 
@@ -150,6 +150,19 @@ describe('a move that takes back the one before it', () => {
     const held = withEmail(kitchen());
     producer(held)['hold'] = true;
     expect(messages(held)).toContain('a message that waits a few seconds takes no hold as well');
+
+    // Quiet hours keep their end there too: a message with a time of its own, or an outbox with no due column, takes none.
+    const quiet = withEmail(kitchen());
+    producer(quiet)['quiet'] = { from: '22:00', to: '07:00' };
+    quiet['compatibility'] = { minAdminiumVersion: WORD_FLOORS['outbox.quiet'] };
+    (quiet['outbox'] as Doc)['classes'] = { 'order-ready': 'service' };
+    expect(messages(quiet)).toEqual([]);
+    delete ((quiet['outbox'] as Doc)['columns'] as Doc)['due'];
+    expect(messages(quiet).filter((message) => message === "a message waits in the outbox's due column, and none is named")).toHaveLength(2);
+    const clock = withEmail(kitchen());
+    delete producer(clock)['holdSeconds'];
+    producer(clock)['quiet'] = { from: '22:00', to: 'late' };
+    expect(messages(clock)).not.toEqual([]);
 
     const bounds = withEmail(kitchen());
     producer(bounds)['holdSeconds'] = 0;
