@@ -606,8 +606,14 @@ refunds through the refund flow: each paid period in full when the member did no
 early, otherwise its unused part, pro rata to the day. A joining fee is refunded in full; an
 upgrade's difference is refunded as its period is. A bank debit still on its way is refunded once it
 is confirmed. When the payment service gives nothing back, the payment is marked "Refund owed" in
-Payments › Activity and the payment managers are told how much, by when. Staff see
-the refund as "Withdrawal by the member". Your app shows the withdrawal information and records the
+Payments › Activity and the payment managers are told how much, by when. Adminium never asks the
+service for it again by itself; the mark goes once staff refund it. What staff refunded before the
+withdrawal for another reason is not counted against it, but a charge gives back no more than it
+still holds. While the bank has a dispute open on a subscription's charge, nothing is asked or
+marked: won, the refund is asked; lost, what the bank gave back counts. A disputed payment by pay
+link is marked "Refund owed" at the withdrawal instead: once the bank has decided, staff refund what
+is still missing. Staff see the refund as "Withdrawal by the
+member". Your app shows the withdrawal information and records the
 member's early-start request at sign-up (`legal.earlyStart`).
 
 **By what the plan sells** (`plans.content`, Adminium 0.4.0-rc.17). A plan that sells recorded

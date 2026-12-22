@@ -46,12 +46,13 @@
  * counted and stops nobody.
  */
 import type { MembershipEntry } from '@adminium/manifest';
-import { membershipsRepo, type EnqueueJobInput, type Membership, type MembershipSettings } from '@adminium/meta';
+import { membershipsRepo, paymentAttemptsRepo, type EnqueueJobInput, type Membership, type MembershipSettings } from '@adminium/meta';
 import { z } from 'zod';
 
 import type { JobRegistry } from '../jobs/registry.js';
 import { cancelAtEnd } from './actions.js';
 import { markDeletedPayers } from './deleted-payers.js';
+import { DISPUTE_WAIT_MS } from './give-back.js';
 import { billStart, renewLink, RENEW_DAYS_DEFAULT, startLink } from './link.js';
 import { healLostCancels } from './lost-cancels.js';
 import { beforeStart, termStart } from './terms.js';
@@ -228,6 +229,11 @@ export async function runMembershipsDaily(deps: MembershipsDailyDeps, connection
   for (const one of await repo.withdrawnSince(connectionId, now() - 60 * DAY_MS)) {
     if (one.way !== 'provider' || !(await repo.periodsOf(one.id)).some((period) => period.state === 'due' && period.providerRef !== null)) continue;
     await settleMembership(deps, one.id).catch(() => undefined);
+  }
+  // A dispute that nobody told the end of keeps the money of a withdrawal waiting: looked at once it has waited long enough.
+  for (const held of await paymentAttemptsRepo(deps.meta).disputed('open', 1000)) {
+    if (held.payable.connectionId !== connectionId || held.dispute === null || now() - held.dispute.at < DISPUTE_WAIT_MS) continue;
+    await deps.withdrawnCharge?.(held.id).catch(() => undefined);
   }
   // What ended or was paused while nobody was told (a server stopped in between): the last three days' ends, every pause.
   if (deps.changes !== undefined) for (const one of await repo.endedSince(connectionId, now() - 3 * DAY_MS)) await deps.changes.tell(one).catch(() => false);
