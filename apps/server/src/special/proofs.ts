@@ -15,7 +15,7 @@
  * open lets its file go at once. What a stopped server never heard, the pass
  * at start and every hour finds: a proof whose row is closed, or is not there.
  */
-import type { MetaDb } from '@adminium/meta';
+import { filesRepo, type MetaDb, type StoredFile } from '@adminium/meta';
 import { sql, type Kysely } from 'kysely';
 
 import type { TableSpecialRule } from '../connections/effective-schema.js';
@@ -24,7 +24,9 @@ import type { RecordWriteEvent } from '../crud/after-record-write.js';
 import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
 import type { Row } from '../crud/mask.js';
 import { readInstant } from '../crud/moments.js';
+import { pkLabel } from '../crud/records.js';
 import { loadSnapshotView } from '../data-io/snapshot-view.js';
+import { fileIdsIn } from '../files/column-values.js';
 import { onSpecialRows, removeSpecialRows, specialRowsWhere, type SpecialFilesDeps } from './rows.js';
 
 const DAY_MS = 86_400_000;
@@ -84,6 +86,41 @@ export async function proofTarget(db: Db, proof: ProofTable, key: string): Promi
 /** Takes away the file kept for one row, if there is one. */
 export async function dropProof(deps: ProofDeps, proof: ProofTable, db: Db, key: unknown): Promise<number> {
   return removeSpecialRows(deps, { connectionId: proof.connectionId, table: proof.table, db }, await specialRowsWhere(db, proof.table, proof.rule.for, key));
+}
+
+/** Takes away one file that no row names. One that will not go is said in the log, and goes with its row if it was attached to it. */
+export async function takeAway(deps: ProofDeps, file: StoredFile | null): Promise<void> {
+  if (file === null) return;
+  try {
+    await deps.storage.remove(file);
+    await filesRepo(deps.meta).purge(file.id);
+  } catch (error) {
+    deps.log?.warn({ err: { message: error instanceof Error ? error.name : 'error' }, file: file.id }, 'special: a file that lost its place to another could not be removed');
+  }
+}
+
+/**
+ * One row, one file: takes away every file attached to the row but the one it
+ * names. Two sent at once can each have been attached to a row of the same key
+ * (SQLite gives a key again), and only one is the row's.
+ *
+ * The files are listed BEFORE the row is read again: a file is attached only
+ * once its row is there, so any file on the list whose sender won is named by
+ * the row read after it. Answers the file the row names now, or null.
+ */
+export async function onlyNamed(deps: ProofDeps, proof: ProofTable, db: Db, key: unknown): Promise<string | null> {
+  const files = filesRepo(deps.meta);
+  const named = async (): Promise<{ row: Row; file: string | null } | null> => {
+    const [row] = await specialRowsWhere(db, proof.table, proof.rule.for, key, 1);
+    return row === undefined ? null : { row, file: fileIdsIn(row[proof.rule.file])[0] ?? null };
+  };
+  const first = await named();
+  if (first === null) return null;
+  const label = pkLabel(proof.table, Object.fromEntries(proof.table.primaryKey.map((column) => [column, first.row[column]])));
+  const attached = await files.listByEntity({ connectionId: proof.connectionId, table: proof.table.id, recordId: label }, null);
+  const now = await named();
+  for (const file of attached) if (file.id !== now?.file) await takeAway(deps, file);
+  return now?.file ?? null;
 }
 
 export function createProofRows(deps: ProofDeps & { meta: MetaDb }) {

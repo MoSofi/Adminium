@@ -34,7 +34,7 @@ import type { PublicLimit } from '../../public-api/limiter.js';
 import type { ResolvedKey } from '../../public-api/resolve.js';
 import { columnUploadKey, uploadKindsOf, type ColumnUploads } from '../../public-uploads/columns.js';
 import { COLUMN_UPLOAD_KIND, UPLOAD_REFUSAL_STATUS, type PublicUploads } from '../../public-uploads/store.js';
-import { dropProof, giverOf, isOpen, proofTablesOf, proofTarget, takenUntil, type ProofDeps, type ProofTable } from '../../special/proofs.js';
+import { dropProof, giverOf, isOpen, onlyNamed, proofTablesOf, proofTarget, takeAway, takenUntil, type ProofDeps, type ProofTable } from '../../special/proofs.js';
 import { insertSpecial, specialRowsWhere } from '../../special/rows.js';
 import { publicErrorReply, type PublicErrorCode } from './schema.js';
 import { UPLOAD_BODY_LIMIT, UPLOAD_BODY_SLACK } from './uploads.js';
@@ -182,11 +182,17 @@ export async function registerProofsPublic(app: FastifyInstance, deps: ProofPubl
         }
         const [row] = await specialRowsWhere(db, proof.table, proof.rule.for, found.key, 1);
         if (row !== undefined) await hold.held.adopt([{ table: proof.table, record: row }]);
+        // Several sent at once: the row names one of them, and no other is kept.
+        const mine = String(values[proof.rule.file]);
+        const kept = await onlyNamed(deps, proof, db, found.key);
+        if (kept !== mine) await takeAway(deps, await filesRepo(deps.meta).findById(mine));
         // Decided while the file was on its way: it is not kept a moment longer.
         if (!isOpen(proof.rule, await proofTarget(db, proof, String(found.key)))) {
           await dropProof(deps, proof, db, found.key);
           return refused(409, 'closed');
         }
+        // Another took its place meanwhile: that one stays.
+        if (kept !== mine) return refused(409, 'changed');
         // A file whose row could not be made its own is no proof the owner can open: say so now, not when it is looked for.
         if (row === undefined || (await filesRepo(deps.meta).listByEntity({ connectionId: proof.connectionId, table: proof.table.id, recordId: recordOf(proof.connectionId, proof.table, row).label }, 1)).length === 0) {
           await dropProof(deps, proof, db, found.key);
