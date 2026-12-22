@@ -29,7 +29,7 @@
  */
 import { FIRST_CHARGE_MIN_LEAD_MS, isProviderError, PAYMENT_MODES, PORTAL_WARNINGS, type PaymentMode, type PortalEnsured, type PortalWarning, type ProviderError, type SubscriptionProvider } from '@adminium/add-on-contracts';
 import type { MembershipEntry } from '@adminium/manifest';
-import { membershipsRepo, paymentAttemptsRepo, paymentSettingsRepo, type Membership, type MembershipPeriod, type MembershipSettings, type MetaDb } from '@adminium/meta';
+import { membershipsRepo, paymentAttemptsRepo, paymentSettingsRepo, type Membership, type MembershipPeriod, type MembershipPrice, type MembershipSettings, type MetaDb } from '@adminium/meta';
 import { z } from 'zod';
 
 import { giveBack, owedBack, type GiveBackDeps } from './give-back.js';
@@ -39,9 +39,9 @@ import { differenceOf, readPlan, upgradeLinkNow, voidAhead } from './link.js';
 import { quantityTimes, type MembershipPlan } from './plans.js';
 import { beforeStart, minimumTermEndsOn, withdrawUntil } from './terms.js';
 import { addAmounts, coolingOffPeriod, sendEndingNotice } from './uk.js';
-import { memberPageAllowed, type SubscriptionLookup } from '../payments/subscription-providers.js';
+import { memberPageAllowed } from '../payments/subscription-providers.js';
 
-export const ACTION_REFUSALS = ['NOT_NOW', 'NOT_SUPPORTED', 'SERVICE_AWAY', 'SAME_PLAN', 'NOT_AN_UPGRADE', 'RIGHT_ENDED', 'PAUSES_USED'] as const;
+export const ACTION_REFUSALS = ['NOT_NOW', 'NOT_SUPPORTED', 'SERVICE_AWAY', 'SAME_PLAN', 'NOT_AN_UPGRADE', 'RIGHT_ENDED', 'PAUSES_USED', 'NEEDS_MEMBER'] as const;
 export type ActionRefusal = (typeof ACTION_REFUSALS)[number];
 export type ActionAnswer = { ok: true; url?: string | null; pay?: { periodsTable: string; periodKey: string } } | { ok: false; code: ActionRefusal; message: string };
 
@@ -113,27 +113,34 @@ async function serviceOf(deps: ActionDeps, membership: Membership) {
   return (await lookupOf(deps, membership))?.provider ?? null;
 }
 
+type PriceDeps = Pick<ActionDeps, 'meta' | 'now' | 'subscriptionFor'>;
+
+const priceTerms = (membership: Membership & { provider: string }, entry: Pick<MembershipEntry, 'members'>, plan: MembershipPlan) => ({
+  connectionId: membership.connectionId, appKey: membership.appKey, provider: membership.provider, mode: membership.mode, productKey: `${membership.appKey}:${entry.members}`, planKey: plan.key,
+  amount: plan.amount, currency: plan.currency, period: plan.interval, periodCount: plan.intervalCount, maxCycles: plan.maxPeriods,
+});
+
+/** The price a member's service keeps for a plan already, or null. Asks the service nothing. */
+async function keptPrice(deps: PriceDeps, membership: Membership, entry: Pick<MembershipEntry, 'members'>, plan: MembershipPlan): Promise<MembershipPrice | null> {
+  const { provider } = membership;
+  return provider === null ? null : await membershipsRepo(deps.meta).priceFor(priceTerms({ ...membership, provider }, entry, plan));
+}
+
 /**
  * The service's price for a plan, as the membership's service keeps it: made
  * once at the service, then the kept one. Null for a member with no service,
  * or while the service cannot be reached.
  */
-export async function servicePriceRef(
-  deps: Pick<SettleDeps, 'meta'> & { subscriptionFor: (key: string, mode: PaymentMode) => Promise<SubscriptionLookup>; now?: () => number },
-  membership: Membership,
-  entry: Pick<MembershipEntry, 'members'>,
-  next: MembershipPlan,
-): Promise<string | null> {
-  if (membership.provider === null) return null;
-  const service = await deps.subscriptionFor(membership.provider, membership.mode);
+export async function servicePrice(deps: PriceDeps, membership: Membership, entry: Pick<MembershipEntry, 'members'>, plan: MembershipPlan): Promise<MembershipPrice | null> {
+  const { provider } = membership;
+  if (provider === null) return null;
+  const service = await deps.subscriptionFor(provider, membership.mode);
   if (!service.ok) return null;
-  const repo = membershipsRepo(deps.meta);
-  const terms = { connectionId: membership.connectionId, appKey: membership.appKey, provider: membership.provider, mode: membership.mode, productKey: `${membership.appKey}:${entry.members}`, planKey: next.key, amount: next.amount, currency: next.currency, period: next.interval, periodCount: next.intervalCount, maxCycles: next.maxPeriods };
-  const kept = await repo.priceFor(terms);
-  if (kept !== null) return kept.priceRef;
-  const made = await service.provider.ensurePrice({ productKey: terms.productKey, planKey: next.key, name: next.name, amount: next.amount, currency: next.currency, interval: next.interval, intervalCount: next.intervalCount, maxCycles: next.maxPeriods, idempotencyKey: `mbp:${membership.id}:${next.key}:${next.amount}` });
-  if (!made.ok) return null;
-  return (await repo.keepPrice(terms, made, (deps.now ?? Date.now)())).priceRef;
+  const kept = await keptPrice(deps, membership, entry, plan);
+  if (kept !== null) return kept;
+  const terms = priceTerms({ ...membership, provider }, entry, plan);
+  const made = await service.provider.ensurePrice({ productKey: terms.productKey, planKey: plan.key, name: plan.name, amount: plan.amount, currency: plan.currency, interval: plan.interval, intervalCount: plan.intervalCount, maxCycles: plan.maxPeriods, idempotencyKey: `mbp:${membership.id}:${plan.key}:${plan.amount}` });
+  return made.ok ? await membershipsRepo(deps.meta).keepPrice(terms, made, (deps.now ?? Date.now)()) : null;
 }
 
 /** The moment a cancel takes effect: the paid period's end (the start, of one not begun), or the minimum term's when later. */
@@ -279,14 +286,15 @@ export type UpgradePreview = { ok: true; amount: string; currency: string; until
  * What an upgrade at once charges now, before the member confirms it: the
  * service's own figure where it can say (Stripe), else the engine's sum over
  * the paid period running now, as the change itself charges it (rounded down;
- * nothing inside a trial or with no paid period running). Changes nothing at
- * the service but the new plan's price, made once and kept, as the change
- * would make it.
+ * nothing inside a trial or with no paid period running). Makes and changes
+ * nothing: a service with no price for the plan yet is given one by the change
+ * itself, and until then the sum is the engine's.
  */
 export async function previewUpgrade(
   deps: ActionDeps,
+  entry: Pick<MembershipEntry, 'members'>,
   membership: Membership,
-  input: { plan: MembershipPlan; current: MembershipPlan | null; settings: Pick<MembershipSettings, 'upgradesAtOnce'>; priceRefOf: (plan: MembershipPlan) => Promise<string | null> },
+  input: { plan: MembershipPlan; current: MembershipPlan | null; settings: Pick<MembershipSettings, 'upgradesAtOnce'> },
 ): Promise<UpgradePreview> {
   const refusal = changeRefusal(membership, { ...input, when: 'now' });
   if (refusal !== null) return refusal;
@@ -295,11 +303,10 @@ export async function previewUpgrade(
   const lookup = await lookupOf(deps, membership);
   if (lookup !== null && lookup.provider.changesAtOnce === false) return { ok: false, code: 'NOT_AN_UPGRADE', message: 'This change takes effect at your next renewal.' };
   if (lookup !== null) {
-    const priceRef = await input.priceRefOf(input.plan);
-    if (priceRef === null) return SERVICE_AWAY_NOW;
-    const told = await lookup.provider.previewChange(membership.subscriptionRef!, { priceRef, quantity: membership.quantity });
-    if (!isProviderError(told)) return { ok: true, amount: told.amount, currency: told.currency, until: told.periodEnd, then };
-    if (told.code !== 'NOT_SUPPORTED') return SERVICE_AWAY_NOW;
+    const price = await keptPrice(deps, membership, entry, input.plan);
+    const told = price === null ? null : await lookup.provider.previewChange(membership.subscriptionRef!, { priceRef: price.priceRef, quantity: membership.quantity });
+    if (told !== null && !isProviderError(told)) return { ok: true, amount: told.amount, currency: told.currency, until: told.periodEnd, then };
+    if (told !== null && told.code !== 'NOT_SUPPORTED') return SERVICE_AWAY_NOW;
   } else if (membership.way === 'provider') {
     return SERVICE_AWAY_NOW;
   }
@@ -318,13 +325,16 @@ function zeroOf(amount: string): string {
 /**
  * A plan change: at the renewal (up or down), or at once (an upgrade only, the
  * same period and currency, upgrades at once on). The service's price for the
- * new plan is the kept one, made once.
+ * new plan is the kept one, made once. Back to the plan the member has: at
+ * the price they pay, not the plan's of today. `by` staff: where the member
+ * must approve the change at the service, nothing is booked, since staff
+ * cannot do that for them.
  */
 export async function changePlan(
   deps: ActionDeps,
   entry: MembershipEntry,
   membership: Membership,
-  input: { plan: MembershipPlan; current: MembershipPlan | null; settings: Pick<MembershipSettings, 'upgradesAtOnce'>; when: 'renewal' | 'now'; returnUrl: string; priceRefOf: (plan: MembershipPlan) => Promise<string | null> },
+  input: { plan: MembershipPlan; current: MembershipPlan | null; settings: Pick<MembershipSettings, 'upgradesAtOnce'>; when: 'renewal' | 'now'; returnUrl: string; by?: 'member' | 'staff' },
 ): Promise<ActionAnswer> {
   const now = (deps.now ?? Date.now)();
   const repo = membershipsRepo(deps.meta);
@@ -346,10 +356,12 @@ export async function changePlan(
   }
   const lookup = await lookupOf(deps, membership);
   const service = lookup?.provider ?? null;
-  const priceRef = service === null ? null : await input.priceRefOf(input.plan);
+  const own = input.plan.key === membership.planKey ? membership.priceRef : null;
+  const priceRef = service === null ? null : (own ?? (await servicePrice(deps, membership, entry, input.plan))?.priceRef ?? null);
   if (lookup === null || service === null || priceRef === null) return refused('SERVICE_AWAY', 'This cannot be done online now. Try again later.');
   const made = await service.changePrice(membership.subscriptionRef!, { priceRef, quantity: membership.quantity, when: input.when, returnUrl: input.returnUrl, idempotencyKey: `mch:${membership.id}:${input.plan.key}:${input.when}:${String(membership.version)}` });
   if (isProviderError(made)) return made.code === 'NOT_SUPPORTED' ? refused('NOT_AN_UPGRADE', 'This change takes effect at your next renewal.') : refused('SERVICE_AWAY', 'This cannot be done online now. Try again later.');
+  if (input.by === 'staff' && made.approveUrl !== null) return refused('NEEDS_MEMBER', 'The member must approve this at the payment service. Ask them to change the plan on their membership page.');
   const moved = await repo.move(membership.id, membership.version, { nextPlanKey: input.plan.key === membership.planKey ? null : input.plan.key }, now);
   if (moved !== null) await mirrorMember(deps, entry, moved);
   await settleMembership(deps, membership.id);

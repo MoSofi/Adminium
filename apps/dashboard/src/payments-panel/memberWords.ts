@@ -50,6 +50,8 @@ export function actionErrorText(error: unknown, action: StaffAction | 'rehearse'
       return t('payments:member.error.notSupported', 'This payment service cannot do that.');
     case 'not-an-upgrade':
       return t('payments:member.error.notUpgrade', 'That plan is not an upgrade.');
+    case 'needs-member':
+      return t('payments:member.error.needsMember', 'The member must approve this at the payment service. Ask them to change the plan on their membership page.');
     case 'plan':
       return t('payments:member.error.plan', 'No such plan.');
     default:

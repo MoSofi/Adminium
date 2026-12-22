@@ -344,6 +344,7 @@ export default {
       "notNow": "Impossible de faire cela sur cette adhésion pour le moment. Regardez à nouveau.",
       "notSupported": "Ce service de paiement ne peut pas faire cela.",
       "notUpgrade": "Cette formule n’est pas une montée en gamme.",
+      "needsMember": "Le membre doit approuver ce changement auprès du service de paiement. Demandez-lui de changer de formule sur sa page d’adhésion.",
       "plan": "Cette formule n’existe pas.",
       "samePlan": "Le membre a déjà cette formule.",
       "samePrice": "Le membre paie déjà ce prix.",

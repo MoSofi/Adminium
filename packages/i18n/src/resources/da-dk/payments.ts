@@ -344,6 +344,7 @@ export default {
       "notNow": "Det kan ikke gøres ved dette medlemskab lige nu. Se efter igen.",
       "notSupported": "Denne betalingstjeneste kan ikke gøre det.",
       "notUpgrade": "Den plan er ikke en opgradering.",
+      "needsMember": "Medlemmet skal godkende dette hos betalingstjenesten. Bed medlemmet om at skifte plan på sin medlemsside.",
       "plan": "Den plan findes ikke.",
       "samePlan": "Medlemmet har allerede denne plan.",
       "samePrice": "Medlemmet betaler allerede denne pris.",

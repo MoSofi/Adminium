@@ -344,6 +344,7 @@ export default {
       "notNow": "S tímto členstvím to teď nejde. Podívejte se znovu.",
       "notSupported": "Tato platební služba to neumí.",
       "notUpgrade": "Tento tarif není vyšší.",
+      "needsMember": "Člen to musí schválit u platební služby. Požádejte ho, aby si tarif změnil na své stránce členství.",
       "plan": "Takový tarif neexistuje.",
       "samePlan": "Člen už tento tarif má.",
       "samePrice": "Člen už tuto cenu platí.",

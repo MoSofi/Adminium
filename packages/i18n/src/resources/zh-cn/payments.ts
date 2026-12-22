@@ -344,6 +344,7 @@ export default {
       "notNow": "此会员资格目前无法执行此操作。请再看一下。",
       "notSupported": "此支付服务无法执行此操作。",
       "notUpgrade": "该方案不是升级。",
+      "needsMember": "该会员必须在支付服务处批准此更改。请让其在自己的会员页面上更改方案。",
       "plan": "该方案不存在。",
       "samePlan": "会员已在使用该方案。",
       "samePrice": "会员已在支付该价格。",

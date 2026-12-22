@@ -61,7 +61,7 @@ import { longTermPlans, planOf, type MembershipPlan } from '../../memberships/pl
 import { entryOf } from '../../memberships/settle.js';
 import { cancelNow, deskPaid, endTrialEarly, movePrice, pauseMembership, resumeMembership, runningPeriod, unusedPart, type RefundFn } from '../../memberships/staff.js';
 import { decideRequest, recordLetter, DECISION_NOTE_MAX } from '../../memberships/requests.js';
-import { endingOf } from '../../memberships/uk.js';
+import { endingOf, memberPageOf } from '../../memberships/uk.js';
 import { priceConsentOn } from '../../memberships/price-consent.js';
 import { recipientLocale } from '../../i18n/server-i18n.js';
 import { LOCALES } from '@adminium/i18n';
@@ -264,7 +264,7 @@ const periodView = z.object({
   /** When the member's bank opened a dispute on it. */
   disputedAt: z.string().nullable(),
 });
-const STAFF_ACTIONS = ['pause', 'resume', 'cancel', 'undo-cancel', 'change', 'upgrade', 'desk-payment', 'cancel-now', 'move-price', 'end-trial', 'record-cancel'] as const;
+export const STAFF_ACTIONS = ['pause', 'resume', 'cancel', 'undo-cancel', 'change', 'upgrade', 'desk-payment', 'cancel-now', 'move-price', 'end-trial', 'record-cancel'] as const;
 const DESK_ACTIONS: readonly (typeof STAFF_ACTIONS)[number][] = ['pause', 'resume', 'cancel', 'undo-cancel', 'change', 'desk-payment', 'record-cancel'];
 const memberReply = z.object({
   data: z.object({
@@ -732,7 +732,7 @@ export function membershipStaffRoutes(deps: MembershipStaffDeps): FastifyPluginA
       const plan = async (key: string) => readPlan(deps.actions, entry, membership, key);
       const next = await plan(request.body.plan);
       if (next === null) throw new ValidationFailedError('No such plan.', { field: 'plan', reason: 'plan' });
-      const told = await previewUpgrade(deps.actions, membership, { plan: next, current: await plan(membership.planKey), settings, priceRefOf: async () => null });
+      const told = await previewUpgrade(deps.actions, entry, membership, { plan: next, current: await plan(membership.planKey), settings });
       if (!told.ok) return refusal(told);
       return { data: { amount: told.amount, currency: told.currency, until: iso(told.until), then: told.then } };
     });
@@ -766,13 +766,13 @@ export function membershipStaffRoutes(deps: MembershipStaffDeps): FastifyPluginA
         case 'change': {
           const next = await plan(body.plan);
           if (next === null) throw new ValidationFailedError('No such plan.', { field: 'plan', reason: 'plan' });
-          answer = await changePlan(actions, entry, membership, { plan: next, current: await plan(membership.planKey), settings, when: 'renewal', returnUrl: '', priceRefOf: async () => null });
+          answer = await changePlan(actions, entry, membership, { plan: next, current: await plan(membership.planKey), settings, when: 'renewal', returnUrl: await memberPageOf(actions, entry, membership), by: 'staff' });
           break;
         }
         case 'upgrade': {
           const next = await plan(body.plan);
           if (next === null) throw new ValidationFailedError('No such plan.', { field: 'plan', reason: 'plan' });
-          answer = await changePlan(actions, entry, membership, { plan: next, current: await plan(membership.planKey), settings, when: 'now', returnUrl: '', priceRefOf: async () => null });
+          answer = await changePlan(actions, entry, membership, { plan: next, current: await plan(membership.planKey), settings, when: 'now', returnUrl: await memberPageOf(actions, entry, membership), by: 'staff' });
           break;
         }
         case 'move-price': {

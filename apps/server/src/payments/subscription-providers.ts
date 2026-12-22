@@ -24,6 +24,8 @@
 import {
   DEMO_PAYMENT_KEY,
   DEMO_PAYMENT_ORIGIN,
+  PRICE_CHANGE_LEAD_DAYS,
+  PRICE_CHANGE_LEAD_DAYS_MAX,
   SUBSCRIPTION_ANSWER_SCHEMAS,
   SUBSCRIPTION_CALLS,
   SUBSCRIPTION_PROVIDER_CONTRACT,
@@ -110,6 +112,9 @@ function modesOf(answer: Record<string, unknown>): boolean[] {
   return modes;
 }
 
+/** Whether a price-change lead is one the contract allows. */
+const leadDaysSaid = (days: unknown): days is number => typeof days === 'number' && Number.isInteger(days) && days >= PRICE_CHANGE_LEAD_DAYS && days <= PRICE_CHANGE_LEAD_DAYS_MAX;
+
 /** A recurring half whose every answer is checked against the contract and the mode it was built for. */
 export function guardSubscriptionProvider(inner: SubscriptionProvider, log?: PaymentSeamDeps['log']): SubscriptionProvider {
   const live = inner.mode === 'live';
@@ -142,9 +147,10 @@ export function guardSubscriptionProvider(inner: SubscriptionProvider, log?: Pay
   const guarded: Record<string, unknown> = {
     key: inner.key,
     mode: inner.mode,
-    // What it says of itself, as it says it: anything but a plain yes or no is as if it said nothing.
+    // What it says of itself, as it says it: anything outside the contract is as if it said nothing.
     ...(typeof inner.changesAtOnce === 'boolean' ? { changesAtOnce: inner.changesAtOnce } : {}),
     ...(typeof inner.resumesAtOnce === 'boolean' ? { resumesAtOnce: inner.resumesAtOnce } : {}),
+    ...(leadDaysSaid(inner.priceChangeLeadDays) ? { priceChangeLeadDays: inner.priceChangeLeadDays } : {}),
   };
   // Every call the contract names, so none can reach a caller unchecked.
   for (const call of SUBSCRIPTION_CALLS) {

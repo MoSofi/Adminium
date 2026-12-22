@@ -29727,6 +29727,10 @@
     "status": "mt",
     "srcHash": "bd4b12046356"
   },
+  "payments.member.error.needsMember": {
+    "status": "mt",
+    "srcHash": "ca7f840ea6da"
+  },
   "payments.member.error.notNow": {
     "status": "mt",
     "srcHash": "e33dcd32a934"

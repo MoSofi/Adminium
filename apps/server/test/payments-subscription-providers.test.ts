@@ -165,6 +165,8 @@ describe('a guarded recurring half', () => {
     expect(guardSubscriptionProvider({ ...real, changesAtOnce: true }).changesAtOnce).toBe(true);
     expect('changesAtOnce' in guardSubscriptionProvider(real)).toBe(false);
     expect('changesAtOnce' in guardSubscriptionProvider({ ...real, changesAtOnce: 'no' as never })).toBe(false);
+    expect(guardSubscriptionProvider({ ...real, priceChangeLeadDays: 14 }).priceChangeLeadDays).toBe(14);
+    for (const days of [2, 29, 4.5, '14', null]) expect('priceChangeLeadDays' in guardSubscriptionProvider({ ...real, priceChangeLeadDays: days as never }), String(days)).toBe(false);
   });
 
   it('turns a throw into a retryable refusal, logged by call name only', async () => {

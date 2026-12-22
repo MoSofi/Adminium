@@ -148,6 +148,11 @@ export type FirstChargeReason = (typeof FIRST_CHARGE_REASONS)[number];
 /** The smallest notice the provider takes for a delayed first charge: Stripe refuses a `trial_end` within 48 hours. */
 export const FIRST_CHARGE_MIN_LEAD_MS = 48 * 60 * 60 * 1000;
 
+/** How many days before a renewal a new price reaches the provider when it says nothing of its own; also the least it may say. */
+export const PRICE_CHANGE_LEAD_DAYS = 3;
+/** The most it may say: a dearer price is told 30 days ahead, and is never handed over before that. */
+export const PRICE_CHANGE_LEAD_DAYS_MAX = 28;
+
 const ref = z.string().min(1).max(255);
 const epochMs = z.number().int().nonnegative();
 const url = z.string().url().max(2048);
@@ -669,6 +674,13 @@ export interface SubscriptionProvider {
    * `false` (PayPal resumes by a new sign-up; a service whose pause is not one to one with a period), staff alone pause.
    */
   readonly resumesAtOnce?: boolean;
+  /**
+   * How many whole days before a renewal the provider may already have made its charge, at the price it knew then (a
+   * bank debit is made days ahead of the day it is taken). A member's new price is handed over that long before the
+   * renewal it starts at. From {@link PRICE_CHANGE_LEAD_DAYS} to {@link PRICE_CHANGE_LEAD_DAYS_MAX}; left out, the
+   * first of the two. A charge made ahead is listed by `periods()` as soon as it is made, and keeps its amount.
+   */
+  readonly priceChangeLeadDays?: number;
   /** Whether the key can do what memberships need; `missing` names each permission in the provider's own words. */
   checkCredentials(): Promise<CredentialCheck | ProviderError>;
   ensureCustomer(input: CustomerInput): Promise<CustomerEnsured | ProviderError>;

@@ -30,6 +30,8 @@ import { compareAmounts, sameAmount } from '../payment-money.js';
 import { isProviderError, providerErrorSchema, type PaymentCredentials, type PaymentMode, type ProviderError, type WebhookDelivery } from '../payment-provider.js';
 import {
   FIRST_CHARGE_MIN_LEAD_MS,
+  PRICE_CHANGE_LEAD_DAYS,
+  PRICE_CHANGE_LEAD_DAYS_MAX,
   SUBSCRIPTION_ANSWER_SCHEMAS,
   SUBSCRIPTION_CALLS,
   type PeriodsQuery,
@@ -182,6 +184,14 @@ export function subscriptionProviderConformance(options: SubscriptionConformance
       expect(typeof provider.key).toBe('string');
       expect(provider.mode).toBe(options.mode);
       for (const call of SUBSCRIPTION_CALLS) expect(typeof provider[call], call).toBe('function');
+    });
+
+    it('says how long before a renewal it must know a new price in whole days the engine takes, or not at all', () => {
+      const said = options.make().priceChangeLeadDays;
+      if (said === undefined) return;
+      expect(Number.isInteger(said)).toBe(true);
+      expect(said).toBeGreaterThanOrEqual(PRICE_CHANGE_LEAD_DAYS);
+      expect(said).toBeLessThanOrEqual(PRICE_CHANGE_LEAD_DAYS_MAX);
     });
 
     it('checks its credentials and names the account', async () => {

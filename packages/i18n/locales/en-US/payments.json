@@ -334,6 +334,7 @@
       "notNow": "This cannot be done to this membership now. Look again.",
       "notSupported": "This payment service cannot do that.",
       "notUpgrade": "That plan is not an upgrade.",
+      "needsMember": "The member must approve this at the payment service. Ask them to change the plan on their membership page.",
       "plan": "No such plan.",
       "samePlan": "The member is on this plan already.",
       "samePrice": "The member pays this price already.",

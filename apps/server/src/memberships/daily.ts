@@ -58,7 +58,7 @@ import { DISPUTE_WAIT_MS } from './give-back.js';
 import { billStart, renewLink, RENEW_DAYS_DEFAULT, startLink } from './link.js';
 import { healLostCancels } from './lost-cancels.js';
 import { beforeStart, termStart } from './terms.js';
-import { PRICE_SWAP_LEAD_MS, swapPrice } from './staff.js';
+import { swapDueMs, swapPrice } from './staff.js';
 import { mirrorMember, mirrorPeriodState } from './mirror.js';
 import { entryOf, lastPeriodPaid, ServiceAway, settleMembership, type SettleDeps } from './settle.js';
 import { DAY_MS, PROVIDER_RULE_CAP_MS, ruleOnPastDue } from './states.js';
@@ -116,8 +116,8 @@ export interface MembershipsDailyTally {
 
 type Due = 'start' | 'end' | 'past-due' | 'settle' | 'renew' | 'pause' | 'price' | 'ends-on' | null;
 
-/** What time asks of one membership now. */
-export function dueOf(membership: Membership, now: number, renewDaysBefore: number | null = null): Due {
+/** What time asks of one membership now. `swapLead`: how long before its day a moved price is due at the member's service, null with none to hand over (`swapDueMs`). */
+export function dueOf(membership: Membership, now: number, renewDaysBefore: number | null = null, swapLead: number | null = null): Due {
   const { status, way } = membership;
   const stale = membership.signupExpiresAt === null ? membership.createdAt + STALE_PENDING_MS <= now : membership.signupExpiresAt <= now;
   const paidOut = membership.paidThrough !== null && membership.paidThrough <= now;
@@ -134,9 +134,8 @@ export function dueOf(membership: Membership, now: number, renewDaysBefore: numb
     if (status === 'active' && membership.endsOn !== null && membership.paidThrough !== null && membership.paidThrough >= membership.endsOn) return 'ends-on';
     // A pause booked from paid-through begins there, read from the service then.
     if (status === 'active' && membership.pauseFrom !== null && membership.pauseFrom <= now) return 'settle';
-    // A price moved by staff: swapped at the service a few days before the renewal it starts at.
-    const renewal = membership.renewsOn ?? membership.paidThrough;
-    if (status === 'active' && membership.priceMoveFrom !== null && renewal !== null && renewal >= membership.priceMoveFrom - DAY_MS && renewal - PRICE_SWAP_LEAD_MS <= now) return 'price';
+    // A price moved by staff: swapped at the service some days before the renewal it starts at.
+    if (status === 'active' && membership.priceMoveFrom !== null && swapLead !== null && membership.priceMoveFrom - swapLead <= now) return 'price';
     return null;
   }
   if (way === 'trial') {
@@ -270,7 +269,7 @@ async function bankMayStillSay(meta: MetaDb, attempt: PaymentAttempt, at: number
 /** What time asks of one membership, done now; counted in the tally. */
 export async function stepOne(deps: MembershipsDailyDeps, settings: MembershipSettings, entry: MembershipEntry, membership: Membership, at: number, tally: MembershipsDailyTally): Promise<void> {
   const repo = membershipsRepo(deps.meta);
-  const due = dueOf(membership, at, settings.renewDaysBefore);
+  const due = dueOf(membership, at, settings.renewDaysBefore, membership.priceMoveFrom === null ? null : await swapDueMs(deps, entry, membership));
   // A start cut short between its move and its bill: billed now.
   if (due === null && membership.way === 'link' && membership.status === 'past_due' && membership.startsAt !== null && membership.paidThrough === null) await billStart(deps, entry, membership, at);
   if (due === 'settle') {

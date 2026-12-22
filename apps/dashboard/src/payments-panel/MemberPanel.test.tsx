@@ -183,6 +183,16 @@ describe('the member panel', () => {
     expect(await screen.findByText('The change to Ten classes is booked.')).toBeTruthy();
   });
 
+  it('says that a change waits for the member where their payment service asks them', async () => {
+    const user = userEvent.setup();
+    answers['POST /api/v1/payments/memberships/action'] = new Response(JSON.stringify({ error: { code: 'VALIDATION_FAILED', message: 'NEEDS_MEMBER', details: { reason: 'needs-member' } } }), { status: 422, headers: { 'content-type': 'application/json' } });
+    await show(viewOf());
+    await user.click(screen.getByTestId('member-action-change'));
+    await user.selectOptions(screen.getByTestId('member-change-plan'), 'ten');
+    await user.click(screen.getByTestId('member-sheet-change-submit'));
+    expect(await screen.findByText('The member must approve this at the payment service. Ask them to change the plan on their membership page.')).toBeTruthy();
+  });
+
   it('upgrades now to a dearer plan of the same period, showing what is due now and then before it is made', async () => {
     const user = userEvent.setup();
     answers['POST /api/v1/payments/memberships/preview'] = { data: { amount: '9.33', currency: 'EUR', until: '2026-12-31T23:00:00.000Z', then: '69.00' } };

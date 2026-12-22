@@ -147,7 +147,7 @@ forms above.
 | `trialEndsAt` | timestamptz, optional | When a trial ends. |
 | `startsAt` | timestamptz, nullable, optional | The day a membership starts, when that is after the day it was joined. Naming it turns the [later start](#starting-after-the-withdrawal-period) on. Adminium 0.4.9. |
 | `pausesAt` | timestamptz, optional | When a pause booked by staff starts, so your mail can say it. |
-| `priceMovesAt` | timestamptz, optional | When the plan's new price is first charged, so your mail can say it. |
+| `priceMovesAt` | timestamptz, optional | When the plan's new price is first charged, so your mail can say it. Kept until a period at that price is paid. It moves on to the next renewal when the payment service had already made this one's charge at the old price (Adminium 0.4.12). |
 | `way` | enum or text | How the member pays: `provider`, `link` or `trial`. An enum must hold those three values. |
 | `legal` | optional | `{ "version", "acceptedAt", "earlyStart" }`: the legal texts' version the member accepted (text), when (timestamptz), and whether they asked to start before the withdrawal period ends (yes/no). |
 

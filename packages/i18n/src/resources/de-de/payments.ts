@@ -344,6 +344,7 @@ export default {
       "notNow": "Das ist bei dieser Mitgliedschaft gerade nicht möglich. Sehen Sie noch einmal nach.",
       "notSupported": "Dieser Zahlungsdienst kann das nicht.",
       "notUpgrade": "Dieser Tarif ist kein Upgrade.",
+      "needsMember": "Das Mitglied muss dem beim Zahlungsdienst zustimmen. Bitten Sie es, den Tarif auf seiner Mitgliedsseite zu ändern.",
       "plan": "Diesen Tarif gibt es nicht.",
       "samePlan": "Das Mitglied hat diesen Tarif bereits.",
       "samePrice": "Das Mitglied zahlt diesen Preis bereits.",

@@ -257,11 +257,11 @@ payment, why a charge failed, and any dispute. Its actions, by right:
 | **Pause** | From the end of the period the member paid for: they keep access until then, and nothing is charged until you resume. Only an active, paid membership. |
 | **Resume** | A pause not begun yet is taken back: the membership renews on its old day and nothing is charged now. A pause that has begun starts a new paid period today, charged at once (a pay-link member gets it due). |
 | **Cancel at the end of the period** / **Undo the cancel** | As the member can. A cancel takes effect at the later of the end of the paid period and the plan's minimum term. |
-| **Change plan at renewal** | Books another plan from the next renewal. |
+| **Change plan at renewal** | Books another plan from the next renewal. At a service where the member must approve such a change (PayPal), nothing is booked: ask them to change the plan on their membership page. |
 | **Take a desk payment** | Records a pay-link member's period due as paid by card terminal, cash or bank transfer, with a reference. |
 | **Cancel now** | Ends the membership now. When the period running now was paid online, the refund of its unused part is filled in for you; change it or refund nothing. |
 | **Upgrade now** | A pay-link member, while upgrades at once are on: shows what it makes due, then writes the difference due. |
-| **Move to the plan's new price** | The member is emailed today with a link to cancel. A dearer price starts at their first renewal at least 30 days later; a cheaper one at the next. On PayPal the member approves it there. |
+| **Move to the plan's new price** | The member is emailed today with a link to cancel. A dearer price starts at their first renewal at least 30 days later; a cheaper one at the next. On PayPal it starts once the member has approved it there. |
 | **End this trial early** | A trial without a card, on a date at least three days away. |
 | **Refund a period** | Through the refund flow, by the period's payment (below). |
 
@@ -269,6 +269,13 @@ payment, why a charge failed, and any dispute. Its actions, by right:
 
 Changing a plan's price in the app reaches new members at once. Members already on the plan keep the
 price they joined at until you move each of them with **Move to the plan's new price**.
+
+The member's panel shows the day the new price starts. Until a period at the new price is paid, the
+member's price stays the old one there, because that is what they pay. Stripe and PayPal are given
+the new price three days before the renewal. A bank debit is made longer ahead, so that service gets
+it as many days earlier as it asks for (from Adminium 0.4.12). It never reaches a renewal before the
+day the member was told. When a debit was already made at the old price, that period costs the old
+price and the day moves on to the next renewal.
 
 ## Refunds and disputes
 
