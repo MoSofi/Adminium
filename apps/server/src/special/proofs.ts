@@ -24,7 +24,6 @@ import type { RecordWriteEvent } from '../crud/after-record-write.js';
 import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
 import type { Row } from '../crud/mask.js';
 import { readInstant } from '../crud/moments.js';
-import { pkLabel } from '../crud/records.js';
 import { loadSnapshotView } from '../data-io/snapshot-view.js';
 import { fileIdsIn } from '../files/column-values.js';
 import { onSpecialRows, removeSpecialRows, specialRowsWhere, type SpecialFilesDeps } from './rows.js';
@@ -99,28 +98,28 @@ export async function takeAway(deps: ProofDeps, file: StoredFile | null): Promis
   }
 }
 
+/** The file the row kept for `key` names now, with the row; null when there is none. */
+export async function keptProof(db: Db, proof: ProofTable, key: unknown): Promise<{ row: Row; file: string | null } | null> {
+  const [row] = await specialRowsWhere(db, proof.table, proof.rule.for, key, 1);
+  return row === undefined ? null : { row, file: fileIdsIn(row[proof.rule.file])[0] ?? null };
+}
+
 /**
- * One row, one file: takes away every file attached to the row but the one it
- * names. Two sent at once can each have been attached to a row of the same key
- * (SQLite gives a key again), and only one is the row's.
- *
- * The files are listed BEFORE the row is read again: a file is attached only
- * once its row is there, so any file on the list whose sender won is named by
- * the row read after it. Answers the file the row names now, or null.
+ * One at a time for one row: a file that comes takes the place of the one that
+ * is there, and two that did so at once would each take away what the other
+ * had just been told was kept. On this server; two servers on one database are
+ * kept apart by the row being unique, and by each looking whose file it names.
  */
-export async function onlyNamed(deps: ProofDeps, proof: ProofTable, db: Db, key: unknown): Promise<string | null> {
-  const files = filesRepo(deps.meta);
-  const named = async (): Promise<{ row: Row; file: string | null } | null> => {
-    const [row] = await specialRowsWhere(db, proof.table, proof.rule.for, key, 1);
-    return row === undefined ? null : { row, file: fileIdsIn(row[proof.rule.file])[0] ?? null };
-  };
-  const first = await named();
-  if (first === null) return null;
-  const label = pkLabel(proof.table, Object.fromEntries(proof.table.primaryKey.map((column) => [column, first.row[column]])));
-  const attached = await files.listByEntity({ connectionId: proof.connectionId, table: proof.table.id, recordId: label }, null);
-  const now = await named();
-  for (const file of attached) if (file.id !== now?.file) await takeAway(deps, file);
-  return now?.file ?? null;
+const turns = new Map<string, Promise<unknown>>();
+export async function inTurn<T>(proof: ProofTable, key: unknown, run: () => Promise<T>): Promise<T> {
+  const name = JSON.stringify([proof.connectionId, proof.table.id, String(key)]);
+  const mine = (turns.get(name) ?? Promise.resolve()).then(run, run);
+  turns.set(name, mine);
+  try {
+    return await mine;
+  } finally {
+    if (turns.get(name) === mine) turns.delete(name);
+  }
 }
 
 export function createProofRows(deps: ProofDeps & { meta: MetaDb }) {

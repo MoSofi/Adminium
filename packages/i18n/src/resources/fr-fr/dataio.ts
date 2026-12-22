@@ -310,7 +310,7 @@ export default {
     },
     "keep": {
       "from": "{period} à partir de {column}",
-      "while": "Tant que l’un de ces éléments retient la personne ({tables}), puis {period} à partir de la fin du dernier, ou à partir de {column} si c’est plus tard",
+      "while": "Tant que l’un de ces éléments retient la personne ({tables}), puis {period} à partir de la fin du dernier, ou à partir de {column} si c’est plus tard. Les lignes sur une personne qu’aucun de ces éléments n’a jamais retenue sont conservées",
       "untilDeleted": "Jusqu'à ce que quelqu'un le supprime",
       "untilRead": "Conservé jusqu'à la lecture, puis pendant {period}",
       "session": "Jusqu'à ce que vous vous déconnectiez, {period} au plus",

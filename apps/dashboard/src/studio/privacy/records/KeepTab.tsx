@@ -99,6 +99,14 @@ function ClassRow({ app, entry, nextAt, manages, onChange }: { app: RecordApp; e
           ) : null}
         </div>
         {what === '' ? null : <p className="mt-[3px] text-[12px] leading-[1.45] text-fg-muted [text-wrap:pretty]">{what}</p>}
+        {entry.waits != null ? (
+          <p className="mt-[5px] flex items-start gap-1.5 text-[11.5px] leading-[1.45] text-warn [text-wrap:pretty]" data-testid="record-class-waits">
+            <Info aria-hidden className="mt-px size-[13px] shrink-0" />
+            <span>
+              {t('studio:privacy.records.countedOnly', 'Only counted until {day}: {count, plural, =0 {no rows} one {# row} other {# rows}} would go. Nothing is deleted before then. Keep them longer if that is wrong.', { day: dayWords(entry.waits.from), count: entry.waits.rows })}
+            </span>
+          </p>
+        ) : null}
         {entry.then === 'bundle' ? (
           <p className="mt-[5px] flex items-start gap-1.5 text-[11.5px] leading-[1.45] text-fg-subtle [text-wrap:pretty]">
             <Info aria-hidden className="mt-px size-[13px] shrink-0" />

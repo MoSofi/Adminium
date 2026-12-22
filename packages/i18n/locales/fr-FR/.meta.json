@@ -26175,6 +26175,14 @@
     "status": "mt",
     "srcHash": "89b354ba5337"
   },
+  "email.recordClass.countedBody": {
+    "status": "mt",
+    "srcHash": "c393750034d4"
+  },
+  "email.recordClass.countedTitle": {
+    "status": "mt",
+    "srcHash": "ce5ff5ca329f"
+  },
   "email.rows.codes": {
     "status": "src",
     "srcHash": "199993be9fef"
@@ -50714,6 +50722,10 @@
   "studio.privacy.records.confidential": {
     "status": "mt",
     "srcHash": "441d7f77d783"
+  },
+  "studio.privacy.records.countedOnly": {
+    "status": "mt",
+    "srcHash": "7c0e8844c042"
   },
   "studio.privacy.records.days": {
     "status": "mt",

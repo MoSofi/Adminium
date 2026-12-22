@@ -78,6 +78,25 @@ export const fileScannerSchema = z
   .nullable();
 
 /**
+ * `retention.recordClassStarts`: for each record class kept "while" something
+ * holds its people, what the nightly pass last said it would delete, and from
+ * which day it may (`retention/counted-first.ts` in the server).
+ */
+const recordClassStartSchema = z.object({
+  /** The install, the class and the period this was said for. */
+  print: z.string(),
+  /** When it was counted. */
+  since: z.number(),
+  /** The first day anything goes (`YYYY-MM-DD`). */
+  from: z.string(),
+  rows: z.number().int(),
+  why: z.enum(['new', 'import', 'many']),
+  /** What went beyond that count, over seven days from a moment. */
+  week: z.object({ from: z.number(), taken: z.number().int() }),
+});
+export type RecordClassStart = z.infer<typeof recordClassStartSchema>;
+
+/**
  * `llm.yoursAssist`. `undo` is the apply's before-image (`ApplyUndo` in the
  * server): ids and the rows an apply replaced, kept as JSON.
  */
@@ -665,6 +684,8 @@ export const SETTINGS_REGISTRY = {
   'retention.auditLogDays': def(z.number().int().min(30).max(3650), 365, 'Audit log retention in days', P),
   // Not portable: a bundle must not shorten who-opened-what. The sweep never keeps it under a year (`retention/floors.ts`).
   'retention.readLogDays': def(z.number().int().min(365).max(3650), 730, 'Read log retention in days'),
+  // Written only by the nightly pass. Never portable: another server has counted nothing yet.
+  'retention.recordClassStarts': def<Record<string, RecordClassStart>>(z.record(z.string(), recordClassStartSchema), {}, 'What the nightly pass said each record class will delete, and from when'),
   'retention.exportsDays': def(z.number().int().min(1).max(365), 30, 'Export artifact retention in days', P),
   'retention.webhookDeliveriesDays': def(z.number().int().min(1), 30, 'Webhook delivery log retention in days', P),
   'retention.automationRunsDays': def(z.number().int().min(1), 90, 'Automation run retention in days', P),

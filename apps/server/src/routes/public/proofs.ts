@@ -34,8 +34,8 @@ import type { PublicLimit } from '../../public-api/limiter.js';
 import type { ResolvedKey } from '../../public-api/resolve.js';
 import { columnUploadKey, uploadKindsOf, type ColumnUploads } from '../../public-uploads/columns.js';
 import { COLUMN_UPLOAD_KIND, UPLOAD_REFUSAL_STATUS, type PublicUploads } from '../../public-uploads/store.js';
-import { dropProof, giverOf, isOpen, onlyNamed, proofTablesOf, proofTarget, takeAway, takenUntil, type ProofDeps, type ProofTable } from '../../special/proofs.js';
-import { insertSpecial, specialRowsWhere } from '../../special/rows.js';
+import { dropProof, giverOf, inTurn, isOpen, keptProof, proofTablesOf, proofTarget, takeAway, takenUntil, type ProofDeps, type ProofTable } from '../../special/proofs.js';
+import { insertSpecial, removeSpecialRows, specialRowsWhere } from '../../special/rows.js';
 import { publicErrorReply, type PublicErrorCode } from './schema.js';
 import { UPLOAD_BODY_LIMIT, UPLOAD_BODY_SLACK } from './uploads.js';
 
@@ -165,39 +165,45 @@ export async function registerProofsPublic(app: FastifyInstance, deps: ProofPubl
           await deps.storage.remove(left.file).catch(() => undefined);
           await filesRepo(deps.meta).purge(left.file.id).catch(() => undefined);
         };
-        const hold = await deps.columns.hold(proof.connectionId, [{ table: proof.table, uploads: new Set([proof.rule.file]), values }]);
-        if (!hold.ok) {
-          await letGo();
-          return refused(409, 'closed');
-        }
-        try {
-          // One file a row: an earlier one goes first, its bytes with it.
-          await dropProof(deps, proof, db, found.key);
-          await insertSpecial(db, dialect, proof.table, { ...values, [proof.rule.for]: found.key, [proof.subject]: found.person });
-        } catch (error) {
-          await hold.held.release();
-          await letGo();
-          if (error instanceof ConflictError) return refused(409, 'changed');
-          throw error;
-        }
-        const [row] = await specialRowsWhere(db, proof.table, proof.rule.for, found.key, 1);
-        if (row !== undefined) await hold.held.adopt([{ table: proof.table, record: row }]);
-        // Several sent at once: the row names one of them, and no other is kept.
-        const mine = String(values[proof.rule.file]);
-        const kept = await onlyNamed(deps, proof, db, found.key);
-        if (kept !== mine) await takeAway(deps, await filesRepo(deps.meta).findById(mine));
-        // Decided while the file was on its way: it is not kept a moment longer.
-        if (!isOpen(proof.rule, await proofTarget(db, proof, String(found.key)))) {
-          await dropProof(deps, proof, db, found.key);
-          return refused(409, 'closed');
-        }
-        // Another took its place meanwhile: that one stays.
-        if (kept !== mine) return refused(409, 'changed');
-        // A file whose row could not be made its own is no proof the owner can open: say so now, not when it is looked for.
-        if (row === undefined || (await filesRepo(deps.meta).listByEntity({ connectionId: proof.connectionId, table: proof.table.id, recordId: recordOf(proof.connectionId, proof.table, row).label }, 1)).length === 0) {
-          await dropProof(deps, proof, db, found.key);
-          return refused(409, 'changed');
-        }
+        const why = await inTurn(proof, found.key, async (): Promise<'closed' | 'changed' | null> => {
+          const hold = await deps.columns.hold(proof.connectionId, [{ table: proof.table, uploads: new Set([proof.rule.file]), values }]);
+          if (!hold.ok) {
+            await letGo();
+            return 'closed';
+          }
+          try {
+            // One file a row: an earlier one goes first, its bytes with it.
+            await dropProof(deps, proof, db, found.key);
+            await insertSpecial(db, dialect, proof.table, { ...values, [proof.rule.for]: found.key, [proof.subject]: found.person });
+          } catch (error) {
+            await hold.held.release();
+            await letGo();
+            if (error instanceof ConflictError) return 'changed';
+            throw error;
+          }
+          const mine = String(values[proof.rule.file]);
+          const written = await keptProof(db, proof, found.key);
+          if (written !== null) await hold.held.adopt([{ table: proof.table, record: written.row }]);
+          // Decided while the file was on its way: it is not kept a moment longer.
+          if (!isOpen(proof.rule, await proofTarget(db, proof, String(found.key)))) {
+            await dropProof(deps, proof, db, found.key);
+            await takeAway(deps, await filesRepo(deps.meta).findById(mine));
+            return 'closed';
+          }
+          // Another took its place meanwhile, by way of another server: that one stays, and this file does not.
+          const kept = await keptProof(db, proof, found.key);
+          if (kept === null || kept.file !== mine) {
+            await takeAway(deps, await filesRepo(deps.meta).findById(mine));
+            return 'changed';
+          }
+          // A file whose row could not be made its own is no proof the owner can open: say so now, not when it is looked for.
+          if ((await filesRepo(deps.meta).listByEntity({ connectionId: proof.connectionId, table: proof.table.id, recordId: recordOf(proof.connectionId, proof.table, kept.row).label }, 1)).length === 0) {
+            await removeSpecialRows(deps, { connectionId: proof.connectionId, table: proof.table, db }, [kept.row]);
+            return 'changed';
+          }
+          return null;
+        });
+        if (why !== null) return refused(409, why);
         await line(request, found, 'proof.given');
         return reply.send(await says(found));
       },
@@ -209,7 +215,7 @@ export async function registerProofsPublic(app: FastifyInstance, deps: ProofPubl
       async (request, reply) => {
         const found = await at(request, reply, 'public-write');
         if (found === null) return reply;
-        if ((await dropProof(deps, found.proof, found.db, found.key)) > 0) await line(request, found, 'proof.withdrawn');
+        if ((await inTurn(found.proof, found.key, () => dropProof(deps, found.proof, found.db, found.key))) > 0) await line(request, found, 'proof.withdrawn');
         return reply.send(await says(found));
       },
     );

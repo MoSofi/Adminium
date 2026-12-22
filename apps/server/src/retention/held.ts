@@ -35,7 +35,7 @@ export interface Holds {
   linked: (table: ResolvedTable, column: string) => ResolvedTable | null;
 }
 
-export type Held = { held: true } | { held: false; ended: string | null } | { held: 'unreadable'; source: string };
+export type Held = { held: true } | { held: false; ended: string | null; /** Something held them and says no day it ended. */ undated: boolean } | { held: 'unreadable'; source: string };
 
 const msOf = (value: unknown): number | null => readInstant(value)?.getTime() ?? null;
 
@@ -71,6 +71,7 @@ async function countedDay(db: Db, holds: Holds, table: ResolvedTable, rule: { vi
 export async function personHeld(db: Db, holds: Holds, person: unknown, clock: HeldClock): Promise<Held> {
   const today = localDate(clock.now, clock.timezone);
   let last: string | null = null;
+  let undated = false;
   const seen = (day: string): void => {
     if (last === null || day > last) last = day;
   };
@@ -91,15 +92,20 @@ export async function personHeld(db: Db, holds: Holds, person: unknown, clock: H
         // With `open`, a row in another state holds nothing: a class that was called off, a pack that was given back.
         if (source.open !== undefined && !source.open.in.includes(String(row[source.open.column]))) continue;
         const until = typeof source.until === 'string' ? dayIn(row[source.until], clock.timezone, table, source.until) : await countedDay(db, holds, table, source.until, row, clock);
-        if (until === null) continue;
+        // One that says of itself that it holds, up to a day it does not have.
+        if (until === null) {
+          if (source.open !== undefined) undated = true;
+          continue;
+        }
         if (until >= today) return { held: true };
         seen(until);
         continue;
       }
       if (source.open!.in.includes(String(row[source.open!.column]))) return { held: true };
       const ended = msOf(row[source.ended!]);
-      if (ended !== null) seen(localDate(ended, clock.timezone));
+      if (ended === null) undated = true;
+      else seen(localDate(ended, clock.timezone));
     }
   }
-  return { held: false, ended: last };
+  return { held: false, ended: last, undated };
 }

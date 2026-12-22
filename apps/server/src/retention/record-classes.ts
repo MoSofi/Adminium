@@ -20,6 +20,11 @@
  * back. A source that cannot be read fails the class: nothing of it goes, and
  * Record keeping says so. A row that names nobody is left.
  *
+ * NOTHING GOES ON A GUESS: somebody nothing of the app ever held may be
+ * somebody whose membership was not brought in yet, and one that ended without
+ * a day may have ended yesterday. Their rows stay. And what would go is
+ * counted, and said, a week before the first of it does (`counted-first.ts`).
+ *
  * What goes leaves NO COPY: no undo, no removed row's history, and the row's
  * values are taken out of the audit log, whose entries (who changed which row,
  * when) stay. The point of the class is that nobody keeps what was written
@@ -40,6 +45,8 @@ import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
 import { pkLabel } from '../crud/records.js';
 import { loadSnapshotView } from '../data-io/snapshot-view.js';
 import { scrubHalfMadeRows } from '../privacy/erase-meta.js';
+import type { NotifyOptions } from '../notifications/notify.js';
+import { mayGoTonight, printOf } from './counted-first.js';
 import { personHeld, type Held, type HeldClock } from './held.js';
 
 const BATCH = 500;
@@ -49,6 +56,8 @@ export interface ClassSweepDeps {
   crypto: CredentialCrypto;
   manager: Pick<ConnectionManager, 'data'>;
   log?: { warn: (object: unknown, message: string) => void } | undefined;
+  /** Where a notice is shown at once to somebody who is looking. */
+  hub?: NotifyOptions['hub'];
   /** The leave engine's step for a `bundle` class: each person's years past `cutoff`, whole. Left out, a bundle class is only counted. */
   bundle?: ((input: { connectionId: string; appKey: string; cutoff: string; held: HeldKeys; at: number }) => Promise<{ count: number; failed: number }>) | undefined;
 }
@@ -172,7 +181,7 @@ export async function classFigures(deps: ClassSweepDeps, connectionId: string, a
   return out;
 }
 
-/** Asks, once a person, whether a class with `while` lets their rows go: nothing holds them, and the last thing that did ended before the period. */
+/** Asks, once a person, whether a class with `while` lets their rows go: something held them, nothing does, and the last of it ended, on a day it says, before the period. */
 function letGo(db: Db, view: SnapshotView, entry: RecordClass, tableOf: (ref: string) => ResolvedTable | null, cutoff: string, clock: HeldClock): (person: unknown) => Promise<boolean> {
   const holds = {
     by: entry.keep.while ?? [],
@@ -189,12 +198,12 @@ function letGo(db: Db, view: SnapshotView, entry: RecordClass, tableOf: (ref: st
     if (held === undefined) asked.set(key, (held = personHeld(db, holds, person, clock)));
     const answer = await held;
     if (answer.held === 'unreadable') throw new Error(`"${answer.source}" cannot be read as the app wrote it, so nobody can say who has nothing left.`);
-    return answer.held === false && (answer.ended === null || answer.ended < cutoff);
+    return answer.held === false && !answer.undated && answer.ended !== null && answer.ended < cutoff;
   };
 }
 
-/** One table of a class. Answers how many rows it dealt with. */
-async function sweepTable(meta: MetaDb, db: Db, view: SnapshotView, table: ResolvedTable, entry: RecordClass, connectionId: string, cutoff: string, held: HeldKeys, gone: { person: string; mayGo: (person: unknown) => Promise<boolean> } | null): Promise<number> {
+/** One table of a class. Answers how many rows it dealt with, or with `count` how many it would. */
+async function sweepTable(meta: MetaDb, db: Db, view: SnapshotView, table: ResolvedTable, entry: RecordClass, connectionId: string, cutoff: string, held: HeldKeys, gone: { person: string; mayGo: (person: unknown) => Promise<boolean> } | null, count = false): Promise<number> {
   if (table.primaryKey.length === 0) throw new Error(`"${table.id}" has no primary key, so its rows cannot be named one by one.`);
   const empties = entry.then === 'empty' ? (entry.empties ?? []).filter((name) => table.columns.has(name)) : [];
   if (entry.then === 'empty' && empties.length === 0) return 0;
@@ -218,6 +227,12 @@ async function sweepTable(meta: MetaDb, db: Db, view: SnapshotView, table: Resol
       if (gone !== null && (person === null || person === undefined || !(await gone.mayGo(person)))) continue;
       going.push(row);
     }
+    if (count) {
+      dealt += going.length;
+      kept += page.length;
+      if (page.length < BATCH) return dealt;
+      continue;
+    }
     kept += page.length - going.length;
     // Its copies first: stopped in between, the row is still there for the next night, and nothing is left behind it.
     if (gone !== null && going.length > 0) {
@@ -240,6 +255,20 @@ async function sweepTable(meta: MetaDb, db: Db, view: SnapshotView, table: Resol
     }
     if (page.length < BATCH) return dealt;
   }
+}
+
+/** Every table a class with `while` is worked out from: its own, their people, what holds them, and the rows those count from. */
+function tablesRead(view: SnapshotView, entry: RecordClass, tableOf: (ref: string) => ResolvedTable | null): string[] {
+  const out = new Set<string>();
+  const add = (ref: string, link?: string): void => {
+    const table = tableOf(ref);
+    if (table === null) return;
+    out.add(table.id);
+    for (const relation of view.model.relations) if (link !== undefined && relation.from.tableId === table.id && relation.from.columns[0] === link) out.add(relation.to.tableId);
+  };
+  for (const ref of entry.tables) add(ref, entry.person?.[ref]);
+  for (const one of entry.keep.while ?? []) add(one.table, typeof one.until === 'object' ? one.until.via : undefined);
+  return [...out];
 }
 
 /** The line a class leaves for what it did in one pass: how many rows, and never whose or which. */
@@ -288,14 +317,33 @@ export async function sweepRecordClasses(deps: ClassSweepDeps, at: number, held:
         const tableOf = (ref: string): ResolvedTable | null => (real[ref] === undefined ? null : view.linkTable(real[ref]!));
         const mayGo =
           entry.keep.while === undefined ? null : letGo(db as unknown as Db, view, entry, tableOf, cutoff, { now: at, timezone: (await connectionTenantConfig(deps.meta, connectionId))?.timezone ?? 'UTC' });
-        let count = 0;
-        for (const ref of entry.tables) {
-          const table = tableOf(ref);
-          if (table === null) continue;
-          const person = entry.person?.[ref];
-          if (mayGo !== null && (person === undefined || !table.columns.has(person))) throw new Error(`"${table.id}" does not say whose its rows are.`);
-          count += await sweepTable(deps.meta, db as unknown as Db, view, table, entry, connectionId, cutoff, held, mayGo === null ? null : { person: person!, mayGo });
+        const pass = async (counting: boolean): Promise<number> => {
+          let rows = 0;
+          for (const ref of entry.tables) {
+            const table = tableOf(ref);
+            if (table === null) continue;
+            const person = entry.person?.[ref];
+            if (mayGo !== null && (person === undefined || !table.columns.has(person))) throw new Error(`"${table.id}" does not say whose its rows are.`);
+            rows += await sweepTable(deps.meta, db as unknown as Db, view, table, entry, connectionId, cutoff, held, mayGo === null ? null : { person: person!, mayGo }, counting);
+          }
+          return rows;
+        };
+        if (entry.keep.while !== undefined) {
+          const due = await pass(true);
+          let total = 0;
+          for (const ref of entry.tables) {
+            const table = tableOf(ref);
+            if (table === null) continue;
+            const counted = (await (db as unknown as Db).selectFrom(table.id as never).select(sql<number>`count(*)`.as('n') as never).executeTakeFirst()) as { n?: unknown } | undefined;
+            total += Number(counted?.n ?? 0);
+          }
+          const counted = { name, print: printOf(install.row.id, entry, period), connectionId, app: install.row.manifestKey, entry, tables: tablesRead(view, entry, tableOf), due, total };
+          if (!(await mayGoTonight(deps, counted, at))) {
+            out[name] = { action: entry.then, count: 0, failed: false };
+            continue;
+          }
         }
+        const count = await pass(false);
         out[name] = { action: entry.then, count, failed: false };
         if (count > 0) await auditSweep(deps.meta, { connectionId, app: install.row.manifestKey, entry, count }, at);
       } catch (error) {

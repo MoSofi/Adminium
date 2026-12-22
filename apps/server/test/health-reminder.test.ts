@@ -7,7 +7,7 @@
 import { auditRepo, settingsRepo } from '@adminium/meta';
 import { BUILTIN_LOCALE_IDS } from '@adminium/i18n';
 import { createServerI18n } from '@adminium/i18n/server';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { decryptSecret, encryptSecret } from '../src/config/secrets.js';
 import { emailSecretKey } from '../src/email/config.js';
@@ -19,6 +19,9 @@ import { monthsBefore } from '../src/forms/answers.js';
 import { LEGS } from './invoicing-install.helpers.js';
 import { TEST_SECRET } from './helpers.js';
 import { ANSWERS, DAY, MARKER, studioWorld, type Doc, type StudioWorld } from './special-world.helpers.js';
+
+// The release that reads these words, whatever this checkout's own number still says.
+vi.mock('../src/version.js', async (original) => ({ ...(await original<typeof import('../src/version.js')>()), APP_VERSION: '0.4.9' }));
 
 /** Words that would tell somebody reading over a shoulder what it is about, in the eight languages. */
 const TELLS = /health|gesund|santé|helbred|sundhed|zdrav|صحة|صحية|صحتك|健康|medical|medizin|médical|answer|antwort|réponse|odpověd|form\b|formular|questionnaire/i;

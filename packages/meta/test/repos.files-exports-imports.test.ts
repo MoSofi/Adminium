@@ -185,6 +185,12 @@ for (const dialect of TEST_DIALECTS) {
         (done?.stats?.inserted ?? 0) + (done?.stats?.updated ?? 0) + (done?.stats?.skipped ?? 0),
       );
       expect(done?.finishedAt).not.toBeNull();
+      // Read into one of these tables since: this table, on this database, after that moment.
+      const at = done!.finishedAt!;
+      expect(await imports.touchedSince(connectionId, ['public.other', done!.tableName], at - 1)).toBe(true);
+      expect(await imports.touchedSince(connectionId, [done!.tableName], at)).toBe(false);
+      expect(await imports.touchedSince(connectionId, ['public.other'], at - 1)).toBe(false);
+      expect(await imports.touchedSince('conn_other', [done!.tableName], at - 1)).toBe(false);
     });
 
     it('imports: invalid mapping payloads never reach the database', async () => {

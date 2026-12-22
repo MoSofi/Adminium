@@ -6264,7 +6264,8 @@ export default {
       "whatZip": "Die gesamte Datenbank",
       "whatCount": "{count, plural, one {# Zeile für einen Ablaufhinweis gezählt} other {# Zeilen für einen Ablaufhinweis gezählt}}",
       "whoOpened": "Wer geöffnet hat",
-      "years": "{count, plural, one {# Jahr} other {# Jahre}}"
+      "years": "{count, plural, one {# Jahr} other {# Jahre}}",
+      "countedOnly": "Bis {day} wird nur gezählt: {count, plural, =0 {Keine Zeile würde} one {# Zeile würde} other {# Zeilen würden}} gelöscht. Vorher wird nichts gelöscht. Wenn das nicht stimmt, längere Frist einstellen."
     },
     "phone": {
       "q": "Telefonnummer",

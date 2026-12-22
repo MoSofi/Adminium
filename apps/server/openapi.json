@@ -171068,6 +171068,38 @@
                                     },
                                     "logged": {
                                       "type": "boolean"
+                                    },
+                                    "waits": {
+                                      "anyOf": [
+                                        {
+                                          "type": "object",
+                                          "properties": {
+                                            "from": {
+                                              "type": "string"
+                                            },
+                                            "rows": {
+                                              "type": "number"
+                                            },
+                                            "why": {
+                                              "type": "string",
+                                              "enum": [
+                                                "new",
+                                                "import",
+                                                "many"
+                                              ]
+                                            }
+                                          },
+                                          "required": [
+                                            "from",
+                                            "rows",
+                                            "why"
+                                          ],
+                                          "additionalProperties": false
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
                                     }
                                   },
                                   "required": [
@@ -171082,7 +171114,8 @@
                                     "changed",
                                     "counts",
                                     "firstDue",
-                                    "logged"
+                                    "logged",
+                                    "waits"
                                   ],
                                   "additionalProperties": false
                                 }

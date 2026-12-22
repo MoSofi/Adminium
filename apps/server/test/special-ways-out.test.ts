@@ -14,7 +14,7 @@ import { apiKeysRepo, auditRepo, filesRepo, readLogRepo, rolesRepo, type StoredF
 import { unzipSync } from 'fflate';
 import { sql } from 'kysely';
 import { pino } from 'pino';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { createArchive } from '../src/archive/create.js';
 import { archiveSigningKey } from '../src/archive/mac.js';
@@ -32,6 +32,9 @@ import { resolvePermissionSet } from '../src/rbac/resolver.js';
 import { TEST_SECRET } from './helpers.js';
 import { LEGS } from './invoicing-install.helpers.js';
 import { ANSWERS, DAY, MARKER, onDay, studioWorld, type Doc, type StudioWorld } from './special-world.helpers.js';
+
+// The release that reads these words, whatever this checkout's own number still says.
+vi.mock('../src/version.js', async (original) => ({ ...(await original<typeof import('../src/version.js')>()), APP_VERSION: '0.4.9' }));
 
 const SPECIAL = ['health_consents', 'health_answers', 'proof_files'] as const;
 /** A small PDF with the phrase in it: what a person hands in. */
@@ -122,12 +125,11 @@ describe.each(LEGS)('the ways out of a special table — %s', (dialect, availabl
       const ofJana = String((await w.rows('proof_files')).find((row) => Number(row['request_id']) === 2)!['file']);
       for (let round = 0; round < 2; round += 1) {
         const replies = await Promise.all([1, 2, 3, 4].map(() => upload('paul', 1)));
-        for (const reply of replies) expect([200, 409], reply.body).toContain(reply.statusCode);
+        // One after the other, each in the place of the one before: nobody is told that theirs is kept and finds it gone with no other there.
+        for (const reply of replies) expect(reply.statusCode, reply.body).toBe(200);
         const rows = (await w.rows('proof_files')).filter((row) => Number(row['request_id']) === 1);
-        expect(rows.length).toBeLessThanOrEqual(1);
+        expect(rows).toHaveLength(1);
         expect(await every()).toEqual([ofJana, ...rows.map((row) => String(row['file']))].sort());
-        // Whoever was told that theirs was taken: there is one.
-        if (replies.some((reply) => reply.statusCode === 200)) expect(rows).toHaveLength(1);
       }
       if (dialect === 'sqlite') {
         // Put in its place between the row and the file: the one that lost is told so, and not left waiting for a row.

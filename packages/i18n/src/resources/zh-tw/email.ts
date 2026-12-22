@@ -1623,5 +1623,9 @@ export default {
     "ownAction": "建立我自己的帳戶",
     "notice": "每個連結只能使用一次。不是您本人要求的？忽略此郵件即可，不會有任何變化。",
     "footer": "{appName}"
+  },
+  "recordClass": {
+    "countedTitle": "{name}：自{day}起將刪除記錄",
+    "countedBody": "根據您的資料，有 {count, plural, other {# 列}}涉及已沒有任何有效項目的人員。自{day}起將永久刪除，不留副本。如果不對，請在此之前補齊缺少的資料，或在「紀錄保管」中延長保留期限。"
   }
 } as const;

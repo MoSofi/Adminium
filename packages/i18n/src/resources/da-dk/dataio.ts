@@ -310,7 +310,7 @@ export default {
     },
     "keep": {
       "from": "{period} fra {column}",
-      "while": "Så længe et af disse holder personen ({tables}), derefter {period} fra det sidstes ophør, eller fra {column}, hvis det er senere",
+      "while": "Så længe et af disse holder personen ({tables}), derefter {period} fra det sidstes ophør, eller fra {column}, hvis det er senere. Rækker om en person, som intet af dette nogensinde har holdt, beholdes",
       "untilDeleted": "Indtil nogen sletter det",
       "untilRead": "Gemt indtil det er læst, derefter i {period}",
       "session": "Indtil du logger ud, højst {period}",

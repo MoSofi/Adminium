@@ -61,11 +61,17 @@ them does, and go `n` after the last of it ended.
 ```
 
 Each entry reads as one of [`health.kept.by`](https://docs.adminium.dev/reference/manifest/#health-questions). The period runs from the end of the last of them, or from `from` if
-that is later: a row is never younger than the period when it goes, and one about somebody nothing ever held goes that long after it was
-written. Somebody who comes back holds their rows again. A row of `while` that no longer holds and has no end day counts as nothing, so an app that adds its
-`ended` column in an update fills it for the rows that ended before. It is asked every night, on the business's calendar. A row that names nobody
+that is later: a row is never younger than the period when it goes. Somebody who comes back holds their rows again. It is asked every night, on the business's calendar. A row that names nobody
 stays, and so does a row of somebody on hold (**Privacy → Records**).
 
+- **Nothing goes on a guess.** Rows about somebody none of these ever held stay: their membership may only not be brought in yet. So do rows about
+  somebody one of these stopped holding on no day it says. An app that adds its `ended` column in an update fills it for the rows that ended before, or their
+  people's rows are never deleted. Rows about people who never had anything are for somebody to delete by hand.
+- **Counted first, deleted a week later.** The first night after the app is installed, or after the class or its period is changed, only counts. So does a
+  night that finds more to delete than was said, after a file was imported into one of these tables, or by more than a tenth of the class's rows (and
+  more than five) within seven days. **Record keeping** then shows how many rows would go and from which day, the audit log has a line
+  (`privacy.records.counted`), and everybody who may change the period gets a notice. A week on they go, unless the data was put right or the
+  period made longer.
 - **No copy is left.** There is no undo and no removed row's history, and the row's values are taken out of the audit log. The log still
   says who changed which row and when, and one line says how many rows went, never whose. A row somebody deletes by hand before then
   leaves its values in the log for the log's own time, so mark such a column [`personal`](https://docs.adminium.dev/reference/manifest/#column-rules): the log never holds it.

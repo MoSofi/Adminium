@@ -310,7 +310,7 @@ export default {
     },
     "keep": {
       "from": "{period} ab {column}",
-      "while": "Solange eines davon die Person hält ({tables}), danach {period} ab dem Ende des letzten, oder ab {column}, falls das später ist",
+      "while": "Solange eines davon die Person hält ({tables}), danach {period} ab dem Ende des letzten, oder ab {column}, falls das später ist. Zeilen über Personen, die nie etwas davon hielt, bleiben",
       "untilDeleted": "Bis jemand es löscht",
       "untilRead": "Bis zum Lesen, danach noch {period}",
       "session": "Bis Sie sich abmelden, höchstens {period}",

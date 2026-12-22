@@ -34,6 +34,8 @@ export interface RecordClassRow {
   counts: { ref: string; label: string; rows: number | null }[];
   firstDue: string | null;
   logged: boolean;
+  /** It only counts for now, and deletes from that day. */
+  waits?: { from: string; rows: number; why: 'new' | 'import' | 'many' } | null;
 }
 
 export interface RecordApp {

@@ -139,6 +139,18 @@ export function importsRepo(meta: MetaDb) {
     },
 
     /** validating → ready, stamping the validation stats (total parsed rows). */
+    /** Whether a file is being read into one of these tables now, or was since. */
+    async touchedSince(connectionId: string, tables: readonly string[], since: number): Promise<boolean> {
+      const rows = await db
+        .selectFrom('adminium_imports')
+        .select('tableName')
+        .where('connectionId', '=', connectionId)
+        .where((eb) => eb.or([eb('status', '=', 'running'), eb('finishedAt', '>', since)]))
+        .where('startedAt', 'is not', null)
+        .execute();
+      return rows.some((row) => tables.includes(row.tableName));
+    },
+
     async markReady(id: string, stats: ImportStats, at: number = Date.now()): Promise<boolean> {
       void at;
       const res = await db
