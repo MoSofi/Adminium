@@ -125,12 +125,11 @@ describe.each(LEGS)('the ways out of a special table — %s', (dialect, availabl
       const ofJana = String((await w.rows('proof_files')).find((row) => Number(row['request_id']) === 2)!['file']);
       for (let round = 0; round < 2; round += 1) {
         const replies = await Promise.all([1, 2, 3, 4].map(() => upload('paul', 1)));
-        for (const reply of replies) expect([200, 409], reply.body).toContain(reply.statusCode);
+        // One after the other, each in the place of the one before: nobody is told that theirs is kept and finds it gone with no other there.
+        for (const reply of replies) expect(reply.statusCode, reply.body).toBe(200);
         const rows = (await w.rows('proof_files')).filter((row) => Number(row['request_id']) === 1);
-        expect(rows.length).toBeLessThanOrEqual(1);
+        expect(rows).toHaveLength(1);
         expect(await every()).toEqual([ofJana, ...rows.map((row) => String(row['file']))].sort());
-        // Whoever was told that theirs was taken: there is one.
-        if (replies.some((reply) => reply.statusCode === 200)) expect(rows).toHaveLength(1);
       }
       if (dialect === 'sqlite') {
         // Put in its place between the row and the file: the one that lost is told so, and not left waiting for a row.
