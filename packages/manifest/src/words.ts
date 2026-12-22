@@ -123,6 +123,9 @@ export const LEARNING_044_FLOOR = '0.4.4';
  */
 export const BOOK_FLOOR = '0.4.9';
 
+/** The first Adminium that writes on a class how many of its room's spots can be used (`book.spot.usable`). */
+export const BOOK_USABLE_FLOOR = '0.4.11';
+
 /** Whether a formula compares two of its row's columns (`same`). */
 function comparesColumns(formula: unknown): boolean {
   if (Array.isArray(formula)) return formula.some(comparesColumns);
@@ -429,6 +432,7 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'table.occupies',
   // A place in a class booked by what a person holds (`table.book`), and the person's own door to it.
   'table.book',
+  'table.book.usable',
   'publicAccess.book',
   // A row that takes two resources for the same time, each judged on its own (a class: its teacher and its room).
   'table.occupies.two',
@@ -1058,6 +1062,7 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   // A row takes a resource for a time: no two overlap, within the resource's hours.
   'table.occupies': '0.3.28',
   'table.book': BOOK_FLOOR,
+  'table.book.usable': BOOK_USABLE_FLOOR,
   'publicAccess.book': BOOK_FLOOR,
   // Two resources in one rule, each under its own lock; the refusal names the one that is taken.
   'table.occupies.two': TIMETABLE_FLOOR,
@@ -1861,6 +1866,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
       if (actions.includes('read_pii') || actions.includes('delete') || (byLedger && (actions.includes('create') || actions.includes('update')))) out.push({ word: 'appGrants.more', path: `${at}.appGrants.actions` });
     }
     if (table['book'] !== undefined) out.push({ word: 'table.book', path: `${at}.book` });
+    if (isDoc(table['book']) && isDoc(table['book']['spot']) && table['book']['spot']['usable'] !== undefined) out.push({ word: 'table.book.usable', path: `${at}.book.spot.usable` });
     if (table['occupies'] !== undefined) out.push({ word: 'table.occupies', path: `${at}.occupies` });
     if (isDoc(table['occupies']) && Array.isArray(table['occupies']['resource'])) out.push({ word: 'table.occupies.two', path: `${at}.occupies.resource` });
     if (table['timetable'] !== undefined) out.push({ word: 'table.timetable', path: `${at}.timetable` });
