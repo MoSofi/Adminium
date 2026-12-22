@@ -8,8 +8,9 @@
 import { membershipsRepo } from '@adminium/meta';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { keepBookings, settleSale, type KeepDeps } from '../src/book/keep.js';
-import { bookPlace } from '../src/book/place.js';
+import { holdSale, keepBookings, type KeepDeps } from '../src/book/keep.js';
+import { bookPlace, saleLock } from '../src/book/place.js';
+import { queuedTurns, withNamedLocks } from '../src/crud/capacity/locks.js';
 import type { Row } from '../src/crud/mask.js';
 import { DAY, HOUR, iso, openStudio, type Studio } from './book-studio.helpers.js';
 import { LEGS } from './invoicing-install.helpers.js';
@@ -204,11 +205,11 @@ describe.each(LEGS)('what comes back — %s', (dialect, available) => {
     await s.h.rows(`DELETE FROM ${table} WHERE person_id IN (SELECT id FROM ${people} WHERE email LIKE 'f%@x.test')`);
   }, 180_000);
 
-  it.skipIf(!available)('what is used of a pack is a class that has begun, and one the person was let in to before', async () => {
+  /** A studio that sells packs, with the add-on that keeps them played by the test: one order, its pack, and bookings it paid for. */
+  const selling = async (run: (shop: { order: Row; deps: KeepDeps; paid: (starts: number, state: string, more?: Row) => Promise<Row>; used: () => Promise<number>; sale: Parameters<typeof holdSale>[1] }) => Promise<void>) => {
     const idOf = (ref: string) => s.w.targetOf(ref).table.id;
     const bookings = s.w.targetOf('bookings').table.table;
     const was = { book: bookings.book!, adjust: bookings.adjust };
-    // The rule of a studio that sells packs, with the add-on that keeps them played by the test.
     bookings.book = { ...was.book, way: { ...was.book.way, values: { ...was.book.way.values, pack: 'pack' } }, pack: { sold: { table: idOf('order_lines'), for: 'for_person_id', order: { column: 'order_id', table: idOf('orders'), buyer: 'person_id', gone: { column: 'state', in: ['returned'] }, used: 'used' } } } };
     try {
       const buyer = await s.person();
@@ -216,43 +217,125 @@ describe.each(LEGS)('what comes back — %s', (dialect, available) => {
       const product = await s.w.create('products', { name: 'Five Classes' });
       const line = await s.w.create('order_lines', { order_id: order['id'], product_id: product['id'] });
       const pack = { id: '7', holder: 'k', name: 'Five', left: 5, of: 5, until: null, status: 'issued', sale: { table: s.w.writes.refOf(s.h.connectionId, idOf('order_lines')), row: s.keyOf(line) } };
-      const writes = { ...s.w.writes, packsOf: async () => ({ held: async () => [pack], cover: async () => [] }) };
-      const deps = { meta: s.h.meta, manager: s.h.manager, writes, viewFor: async () => s.w.view, zoneOf: async () => 'Europe/Berlin' } as unknown as KeepDeps;
-      const paid = async (starts: number, state: string) => {
-        const session = await s.klass({ free: true }, starts);
-        const { row } = await s.book(session, buyer, starts <= NOW ? { by: 'desk' } : {});
+      // The looks read which pack paid; the writes here are asked for no price.
+      const codes = { codes: { table: idOf('booking_codes'), via: 'booking_id', typed: 'typed', voucher: 'pack' } };
+      const table = (id: string) => (id === idOf('bookings') ? { ...s.w.view.table(id), table: { ...bookings, adjust: codes } } : s.w.view.table(id));
+      const priced = new Proxy(s.w.view, {
+        get: (view, name) => {
+          const found: unknown = name === 'table' ? table : Reflect.get(view, name, view);
+          return typeof found === 'function' ? (found as (...args: unknown[]) => unknown).bind(view) : found;
+        },
+      });
+      const writes = {
+        ...s.w.writes,
+        packsOf: async () => ({ held: async () => [pack], cover: async () => [] }),
+        update: (input: Parameters<typeof s.w.writes.update>[0]) => s.w.writes.update({ ...input, target: { ...input.target, view: s.w.view, table: s.w.view.table(input.target.table.id) } }),
+      };
+      const deps = { meta: s.h.meta, manager: s.h.manager, writes, viewFor: async () => priced, zoneOf: async () => 'Europe/Berlin' } as unknown as KeepDeps;
+      const paid = async (starts: number, state: string, more: Row = {}) => {
+        const session = await s.klass({ free: true, ...more }, starts);
+        const { row } = await s.book(session, await s.person(), starts <= Date.now() ? { by: 'desk' } : {});
         await s.h.rows(`UPDATE ${s.h.real('bookings')} SET way = 'pack', state = '${state}' WHERE id = ${String(row['id'])}`);
         await s.h.rows(`INSERT INTO ${s.h.real('booking_codes')} (booking_id, pack) VALUES (${String(row['id'])}, 7)`);
+        return row;
       };
       const used = async () => Number((await s.h.rows(`SELECT used FROM ${s.h.real('orders')} WHERE id = ${s.keyOf(order)}`))[0]!['used']);
-      // Only the look reads the add-on's columns; nothing here asks it for a price.
-      const look = async <T>(run: () => Promise<T>): Promise<T> => {
-        bookings.adjust = { codes: { table: idOf('booking_codes'), via: 'booking_id', typed: 'typed', voucher: 'pack' } } as never;
-        try {
-          return await run();
-        } finally {
-          Object.assign(bookings, { adjust: was.adjust });
-        }
-      };
       const target = s.w.targetOf('orders');
-      const settle = () => look(() => settleSale(deps, { connectionId: s.h.connectionId, view: s.w.view, db: target.db, dialect: target.dialect, zone: 'Europe/Berlin', table: target.table, key: s.keyOf(order) }));
+      await run({ order, deps, paid, used, sale: { connectionId: s.h.connectionId, view: priced as never, db: target.db, dialect: target.dialect, zone: 'Europe/Berlin', table: target.table, key: s.keyOf(order) } });
+      await s.h.rows(`DELETE FROM ${s.h.real('booking_codes')}`);
+    } finally {
+      bookings.book = was.book;
+      Object.assign(bookings, { adjust: was.adjust });
+    }
+  };
+  const stateOf = async (row: Row) => (await s.bookings(`id = ${String(row['id'])}`))[0]!;
+
+  it.skipIf(!available)('what is used of a pack is a class that has begun, and one the person was let in to before', async () => {
+    await selling(async ({ order, deps, paid, used, sale }) => {
+      const settle = () => holdSale(deps, sale, (held) => held!.settle());
       await paid(NOW + 30 * HOUR, 'booked');
-      await look(() => keepBookings(deps, s.h.connectionId));
+      await keepBookings(deps, s.h.connectionId);
       expect(await used()).toBe(0);
       // Let in days before it begins: used, by the minute's look and by a withdrawal at that moment.
       await paid(NOW + 3 * DAY, 'attended');
       await settle();
       expect(await used()).toBe(1);
       await s.h.rows(`UPDATE ${s.h.real('orders')} SET used = 0 WHERE id = ${s.keyOf(order)}`);
-      expect((await look(() => keepBookings(deps, s.h.connectionId))).used).toBe(1);
+      expect((await keepBookings(deps, s.h.connectionId)).used).toBe(1);
       expect(await used()).toBe(1);
       // The other begins, and no look has been taken since.
       clock(NOW + 30 * HOUR);
       await settle();
       expect(await used()).toBe(2);
-    } finally {
-      bookings.book = was.book;
-      Object.assign(bookings, { adjust: was.adjust });
-    }
+    });
+  }, 60_000);
+
+  it.skipIf(!available)('a withdrawal cancels what is booked ahead with the pack, all of it given back, and counts what is left', async () => {
+    await selling(async ({ deps, paid, used, sale }) => {
+      const [ahead, tight, there, begun] = [await paid(NOW + 3 * DAY, 'booked'), await paid(NOW + HOUR, 'booked', over), await paid(NOW + 2 * HOUR, 'attended'), await paid(NOW - HOUR / 2, 'booked')];
+      await holdSale(deps, sale, async (held) => {
+        await held!.clear();
+        await held!.settle();
+        expect((await Promise.all([ahead, tight, there, begun].map(stateOf))).map((row) => [row['state'], Number(row['gives_back'])])).toEqual([['cancelled', 1], ['late_cancelled', 1], ['attended', 0], ['booked', 0]]);
+        expect(await used()).toBe(2);
+        // Nothing of it stands that could be taken back or let in.
+        expect((await stateOf(tight))['stands']).toBeNull();
+        expect(await s.said(s.w.update('bookings', ahead['id'], { state: 'attended' }))).not.toBe('ok');
+      });
+    });
+  }, 60_000);
+
+  it.skipIf(!available)('whoever is let in while somebody withdraws is counted, or is not let in', async () => {
+    await selling(async ({ deps, paid, used, sale }) => {
+      const seen: string[] = [];
+      for (let round = 0; round < 12; round += 1) {
+        const before = await used();
+        const row = await paid(NOW + (4 + round) * DAY, 'booked');
+        const letIn = new Promise((resolve) => setTimeout(resolve, round % 6)).then(() => s.said(s.w.update('bookings', row['id'], { state: 'attended' })));
+        await holdSale(deps, sale, async (held) => {
+          await held!.clear();
+          await held!.settle();
+        });
+        const said = await letIn;
+        const state = String((await stateOf(row))['state']);
+        seen.push(state);
+        expect([state, (await used()) - before], said).toEqual(state === 'attended' ? ['attended', 1] : ['cancelled', 0]);
+      }
+      expect(seen).toContain('cancelled');
+    });
+  }, 60_000);
+
+  it.skipIf(!available)('a pack somebody withdraws from is out of use until they are done, and whole again when that fails', async () => {
+    await selling(async ({ order, deps, sale }) => {
+      const steps: string[] = [];
+      const { db } = s.w.targetOf('bookings');
+      const at_ = { ...s.at, rule: s.w.targetOf('bookings').table.table.book! };
+      let begun = () => {};
+      const started = new Promise<void>((resolve) => (begun = resolve));
+      const withdrawal = holdSale(deps, sale, async (held) => {
+        begun();
+        await held!.clear();
+        await new Promise((resolve) => setTimeout(resolve, 150));
+        steps.push('withdrawn');
+        throw new Error('the last save was refused');
+      }).catch((error: Error) => steps.push(error.message));
+      await Promise.race([started, withdrawal]);
+      const booking = withNamedLocks({ db, dialect: s.w.targetOf('bookings').dialect }, [saleLock(at_, s.keyOf(order))], async () => void steps.push('booked'));
+      await Promise.all([withdrawal, booking]);
+      expect(steps.filter((step) => step !== 'the last save was refused')).toEqual(['withdrawn', 'booked']);
+      expect(queuedTurns()).toBe(0);
+    });
+  }, 60_000);
+
+  it.skipIf(!available)('a child put on the list by a guardian the studio then blocks goes on as themself', async () => {
+    const [mum, kid, holder] = [await s.person(), await holds({ minor: true, born_on: '2015-01-01' }), await holds()];
+    await s.w.create('guardian_links', { guardian_id: mum['id'], child_id: kid['id'], state: 'active', guardian_at: iso(NOW - DAY), child_at: iso(NOW - DAY), office_at: iso(NOW - DAY) });
+    const session = await klass({ places: 1 });
+    await s.book(session, holder);
+    await s.wait(session, kid, mum);
+    await s.w.update('people', mum['id'], { state: 'blocked' });
+    await s.cancel(session, holder, 'free');
+    expect(await s.move(session)).toMatchObject({ booked: 1, passed: 0 });
+    expect(String((await rowOf(session, kid))['booked_by_id'])).toBe(s.keyOf(kid));
   }, 60_000);
 });

@@ -155,6 +155,7 @@ import { measureChange } from '../../public-api/measured.js';
 import { sessionCodeAnswer } from '../../public-api/session-code.js';
 import { inviteRefusal, moveRefusal, openPurchase, overfull, type SeatPlace, type SeatRefusal } from '../../public-api/seats.js';
 import { registerBookPublic } from './book.js';
+import type { HeldSale } from '../../book/held-sale.js';
 import { conditionFilter, currentMemberships, ENROL_REFUSALS, holdsAll, MEMBERSHIP_REFUSALS, periodOf, rowsOf } from '../../public-api/enrol.js';
 import { isUniqueViolation } from '../../crud/decided-columns.js';
 import { readInstant } from '../../crud/moments.js';
@@ -567,6 +568,9 @@ const SEAT_REFUSALS: Record<SeatRefusal, string> = {
   taken: 'That address holds a seat already.',
   moved: 'A taken seat moves once a period: this one cannot move again yet.',
 };
+
+/** How often a withdrawal that met somebody else's save is made again before the person is asked to. */
+const WITHDRAW_ROUNDS = 4;
 
 /** A seats entry's purchase and holders, as the scope and the snapshot have them; null when either is gone. */
 function seatPlaceOf(scope: CompiledScope, view: SnapshotView, resource: CompiledResource): SeatPlace | null {
@@ -9057,96 +9061,130 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         }
         const key = row[found.table.primaryKey[0]!];
         const store = { db: found.db as never, view: found.view, dialect: found.dialect };
-        // Withdrawn once: a second ask is told so, whatever the purchase says since.
-        if ((await rowsOf(store, withdrawals, [{ column: w.link, op: 'eq', value: key }], 1)).length > 0) return refuse('already');
-        if (String(row[status.column] ?? '') !== status.paid) return refuse('not-paid');
-        // How much of it is used is worked out now, whatever the last minute's look wrote: what is kept and given back is read after.
-        if (app.hasDecorator('bookKeep')) {
-          try {
-            await app.bookKeep.settleSale({ connectionId: ok.key.connectionId, view: found.view, db: found.db, dialect: found.dialect, zone: ok.key.scope.timezone, table: found.table, key: String(key) });
-          } catch (error) {
-            if (!isWriteConflict(error)) throw error;
-            return fail(reply, 409, 'PUBLIC_SLOT_BUSY', 'This purchase is being used at this moment. Try again.');
-          }
-          row = (await rowsOf(store, found.table, [{ column: found.table.primaryKey[0]!, op: 'eq', value: key as never }], 1))[0] ?? row;
-        }
-        const given = w.noRight === undefined ? undefined : row[w.noRight.column];
-        if (given !== undefined && given !== null && given !== '' && given !== false && given !== 0 && given !== '0') return refuse('no-right');
-        const since = row[w.within.from];
-        const at = since instanceof Date ? since.getTime() : typeof since === 'string' ? Date.parse(since.includes('T') || since.length <= 10 ? since : `${since.replace(' ', 'T')}Z`) : NaN;
-        const now = Date.now();
-        if (!Number.isFinite(at) || now > at + w.within.days * 86_400_000) return refuse('window');
-        const context = await publicWriteContext(request, ok);
-        const targetOf = (one: ResolvedTable) => ({ connectionId: ok.key.connectionId, view: found.view, table: one, db: found.db, dialect: found.dialect, timezone: ok.key.scope.timezone });
-        // The withdrawal row: the purchase, what is given back and kept as the app works them out, and the declaration's words.
-        const has = (column: string) => withdrawals.columns.has(column);
-        const words = legal.data;
-        const own = person.row;
-        const values: Row = {
-          [w.link]: key,
-          ...(has(w.refund) ? { [w.refund]: row[w.refund] } : {}),
-          ...(w.kept !== undefined && has(w.kept) ? { [w.kept]: row[w.kept] } : {}),
-          ...(has('name') ? { name: words.name ?? own['name'] ?? '' } : {}),
-          ...(has('email') ? { email: words.email ?? own['email'] ?? '' } : {}),
-          ...(has('language') && words.language !== undefined ? { language: words.language } : {}),
-          ...(has('order_ref') ? { order_ref: String(key) } : {}),
+        /** The purchase as it is now, with the withdrawal it has already; answers why it cannot be withdrawn from. */
+        const judged = async (held: boolean): Promise<{ row: Row; earlier: Row | null } | string> => {
+          const [now] = await rowsOf(store, found.table, [{ column: found.table.primaryKey[0]!, op: 'eq', value: key as never }], 1);
+          const [earlier] = await rowsOf(store, withdrawals, [{ column: w.link, op: 'eq', value: key }], 1);
+          if (now === undefined) return 'not-paid';
+          const paid = String(now[status.column] ?? '') === status.paid;
+          // Withdrawn once: a second ask is told so, whatever the purchase says since — but for one whose own move was lost, which goes on.
+          if (earlier !== undefined) return held && paid ? { row: now, earlier } : 'already';
+          if (!paid) return 'not-paid';
+          const given = w.noRight === undefined ? undefined : now[w.noRight.column];
+          if (given !== undefined && given !== null && given !== '' && given !== false && given !== 0 && given !== '0') return 'no-right';
+          const since = now[w.within.from];
+          const at = since instanceof Date ? since.getTime() : typeof since === 'string' ? Date.parse(since.includes('T') || since.length <= 10 ? since : `${since.replace(' ', 'T')}Z`) : NaN;
+          if (!Number.isFinite(at) || Date.now() > at + w.within.days * 86_400_000) return 'window';
+          return { row: now, earlier: null };
         };
-        let made: Row;
-        try {
-          const created = await createPublicRow({
-            app,
-            writes,
-            challenges,
-            capKey: capSecret,
-            target: targetOf(withdrawals),
-            values,
+        const withdraw = async (sale: HeldSale | null) => {
+          let look = await judged(sale !== null);
+          // How much of it is used is worked out now, whatever the last minute's look wrote; refused for a reason, no booking is touched.
+          // Then what is booked ahead with it goes, what is used is counted for good, and only then is what comes back read.
+          for (const step of sale === null ? [] : [() => sale.settle(), async () => (await sale.clear(), sale.settle())]) {
+            if (typeof look === 'string') break;
+            await step();
+            look = await judged(true);
+          }
+          if (typeof look === 'string') return refuse(look);
+          const { row, earlier } = look;
+          const context = await publicWriteContext(request, ok);
+          const targetOf = (one: ResolvedTable) => ({ connectionId: ok.key.connectionId, view: found.view, table: one, db: found.db, dialect: found.dialect, timezone: ok.key.scope.timezone });
+          // The withdrawal row: the purchase, what is given back and kept as the app works them out, and the declaration's words.
+          const has = (column: string) => withdrawals.columns.has(column);
+          const words = legal.data;
+          const own = person.row!;
+          const values: Row = {
+            [w.link]: key,
+            ...(has(w.refund) ? { [w.refund]: row[w.refund] } : {}),
+            ...(w.kept !== undefined && has(w.kept) ? { [w.kept]: row[w.kept] } : {}),
+            ...(has('name') ? { name: words.name ?? own['name'] ?? '' } : {}),
+            ...(has('email') ? { email: words.email ?? own['email'] ?? '' } : {}),
+            ...(has('language') && words.language !== undefined ? { language: words.language } : {}),
+            ...(has('order_ref') ? { order_ref: String(key) } : {}),
+          };
+          let made: Row;
+          if (earlier !== null) {
+            // Made by an ask whose next step was lost: the figures are those of now.
+            const figures = Object.fromEntries([w.refund, w.kept].flatMap((column) => (column === undefined || !has(column) || Number(earlier[column]) === Number(row[column]) ? [] : [[column, row[column]]])));
+            made = Object.keys(figures).length === 0 ? earlier : ((await writes.update({ target: targetOf(withdrawals), pk: Object.fromEntries(withdrawals.primaryKey.map((column) => [column, earlier[column]])), values: figures, before: earlier, context, mapError: refuseWrite, announce: async () => undefined })).after ?? earlier);
+          } else try {
+            const created = await createPublicRow({
+              app,
+              writes,
+              challenges,
+              capKey: capSecret,
+              target: targetOf(withdrawals),
+              values,
+              context,
+              caps: null,
+              charge: null,
+              mapError: (error?: unknown) => {
+                throw error;
+              },
+              recorded: async (_row, createdRef) => {
+                await auditWrite(request, ok, 'public.withdraw.made', { ref: request.params.ref, table: withdrawals.id }, createdRef);
+              },
+            });
+            if (!created.ok) throw new Error('the withdraw door wrote nothing');
+            made = created.row;
+          } catch (error) {
+            // Two at once: the second finds the first.
+            if ((await rowsOf(store, withdrawals, [{ column: w.link, op: 'eq', value: key }], 1)).length > 0) return refuse('already');
+            throw error;
+          }
+          // The purchase moves (its gate closes), audited with who and when, and told to the app's rules as any change.
+          const entity: RecordRef = { connectionId: ok.key.connectionId, table: found.table.id, pk, label: pkLabel(found.table, pk) };
+          await writes.update({
+            target: targetOf(found.table),
+            pk,
+            values: { [w.state.column]: w.state.to },
+            before: row,
             context,
-            caps: null,
-            charge: null,
-            mapError: (error?: unknown) => {
-              throw error;
-            },
-            recorded: async (_row, createdRef) => {
-              await auditWrite(request, ok, 'public.withdraw.made', { ref: request.params.ref, table: withdrawals.id }, createdRef);
+            mapError: refuseWrite,
+            announce: async (outcome) => {
+              await auditWrite(request, ok, 'public.withdraw.moved', { ref: request.params.ref, to: w.state.to }, entity);
+              invalidateWidgetData(app, ok.key.connectionId, found.table.id);
+              await emitRecordEvent(app, { connectionId: ok.key.connectionId, table: found.table, action: 'update', entity, before: row, after: (outcome.after as Row | null | undefined) ?? { ...row, [w.state.column]: w.state.to }, origin: 'public' });
             },
           });
-          if (!created.ok) throw new Error('the withdraw door wrote nothing');
-          made = created.row;
-        } catch (error) {
-          // Two at once: the second finds the first.
-          if ((await rowsOf(store, withdrawals, [{ column: w.link, op: 'eq', value: key }], 1)).length > 0) return refuse('already');
-          throw error;
-        }
-        // The purchase moves (its gate closes), audited with who and when, and told to the app's rules as any change.
-        const entity: RecordRef = { connectionId: ok.key.connectionId, table: found.table.id, pk, label: pkLabel(found.table, pk) };
-        await writes.update({
-          target: targetOf(found.table),
-          pk,
-          values: { [w.state.column]: w.state.to },
-          before: row,
-          context,
-          mapError: refuseWrite,
-          announce: async (outcome) => {
-            await auditWrite(request, ok, 'public.withdraw.moved', { ref: request.params.ref, to: w.state.to }, entity);
-            invalidateWidgetData(app, ok.key.connectionId, found.table.id);
-            await emitRecordEvent(app, { connectionId: ok.key.connectionId, table: found.table, action: 'update', entity, before: row, after: (outcome.after as Row | null | undefined) ?? { ...row, [w.state.column]: w.state.to }, origin: 'public' });
-          },
-        });
-        // The refund of what the app gives back, started on each online payment of the purchase, as far as each goes.
-        const amount = row[w.refund];
-        const refund = amount === null || amount === undefined ? null : String(amount);
-        if (refund !== null && Number(refund) > 0 && app.hasDecorator('jobs')) {
-          const ref: PayableRef = { kind: profile!.shape != null ? 'shape' : 'profile', connectionId: ok.key.connectionId, tableName: found.table.id, rowKey: rowKeyOf(found.table, row) };
-          const paid = (await paymentAttemptsRepo(meta).forPayable(ref, 50)).filter((attempt) => attempt.state === 'recorded' && attempt.paymentRef !== null);
-          const first = paid[0];
-          if (first !== undefined) {
-            await app.jobs.enqueue({ kind: PAYMENTS_WITHDRAW_REFUND_JOB, payload: { attemptId: first.id, amount: refund, key: `withdraw:${first.id}` }, dedupeKey: `${PAYMENTS_WITHDRAW_REFUND_JOB}:${first.id}`, maxAttempts: 20 });
+          // The refund of what the app gives back, started on each online payment of the purchase, as far as each goes.
+          const amount = row[w.refund];
+          const refund = amount === null || amount === undefined ? null : String(amount);
+          if (refund !== null && Number(refund) > 0 && app.hasDecorator('jobs')) {
+            const ref: PayableRef = { kind: profile!.shape != null ? 'shape' : 'profile', connectionId: ok.key.connectionId, tableName: found.table.id, rowKey: rowKeyOf(found.table, row) };
+            const paid = (await paymentAttemptsRepo(meta).forPayable(ref, 50)).filter((attempt) => attempt.state === 'recorded' && attempt.paymentRef !== null);
+            const first = paid[0];
+            if (first !== undefined) {
+              await app.jobs.enqueue({ kind: PAYMENTS_WITHDRAW_REFUND_JOB, payload: { attemptId: first.id, amount: refund, key: `withdraw:${first.id}` }, dedupeKey: `${PAYMENTS_WITHDRAW_REFUND_JOB}:${first.id}`, maxAttempts: 20 });
+            }
           }
+          const shown: Record<string, unknown> = {};
+          for (const column of ['id', w.link, w.refund, ...(w.kept === undefined ? [] : [w.kept]), 'number', 'received_at']) if (has(column)) shown[column] = made[column];
+          personal.add(request);
+          return reply.status(201).send({ data: { withdrawal: wallTimesAsInstants(shown, withdrawals.columns, found.dialect), refund } });
+        };
+        if (!app.hasDecorator('bookKeep')) return withdraw(null);
+        /** Somebody else wrote the same rows at that moment: nothing is wrong with the withdrawal itself. */
+        const passing = (error: unknown): boolean => isWriteConflict(error) || (error instanceof AppError && (error.code === 'CAPACITY_BUSY' || error.code === 'WRITE_CONFLICT')) || (error instanceof PublicSlotRefused && error.code === 'PUBLIC_SLOT_BUSY');
+        const held = async (sale: HeldSale | null) => {
+          // Made again from the look at it, as often as it may take: what was done already is found done.
+          for (let round = 1; sale !== null && round < WITHDRAW_ROUNDS; round += 1) {
+            try {
+              return await withdraw(sale);
+            } catch (error) {
+              if (!passing(error)) throw error;
+              await new Promise((resolve) => setTimeout(resolve, 50 * round));
+            }
+          }
+          return withdraw(sale);
+        };
+        try {
+          return await app.bookKeep.holdSale({ connectionId: ok.key.connectionId, view: found.view, db: found.db, dialect: found.dialect, zone: ok.key.scope.timezone, table: found.table, key: String(key) }, held);
+        } catch (error) {
+          if (!passing(error)) throw error;
+          return fail(reply, 409, 'PUBLIC_SLOT_BUSY', 'This purchase is being used at this moment. Try again.');
         }
-        const shown: Record<string, unknown> = {};
-        for (const column of ['id', w.link, w.refund, ...(w.kept === undefined ? [] : [w.kept]), 'number', 'received_at']) if (has(column)) shown[column] = made[column];
-        personal.add(request);
-        return reply.status(201).send({ data: { withdrawal: wallTimesAsInstants(shown, withdrawals.columns, found.dialect), refund } });
       },
     );
 

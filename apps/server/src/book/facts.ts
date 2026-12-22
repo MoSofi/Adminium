@@ -220,15 +220,21 @@ async function packsFor(at: BookAt, db: Db, knows: BookKnows, who: BookFor, call
   const orderKeys = [...new Set([...byLine.values()].map((row) => row[sold!.order.column]).filter((value) => !empty(value)))];
   const orders = new Map(ordersTable === null || orderKeys.length === 0 ? [] : (await rowsAmong(store, ordersTable, orderKey, orderKeys)).map((row) => [String(row[orderKey]), row]));
   const buyers = [...new Set([...orders.values()].map((row) => row[sold!.order.buyer]).filter((value) => !empty(value)))];
+  const { gone } = sold?.order ?? { gone: null };
   const people = new Map((buyers.length === 0 ? [] : await rowsAmong(store, at.people.table, at.people.key, buyers)).map((row) => [String(row[at.people.key]), row]));
   const out: HeldPack[] = [];
   const holders = new Map<string, string>();
   for (const row of live) {
     let payer: string | null = row.holder === own ? who.caller : null;
+    let order: string | null = null;
     if (row.sale !== null && sold !== undefined && row.sale.table === knows.refOf(sold.table)) {
       const line = byLine.get(row.sale.row);
       // Its sale is gone: nobody can say whose it is.
       if (line === undefined) continue;
+      order = text(line[sold.order.column]);
+      // Withdrawn from, or its money given back: it pays for nothing.
+      const sale = order === null ? undefined : orders.get(order);
+      if (sale !== undefined && gone!.in.some((value) => String(value) === String(sale[gone!.column]))) continue;
       const only = text(line[sold.for]);
       if (only !== null && only !== who.person) continue;
       if (payer === null && only === who.person) {
@@ -241,9 +247,37 @@ async function packsFor(at: BookAt, db: Db, knows: BookKnows, who: BookFor, call
     holders.set(payer, row.holder);
     const answer = answers?.get(row.id);
     const reason = row.left < 1 ? ('used-up' as const) : row.until !== null && row.until < day ? ('pack-ends' as const) : (answer?.reason ?? null);
-    out.push({ id: row.id, name: row.name, left: row.left, of: row.of, until: row.until, payer, reason, from: answer?.from ?? null });
+    out.push({ id: row.id, name: row.name, left: row.left, of: row.of, until: row.until, payer, reason, from: answer?.from ?? null, order });
   }
   return { packs: out, holders };
+}
+
+/** Whether what paid for a late cancel is still there, and the sale a pack came from: one whose use was kept may have run out since, but not been withdrawn from. */
+async function paidStill(at: BookAt, db: Db, knows: BookKnows, own: OwnBooking, row: Row, memberships: readonly HeldMembership[]): Promise<Pick<OwnBooking, 'lost' | 'order'>> {
+  const { rule } = at;
+  if (own.way === 'membership' && rule.membership !== undefined) {
+    const held = memberships.find((one) => one.id === String(row[rule.membership!.column]));
+    return { lost: held?.current === true && held.lasts ? null : 'ends', order: null };
+  }
+  const codes = at.table.table.adjust?.codes;
+  if (own.way !== 'pack' || codes === undefined) return { lost: null, order: null };
+  if (knows.packs === null) return { lost: 'pack', order: null };
+  const used = (
+    await sql<{ pack: unknown }>`select ${sql.ref(codes.voucher)} as pack from ${sql.table(at.view.table(codes.table).id)}
+      where ${sql.ref(codes.via)} = ${row[at.key]} and ${sql.ref(codes.voucher)} is not null${codes.removed === undefined ? sql`` : sql` and ${sql.ref(codes.removed)} is null`}`.execute(db)
+  ).rows.map((one) => String(one.pack));
+  const packs = used.length === 0 ? [] : await knows.packs.held(db, { keys: [], ids: used });
+  if (packs.length === 0 || packs.some((pack) => pack.status === 'voided')) return { lost: 'pack', order: null };
+  const sold = rule.pack?.sold;
+  const sale = packs[0]!.sale;
+  if (sold === undefined || sale === null || sale.table !== knows.refOf(sold.table)) return { lost: null, order: null };
+  const store = { db: db as never, view: at.view, dialect: at.dialect };
+  const [lines, orders] = [at.view.table(sold.table), at.view.table(sold.order.table)];
+  const [line] = await rowsOf(store, lines, [eq(lines.primaryKey[0] ?? 'id', sale.row)], 1);
+  const [order] = line === undefined ? [] : await rowsOf(store, orders, [eq(orders.primaryKey[0] ?? 'id', line[sold.order.column])], 1);
+  const { gone } = sold.order;
+  const lost = order === undefined || gone.in.some((value) => String(value) === String(order[gone.column]));
+  return { lost: lost ? 'pack' : null, order: order === undefined ? null : String(order[orders.primaryKey[0] ?? 'id']) };
 }
 
 /** Why the add-on says a pack does not pay, in the door's own words. */
@@ -313,7 +347,7 @@ export async function readBook(at: BookAt, db: Db, knows: BookKnows, who: BookFo
   const named = new Set(here.filter((row) => standsNow(at, row)).map((row) => text(row[rule.fills])).filter((key): key is string => key !== null));
   const late = here.filter((row) => String(row[rule.state.column]) === rule.state.late && standsNow(at, row) && booleanOf(row[rule.refilled]) !== true && !named.has(String(row[at.key])));
   const ownRow = here.find((row) => String(row[rule.person.column]) === who.person && standsNow(at, row)) ?? null;
-  const own: OwnBooking | null = ownRow === null ? null : { key: String(ownRow[at.key]), takes: takesPlace(at, ownRow), late: String(ownRow[rule.state.column]) === rule.state.late, way: wayOf(at, ownRow), spot: spotKey === undefined ? null : text(ownRow[spotKey]) };
+  const own: OwnBooking | null = ownRow === null ? null : { key: String(ownRow[at.key]), takes: takesPlace(at, ownRow), late: String(ownRow[rule.state.column]) === rule.state.late, way: wayOf(at, ownRow), spot: spotKey === undefined ? null : text(ownRow[spotKey]), lost: null, order: null };
 
   // ── the person ──
   const dayOfClass: Days = { from: day, to: addDays(day, 1) };
@@ -336,6 +370,7 @@ export async function readBook(at: BookAt, db: Db, knows: BookKnows, who: BookFo
   // ── what pays ──
   const memberships = await membershipsFor(at, db, knows, who, session, startsAt, now);
   const { packs, holders } = await packsFor(at, db, knows, who, caller, day, now, answers);
+  if (own !== null && own.late) Object.assign(own, await paidStill(at, db, knows, own, ownRow!, memberships));
   const named_ = [...new Set([who.person, who.caller, ...memberships.map((one) => one.payer), ...packs.map((one) => one.payer)])];
   const owing = new Set(rule.owes === undefined ? [] : (await everyRow(store, at.view.table(rule.owes.table), [among(rule.owes.person, named_), ...rule.owes.where.map(conditionFilter)])).map((row) => String(row[rule.owes!.person])));
   const held = rule.single === undefined || rule.state.held === undefined ? 0 : (await rowsOf(store, at.table, [eq(rule.by, who.caller), eq(rule.state.column, rule.state.held), eq(rule.channel.column, rule.channel.online)], 10)).length;

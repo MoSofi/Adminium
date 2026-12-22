@@ -603,7 +603,8 @@ import { paymentProviderFor } from './payments/providers.js';
 import { createPayLinkFor, createPayLinkWithExpiryFor, type PayLinkWithExpiry } from './payments/pay-link-for.js';
 import { createAppRefundWatch, pickUpAppRefunds, registerAppRefundHandler } from './payments/app-refunds.js';
 import { createRefundMoveWatch, membershipRefund, refundHeld, registerAutoRefundHandler } from './payments/refund-moves.js';
-import { BOOK_KEEP_JITTER_MS, BOOK_KEEP_SCHEDULE_NAME, createBookKeepWatch, enqueueBookKeep, registerBookKeepHandler, settleSale } from './book/keep.js';
+import type { HeldSale } from './book/held-sale.js';
+import { BOOK_KEEP_JITTER_MS, BOOK_KEEP_SCHEDULE_NAME, createBookKeepWatch, enqueueBookKeep, holdSale, registerBookKeepHandler } from './book/keep.js';
 import type { FastifyRequest } from 'fastify';
 import { rehearsalUntil } from './payments/rehearsal-state.js';
 import { registerReaderPollHandler } from './payments/reader-charges.js';
@@ -3266,7 +3267,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   registerBookKeepHandler(jobs.registry, bookKeep);
   jobs.scheduler.registerSchedule(BOOK_KEEP_SCHEDULE_NAME, AUTOMATION_POLL_CRON, async () => void (await enqueueBookKeep(bookKeep)), { jitterMs: BOOK_KEEP_JITTER_MS });
   const bookWatch = createBookKeepWatch(bookKeep);
-  app.decorate('bookKeep', { ...bookWatch, settleSale: (input: Parameters<typeof settleSale>[1]) => settleSale(bookKeep, input) });
+  app.decorate('bookKeep', { ...bookWatch, holdSale: <T>(input: Parameters<typeof holdSale>[1], run: (sale: HeldSale | null) => Promise<T>) => holdSale(bookKeep, input, run) });
   membershipChanges.on((change) => bookWatch.onMembershipChange(change));
   // A row an app's `issues` owes when a watched column moves (a certificate on completion): heard at the move, made by a job.
   const issueDeps = { meta, sources: paymentSources, app, writes: recordWrites, enqueue: (input: Parameters<typeof jobs.enqueue>[0]) => jobs.enqueue(input), warn: (fields: Record<string, unknown>, message: string) => app.log.warn(fields, message) };
