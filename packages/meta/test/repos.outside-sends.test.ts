@@ -56,6 +56,34 @@ for (const dialect of TEST_DIALECTS) {
       expect(both[0]!.id).toBe(both[1]!.id);
     });
 
+    it('signing in goes on with an open line only, and ends no hold a person must end', async () => {
+      const by = { manifestId: 'mft_2', accountId: 'acc_2' };
+      await repo.hold(channel.id, 'sign-in', T0);
+      await repo.trouble(channel.id, 'down', T0);
+      expect(await repo.signedIn(channel.id, by, T0 + 1)).toBe(true);
+      expect(await repo.channel(channel.id)).toMatchObject({ ...by, hold: null, trouble: null });
+      await repo.hold(channel.id, 'paused', T0 + 2);
+      expect(await repo.signedIn(channel.id, by, T0 + 3)).toBe(true);
+      expect(await repo.channel(channel.id)).toMatchObject({ hold: 'paused' });
+      await repo.closeChannel(channel.id, T0 + 4);
+      expect(await repo.signedIn(channel.id, { manifestId: 'mft_3', accountId: 'acc_3' }, T0 + 5)).toBe(false);
+      expect(await repo.channel(channel.id)).toMatchObject({ ...by, state: 'closed' });
+    });
+
+    it('knows the clock its servers share, and how many creates have no known end', async () => {
+      const shared = await repo.clock();
+      if (dialect.name === 'sqlite') expect(shared).toBeNull();
+      else expect(Math.abs(shared! - Date.now())).toBeLessThan(MIN);
+      const id = await made('1');
+      expect(await repo.unanswered(channel.id)).toBe(0);
+      const one = await claimed();
+      await repo.startPut(id, 'me', { ...one, bodyHash: one.bodyHash }, T0, T0 + MIN, T0 + 60 * MIN);
+      expect(await repo.unanswered(channel.id)).toBe(1);
+      // Found dead long before the service's own time is over: it is not looked for until then.
+      await repo.freeDead(channel.id, T0 + 5 * MIN);
+      expect(await repo.send(id)).toMatchObject({ state: 'unsure', nextAt: T0 + 60 * MIN });
+    });
+
     it('one source gives one send, and a row is in one send for each aspect', async () => {
       const first = await made('1');
       expect(await repo.prepare(item('1'), T0)).toEqual({ made: false, why: 'known' });
@@ -308,13 +336,13 @@ for (const dialect of TEST_DIALECTS) {
 
     it('a create is written down first, once, and only under a living claim', async () => {
       const id = await made('1');
-      expect(await repo.startPut(id, 'me', figures, T0, T0 + MIN)).toBe(false);
+      expect(await repo.startPut(id, 'me', figures, T0, T0 + MIN, T0 + 10 * MIN)).toBe(false);
       await claimed('me');
-      expect(await repo.startPut(id, 'other', figures, T0, T0 + MIN)).toBe(false);
-      expect(await repo.startPut(id, 'me', figures, T0 + 3 * MIN, T0 + 4 * MIN)).toBe(false);
-      expect(await repo.startPut(id, 'me', { ...figures, total: 1 }, T0 + 1, T0 + MIN)).toBe(true);
+      expect(await repo.startPut(id, 'other', figures, T0, T0 + MIN, T0 + 10 * MIN)).toBe(false);
+      expect(await repo.startPut(id, 'me', figures, T0 + 3 * MIN, T0 + 4 * MIN, T0 + 3 * MIN + 10 * MIN)).toBe(false);
+      expect(await repo.startPut(id, 'me', { ...figures, total: 1 }, T0 + 1, T0 + MIN, T0 + 1 + 10 * MIN)).toBe(true);
       expect(await repo.send(id)).toMatchObject({ state: 'putting', putAt: T0 + 1, puts: 1, total: 1 });
-      expect(await repo.startPut(id, 'me', figures, T0 + 1, T0 + MIN)).toBe(false);
+      expect(await repo.startPut(id, 'me', figures, T0 + 1, T0 + MIN, T0 + 1 + 10 * MIN)).toBe(false);
       expect(await repo.leaveOut(id, 'x', 'usr', T0)).toBe(false);
       expect(await repo.settle(id, 'other', 'putting', { to: 'closed-month' }, T0)).toBe(false);
       expect(await repo.settle(id, 'me', 'looking', { to: 'closed-month' }, T0)).toBe(false);
@@ -330,7 +358,7 @@ for (const dialect of TEST_DIALECTS) {
     it('a document outside with other figures is never created again', async () => {
       const id = await made('1');
       await claimed();
-      await repo.startPut(id, 'me', figures, T0, T0 + MIN);
+      await repo.startPut(id, 'me', figures, T0, T0 + MIN, T0 + 10 * MIN);
       await repo.settle(id, 'me', 'putting', { to: 'needs-you', code: 'differs', part: 'tax', remoteId: 'doc-1' }, T0);
       expect(await repo.send(id)).toMatchObject({ state: 'needs-you', remoteId: 'doc-1', putAt: null });
       expect(await yes(id)).toBe('moved-on');
@@ -345,21 +373,21 @@ for (const dialect of TEST_DIALECTS) {
       const asked = await made('2', { day: '2026-03-15' });
       await claimed('a');
       await claimed('b');
-      await repo.startPut(asked, 'b', figures, T0 + MIN, T0 + 4 * MIN);
-      expect(await repo.freeDead(channel.id, T0 + 2 * MIN, 10 * MIN)).toBe(0);
-      expect(await repo.freeDead(channel.id, T0 + 4 * MIN, 10 * MIN)).toBe(2);
+      await repo.startPut(asked, 'b', figures, T0 + MIN, T0 + 4 * MIN, T0 + 11 * MIN);
+      expect(await repo.freeDead(channel.id, T0 + 2 * MIN)).toBe(0);
+      expect(await repo.freeDead(channel.id, T0 + 4 * MIN)).toBe(2);
       expect(await repo.send(looked)).toMatchObject({ state: 'approved', claim: null });
       expect(await repo.send(asked)).toMatchObject({ state: 'unsure', code: 'no-answer', nextAt: T0 + 11 * MIN, putAt: T0 + MIN });
       // The sender that was thought dead wakes up: nothing it says counts.
       expect(await repo.settle(asked, 'b', 'putting', { to: 'approved', nextAt: 0, tried: false, code: null }, T0)).toBe(false);
-      expect(await repo.startPut(looked, 'a', figures, T0 + MIN, T0 + 9 * MIN)).toBe(false);
+      expect(await repo.startPut(looked, 'a', figures, T0 + MIN, T0 + 9 * MIN, T0 + 11 * MIN)).toBe(false);
       // Unknown means unknown: it cannot be left out or approved anew.
       expect(await repo.leaveOut(asked, 'x', 'usr', T0)).toBe(false);
       expect(await yes(asked)).toBe('moved-on');
       // Taken up to look, and that sender dies too: still unsure.
       expect((await repo.claimNext(channel.id, 'c', T0 + 4 * MIN, T0 + 5 * MIN))!.id).toBe(looked);
       expect((await repo.claimNext(channel.id, 'c', T0 + 11 * MIN, T0 + 12 * MIN))!.id).toBe(asked);
-      await repo.freeDead(channel.id, T0 + 20 * MIN, 10 * MIN);
+      await repo.freeDead(channel.id, T0 + 20 * MIN);
       expect(await state(asked)).toBe('unsure');
     });
 
@@ -370,7 +398,7 @@ for (const dialect of TEST_DIALECTS) {
       expect(await repo.send(id)).toMatchObject({ state: 'approved', tries: 1, nextAt: T0 + 5, code: 'down' });
       expect(await claimed('me', T0 + 4)).toBeNull();
       await claimed('me', T0 + 5);
-      await repo.startPut(id, 'me', figures, T0 + 5, T0 + MIN);
+      await repo.startPut(id, 'me', figures, T0 + 5, T0 + MIN, T0 + 5 + 10 * MIN);
       await repo.settle(id, 'me', 'putting', { to: 'unsure', nextAt: T0 + 6, code: 'no-answer' }, T0 + 5);
       expect(await repo.send(id)).toMatchObject({ state: 'unsure', tries: 2, puts: 1, putAt: T0 + 5 });
       await claimed('me', T0 + 6);
@@ -455,7 +483,7 @@ for (const dialect of TEST_DIALECTS) {
     it('a create without an answer is told after its time', async () => {
       const id = await made('1');
       await claimed();
-      await repo.startPut(id, 'me', figures, T0, T0 + MIN);
+      await repo.startPut(id, 'me', figures, T0, T0 + MIN, T0 + 10 * MIN);
       await repo.settle(id, 'me', 'putting', { to: 'unsure', nextAt: T0, code: 'no-answer' }, T0);
       expect(await repo.untold(channel.id, T0, 9)).toEqual([]);
       expect(await repo.untold(channel.id, T0 + 1, 9)).toHaveLength(1);

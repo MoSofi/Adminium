@@ -15,7 +15,7 @@
  * `putAt` means one thing: a create was asked for and nobody knows how it
  * ended. While it stands a send may be neither left out nor approved anew.
  */
-import type { Selectable, Updateable } from 'kysely';
+import { sql, type Selectable, type Updateable } from 'kysely';
 import { z } from 'zod';
 
 import type { MetaDb } from '../connect.js';
@@ -60,6 +60,7 @@ export interface OutsideChannel {
   tickedAt: number | null;
   sentAt: number | null;
   lookedAt: number | null;
+  lookToldAt: number | null;
   createdBy: string | null;
   createdAt: number;
   updatedAt: number;
@@ -205,6 +206,7 @@ function channelOf(row: Selectable<AdminiumOutsideChannelsTable>): OutsideChanne
     tickedAt: num(row.tickedAt),
     sentAt: num(row.sentAt),
     lookedAt: num(row.lookedAt),
+    lookToldAt: num(row.lookToldAt),
     createdAt: Number(row.createdAt),
     updatedAt: Number(row.updatedAt),
   };
@@ -273,6 +275,8 @@ function newRow({ parts: _parts, as, code, needsId, correctsId, ...rest }: Prepa
   };
 }
 
+const NO_TROUBLE = { trouble: null, troubleSince: null, troubleToldAt: null, notBefore: 0 } as const;
+
 class RestartRefused extends Error {}
 
 export function outsideSendsRepo(meta: MetaDb) {
@@ -286,6 +290,16 @@ export function outsideSendsRepo(meta: MetaDb) {
   async function send(id: string): Promise<OutsideSend | null> {
     const row = await db.selectFrom('adminium_outside_sends').selectAll().where('id', '=', id).executeTakeFirst();
     return row === undefined ? null : sendOf(row);
+  }
+
+  /** The cause is gone. Ends no hold that asks for a person. */
+  async function endPassingHold(id: string, at: number): Promise<void> {
+    await db
+      .updateTable('adminium_outside_channels')
+      .set({ hold: null, holdSince: null, holdToldAt: null, updatedAt: at })
+      .where('id', '=', id)
+      .where('hold', 'in', [...OUTSIDE_PASSING_HOLDS])
+      .execute();
   }
 
   /** Brings a waiting send and its rows to `to.figures`, both or neither. */
@@ -377,14 +391,16 @@ export function outsideSendsRepo(meta: MetaDb) {
       at: number,
     ): Promise<OutsideChannel> {
       const again = async (): Promise<OutsideChannel | null> => {
-        const row = await db.selectFrom('adminium_outside_channels').select(['id', 'state', 'hold']).where('kind', '=', input.kind).where('remoteKey', '=', input.remoteKey).executeTakeFirst();
+        const row = await db.selectFrom('adminium_outside_channels').select('id').where('kind', '=', input.kind).where('remoteKey', '=', input.remoteKey).executeTakeFirst();
         if (row === undefined) return null;
-        const stays = (OUTSIDE_PERSON_HOLDS as readonly (string | null)[]).includes(row.hold);
+        // One that was closed is not one that stood still.
+        await db.updateTable('adminium_outside_channels').set({ tickedAt: null }).where('id', '=', row.id).where('state', '=', 'closed').execute();
         await db
           .updateTable('adminium_outside_channels')
-          .set({ state: 'open', remoteName: input.remoteName, manifestId: input.manifestId, accountId: input.accountId, ...(stays ? {} : { hold: null, holdSince: null, holdToldAt: null }), trouble: null, troubleSince: null, troubleToldAt: null, notBefore: 0, ...(row.state === 'closed' ? { tickedAt: null } : {}), updatedAt: at })
+          .set({ state: 'open', remoteName: input.remoteName, manifestId: input.manifestId, accountId: input.accountId, ...NO_TROUBLE, updatedAt: at })
           .where('id', '=', row.id)
           .execute();
+        await endPassingHold(row.id, at);
         return channel(row.id);
       };
       const known = await again();
@@ -405,6 +421,7 @@ export function outsideSendsRepo(meta: MetaDb) {
         tickedAt: null,
         sentAt: null,
         lookedAt: null,
+        lookToldAt: null,
         createdAt: at,
         updatedAt: at,
       };
@@ -444,6 +461,17 @@ export function outsideSendsRepo(meta: MetaDb) {
         if (error instanceof RestartRefused) return 'too-late' as const;
         throw error;
       });
+    },
+
+    /**
+     * Somebody signed in again: an open line goes on with that account. One
+     * that was closed stays closed, and a hold that asks for a person stays.
+     */
+    async signedIn(id: string, by: { manifestId: string; accountId: string }, at: number): Promise<boolean> {
+      const done = await db.updateTable('adminium_outside_channels').set({ ...by, ...NO_TROUBLE, updatedAt: at }).where('id', '=', id).where('state', '=', 'open').executeTakeFirst();
+      if (affected(done.numUpdatedRows) !== 1) return false;
+      await endPassingHold(id, at);
+      return true;
     },
 
     async closeChannel(id: string, at: number): Promise<void> {
@@ -489,7 +517,7 @@ export function outsideSendsRepo(meta: MetaDb) {
     },
 
     async stampChannel(id: string, change: Partial<Pick<OutsideChannel, 'tickedAt' | 'sentAt' | 'lookedAt' | 'notBefore'>>): Promise<void> {
-      await db.updateTable('adminium_outside_channels').set(change).where('id', '=', id).execute();
+      await db.updateTable('adminium_outside_channels').set({ ...change, ...(change.lookedAt === undefined ? {} : { lookToldAt: null }) }).where('id', '=', id).execute();
     },
 
     /** Holds a channel. A hold only a person ends is never replaced; the same one again changes nothing. */
@@ -503,15 +531,7 @@ export function outsideSendsRepo(meta: MetaDb) {
       return affected(done.numUpdatedRows) === 1;
     },
 
-    /** The cause is gone. Ends no hold that asks for a person. */
-    async endPassingHold(id: string, at: number): Promise<void> {
-      await db
-        .updateTable('adminium_outside_channels')
-        .set({ hold: null, holdSince: null, holdToldAt: null, updatedAt: at })
-        .where('id', '=', id)
-        .where('hold', 'in', [...OUTSIDE_PASSING_HOLDS])
-        .execute();
-    },
+    endPassingHold,
 
     /** A person says: go on, from this server. */
     async release(id: string, reason: OutsideHold, here: { instanceId: string; origin: string | null }, at: number): Promise<boolean> {
@@ -524,15 +544,23 @@ export function outsideSendsRepo(meta: MetaDb) {
       return affected(done.numUpdatedRows) === 1;
     },
 
-    /** Busy or down. Since when is kept from the first time. */
+    /**
+     * Busy or down. Since when is kept from the first time, also when the cause
+     * is another one by now: two that take turns are still no end to it. The
+     * new cause is told as well, but not more than once a day.
+     */
     async trouble(id: string, code: string | null, at: number): Promise<void> {
       const update = db.updateTable('adminium_outside_channels').where('id', '=', id);
       if (code === null) await update.set({ trouble: null, troubleSince: null, troubleToldAt: null }).where('trouble', 'is not', null).execute();
-      else await update.set({ trouble: code, troubleSince: at, troubleToldAt: null }).where('trouble', 'is', null).execute();
+      else {
+        await update.set({ trouble: code, troubleSince: at, troubleToldAt: null }).where('trouble', 'is', null).execute();
+        await update.set({ troubleToldAt: null }).where('trouble', '!=', code).where('troubleToldAt', '<', at - 86_400_000).execute();
+        await update.set({ trouble: code }).where('trouble', '!=', code).execute();
+      }
     },
 
-    async markChannelTold(id: string, what: 'hold' | 'trouble', at: number): Promise<void> {
-      await db.updateTable('adminium_outside_channels').set(what === 'hold' ? { holdToldAt: at } : { troubleToldAt: at }).where('id', '=', id).execute();
+    async markChannelTold(id: string, what: 'hold' | 'trouble' | 'look', at: number): Promise<void> {
+      await db.updateTable('adminium_outside_channels').set(what === 'hold' ? { holdToldAt: at } : what === 'look' ? { lookToldAt: at } : { troubleToldAt: at }).where('id', '=', id).execute();
     },
 
     // ─── Sends ──────────────────────────────────────────────────────────────
@@ -831,12 +859,14 @@ export function outsideSendsRepo(meta: MetaDb) {
     /**
      * WRITTEN BEFORE THE CREATE IS ASKED FOR. From here on nobody may say
      * "nothing was created" without having looked. False: the claim is gone,
-     * or there is a document already, and no create may follow.
+     * or there is a document already, and no create may follow. `lookAt`: when
+     * a create asked for now has surely landed or not. It is written here, for
+     * whoever finds this send after a crash knows the service's time no more.
      */
-    async startPut(id: string, token: string, figures: OutsideFigures, at: number, until: number): Promise<boolean> {
+    async startPut(id: string, token: string, figures: OutsideFigures, at: number, until: number, lookAt: number): Promise<boolean> {
       const done = await db
         .updateTable('adminium_outside_sends')
-        .set((eb) => ({ state: 'putting', ...figures, putAt: at, puts: eb('puts', '+', 1), claimUntil: until, updatedAt: at }))
+        .set((eb) => ({ state: 'putting', ...figures, putAt: at, puts: eb('puts', '+', 1), nextAt: lookAt, claimUntil: until, updatedAt: at }))
         .where('id', '=', id)
         .where('state', '=', 'looking')
         .where('claim', '=', token)
@@ -862,13 +892,13 @@ export function outsideSendsRepo(meta: MetaDb) {
     /**
      * Takes up what a sender that died left behind. One that had only looked
      * goes back to where it was; one that had asked for a create is `unsure`,
-     * to be looked for once `settleMs` has passed since it asked.
+     * to be looked for at the time written down as it asked.
      */
-    async freeDead(channelId: string, at: number, settleMs: number): Promise<number> {
+    async freeDead(channelId: string, at: number): Promise<number> {
       const dead = await sends(channelId).where('state', 'in', ['looking', 'putting']).where('claimUntil', '<=', at).execute();
       let freed = 0;
       for (const row of dead.map(sendOf)) {
-        const next = row.putAt === null ? { state: 'approved' } : { state: 'unsure', nextAt: Math.max(at, row.putAt + settleMs), code: 'no-answer' };
+        const next = row.putAt === null ? { state: 'approved' } : { state: 'unsure', nextAt: Math.max(at, row.nextAt), code: 'no-answer' };
         const done = await db
           .updateTable('adminium_outside_sends')
           .set({ ...next, claim: null, claimUntil: null, updatedAt: at })
@@ -920,10 +950,11 @@ export function outsideSendsRepo(meta: MetaDb) {
 
     /** What the look saw. A drift that is new is told; one that stays is not told again; one that went is cleared. */
     async looked(id: string, drift: OutsideDrift | null, at: number): Promise<void> {
-      await db.updateTable('adminium_outside_sends').set({ lookedAt: at }).where('id', '=', id).where('state', '=', 'sent').execute();
       const changed = db.updateTable('adminium_outside_sends').where('id', '=', id).where('state', '=', 'sent');
       if (drift === null) await changed.set({ drift: null, driftAt: null }).where('drift', 'is not', null).execute();
       else await changed.set({ drift, driftAt: at, toldAt: null }).where((eb) => eb.or([eb('drift', 'is', null), eb('drift', '!=', drift)])).execute();
+      // Last: a crash before it has the same look made again, by number, which alone sees a double.
+      await db.updateTable('adminium_outside_sends').set({ lookedAt: at }).where('id', '=', id).where('state', '=', 'sent').execute();
     },
 
     // ─── Telling ────────────────────────────────────────────────────────────
@@ -965,6 +996,19 @@ export function outsideSendsRepo(meta: MetaDb) {
     async lastSent(channelId: string): Promise<OutsideSend | null> {
       const row = await sends(channelId).where('state', '=', 'sent').orderBy('sentAt', 'desc').orderBy('id', 'desc').limit(1).executeTakeFirst();
       return row === undefined ? null : sendOf(row);
+    },
+
+    /** How many creates have no known end. */
+    async unanswered(channelId: string): Promise<number> {
+      const row = await db.selectFrom('adminium_outside_sends').select((eb) => eb.fn.countAll().as('n')).where('channelId', '=', channelId).where('putAt', 'is not', null).where('remoteId', 'is', null).executeTakeFirst();
+      return Number(row?.n ?? 0);
+    },
+
+    /** The database's own clock, which all its servers share. Null: SQLite, whose one server has no other. */
+    async clock(): Promise<number | null> {
+      if (meta.dialect === 'sqlite') return null;
+      const read = meta.dialect === 'postgres' ? sql<{ at: unknown }>`select floor(extract(epoch from clock_timestamp()) * 1000) as at` : sql<{ at: unknown }>`select floor(unix_timestamp(now(3)) * 1000) as at`;
+      return Number((await read.execute(db)).rows[0]!.at);
     },
 
     /** How many that arrived are no longer as they were. */

@@ -32,6 +32,8 @@ import { createIndexUnlessMade } from './probe.js';
 
 /** The longest id an outside service gives a place or a document. */
 export const OUTSIDE_REMOTE_WIDTH = 191;
+/** The longest key of a place: which service it is, and its id there. */
+export const OUTSIDE_PLACE_WIDTH = 255;
 /** The longest name of a source: a row's key, or a day. */
 export const OUTSIDE_SOURCE_WIDTH = 191;
 
@@ -44,7 +46,7 @@ export async function up(db: Kysely<unknown>, c: ColumnHelpers): Promise<void> {
     .ifNotExists()
     .addColumn('id', c.id, (col) => col.primaryKey())
     .addColumn('kind', c.str(24), (col) => col.notNull())
-    .addColumn('remote_key', exact(OUTSIDE_REMOTE_WIDTH), (col) => col.notNull())
+    .addColumn('remote_key', exact(OUTSIDE_PLACE_WIDTH), (col) => col.notNull())
     .addColumn('remote_name', c.str(256), (col) => col.notNull())
     .addColumn('manifest_id', c.str(36))
     .addColumn('account_id', c.str(36))
@@ -68,6 +70,8 @@ export async function up(db: Kysely<unknown>, c: ColumnHelpers): Promise<void> {
     .addColumn('ticked_at', c.ts)
     .addColumn('sent_at', c.ts)
     .addColumn('looked_at', c.ts)
+    /** People were told that nobody could look for days. */
+    .addColumn('look_told_at', c.ts)
     .addColumn('created_by', c.str(64))
     .addColumn('created_at', c.ts, (col) => col.notNull())
     .addColumn('updated_at', c.ts, (col) => col.notNull())

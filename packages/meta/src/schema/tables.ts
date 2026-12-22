@@ -2052,6 +2052,7 @@ export interface AdminiumOutsideChannelsTable {
   tickedAt: Ts | null;
   sentAt: Ts | null;
   lookedAt: Ts | null;
+  lookToldAt: Ts | null;
   createdBy: string | null;
   createdAt: Ts;
   updatedAt: Ts;
