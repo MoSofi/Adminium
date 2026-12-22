@@ -210319,13 +210319,17 @@
                     },
                     "total": {
                       "type": "number"
+                    },
+                    "moving": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
                     "tables",
                     "kept",
                     "changed",
-                    "total"
+                    "total",
+                    "moving"
                   ],
                   "additionalProperties": false
                 }
@@ -210387,12 +210391,16 @@
                       "additionalProperties": {
                         "type": "number"
                       }
+                    },
+                    "later": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
                     "removed",
                     "kept",
-                    "byTable"
+                    "byTable",
+                    "later"
                   ],
                   "additionalProperties": false
                 }
@@ -226450,13 +226458,17 @@
                     },
                     "total": {
                       "type": "number"
+                    },
+                    "moving": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
                     "tables",
                     "kept",
                     "changed",
-                    "total"
+                    "total",
+                    "moving"
                   ],
                   "additionalProperties": false
                 }
@@ -226518,12 +226530,16 @@
                       "additionalProperties": {
                         "type": "number"
                       }
+                    },
+                    "later": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
                     "removed",
                     "kept",
-                    "byTable"
+                    "byTable",
+                    "later"
                   ],
                   "additionalProperties": false
                 }
