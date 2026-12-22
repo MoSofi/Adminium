@@ -1771,6 +1771,18 @@ export const overridePatchSchema = z.discriminatedUnion('op', [
       .strict(),
   }),
   /*
+   * A table of a status page's answers (`table.answers`): the record, which
+   * the answer door alone writes, or what is answered, whose move out of its
+   * open states into the answered one is that door's alone.
+   */
+  z.object({
+    op: z.literal('table.answers'),
+    value: z.union([
+      z.object({ part: z.literal('record') }).strict(),
+      z.object({ part: z.literal('asked'), state: z.string().min(1).max(128), open: z.array(z.string().min(1).max(64)).min(1).max(4), to: z.string().min(1).max(64) }).strict(),
+    ]),
+  }),
+  /*
    * An app's attempts table (`table.quiz`, plan 92 LA5): the columns its
    * `quiz` word names, made and moved by the quiz door alone, and the states
    * staff may move an attempt to.

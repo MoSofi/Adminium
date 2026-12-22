@@ -5466,6 +5466,7 @@ function addOnInstallIssues(m: AddOnManifest): { path: (string | number)[]; mess
     for (const grant of (role.permissions ?? []).filter((one) => DESK_GRANT.test(one))) out.push({ path: ['roles', r, 'permissions'], message: `"${grant}" is given by an app's role, never an add-on's` });
     if ((role.permissions ?? []).includes(LEGAL_EDIT_GRANT)) out.push({ path: ['roles', r, 'permissions'], message: `"${LEGAL_EDIT_GRANT}" is given by an app's role, never an add-on's` });
     if ((role.permissions ?? []).includes('memberships:@:manage')) out.push({ path: ['roles', r, 'permissions'], message: '"memberships:@:manage" is given by an app\'s role, never an add-on\'s' });
+    if ((role.permissions ?? []).includes('answers:@:note')) out.push({ path: ['roles', r, 'permissions'], message: '"answers:@:note" is given by an app\'s role, never an add-on\'s' });
     if ((role.permissions ?? []).includes('holds:@:enrol')) out.push({ path: ['roles', r, 'permissions'], message: '"holds:@:enrol" is given by an app\'s role, never an add-on\'s' });
     (role.permissions ?? []).forEach((grant, g) => {
       const at = ['roles', r, 'permissions', g];

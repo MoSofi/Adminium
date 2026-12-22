@@ -409,6 +409,19 @@ export {
   type StatusSteps,
 } from './status-pages.js';
 export {
+  ANSWER_BUTTONS,
+  ANSWER_CHANNELS,
+  ANSWER_LINE_COLUMNS,
+  ANSWER_LINES_MAX,
+  ANSWER_QUESTION_MAX,
+  ANSWER_RECORD_COLUMNS,
+  answersPartOf,
+  statusAnswersSchema,
+  type AnswerChannel,
+  type StatusAnswers,
+  type StatusPay,
+} from './status-answers.js';
+export {
   PAGE_VIEWS_MAX,
   pageEnvelopeFieldSchema,
   pageViewSchema,

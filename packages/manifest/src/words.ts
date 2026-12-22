@@ -1020,6 +1020,10 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'roles.tables.own',
   // Pages that say how far a row has come, by a private link, and the mails and texts that carry one (STATUS_PAGES_FLOOR).
   'statusPages',
+  // What a status page's reader answers, and what they pay from it (STATUS_PAGES_FLOOR).
+  'statusPages.answers',
+  'statusPages.pay',
+  'roles.answersNote',
   'outbox.statusLinks',
 ] as const;
 export type ManifestWordName = (typeof INSTALL_FLOOR_WORD_NAMES)[number];
@@ -1563,6 +1567,9 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'addOn.maps': ADD_ON_ROWS_FLOOR,
   'roles.tables.own': ADD_ON_ROWS_FLOOR,
   statusPages: STATUS_PAGES_FLOOR,
+  'statusPages.answers': STATUS_PAGES_FLOOR,
+  'statusPages.pay': STATUS_PAGES_FLOOR,
+  'roles.answersNote': STATUS_PAGES_FLOOR,
   'outbox.statusLinks': STATUS_PAGES_FLOOR,
 };
 
@@ -1718,6 +1725,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
         if (typeof grant === 'string' && /^desk:@:(assign|merge|release|macros|reports|settings)$/.test(grant)) out.push({ word: 'roles.desk', path: `roles.${String(r)}.permissions.${String(g)}` });
         if (grant === 'desk:@:intake') out.push({ word: 'roles.deskIntake', path: `roles.${String(r)}.permissions.${String(g)}` });
         if (grant === 'memberships:@:manage') out.push({ word: 'roles.membershipsManage', path: `roles.${String(r)}.permissions.${String(g)}` });
+        if (grant === 'answers:@:note') out.push({ word: 'roles.answersNote', path: `roles.${String(r)}.permissions.${String(g)}` });
         if (grant === 'holds:@:enrol') out.push({ word: 'roles.holdsEnrol', path: `roles.${String(r)}.permissions.${String(g)}` });
         if (grant === LEGAL_EDIT_GRANT) out.push({ word: 'roles.legalEdit', path: `roles.${String(r)}.permissions.${String(g)}` });
         if (typeof grant === 'string' && /^texts:@:(read|reply)$/.test(grant)) out.push({ word: 'roles.texts', path: `roles.${String(r)}.permissions.${String(g)}` });
@@ -2319,6 +2327,9 @@ export function installFloorWords(document: unknown): ManifestWord[] {
   learningNextWords(document, out);
   addOnRowWords(document, out);
   if (document['statusPages'] !== undefined) out.push({ word: 'statusPages', path: 'statusPages' });
+  list(document['statusPages']).forEach((page, p) => {
+    for (const key of ['answers', 'pay'] as const) if (isDoc(page) && page[key] !== undefined) out.push({ word: `statusPages.${key}`, path: `statusPages.${String(p)}.${key}` });
+  });
   if (isDoc(document['outbox']) && document['outbox']['statusLinks'] !== undefined) out.push({ word: 'outbox.statusLinks', path: 'outbox.statusLinks' });
   return out;
 }

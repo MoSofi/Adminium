@@ -285,6 +285,18 @@ export function withoutModules<T>(manifest: T, gone: readonly string[]): T {
     // One whose lines alone say how far it is goes with them.
     const kept = list(out['statusPages']).filter((page) => !(isDoc(page) && (onGoneTable(page['table']) || (page['steps'] === undefined && isDoc(page['lines']) && onGoneTable(page['lines']['table'])) || (typeof page['person'] === 'string' && lostColumns.get(text(page['table']) ?? '')?.has(page['person']) === true))));
     for (const page of kept) if (isDoc(page) && isDoc(page['lines']) && onGoneTable(page['lines']['table'])) delete page['lines'];
+    // What is answered goes with any table of it, and so does what is paid.
+    for (const page of kept) {
+      if (!isDoc(page)) continue;
+      const answers = page['answers'];
+      if (isDoc(answers)) {
+        const [lines, record] = [isDoc(answers['lines']) ? answers['lines'] : {}, isDoc(answers['record']) ? answers['record'] : {}];
+        const tables = [answers['table'], lines['table'], record['table'], isDoc(record['lines']) ? record['lines']['table'] : undefined];
+        const hangs = lostColumns.get(text(answers['table']) ?? '')?.has(text(answers['via']) ?? '') === true;
+        if (hangs || tables.some((table) => onGoneTable(table))) delete page['answers'];
+      }
+      if (isDoc(page['pay']) && onGoneTable(page['pay']['table'])) delete page['pay'];
+    }
     if (kept.length === 0) delete out['statusPages'];
     else out['statusPages'] = kept;
   }

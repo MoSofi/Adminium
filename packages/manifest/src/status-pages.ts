@@ -21,7 +21,7 @@
  *  - a link ends: some days after a moment of the row (`until`), and never
  *    later than {@link STATUS_LINK_DAYS_MAX} days after it was made.
  *
- * The page is read only. Pure.
+ * The page is read only, but for what its `answers` ask (`status-answers.ts`). Pure.
  */
 import { z } from 'zod';
 
@@ -29,6 +29,7 @@ import { isCodeColumn, type Outbox, type StatusLinkKind } from './outbox.js';
 import { placeholdersIn } from './placeholders.js';
 import { hiddenFromStaff, personalColumn } from './public-access.js';
 import { labelsSchema, refSchema, type ColumnShape, type ReferenceIssue, type TableIndex } from './refs.js';
+import { statusAnswerIssues, statusAnswersSchema, statusPaySchema } from './status-answers.js';
 
 /** The most status pages one manifest declares. */
 export const STATUS_PAGES_MAX = 4;
@@ -85,6 +86,10 @@ export const statusPageSchema = z
     show: z.array(shownSchema).min(1).max(16).optional(),
     /** Rows of a child table under it: the parcels, the parts, each with its own `steps` where it has any. */
     lines: z.object({ table: refSchema, via: refSchema, steps: stepsSchema.optional(), show: z.array(shownSchema).min(1).max(5) }).strict().optional(),
+    /** What the reader says yes or no to (see `status-answers.ts`). */
+    answers: statusAnswersSchema.optional(),
+    /** What the row owes, with a button to the pay page: rows of a payable table that link to it. */
+    pay: statusPaySchema.optional(),
     /** The column holding the reader's language. */
     language: refSchema.optional(),
     /** Whose row it is: a link of the row. Named, a link stops as soon as the row is somebody else's. */
@@ -148,6 +153,18 @@ export function statusPageColumns(page: StatusPage): { table: string; column: st
     ...stepColumns(page.steps).map((column) => ({ table: page.table, column })),
     ...shown(page.table, page.show ?? []),
     ...(page.lines === undefined ? [] : [...stepColumns(page.lines.steps).map((column) => ({ table: page.lines!.table, column })), ...shown(page.lines.table, page.lines.show)]),
+    ...answerColumns(page),
+  ];
+}
+
+/** The columns a page's answers show, each with its table. */
+function answerColumns(page: StatusPage): { table: string; column: string }[] {
+  const { answers } = page;
+  if (answers === undefined) return [];
+  const { lines } = answers;
+  return [
+    ...[answers.version, answers.validUntil, ...(answers.show ?? []).map((entry) => entry.column)].flatMap((column) => (column === undefined ? [] : [{ table: answers.table, column }])),
+    ...[lines.title, lines.note, ...(lines.marks ?? []), lines.pictures, lines.net, lines.tax, lines.gross].flatMap((column) => (column === undefined ? [] : [{ table: lines.table, column }])),
   ];
 }
 
@@ -160,7 +177,7 @@ export function stepColumns(steps: StatusSteps | undefined): string[] {
 export function statusPersonal(m: { statusPages?: readonly StatusPage[] | undefined }): { page: string; table: string; column: string }[] {
   const marked = (page: string, table: string, entries: readonly StatusShown[]) =>
     entries.filter((entry) => entry.personal === true).flatMap((entry) => [entry.column, ...(entry.to === undefined ? [] : [entry.to])].map((column) => ({ page, table, column })));
-  return (m.statusPages ?? []).flatMap((page) => [...marked(page.id, page.table, page.show ?? []), ...(page.lines === undefined ? [] : marked(page.id, page.lines.table, page.lines.show))]);
+  return (m.statusPages ?? []).flatMap((page) => [...marked(page.id, page.table, page.show ?? []), ...(page.lines === undefined ? [] : marked(page.id, page.lines.table, page.lines.show)), ...(page.answers?.show === undefined ? [] : marked(page.id, page.answers.table, page.answers.show))]);
 }
 
 /** Everything wrong with the status pages of a manifest. */
@@ -236,6 +253,7 @@ export function statusPageIssues(m: StatusManifest, index: TableIndex): Referenc
       if (page.lines.steps !== undefined) stepped(page.lines.table, page.lines.steps, ['lines', 'steps']);
       shown(page.lines.table, page.lines.show, ['lines', 'show']);
     }
+    out.push(...statusAnswerIssues(m as never, page, index, readable, closed).map((one) => ({ ...one, path: at(...one.path) })));
     if (page.language !== undefined) column(page.table, page.language, ['language'], (c) => c.type === 'text' || c.type === 'enum', 'a text or a choice');
     if (page.person !== undefined) column(page.table, page.person, ['person'], (c) => c.type === 'fk', 'a link to whose row it is');
     column(page.table, page.until.after, ['until', 'after'], (c) => moment(c) && c.nullable === true, 'a day or a moment that may be empty: a link works on while it is');
