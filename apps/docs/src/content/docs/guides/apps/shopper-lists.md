@@ -25,7 +25,7 @@ refused.
 ```
 
 These words need Adminium 0.3.68 or later: set `compatibility.minAdminiumVersion` to it. On a
-[member's list](#a-members-list) they need 0.4.10.
+[member's list](#a-members-list) they need 0.4.11.
 
 ## Which lists may say them
 
@@ -87,6 +87,8 @@ with `GET` alone and a `name`.
 
 On a large table, name an index for what members ask most: the column they filter by, then the
 order, such as `"indexes": [["space_id", "posted_at"]]` on the table.
+For a person's own rows, that first column is the one that says whose they are
+(`["customer_id", "placed_on"]`): MySQL indexes a link by itself, Postgres and SQLite do not.
 
 ## Filters
 

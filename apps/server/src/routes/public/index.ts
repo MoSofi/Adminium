@@ -252,6 +252,7 @@ import {
   subjectOf,
   tryCode,
 } from '../../public-api/claim-code.js';
+import { chargePerson, type PersonCharge } from '../../public-api/person-caps.js';
 import { capKey, chargeAnonymous, linkFreeText, notPlain, PLAIN_TEXT_REFUSED, plainColumn, plainRule } from '../../public-api/anonymous-caps.js';
 import { notPlainOn, recentPlainTextOn } from '../../public-api/plain-text-on.js';
 import { appContact } from '../../outbox/sender.js';
@@ -2272,6 +2273,20 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
     return { ...session, grant: { ...session.grant, value: value as never }, guardian: String(session.grant.value) };
   };
 
+  /** Who a create is counted for where the entry limits what one signed-in person makes (`perPerson`); undefined when it does not, or nobody signed in. */
+  const personChargeOf = (
+    ok: { key: ResolvedKey; session: PublicSessionContext | null },
+    found: { resource: CompiledResource; table: ResolvedTable },
+    ref: string,
+  ): PersonCharge | undefined => {
+    const caps = found.resource.perPerson;
+    if (caps === undefined || ok.session === null) return undefined;
+    const people = ok.key.scope.byRef.get(ok.session.grant.ref)?.table ?? ok.session.grant.ref;
+    return { caps, key: capSecret, keyId: ok.key.keyId, connectionId: ok.key.connectionId, table: found.table.id, ref, session: ok.session, people };
+  };
+  const personLimit = (reply: FastifyReply, per: 'hour' | 'day') =>
+    fail(reply, 409, 'PUBLIC_LIMIT_REACHED', per === 'hour' ? 'You have made as many of these as one person can in an hour. Please try again later.' : 'You have made as many of these as one person can in a day. Please try again tomorrow.', { per });
+
   /**
    * Whether a signed-in person already holds as many open rows as the
    * endpoint's `maxOpen` allows: rows of theirs whose column is one of the
@@ -3865,6 +3880,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
       // Charged only for a save that gets this far; handed back only when the guest's own value was refused.
       let release: (() => Promise<void>) | null = null;
       let releaseAllButVisitor: (() => Promise<void>) | null = null;
+      let releasePerson: (() => Promise<void>) | null = null;
       if (!dry && retryKey !== null) {
         const before = await replay(found.db);
         if (before !== null) {
@@ -4010,9 +4026,18 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
       }
       // A quote is never charged, nor told a cap is spent: a cap counts what was made, a quote makes nothing, and its
       // save is told (the plain-text rule, which judges the values, is the quote's as the save's).
+      const mine = dry ? undefined : personChargeOf(ok, found, ref);
+      if (mine !== undefined) {
+        const charge = await chargePerson(challenges, mine, Date.now());
+        if (!charge.ok) return personLimit(reply, charge.per);
+        releasePerson = charge.release;
+      }
       if (!dry && caps !== null && (ok.session === null || resource.claim === null)) {
         const charge = await chargeAnonymous(challenges, { caps, key: capSecret, keyId: ok.key.keyId, connectionId: ok.key.connectionId, table: found.table.id, ref, values, now: Date.now(), ip: request.ip });
-        if (!charge.ok) return fail(reply, 409, 'PUBLIC_LIMIT_REACHED', 'As many of these as can be made online have been made. Please get in touch instead.');
+        if (!charge.ok) {
+          await releasePerson?.();
+          return fail(reply, 409, 'PUBLIC_LIMIT_REACHED', 'As many of these as can be made online have been made. Please get in touch instead.');
+        }
         release = charge.release;
         releaseAllButVisitor = charge.releaseAllButVisitor ?? charge.release;
       }
@@ -4072,6 +4097,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
       const held = await holdUploads(reply, context, ok.key.connectionId, uploadRows, dry);
       if (held === null) {
         await release?.();
+        await releasePerson?.();
         return reply;
       }
       let rootRow: Row | null = null;
@@ -4148,8 +4174,9 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
           }
         }
       } catch (error) {
-        // Nothing was made: the guest's files wait for the next try.
+        // Nothing was made: the guest's files wait for the next try, and a signed-in person's count is as it was.
         await held.release();
+        await releasePerson?.();
         // The page's session goes back to the hold it came from: that one was not let go after all — unless
         // another write with the same session has moved it on since (then it is that write's to keep).
         const took = carried as { subject: string } | null;
@@ -4179,6 +4206,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
       if (outcome.replayed || dry) await held.release();
       else await held.adopt(outcome.rows.map((row) => ({ table: row.node.target.table, record: row.record })));
       if (outcome.replayed) {
+        await releasePerson?.();
         guesses.forget(request);
         const shown = await asMade(outcome.rows, outcome.root);
         return reply.code(200).send({ data: project([], table, shown.find((row) => row.node.at.length === 0)?.record ?? outcome.root), children: projectChildren(shown), replayed: true as const, ...(await storedAs(request, found, outcome.root, outcome.rows)) });
@@ -4354,6 +4382,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
             values,
             context,
             caps: found.resource.anonymous,
+            person: personChargeOf(ok, found, request.params.ref),
             charge: found.resource.anonymous !== null && (ok.session === null || found.resource.claim === null) ? { keyId: ok.key.keyId, ref: request.params.ref, ip: request.ip } : null,
             mapError: refuseWriteThrough(found.resource, 'create', found.table),
             recorded: async (_row, createdRef) => {
@@ -4458,6 +4487,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         }
         if (!made.ok) await held.release();
         if (!made.ok && made.why === 'plain-text') return fail(reply, 400, 'PUBLIC_WRITE_REFUSED', PLAIN_TEXT_REFUSED, { column: made.column });
+        if (!made.ok && made.why === 'person-limit') return personLimit(reply, made.per);
         if (!made.ok) return fail(reply, 409, 'PUBLIC_LIMIT_REACHED', 'As many of these as can be made online have been made. Please get in touch instead.');
         const inserted = made.row;
         /*

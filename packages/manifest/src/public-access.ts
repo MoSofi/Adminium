@@ -1092,6 +1092,15 @@ export const publicAccessSchema = z
       .strict()
       .optional(),
     /**
+     * At most so many rows made by one signed-in person in the last hour and
+     * the last day, however many sessions or devices they use: the posts of a
+     * member, the messages of a customer. `anonymous` counts strangers only.
+     */
+    perPerson: z
+      .object({ hour: z.number().int().min(1).max(1000).optional(), day: z.number().int().min(1).max(5000).optional() })
+      .strict()
+      .optional(),
+    /**
      * The limits on a create nobody signed in for: per phone number or
      * address a day, per key an hour, and columns that hold plain text only.
      */
@@ -2788,6 +2797,17 @@ export function publicAccessIssues(entries: readonly PublicAccess[], ctx: Public
             out.push({ path: at('holds', 'changes'), message: `"${column}" decides what holds the row, so a change never writes it: leave it out of writable` });
           }
         }
+      }
+    }
+    if (entry.perPerson !== undefined) {
+      const { hour, day } = entry.perPerson;
+      if (hour === undefined && day === undefined) out.push({ path: at('perPerson'), message: 'perPerson says how many an hour, how many a day, or both' });
+      if (hour !== undefined && day !== undefined && hour > day) out.push({ path: at('perPerson', 'hour'), message: `${String(hour)} an hour is never reached with ${String(day)} a day` });
+      if (!creates) out.push({ path: at('perPerson'), message: 'perPerson limits a create (POST)' });
+      if (entry.methods.includes('BATCH')) out.push({ path: at('perPerson'), message: 'perPerson counts creates one at a time: leave BATCH out' });
+      if (entry.enrol !== undefined || entry.book !== undefined) out.push({ path: at('perPerson'), message: 'an enrolment or a booking has its own limits: perPerson counts plain creates' });
+      if (entry.claim !== undefined || (entry.claimedBy === undefined && entry.visibleWith === undefined && entry.holds === undefined && entry.level === undefined)) {
+        out.push({ path: at('perPerson'), message: 'perPerson counts what one signed-in person makes, and nobody signs in to use this entry: anonymous limits a stranger' });
       }
     }
     if (entry.anonymous !== undefined) {

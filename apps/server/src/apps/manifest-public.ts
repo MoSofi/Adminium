@@ -436,6 +436,7 @@ function definitionOf(
     ...(entry.requireSetting === undefined
       ? {}
       : { require_setting: (nested.requireSetting ?? []).map((setting) => ({ ...setting })) }),
+    ...(entry.perPerson === undefined ? {} : { per_person: { ...entry.perPerson } }),
     ...(entry.anonymous === undefined
       ? {}
       : {

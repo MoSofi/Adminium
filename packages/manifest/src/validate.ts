@@ -200,6 +200,16 @@ export function manifestWarnings(manifest: Manifest): ManifestIssue[] {
   });
   // A guest's create that leaves out a column the table cannot store empty: refused, naming no column.
   out.push(...createEntryWarnings(manifest.publicAccess ?? [], manifest.requiredSchema?.tables ?? []));
+  // A count of strangers' creates where every caller is signed in: it is never reached.
+  (manifest.publicAccess ?? []).forEach((entry, e) => {
+    const { perValue, perKeyHour, perIpHour } = entry.anonymous ?? {};
+    const counts = perValue !== undefined || perKeyHour !== undefined || perIpHour !== undefined;
+    if (!counts || entry.claimedBy === undefined || entry.claimedBy.optional === true) return;
+    out.push({
+      path: `publicAccess.${String(e)}.anonymous`,
+      message: `anonymous counts only what nobody signed in for, and every create on "${entry.table}" here is signed in, so it counts nothing: limit what one person makes with perPerson`,
+    });
+  });
   // A plain-text column longer than its plain text takes: the end of what a guest types is refused.
   out.push(...plainTextLengthWarnings(manifest.publicAccess ?? [], manifest.requiredSchema?.tables ?? []));
   // A picture visitors see, in a column that takes files larger than one served to them.

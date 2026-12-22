@@ -25,9 +25,9 @@
 | `references/manifest/legal-texts.md` | Legal texts | 7712 |
 | `references/manifest/shipping.md` | Shipping | 5707 |
 | `references/manifest/public-access.md` | Public access | 2048 |
-| `references/manifest/public-access-2.md` | Public access (part 2) | 7704 |
-| `references/manifest/public-access-3.md` | Public access (part 3) | 7587 |
-| `references/manifest/public-access-4.md` | Public access (part 4) | 6395 |
+| `references/manifest/public-access-2.md` | Public access (part 2) | 7321 |
+| `references/manifest/public-access-3.md` | Public access (part 3) | 7590 |
+| `references/manifest/public-access-4.md` | Public access (part 4) | 7046 |
 | `references/manifest/public-access--filters.md` | Public access — Filters | 1201 |
 | `references/manifest/public-access--windows-on-a-moment.md` | Public access — Windows on a moment | 2049 |
 | `references/manifest/public-access--a-person-s-own-rows.md` | Public access — A person's own rows | 6622 |
@@ -52,6 +52,7 @@
 | `references/manifest/public-access--assets.md` | Public access — Assets | 1606 |
 | `references/manifest/public-access--media.md` | Public access — Media | 4481 |
 | `references/manifest/public-access--availability.md` | Public access — Availability | 1991 |
+| `references/manifest/public-access--limits-on-what-one-person-makes.md` | Public access — Limits on what one person makes | 1358 |
 | `references/manifest/public-access--limits-on-a-stranger-s-create.md` | Public access — Limits on a stranger's create | 4808 |
 | `references/manifest/public-access--publickeys.md` | Public access — publicKeys | 3463 |
 | `references/manifest/automations.md` | Automations | 7675 |
@@ -81,6 +82,5 @@
 | `references/manifest/a-self-made-app--icon.md` | A self-made app — `icon` | 406 |
 | `references/manifest/a-self-made-app--remix.md` | A self-made app — `remix` | 1088 |
 | `references/manifest/a-self-made-app--a-page-s-envelope-and-its-views.md` | A self-made app — A page's envelope and its views | 1336 |
-| `references/manifest/a-self-made-app--a-table-s-real-name-and-schema.md` | A self-made app — A table's real name and schema | 1029 |
 
 More: `references/manifest/INDEX-3.md`

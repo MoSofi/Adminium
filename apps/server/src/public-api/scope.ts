@@ -22,6 +22,7 @@
  */
 
 import { bookEntrySchema, linkedConditionSchema, SELF_UNLOCK_MIN_LENGTH, SHOPPER_OPS, stateConditionSchema, type BookEntry, type ShopperOp, type StateCondition } from '@adminium/manifest';
+import type { PersonCaps } from './person-caps.js';
 import { ANONYMOUS_PER_IP_HOUR, plainColumns, plainTextListSchema, type AnonymousCaps } from './anonymous-caps.js';
 import type { WithholdWhen } from './withhold-when.js';
 import { rememberDefinitionSchema } from './remember.js';
@@ -494,6 +495,8 @@ const resourceSchema = z
       .min(1)
       .max(4)
       .optional(),
+    /** How many rows one signed-in person makes in an hour and in a day (`person-caps.ts`). */
+    perPerson: z.object({ hour: z.number().int().min(1).max(1000).optional(), day: z.number().int().min(1).max(5000).optional() }).strict().optional(),
     /** The limits on a create nobody signed in for. */
     anonymous: z
       .object({
@@ -818,6 +821,8 @@ export interface CompiledResource {
   book?: BookEntry | undefined;
   /** A create taken only with its session's open code (`session-code.ts`); absent: none. */
   sessionCode?: SessionCodeSpec | undefined;
+  /** The limit on one signed-in person's creates; absent: none. */
+  perPerson?: PersonCaps | undefined;
   /** The limits on a create nobody signed in for; null when there are none. */
   anonymous: AnonymousCaps | null;
   /** The limits on a change: per value a day, plain text (absent in a resource built by hand: none). */
@@ -1624,6 +1629,15 @@ export function compileScope(
     if (r.humanCheck === true && r.claim?.ref !== undefined && doc.claim !== undefined && doc.claim.humanCheck !== true) {
       issues.push({ code: 'SCOPE_PROOF_CLAIM_MISSING', message: `ref "${r.ref}" asks a proof, and the claim that opens it does not`, ref: r.ref });
     }
+    if (r.perPerson !== undefined) {
+      // Counted on the single create alone: a door that makes rows another way would pass it by.
+      if (!r.actions.includes('create') || r.actions.includes('batch') || r.enrol !== undefined || r.book !== undefined) {
+        issues.push({ code: 'SCOPE_PER_PERSON_NO_CREATE', message: `ref "${r.ref}" limits what one person makes, so it takes creates one at a time: no batch, enrolment or booking`, ref: r.ref });
+      }
+      if (r.claim === undefined && r.visibleWith === undefined && r.holds === undefined && r.level === undefined) {
+        issues.push({ code: 'SCOPE_CLAIM_MISSING', message: `ref "${r.ref}" limits what one signed-in person makes, and nobody signs in to use it`, ref: r.ref });
+      }
+    }
     if ((r.onClaim !== undefined || r.maxOpen !== undefined) && r.claim === undefined) {
       issues.push({ code: 'SCOPE_CLAIM_MISSING', message: `ref "${r.ref}" limits a signed-in create, and is opened by no claim`, ref: r.ref });
     }
@@ -1696,6 +1710,7 @@ export function compileScope(
       ...(r.enrol === undefined ? {} : { enrol: structuredClone(r.enrol) }),
       ...(r.book === undefined ? {} : { book: structuredClone(r.book) }),
       ...(r.sessionCode === undefined ? {} : { sessionCode: structuredClone(r.sessionCode) }),
+      ...(r.perPerson === undefined ? {} : { perPerson: { ...r.perPerson } }),
       anonymous: r.anonymous === undefined ? null : { ...r.anonymous },
       limits: r.limits === undefined ? null : { ...r.limits },
       requireSetting: (r.requireSetting ?? []).map((setting) => ({ ...setting })),

@@ -248,6 +248,7 @@ function entryOf(inv: Inverse, endpoint: PublicEndpoint, def: Def, keyName: stri
     ...opt('sensitive', def.sensitive),
     ...opt('onClaim', def.on_claim === undefined ? undefined : { clear: [...def.on_claim.clear] }),
     ...opt('maxOpen', def.max_open as PublicAccess['maxOpen']),
+    ...opt('perPerson', def.per_person === undefined ? undefined : { ...def.per_person }),
     ...opt('measured', def.measured === undefined ? undefined : { ...def.measured }),
     ...opt('requireSetting', settings === undefined ? undefined : settings.map((s) => ({ table: tab(inv, s.table), column: s.column, ...opt('when', s.when), ...opt('in', s.in === undefined ? undefined : [...s.in]) }))),
     ...opt(

@@ -5936,6 +5936,7 @@ the update's check, which sends `"publicAccess": true` to `POST /api/v1/apps/{ke
 | `reason` | with `sensitive: false` | Why the entry is not sensitive, 1–200 characters. Only with `sensitive: false`. |
 | `onClaim` | no | `{ "clear": [1–12 columns] }`: on an entry whose `claimedBy` is `optional`, the nullable columns a signed-in create empties (the name and number a first visit would type). |
 | `maxOpen` | no | `{ "column", "values", "n", "upcoming"? }`: a claimed person may hold at most `n` (1–50) rows whose column holds one of `values`. With `upcoming`, a `timestamptz`, only rows still ahead count. Needs `claimedBy` and `POST`. |
+| `perPerson` | no | `{ "hour"?, "day"? }`: at most so many rows made by one signed-in person in the last hour (1–1000) and the last day (1–5000). See [Limits on what one person makes](#limits-on-what-one-person-makes). |
 | `measured` | no | `{ "column", "at" }`: a whole number the server measures between saves, not the browser (time on a lesson). A create through the entry writes it 0; a change keeps at most what the row held plus the whole seconds since `at`, a nullable `timestamptz` Adminium writes, and a lower number as sent. A change that does not write the number leaves both alone. The column is one of `writable`; `at` is written by no entry; every other entry that writes the column measures it the same way; the entry takes `GET`, `POST` and `PATCH` only. Staff writes are not measured. It is wall-clock time: an open tab counts. Needs Adminium 0.4.0-rc.19. |
 | `guardians` | no | On the entry a person signs in through: `{ "table", "guardian", "student", "state": { "column", "active", "ended", "invited"? }, "proofs": { "guardian", "student", "office" }, "ended"?, "endedBy"?, "minor"? }`, the link table that makes a person another's guardian. From Adminium 0.4.9, `minor` may name a date of birth (`{ "born", "age", "setting"?, "once"? }`), and a minor then buys nothing; `adds` (with `proofs.made`) lets a guardian add a child, and `comesOfAge` asks again when the child is of age: see [Families](/guides/apps/families/). A link reaches only in its active state, not ended, with the guardian's proof and the student's or the office's. When the sign-in address of one of its people changes, the proofs made from the old address go, and an active link goes back to `invited` (from Adminium 0.4.0-rc.19; without it, the link ends). See [People of a school](/guides/apps/school-people/#guardians). Needs Adminium 0.4.0-rc.17. |
 | `guardian` | no | `true`: a linked guardian reads the student's own rows here, read-only (`x-adminium-public-for`). `{ "writes": ["POST" and/or "PATCH"], "stamp", "only"? }`: they write for the student too, their own key in `stamp`. With `"only": true` those writes are the guardian's alone: the student reads the row and never makes them (a minor's purchase waits for a guardian's yes), and the entry takes no other write; needs Adminium 0.4.0-rc.19. Never with `holds`, `heldBy`, consent, `identity`, `children`, `uploads` and the other words that would make them the student. See [People of a school](/guides/apps/school-people/#reading-and-writing-for-a-student). Needs Adminium 0.4.0-rc.17. |
@@ -6938,6 +6939,27 @@ query parameters, see the [REST API](/reference/rest-api/).
 An entry may instead be answered by an add-on: `"words": "<add-on key>:<words id>"` names one of
 its [stock words](#stock-words), and each row asked about is `in`, `low` or `out`. The add-on is one
 the manifest names.
+
+### Limits on what one person makes
+
+`perPerson` limits how many rows one signed-in person makes through an entry (from 0.4.11):
+
+```json
+{ "table": "posts", "methods": ["GET", "POST"], "level": "verified",
+  "claimedBy": { "table": "people", "column": "person_id" },
+  "perPerson": { "hour": 20, "day": 100 } }
+```
+
+`hour` (1–1000) is the last 60 minutes and `day` (1–5000) the last 24 hours; give one or both. The
+count belongs to the person's own row, so a second device or a new sign-in shares it, and to the
+table, so two entries that make the same rows share it too. A guardian who writes for a child counts
+as the child. A create that is refused, a retry of one that went through, and a quote count nothing.
+
+Over it, the create is refused `409` `PUBLIC_LIMIT_REACHED` with `params.per`, `hour` or `day`. The
+entry needs `POST` and a sign-in (`claimedBy`, `visibleWith`, `holds` or `level`), and takes no
+`BATCH`, `enrol` or `book`. Where a session is optional, `perPerson` counts who is signed in and
+`anonymous` counts who is not. `anonymous` counts on an entry that always needs a sign-in are never
+reached, and the check warns of them.
 
 ### Limits on a stranger's create
 

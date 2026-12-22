@@ -173,7 +173,10 @@ export const DESK_INTAKE_FLOOR = '0.4.5';
 export const TIMETABLE_FLOOR = '0.4.9';
 
 /** The first Adminium whose signed-in members filter, search, sort and count the lists they read. */
-export const MEMBER_LISTS_FLOOR = '0.4.10';
+export const MEMBER_LISTS_FLOOR = '0.4.11';
+
+/** The first Adminium that limits how many rows one signed-in person makes in an hour and a day. */
+export const PER_PERSON_FLOOR = '0.4.11';
 
 /** Families and the desk: a minor by birth date, a child a guardian adds, the ways money is recorded by hand, a pass read at the door. */
 export const FAMILY_FLOOR = '0.4.9';
@@ -737,6 +740,8 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'publicAccess.count',
   // The same words on a member's list, read signed in (claimedBy, visibleWith or holds) (MEMBER_LISTS_FLOOR).
   'publicAccess.memberLists',
+  // How many rows one signed-in person makes in an hour and a day (PER_PERSON_FLOOR).
+  'publicAccess.perPerson',
   'publicAccess.appPagination',
   // A rule's condition that asks an add-on's words about a row the record links to.
   'automations.words',
@@ -1379,6 +1384,7 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'publicAccess.via': '0.3.68',
   'publicAccess.count': '0.3.68',
   'publicAccess.memberLists': MEMBER_LISTS_FLOOR,
+  'publicAccess.perPerson': PER_PERSON_FLOOR,
   'publicAccess.appPagination': '0.3.68',
   'automations.words': '0.3.68',
   'table.review': '0.3.68',
@@ -2294,6 +2300,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
     for (const [key, word] of [['path', 'publicAccess.path'], ['pagination', 'publicAccess.pagination'], ['rateLimit', 'publicAccess.rateLimit'], ['response', 'publicAccess.response']] as const) {
       if (isDoc(entry) && entry[key] !== undefined) out.push({ word, path: `publicAccess.${String(e)}.${key}` });
     }
+    if (isDoc(entry) && entry['perPerson'] !== undefined) out.push({ word: 'publicAccess.perPerson', path: `publicAccess.${String(e)}.perPerson` });
     // A shopper's lists, and pages said by a file not made on an Adminium.
     for (const key of ['filterable', 'searchable', 'orderable', 'via', 'count'] as const) {
       if (isDoc(entry) && entry[key] !== undefined) out.push({ word: `publicAccess.${key}`, path: `publicAccess.${String(e)}.${key}` });
