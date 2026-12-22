@@ -8162,6 +8162,10 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         const rehearsedBy = deps.rehearsal === undefined ? null : await rehearsing(request);
         const sampleAt = (table: ResolvedTable) => ({ connectionId: ok.key.connectionId, db: found.db, dialect: found.dialect, table });
         const keyOf = (table: ResolvedTable, row: Row): Row => Object.fromEntries(table.primaryKey.map((column) => [column, row[column]]));
+        const rehearsed = async (table: ResolvedTable, row: Row): Promise<void> => {
+          if (rehearsedBy === null || deps.rehearsal === undefined) return;
+          await stampRehearsalRow({ meta, ledgerFor: deps.rehearsal.ledgerFor }, sampleAt(table), keyOf(table, row), appKey, Date.now(), rehearsedBy).catch((error: unknown) => request.log.warn({ err: error }, 'rehearsal: a booking could not be entered as sample data'));
+        };
         return {
           found,
           person: String(acting.session.grant.value),
@@ -8193,11 +8197,9 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
           entered: async (rows) => {
             await stampRowSurface(request, ok.key.connectionId, found.table, rows[0]!.row);
             await touchKey(ok.key.keyId);
-            if (rehearsedBy === null || deps.rehearsal === undefined) return;
-            for (const { table, row } of rows) {
-              await stampRehearsalRow({ meta, ledgerFor: deps.rehearsal.ledgerFor }, sampleAt(table), keyOf(table, row), appKey, Date.now(), rehearsedBy).catch((error: unknown) => request.log.warn({ err: error }, 'rehearsal: a booking could not be entered as sample data'));
-            }
+            for (const { table, row } of rows) await rehearsed(table, row);
           },
+          rehearsed,
           shown: (row) => {
             const projected: Record<string, unknown> = {};
             for (const column of found.resource.expose) projected[column] = row[column];

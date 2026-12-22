@@ -70,8 +70,20 @@ export async function noteRehearsalRow(meta: MetaDb, connectionId: string, table
   await paymentSettingsRepo(meta).set(rowDocOf(connectionId, table, pk), rowSchema, { userId, at }, at);
 }
 
-/** The person whose rehearsal made this row, or null. */
+const noteOf = (meta: MetaDb, connectionId: string, table: string, pk: Record<string, unknown>) => paymentSettingsRepo(meta).get(rowDocOf(connectionId, table, pk), rowSchema).catch(() => null);
+
+/** The person whose rehearsal made this row, or null: for the mail it makes, so not for ever. */
 export async function rehearsalRowOwner(meta: MetaDb, connectionId: string, table: string, pk: Record<string, unknown>, at: number = Date.now()): Promise<string | null> {
-  const noted = await paymentSettingsRepo(meta).get(rowDocOf(connectionId, table, pk), rowSchema).catch(() => null);
+  const noted = await noteOf(meta, connectionId, table, pk);
   return noted !== null && at - noted.at < REHEARSAL_ROW_MS ? noted.userId : null;
+}
+
+/** The person whose rehearsal made this row, however long ago: a turn on a waiting list may come weeks after. */
+export async function rehearsalRowMaker(meta: MetaDb, connectionId: string, table: string, pk: Record<string, unknown>): Promise<string | null> {
+  return (await noteOf(meta, connectionId, table, pk))?.userId ?? null;
+}
+
+/** The row is written anew outside a rehearsal: it is nobody's rehearsal any more. */
+export async function forgetRehearsalRow(meta: MetaDb, connectionId: string, table: string, pk: Record<string, unknown>): Promise<void> {
+  await paymentSettingsRepo(meta).remove(rowDocOf(connectionId, table, pk));
 }

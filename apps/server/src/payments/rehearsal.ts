@@ -72,7 +72,8 @@ export async function stampRehearsalRow(
   const ledger = await deps.ledgerFor(appKey, target.connectionId);
   if (ledger === null) return false;
   const listed = (await listRuleMadeRow(deps.meta, target, pk, [{ ledger, owner: appKey }], at)) > 0;
-  if (listed && userId !== undefined) await noteRehearsalRow(deps.meta, target.connectionId, target.table.id, pk, userId, at);
+  // (Listed before too: a turn on a waiting list taken again in a new rehearsal is one of its own row.)
+  if (userId !== undefined && (listed || (await isSampleRow(deps.meta, target, pk)))) await noteRehearsalRow(deps.meta, target.connectionId, target.table.id, pk, userId, at);
   return listed;
 }
 
