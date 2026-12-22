@@ -53467,6 +53467,14 @@
     "status": "mt",
     "srcHash": "d04f9aef88d3"
   },
+  "studio.sampleData.laterBody": {
+    "status": "mt",
+    "srcHash": "ddffbd114303"
+  },
+  "studio.sampleData.laterTitle": {
+    "status": "mt",
+    "srcHash": "2aa7c873b395"
+  },
   "studio.sampleData.loaded": {
     "status": "mt",
     "srcHash": "2423935c1330"
@@ -53474,6 +53482,14 @@
   "studio.sampleData.loadedCount": {
     "status": "mt",
     "srcHash": "db7b8a38ad23"
+  },
+  "studio.sampleData.movingBody": {
+    "status": "mt",
+    "srcHash": "967a6defda9e"
+  },
+  "studio.sampleData.movingTitle": {
+    "status": "mt",
+    "srcHash": "82153758b88f"
   },
   "studio.sampleData.none": {
     "status": "mt",

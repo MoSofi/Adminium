@@ -4552,6 +4552,10 @@ export default {
     "changedList": "{count, plural, one {# Beispieldatensatz, den Sie bearbeitet haben: {names}.} other {# Beispieldatensätze, die Sie bearbeitet haben: {names}.}}",
     "removeFailed": "Die Beispieldaten wurden nicht entfernt",
     "removeConfirm": "Entfernen",
+    "laterTitle": "Der Rest verschwindet von selbst",
+    "laterBody": "Adminium schreibt noch Datensätze dieser Beispieldaten. Was übrig ist, wird entfernt, sobald das fertig ist, meist in wenigen Minuten.",
+    "movingTitle": "Adminium arbeitet noch daran",
+    "movingBody": "Es schreibt noch Datensätze dieser Beispieldaten, deshalb lässt sich noch nicht auflisten, was bleibt. Beispieldatensätze, die Sie geändert haben oder die Ihre eigenen Datensätze nutzen, bleiben auf jeden Fall.",
     "banner": "Beispieldaten sind geladen",
     "bannerRemove": "Entfernen",
     "addOnAddBody": "Einige Beispieldatensätze in den eigenen Tabellen des Add-ons. Sonst wird nichts verändert.",
@@ -5548,7 +5552,7 @@ export default {
     },
     "rehearsal": {
       "title": "TEST · Probelauf bis {time}",
-      "body": "Bestellungen, die Sie in Ihren Apps anlegen, sind Beispieldaten, und Sie bezahlen sie mit Testzahlungen. Ihre E-Mails gehen an Sie. Beispieldaten entfernen nimmt alles wieder weg.",
+      "body": "Bestellungen, die Sie in Ihren Apps anlegen, sind Beispieldaten, und Sie bezahlen sie mit Testzahlungen. Ihre E-Mails gehen an Sie. „Beispieldaten entfernen“ nimmt sie wieder weg, behält aber die, die Sie auf einer Mitarbeiterseite eingegeben und nicht bezahlt haben, außer Sie wählen es dort anders.",
       "stop": "Probelauf beenden"
     },
     "readers": {

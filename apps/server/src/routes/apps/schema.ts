@@ -1612,6 +1612,8 @@ export const sampleRemovePlanReply = z.object({
     z.object({ ref: z.string(), label: z.string().nullable(), title: z.string().nullable(), columns: z.array(z.string()) }),
   ),
   total: z.number(),
+  /** Adminium is still writing rows of this sample: what would be kept, and what was changed, cannot be told yet, so none is listed. */
+  moving: z.boolean(),
 });
 
 export const sampleRemoveBody = z.object({ keepChanged: z.boolean().default(true) }).strict();
@@ -1620,6 +1622,8 @@ export const sampleRemoveReply = z.object({
   removed: z.number(),
   kept: z.number(),
   byTable: z.record(z.string(), z.number()),
+  /** Adminium was still writing rows of this sample: what is left goes by itself, once it has finished. */
+  later: z.boolean(),
 });
 
 /** An update's receipt (48 G8-D6). */

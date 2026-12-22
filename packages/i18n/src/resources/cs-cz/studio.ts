@@ -4552,6 +4552,10 @@ export default {
     "changedList": "{count, plural, one {# ukázkový záznam, který jste upravili: {names}.} few {# ukázkové záznamy, které jste upravili: {names}.} many {# ukázkového záznamu, které jste upravili: {names}.} other {# ukázkových záznamů, které jste upravili: {names}.}}",
     "removeFailed": "Ukázková data nebyla odstraněna",
     "removeConfirm": "Odstranit",
+    "laterTitle": "Zbytek zmizí sám",
+    "laterBody": "Adminium ještě zapisuje záznamy těchto ukázkových dat. Jakmile skončí, odstraní i zbytek, obvykle během několika minut.",
+    "movingTitle": "Adminium na tom ještě pracuje",
+    "movingBody": "Ještě zapisuje záznamy těchto ukázkových dat, takže zatím nelze vypsat, co zůstane. Ukázkové záznamy, které jste změnili, a ty, které používají vaše vlastní záznamy, zůstanou v každém případě.",
     "banner": "Ukázková data jsou načtena",
     "bannerRemove": "Odstranit je",
     "addOnAddBody": "Několik ukázkových záznamů ve vlastních tabulkách doplňku. Ničeho jiného se to nedotkne.",
@@ -5548,7 +5552,7 @@ export default {
     },
     "rehearsal": {
       "title": "TEST · Zkouška zapnutá do {time}",
-      "body": "Objednávky, které ve svých aplikacích vytvoříte, jsou ukázková data a platíte je testovacími platbami. Jejich e-maily chodí vám. Odstranění ukázkových dat je všechny odebere.",
+      "body": "Objednávky, které ve svých aplikacích vytvoříte, jsou ukázková data a platíte je testovacími platbami. Jejich e-maily chodí vám. Odstranění ukázkových dat je odebere, ale ponechá ty, které jste zadali na obrazovce pro personál a nezaplatili, pokud tam nezvolíte jinak.",
       "stop": "Ukončit zkoušku"
     },
     "readers": {

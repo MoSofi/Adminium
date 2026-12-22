@@ -1191,6 +1191,7 @@ export const JOB_ROW_COVERAGE: Readonly<Record<string, RowMark>> = {
   'app-download': noRows('Fetches a package.'),
   'app-catalog-refresh': noRows('Refreshes the app catalogue.'),
   'app-sample-add': rows('system', 'Adds an app\'s sample rows as the system, under the manifests grant.'),
+  'app-sample-remove': rows('system', 'Takes away, as the system, what is left of a sample somebody removed while Adminium was still writing rows of it, under the manifests grant.'),
   'privacy.erase.again': rows('system', 'An erasure that reached a support desk, once more a quarter of an hour on: as the system, with the reach the first run had (the same apps, for the same asker).'),
   'privacy.export': rows('system', 'Writes a person\'s data for the person who asked, read as the privacy search reads it, only while they still hold the privacy action.'),
   'operator.event': rows('system', 'Tells the server\'s operator what strangers are served: a live form\'s published definition is read as the forms door serves it, as the system; no other row is read or sent.'),

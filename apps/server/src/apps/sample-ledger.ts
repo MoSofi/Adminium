@@ -289,6 +289,32 @@ export function sampleKeyOf(table: ResolvedTable, row: Row): string | null {
 }
 
 /**
+ * Adminium's own writes, per connection: how many are being entered in a list
+ * right now, and when the last one was. A row is in its table a moment before
+ * it is in the list — longer on a busy machine — and a removal that looks in
+ * between would take it for the owner's: it waits for quiet first.
+ */
+const AT_WORK = new Map<string, { entering: number; last: number }>();
+
+async function entering<T>(connectionId: string, run: () => Promise<T>): Promise<T> {
+  const work = AT_WORK.get(connectionId) ?? { entering: 0, last: 0 };
+  AT_WORK.set(connectionId, work);
+  work.entering += 1;
+  try {
+    return await run();
+  } finally {
+    work.entering -= 1;
+    work.last = Date.now();
+  }
+}
+
+/** Whether Adminium wrote, or is entering, a row of its own on this connection within the last `ms`. */
+export function writingWithin(connectionId: string, ms: number): boolean {
+  const work = AT_WORK.get(connectionId);
+  return work !== undefined && (work.entering > 0 || Date.now() - work.last < ms);
+}
+
+/**
  * A row a rule made from a sample row, entered in each list that names that
  * sample row, as a sample row of its own: "Remove sample data" then takes it
  * with the rest (the follow-up a sample job's sign-off booked), and the
@@ -305,7 +331,10 @@ export async function listRuleMadeRow(
   lists: readonly SampleList[],
   at: number,
 ): Promise<number> {
-  if (lists.length === 0) return 0;
+  return lists.length === 0 ? 0 : await entering(target.connectionId, () => enterRow(meta, target, pk, lists, at));
+}
+
+async function enterRow(meta: MetaDb, target: Parameters<typeof listRuleMadeRow>[1], pk: Row, lists: readonly SampleList[], at: number): Promise<number> {
   const db = asDb(target.db);
   const row = await fetchByPk(db, target.table, pk);
   if (row === undefined) return 0;
@@ -482,38 +511,42 @@ export function sampleWritesOf(meta: MetaDb): { written(write: SampleWrite): Pro
       // Rows brought in, a sample's own among them: whoever brings them keeps the list (`sample-data.ts`).
       if (write.context.origin === 'import') return;
       const own = OWN.has(write.context.origin);
-      const by = write.context.rehearsedBy;
-      // A rehearsal goes on with the rows it made (a class booked, then cancelled): no change of the owner's.
-      const theirs: NonNullable<SampleWrite['changed']>[number][] = [];
-      if (!own && by !== undefined) for (const one of write.changed ?? []) if ((await rehearsalRowOwner(meta, write.connectionId, one.table.id, one.pk)) === by) theirs.push(one);
-      const changed = [
-        ...(own ? (write.changed ?? []).filter((one) => one.before !== null) : []),
-        // A row a move moved, or a ledger wrote, was moved by nobody's hand, whoever made the write.
-        ...(write.effects ?? []).map((effect) => ({ set: undefined, table: write.view.table(effect.table), pk: effect.pk, before: effect.before as Row | null, after: effect.after })),
-        ...(write.postings ?? []).flatMap((posting) => posting.written.filter((row) => row.before !== null).map((row) => ({ set: undefined, table: row.table, pk: keyOf(row.table, row.row), before: row.before, after: row.row as Row | null }))),
-      ];
-      // A rule's rows are entered by the row its run came from (`automations/sample-rows.ts`), a membership's by its mode.
-      const created = write.context.origin === 'automation' && write.context.actor?.kind === 'system' ? (write.created ?? []) : [];
-      const posted = (write.postings ?? []).filter((posting) => posting.record !== undefined && ((posting.receipts ?? []).length > 0 || posting.written.some((row) => row.before === null)));
-      if (changed.length === 0 && theirs.length === 0 && created.length === 0 && posted.length === 0) return;
-      const records = await appTablesRepo(meta).forConnection(write.connectionId);
-      if (!records.some((record) => record.role === 'sample-ledger' && record.state === 'created')) return;
-      const at = (table: ResolvedTable) => ({ connectionId: write.connectionId, db: write.db, dialect: write.dialect, table });
-      for (const { table, pk, before, after, set } of changed) if (before !== null && after !== null) await rehashSampleRow(meta, at(table), pk, { before, after, set });
-      for (const { table, pk, before, after, set } of theirs) if (after !== null) await rehashSampleRow(meta, at(table), pk, { before, after, set });
-      for (const { table, row } of created) {
-        const lists = await listsOfParents(meta, write, table, row);
-        if (lists.length > 0) await listRuleMadeRow(meta, at(table), keyOf(table, row), lists, Date.now());
-      }
-      // What a sample row's own save handed to a ledger is the sample's: the receipt names that row and nothing else.
-      for (const posting of posted) {
-        const lists = await sampleListsNaming(meta, write.db, write.connectionId, posting.record!.table, posting.record!.pk);
-        if (lists.length === 0) continue;
-        for (const { table, pk } of posting.receipts ?? []) await listRuleMadeRow(meta, at(table), pk, lists, Date.now());
-        for (const { table, row, before } of posting.written) if (before === null) await listRuleMadeRow(meta, at(table), keyOf(table, row), lists, Date.now());
-      }
+      await (own ? entering(write.connectionId, () => heard(write, own)) : heard(write, own));
     },
   };
+
+  async function heard(write: SampleWrite, own: boolean): Promise<void> {
+    const by = write.context.rehearsedBy;
+    // A rehearsal goes on with the rows it made (a class booked, then cancelled): no change of the owner's.
+    const theirs: NonNullable<SampleWrite['changed']>[number][] = [];
+    if (!own && by !== undefined) for (const one of write.changed ?? []) if ((await rehearsalRowOwner(meta, write.connectionId, one.table.id, one.pk)) === by) theirs.push(one);
+    const changed = [
+      ...(own ? (write.changed ?? []).filter((one) => one.before !== null) : []),
+      // A row a move moved, or a ledger wrote, was moved by nobody's hand, whoever made the write.
+      ...(write.effects ?? []).map((effect) => ({ set: undefined, table: write.view.table(effect.table), pk: effect.pk, before: effect.before as Row | null, after: effect.after })),
+      ...(write.postings ?? []).flatMap((posting) => posting.written.filter((row) => row.before !== null).map((row) => ({ set: undefined, table: row.table, pk: keyOf(row.table, row.row), before: row.before, after: row.row as Row | null }))),
+    ];
+    // A rule's rows are entered by the row its run came from (`automations/sample-rows.ts`), a membership's by its mode.
+    const created = write.context.origin === 'automation' && write.context.actor?.kind === 'system' ? (write.created ?? []) : [];
+    const posted = (write.postings ?? []).filter((posting) => posting.record !== undefined && ((posting.receipts ?? []).length > 0 || posting.written.some((row) => row.before === null)));
+    if (changed.length === 0 && theirs.length === 0 && created.length === 0 && posted.length === 0) return;
+    const records = await appTablesRepo(meta).forConnection(write.connectionId);
+    if (!records.some((record) => record.role === 'sample-ledger' && record.state === 'created')) return;
+    const at = (table: ResolvedTable) => ({ connectionId: write.connectionId, db: write.db, dialect: write.dialect, table });
+    for (const { table, pk, before, after, set } of changed) if (before !== null && after !== null) await rehashSampleRow(meta, at(table), pk, { before, after, set });
+    for (const { table, pk, before, after, set } of theirs) if (after !== null) await rehashSampleRow(meta, at(table), pk, { before, after, set });
+    for (const { table, row } of created) {
+      const lists = await listsOfParents(meta, write, table, row);
+      if (lists.length > 0) await listRuleMadeRow(meta, at(table), keyOf(table, row), lists, Date.now());
+    }
+    // What a sample row's own save handed to a ledger is the sample's: the receipt names that row and nothing else.
+    for (const posting of posted) {
+      const lists = await sampleListsNaming(meta, write.db, write.connectionId, posting.record!.table, posting.record!.pk);
+      if (lists.length === 0) continue;
+      for (const { table, pk } of posting.receipts ?? []) await listRuleMadeRow(meta, at(table), pk, lists, Date.now());
+      for (const { table, row, before } of posting.written) if (before === null) await listRuleMadeRow(meta, at(table), keyOf(table, row), lists, Date.now());
+    }
+  }
 }
 
 const keyOf = (table: ResolvedTable, row: Row): Row => Object.fromEntries(table.primaryKey.map((column) => [column, row[column]]));

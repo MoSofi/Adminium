@@ -4552,6 +4552,10 @@ export default {
     "changedList": "{count, plural, one {# eksempelpost, du har redigeret: {names}.} other {# eksempelposter, du har redigeret: {names}.}}",
     "removeFailed": "Eksempeldataene blev ikke fjernet",
     "removeConfirm": "Fjern",
+    "laterTitle": "Resten forsvinder af sig selv",
+    "laterBody": "Adminium skriver stadig poster i disse eksempeldata. Det, der er tilbage, fjernes, så snart det er færdigt, som regel inden for få minutter.",
+    "movingTitle": "Adminium arbejder stadig på dem",
+    "movingBody": "Det skriver stadig poster i disse eksempeldata, så det kan endnu ikke vises, hvad der bliver. Eksempelposter, du har ændret, og dem, dine egne poster bruger, bliver under alle omstændigheder.",
     "banner": "Eksempeldata er indlæst",
     "bannerRemove": "Fjern dem",
     "addOnAddBody": "Nogle få eksempelposter i tilføjelsens egne tabeller. Intet andet berøres.",
@@ -5548,7 +5552,7 @@ export default {
     },
     "rehearsal": {
       "title": "TEST · Prøvekørsel til {time}",
-      "body": "Ordrer, du laver i dine apps, er eksempeldata, og du betaler for dem med testbetalinger. Deres e-mails kommer til dig. Fjern eksempeldata fjerner dem alle.",
+      "body": "Ordrer, du laver i dine apps, er eksempeldata, og du betaler for dem med testbetalinger. Deres e-mails kommer til dig. Fjern eksempeldata fjerner dem, men beholder dem, du har tastet på en personaleskærm og ikke betalt, medmindre du vælger andet dér.",
       "stop": "Stop prøvekørslen"
     },
     "readers": {

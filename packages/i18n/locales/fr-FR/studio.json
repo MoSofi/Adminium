@@ -4542,6 +4542,10 @@
     "changedList": "{count, plural, one {# enregistrement d’exemple que vous avez modifié : {names}.} other {# enregistrements d’exemple que vous avez modifiés : {names}.}}",
     "removeFailed": "Les données d’exemple n’ont pas été retirées",
     "removeConfirm": "Retirer",
+    "laterTitle": "Le reste part tout seul",
+    "laterBody": "Adminium écrit encore des enregistrements de ces données d’exemple. Il retire ce qui reste dès qu’il a terminé, en général en quelques minutes.",
+    "movingTitle": "Adminium y travaille encore",
+    "movingBody": "Il écrit encore des enregistrements de ces données d’exemple : ce qui reste ne peut pas encore être listé. Les enregistrements d’exemple que vous avez modifiés, et ceux que vos propres enregistrements utilisent, restent dans tous les cas.",
     "banner": "Les données d’exemple sont chargées",
     "bannerRemove": "Les retirer",
     "addOnAddBody": "Quelques exemples d’enregistrements dans les tables du module. Rien d’autre n’est modifié.",
@@ -5538,7 +5542,7 @@
     },
     "rehearsal": {
       "title": "TEST · Répétition jusqu’à {time}",
-      "body": "Les commandes que vous passez dans vos applications sont des données d’exemple, et vous les payez par des paiements de test. Leurs e-mails vous sont envoyés. Retirer les données d’exemple les enlève toutes.",
+      "body": "Les commandes que vous passez dans vos applications sont des données d’exemple, et vous les payez par des paiements de test. Leurs e-mails vous sont envoyés. « Retirer les données d’exemple » les enlève, mais garde celles que vous avez saisies sur un écran du personnel sans les payer, sauf si vous en décidez autrement à ce moment-là.",
       "stop": "Arrêter la répétition"
     },
     "readers": {
