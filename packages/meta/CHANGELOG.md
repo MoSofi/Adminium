@@ -1,5 +1,21 @@
 # @adminium/meta
 
+## 0.4.11
+
+### Patch Changes
+
+- ef2aa00: What a withdrawal owes of a charge under dispute is looked at every hour once the bank has decided, for 60 days, beside the look the decision itself starts. So the member gets their money, or the payment is marked "Refund owed", also when the server was stopped or busy at that moment. Each charge is asked for once; one that was refunded or marked stays as it is, and nobody is told again.
+- 5261b55: A column that holds a member of staff is filled by picking the person by name, and lists show the name instead of an id. When somebody cannot be listed on records because they have not set up the second factor their role asks for, a person who manages people is told so; anybody else is told what is needed in general.
+- 1e64272: A withdrawal from a membership gives back the right sum when a part of the same charge was refunded before for another reason. Until now a refund staff had made as a goodwill counted as the withdrawal's own: the member got less than the law gives them, or nothing, and nobody was told. The withdrawal's money is now asked beside it, up to what the charge still holds, and the ending mail names that sum.
+  
+  **Please look at your withdrawals from before this version.** Where a member withdrew and a part of the same charge had been refunded earlier, they may have got too little, and Adminium does not find these by itself. Open the member's payment, compare what was given back with the days they did not use, and refund the rest.
+  
+  - A payment marked "Refund owed" is never refunded by Adminium itself any more, checked or not: you may have paid it another way already. The mark stays with the right sum, and goes once you refund it or the charge holds nothing more. If you see such a mark from before, its sum may become smaller, because the earlier refund is taken into account now.
+  - What you refund by hand after a withdrawal counts as its money where the charge could not be refunded at that time (a bank debit still on its way, an open dispute).
+  - While a dispute on a subscription's charge is open, nothing is asked or marked. Won, the refund is asked of the payment service; lost, what the bank gave back counts. A dispute nobody tells the end of is marked "Refund owed" after 120 days. A disputed payment by pay link is marked at the withdrawal, as before: wait for the bank's decision, then refund what is still missing.
+  - When an earlier refund that was still on its way fails later, what the member is missing is marked "Refund owed".
+  - Two looks at one withdrawal at the same moment no longer leave a false "Refund owed" on a payment that was refunded.
+
 ## 0.4.10
 
 ### Patch Changes
