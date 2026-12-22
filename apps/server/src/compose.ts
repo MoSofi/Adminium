@@ -3229,7 +3229,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     }),
   );
   // A row an app's `issues` owes when a watched column moves (a certificate on completion): heard at the move, made by a job.
-  const issueDeps = { meta, sources: paymentSources, app, enqueue: (input: Parameters<typeof jobs.enqueue>[0]) => jobs.enqueue(input), warn: (fields: Record<string, unknown>, message: string) => app.log.warn(fields, message) };
+  const issueDeps = { meta, sources: paymentSources, app, writes: recordWrites, enqueue: (input: Parameters<typeof jobs.enqueue>[0]) => jobs.enqueue(input), warn: (fields: Record<string, unknown>, message: string) => app.log.warn(fields, message) };
   registerIssueHandler(jobs.registry, issueDeps);
   app.decorate('issueRows', createIssueWatch(issueDeps));
   // A link matched by columns of its row (`column.linkBy`): filled again when the matched row is made later, by a job.
