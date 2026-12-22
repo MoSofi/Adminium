@@ -1,0 +1,5 @@
+---
+"@adminium/server": patch
+---
+
+A buyer's withdrawal made online is always finished. When the server stopped, or the database gave the write up, after the withdrawal was on record but before the purchase had moved, the purchase stayed paid, no refund started, and the buyer's next try was told "already". Now the next try finishes it, and otherwise Adminium does within a few minutes: the purchase moves and the refund is asked for, once. A purchase paid online in parts is given back payment by payment. Where it cannot be finished, the payment is marked "Refund owed" in Payments › Activity.

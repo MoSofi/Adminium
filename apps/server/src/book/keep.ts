@@ -540,7 +540,8 @@ const CLEAR_ROUNDS = 6;
  * cancelled. When `run` fails the pack is whole again; what was cancelled stays so.
  *
  * One withdrawal at a time for a business: each keeps a connection while it
- * waits for others. A sale no booking rule knows is held by nobody.
+ * waits for others. A sale without packs is held alike, with nothing to settle
+ * or clear: a second ask tells a withdrawal under way from one left halfway.
  */
 export async function holdSale<T>(deps: KeepDeps, input: { connectionId: string; view: SnapshotView; db: Db; dialect: BookAt['dialect']; zone: string; table: ResolvedTable; key: string }, run: (sale: HeldSale | null) => Promise<T>): Promise<T> {
   const ats = input.view.model.tables.flatMap((table) => {
@@ -548,7 +549,6 @@ export async function holdSale<T>(deps: KeepDeps, input: { connectionId: string;
     const at = bookAt({ connectionId: input.connectionId, view: input.view, dialect: input.dialect, zone: input.zone, table: input.view.table(table.id) });
     return at === null ? [] : [at];
   });
-  if (ats.length === 0) return run(null);
   const tick: KeepTick = { closed: 0, ended: 0, refilled: 0, blocks: 0, used: 0, listed: 0, refused: 0 };
   const looks = () => ats.map((at) => new Look(deps, at, input.db, Date.now(), tick));
   const sale: HeldSale = {

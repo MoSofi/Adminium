@@ -19,10 +19,16 @@ address): one that names an amount, or anything else, is refused (`422`).
 
 Adminium writes the withdrawal row (a row the legal kit's `withdrawalsTable({ ref })` makes, with its declaration and
 receipt, works the same), moves the purchase with who and when in the audit log, and starts a refund of `refund` on
-its online payment, as a member's own withdrawal is (in the app's own refund rows where it keeps them). A purchase paid
+its online payments, as a member's own withdrawal is (in the app's own refund rows where it keeps them). A purchase paid
 by hand starts no refund: finance gives it as before. A refusal is `409 PUBLIC_WITHDRAW_REFUSED` with `params.reason`
 `window` (past the days), `no-right`, `not-paid` or `already`; somebody else's purchase is not there (`404`). Needs
 Adminium 0.4.4.
+
+Once the withdrawal row is there, the rest follows (Adminium 0.4.12). Is the server stopped or the write cut off
+halfway, the buyer's next ask finishes it, or Adminium does by itself within a few minutes: the purchase moves, and the
+refund is asked for once. A purchase paid in parts online is given back payment by payment. Where it cannot be finished
+(the app's rules refuse the move, the purchase was moved elsewhere meanwhile, the refund is refused), the payment is
+marked "Refund owed" in Payments › Activity for someone who may refund, and nothing is asked back beside the mark.
 
 #### Paying from the app's own customer screens
 

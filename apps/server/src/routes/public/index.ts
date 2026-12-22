@@ -217,7 +217,7 @@ import { sendsMisfit, tableRulesFor, unstorableText } from '../../crud/column-ru
 import { quoteNights } from '../../crud/per-night.js';
 import { loadAppParts, partsOfOwner, withOpenDoors } from '../../rbac/app-parts.js';
 import { heldRoles } from '../../rbac/held-roles.js';
-import { appOutboxesRepo, connectionTenantConfig, legalTextsRepo, payableProfilesRepo, paymentAttemptsRepo, type PayableRef } from '@adminium/meta';
+import { appOutboxesRepo, connectionTenantConfig, legalTextsRepo, payableProfilesRepo } from '@adminium/meta';
 import { needsStored } from '../../crud/decide.js';
 import { keptRow, type Row } from '../../crud/mask.js';
 import { reasonEntry } from '../../crud/removals.js';
@@ -282,7 +282,7 @@ import { PersonRaced, PersonRefused, PersonTableUnusable, checkPerson, personLoc
 import { sameValue } from '../../crud/write-values.js';
 import { privilegesOf } from '../../connections/privileges.js';
 import { emitRecordEvent, invalidateWidgetData } from '../../crud/after-record-write.js';
-import { PAYMENTS_WITHDRAW_REFUND_JOB } from '../../payments/refund-moves.js';
+import { expectWithdrawal, newerFigures, purchaseRef, startWithdrawalRefund } from '../../payments/withdrawals.js';
 import {
   GuardedBatchError,
   HookRejectedError,
@@ -9117,6 +9117,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
           if (!Number.isFinite(at) || Date.now() > at + w.within.days * 86_400_000) return 'window';
           return { row: now, earlier: null };
         };
+        let expected = false;
         const withdraw = async (sale: HeldSale | null) => {
           let look = await judged(sale !== null);
           // How much of it is used is worked out now, whatever the last minute's look wrote; refused for a reason, no booking is touched.
@@ -9143,10 +9144,15 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
             ...(has('language') && words.language !== undefined ? { language: words.language } : {}),
             ...(has('order_ref') ? { order_ref: String(key) } : {}),
           };
+          // Whatever becomes of this request, a withdrawal on record is finished: a look later is queued before it is written.
+          if (!expected && app.hasDecorator('jobs')) {
+            await expectWithdrawal((input) => app.jobs.enqueue(input), { connectionId: ok.key.connectionId, table: found.table, row, refund: row[w.refund] });
+            expected = true;
+          }
           let made: Row;
           if (earlier !== null) {
             // Made by an ask whose next step was lost: the figures are those of now.
-            const figures = Object.fromEntries([w.refund, w.kept].flatMap((column) => (column === undefined || !has(column) || Number(earlier[column]) === Number(row[column]) ? [] : [[column, row[column]]])));
+            const figures = newerFigures(w, withdrawals, earlier, row);
             made = Object.keys(figures).length === 0 ? earlier : ((await writes.update({ target: targetOf(withdrawals), pk: Object.fromEntries(withdrawals.primaryKey.map((column) => [column, earlier[column]])), values: figures, before: earlier, context, mapError: refuseWrite, announce: async () => undefined })).after ?? earlier);
           } else try {
             const created = await createPublicRow({
@@ -9192,12 +9198,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
           const amount = row[w.refund];
           const refund = amount === null || amount === undefined ? null : String(amount);
           if (refund !== null && Number(refund) > 0 && app.hasDecorator('jobs')) {
-            const ref: PayableRef = { kind: profile!.shape != null ? 'shape' : 'profile', connectionId: ok.key.connectionId, tableName: found.table.id, rowKey: rowKeyOf(found.table, row) };
-            const paid = (await paymentAttemptsRepo(meta).forPayable(ref, 50)).filter((attempt) => attempt.state === 'recorded' && attempt.paymentRef !== null);
-            const first = paid[0];
-            if (first !== undefined) {
-              await app.jobs.enqueue({ kind: PAYMENTS_WITHDRAW_REFUND_JOB, payload: { attemptId: first.id, amount: refund, key: `withdraw:${first.id}` }, dedupeKey: `${PAYMENTS_WITHDRAW_REFUND_JOB}:${first.id}`, maxAttempts: 20 });
-            }
+            await startWithdrawalRefund({ meta, enqueue: (input) => app.jobs.enqueue(input) }, profile!, purchaseRef(profile!, ok.key.connectionId, found.table.id, rowKeyOf(found.table, row)), refund);
           }
           const shown: Record<string, unknown> = {};
           for (const column of ['id', w.link, w.refund, ...(w.kept === undefined ? [] : [w.kept]), 'number', 'received_at']) if (has(column)) shown[column] = made[column];

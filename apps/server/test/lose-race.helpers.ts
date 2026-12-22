@@ -5,7 +5,8 @@
  * MySQL 1213, SQLite SQLITE_BUSY), once. For the tests of how each door tells
  * a lost race: a moment's wait, never a refusal. `time`: the statement was cut
  * off for running too long instead (Postgres 57014, MySQL 3024; SQLite has no
- * such limit). `afterMs`: the statement fails only then, as one that waited.
+ * such limit). `afterMs`: the statement fails only then, as one that waited. `always`: every
+ * time, until it is put back.
  */
 import { createRequire } from 'node:module';
 
@@ -20,15 +21,15 @@ const mysql = createRequire(new URL('../../../packages/adapter-mysql/package.jso
 const mysqlBase = Object.getPrototypeOf(mysql.Connection.prototype) as { query: (...args: unknown[]) => unknown };
 const mysqlQuery = mysqlBase.query;
 
-/** The engine giving this write up in a lock race, once, at the statement that matches `pattern`. */
-export function loseRaceAt(dialect: string, pattern: RegExp, how: 'race' | 'time' = 'race', afterMs = 0): () => void {
+/** The engine giving this write up in a lock race, once (or `always`), at the statement that matches `pattern`. */
+export function loseRaceAt(dialect: string, pattern: RegExp, how: 'race' | 'time' = 'race', afterMs = 0, always = false): () => void {
   const pgError = how === 'race' ? Object.assign(new Error('deadlock detected'), { code: '40P01' }) : Object.assign(new Error('canceling statement due to statement timeout'), { code: '57014' });
   const mysqlError =
     how === 'race'
       ? Object.assign(new Error('Deadlock found when trying to get lock'), { code: 'ER_LOCK_DEADLOCK', errno: 1213 })
       : Object.assign(new Error('Query execution was interrupted, maximum statement execution time exceeded'), { code: 'ER_QUERY_TIMEOUT', errno: 3024 });
   let fired = false;
-  const hit = (sql: unknown) => !fired && typeof sql === 'string' && pattern.test(sql) && (fired = true);
+  const hit = (sql: unknown) => (always || !fired) && typeof sql === 'string' && pattern.test(sql) && (fired = true);
   if (dialect === 'sqlite') {
     const spy = vi.spyOn(BetterSqlite3.prototype, 'prepare').mockImplementation(function (this: BetterSqlite3.Database, source: string) {
       if (hit(source)) throw Object.assign(new Error('database is locked'), { code: 'SQLITE_BUSY' });
