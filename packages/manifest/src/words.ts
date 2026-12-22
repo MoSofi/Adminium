@@ -174,6 +174,11 @@ export const TIMETABLE_FLOOR = '0.4.9';
 
 /** Families and the desk: a minor by birth date, a child a guardian adds, the ways money is recorded by hand, a pass read at the door. */
 export const FAMILY_FLOOR = '0.4.9';
+/**
+ * The first Adminium that reads whose a row is on an add-on's table (`belongs`, a staff column), and an app's role held
+ * to the person's rows there. The release round sets the real version here, in this one edit.
+ */
+export const ADD_ON_ROWS_FLOOR = '0.4.10';
 
 /** Whether an entry's chain of `visibleWith` parents ends on an entry that asks nothing of its reader (`openChild`, raw). */
 function openParent(entries: readonly unknown[], index: number, seen: ReadonlySet<number> = new Set()): boolean {
@@ -1005,6 +1010,10 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'column.secondFactor',
   // A buyer's withdrawal from a purchase, made online (LEARNING_044_FLOOR).
   'payments.withdraw',
+  // Whose a row of an add-on's table is: a staff column, or `belongs` (ADD_ON_ROWS_FLOOR).
+  'addOn.belongs',
+  // An app's role held to the person's (or their team's) rows of an add-on's table (ADD_ON_ROWS_FLOOR).
+  'roles.tables.own',
 ] as const;
 export type ManifestWordName = (typeof INSTALL_FLOOR_WORD_NAMES)[number];
 
@@ -1543,6 +1552,8 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'formula.same': LEARNING_044_FLOOR,
   'column.secondFactor': LEARNING_044_FLOOR,
   'payments.withdraw': LEARNING_044_FLOOR,
+  'addOn.belongs': ADD_ON_ROWS_FLOOR,
+  'roles.tables.own': ADD_ON_ROWS_FLOOR,
 };
 
 /** The kinds of file a column takes from the release that cleans SVG and reads models and fonts whole (`ASSET_FILE_KINDS`). */
@@ -2296,5 +2307,30 @@ export function installFloorWords(document: unknown): ManifestWord[] {
   learningAsksWords(document, out);
   if (document['kind'] !== 'add-on') learning043Words(document, out);
   learningNextWords(document, out);
+  addOnRowWords(document, out);
   return out;
+}
+
+/** Whose a row of an add-on's table is, said by the add-on, and asked by an app's role ({@link ADD_ON_ROWS_FLOOR}). */
+function addOnRowWords(document: Doc, out: ManifestWord[]): void {
+  const schema = isDoc(document['requiredSchema']) ? document['requiredSchema'] : {};
+  if (document['kind'] === 'add-on') {
+    list(schema['tables']).forEach((table, t) => {
+      if (!isDoc(table)) return;
+      if (table['belongs'] !== undefined) out.push({ word: 'addOn.belongs', path: `requiredSchema.tables.${String(t)}.belongs` });
+      list(table['columns']).forEach((column, c) => {
+        if (isDoc(column) && isDoc(column['rules']) && column['rules']['staff'] !== undefined) out.push({ word: 'addOn.belongs', path: `requiredSchema.tables.${String(t)}.columns.${String(c)}.rules.staff` });
+      });
+    });
+  }
+  list(document['roles']).forEach((role, r) => {
+    list(isDoc(role) ? role['tables'] : undefined).forEach((grant, g) => {
+      const rows = isDoc(grant) && isDoc(grant['limit']) && isDoc(grant['limit']['rows']) ? grant['limit']['rows'] : {};
+      for (const [action, written] of Object.entries(rows)) {
+        // Through the app's own rows (`host`), people are judged on the app's tables: a word of its own.
+        const people = (Array.isArray(written) ? written : [written]).some((reach) => isDoc(reach) && reach['host'] === undefined && (reach['reach'] !== 'all' || reach['unowned'] !== undefined || reach['by'] !== undefined || reach['notBy'] !== undefined));
+        if (people) out.push({ word: 'roles.tables.own', path: `roles.${String(r)}.tables.${String(g)}.limit.rows.${action}` });
+      }
+    });
+  });
 }

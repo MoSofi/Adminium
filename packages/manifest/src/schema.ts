@@ -46,7 +46,7 @@ import { pageCalendarIssues } from './page-calendar.js';
 import { keptFromStaff, pageConfigIssues } from './page-config.js';
 import { emailTemplateSchema, mustCarryIssues, outboxIssues, outboxProducerSchema, outboxSchema } from './outbox.js';
 import { CHAT_KEY, FORMS_KEY, PUBLIC_ENTRIES_MAX, SITE_KEY, chatKeyReserved, siteKeyReserved, codeWhereSchema, personalColumn, plainTextMax, plainTextRef, publicAccessIssues, publicAccessSchema, publicKeysSchema, shareCodeColumns, unlistedColumn, type PublicAccess } from './public-access.js';
-import { appGrantsIssues, appGrantsSchema, roleTableHold, type AppGrantTableShape, type RoleTableHold } from './app-grants.js';
+import { appGrantsIssues, appGrantsSchema, reachWider, roleTableHold, type AppGrantTableShape, type RoleTableHold } from './app-grants.js';
 import { personImportIssues, personImportSchema } from './person-import.js';
 import { PEOPLE_MANAGE_GRANT, followsFromSchema, invitedByAppSchema, staffAccountsIssues, staffAccountsSchema } from './staff-accounts.js';
 import { belongsIssues, belongsSchema, namedAccessIssues, privateTableIssues, roleAddOnTableIssues, roleAddOnTablesSchema, type RoleAddOnTable, roleLimitIssues, roleLimitsSchema, rowTablesOf, type RoleShape, privateShapeIssues, storedTotalIssues } from './roles.js';
@@ -3686,15 +3686,13 @@ export function appReferenceIssues(
   out.push(...specialIssues(m as unknown as Record<string, unknown>, m.requiredSchema.tables as never, (m.roles ?? []) as never, index));
   // A count of a read-logged table told to its holders: judged against the whole manifest, never an add-on's shape.
   if (shapeOf === undefined) out.push(...expiryNoticeIssues({ ...m, staffAccounts: (m as { staffAccounts?: { table: string } }).staffAccounts }));
-  // Whose a row is, is an app's to say for now: an add-on's tables are shared by every app that names it.
+  // An add-on says whose its rows are as an app does (`belongs`, a staff column). A table sealed to its people, or read
+  // by name, is an app's to say: an add-on's tables are shared by every app that names it.
   if (m.kind === 'add-on') {
     m.requiredSchema.tables.forEach((table, t) => {
-      for (const key of ['belongs', 'private', 'access', 'readLog'] as const) {
+      for (const key of ['private', 'access', 'readLog'] as const) {
         if (table[key] !== undefined) out.push({ path: ['requiredSchema', 'tables', t, key], message: `"${key}" is not read on an add-on's table yet` });
       }
-      table.columns.forEach((column, c) => {
-        if (column.rules?.staff !== undefined) out.push({ path: ['requiredSchema', 'tables', t, 'columns', c, 'rules', 'staff'], message: 'a staff column is not read on an add-on\'s table yet' });
-      });
     });
   }
   // What an app's role may be given of an add-on's table: the add-on's to say, of its own tables.
@@ -5120,6 +5118,12 @@ export function ledgersOf(m: Manifest): Ledger[] {
 /** What an app's grant on one of this add-on's tables comes to: its shape, its columns and its `appGrants` (see `app-grants.ts`). */
 export function addOnRoleTableHold(entry: RoleAddOnTable, addOn: AddOnManifest): RoleTableHold {
   return roleTableHold(entry, { tables: (addOn.requiredSchema?.tables ?? []) as readonly AppGrantTableShape[], ledgers: ledgersOf(addOn) });
+}
+
+/** Whether an app's grant reaches more rows under the add-on's new version: it says more people a row is theirs. */
+export function addOnReachWider(entry: RoleAddOnTable, before: AddOnManifest, after: AddOnManifest): boolean {
+  const tables = (addOn: AddOnManifest) => (addOn.requiredSchema?.tables ?? []) as readonly AppGrantTableShape[];
+  return reachWider(entry, tables(before), tables(after));
 }
 
 /** Everything wrong with an add-on that installs like an app, beyond what its blocks say of themselves. */

@@ -4705,6 +4705,7 @@ export default {
       "keptBack": "Not given: {addOn} keeps this table to itself.",
       "unknown": "Not given: {addOn} has no such table or column.",
       "allowsLess": "Not given: {addOn} allows less than this.",
+      "noPeople": "Not given: {addOn} does not say whose the rows of this table are.",
       "notGiven": "Asked for, not given: {what}",
       "wider": "New in this version: {what}",
       "updateTitle": "Roles get more of add-ons’ tables",

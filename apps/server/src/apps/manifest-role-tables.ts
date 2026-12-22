@@ -30,7 +30,7 @@
  * Reads and writes the meta store only.
  */
 import { parseDatabaseModel } from '@adminium/engine';
-import { addOnRoleTableHold, holdWider, type RoleTableResult, type AddOnManifest, type Manifest, type RoleTableHold } from '@adminium/manifest';
+import { addOnReachWider, addOnRoleTableHold, holdWider, type RoleTableResult, type AddOnManifest, type Manifest, type RoleTableHold } from '@adminium/manifest';
 import { appTablesRepo, permissionsRepo, realTableOf, rolesRepo, settingsRepo, snapshotsRepo, type MetaDb, type ReadLimit, type RowLimit, type TableActions, type UpdateLimit } from '@adminium/meta';
 
 import { addOnOfPageGrant, addOnScreensOf, roleGrantsOf, roleSlugFor, SEEDED_APP_ROLE_GRANTS_KEY, storedRowLimit } from './manifest-roles.js';
@@ -83,6 +83,9 @@ export function roleTablesChecked(
       // Which rows it reaches and which values it may write narrow a grant as its columns do: one the running version
       // held that this one drops or changes is a widening too, said by the limit's name (`rows`, `writableValues`, …).
       const loosened = old === undefined ? [] : NARROWING.filter((key) => old.limit?.[key] !== undefined && JSON.stringify(old.limit[key]) !== JSON.stringify(entry.limit?.[key]));
+      // The add-on this update brings along may say more people a row is theirs: the same words of the app, of more rows.
+      const [addOnNow, addOnWas] = [addOns.get(entry.addOn), addOnsBefore?.get(entry.addOn)];
+      if (old !== undefined && hold.actions.length > 0 && !loosened.includes('rows') && addOnNow !== undefined && addOnWas !== undefined && addOnReachWider(entry, addOnWas, addOnNow)) loosened.push('rows');
       if (loosened.length > 0) wider = { actions: wider?.actions ?? [], columns: [...(wider?.columns ?? []), ...loosened.map((key) => `(${key})`)] };
       return wider === null ? out : { ...out, wider };
     }),

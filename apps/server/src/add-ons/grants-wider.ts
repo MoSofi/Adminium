@@ -7,7 +7,7 @@
  * asks first) and by the app install service (`apps/manifest-role-tables.ts`
  * settles and checks), so it lives where the installer may import it.
  */
-import { addOnRoleTableHold, holdWider, type AddOnManifest, type Manifest, type RoleTableHold } from '@adminium/manifest';
+import { addOnRoleTableHold, addOnReachWider, holdWider, type AddOnManifest, type Manifest, type RoleTableHold } from '@adminium/manifest';
 
 type AppRole = NonNullable<Extract<Manifest, { kind: 'app' }>['roles']>[number];
 type RoleTable = NonNullable<AppRole['tables']>[number];
@@ -74,7 +74,9 @@ export function addOnGrantsWider(apps: readonly Manifest[], addOnKey: string, be
       for (const entry of roleTablesOf(role, roles)) {
         if (entry.addOn !== addOnKey) continue;
         const now = holdOf(entry, after);
-        const wider = holdWider(holdOf(entry, before), now);
+        const more = holdWider(holdOf(entry, before), now);
+        // The same actions, of more rows: the new version says more people a row is theirs. Said by the limit's name.
+        const wider = now.actions.length > 0 && addOnReachWider(entry, before, after) ? { actions: more?.actions ?? [], columns: [...(more?.columns ?? []), '(rows)'] } : more;
         if (wider === null) continue;
         const { unchecked: _unchecked, ...hold } = now;
         out.push({ app: app.key, appName: app.name, role: role.key, roleName: role.name, addOn: entry.addOn, table: entry.table, ...hold, actions: [...hold.actions], wider });

@@ -4705,6 +4705,7 @@ export default {
       "keptBack": "未授予：{addOn} 将此表留给自己使用。",
       "unknown": "未授予：{addOn} 没有这样的表或列。",
       "allowsLess": "未授予：{addOn} 允许的更少。",
+      "noPeople": "未授予：{addOn} 未说明此表的行属于谁。",
       "notGiven": "已请求但未授予：{what}",
       "wider": "此版本新增：{what}",
       "updateTitle": "角色可获得更多附加组件表的权限",

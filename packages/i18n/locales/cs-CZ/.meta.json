@@ -34823,6 +34823,10 @@
     "status": "mt",
     "srcHash": "967d93c546fb"
   },
+  "studio.appAddOns.roleTables.noPeople": {
+    "status": "mt",
+    "srcHash": "3e14cd3a54cc"
+  },
   "studio.appAddOns.roleTables.notGiven": {
     "status": "mt",
     "srcHash": "608846689839"

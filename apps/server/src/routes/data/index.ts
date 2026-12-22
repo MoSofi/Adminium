@@ -185,6 +185,7 @@ import type { NotificationPublisher } from '../../notifications/notify.js';
 import { linkOrigin } from '../../security/public-origin.js';
 import { paymentOf, type PaidRow, type PaymentAnswer } from '../../ledgers/payment.js';
 import { answersFor, hideLedgerFigures } from '../../ledgers/tell.js';
+import { wholeTableReader } from '../../crud/row-reach-request.js';
 import { writeStores } from '../../crud/write-stores.js';
 import {
   dataRecordParams,
@@ -2584,7 +2585,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
           if (!(caught instanceof AppError)) throw caught;
           // A row's refusal leaves in the reply, not through the error hooks: what is left of a ledger's rows is for its readers here too,
           // and what a caller's role may not read of the table is left out as it is from a single save's refusal.
-          await hideLedgerFigures(caught, (permission) => request.can(permission));
+          await hideLedgerFigures(caught, wholeTableReader(meta, request));
           const error = scrubRefusal(caught, ctx.readView, ctx.readTable) as AppError;
           const reason = (error.details as { reason?: unknown } | undefined)?.reason;
           // A foreign key the database refused, to somebody who reaches only some rows: without the database's own sentence, as the error hook tells it.
@@ -4102,7 +4103,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
         }
         // The desk's booking summary: the nights a price by the night is made of.
         const nights = await quoteNights(ctx.db, tableRulesFor({ view: ctx.view, table: ctx.table }), tree.outcome.root, async () => (await connectionTenantConfig(meta, ctx.connectionId))?.currency ?? null, (column) => ctx.readTable.columns.get(column)?.secret === false && (ctx.readTable.columns.get(column)?.masked !== true || ctx.unmasked) && !readsHidden(ctx.readView, tableRulesFor({ view: ctx.view, table: ctx.table })?.perNight));
-        const told = await answersFor((permission) => request.can(permission), tree.outcome.postings);
+        const told = await answersFor(wholeTableReader(meta, request), tree.outcome.postings);
         return { data: staffRow(ctx.dialect, tree.outcome.root, ctx.readTable, ctx.unmasked), children: shown, ...(nights === undefined ? {} : { nights }), ...(told === undefined ? {} : { postings: told }), ...(await pricedAs(request, ctx, tree.outcome.adjusted, tree.outcome.rows)), ...(await paidAs(request, ctx, treeRows(tree.outcome), tree.outcome.postings, true)), ...(await timetableOf(request, ctx, tree.outcome.root, true)) };
       },
     );
@@ -4217,7 +4218,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
         const readable = (column: string) =>
           ctx.readTable.columns.get(column)?.secret === false && (ctx.readTable.columns.get(column)?.masked !== true || ctx.unmasked) && !readsHidden(ctx.readView, tableRulesFor({ view: ctx.view, table: ctx.table })?.perNight);
         const nights = await quoteNights(ctx.db, tableRulesFor({ view: ctx.view, table: ctx.table }), outcome.after, async () => (await connectionTenantConfig(meta, ctx.connectionId))?.currency ?? null, readable);
-        const told = await answersFor((permission) => request.can(permission), outcome.postings);
+        const told = await answersFor(wholeTableReader(meta, request), outcome.postings);
         return { data: staffRow(ctx.dialect, after, ctx.readTable, ctx.unmasked), children: shown, ...(nights === undefined ? {} : { nights }), ...(told === undefined ? {} : { postings: told }), ...(await pricedAs(request, ctx, outcome.adjusted)), ...(outcome.after === null || outcome.after === undefined ? {} : await paidAs(request, ctx, [{ table: ctx.table, row: outcome.after }], outcome.postings, true)), ...(await timetableOf(request, ctx, outcome.after, false)) };
       },
     );

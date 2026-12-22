@@ -4705,6 +4705,7 @@ export default {
       "keptBack": "Non accordé : {addOn} garde cette table pour lui.",
       "unknown": "Non accordé : {addOn} n’a pas cette table ou cette colonne.",
       "allowsLess": "Non accordé : {addOn} en permet moins.",
+      "noPeople": "Non accordé : {addOn} n’indique pas à qui appartiennent les lignes de cette table.",
       "notGiven": "Demandé, non accordé : {what}",
       "wider": "Nouveau dans cette version : {what}",
       "updateTitle": "Des rôles obtiennent plus des tables des modules",

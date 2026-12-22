@@ -700,7 +700,7 @@ export const appInstallPlanDto = z.object({
         creatable: z.array(z.string()).optional(),
         /** What the app asks for and the role will not get, by name. */
         narrowed: z.object({ actions: z.array(z.string()), readable: z.array(z.string()).optional(), writable: z.array(z.string()).optional(), creatable: z.array(z.string()).optional() }).optional(),
-        /** Why the entry, or part of it, is left out: `not-offered` (the add-on gives the table to no app), `ceiling` (cut to what it gives), `ledger-table`, `unknown-column`, `unknown-table`. */
+        /** Why the entry, or part of it, is left out: `not-offered` (the add-on gives the table to no app), `ceiling` (cut to what it gives), `ledger-table`, `no-people` (the add-on does not say whose the table's rows are, or a column named holds no staff member), `unknown-column`, `unknown-table`. */
         skipped: z.string().optional(),
         /** The add-on is not on this server: what the app asks, before the add-on's own words cut it. */
         unchecked: z.literal(true).optional(),
@@ -1134,7 +1134,7 @@ export const installedAppReply = z.object({
             creatable: z.array(z.string()).optional(),
             /** What the app asked for and the role does not get, by name. */
             narrowed: z.object({ actions: z.array(z.string()), readable: z.array(z.string()).optional(), writable: z.array(z.string()).optional(), creatable: z.array(z.string()).optional() }).optional(),
-            skipped: z.enum(['unknown-table', 'unknown-column', 'ledger-table', 'not-offered', 'ceiling']).optional(),
+            skipped: z.enum(['unknown-table', 'unknown-column', 'no-people', 'ledger-table', 'not-offered', 'ceiling']).optional(),
           }),
         )
         .optional(),

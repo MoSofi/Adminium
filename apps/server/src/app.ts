@@ -37,6 +37,7 @@ import { loadEnv, type Env } from './config/env.js';
 import { holdOperatorSecrets } from './config/operator-secrets.js';
 import { AppError, errorEnvelope } from './errors.js';
 import { hideLedgerFigures } from './ledgers/tell.js';
+import { wholeTableReader } from './crud/row-reach-request.js';
 import { isWriteConflict, writeConflict } from './crud/db-errors.js';
 import { isPrivilegeRefusal, privilegeRefusal, readRefusal } from './connections/privileges.js';
 import { scrubUrlForLog } from './log-scrub.js';
@@ -527,7 +528,7 @@ export async function buildServer(opts: BuildServerOptions = {}) {
   // What a ledger's refusal says is left, and of what, is for somebody who may read the ledger's own rows:
   // taken out for everybody else before any route's refusal is answered (`ledgers/tell.ts`).
   app.addHook('onError', async (request, _reply, error) => {
-    await hideLedgerFigures(error, typeof request.can === 'function' ? (permission) => request.can(permission) : undefined);
+    await hideLedgerFigures(error, wholeTableReader(opts.metaDb, request));
   });
 
   // Global error envelope.

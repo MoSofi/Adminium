@@ -4705,6 +4705,7 @@ export default {
       "keptBack": "Neuděleno: {addOn} si tuto tabulku nechává pro sebe.",
       "unknown": "Neuděleno: {addOn} takovou tabulku ani sloupec nemá.",
       "allowsLess": "Neuděleno: {addOn} povoluje méně.",
+      "noPeople": "Neuděleno: {addOn} neuvádí, komu řádky této tabulky patří.",
       "notGiven": "Požadováno, neuděleno: {what}",
       "wider": "Nové v této verzi: {what}",
       "updateTitle": "Role získají víc z tabulek doplňků",

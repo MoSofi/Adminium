@@ -4705,6 +4705,7 @@ export default {
       "keptBack": "Nicht erteilt: {addOn} behält diese Tabelle für sich.",
       "unknown": "Nicht erteilt: {addOn} hat keine solche Tabelle oder Spalte.",
       "allowsLess": "Nicht erteilt: {addOn} erlaubt weniger als das.",
+      "noPeople": "Nicht erteilt: {addOn} sagt nicht, wem die Zeilen dieser Tabelle gehören.",
       "notGiven": "Verlangt, aber nicht erteilt: {what}",
       "wider": "Neu in dieser Version: {what}",
       "updateTitle": "Rollen erhalten mehr von Add-on-Tabellen",

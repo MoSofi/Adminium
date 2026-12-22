@@ -803,6 +803,10 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'formula.same',
   // A buyer's withdrawal from a purchase, made online (routes/public/withdraw.ts).
   'payments.withdraw',
+  // Whose a row of an add-on's table is, and an app's role held to the person's rows there (crud/row-limit.ts reads the
+  // add-on's tables as any other; apps/manifest-role-tables.ts writes the reach, held to the add-on's words).
+  'addOn.belongs',
+  'roles.tables.own',
 ];
 
 /**

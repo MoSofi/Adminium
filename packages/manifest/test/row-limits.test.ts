@@ -223,12 +223,12 @@ describe('a role’s rows', () => {
     expect(only({ deals: { rows: { read: { reach: 'mine' } } } })).not.toEqual([]);
   });
 
-  it('on an add-on’s table are limited by a value only', () => {
+  it('on an add-on’s table are limited by a value, or by the person from the release that reads it', () => {
     const grant = (limit: Doc) => ({ ...accounts, tables: [{ addOn: 'invoices', table: 'invoices', actions: ['read'], limit }] });
     const named = { addOns: { requires: [{ key: 'invoices', range: '>=1.0.8', reason: { 'en-US': 'Prints quotes.' } }] } };
     const said = (limit: Doc) => messages(manifest({ roles: [grant(limit)], extra: named })).filter((message) => message.startsWith('roles.0.tables'));
     expect(said({ rows: { read: { reach: 'all', while: { column: 'status', in: ['sent'] } } } })).toEqual([]);
-    expect(said({ rows: { read: own } })).toEqual(['roles.0.tables.0.limit.rows.read.reach: an add-on\'s table does not say how people belong to its rows: limit it by a value ({ "reach": "all", "while": … }), or reach it through the app\'s own rows ("host")']);
+    expect(said({ rows: { read: own } })).toEqual(['roles.0.tables.0.limit.rows.read: "roles.tables.own" is read by Adminium 0.4.10 and later, and compatibility.minAdminiumVersion is 0.3.28: set it to 0.4.10 or later']);
     expect(said({ rows: { update: { reach: 'all', while: { column: 'status', in: ['sent'] } } } })).toEqual(['roles.0.tables.0.limit.rows.update: the grant has no "update", so there is nothing for its rows to limit']);
   });
 });
@@ -272,12 +272,12 @@ describe('several reaches for one action', () => {
     expect(messages(manifest({ roles: [role([own, { reach: 'team' }])] }))).toContain('roles.0.limits.one_to_ones.rows.read: "one_to_ones" is private: the role\'s read reaches the person\'s own rows only ({ "reach": "own" })');
   });
 
-  it('on an add-on’s table are each limited by a value', () => {
+  it('on an add-on’s table are each limited by a value, or by the person from the release that reads it', () => {
     const named = { addOns: { requires: [{ key: 'invoices', range: '>=1.0.8', reason: { 'en-US': 'Prints quotes.' } }] } };
     const grant = (read: unknown) => ({ ...accounts, tables: [{ addOn: 'invoices', table: 'invoices', actions: ['read'], limit: { rows: { read } } }] });
     const said = (read: unknown) => messages(manifest({ roles: [grant(read)], extra: named })).filter((message) => message.startsWith('roles.0.tables'));
     expect(said([{ reach: 'all', while: { column: 'status', in: ['sent'] } }, { reach: 'all', while: { column: 'status', in: ['paid'] } }])).toEqual([]);
-    expect(said([{ reach: 'all', while: { column: 'status', in: ['sent'] } }, own])).toEqual(['roles.0.tables.0.limit.rows.read.1.reach: an add-on\'s table does not say how people belong to its rows: limit it by a value ({ "reach": "all", "while": … }), or reach it through the app\'s own rows ("host")']);
+    expect(said([{ reach: 'all', while: { column: 'status', in: ['sent'] } }, own])).toEqual(['roles.0.tables.0.limit.rows.read: "roles.tables.own" is read by Adminium 0.4.10 and later, and compatibility.minAdminiumVersion is 0.3.28: set it to 0.4.10 or later']);
   });
 });
 
@@ -419,7 +419,7 @@ describe('a private table', () => {
 });
 
 describe('an add-on', () => {
-  it('does not say whose its rows are yet', () => {
+  it('says whose its rows are from the release that reads it, and seals none of its tables', () => {
     const kit = structuredClone(KIT) as unknown as Record<string, unknown>;
     const result = validateManifest({
       ...kit,
@@ -427,8 +427,7 @@ describe('an add-on', () => {
       requiredSchema: { prefixed: true, tables: [...KIT.requiredSchema.tables, { ref: 'notes', columns: [id, staff('owner_id')], belongs: [{ column: 'owner_id' }], private: true }] },
     });
     const said = result.ok ? [] : result.issues.map((issue) => `${issue.path}: ${issue.message}`);
-    expect(said).toContain('requiredSchema.tables.1.belongs: "belongs" is not read on an add-on\'s table yet');
+    expect(said.filter((message) => message.includes('"addOn.belongs" is read by Adminium 0.4.10')).map((message) => message.split(':')[0])).toEqual(['requiredSchema.tables.1.belongs', 'requiredSchema.tables.1.columns.1.rules.staff']);
     expect(said).toContain('requiredSchema.tables.1.private: "private" is not read on an add-on\'s table yet');
-    expect(said).toContain('requiredSchema.tables.1.columns.1.rules.staff: a staff column is not read on an add-on\'s table yet');
   });
 });

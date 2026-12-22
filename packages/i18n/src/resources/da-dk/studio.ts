@@ -4705,6 +4705,7 @@ export default {
       "keptBack": "Ikke givet: {addOn} holder denne tabel for sig selv.",
       "unknown": "Ikke givet: {addOn} har ingen sådan tabel eller kolonne.",
       "allowsLess": "Ikke givet: {addOn} tillader mindre end dette.",
+      "noPeople": "Ikke givet: {addOn} siger ikke, hvem rækkerne i denne tabel tilhører.",
       "notGiven": "Bedt om, ikke givet: {what}",
       "wider": "Nyt i denne version: {what}",
       "updateTitle": "Roller får mere af tilføjelsers tabeller",

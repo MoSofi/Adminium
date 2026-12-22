@@ -926,7 +926,6 @@ export function roleAddOnTableIssues(roles: readonly { key: string; tables?: rea
         if (written === undefined) continue;
         // Which rows a remove reaches narrows a grant that removes.
         if (!(grant.actions as readonly string[]).includes(action)) out.push({ path: at('limit', 'rows', action), message: `the grant has no "${action}", so there is nothing for its rows to limit` });
-        // An add-on's table does not say whose its rows are yet: its rows are limited by a value only.
         reachList(written).forEach((reach, n) => {
           const where = (...rest: (string | number)[]) => at('limit', 'rows', action, ...(Array.isArray(written) ? [n] : []), ...rest);
           // Through the app's own rows (LA18): judged on those rows, which this manifest sees.
@@ -941,9 +940,12 @@ export function roleAddOnTableIssues(roles: readonly { key: string; tables?: rea
             if (host !== undefined && reach.reach !== 'all' && !host.belongs) out.push({ path: where('reach'), message: `"${host.ref}" does not say how people belong to its rows: give the table "belongs"` });
             return;
           }
-          if (reach.reach !== 'all' || reach.unowned !== undefined) out.push({ path: where('reach'), message: 'an add-on\'s table does not say how people belong to its rows: limit it by a value ({ "reach": "all", "while": … }), or reach it through the app\'s own rows ("host")' });
-          // Its columns are the add-on's, which this manifest cannot see: no person of its rows is named.
-          if (reach.notBy !== undefined) out.push({ path: at('limit', 'rows', action, ...(Array.isArray(written) ? [n] : []), 'notBy'), message: 'an add-on\'s table is limited by a value only: "notBy" names a staff column of one of the app\'s own tables' });
+          // Whose its rows are, the add-on says (`belongs`): judged against it when it is connected (`roleTableHold`).
+          // Its links and its listings are its own to change: no app's role is given rows by them.
+          for (const key of ['via', 'notThrough', 'listedWhile'] as const) {
+            if (reach[key] !== undefined) out.push({ path: where(key), message: `"${key}" names a link or a listing inside the add-on, which only the add-on's own roles are limited by: use "reach", "unowned", "while", "by" or "notBy", or reach the rows through the app's own ("host")` });
+          }
+          if (reach.notBy !== undefined && action === 'read') out.push({ path: where('notBy'), message: '`notBy` holds a change (update or delete): a person still reads the rows that name them' });
         });
       }
       for (const [values, columns] of [['writableValues', 'writable'], ['creatableValues', 'creatable']] as const) {
