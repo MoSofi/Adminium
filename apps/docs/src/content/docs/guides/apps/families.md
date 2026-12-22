@@ -1,0 +1,139 @@
+---
+title: Families, ages, and who may buy
+description: How an app tells a minor by their date of birth and lets no minor buy, asks for that date once, lets a guardian add a child and give them a sign-in of their own, asks again when the child comes of age, and shows some rows to families alone.
+---
+
+A parent books for a seven-year-old. A sixteen-year-old signs in, sees their classes, and must not
+be able to buy a membership. On their eighteenth birthday the parent stops deciding for them. An app
+says how with the [`guardians`](/guides/apps/school-people/#guardians) word on its sign-in entry;
+Adminium keeps it.
+
+Everything on this page needs Adminium 0.4.9.
+
+```json
+"guardians": {
+  "table": "guardian_links", "guardian": "guardian_id", "student": "child_id",
+  "state": { "column": "state", "active": "active", "ended": "ended", "invited": "invited" },
+  "proofs": {
+    "guardian": "guardian_proved_at", "student": "child_accepted_at",
+    "office": "desk_confirmed_at", "made": "added_by_guardian_at"
+  },
+  "ended": "ended_at", "endedBy": "ended_by", "expires": "invite_ends_at",
+  "minor": { "born": "born_on", "age": 18, "once": true },
+  "adds": {
+    "name": "name",
+    "person": { "made_by": "guardian" },
+    "link": { "started_by": "guardian" },
+    "most": 8,
+    "login": { "age": 16, "setting": { "table": "settings", "column": "consent_age" } },
+    "invites": { "person": { "made_by": "guardian" } }
+  },
+  "comesOfAge": { "asked": "of_age_asked_at", "days": 14, "endedBy": "age" }
+}
+```
+
+## A minor, by date of birth
+
+`minor` may still name a yes/no column, and then means what it always did: a minor neither accepts
+nor ends a link. Naming a date of birth instead says more:
+
+- Adminium works the age out each time it is asked, on the business's own calendar, so a birthday
+  counts from the morning of the day. Somebody born on 29 February has theirs on 1 March in other
+  years.
+- `age` is the age from which a person decides and buys for themself. `setting` names a whole-number
+  column of the app's settings row that says it instead; outside 13 to 25, `age` holds.
+- **Somebody whose date is not kept is neither a minor nor of age.** They are asked for it before
+  anything else.
+
+**A minor buys nothing.** Each of these is refused `403 PUBLIC_BUYER_REFUSED`, with `params.reason`
+`minor` or `age-unknown`:
+
+- a create through an entry on a table the app takes payments for, one an add-on prices, or a line
+  of either;
+- `POST /api/v1/public/payments/start`;
+- joining a membership, and every action on one that agrees to pay something (`pay`, `join`,
+  `change`, `pause`, `accept-price`). Cancelling and withdrawing stay open.
+
+A guardian acting for a child is judged by their own age. The check is for people who are signed in:
+an entry that takes an order from a stranger cannot know their age, so an app that must not sell to
+minors lets only signed-in people order.
+
+### Asked once
+
+With `once`, a person gives their date of birth themself, while none is kept:
+
+| Door | What |
+|---|---|
+| `GET /api/v1/public/age` | `{ age: "minor" \| "of-age" \| "unknown", asks }`. `asks` is true when the date may be given here. `?for=<key>` asks about a child. |
+| `POST /api/v1/public/age` | `{ "born": "1984-05-06", "for"? }`. Kept once: a second one is `409` with `reason: kept`. |
+
+- For a child, an active guardian gives it (`for`).
+- Somebody the business knows as a child on a link does not give their own (`403`, `reason: guardian`).
+- Staff change it afterwards, on the person's record.
+- The install refuses an entry that lets a browser change the column.
+
+It is what the person says. Adminium does not check an identity document.
+
+## A guardian adds a child
+
+`POST /api/v1/public/guardians/children` with `{ "name", "born" }`, from an adult's verified session:
+
+- makes a person with that name and date, the values of `person`, and **no address**. Nobody can
+  sign in as them;
+- makes the link, active at once. Its proof is `proofs.made`, a moment this door alone writes: no
+  staff form, import or automation can;
+- answers the child's `key`, which works as `for` right away;
+- refuses somebody who is of age, a name that is not plain text, and more than `most` children.
+
+The same name and date sent again answers the same child.
+
+The office can still add a child as before. That link waits until the guardian proves their mailbox:
+the app's page calls `POST /api/v1/public/guardians/:id/prove`, and with the office's check already
+there the link reaches at once.
+
+### A sign-in of their own
+
+From `login.age` (or its setting), the guardian may give the child a sign-in:
+`POST /api/v1/public/guardians/children/:key/login` with `{ "email" }`.
+
+- Adminium mails that address a link, good once, for seven days.
+- The address becomes the child's **when the link is opened and Continue is pressed**, not before.
+  The page's own sign-in page does it (`peekLink` greets them).
+- Another address takes the first link back.
+- An address somebody signs in with already is sent nothing, and the answer is the same.
+
+### Somebody who has an account
+
+`POST /api/v1/public/guardians/invites`:
+
+- `{ "as": "guardian", "for": "<child>", "email" }` asks a second guardian;
+- `{ "as": "child", "email" }` asks to follow a child who signs in already.
+
+The link waits in `state.invited` and reaches nothing. The guardian proves their mailbox, and either
+the child says yes, if they are of age, or the office checks. The answer is the same for every
+address, and a list of links names nobody who has not acted, so typing an address tells nothing about
+whose it is. Two guardians of one child never read each other's address. The app sends the mail about
+it: a producer on the link's creation.
+
+## Coming of age
+
+With `comesOfAge`, once an hour:
+
+1. On the day a child is of age, Adminium stamps `asked` on every active link that reaches them. The
+   app writes to them from that (a producer on the column).
+2. Their own `accept` from then on keeps the link.
+3. Without it, the link ends `days` later, with `endedBy` in the column that says who ended it.
+
+A link they accepted, or the office checked, after that day is not asked about. While it waits, the
+doors answer `endsUnlessAgreed`. The link is all that ends: what a guardian bought for them stays
+theirs to use.
+
+## Rows for families
+
+```json
+{ "table": "classes", "methods": ["GET"], "select": ["id", "title"], "level": "verified", "family": true,
+  "filters": [{ "column": "kind", "op": "eq", "value": "kids" }] }
+```
+
+Read by a signed-in person whom a link joins to somebody now, as guardian or as child, and by nobody
+else (`403 PUBLIC_NOT_GUARDIAN`). It may be read with `x-adminium-public-for` or without.

@@ -262,6 +262,24 @@ describe.each(LEGS)('a family — %s', (dialect, available) => {
     }
   });
 
+  it.skipIf(!available)('a child the desk added and checked reaches as soon as the guardian proves their mailbox, and not before', async () => {
+    await f.h.rows(`insert into customers (id, name, email, born_on) values (50, 'Desk Child', null, '${bornYearsAgo(9)}'), (51, 'Uma Fox', 'uma@example.com', '1985-01-01')`);
+    await writer.create('guardian_links', { guardian_id: 51, child_id: 50, state: 'invited', office_confirmed_at: new Date().toISOString() }, STAFF);
+    const uma = await f.g.signIn('uma@example.com');
+    const [link] = (await links(uma)).following;
+    // Named: the office stands behind the child's side.
+    expect(link).toMatchObject({ state: 'invited', reaches: false, person: { key: '50', name: 'Desk Child' } });
+    expect(await classes(uma)).toBe('403 PUBLIC_NOT_GUARDIAN');
+    // Signed in some time ago: a new code first.
+    const opened = await f.h.meta.db.selectFrom('adminium_public_sessions').select(['id', 'createdAt']).orderBy('createdAt', 'desc').limit(1).executeTakeFirstOrThrow();
+    const at = (value: number) => f.h.meta.db.updateTable('adminium_public_sessions').set({ createdAt: value }).where('id', '=', opened.id).execute();
+    await at(Number(opened.createdAt) - 11 * 60_000);
+    expect(await post(uma, `/guardians/${link!.id}/prove`, {})).toMatchObject({ status: 403, why: 'PUBLIC_CODE_STEP_UP' });
+    await at(Number(opened.createdAt));
+    expect((await post(uma, `/guardians/${link!.id}/prove`, {})).data).toMatchObject({ state: 'active', reaches: true });
+    expect(await classes(uma, '50')).toEqual(['Kids Dance']);
+  });
+
   it.skipIf(!available)('of age, is asked, and the link ends without their yes', async () => {
     clock = Date.now();
     const ends = async (id: number) => {

@@ -1,0 +1,8 @@
+---
+"@adminium/server": patch
+"@adminium/manifest": patch
+"@adminium/public-client": patch
+"@adminium/i18n": patch
+---
+
+Apps can tell a minor by their date of birth, and a minor then buys nothing: no order, no payment, no membership. A person whose age is not known is asked for their date of birth first, once; staff change it afterwards. A guardian can add their own child, give them a sign-in of their own from the age the app sets, and invite a second guardian, whom the office still checks. When a child comes of age, they are asked whether their guardian may go on, and the link ends without their yes. Children's classes can be shown to families alone.

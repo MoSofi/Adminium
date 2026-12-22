@@ -820,6 +820,57 @@ export interface PublicMemberships {
   cancelForm(input: PublicCancelFormInput): Promise<PublicCancelFormReceipt>;
 }
 
+/** One guardian link as the signed-in person reads it: the other person, where its proofs stand, and whether it reaches. */
+export interface PublicGuardianLink {
+  id: string;
+  state: string;
+  /**
+   * The other person. In an app whose families invite by address (Adminium 0.4.9), `key` is empty and `name` null until
+   * that person has acted.
+   */
+  person: { key: string; name: string | null };
+  guardianProved: boolean;
+  studentAccepted: boolean;
+  officeConfirmed: boolean;
+  /** Acting for the child works now: pass `person.key` as `for`. */
+  reaches: boolean;
+  ended: boolean;
+  invitationEndsAt?: string | null;
+  invitationEnded?: boolean;
+  /** The guardian added this child themself. */
+  added?: boolean;
+  /** The child is of age: without their `accept`, the link ends then. */
+  endsUnlessAgreed?: string;
+}
+
+/**
+ * A family's own doors: who may buy, a child added, a child's own sign-in, and the links between them.
+ *
+ * - `age`: `unknown` with `asks: true` means ask for the date of birth and send it with `giveBirthDate`. It is taken
+ *   once; staff change it afterwards. Anything to pay for is refused `PUBLIC_BUYER_REFUSED` until then, and to a minor.
+ * - `prove`, `accept` and `end` need the mailbox proved within ten minutes: on `PUBLIC_CODE_STEP_UP`, send a code
+ *   (`requestCode`, then `verifyCode`) and call them again.
+ */
+export interface PublicFamily {
+  /** Whether the signed-in person, or a child of theirs, is of age. */
+  age(options?: { for?: string; signal?: AbortSignal }): Promise<{ age: 'minor' | 'of-age' | 'unknown'; asks: boolean }>;
+  /** A date of birth (`YYYY-MM-DD`), kept once. Refused with `reason` `kept` (staff change it) or `guardian` (their guardian gives it). */
+  giveBirthDate(born: string, options?: { for?: string }): Promise<{ age: 'minor' | 'of-age' | 'unknown'; asks: boolean }>;
+  /** Whom I follow, and who follows me. */
+  links(signal?: AbortSignal): Promise<{ following: PublicGuardianLink[]; followedBy: PublicGuardianLink[] }>;
+  /** As the guardian of an invited link (a child the office added): my mailbox is mine. With the office's check there, the link reaches at once. */
+  prove(link: string): Promise<PublicGuardianLink>;
+  /** As a grown child: yes. Also the answer when a link asks again at coming of age. */
+  accept(link: string): Promise<PublicGuardianLink>;
+  end(link: string): Promise<PublicGuardianLink>;
+  /** Adds a child of mine, under age. `key` works as `for` at once. The same name and day again answers the same child. */
+  addChild(input: { name: string; born: string }): Promise<{ key: string; name: string; link: string; created: boolean }>;
+  /** Mails the child a link that makes this address their own sign-in, once they accept it. Refused with `reason` `too-young`, `age-unknown`, `has-login` or `own-address`. */
+  inviteLogin(child: string, email: string): Promise<{ sentTo: string }>;
+  /** Asks somebody to follow a child with me (`as: 'guardian'`), or a child who has an account (`as: 'child'`). The answer is the same whoever the address belongs to. */
+  invite(input: { as: 'guardian'; for: string; email: string } | { as: 'child'; email: string }): Promise<{ sentTo: string }>;
+}
+
 /** The health questions of an app as they stand: a form's own vocabulary (`@adminium/add-on-contracts/forms`). */
 export interface PublicHealthForm {
   title: Record<string, string>;
@@ -2191,6 +2242,8 @@ export interface PublicClient {
   payments: PublicPayments;
   /** Texts: whether they can come, and where the signed-in person stands (see {@link PublicTexts}). */
   texts: PublicTexts;
+  /** Who may buy, and a guardian's children (see {@link PublicFamily}). */
+  family: PublicFamily;
   /** Health questions a person may answer about themself, or for their child (see {@link PublicHealth}). */
   health: PublicHealth;
   /** One file for one row, by the person it is about (see {@link PublicProofs}). */
@@ -3281,6 +3334,28 @@ export function createPublicClient(
         },
       };
       return memberships;
+    })(),
+
+    family: ((): PublicFamily => {
+      const base = '/api/v1/public';
+      const send = async <T>(path: string, input: Record<string, unknown> = {}): Promise<T> => (await request<{ data: T }>(`${base}${path}`, { method: 'POST', body: JSON.stringify(input) })).data;
+      const move = (link: string, verb: string) => send<PublicGuardianLink>(`/guardians/${encodeURIComponent(link)}/${verb}`);
+      return {
+        async age(options) {
+          const query = options?.for === undefined ? '' : `?${new URLSearchParams({ for: options.for }).toString()}`;
+          return (await request<{ data: { age: 'minor' | 'of-age' | 'unknown'; asks: boolean } }>(`${base}/age${query}`, options?.signal === undefined ? {} : { signal: options.signal })).data;
+        },
+        giveBirthDate: (born, options) => send('/age', { born, ...(options?.for === undefined ? {} : { for: options.for }) }),
+        async links(signal) {
+          return (await request<{ data: { following: PublicGuardianLink[]; followedBy: PublicGuardianLink[] } }>(`${base}/guardians`, signal === undefined ? {} : { signal })).data;
+        },
+        prove: (link) => move(link, 'prove'),
+        accept: (link) => move(link, 'accept'),
+        end: (link) => move(link, 'end'),
+        addChild: (input) => send('/guardians/children', { name: input.name, born: input.born }),
+        inviteLogin: (child, email) => send(`/guardians/children/${encodeURIComponent(child)}/login`, { email }),
+        invite: (input) => send('/guardians/invites', { ...input }),
+      };
     })(),
 
     health: {

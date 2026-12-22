@@ -1383,6 +1383,11 @@ GET /api/v1/public/guardians
 POST /api/v1/public/guardians/{id}/prove
 POST /api/v1/public/guardians/{id}/accept
 POST /api/v1/public/guardians/{id}/end
+POST /api/v1/public/guardians/children
+POST /api/v1/public/guardians/children/{key}/login
+POST /api/v1/public/guardians/invites
+GET /api/v1/public/age
+POST /api/v1/public/age
 POST /api/v1/public/seats/{ref}/{id}/remove
 POST /api/v1/public/seats/{ref}/{id}/take
 POST /api/v1/public/enrol/{ref}/{id}
