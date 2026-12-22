@@ -67,6 +67,19 @@ export type Release = z.infer<typeof releaseSchema>;
 /** Newest first — the page renders in array order. */
 const RAW: unknown = [
   {
+    version: '0.4.10',
+    date: '2026-12-22',
+    title: 'Nobody deletes their account and goes on paying',
+    summary:
+      'A member who deleted their own details while a membership still ran was signed out for good, and the membership went on being charged. The delete is now refused until the membership is cancelled or over. If you sell memberships, compare the subscriptions at Stripe or PayPal with your members once: earlier cases are not found by themselves.',
+    changes: [
+      { tag: 'Fixed', text: '“Delete my details” is refused while the person still pays for a membership, their own or a child’s, and says what to do first. Deleting somebody as staff works as before and cancels the membership for them.' },
+      { tag: 'Fixed', text: 'A person’s calendar link shows only what the app would show them now. Sessions leave the calendar when a membership ends or a fee is overdue.' },
+      { tag: 'Fixed', text: 'The first shipping labels of a day, bought at the same moment, no longer meet the daily limit early.' },
+      { tag: 'Improved', text: 'Forms can ask health questions, kept apart from the other answers.' },
+    ],
+  },
+  {
     version: '0.4.9',
     date: '2026-12-22',
     title: 'Class studios: timetables, bookings, families and health answers',
