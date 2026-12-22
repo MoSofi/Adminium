@@ -165,7 +165,7 @@ Forty-eight namespaces. Counts are operations, not paths.
 | `/api/v1/presence` | 1 | Someone is using this dashboard: an empty answer the dashboard asks for once a minute while its person is active, only where the operator set ADMINIUM_PRESENCE=on, for a proxy that counts any request as use |
 | `/api/v1/privacy/*` | 44 | A person’s data by their e-mail address — finding everything kept about them, downloading it as a .zip of JSON and CSV, erasing them in place (with a preview of what goes and what stays), and how long things are kept — plus the privacy notice (business name, notice address), the sender’s postal address and visitor counting (Off, Counts only or Per visitor, and the visitor banner’s words). Needs privacy.manage (only the Super Admin holds it unless granted) and a signed-in person; the postal address needs settings.manage. |
 | `/api/v1/project/*` | 13 | A project folder on the server that runs one — which pages and schema customizations differ from the deployed files, settling a page changed on both sides, the changed copies `adminium pull --from` writes into the project, running the project’s actions, the built files of its own pages and widgets, and what Admin shows about the project |
-| `/api/v1/public/*` | 129 | The scoped public API for customer- and staff-facing pages (off by default) |
+| `/api/v1/public/*` | 131 | The scoped public API for customer- and staff-facing pages (off by default) |
 | `/api/v1/public-api/*` | 3 | Turn the public API on or off, and see whether this instance opted in |
 | `/api/v1/public-endpoints/*` | 5 | Build the endpoints a key can be granted — source, columns, filters, methods and limits |
 | `/api/v1/public-keys/*` | 6 | Issue, reveal, rotate and revoke the browser-safe keys your pages use |
@@ -1354,6 +1354,8 @@ POST /api/v1/public/claim/link/resend
 POST /api/v1/public/claim/link/peek
 POST /api/v1/public/claim/link/verify
 GET /api/v1/public/files/{ref}/{rowId}/{column}
+POST /api/v1/public/picture-links/{ref}
+GET /api/v1/public/member-pictures/{*}
 POST /api/v1/public/media/{ref}/{rowId}/{column}
 GET /api/v1/public/media/{*}
 GET /api/v1/public/media/positions

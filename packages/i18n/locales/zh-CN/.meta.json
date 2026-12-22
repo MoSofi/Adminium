@@ -25551,6 +25551,14 @@
     "status": "mt",
     "srcHash": "f5b9fd9a47dc"
   },
+  "email.membershipEnding.refundChanged": {
+    "status": "mt",
+    "srcHash": "49283e901388"
+  },
+  "email.membershipEnding.refundNone": {
+    "status": "mt",
+    "srcHash": "d6f4dbb4fa10"
+  },
   "email.membershipEnding.subject": {
     "status": "mt",
     "srcHash": "7985c97bea1b"
@@ -30515,6 +30523,14 @@
     "status": "mt",
     "srcHash": "bb7c055e116e"
   },
+  "payments.notice.memberships.noticeSum": {
+    "status": "mt",
+    "srcHash": "c40e591d0650"
+  },
+  "payments.notice.memberships.noticeSumTitle": {
+    "status": "mt",
+    "srcHash": "78b1ae88ea5e"
+  },
   "payments.notice.memberships.pastDue": {
     "status": "mt",
     "srcHash": "94671b98775d"
@@ -30543,6 +30559,10 @@
     "status": "mt",
     "srcHash": "30bfb763a4e4"
   },
+  "payments.notice.memberships.refusedOwed": {
+    "status": "mt",
+    "srcHash": "c46e876f3ac4"
+  },
   "payments.notice.memberships.selfDeleted": {
     "status": "mt",
     "srcHash": "b92376b48723"
@@ -30558,6 +30578,18 @@
   "payments.notice.memberships.title": {
     "status": "mt",
     "srcHash": "317e591fd2fb"
+  },
+  "payments.notice.memberships.turnedAway": {
+    "status": "mt",
+    "srcHash": "89c16b8fb139"
+  },
+  "payments.notice.memberships.turnedAwayBefore": {
+    "status": "mt",
+    "srcHash": "e8ab8a2b39df"
+  },
+  "payments.notice.memberships.turnedAwayTitle": {
+    "status": "mt",
+    "srcHash": "e844bb184ff4"
   },
   "payments.notice.reads.body": {
     "status": "mt",
