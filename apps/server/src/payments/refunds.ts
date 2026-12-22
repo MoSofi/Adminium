@@ -233,6 +233,17 @@ function nowOf(deps: { now?: () => number }): number {
 /** Turns in this process, by attempt: the next writer of an attempt's refund rows waits for the one before. */
 const attemptTurns = new Map<string, Promise<unknown>>();
 
+/** Runs `run` after everything before it in `turns` under the same id. */
+export async function inTurn<T>(turns: Map<string, Promise<unknown>>, id: string, run: () => Promise<T>): Promise<T> {
+  const mine = (turns.get(id) ?? Promise.resolve()).catch(() => undefined).then(run);
+  turns.set(id, mine);
+  try {
+    return await mine;
+  } finally {
+    if (turns.get(id) === mine) turns.delete(id);
+  }
+}
+
 /**
  * Runs `run` as the attempt's one writer of refund rows (see the header):
  * after every writer of it before in this process, and holding its row in the
@@ -240,15 +251,8 @@ const attemptTurns = new Map<string, Promise<unknown>>();
  * slow (no provider call): the row stays held until it returns. Null when the
  * attempt is gone.
  */
-async function asAttemptWriter<T>(meta: MetaDb, attemptId: string, run: (held: MetaDb, attempt: PaymentAttempt) => Promise<T>): Promise<T | null> {
-  const before = attemptTurns.get(attemptId) ?? Promise.resolve();
-  const mine = before.catch(() => undefined).then(() => paymentAttemptsRepo(meta).holding(attemptId, run));
-  attemptTurns.set(attemptId, mine);
-  try {
-    return await mine;
-  } finally {
-    if (attemptTurns.get(attemptId) === mine) attemptTurns.delete(attemptId);
-  }
+export async function asAttemptWriter<T>(meta: MetaDb, attemptId: string, run: (held: MetaDb, attempt: PaymentAttempt) => Promise<T>): Promise<T | null> {
+  return inTurn(attemptTurns, attemptId, () => paymentAttemptsRepo(meta).holding(attemptId, run));
 }
 
 // ─── Asking ─────────────────────────────────────────────────────────────────
@@ -332,36 +336,47 @@ export async function requestRefund(deps: RefundDeps, input: RefundRequest): Pro
   if (compareAmounts(amount, refundableOf(attempt)) === 1) {
     return { ok: false, refusal: { code: 'MORE_THAN_REFUNDABLE', message: `At most ${refundableOf(attempt)} ${currency} can be refunded.` } };
   }
-  if (!(await moveHold(deps.meta, attempt.id, amount, at))) {
+  // Held and written down in one step, as the attempt's one writer: whoever reads the charge meanwhile, in this process or another, sees both or neither.
+  let made: { refund: RefundRow; fresh: boolean } | null;
+  try {
+    made = await asAttemptWriter(deps.meta, attempt.id, async (held) => {
+      const heldRefunds = refundsRepo(held);
+      const twin = await heldRefunds.byKey(input.key);
+      if (twin !== null) return { refund: twin, fresh: false };
+      if (!(await moveHold(held, attempt.id, amount, at))) return null;
+      const created = await heldRefunds.create(
+        {
+          attemptId: attempt.id,
+          paymentId: null,
+          provider: attempt.provider,
+          mode: attempt.mode,
+          paymentRef: attempt.paymentRef!,
+          amount,
+          currency,
+          reason: input.reason,
+          note: input.note,
+          idempotencyKey: input.key,
+          source: input.source ?? 'staff',
+          requestedBy: input.requestedBy,
+          ...(input.appRow === undefined ? {} : { appRow: input.appRow }),
+        },
+        at,
+      );
+      // The key was taken by a refund of another payment meanwhile: nothing is held here.
+      if (!created.fresh) throw new Error('This key belongs to another refund.');
+      return created;
+    });
+  } catch (error) {
+    const twin = await refunds.byKey(input.key);
+    if (twin === null) throw error;
+    made = { refund: twin, fresh: false };
+  }
+  if (made === null) {
     return { ok: false, refusal: { code: 'BUSY', message: 'Another refund of this payment changed what is left. Look again and try once more.' } };
   }
-  let made: { refund: RefundRow; fresh: boolean };
-  try {
-    made = await refunds.create(
-      {
-        attemptId: attempt.id,
-        paymentId: null,
-        provider: attempt.provider,
-        mode: attempt.mode,
-        paymentRef: attempt.paymentRef!,
-        amount,
-        currency,
-        reason: input.reason,
-        note: input.note,
-        idempotencyKey: input.key,
-        source: input.source ?? 'staff',
-        requestedBy: input.requestedBy,
-        ...(input.appRow === undefined ? {} : { appRow: input.appRow }),
-      },
-      at,
-    );
-  } catch (error) {
-    await moveHold(deps.meta, attempt.id, `-${amount}`, at);
-    throw error;
-  }
   if (!made.fresh) {
-    // A twin request with the same key won the row: give back this one's hold.
-    await moveHold(deps.meta, attempt.id, `-${amount}`, at);
+    // A twin request with the same key won the row: it is that refund, when it is the same one.
+    if (made.refund.attemptId !== attempt.id || !sameAmount(made.refund.amount, amount)) return { ok: false, refusal: { code: 'KEY_REUSED', message: 'This confirmation was for another refund. Start again.' } };
     return { ok: true, refund: made.refund, fresh: false };
   }
   return { ok: true, refund: await askProvider(deps, made.refund), fresh: true };
@@ -458,6 +473,11 @@ async function moveTo(deps: RefundDeps, refund: RefundRow, to: RefundRowState, p
     await tellRefundFailed(deps, now).catch(() => undefined);
   }
   if (refund.attemptId !== null && (to === 'succeeded' || refund.state === 'succeeded')) await followOrRetry(deps, refund.id, refund.attemptId);
+  else if (refund.attemptId !== null && (to === 'failed' || to === 'cancelled')) {
+    // Never done, so the record says nothing of it; the charge holds that money again all the same.
+    const attempt = await paymentAttemptsRepo(deps.meta).byId(refund.attemptId);
+    if (attempt !== null) await moneyMoved(deps, attempt);
+  }
   // An app's own refund row says where its refund stands: stamped again, by a job tried until it lands.
   if (now.appRow !== null) await enqueueAppRefund(deps, now.appRow).catch(() => undefined);
   return (await refunds.byId(refund.id)) ?? now;
@@ -560,10 +580,10 @@ export async function followRecord(deps: FollowDeps, attemptId: string): Promise
   } else if (!writesShop(attempt)) outcome = 'kept-only';
   else outcome = await writeTableRefund(deps, attempt, key, total, elsewhere);
   // A payment owed a refund (a move nobody who may refund made) that is now refunded for what it owes owes nothing more.
-  // Where a part is owed, what was given back before it was owed was for something else.
+  // Where a part is owed, what was given back before it was owed was for something else. A charge that holds nothing more owes nothing more.
   const { problem, flaggedAt } = attempt;
   const towards = rows.filter((row) => row.state !== 'failed' && row.state !== 'cancelled' && (problem?.amount === undefined || flaggedAt === null || row.createdAt >= flaggedAt));
-  if (problem?.code === 'REFUND_OWED' && attempt.takenAmount !== null && compareAmounts(sumAmounts(towards.map((row) => row.amount)), problem.amount ?? attempt.takenAmount) !== -1) {
+  if (problem?.code === 'REFUND_OWED' && attempt.takenAmount !== null && (refundableOf(attempt) === '0' || compareAmounts(sumAmounts(towards.map((row) => row.amount)), problem.amount ?? attempt.takenAmount) !== -1)) {
     await attempts.flagRecorded(attempt.id, null, at, 'REFUND_OWED');
   }
   if (outcome === 'written' || outcome === 'kept-only') {

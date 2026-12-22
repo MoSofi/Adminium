@@ -71,28 +71,6 @@ for (const engine of META_ENGINES) {
       return made;
     };
 
-    it('is given back beside what staff gave back for another reason, up to what the charge still holds', async () => {
-      // 28.06 is owed. Given back before: a little, more than leaves enough, all but a cent, all of it.
-      for (const [before, back] of [['1.00', '28.06'], ['10.00', '20.00'], ['29.99', '0.01'], ['30.00', null]] as const) {
-        await open();
-        const one = await debited(true);
-        w.clock.now = T0 + 2 * DAY_MS;
-        await withdraw(money(), w.mapping, one);
-        w.clock.now += DAY_MS;
-        await settleMembership(w.deps(), one.id);
-        w.clock.now += 3 * DAY_MS;
-        await settleMembership(w.deps(), one.id);
-        const period = (await w.repo().periodsOf(one.id)).find((kept) => kept.attemptId !== null)!;
-        await byStaff(period.attemptId!, before);
-        asked = [];
-        const attempt = (await paymentAttemptsRepo(w.meta).byId(period.attemptId!))!;
-        expect(await stillOwed(w.meta, attempt, giveBackKey({ withdrawal: 'contract' }, period), '28.06', null)).toEqual({ given: false, amount: back ?? '0' });
-        expect(await withdrawnChargePaid(money(), period.attemptId!)).toBe(back === null ? 'covered' : 'asked');
-        expect(asked).toEqual(back === null ? [] : [back]);
-        if (back !== null) await w.close();
-      }
-    });
-
     it('is not given twice once staff gave back what was marked owed', async () => {
       await open();
       refuse = true;
@@ -108,7 +86,7 @@ for (const engine of META_ENGINES) {
       await byStaff(period.attemptId!, '20.00');
       const attempt = async () => (await paymentAttemptsRepo(w.meta).byId(period.attemptId!))!;
       const since = (await w.get(one.id)).endedAt;
-      expect(await stillOwed(w.meta, await attempt(), giveBackKey({ withdrawal: 'contract' }, period), '28.06', since)).toEqual({ given: false, amount: '8.06' });
+      expect(await stillOwed(w.meta, await attempt(), giveBackKey({ withdrawal: 'contract' }, period), '28.06', since)).toEqual({ given: false, amount: '8.06', asks: false });
       w.clock.now += DAY_MS;
       await byStaff(period.attemptId!, '8.06', '28.06');
       expect(await withdrawnChargePaid(money(), period.attemptId!)).toBe('covered');

@@ -27,6 +27,14 @@
  * gives nothing twice. What staff gave back of the charge for another reason is
  * not that money and is not counted against it, but a charge gives back no more
  * than it still holds: the sum told and the sum asked are both `stillOwed`.
+ *
+ * Once a payment is marked "Refund owed", the service is never asked by itself
+ * again, checked or not: staff were told to pay it another way, and may have
+ * done so without a word here. Only the sum of the mark is kept right.
+ *
+ * While a dispute on the charge is open, nothing is asked, marked or told: won,
+ * the service is asked; lost, what the bank gave back counts. A refusal is read
+ * as that only from the dispute on record: any other refusal is marked.
  */
 import { compareAmounts, subtractAmounts } from '@adminium/add-on-contracts';
 import { currencyScale, type MembershipEntry } from '@adminium/manifest';
@@ -35,7 +43,7 @@ import { membershipsRepo, paymentAttemptsRepo, refundsRepo, sumAmounts, type Mem
 import type { NotificationPublisher } from '../notifications/notify.js';
 import { noticeMoney, tellPaymentManagers } from '../payments/notices.js';
 import { REFUND_OWED } from '../payments/refund-moves.js';
-import { refundableOf } from '../payments/refunds.js';
+import { asAttemptWriter, inTurn, refundableOf } from '../payments/refunds.js';
 import { readPlan } from './link.js';
 import { mirrorPeriodState, type MirrorDeps } from './mirror.js';
 import { dayText } from './moments.js';
@@ -46,6 +54,8 @@ import { appZone } from './terms.js';
 const DAY_MS = 86_400_000;
 /** How long the business has to give the money back. */
 export const REFUND_DUE_DAYS = 14;
+/** How long an open dispute is waited for. One nobody told the end of by then is a person's to look at: what is owed is marked. */
+export const DISPUTE_WAIT_MS = 120 * DAY_MS;
 
 export type GiveBackDeps = MirrorDeps & {
   now?: () => number;
@@ -106,29 +116,57 @@ export const giveBackNote = (key: string): string => (key.startsWith(`${KEYS.not
 
 const stands = (one: Pick<RefundRow, 'state'>): boolean => one.state !== 'failed' && one.state !== 'cancelled';
 
+const smaller = (a: string, b: string): string => (compareAmounts(a, b) === 1 ? b : a);
+
+/** A sum in the places its currency is written in: `sumAmounts` leaves out the zeros at the end. */
+const written = (amounts: readonly string[], currency: string): string => subtractAmounts(sumAmounts(amounts), '0', currencyScale(currency)) ?? sumAmounts(amounts);
+
+/** Whether a charge was not on record yet, or disputed, at `at`: the service could not be asked for it then. A dispute opened since kept it from being asked where it never was. */
+const outOfReach = (attempt: PaymentAttempt, at: number, asked: boolean): boolean =>
+  attempt.recordedAt === null || attempt.recordedAt > at || (attempt.dispute !== null && (!asked || attempt.dispute.at <= at) && (attempt.dispute.closedAt === null || attempt.dispute.closedAt > at));
+
+/** The mark a withdrawal of `since` left on its payment, with its sum; null for none, or one set for something else. */
+const markOf = (attempt: PaymentAttempt, since: number | null): { amount: string; at: number } | null =>
+  attempt.problem?.code === REFUND_OWED && attempt.problem.amount !== undefined && attempt.flaggedAt !== null && since !== null && attempt.flaggedAt >= since ? { amount: attempt.problem.amount, at: attempt.flaggedAt } : null;
+
 /**
  * What of `owed` a charge is still to give back under `key`: what a member is told, and what the service is asked.
  *
- * `given`: it was given already. The refund under the key says so by itself. Where the service refused it and the
- * payment was marked owed after the membership ended (`since`), the refunds staff made from then on are that money.
- * Any other refund of the charge was for something else: it only lowers what the charge still holds.
+ * `given`: it was given already, `amount` then what came back. A refund of the charge counts as that money when it
+ * is the one under the key; when staff made it after the payment was marked owed, or after the refund under the key
+ * failed; and for a charge out of reach at the end (`since`), when staff made it after that end. Any other was for
+ * something else: it only lowers what the charge still holds. Where one of those fails later, what the refund under
+ * the key could not ask for then is still owed.
+ *
+ * `asks`: the service may be asked for it. Not once it refused, nor once the payment was marked owed.
  *
  * `asOf`: as it stood then, by the refunds made before it.
  */
-export async function stillOwed(meta: MetaDb, attempt: PaymentAttempt, key: string, owed: string, since: number | null, asOf: number | null = null): Promise<{ given: boolean; amount: string }> {
+export async function stillOwed(meta: MetaDb, attempt: PaymentAttempt, key: string, owed: string, since: number | null, asOf: number | null = null): Promise<{ given: boolean; amount: string; asks: boolean }> {
   const refunds = (await refundsRepo(meta).forAttempt(attempt.id)).filter((one) => asOf === null || one.createdAt < asOf);
-  const own = refunds.find((one) => one.idempotencyKey === key);
-  if (own !== undefined && stands(own)) return { given: true, amount: own.amount };
-  const marked = own?.createdAt ?? (attempt.flaggedAt !== null && since !== null && attempt.flaggedAt >= since ? attempt.flaggedAt : null);
   const scale = currencyScale(attempt.takenCurrency ?? attempt.currency);
-  const after = marked === null ? '0' : sumAmounts(refunds.filter((one) => one !== own && stands(one) && one.createdAt >= marked).map((one) => one.amount));
-  if (compareAmounts(after, owed) !== -1) return { given: true, amount: owed };
-  const left = isNothing(after) ? owed : (subtractAmounts(owed, after, scale) ?? owed);
+  const own = refunds.find((one) => one.idempotencyKey === key) ?? null;
+  const others = refunds.filter((one) => one !== own);
+  const less = (from: string, what: string): string => subtractAmounts(from, what, scale) ?? '0';
+  const flagged = attempt.flaggedAt !== null && since !== null && attempt.flaggedAt >= since ? attempt.flaggedAt : null;
+  let left = owed;
+  let from: number | null;
+  if (own !== null && stands(own)) {
+    const freed = others.filter((one) => !stands(one) && one.createdAt <= own.createdAt && one.updatedAt >= own.createdAt);
+    left = freed.length === 0 ? '0' : smaller(less(owed, own.amount), written(freed.map((one) => one.amount), attempt.takenCurrency ?? attempt.currency));
+    from = freed.length === 0 ? null : Math.min(...freed.map((one) => one.updatedAt));
+  } else if (since !== null && outOfReach(attempt, since, own !== null)) from = since;
+  else from = own === null ? flagged : Math.min(own.updatedAt, flagged ?? own.updatedAt);
+  const back = from === null ? [] : others.filter((one) => one.createdAt >= from);
+  left = less(left, sumAmounts(back.filter(stands).map((one) => one.amount)));
   // Taken, and its amount not on record yet: nothing says less is left.
-  if (attempt.takenAmount === null) return { given: false, amount: left };
-  const holds = asOf === null ? refundableOf(attempt) : (subtractAmounts(attempt.takenAmount, sumAmounts(refunds.filter(stands).map((one) => one.amount)), scale) ?? '0');
-  if (compareAmounts(left, holds) !== 1) return { given: false, amount: left };
-  return { given: false, amount: compareAmounts(holds, '0') === 1 ? holds : '0' };
+  const holds = attempt.takenAmount === null ? left : asOf === null ? refundableOf(attempt) : less(attempt.takenAmount, sumAmounts(refunds.filter(stands).map((one) => one.amount)));
+  const amount = smaller(left, holds);
+  if (own !== null && stands(own) && !(compareAmounts(amount, '0') === 1)) return { given: true, amount: own.amount, asks: false };
+  if (compareAmounts(left, '0') !== 1) return { given: true, amount: owed, asks: false };
+  // Marked, or marked until staff gave something back towards it.
+  const marked = attempt.problem?.code === REFUND_OWED || (flagged !== null && others.some((one) => one.createdAt >= flagged));
+  return { given: false, amount, asks: own === null && !marked };
 }
 
 /**
@@ -149,39 +187,82 @@ export async function noticeSum(meta: MetaDb, periods: readonly MembershipPeriod
   return isNothing(sum) ? null : sum;
 }
 
-/** Asks one charge back, or marks it owed. `amount`: the sum it came to. `waiting`: not on record yet, or disputed; told here again once it is, or once the dispute is won. */
-export async function giveBack(deps: GiveBackDeps, membership: Withdrawn, period: Pick<MembershipPeriod, 'id'>, attempt: PaymentAttempt, owed: string): Promise<{ outcome: 'asked' | 'covered' | 'owed' | 'waiting'; amount: string }> {
-  // The bank holds it while a dispute is open: given back neither by the service nor by hand until it is decided (`money.ts` tells this then).
-  if (attempt.dispute?.state === 'open') return { outcome: 'waiting', amount: owed };
+type GivenBack = { outcome: 'asked' | 'covered' | 'owed' | 'waiting'; amount: string };
+
+const turns = new Map<string, Promise<unknown>>();
+
+/**
+ * Asks one charge back, or marks it owed. `amount`: the sum it came to. `waiting`: not on record yet, or disputed;
+ * told here again once it is, or once the dispute is won. One look at a charge at a time.
+ */
+export function giveBack(deps: GiveBackDeps, membership: Withdrawn, period: Pick<MembershipPeriod, 'id'>, attempt: Pick<PaymentAttempt, 'id'>, owed: string): Promise<GivenBack> {
+  return inTurn(turns, attempt.id, () => giveBackNow(deps, membership, period, attempt.id, owed));
+}
+
+async function giveBackNow(deps: GiveBackDeps, membership: Withdrawn, period: Pick<MembershipPeriod, 'id'>, attemptId: string, owed: string): Promise<GivenBack> {
   const key = giveBackKey(membership, period);
-  const { given, amount } = await stillOwed(deps.meta, attempt, key, owed, membership.endedAt);
-  if (given || isNothing(amount)) return { outcome: 'covered', amount };
-  const asked = await deps.refund(attempt.id, amount, key).catch(() => false);
-  // Asked, and refused by the service at once or later, stands as a failed refund.
-  const made = await refundsRepo(deps.meta).byKey(key);
-  if (asked && made?.state !== 'failed' && made?.state !== 'cancelled') return { outcome: 'asked', amount };
-  // Taken, and not on record yet: refused only for that, and asked again once it is.
-  if (attempt.state !== 'recorded') return { outcome: 'waiting', amount };
+  const since = membership.endedAt;
   const at = (deps.now ?? Date.now)();
-  const currency = attempt.takenCurrency ?? attempt.currency;
-  const due = (membership.endedAt ?? at) + REFUND_DUE_DAYS * DAY_MS;
-  const how = OWED[membership.withdrawal];
-  await markOwed(deps, attempt, `${how.why}, and the payment service gave nothing back: ${amount} ${currency} is owed to them until ${new Date(due).toISOString().slice(0, 10)}. Refund it another way.`, amount, at);
+  const due = (since ?? at) + REFUND_DUE_DAYS * DAY_MS;
+  let refused: string | null = null;
+  for (;;) {
+    // Looked at and marked while nobody else writes a refund of it, here or in another process.
+    const look = await asAttemptWriter(deps.meta, attemptId, async (held, attempt): Promise<(GivenBack & { currency: string; corrected: boolean }) | { ask: string }> => {
+      const currency = attempt.takenCurrency ?? attempt.currency;
+      const says = (outcome: GivenBack['outcome'], amount: string, corrected = false) => ({ outcome, amount, currency, corrected });
+      // The bank holds it while a dispute is open: given back neither by the service nor by hand until it is decided.
+      if (attempt.dispute?.state === 'open' && at - attempt.dispute.at < DISPUTE_WAIT_MS) return says('waiting', '0');
+      const attempts = paymentAttemptsRepo(held);
+      const { given, amount, asks } = await stillOwed(held, attempt, key, owed, since);
+      const mark = markOf(attempt, since);
+      if (given || isNothing(amount)) {
+        if (mark !== null) await attempts.flagRecorded(attemptId, null, at, REFUND_OWED);
+        return says('covered', amount);
+      }
+      if (asks && (refused === null || compareAmounts(amount, refused) !== 0)) return { ask: amount };
+      // Taken, and not on record yet: refused only for that, and asked again once it is.
+      if (attempt.state !== 'recorded') return says('waiting', amount);
+      const message = `${OWED[membership.withdrawal].why}, and the payment service gave nothing back: ${amount} ${currency} is owed to them until ${new Date(due).toISOString().slice(0, 10)}. Refund it another way.`;
+      if (attempt.problem?.code !== REFUND_OWED) await attempts.flagRecorded(attemptId, { code: REFUND_OWED, message, amount }, at);
+      else if (mark !== null) {
+        // The sum of a mark is counted from the day it was set: what staff gave back since is a part of it.
+        const total = written([amount, ...(await refundsRepo(held).forAttempt(attemptId)).filter((one) => one.idempotencyKey !== key && stands(one) && one.createdAt >= mark.at).map((one) => one.amount)], currency);
+        const corrected = compareAmounts(total, mark.amount) !== 0;
+        if (corrected || attempt.problem.message !== message) await attempts.flagRecorded(attemptId, { code: REFUND_OWED, message, amount: total }, at, undefined, mark.at);
+        return says('owed', amount, corrected);
+      }
+      return says('owed', amount);
+    });
+    if (look === null) return { outcome: 'covered', amount: '0' };
+    if ('ask' in look) {
+      const asked = await deps.refund(attemptId, look.ask, key).catch(() => false);
+      // Asked, and refused by the service at once or later, stands as a failed refund. One that stands is the refund, whoever asked it first.
+      const made = await refundsRepo(deps.meta).byKey(key);
+      if (made === null ? asked : stands(made)) return { outcome: 'asked', amount: made?.amount ?? look.ask };
+      refused = look.ask;
+      continue;
+    }
+    if (look.outcome === 'owed') await tellOwed(deps, membership, period, look, due, at);
+    return { outcome: look.outcome, amount: look.amount };
+  }
+}
+
+/** The payment managers are told the sum and the day it is due, once; again when the sum turns out to be another. */
+async function tellOwed(deps: GiveBackDeps, membership: Withdrawn, period: Pick<MembershipPeriod, 'id'>, owes: { amount: string; currency: string; corrected: boolean }, due: number, at: number): Promise<void> {
   const app = deps.appName === undefined ? membership.appKey : await deps.appName(membership.connectionId, membership.appKey).catch(() => membership.appKey);
   await tellPaymentManagers(
     { meta: deps.meta, now: () => at, ...(deps.hub === undefined ? {} : { hub: deps.hub }) },
     {
       kind: 'payments.needs-look',
-      about: `memberships-refund-owed:${period.id}`,
+      about: `memberships-refund-owed:${period.id}${owes.corrected ? `:${owes.amount}` : ''}`,
       urgent: true,
       words: (locale) => ({
         title: { key: 'memberships.refundOwedTitle', fallback: 'A refund is owed' },
-        body: how.body,
-        values: { app, amount: noticeMoney(amount, currency, locale), date: dayText(due, locale, 'UTC') },
+        body: OWED[membership.withdrawal].body,
+        values: { app, amount: noticeMoney(owes.amount, owes.currency, locale), date: dayText(due, locale, 'UTC') },
       }),
     },
   ).catch(() => 0);
-  return { outcome: 'owed', amount };
 }
 
 const WITHDREW = {
