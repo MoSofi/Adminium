@@ -60,7 +60,7 @@ import { keptImages, type Row } from './mask.js';
 import { actorOfRequest, keepRemoved, reasonEntry, type RemovalActor } from './removals.js';
 import { occurredAtOf } from './occurred-at.js';
 import { pkLabel } from './records.js';
-import type { HeldSale } from '../book/keep.js';
+import type { HeldSale } from '../book/held-sale.js';
 import type { WriteOrigin } from './write-context.js';
 import { ruledBlocksOf } from '../files/column-blocks.js';
 import type { FileReconciler } from '../files/reconcile.js';

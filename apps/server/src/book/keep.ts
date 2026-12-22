@@ -46,6 +46,7 @@ import { cancelNow } from './cancel.js';
 import { bookAt, standsNow, type BookAt } from './at.js';
 import { marksOf, wayOf, type BookKnows } from './facts.js';
 import { bookHome, knowsOf, type BookHome } from './home.js';
+import type { HeldSale } from './held-sale.js';
 import { lineOf } from './line.js';
 import { anybodyWaits, LIST_CONTEXT, moveOn, turnIn, type Pass } from './list.js';
 import { doorContext, personLock, saleLock, targetOf } from './place.js';
@@ -525,14 +526,6 @@ async function usesOf(at: BookAt, db: Db, knows: BookKnows, order: string): Prom
       where c.${sql.ref(codes.voucher)} in (${sql.join(packs.map((one) => Number(one.id)))})${codes.removed === undefined ? sql`` : sql` and c.${sql.ref(codes.removed)} is null`}`.execute(db)
   ).rows;
   return [...new Map(rows.filter((row) => wayOf(at, row) === 'pack' && standsNow(at, row)).map((row) => [String(row[at.key]), row])).values()];
-}
-
-/** A sale somebody withdraws from, held while they do. */
-export interface HeldSale {
-  /** How many of its classes are used, written on the order as it is now. */
-  settle(): Promise<void>;
-  /** What is booked ahead with its packs, given back: after it nobody can be let in with one, and `settle` is the last word. */
-  clear(): Promise<void>;
 }
 
 /** How often the bookings ahead are looked for again when one moved, or its class began, meanwhile. */

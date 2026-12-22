@@ -155,7 +155,7 @@ import { measureChange } from '../../public-api/measured.js';
 import { sessionCodeAnswer } from '../../public-api/session-code.js';
 import { inviteRefusal, moveRefusal, openPurchase, overfull, type SeatPlace, type SeatRefusal } from '../../public-api/seats.js';
 import { registerBookPublic } from './book.js';
-import type { HeldSale } from '../../book/keep.js';
+import type { HeldSale } from '../../book/held-sale.js';
 import { conditionFilter, currentMemberships, ENROL_REFUSALS, holdsAll, MEMBERSHIP_REFUSALS, periodOf, rowsOf } from '../../public-api/enrol.js';
 import { isUniqueViolation } from '../../crud/decided-columns.js';
 import { readInstant } from '../../crud/moments.js';
