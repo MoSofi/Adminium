@@ -2609,7 +2609,7 @@ what pays for it, or not at all. Needs Adminium 0.4.9 (the words `table.book` an
 | `pack` | Packs of the add-on the table's [`adjust`](#a-price-an-add-on-lowers) names, typed as a code and spent by its `uses` posting; `adjust.order.customer.link` is `payer`. `sold` reads for whom alone a pack was bought. `gone`: what was booked ahead with it is cancelled. `used`: Adminium writes how many classes it was used for: those that have begun, and those the person was let in to before. While somebody withdraws from the sale, its packs are out of use: what is booked ahead with them is cancelled, then what is used is counted, and only then is the refund read. |
 | `single` | `where`, `price` (the class's), `total` (the booking's), `toGiveBack?`. Online, the place is held until it is paid; at the desk it is booked with something to pay. Never chosen for a person: they press it. |
 | `free` | `where`: the class is said to be free. An empty price never is. |
-| `spot` | `{ "column", "table", "room", "number", "where"?, "session", "asked": { "table", "column" }, "out"?: { "table", "spot", "from", "until" } }`: a spot of the class's room, where the room asks for one. |
+| `spot` | `{ "column", "table", "room", "number", "where"?, "session", "asked": { "table", "column" }, "out"?: { "table", "spot", "from", "until" }, "usable"? }`: a spot of the class's room, where the room asks for one. A spot out of order on the class's day (`out`) is no free place: a class has no more places than spots to stand on. `usable` (from 0.4.11): a whole-number column of the class where Adminium writes how many there are that day, empty where no spot is picked. A page that counts free places from the class's own row takes the smaller of the two. |
 | `signed`, `owes` | A text everybody signs once, and what somebody owes: online booking waits for both. |
 | `marks` | `{ "table", "person", "booking", "at", "where", "most", "days", "block", "until" }`: so many marks in so many days stop booking for so many days. Adminium keeps `until`, a column of the person. |
 | `desk` | `{ "reason", "may" }`: what staff may set aside (`block`, `owes`, `age`, `free`), and the column the reason is kept in. |
@@ -2628,7 +2628,7 @@ somebody else takes that place for good (paid, and past their own free moment), 
 
 **By itself**, within a minute, Adminium closes every booking of a class called off, also those
 cancelled late or missed; cancels what is booked past the end or into the pause of a membership, or
-with a pack given back (past its free moment too, everything comes back); writes `refilled`, the person's `until` and the sale's `used`.
+with a pack given back (past its free moment too, everything comes back); writes `refilled`, the person's `until`, the sale's `used` and the class's `usable`.
 
 **The waiting list** (`list`) is a table of its own, one row a class and person:
 
@@ -2654,7 +2654,9 @@ with a pack given back (past its free moment too, everything comes back); writes
   for at the last moment has five minutes more. `lapse.most` offers let go by in `lapse.days` days put
   somebody last on every list for `lapse.back` days.
 - Somebody who cannot be booked is **passed over**: `passed` says when and why, once. They go on
-  waiting and are asked again when a place next frees.
+  waiting and are asked again when a place next frees, a spot back in order included.
+- A **test** membership books here as at the door: for whoever joined the list while they rehearsed
+  the checkout, however long ago, with the row and the booking entered as sample rows. For nobody else.
 - The list closes at `cutoff` (a moment of the class; absent: its start) and with a class called off.
   `on` is a yes/no of the class. `most` is how many classes ahead one person waits for.
 - Somebody booked from the list gives the place back for nothing until `promoted.minutes` before the
