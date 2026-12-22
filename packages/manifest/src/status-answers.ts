@@ -10,7 +10,8 @@
  *    answer moves it to. That move is Adminium's: no role, rule or key makes
  *    it, so an answered row always has its record.
  *  - `version`, `seal`: which one was answered. `seal` is a `hashOf` stamp
- *    made as the row is sent, over everything the page shows of it; the
+ *    made as the row is sent, over everything the page shows of it but its
+ *    pictures (which the lock holds, and the press's own proof covers); the
  *    answer is refused when the rows no longer add up to it.
  *  - `validUntil`: a day or a moment after which it is no longer answered.
  *  - `while`: the states of the row it hangs from in which it still is.
@@ -170,6 +171,7 @@ export interface AnswersManifest {
   roles?: readonly { key: string; cloneFrom?: string | undefined; permissions?: readonly string[] | undefined }[] | undefined;
   publicAccess?: readonly { table: string; methods?: readonly string[] | undefined }[] | undefined;
   issues?: readonly { make: string }[] | undefined;
+  statusPages?: readonly AnswerPage[] | undefined;
   payments?: { payables?: readonly { table: string }[] | undefined } | undefined;
 }
 
@@ -191,11 +193,6 @@ export type ReadableCheck = (table: string, ref: string, path: (string | number)
 
 const PICTURES: ReadonlySet<string> = new Set(['png', 'jpeg', 'webp', 'gif']);
 const WRITES = ['create', 'update', 'delete', 'import'] as const;
-
-/** The tables whose rows Adminium alone writes, by the pages' answers. */
-export function answerTables(m: { statusPages?: readonly AnswerPage[] | undefined }): Set<string> {
-  return new Set((m.statusPages ?? []).flatMap((page) => (page.answers === undefined ? [] : [page.answers.record.table, page.answers.record.lines.table])));
-}
 
 /** The part a table has in the answers of a page, for the rule that holds it to that door; null for any other. */
 export function answersPartOf(m: { statusPages?: readonly AnswerPage[] | undefined }, ref: string): { part: 'record' } | { part: 'asked'; state: string; open: string[]; to: string } | null {
@@ -233,6 +230,10 @@ export function statusAnswerIssues(m: AnswersManifest, page: AnswerPage, index: 
   const at = (...rest: (string | number)[]) => ['answers', ...rest];
   const asked = tables.get(answers.table);
   if (closed(answers.table, at('table')) || closed(answers.lines.table, at('lines', 'table')) || asked === undefined) return out;
+
+  // The same thing may be answered on two pages (a job's own, and the visit it came with), in one way.
+  const other = (m.statusPages ?? []).find((one) => one.id !== page.id && one.answers?.table === answers.table)?.answers;
+  if (other !== undefined && JSON.stringify([other.state, other.record, other.lines]) !== JSON.stringify([answers.state, answers.record, answers.lines])) issue(at('table'), `"${answers.table}" is answered on another page too: say the same state, lines and record on both`);
 
   // What it hangs from: the page's row, or a line of the page.
   const parents = [page.table, ...(page.lines === undefined ? [] : [page.lines.table])];

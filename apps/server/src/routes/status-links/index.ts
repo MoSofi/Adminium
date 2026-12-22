@@ -26,7 +26,7 @@
  * every link they were handed; the next message or copy makes a new one.
  */
 import { statusPageColumns } from '@adminium/manifest';
-import { statusLinksRepo, usersRepo } from '@adminium/meta';
+import { connectionTenantConfig, statusLinksRepo, usersRepo } from '@adminium/meta';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import type { Kysely } from 'kysely';
@@ -162,6 +162,9 @@ export function statusLinkRoutes(deps: StatusReadDeps & { secret: string; caps: 
     async function give(request: FastifyRequest, body: z.infer<typeof statusRowBody>, renew: boolean) {
       if (renew) await rowFor(request, body, 'update');
       const { live, row } = await rowFor(request, body, 'read');
+      if (live.answers !== null && ((await connectionTenantConfig(deps.meta, live.connectionId))?.currency ?? null) === null && !live.answers.table.columns.has('currency') && !live.answers.lines.columns.has('currency')) {
+        throw new ConflictError('This business has no currency yet, so its prices could not be agreed to. Set it in Settings.');
+      }
       const by = userIdOf(request);
       // Whoever holds the link can agree to pay with it, so it is not handed out by the hundred.
       if (live.answers !== null && by !== null && !(await deps.caps.once(`status-copy:${by}`, 'status-copy', COPIES_PER_DAY, 86_400_000, nowOf()))) throw new RateLimitedError(`You have copied ${String(COPIES_PER_DAY)} links of this kind today. The others can be sent from the row itself.`);

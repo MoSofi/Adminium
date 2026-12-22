@@ -284,6 +284,8 @@ export function drawOpen(live: LiveStatusPage, rows: CardRows, facts: CardFacts,
   if (!card.lines.some((line) => line.adds !== null)) return null;
   // A line with no price yet is not agreed to as if it were free.
   if (rows.lines.some((line) => choosable(answers, line) && micro(line[l.gross]) === null)) return null;
+  // Nor is an amount of no currency: 100 of what?
+  if (currency === null && rows.lines.some((line) => (lineAmounts(answers, line)?.gross ?? 0n) !== 0n)) return null;
   const ref = refOf(reader.key, reader.scope, table, rows.asked);
   // The pictures by their files, not by handles that change at every look.
   const seen = { ...card, lines: card.lines.map((line, i) => ({ ...line, pictures: files[i] })) };

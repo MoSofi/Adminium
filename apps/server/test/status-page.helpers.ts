@@ -81,6 +81,8 @@ export interface StatusWorld {
   insert: (ref: string, values: Record<string, unknown>, owner?: string) => Promise<void>;
   set: (ref: string, key: number, values: Record<string, unknown>, owner?: string) => Promise<void>;
   call: (who: Staff, method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE', path: string, payload?: unknown) => Promise<Answer>;
+  /** The session of one of the staff, for a request `call` cannot make. */
+  cookie: (who: Staff) => Promise<string>;
   /** What staff ask of a job's link. */
   ask: (who: Staff, what: '' | '/renew' | '/end', job: number, more?: Record<string, unknown>) => Promise<Answer>;
   /** The token of a job's link, as staff copy it. */
@@ -151,14 +153,17 @@ export async function statusWorld(dialect: Dialect, manifest: Doc = workshopWith
   const served = await servePublic(h as never, null, { ADMINIUM_DATA_DIR: h.dataDir }, { logger: logger as never });
   const app = served.composed.app;
   const cookies = new Map<Staff, string>();
-  const call: StatusWorld['call'] = async (who, method, path, payload) => {
+  const cookie = async (who: Staff): Promise<string> => {
     if (!cookies.has(who)) {
       signIns += 1;
       const login = await app.inject({ method: 'POST', url: '/api/v1/auth/login', remoteAddress: `10.9.0.${String(signIns % 250)}`, payload: { email: `${who}@bikes.test`, password: ADMIN_PASSWORD } });
       expect(login.statusCode, login.body).toBe(200);
       cookies.set(who, sessionCookie(login.headers['set-cookie']));
     }
-    return app.inject({ method, url: `/api/v1/${path}`, headers: { cookie: cookies.get(who)! }, ...(payload === undefined ? {} : { payload: payload as never }) });
+    return cookies.get(who)!;
+  };
+  const call: StatusWorld['call'] = async (who, method, path, payload) => {
+    return app.inject({ method, url: `/api/v1/${path}`, headers: { cookie: await cookie(who) }, ...(payload === undefined ? {} : { payload: payload as never }) });
   };
   const ask: StatusWorld['ask'] = async (who, what, job, more = {}) => call(who, 'POST', `status-links${what}`, { connection: h.connectionId, table: await id('jobs'), row: String(job), ...more });
   const texts: TextPrepareInput[] = [];
@@ -172,6 +177,7 @@ export async function statusWorld(dialect: Dialect, manifest: Doc = workshopWith
     insert,
     set,
     call,
+    cookie,
     ask,
     copy: async (job, who = 'desk') => {
       const res = await ask(who, '', job);
