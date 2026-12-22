@@ -401,25 +401,5 @@ export default {
       "unread": "1 unread answer",
       "proposal": "A change is waiting for you"
     }
-  },
-  "statusLink": {
-    "title": "Status page",
-    "intro": "Anyone who has the private link sees how far this is, without an account.",
-    "copy": "Copy link",
-    "renew": "New link…",
-    "end": "End link…",
-    "copied": "Copied. The link works until {date} at the latest.",
-    "byHand": "Copy this link. It works until {date} at the latest.",
-    "link": "Private link",
-    "ended": "The link has ended. Copying it again, or the next message, makes a new one.",
-    "copiedBy": "Copied by {people}",
-    "somebodyGone": "a removed account",
-    "failed": "That did not work",
-    "renewTitle": "Make a new link?",
-    "renewBody": "The old link stops working now, also in messages already sent. The new one is copied for you.",
-    "renewConfirm": "Make a new link",
-    "endTitle": "End this link?",
-    "endBody": "It stops working now, also in messages already sent.",
-    "endConfirm": "End the link"
   }
 } as const;

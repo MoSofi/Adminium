@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * GENERATED MIRROR of ../../../locales/en-US/common.json (its builder, kb, about, team, quietHours, security, reports, changelog, onboarding, audit, capabilities, palette, account, templates, consent, shownIn, workspaces, appFiles, appCopies, operatorLock, operatorSwitches, board, calendar, scheduler, chat, planning, trial, setup, prefs, notifications, desktop, slipCode, confirmPerson, settings, projectAction, views, analytics groups: en-US's deferred part of `common`) — do not edit by hand.
+ * GENERATED MIRROR of ../../../locales/en-US/common.json (its builder, kb, about, team, quietHours, security, reports, changelog, onboarding, audit, capabilities, palette, account, templates, consent, shownIn, workspaces, appFiles, appCopies, operatorLock, operatorSwitches, board, calendar, scheduler, chat, planning, trial, setup, prefs, notifications, desktop, slipCode, confirmPerson, settings, projectAction, views, analytics, statusLink groups: en-US's deferred part of `common`) — do not edit by hand.
  * The JSON file is the canonical hand-authored bundle;
  * this TS mirror exists so the runtime can bundle a namespace (en-US's eager
  * ones) or chunk-split it (every other locale, and en-US's deferred `studio`)
@@ -2230,5 +2230,25 @@ export default {
       "delete": "Delete",
       "deleteFailed": "The alert could not be deleted. Try again."
     }
+  },
+  "statusLink": {
+    "title": "Status page",
+    "intro": "Anyone who has the private link sees how far this is, without an account.",
+    "copy": "Copy link",
+    "renew": "New link…",
+    "end": "End link…",
+    "copied": "Copied. The link works until {date} at the latest.",
+    "byHand": "Copy this link. It works until {date} at the latest.",
+    "link": "Private link",
+    "ended": "The link has ended. Copying it again, or the next message, makes a new one.",
+    "copiedBy": "Copied by {people}",
+    "somebodyGone": "a removed account",
+    "failed": "That did not work",
+    "renewTitle": "Make a new link?",
+    "renewBody": "The old link stops working now, also in messages already sent. The new one is copied for you.",
+    "renewConfirm": "Make a new link",
+    "endTitle": "End this link?",
+    "endBody": "It stops working now, also in messages already sent.",
+    "endConfirm": "End the link"
   }
 } as const;
