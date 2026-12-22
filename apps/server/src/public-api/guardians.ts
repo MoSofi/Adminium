@@ -37,7 +37,7 @@ export const guardiansWireSchema = z
     ended: column.optional(),
     expires: column.optional(),
     endedBy: column.optional(),
-    minor: column.optional(),
+    minor: z.union([column, z.object({ born: column, age: z.number().int().min(1).max(120), setting: z.object({ table: ref, column }).strict().optional(), once: z.literal(true).optional() }).strict()]).optional(),
   })
   .strict();
 export type GuardiansSpec = z.infer<typeof guardiansWireSchema>;

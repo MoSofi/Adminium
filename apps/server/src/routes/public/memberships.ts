@@ -57,6 +57,7 @@ import type { CancelFormInput } from '../../memberships/cancel-form.js';
 import type { PublicSessionContext } from '../../public-api/claim.js';
 import { maskAddress, plausibleAddress } from '../../public-api/claim-code.js';
 import type { PublicLimit } from '../../public-api/limiter.js';
+import type { BuyerRefusal } from '../../public-api/minors.js';
 import type { ResolvedKey } from '../../public-api/resolve.js';
 import { publicErrorReply, type PublicErrorCode } from './schema.js';
 
@@ -80,6 +81,8 @@ export interface MembershipsPublicDeps {
   person(request: FastifyRequest, reply: FastifyReply, ok: Ok): Promise<MembershipPerson | null>;
   /** The row key of a child the signed-in person follows now, as their guardian; null once it has replied (no link that reaches, or a key with no guardians). */
   childOf(request: FastifyRequest, reply: FastifyReply, ok: Ok, child: string): Promise<string | null>;
+  /** Why the signed-in person may not buy (a minor, or an age nobody knows), in an app that tells its minors by birth date; null: they may. */
+  buyerRefused?(ok: Ok): Promise<BuyerRefusal | null>;
   /** The rows of a table the key reads (its plans), each by its key, at most a page; null when the key reads no entry of it. */
   readTable(request: FastifyRequest, ok: Ok, table: string): Promise<{ key: string; row: Row }[] | null>;
   /** The connection's currency, for a plans table that keeps none. */
@@ -366,6 +369,17 @@ export function registerMembershipsPublic(app: FastifyInstance, deps: Membership
     return { membership, settings, entry };
   }
 
+  /** Whether the person signed in may buy: the one who pays, a guardian for a child as much as anybody for themself. False once it has replied. */
+  async function mayBuy(reply: FastifyReply, ok: Ok): Promise<boolean> {
+    const refusal = (await deps.buyerRefused?.(ok)) ?? null;
+    if (refusal === null) return true;
+    fail(reply, 403, 'PUBLIC_BUYER_REFUSED', refusal.message, { reason: refusal.reason });
+    return false;
+  }
+
+  /** The actions that agree to pay something: refused to whoever may not buy. Ending, withdrawing, and taking either back are not. */
+  const SELLS: ReadonlySet<string> = new Set(['pay', 'join', 'change', 'pause', 'accept-price']);
+
   const refusedStatus = (code: string): number => (code === 'SERVICE_AWAY' ? 503 : 409);
   const refuse = (reply: FastifyReply, answer: Extract<StartAnswer | ActionAnswer, { ok: false }>) =>
     fail(reply, refusedStatus(answer.code), 'PUBLIC_MEMBERSHIP_REFUSED', answer.message, { reason: answer.code.toLowerCase().replaceAll('_', '-') });
@@ -451,6 +465,7 @@ export function registerMembershipsPublic(app: FastifyInstance, deps: Membership
       const found = await tableOf(reply, ok, request.body.members);
       if (found === null) return reply;
       const { settings, entry } = found;
+      if (!(await mayBuy(reply, ok))) return reply;
       // A guardian for a child: only where the app keeps who pays, and only one they follow now.
       let child: string | null = null;
       if (request.body.for !== undefined) {
@@ -578,6 +593,8 @@ export function registerMembershipsPublic(app: FastifyInstance, deps: Membership
         if (period !== null) cooling.set(one.id, period.period.startsAt + COOLING_OFF_DAYS * 86_400_000);
       }
       const pays = (one: Membership) => payerOf(one) === person.customerKey;
+      // A minor agrees to pay nothing: such an action is not drawn. One whose age is not known is asked for it when they press.
+      const minor = ((await deps.buyerRefused?.(ok)) ?? null)?.reason === 'minor';
       const lines = shown.map((one) => ({ one, actions: !pays(one) ? [] : actionsOf(one, settings, service, at, dues.has(one.id), atOnce.has(one.id), { offer: offers.has(one.id), cooling: cooling.has(one.id) }) }));
       // The plans, read once, for when a cancel would take effect (a minimum term may hold it), and what a plan sells (LA27).
       // A pause of their own, and whether another may be asked for: only where the app has pauses.
@@ -595,6 +612,7 @@ export function registerMembershipsPublic(app: FastifyInstance, deps: Membership
           else if ((await pauseTerms(deps.signup, entry, line.one, rules?.find((plan) => plan.key === line.one.planKey) ?? null, null)).ok) line.actions.push('pause');
         }
       }
+      if (minor) for (const line of lines) line.actions = line.actions.filter((one) => !SELLS.has(one) && one !== 'upgrade' && one !== 'pay-pause');
       const sells = entry.plans.content != null && lines.some((line) => line.actions.includes('withdraw') && line.one.earlyStart && line.one.firstAccessAt !== null);
       const plans = sells || lines.some((line) => line.actions.includes('cancel')) ? await plansOf(request, ok, entry) : null;
       // A recorded plan's right of withdrawal ended at first access, with the member's consent: not offered.
@@ -647,6 +665,7 @@ export function registerMembershipsPublic(app: FastifyInstance, deps: Membership
       const parsed = request.body as B;
       const found = await theirs(reply, ok, person, parsed.id);
       if (found === null) return reply;
+      if (SELLS.has(path.split('/').pop()!) && !(await mayBuy(reply, ok))) return reply;
       const answer = await run({ request, ok, person, ...found, body: parsed });
       if (!answer.ok) return refuse(reply, answer);
       // A period now due (an upgrade's difference): its pay page.

@@ -165,6 +165,9 @@ export const DESK_INTAKE_FLOOR = '0.4.5';
 /** The first Adminium that makes dated sessions from a weekly timetable, and lets a row take two resources at once. */
 export const TIMETABLE_FLOOR = '0.4.6';
 
+/** Families and the desk: a minor by birth date, a child a guardian adds, the ways money is recorded by hand, a pass read at the door. */
+export const FAMILY_FLOOR = '0.4.7';
+
 /** Whether an entry's chain of `visibleWith` parents ends on an entry that asks nothing of its reader (`openChild`, raw). */
 function openParent(entries: readonly unknown[], index: number, seen: ReadonlySet<number> = new Set()): boolean {
   const entry = entries[index];
@@ -257,6 +260,7 @@ function learningNextWords(document: Doc, out: ManifestWord[]): void {
     // A way in by a membership whose plan opens the course (LEARNING_042_FLOOR).
     if (isDoc(entry['enrol']) && entry['enrol']['membership'] !== undefined) out.push({ word: 'publicAccess.enrol.membership', path: `${at}.enrol.membership` });
     // A guardian invitation that ends (plan 92 LA43).
+    if (isDoc(entry['guardians']) && isDoc(entry['guardians']['minor'])) out.push({ word: 'publicAccess.guardians.age', path: `${at}.guardians.minor` });
     if (isDoc(entry['guardians']) && entry['guardians']['expires'] !== undefined) out.push({ word: 'publicAccess.guardians.expires', path: `${at}.guardians.expires` });
     // Plan 92's review asks (LEARNING_REVIEW_FLOOR): a write kept for the guardian, the state a link waits in again.
     if (isDoc(entry['guardian']) && entry['guardian']['only'] !== undefined) out.push({ word: 'publicAccess.guardian.only', path: `${at}.guardian.only` });
@@ -914,6 +918,8 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'outbox.staff',
   // A guardian invitation that ends.
   'publicAccess.guardians.expires',
+  // A minor told by their birth date (FAMILY_FLOOR).
+  'publicAccess.guardians.age',
   // Plan 92's review asks (LEARNING_REVIEW_FLOOR): a write the guardian alone makes for a student.
   'publicAccess.guardian.only',
   // The state a guardian link waits in again once an address change took its proofs.
@@ -1445,6 +1451,7 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'outbox.every': LEARNING_MAIL_FLOOR,
   'outbox.staff': LEARNING_MAIL_FLOOR,
   'publicAccess.guardians.expires': LEARNING_MAIL_FLOOR,
+  'publicAccess.guardians.age': FAMILY_FLOOR,
   'publicAccess.guardian.only': LEARNING_REVIEW_FLOOR,
   'publicAccess.guardians.invited': LEARNING_REVIEW_FLOOR,
   'belongs.throughVia': LEARNING_REVIEW_FLOOR,

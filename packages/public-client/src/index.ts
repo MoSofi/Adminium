@@ -124,6 +124,11 @@ export const PUBLIC_ERROR_CODES = [
   'PUBLIC_NOT_HOLDING',
   /** A guardian asked for a student no active link of theirs reaches (403): show their links instead. */
   'PUBLIC_NOT_GUARDIAN',
+  /**
+   * Something to pay for, asked by a person who may not buy (403; Adminium 0.4.9): `params.reason` is `minor` (their
+   * guardian buys for them) or `age-unknown` (ask for their date of birth, then try again: `client.family.age`).
+   */
+  'PUBLIC_BUYER_REFUSED',
   /** A seat refused (409): `params.reason` is `closed`, `full`, `invites`, `taken` or `moved`. */
   'PUBLIC_SEATS_REFUSED',
   /** An enrolment refused (409): `params.reason` is `way`, `person`, `membership`, `plan`, `credits` or `exists`. */

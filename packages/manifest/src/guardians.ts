@@ -19,6 +19,9 @@
  * }
  * ```
  *
+ * `minor` may name a birth date instead (`{ "born": "born_on", "age": 18 }`): then Adminium judges it each time, and a
+ * minor buys nothing.
+ *
  * A link reaches the student only while it is in the active state, not ended,
  * and holds two proofs: the guardian proved their mailbox (Adminium stamps it
  * when a verified session of the guardian's says so), and either the adult
@@ -38,7 +41,21 @@
  */
 import { z } from 'zod';
 
-import { refSchema, type ColumnShape, type ReferenceIssue, type TableIndex } from './refs.js';
+import { refSchema, settingRefSchema, type ColumnShape, type ReferenceIssue, type TableIndex } from './refs.js';
+
+/** The ages a person may start to decide for themself at, as a manifest and a setting may say it. */
+export const MINOR_AGES = { least: 13, most: 25 } as const;
+const minorAge = z.number().int().min(MINOR_AGES.least).max(MINOR_AGES.most);
+
+/**
+ * Who is a minor. A yes/no column the app keeps, or a birth date and the age it stops at, judged by Adminium each time it
+ * is asked, on the business's own calendar. With a birth date a person who gave none is neither a minor nor of age, and
+ * every door that sells refuses both: a minor sends for their guardian, the other gives their date of birth first.
+ * `setting`: a column of the app's settings row that says the age instead; outside 13 to 25, `age` holds.
+ * `once`: the person writes their birth date themself while none is kept (a guardian does for a child of theirs), and
+ * never again; staff change it afterwards. From Adminium 0.4.9.
+ */
+export const minorSchema = z.union([refSchema, z.object({ born: refSchema, age: minorAge, setting: settingRefSchema.optional(), once: z.literal(true).optional() }).strict()]);
 
 export const guardiansSchema = z
   .object({
@@ -59,8 +76,8 @@ export const guardiansSchema = z
     ended: refSchema.optional(),
     /** A choice column saying who ended it: Adminium writes `student` or `guardian`. */
     endedBy: refSchema.optional(),
-    /** A yes/no column of the identity table: a minor neither accepts nor ends a link (the office does). */
-    minor: refSchema.optional(),
+    /** Who is a minor: they neither accept nor end a link (the office does), and, judged by their birth date, buy nothing. */
+    minor: minorSchema.optional(),
     /**
      * When an invitation ends: a moment of the link the app fills (a stamp, two weeks after it was
      * made). Past it, a link not yet active is proved, accepted and confirmed by nobody: the office invites again.
@@ -177,7 +194,18 @@ export function guardianIssues(entries: readonly GuardianEntryShape[], index: Ta
     if (g.endedBy !== undefined) {
       column(g.endedBy, ['endedBy'], (c) => c.type === 'enum' && ['student', 'guardian'].every((value) => (c.enum ?? []).includes(value)), 'a choice offering "student" and "guardian"');
     }
-    if (g.minor !== undefined) column(g.minor, ['minor'], (c) => c.type === 'bool', 'a yes/no', entry.table);
+    if (typeof g.minor === 'string') column(g.minor, ['minor'], (c) => c.type === 'bool', 'a yes/no', entry.table);
+    else if (g.minor !== undefined) {
+      const { born, setting } = g.minor;
+      column(born, ['minor', 'born'], (c) => c.type === 'date' && c.nullable === true, 'a day that may be empty', entry.table);
+      if (setting !== undefined) column(setting.column, ['minor', 'setting'], (c) => c.type === 'int', 'a whole number', setting.table);
+      // Who may buy hangs on it: written once through Adminium's door, or by staff, never through an entry a browser changes rows by.
+      entries.forEach((other, e) => {
+        if (other.table !== entry.table || !other.methods.some((method) => method !== 'GET' && method !== 'POST')) return;
+        const writes = [...(other.writable ?? []), ...Object.keys(other.defaults ?? {}), ...Object.keys(other.writableValues ?? {})];
+        if (writes.includes(born)) out.push({ path: ['publicAccess', e, 'writable'], message: `"${entry.table}.${born}" says who may buy: a person gives it once through Adminium's door (guardians.minor.once), and staff change it` });
+      });
+    }
     if (g.expires !== undefined) column(g.expires, ['expires'], (c) => TIMESTAMPS.includes(c.type) && c.nullable === true, 'a moment that may be empty');
   });
 

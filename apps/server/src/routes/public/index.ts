@@ -136,6 +136,7 @@ import { askedFor, prepareValues } from '../../public-api/values.js';
 import { publishPublicWrite } from '../../public-api/publish.js';
 import { createPublicRow } from '../../public-api/create-row.js';
 import { customerHostIn, guestBaseOfKey, guestBaseOn } from '../../public-api/guest-base.js';
+import { registerFamilyPublic } from './family.js';
 import { registerMembershipsPublic, type MembershipsPublicDeps } from './memberships.js';
 import { registerQuizPublic } from './quiz.js';
 import { CANCEL_FORM_JOB_KIND, cancelFormPayload, registerCancelFormJob, runCancelForm, type CancelFormDeps } from '../../memberships/cancel-form.js';
@@ -144,6 +145,7 @@ import { customerFeedNonces, customerFeedOf, makeCustomerFeedToken } from '../..
 import { feedUrl } from '../../calendar/feed.js';
 import { storedPublicOrigin } from '../../email/door-reach.js';
 import { keptForGuardian, linkedStudent } from '../../public-api/guardians.js';
+import { agedBy, buyerRefusal, minorNow, type BuyerRefusal } from '../../public-api/minors.js';
 import { measureChange } from '../../public-api/measured.js';
 import { sessionCodeAnswer } from '../../public-api/session-code.js';
 import { inviteRefusal, moveRefusal, openPurchase, overfull, type SeatPlace, type SeatRefusal } from '../../public-api/seats.js';
@@ -2293,6 +2295,29 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
     return (await rehearsingPerson(request, meta, { sameOrigin: isSameOriginRequest, csrfOk: (one) => csrfHeaderMatches(one, csrfKey) })) !== null;
   };
 
+  /**
+   * Why the person signed in may not buy here now, on a key whose app tells its minors by their birth date
+   * (`guardians.minor`): a minor sends for their guardian, one whose age nobody knows gives it first. A guardian acting
+   * for a child is judged themself, never the child. Null: they may, or nobody is signed in, or the app judges no ages.
+   */
+  const buyerRefused = async (ok: { key: ResolvedKey; session: PublicSessionContext | null }): Promise<BuyerRefusal | null> => {
+    const session = ok.session;
+    const spec = session === null || session.kind === 'token' ? undefined : ok.key.scope.byRef.get(session.grant.ref)?.guardians?.minor;
+    if (session === null || spec === undefined || typeof spec === 'string') return null;
+    const caller = session.guardian === undefined ? session : { ...session, grant: { ...session.grant, value: session.guardian as never } };
+    // A person not found is one whose age nobody knows.
+    const row = await claimedRowOf({ key: ok.key, session: caller });
+    return buyerRefusal(minorNow(await agedBy(spec, (table, column) => switches.value(ok.key.connectionId, table, column)), row, { now: Date.now(), timezone: ok.key.scope.timezone }));
+  };
+
+  /** Whether a row made through this entry is one somebody pays for: a record the app takes payments for, an order an add-on prices, or a line of one. */
+  const sellsRows = async (key: ResolvedKey, resource: CompiledResource, tables: readonly ResolvedTable[]): Promise<boolean> => {
+    if (resource.pay === true || tables.some((table) => table.table.adjust !== undefined)) return true;
+    if (deps.pay === undefined || key.managedBy === null) return false;
+    for (const table of tables) if (await deps.pay.hasPayableOn(key.connectionId, key.managedBy, table.id)) return true;
+    return false;
+  };
+
   const resolveResource = async (
     request: FastifyRequest,
     reply: FastifyReply,
@@ -2462,6 +2487,14 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
       }
       if (switchedOff && opts.deferSwitch !== true) {
         fail(reply, 403, 'PUBLIC_SWITCHED_OFF', 'This is not open online right now.');
+        return null;
+      }
+    }
+    // A door that sells: a minor buys nothing, and one whose age nobody knows is asked for it first.
+    if (action === 'create' || action === 'batch') {
+      const refusal = await buyerRefused(ok);
+      if (refusal !== null && (await sellsRows(ok.key, resource, [table, ...visibility.steps.map((step) => step.table)]))) {
+        fail(reply, 403, 'PUBLIC_BUYER_REFUSED', refusal.message, { reason: refusal.reason });
         return null;
       }
     }
@@ -3283,6 +3316,8 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
           searchColumns: found.resource.searchable,
         });
         if (result.data[0] === undefined) return fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such record.');
+        const buyer = await buyerRefused(ok);
+        if (buyer !== null) return fail(reply, 403, 'PUBLIC_BUYER_REFUSED', buyer.message, { reason: buyer.reason });
         if (deps.pay === undefined || ok.key.managedBy === null) return fail(reply, 409, 'PUBLIC_PAY_REFUSED', 'This record cannot be paid online now.', { reason: 'off' });
         const entity = { connectionId: ok.key.connectionId, table: found.table.id, pk, label: request.body.id };
         // A rehearsal's order: a test link on this address. A real order is never paid in test mode.
@@ -7097,7 +7132,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         fail(reply, 503, 'PUBLIC_UPSTREAM_UNAVAILABLE', 'The resource is unavailable.');
         return null;
       }
-      return { ...person, spec, links, me: String(person.session.grant.value) };
+      return { ...person, spec, links, me: String(person.session.grant.value), connectionId: ok.key.connectionId, timezone: ok.key.scope.timezone };
     };
     type GuardianPlace = NonNullable<Awaited<ReturnType<typeof guardianLinksOf>>>;
     const guardianLinkShape = z.object({
@@ -7175,18 +7210,18 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
       return row;
     };
 
-    /** Whether the student named on a link is a minor, by the identity's own column (none named: no). */
+    /** Whether the student named on a link may not decide alone: a minor, or one whose age nobody knows (nothing named: no). */
     const minorOf = async (place: GuardianPlace, row: Row): Promise<boolean> => {
-      const column = place.spec.minor;
-      if (column === undefined) return false;
+      const spec = place.spec.minor;
+      if (spec === undefined) return false;
+      const column = typeof spec === 'string' ? spec : spec.born;
       const student = (await place.found.db
         .selectFrom(place.found.table.id)
-        .select(sql.ref(column).as('m') as never)
+        .select(sql.ref(column).as(column) as never)
         .where((eb) => eb(place.found.db.dynamic.ref(place.session.grant.column), '=', row[place.spec.student] as never))
         .limit(1)
-        .executeTakeFirst()) as { m?: unknown } | undefined;
-      // A person not found is treated as one who may not decide alone.
-      return student === undefined || student.m === true || student.m === 1 || student.m === '1' || student.m === 't';
+        .executeTakeFirst()) as Row | undefined;
+      return minorNow(await agedBy(spec, (table, name) => switches.value(place.connectionId, table, name)), student, { now: Date.now(), timezone: place.timezone }) !== 'of-age';
     };
 
     /** Writes a link's move through the ordinary write, as Adminium's guardian door, and audits it. */
@@ -7289,6 +7324,31 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         guardianMove(side, verb),
       );
     }
+
+    /* ------------------------------------------------------------ a family */
+
+    // A birth date given once, and what a family does for itself (`family.ts`).
+    registerFamilyPublic(app as unknown as FastifyInstance, {
+      writes,
+      gate: (request, reply, limit) => gate(request, reply, limit),
+      fail,
+      preflight,
+      placeOf: async (request, reply, ok) => {
+        const place = await guardianLinksOf(request, reply, ok);
+        // A guardian's session acts for itself here: the child is named in the request.
+        if (place === null) return null;
+        return { spec: place.spec, links: place.links, me: place.me, row: place.row, keyColumn: place.session.grant.column, found: place.found, connectionId: place.connectionId, timezone: place.timezone };
+      },
+      contextOf: (request, ok) => publicWriteContext(request, ok),
+      wrote: async (request, ok, action, table, row) => {
+        const pk = Object.fromEntries(table.primaryKey.map((column) => [column, row[column]]));
+        await auditWrite(request, ok, action, {}, { connectionId: ok.key.connectionId, table: table.id, pk, label: pkLabel(table, pk) });
+        invalidateWidgetData(app, ok.key.connectionId, table.id);
+      },
+      mapError: refuseWrite,
+      settingOf: (connectionId, table, column) => switches.value(connectionId, table, column),
+      personal: (request) => void personal.add(request),
+    });
 
     /* ------------------------------------------------------------------ seats */
 
@@ -7812,6 +7872,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
           }
           return { customerKey: rowKeyOf(account.found.table, account.row), email };
         },
+        buyerRefused,
         childOf: async (_request, reply, ok, child) => {
           // The guardian's own proved session (`person` has checked it), and a link of theirs that reaches the child now.
           const session = ok.session;
