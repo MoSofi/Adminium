@@ -481,6 +481,14 @@ export function RemoveSampleDataDialog({
                     })}
                   </ul>
                 </div>
+                {data.moving === true ? (
+                  <Alert role="status" tone="info" title={t('studio:sampleData.movingTitle', 'Adminium is still at work on it')}>
+                    {t(
+                      'studio:sampleData.movingBody',
+                      'It is still writing records of this sample data, so what stays cannot be listed yet. Sample records you changed, and those your own records use, stay in any case.',
+                    )}
+                  </Alert>
+                ) : null}
                 {data.kept.length === 0 ? null : (
                   <div className="overflow-hidden rounded-[12px] border border-border" data-testid="sample-remove-kept">
                     <div className="bg-pos-soft px-3.5 py-[9px] text-[10.5px] font-extrabold uppercase tracking-[0.06em] text-pos">

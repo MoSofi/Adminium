@@ -175,8 +175,8 @@ export interface SampleDataDeps {
 /** How long a removal somebody waits for goes on looking while the list moves under it, and one that runs as a job. */
 const REQUEST_WAIT_MS = 30_000;
 const JOB_WAIT_MS = 300_000;
-/** What the dialog that comes before it waits, at most: then it says what it saw last. */
-const PREVIEW_WAIT_MS = 15_000;
+/** What the dialog that comes before it waits, at most: then it says that what would be kept cannot be told yet. */
+const PREVIEW_WAIT_MS = 8_000;
 /** A row a job has written is entered in the list a moment later: how long a removal gives it. */
 const LIST_SETTLES_MS = 250;
 
@@ -2696,12 +2696,12 @@ export function createSampleDataService(deps: SampleDataDeps) {
     async removePreview(app: SampleApp) {
       const connectionId = await connectionOf(app);
       const ledger = await ledgerRecord(app, connectionId);
-      if (ledger === undefined) return { tables: [], kept: [], changed: [], total: 0 };
+      if (ledger === undefined) return { tables: [], kept: [], changed: [], total: 0, moving: false };
       await runIntrospection({ manager: deps.manager, meta: deps.meta, connectionId });
       const handle = await deps.manager.data(connectionId);
       const view = await viewFor(connectionId);
       // A row another installed app's sample lists too stays where it is, as that app's: not removed, not "kept".
-      const { names, rows, analysis } = await settledLook(app, connectionId, handle, view, ledger.tableName, {
+      const { names, rows, analysis, moving } = await settledLook(app, connectionId, handle, view, ledger.tableName, {
         keepChanged: true,
         until: Date.now() + Math.min(PREVIEW_WAIT_MS, deps.removalWaits?.request ?? PREVIEW_WAIT_MS),
       });
@@ -2715,8 +2715,11 @@ export function createSampleDataService(deps: SampleDataDeps) {
         const value = column === null ? undefined : analysis.current.get(row.seq)?.[column];
         return value === undefined || value === null || value === '' ? null : String(value);
       };
+      const tables = [...counts.entries()].map(([ref, count]) => ({ ref, count }));
+      // Adminium is writing still: a row it has just made would pass for the owner's here, and one it moved for a change of theirs.
+      if (moving) return { tables, kept: [], changed: [], total: rows.length, moving };
       return {
-        tables: [...counts.entries()].map(([ref, count]) => ({ ref, count })),
+        tables,
         kept: rows
           .filter((row) => analysis.used.has(row.seq))
           .map((row) => ({ ref: row.table_ref, label: row.label, title: titleOf(row), usedBy: analysis.used.get(row.seq)! })),
@@ -2729,6 +2732,7 @@ export function createSampleDataService(deps: SampleDataDeps) {
             columns: analysis.changed.get(row.seq)!,
           })),
         total: rows.length,
+        moving,
       };
     },
 
@@ -2785,7 +2789,8 @@ export function createSampleDataService(deps: SampleDataDeps) {
       const names = await sampleNames(connectionId, app.key, [...sectionKeysOf(app), ...prefixesIn(read)]);
       const { only, held } = opts;
       // What this removal has kept already is looked at with the rest, so that its parts stay with it.
-      const all = read.map((row) => (held?.has(row.seq) === true && row.table_ref.startsWith(KEPT_PREFIX) ? { ...row, table_ref: row.table_ref.slice(KEPT_PREFIX.length) } : row));
+      const stays = new Set(read.filter((row) => held?.has(row.seq) === true && row.table_ref.startsWith(KEPT_PREFIX)).map((row) => row.seq));
+      const all = read.map((row) => (stays.has(row.seq) ? { ...row, table_ref: row.table_ref.slice(KEPT_PREFIX.length) } : row));
       const missing = (row: LedgerRow) => safeTable(view, names[row.table_ref] ?? row.table_ref) === null;
       // An entry whose table no longer resolves (an add-on removed with its tables): out of the ledger, counted nowhere.
       const ghosts = all.filter((row) => isSampleRow(row) && missing(row)).map((row) => row.seq);
@@ -2794,7 +2799,7 @@ export function createSampleDataService(deps: SampleDataDeps) {
       // A row another installed app's sample lists too is not this app's alone to delete: it leaves this ledger and stays.
       const shared = await alsoAnothers(app, connectionId, handle, view, names, resolved);
       const rows = resolved.filter((row) => !shared.has(row.seq));
-      const analysis = await analyse(handle, view, names, rows, opts.keepChanged, await deps.storedRefs?.(connectionId), typedAmong(connectionId), held);
+      const analysis = await analyse(handle, view, names, rows, opts.keepChanged, await deps.storedRefs?.(connectionId), typedAmong(connectionId), stays);
       if (analysis.used.size > 0 || analysis.changed.size > 0) await pause(LIST_SETTLES_MS);
       const print = listPrint(read);
       const moving = listPrint(await ledgerRows(handle, list)) !== print;

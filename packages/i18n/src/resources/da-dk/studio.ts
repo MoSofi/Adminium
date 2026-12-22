@@ -4554,6 +4554,8 @@ export default {
     "removeConfirm": "Fjern",
     "laterTitle": "Resten forsvinder af sig selv",
     "laterBody": "Adminium skriver stadig poster i disse eksempeldata. Det, der er tilbage, fjernes, så snart det er færdigt, som regel inden for få minutter.",
+    "movingTitle": "Adminium arbejder stadig på dem",
+    "movingBody": "Det skriver stadig poster i disse eksempeldata, så det kan endnu ikke vises, hvad der bliver. Eksempelposter, du har ændret, og dem, dine egne poster bruger, bliver under alle omstændigheder.",
     "banner": "Eksempeldata er indlæst",
     "bannerRemove": "Fjern dem",
     "addOnAddBody": "Nogle få eksempelposter i tilføjelsens egne tabeller. Intet andet berøres.",

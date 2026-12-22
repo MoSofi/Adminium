@@ -4554,6 +4554,8 @@ export default {
     "removeConfirm": "Remove",
     "laterTitle": "The rest goes by itself",
     "laterBody": "Adminium is still writing records of this sample data. It removes what is left as soon as it has finished, usually within a few minutes.",
+    "movingTitle": "Adminium is still at work on it",
+    "movingBody": "It is still writing records of this sample data, so what stays cannot be listed yet. Sample records you changed, and those your own records use, stay in any case.",
     "banner": "Sample data is loaded",
     "bannerRemove": "Remove it",
     "addOnAddBody": "A few example records in the add-on’s own tables. Nothing else is touched.",

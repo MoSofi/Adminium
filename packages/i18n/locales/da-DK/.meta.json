@@ -53467,6 +53467,14 @@
     "status": "mt",
     "srcHash": "db7b8a38ad23"
   },
+  "studio.sampleData.movingBody": {
+    "status": "mt",
+    "srcHash": "967a6defda9e"
+  },
+  "studio.sampleData.movingTitle": {
+    "status": "mt",
+    "srcHash": "82153758b88f"
+  },
   "studio.sampleData.none": {
     "status": "mt",
     "srcHash": "b706df6d7a81"

@@ -4554,6 +4554,8 @@ export default {
     "removeConfirm": "Odstranit",
     "laterTitle": "Zbytek zmizí sám",
     "laterBody": "Adminium ještě zapisuje záznamy těchto ukázkových dat. Jakmile skončí, odstraní i zbytek, obvykle během několika minut.",
+    "movingTitle": "Adminium na tom ještě pracuje",
+    "movingBody": "Ještě zapisuje záznamy těchto ukázkových dat, takže zatím nelze vypsat, co zůstane. Ukázkové záznamy, které jste změnili, a ty, které používají vaše vlastní záznamy, zůstanou v každém případě.",
     "banner": "Ukázková data jsou načtena",
     "bannerRemove": "Odstranit je",
     "addOnAddBody": "Několik ukázkových záznamů ve vlastních tabulkách doplňku. Ničeho jiného se to nedotkne.",

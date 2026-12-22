@@ -684,6 +684,8 @@ export interface SampleRemovePlan {
   /** Sample records you changed since they were added. */
   changed: { ref: string; label: string | null; title: string | null; columns: string[] }[];
   total: number;
+  /** Adminium is still writing rows of this sample: what would be kept cannot be told yet. */
+  moving?: boolean;
 }
 
 /**

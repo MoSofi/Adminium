@@ -1612,6 +1612,8 @@ export const sampleRemovePlanReply = z.object({
     z.object({ ref: z.string(), label: z.string().nullable(), title: z.string().nullable(), columns: z.array(z.string()) }),
   ),
   total: z.number(),
+  /** Adminium is still writing rows of this sample: what would be kept, and what was changed, cannot be told yet, so none is listed. */
+  moving: z.boolean(),
 });
 
 export const sampleRemoveBody = z.object({ keepChanged: z.boolean().default(true) }).strict();

@@ -145,7 +145,7 @@ describe.each(LEGS)('a removal while Adminium is at work — %s', (dialect, avai
       if (nth === 1) await jobMakes('bookings', { class_id: yoga, person_id: eva });
     };
     const plan = (await s!.send('owner', 'POST', '/api/v1/apps/club/sample-data/remove-plan')).json() as { kept: unknown[]; changed: unknown[]; total: number };
-    expect(plan).toMatchObject({ kept: [], changed: [], total: 7 });
+    expect(plan).toMatchObject({ kept: [], changed: [], total: 7, moving: false });
   }, 120_000);
 
   it.runIf(available)('waits for the entry of a row a job has just written', async () => {
@@ -213,6 +213,8 @@ describe.each(LEGS)('a removal while Adminium is at work — %s', (dialect, avai
     onRead = async () => {
       await jobMakes('bookings', { class_id: yoga, person_id: eva });
     };
+    // The dialog before it names nothing of a job's as the owner's either.
+    expect((await s!.send('owner', 'POST', '/api/v1/apps/club/sample-data/remove-plan')).json()).toMatchObject({ kept: [], changed: [], moving: true });
     expect(await remove(false)).toMatchObject({ removed: 0, kept: 0, later: true });
     onRead = null;
     expect(await left()).toMatchObject({ people: 2, classes: 2 });

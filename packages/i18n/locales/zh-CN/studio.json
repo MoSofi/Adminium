@@ -4544,6 +4544,8 @@
     "removeConfirm": "删除",
     "laterTitle": "其余部分会自动删除",
     "laterBody": "Adminium 仍在写入这份示例数据的记录。写完后会自动删除剩余部分，通常只需几分钟。",
+    "movingTitle": "Adminium 仍在处理这份数据",
+    "movingBody": "它仍在写入这份示例数据的记录，因此暂时无法列出会保留哪些。你修改过的示例记录，以及你自己的记录正在使用的示例记录，都会保留。",
     "banner": "示例数据已加载",
     "bannerRemove": "删除",
     "addOnAddBody": "在该扩展自己的表中添加几条示例记录。不会改动其他任何内容。",

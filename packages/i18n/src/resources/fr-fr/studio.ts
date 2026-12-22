@@ -4554,6 +4554,8 @@ export default {
     "removeConfirm": "Retirer",
     "laterTitle": "Le reste part tout seul",
     "laterBody": "Adminium écrit encore des enregistrements de ces données d’exemple. Il retire ce qui reste dès qu’il a terminé, en général en quelques minutes.",
+    "movingTitle": "Adminium y travaille encore",
+    "movingBody": "Il écrit encore des enregistrements de ces données d’exemple : ce qui reste ne peut pas encore être listé. Les enregistrements d’exemple que vous avez modifiés, et ceux que vos propres enregistrements utilisent, restent dans tous les cas.",
     "banner": "Les données d’exemple sont chargées",
     "bannerRemove": "Les retirer",
     "addOnAddBody": "Quelques exemples d’enregistrements dans les tables du module. Rien d’autre n’est modifié.",

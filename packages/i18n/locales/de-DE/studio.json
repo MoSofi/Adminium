@@ -4544,6 +4544,8 @@
     "removeConfirm": "Entfernen",
     "laterTitle": "Der Rest verschwindet von selbst",
     "laterBody": "Adminium schreibt noch Datensätze dieser Beispieldaten. Was übrig ist, wird entfernt, sobald das fertig ist, meist in wenigen Minuten.",
+    "movingTitle": "Adminium arbeitet noch daran",
+    "movingBody": "Es schreibt noch Datensätze dieser Beispieldaten, deshalb lässt sich noch nicht auflisten, was bleibt. Beispieldatensätze, die Sie geändert haben oder die Ihre eigenen Datensätze nutzen, bleiben auf jeden Fall.",
     "banner": "Beispieldaten sind geladen",
     "bannerRemove": "Entfernen",
     "addOnAddBody": "Einige Beispieldatensätze in den eigenen Tabellen des Add-ons. Sonst wird nichts verändert.",

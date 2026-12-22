@@ -458,13 +458,16 @@ describe('the app’s sample data', () => {
 
   it('says that the rest goes by itself when Adminium is still writing rows of it', async () => {
     removesLater = true;
+    removePlan = { ...removePlan, kept: [], changed: [], moving: true };
     sample = { ...sample, loaded: true, total: 31, addedAt: Date.UTC(2026, 8, 22), tables: [], available: null };
     await renderPage();
     const card = await screen.findByTestId('app-sample-data');
     await userEvent.click(await within(card).findByRole('button', { name: 'Remove sample data' }));
     const dialog = await screen.findByRole('dialog');
     await within(dialog).findByTestId('sample-remove-tables');
+    expect(within(dialog).getByRole('status').textContent).toContain('what stays cannot be listed yet');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Remove' }));
+    await waitFor(() => expect(within(dialog).queryByTestId('sample-remove-tables')).toBeNull());
     expect((await within(dialog).findByRole('status')).textContent).toContain('Adminium is still writing records of this sample data.');
     expect(within(dialog).queryByRole('button', { name: 'Remove' })).toBeNull();
     await userEvent.click(within(dialog).getAllByRole('button', { name: 'Close' }).at(-1)!);
