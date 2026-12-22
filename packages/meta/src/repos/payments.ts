@@ -262,6 +262,8 @@ export interface AttemptProblem {
   message: string;
   /** How much is owed back, where that is less than was taken (`REFUND_OWED`). */
   amount?: string;
+  /** Why the payment service refused, in its own words (`REFUND_OWED`): for the people who manage payments. */
+  reason?: string;
 }
 
 export interface CreateAttemptInput {

@@ -9,13 +9,14 @@ import Fastify, { type FastifyInstance } from 'fastify';
 import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { createDemoSubscriptionProvider, type DemoSubscriptionStyle } from '@adminium/add-on-contracts';
-import type { Membership } from '@adminium/meta';
+import { createDemoSubscriptionProvider, providerError, type DemoSubscriptionStyle, type ProviderError } from '@adminium/add-on-contracts';
+import { refundsRepo, type Membership } from '@adminium/meta';
 
 import { dsnCryptoFromSecret } from '../src/connections/crypto.js';
 import { errorEnvelope } from '../src/errors.js';
 import { settleMembership } from '../src/memberships/settle.js';
 import { DAY_MS } from '../src/memberships/states.js';
+import { appMembershipsPermission } from '../src/rbac/permissions.js';
 import { membershipStaffRoutes, STAFF_ACTIONS } from '../src/routes/payments/memberships.js';
 import { TEST_SECRET } from './helpers.js';
 import { addInterval, credentials, makeWorld, type World } from './memberships-world.helpers.js';
@@ -32,6 +33,11 @@ for (const engine of META_ENGINES) {
     /** What was asked of the service that makes or changes something there. */
     let asked: string[];
     let refunds: string[];
+    /** Why the service refuses the next thing asked of it, by call. */
+    let refuses: Partial<Record<string, ProviderError>>;
+    /** What the person at the panel may do; everything when null. */
+    let mayOnly: string[] | null;
+    let warned: unknown[];
 
     const open = async (style: DemoSubscriptionStyle = 'card') => {
       w = await makeWorld(engine, { at: T0, style });
@@ -42,6 +48,9 @@ for (const engine of META_ENGINES) {
       w.clock.now = T0 + 2 * DAY_MS;
       asked = [];
       refunds = [];
+      refuses = {};
+      mayOnly = null;
+      warned = [];
       const deps = w.deps();
       const watched = {
         ...deps,
@@ -53,6 +62,7 @@ for (const engine of META_ENGINES) {
           for (const call of ['ensurePrice', 'changePrice', 'cancel', 'undoCancel', 'pause', 'resume'] as const) {
             (provider as Record<string, unknown>)[call] = async (...args: unknown[]) => {
               asked.push(call);
+              if (refuses[call] !== undefined) return refuses[call];
               return await (real[call] as (...all: unknown[]) => Promise<unknown>)(...args);
             };
           }
@@ -68,15 +78,20 @@ for (const engine of META_ENGINES) {
       // A payment manager who is an owner: who may do what is proved by the routes' own suite.
       app.decorate('rbac', { audit: async () => undefined, resolve: async () => ({ superAdmin: true }) } as never);
       app.addHook('onRequest', async (request) => {
-        Object.assign(request, { user: { id: 'usr_1', name: 'Selma', email: 'selma@studio.test' }, can: async () => true });
+        Object.assign(request, { user: { id: 'usr_1', name: 'Selma', email: 'selma@studio.test' }, can: async (permission: string) => mayOnly === null || mayOnly.includes(permission) });
       });
       await app.register(
         membershipStaffRoutes({
           meta: w.meta,
           sources: deps.sources as never,
-          actions: watched as never,
-          refund: async (_request, _attempt, amount) => {
+          actions: { ...watched, app: { log: { warn: (fields: unknown) => void warned.push(fields) } } } as never,
+          refund: async (_request, attemptId, amount, key) => {
             refunds.push(amount);
+            // As the refund flow keeps one the service refuses at once.
+            if (refuses['refund'] !== undefined) {
+              const { refund } = await refundsRepo(w.meta).create({ attemptId, paymentId: null, provider: 'demo', mode: 'test', paymentRef: 'pi_1', amount, currency: 'EUR', reason: 'requested_by_customer', note: null, idempotencyKey: key, requestedBy: null, source: 'staff' } as never, w.clock.now);
+              await refundsRepo(w.meta).move(refund.id, 'failed', { failureMessage: refuses['refund'].providerMessage }, w.clock.now);
+            }
             return true;
           },
           policy: { allows: () => ({ allowed: true }) } as never,
@@ -195,6 +210,60 @@ for (const engine of META_ENGINES) {
       expect(refunds).toEqual([panel.unused.amount]);
       expect((await atService()).status).toBe('ended');
       expect((await now()).status).toBe('ended');
+    });
+
+    it('cancels now, and says that the refund is owed when the service refuses it', async () => {
+      await open();
+      refuses['refund'] = providerError('REFUND_REFUSED', 'Try again from 2027-01-12.');
+      const done = await act({ action: 'cancel-now', refund: '15.00' });
+      expect(done.json().data).toEqual({ done: true, refunded: false, owed: { amount: '15.00', reason: 'Try again from 2027-01-12.' } });
+      expect((await now()).status).toBe('ended');
+    });
+
+    it('says it too for a letter whose end passed while it waited', async () => {
+      await open();
+      await renewed(1);
+      w.clock.now = addInterval(T0, 'month', 1) + 2 * DAY_MS;
+      refuses['refund'] = providerError('REFUND_REFUSED', 'Try again from 2027-02-12.');
+      const body = { action: 'record-cancel', receivedAt: new Date(addInterval(T0, 'month', 1) - DAY_MS).toISOString(), kind: 'ordinary', reason: null, endsOn: null };
+      expect((await act(body)).json().data).toMatchObject({ done: true, refunded: false, owed: { amount: '30.00', reason: 'Try again from 2027-02-12.' }, request: false });
+      expect((await now()).status).toBe('ended');
+    });
+
+    it('tells the desk that a refund is owed, not the service’s reason', async () => {
+      await open();
+      await renewed(1);
+      w.clock.now = addInterval(T0, 'month', 1) + 2 * DAY_MS;
+      refuses['refund'] = providerError('REFUND_REFUSED', 'Try again from 2027-02-12.');
+      mayOnly = [appMembershipsPermission('studio')];
+      const body = { action: 'record-cancel', receivedAt: new Date(addInterval(T0, 'month', 1) - DAY_MS).toISOString(), kind: 'ordinary', reason: null, endsOn: null };
+      expect((await act(body)).json().data.owed).toEqual({ amount: '30.00', reason: null });
+    });
+
+    it('says why the service refused to who manages payments, and only that it could not be done to the desk', async () => {
+      await open();
+      refuses = { cancel: providerError('INVALID_REQUEST', 'This mandate is being replaced until 2027-01-12.'), ensurePrice: providerError('PERMISSION_MISSING', 'The key may not make prices.') };
+      const refusalOf = async (body: Record<string, unknown>) => {
+        const answer = await act(body);
+        return [answer.statusCode, answer.json().error.details];
+      };
+      expect(await refusalOf({ action: 'cancel' })).toEqual([422, { reason: 'service-away', said: 'This mandate is being replaced until 2027-01-12.' }]);
+      expect(await refusalOf({ action: 'cancel-now', refund: null })).toEqual([422, { reason: 'service-away', said: 'This mandate is being replaced until 2027-01-12.' }]);
+      expect(await refusalOf({ action: 'change', plan: '8' })).toEqual([422, { reason: 'service-away', said: 'The key may not make prices.' }]);
+      // Nothing to say of a service that did not answer.
+      refuses = { cancel: providerError('UNAVAILABLE', 'The payment service could not be reached.', true) };
+      expect(await refusalOf({ action: 'cancel' })).toEqual([422, { reason: 'service-away' }]);
+      refuses = { cancel: providerError('INVALID_REQUEST', 'This mandate is being replaced until 2027-01-12.') };
+      mayOnly = [appMembershipsPermission('studio')];
+      expect(await refusalOf({ action: 'cancel' })).toEqual([422, { reason: 'service-away' }]);
+      expect(await now()).toMatchObject({ status: 'active', cancelAtPeriodEnd: false, nextPlanKey: null });
+    });
+
+    it('logs why a service cannot be asked at all', async () => {
+      await open();
+      w.away.on = true;
+      expect((await act({ action: 'cancel' })).statusCode).toBe(422);
+      expect(warned).toEqual([{ provider: 'demo', mode: 'test', code: 'NOT_INSTALLED' }]);
     });
 
     it('moves the member to the plan’s new price: charged from the promised day', async () => {

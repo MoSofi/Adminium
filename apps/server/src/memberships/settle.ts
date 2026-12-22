@@ -289,8 +289,8 @@ export async function settleMembership(deps: SettleDeps, membershipId: string): 
   for (const kept of await repo.periodsOf(membership.id)) {
     if (kept.attemptId === null || (kept.state !== 'paid' && kept.state !== 'refunded' && kept.state !== 'disputed')) continue;
     const money = await moneyStateOfAttempt(deps.meta, kept.attemptId);
-    // Withdrawn from: a charge confirmed since, or one whose refund failed, is looked at again.
-    if (membership.withdrawal !== null && money === 'paid') await deps.withdrawnCharge?.(kept.attemptId);
+    // Withdrawn from, or ended by staff with a refund: a charge confirmed since, or one whose refund failed, is looked at again.
+    if ((membership.withdrawal !== null || membership.status === 'ended') && money === 'paid') await deps.withdrawnCharge?.(kept.attemptId);
     if (money === null || money === kept.state) continue;
     // When the bank opened the dispute, as the payment half keeps it, for the panel.
     const opened = money === 'disputed' && kept.disputedAt === null ? ((await paymentAttemptsRepo(deps.meta).byId(kept.attemptId))?.dispute?.at ?? now()) : null;

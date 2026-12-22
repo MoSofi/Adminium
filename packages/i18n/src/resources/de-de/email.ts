@@ -1489,6 +1489,7 @@ export default {
     "heading": "Ihre Mitgliedschaft endet am {endsOn}",
     "ends": "Ihre Mitgliedschaft ist gekündigt. Sie endet am {endsOn}, danach wird nichts mehr berechnet.",
     "refund": "Wir erstatten Ihnen {refund} auf dem Weg, auf dem Sie gezahlt haben.",
+    "refundOwed": "Wir schulden Ihnen eine Rückzahlung von {refund}. Sie konnte noch nicht ausgezahlt werden: Wir sorgen dafür, dass Sie sie erhalten.",
     "notice": "Bewahren Sie diese E-Mail für Ihre Unterlagen auf.",
     "footer": "{appName}"
   },

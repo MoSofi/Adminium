@@ -149,6 +149,7 @@ import { followDocumentStatus } from './document-status.js';
 import { writeCreditNotes } from './credit-notes.js';
 import { writeMoneyEvents } from './money-events.js';
 import type { RecordDeps } from './record-deps.js';
+import { saidForLog } from './said.js';
 import { noteKeyRefused } from './services.js';
 
 export const PAYMENTS_REFUND_JOB = 'payments.refund';
@@ -429,6 +430,7 @@ async function askOnce(deps: RefundDeps, asked: RefundRow): Promise<RefundRow> {
     }
     // A refused key pauses the service as it does when a payment meets it.
     if (answer.code === 'CREDENTIALS_REFUSED') await noteKeyRefused(deps.meta, refund.provider, refund.mode as PaymentMode, answer.providerMessage, nowOf(deps)).catch(() => false);
+    deps.log?.warn({ refund: refund.id, provider: refund.provider, mode: refund.mode, code: answer.code, said: saidForLog(answer.providerMessage) }, 'refund refused by the payment service');
     return moveTo(deps, refund, 'failed', { failureMessage: answer.providerMessage.slice(0, 2000) || 'The payment service refused the refund.' });
   }
   return follow(deps, refund, answer);

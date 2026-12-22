@@ -1479,6 +1479,7 @@
     "heading": "您的会员资格将于 {endsOn} 结束",
     "ends": "您的会员资格已取消，将于 {endsOn} 结束，此后不再收费。",
     "refund": "我们将以您的付款方式退还 {refund}。",
+    "refundOwed": "我们应退还您 {refund}。这笔款项尚未能付出：我们会确保您收到。",
     "notice": "请保留此邮件以备查。",
     "footer": "{appName}"
   },

@@ -208,6 +208,7 @@ export default {
       "selfDeleted": "Mitgliedschaften von {app}, für die weiter abgebucht wird, obwohl die zahlende Person ihre Daten selbst gelöscht hat: {n}. Sie kann sich nicht mehr anmelden, um zu kündigen. Es wurde nichts gekündigt oder erstattet. Sehen Sie unter Zahlungen → Mitgliedschaften nach, kündigen Sie jede davon und zahlen Sie zurück, was seitdem abgebucht wurde.",
       "refundOwedTitle": "Eine Rückzahlung steht aus",
       "refundOwed": "Ein Mitglied von {app} hat widerrufen, und der Zahlungsdienst hat {amount} nicht zurückgezahlt. Zahlen Sie den Betrag bis {date} auf anderem Weg zurück, etwa per Überweisung.",
+      "refundOwedEnded": "Eine Mitgliedschaft von {app} wurde mit einer Rückzahlung beendet, und der Zahlungsdienst hat {amount} nicht zurückgezahlt. Erstatten Sie den Betrag später erneut unter Zahlungen oder zahlen Sie ihn auf anderem Weg zurück.",
       "pauseFeeOwed": "Eine Pause bei {app} wurde vor ihrem Beginn zurückgenommen, und der Zahlungsdienst hat die Gebühr von {amount} nicht zurückgezahlt. Zahlen Sie sie auf anderem Weg zurück, etwa per Überweisung.",
       "pauseFeeByHand": "Eine Pause bei {app} wurde vor ihrem Beginn zurückgenommen. Die Gebühr von {amount} wurde von Hand kassiert: Geben Sie sie auf demselben Weg zurück.",
       "endedTalking": "Eine Mitgliedschaft wurde hier beendet, doch ihr Abonnement bei {provider} meldet sich weiter. Prüfen Sie, ob {provider} keine Zahlungen mehr einzieht.",
@@ -217,7 +218,8 @@ export default {
       "cancelFormSerious": "{name} ({address}) hat die Mitgliedschaft bei {app} aus wichtigem Grund gekündigt: „{reason}“. Sie endet am {ends}, wenn Sie den Grund nicht anerkennen und sie früher beenden. Klären Sie es mit dem Mitglied über die hinterlegte Adresse und entscheiden Sie dann unter Zahlungen → Mitgliedschaften: Das Mitglied erhält Ihre Entscheidung per E-Mail.",
       "cancelFormSeriousWaiting": "Eine Kündigung bei {app} aus wichtigem Grund wartet auf die Entscheidung der Inhaberin oder des Inhabers.",
       "cancelLetterSerious": "Eine Kündigung von {app} aus wichtigem Grund, die per Brief oder E-Mail einging, wartet unter Zahlungen → Mitgliedschaften auf Ihre Entscheidung."
-    }
+    },
+    "serviceSaid": "Der Zahlungsdienst meldete: „{said}“"
   },
   "refund": {
     "step1": "Schritt 1 von 2",
@@ -281,7 +283,8 @@ export default {
       "amount": "Betrag",
       "amountErr": "Geben Sie einen Betrag über null und höchstens {amount} ein.",
       "done": "Die Mitgliedschaft ist beendet.",
-      "doneNoRefund": "Die Mitgliedschaft ist beendet. Die Erstattung ist nicht durchgegangen: Erstatten Sie den Zeitraum von Hand.",
+      "doneOwed": "Die Mitgliedschaft ist beendet. Dem Mitglied steht eine Rückzahlung von {amount} zu: Der Zahlungsdienst hat sie nicht ausgeführt.",
+      "doneNothingLeft": "Die Mitgliedschaft ist beendet. Es wurde nichts weiter erstattet: Das Gezahlte wurde bereits zurückgegeben.",
       "doneRefund": "Die Mitgliedschaft ist beendet. {amount} ist auf dem Weg zurück.",
       "keep": "Mitgliedschaft behalten",
       "nothingOnline": "Für den laufenden Zeitraum wurde nichts online bezahlt, daher wird hier nichts erstattet.",
@@ -348,7 +351,8 @@ export default {
       "plan": "Diesen Tarif gibt es nicht.",
       "samePlan": "Das Mitglied hat diesen Tarif bereits.",
       "samePrice": "Das Mitglied zahlt diesen Preis bereits.",
-      "serviceAway": "Der Zahlungsdienst hat nicht geantwortet. Nichts wurde geändert. Versuchen Sie es später erneut."
+      "serviceAway": "Der Zahlungsdienst hat nicht geantwortet. Nichts wurde geändert. Versuchen Sie es später erneut.",
+      "serviceRefused": "Der Zahlungsdienst hat das abgelehnt, und nichts wurde geändert. Er meldete: „{reason}“"
     },
     "kind": {
       "difference": "Upgrade-Differenz",
@@ -538,6 +542,7 @@ export default {
     "offer": {
       "waiting": "Neuer Preis {amount} ab {date} angeboten: Das Mitglied hat noch nicht zugestimmt und zahlt bis dahin {previous}.",
       "accepted": "Das Mitglied hat dem neuen Preis {amount} am {date} zugestimmt."
-    }
+    },
+    "serviceSaid": "Der Zahlungsdienst meldete: „{reason}“"
   }
 } as const;

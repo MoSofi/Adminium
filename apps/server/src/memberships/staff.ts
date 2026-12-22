@@ -20,11 +20,11 @@
  */
 import { addInterval, isProviderError, sameAmount } from '@adminium/add-on-contracts';
 import type { MembershipEntry } from '@adminium/manifest';
-import { membershipsRepo, type Membership, type MembershipPeriod, type MembershipSettings } from '@adminium/meta';
+import { membershipsRepo, paymentAttemptsRepo, type Membership, type MembershipPeriod, type MembershipSettings } from '@adminium/meta';
 
 import type { ConnectionManager } from '../connections/manager.js';
 import type { PayableSources } from '../payments/payables.js';
-import { servicePrice, type ActionAnswer, type ActionDeps } from './actions.js';
+import { serviceAway, serviceLookup, servicePrice, type ActionAnswer, type ActionDeps } from './actions.js';
 import { differenceOf, periodPaid, readPlan, voidAhead, writeDue } from './link.js';
 import { mirrorMember, mirrorPeriodState } from './mirror.js';
 import { pauseLeft } from './pause-rows.js';
@@ -35,6 +35,7 @@ import { DAY_MS } from './states.js';
 import { TRIAL_END_NOTICE_MS } from './trials.js';
 import { offerPrice, priceConsentOn } from './price-consent.js';
 import { memberPageOf, sendEndingNotice, type UkNoticeDeps } from './uk.js';
+import { giveBackAtEnd, isOwed, type GiveBackDeps } from './give-back.js';
 
 /** The least notice of a dearer price. */
 export const PRICE_NOTICE_MS = 30 * DAY_MS;
@@ -45,8 +46,7 @@ const AWAY = 'The payment service cannot be reached now. Try again later.';
 
 async function serviceOf(deps: ActionDeps, membership: Membership) {
   if (membership.way !== 'provider' || membership.provider === null || membership.subscriptionRef === null) return null;
-  const lookup = await deps.subscriptionFor(membership.provider, membership.mode);
-  return lookup.ok ? lookup.provider : null;
+  return (await serviceLookup(deps, membership))?.provider ?? null;
 }
 
 async function moved(deps: ActionDeps, entry: MembershipEntry, membership: Membership, change: Parameters<ReturnType<typeof membershipsRepo>['move']>[2], at: number): Promise<Membership | null> {
@@ -62,9 +62,9 @@ export async function pauseMembership(deps: ActionDeps, entry: MembershipEntry, 
   if (membership.way === 'trial') return refused('NOT_SUPPORTED', 'A trial cannot be paused.');
   if (membership.way === 'provider') {
     const service = await serviceOf(deps, membership);
-    if (service === null) return refused('SERVICE_AWAY', AWAY);
+    if (service === null) return serviceAway(null, AWAY);
     const answer = await service.pause(membership.subscriptionRef!);
-    if (isProviderError(answer)) return answer.code === 'NOT_SUPPORTED' ? refused('NOT_SUPPORTED', 'This payment service cannot pause a membership.') : refused('SERVICE_AWAY', AWAY);
+    if (isProviderError(answer)) return answer.code === 'NOT_SUPPORTED' ? refused('NOT_SUPPORTED', 'This payment service cannot pause a membership.') : serviceAway(answer, AWAY);
   } else {
     // A renewal written ahead is not charged.
     await voidAhead(deps, entry, membership, at);
@@ -100,11 +100,11 @@ async function resumeIt(deps: ActionDeps, entry: MembershipEntry, membership: Me
   const ahead = !begun && membership.paidThrough !== null && membership.pauseFrom! > membership.paidThrough;
   if (membership.way === 'provider' && !begun && !ahead) {
     const service = await serviceOf(deps, membership);
-    if (service === null) return refused('SERVICE_AWAY', AWAY);
+    if (service === null) return serviceAway(null, AWAY);
     const answer = await service.resume(membership.subscriptionRef!, { idempotencyKey: `mbu:${membership.id}:${String(membership.version)}`, at: 'renewal' });
     // The paid period ended at the service meanwhile: the pause has begun there, and resuming charges a fresh period.
     if (isProviderError(answer)) {
-      if (answer.code !== 'INVALID_REQUEST') return refused('SERVICE_AWAY', AWAY);
+      if (answer.code !== 'INVALID_REQUEST') return serviceAway(answer, AWAY);
       // Never paused there (it could not be reached when the pause was booked): nothing to take back but here.
       const stands = await service.status(membership.subscriptionRef!);
       if (isProviderError(stands) || stands.status !== 'active') return refused('NOT_NOW', 'The pause has begun: resume the membership instead.');
@@ -116,11 +116,11 @@ async function resumeIt(deps: ActionDeps, entry: MembershipEntry, membership: Me
   }
   if (membership.way === 'provider' && !ahead) {
     const service = await serviceOf(deps, membership);
-    if (service === null) return refused('SERVICE_AWAY', AWAY);
+    if (service === null) return serviceAway(null, AWAY);
     // A declined try writes its failed period, so a try again with another card is a new ask, not the old answer replayed.
     const tried = (await membershipsRepo(deps.meta).periodsOf(membership.id)).length;
     const answer = await service.resume(membership.subscriptionRef!, { idempotencyKey: `mbr:${membership.id}:${String(membership.version)}:${String(tried)}` });
-    if (isProviderError(answer)) return answer.code === 'NOT_SUPPORTED' ? refused('NOT_SUPPORTED', 'This payment service resumes by a new sign-up: the member joins again.') : refused('SERVICE_AWAY', AWAY);
+    if (isProviderError(answer)) return answer.code === 'NOT_SUPPORTED' ? refused('NOT_SUPPORTED', 'This payment service resumes by a new sign-up: the member joins again.') : serviceAway(answer, AWAY);
     if (answer.status === 'paused') {
       // The fresh period's charge failed, and the service keeps the subscription paused: the failed period is written down.
       await settleMembership(deps, membership.id).catch(() => undefined);
@@ -164,17 +164,28 @@ export async function runningPeriod(deps: Pick<ActionDeps, 'meta'>, membership: 
 
 export type RefundFn = (attemptId: string, amount: string, key: string) => Promise<boolean>;
 
-/** Ends it now: the service's subscription, the periods due, access; the unused part refunded when staff leave it ticked. */
-export async function cancelNow(deps: ActionDeps & { refund: RefundFn }, entry: MembershipEntry, membership: Membership, refund: string | null): Promise<ActionAnswer & { refunded?: boolean }> {
+/** What became of the refund staff gave as they ended a membership. `owed`: the service gave nothing back, and why, in its own words. */
+export interface EndRefund {
+  refunded?: boolean;
+  owed?: { amount: string; reason: string | null };
+}
+
+/**
+ * Ends it now: the service's subscription, the periods due, access; the
+ * unused part refunded when staff leave it ticked. A refund the service does
+ * not make is owed: said in the answer and in the member's notice, marked on
+ * its payment, and told to the payment managers (`give-back.ts`).
+ */
+export async function cancelNow(deps: ActionDeps & { refund: RefundFn } & Partial<Pick<GiveBackDeps, 'appName' | 'hub'>>, entry: MembershipEntry, membership: Membership, refund: string | null): Promise<ActionAnswer & EndRefund> {
   const at = (deps.now ?? Date.now)();
   if (membership.status === 'ended') return refused('NOT_NOW', 'This membership has ended.');
   const running = refund === null ? null : await runningPeriod(deps, membership, at);
   if (refund !== null && (running === null || running.attemptId === null || Number(refund) > Number(running.amount) || Number(refund) < 0)) return refused('NOT_NOW', 'That refund is more than was paid for this period.');
   if (membership.way === 'provider') {
     const service = await serviceOf(deps, membership);
-    if (service === null) return refused('SERVICE_AWAY', AWAY);
+    if (service === null) return serviceAway(null, AWAY);
     const ended = await service.cancel(membership.subscriptionRef!, { at: 'now' });
-    if (isProviderError(ended) && ended.code !== 'SUBSCRIPTION_ENDED') return refused('SERVICE_AWAY', AWAY);
+    if (isProviderError(ended) && ended.code !== 'SUBSCRIPTION_ENDED') return serviceAway(ended, AWAY);
   }
   const repo = membershipsRepo(deps.meta);
   for (const period of await repo.periodsOf(membership.id)) {
@@ -187,12 +198,14 @@ export async function cancelNow(deps: ActionDeps & { refund: RefundFn }, entry: 
     if (after !== null) break;
     current = await repo.get(membership.id);
   }
-  let refunded: boolean | undefined;
-  if (refund !== null && running !== null && running.attemptId !== null && Number(refund) > 0) refunded = await deps.refund(running.attemptId, refund, `mbn:${running.id}`.padEnd(20, 'x'));
+  const ended = (await repo.get(membership.id)) ?? membership;
+  const attempt = refund === null || running === null || running.attemptId === null || !(Number(refund) > 0) ? null : await paymentAttemptsRepo(deps.meta).byId(running.attemptId);
+  const back = refund === null || running === null || attempt === null ? null : await giveBackAtEnd(deps, ended, running, attempt, refund);
+  const owed = back !== null && isOwed(back) ? { amount: back.amount, reason: back.reason } : null;
+  const refunded = back === null ? undefined : owed === null && Number(back.amount) > 0;
   // Under the UK rules the member is told it ended, and any refund (s.261 DMCCA): staff act on what the member asked.
-  const ended = await membershipsRepo(deps.meta).get(membership.id);
-  if (ended !== null && ended.status === 'ended') await sendEndingNotice(deps, entry, undefined, ended, { endsAt: at, refunded: refunded === true ? refund : null }).catch(() => 'skip');
-  return { ok: true, ...(refunded === undefined ? {} : { refunded }) };
+  if (ended.status === 'ended') await sendEndingNotice(deps, entry, undefined, ended, { endsAt: at, refunded: refunded === true ? back!.amount : null, owed: owed?.amount ?? null }).catch(() => 'skip');
+  return { ok: true, ...(refunded === undefined ? {} : { refunded }), ...(owed === null ? {} : { owed }) };
 }
 
 /** The first renewal at least 30 days away (or `notice`): when a price moved now is first charged. */

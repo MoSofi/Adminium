@@ -42,7 +42,13 @@ export interface NoticeWords {
   title: { key: string; fallback: string };
   body: { key: string; fallback: string };
   values: Record<string, string>;
+  /** What the payment service said of it, in its own words: quoted after the body. */
+  said?: string | null;
 }
+
+/** How much of a service's own words a notice quotes. */
+const SAID_MAX = 300;
+const SERVICE_SAID = { key: 'serviceSaid', fallback: 'The payment service said: “{said}”' };
 
 /**
  * Everyone who may manage payments: each role granting `payments.manage`, and every Super Admin. `owners` narrows it
@@ -137,10 +143,10 @@ export async function tellPaymentManagers(
       const locale = String(i18n.language || 'en-US');
       const words = notice.words(locale);
       // i18n-dynamic-key: each notice names its own words under `payments:notice.`, with the English beside them (a test holds the two together).
-      const say = (part: { key: string; fallback: string }) => i18n.t(`payments:notice.${part.key}`, { defaultValue: part.fallback, ...words.values });
+      const say = (part: { key: string; fallback: string }) => i18n.t(`payments:notice.${part.key}`, { defaultValue: part.fallback, ...words.values, said: words.said?.slice(0, SAID_MAX) ?? '' });
       await notify(
         deps.meta,
-        { userId, kind: notice.kind, ...(notice.actorLabel == null ? {} : { actorLabel: notice.actorLabel }), ...(notice.actorId == null ? {} : { actorId: notice.actorId }), title: say(words.title), body: say(words.body), actionUrl: notice.actionUrl ?? '/studio/payments' },
+        { userId, kind: notice.kind, ...(notice.actorLabel == null ? {} : { actorLabel: notice.actorLabel }), ...(notice.actorId == null ? {} : { actorId: notice.actorId }), title: say(words.title), body: words.said == null || words.said === '' ? say(words.body) : `${say(words.body)} ${say(SERVICE_SAID)}`, actionUrl: notice.actionUrl ?? '/studio/payments' },
         { urgent: notice.urgent === true, at, ...(deps.hub === undefined ? {} : { hub: deps.hub }) },
       );
       told += 1;

@@ -32,7 +32,7 @@ import type { MembershipEntry } from '@adminium/manifest';
 import { membershipsRepo, paymentAttemptsRepo, paymentSettingsRepo, type Membership, type MembershipPeriod, type MembershipPrice, type MembershipSettings, type MetaDb } from '@adminium/meta';
 import { z } from 'zod';
 
-import { giveBack, owedBack, type GiveBackDeps } from './give-back.js';
+import { giveBack, isOwed, owedBack, type GiveBackDeps } from './give-back.js';
 import { mirrorMember, mirrorPeriodState } from './mirror.js';
 import { settleMembership, type SettleDeps } from './settle.js';
 import { differenceOf, readPlan, upgradeLinkNow, voidAhead } from './link.js';
@@ -43,12 +43,36 @@ import { memberPageAllowed } from '../payments/subscription-providers.js';
 
 export const ACTION_REFUSALS = ['NOT_NOW', 'NOT_SUPPORTED', 'SERVICE_AWAY', 'SAME_PLAN', 'NOT_AN_UPGRADE', 'RIGHT_ENDED', 'PAUSES_USED', 'NEEDS_MEMBER'] as const;
 export type ActionRefusal = (typeof ACTION_REFUSALS)[number];
-export type ActionAnswer = { ok: true; url?: string | null; pay?: { periodsTable: string; periodKey: string } } | { ok: false; code: ActionRefusal; message: string };
+export type ActionAnswer = { ok: true; url?: string | null; pay?: { periodsTable: string; periodKey: string } } | ActionRefused;
+/** `said`: a payment service's own reason for its refusal, for the people who manage payments; never for a member. */
+export type ActionRefused = { ok: false; code: ActionRefusal; message: string; said?: string };
 
 const refused = (code: ActionRefusal, message: string): ActionAnswer => ({ ok: false, code, message });
 
 export interface ActionDeps extends SettleDeps {
   now?: () => number;
+}
+
+const AWAY = 'This cannot be done online now. Try again later.';
+
+/** The refusals that say nothing but "not now": the service did not answer, or answered in a way nobody can read. */
+const NOT_ANSWERED: ReadonlySet<string> = new Set(['UNAVAILABLE', 'RATE_LIMITED']);
+
+/** A payment service that could not be asked, or refused (`answer`): its own reason goes along where it gave one. */
+export const serviceAway = (answer: ProviderError | null = null, message = AWAY): ActionRefused => ({
+  ok: false,
+  code: 'SERVICE_AWAY',
+  message,
+  ...(answer === null || NOT_ANSWERED.has(answer.code) || answer.providerMessage === '' ? {} : { said: answer.providerMessage }),
+});
+
+/** The membership's service, or null; why it cannot be asked (switched off, no key) is logged. */
+export async function serviceLookup(deps: Pick<ActionDeps, 'subscriptionFor' | 'app'>, membership: Pick<Membership, 'provider' | 'mode'>) {
+  if (membership.provider === null) return null;
+  const lookup = await deps.subscriptionFor(membership.provider, membership.mode);
+  if (lookup.ok) return lookup;
+  deps.app?.log.warn({ provider: membership.provider, mode: membership.mode, code: lookup.code }, 'memberships: the payment service cannot be asked');
+  return null;
 }
 
 const PORTAL_DOC = (provider: string, mode: PaymentMode) => `membership-portal:${provider}:${mode}`;
@@ -105,12 +129,18 @@ export async function portalWarningsOf(meta: MetaDb, keys: readonly string[]): P
 
 async function lookupOf(deps: ActionDeps, membership: Membership) {
   if (membership.way !== 'provider' || membership.provider === null || membership.subscriptionRef === null) return null;
-  const lookup = await deps.subscriptionFor(membership.provider, membership.mode);
-  return lookup.ok ? lookup : null;
+  return await serviceLookup(deps, membership);
 }
 
 async function serviceOf(deps: ActionDeps, membership: Membership) {
   return (await lookupOf(deps, membership))?.provider ?? null;
+}
+
+/** Whether a member may be sent to a service's page; one on a host its add-on never declared is logged. */
+function pageAllowed(deps: Pick<ActionDeps, 'app'>, lookup: { key: string; redirectHosts: readonly string[] }, url: string, returnUrl: string): boolean {
+  const allowed = memberPageAllowed(lookup, url, returnUrl);
+  if (!allowed) deps.app?.log.warn({ provider: lookup.key }, 'memberships: the payment service answered a page on a host its add-on does not declare');
+  return allowed;
 }
 
 type PriceDeps = Pick<ActionDeps, 'meta' | 'now' | 'subscriptionFor'>;
@@ -132,6 +162,12 @@ async function keptPrice(deps: PriceDeps, membership: Membership, entry: Pick<Me
  * or while the service cannot be reached.
  */
 export async function servicePrice(deps: PriceDeps, membership: Membership, entry: Pick<MembershipEntry, 'members'>, plan: MembershipPlan): Promise<MembershipPrice | null> {
+  const price = await priceAtService(deps, membership, entry, plan);
+  return isProviderError(price) ? null : price;
+}
+
+/** As `servicePrice`, with the service's refusal to make one. */
+async function priceAtService(deps: PriceDeps, membership: Membership, entry: Pick<MembershipEntry, 'members'>, plan: MembershipPlan): Promise<MembershipPrice | ProviderError | null> {
   const { provider } = membership;
   if (provider === null) return null;
   const service = await deps.subscriptionFor(provider, membership.mode);
@@ -140,7 +176,7 @@ export async function servicePrice(deps: PriceDeps, membership: Membership, entr
   if (kept !== null) return kept;
   const terms = priceTerms({ ...membership, provider }, entry, plan);
   const made = await service.provider.ensurePrice({ productKey: terms.productKey, planKey: plan.key, name: plan.name, amount: plan.amount, currency: plan.currency, interval: plan.interval, intervalCount: plan.intervalCount, maxCycles: plan.maxPeriods, idempotencyKey: `mbp:${membership.id}:${plan.key}:${plan.amount}` });
-  return made.ok ? await membershipsRepo(deps.meta).keepPrice(terms, made, (deps.now ?? Date.now)()) : null;
+  return isProviderError(made) ? made : await membershipsRepo(deps.meta).keepPrice(terms, made, (deps.now ?? Date.now)());
 }
 
 /** The moment a cancel takes effect: the paid period's end (the start, of one not begun), or the minimum term's when later. */
@@ -170,7 +206,7 @@ export async function cancelAtEnd(deps: ActionDeps, entry: MembershipEntry, memb
     return { ok: true };
   }
   const service = await serviceOf(deps, membership);
-  if (service === null) return refused('SERVICE_AWAY', 'This cannot be done online now. Try again later.');
+  if (service === null) return serviceAway();
   // Not begun: a later end is one past its start, a minimum term it is bound to.
   const waiting = membership.status === 'scheduled';
   const reached = waiting ? membership.startsAt : membership.paidThrough;
@@ -192,7 +228,7 @@ export async function cancelAtEnd(deps: ActionDeps, entry: MembershipEntry, memb
     // Told now: waiting for the end would let it charge again if this server were off that day. What was paid for still runs here.
     answer = await service.cancel(membership.subscriptionRef!, { at: 'now' });
   }
-  if (isProviderError(answer)) return refused('SERVICE_AWAY', 'This cannot be done online now. Try again later.');
+  if (isProviderError(answer)) return serviceAway(answer);
   // The pause is moot now, and a later end asked for before gives way to this one.
   // One not begun keeps the end it is bound to: nothing is paid yet that would say it.
   const endsOn = waiting && later ? takesAt : null;
@@ -227,12 +263,12 @@ export async function undoCancel(deps: ActionDeps, entry: MembershipEntry, membe
     return moved === null ? refused('NOT_NOW', 'This membership changed meanwhile. Look again.') : { ok: true };
   }
   const service = await serviceOf(deps, membership);
-  if (service === null) return refused('SERVICE_AWAY', 'This cannot be done online now. Try again later.');
+  if (service === null) return serviceAway();
   const answer = await service.undoCancel(membership.subscriptionRef!);
   if (isProviderError(answer)) {
     // Ended at the service already (a paused one ends at once): only its paid days still run.
     if (answer.code === 'SUBSCRIPTION_ENDED') return refused('NOT_SUPPORTED', 'Join again once this membership has ended.');
-    if (answer.code !== 'NOT_SUPPORTED') return refused('SERVICE_AWAY', 'This cannot be done online now. Try again later.');
+    if (answer.code !== 'NOT_SUPPORTED') return serviceAway(answer);
     // Ended here only, not at the service yet: nothing to undo there.
     const state = await service.status(membership.subscriptionRef!);
     if (isProviderError(state) || state.status === 'ended' || state.cancelAtPeriodEnd) return refused('NOT_SUPPORTED', 'Join again once this membership has ended.');
@@ -250,14 +286,14 @@ export async function undoCancel(deps: ActionDeps, entry: MembershipEntry, membe
 export async function manageCard(deps: ActionDeps, membership: Membership, input: { returnUrl: string; locale: string | null }): Promise<ActionAnswer> {
   if (membership.customerRef === null) return refused('NOT_SUPPORTED', 'Manage your card in your account at the payment service.');
   const lookup = await lookupOf(deps, membership);
-  if (lookup === null) return refused('SERVICE_AWAY', 'This cannot be done online now. Try again later.');
+  if (lookup === null) return serviceAway();
   const service = lookup.provider;
   const portal = await ensuredPortal(deps, service, membership.provider!, membership.mode);
-  if (isProviderError(portal)) return portal.code === 'NOT_SUPPORTED' ? refused('NOT_SUPPORTED', 'Manage your card in your account at the payment service.') : refused('SERVICE_AWAY', 'This cannot be done online now. Try again later.');
+  if (isProviderError(portal)) return portal.code === 'NOT_SUPPORTED' ? refused('NOT_SUPPORTED', 'Manage your card in your account at the payment service.') : serviceAway(portal);
   const link = await service.manageLink(membership.customerRef, { returnUrl: input.returnUrl, locale: input.locale, configurationRef: portal.configurationRef });
-  if (isProviderError(link)) return refused('SERVICE_AWAY', 'This cannot be done online now. Try again later.');
+  if (isProviderError(link)) return serviceAway(link);
   if (link.url === null) return refused('NOT_SUPPORTED', 'Manage your card in your account at the payment service.');
-  if (!memberPageAllowed(lookup, link.url, input.returnUrl)) return refused('SERVICE_AWAY', 'This cannot be done online now. Try again later.');
+  if (!pageAllowed(deps, lookup, link.url, input.returnUrl)) return serviceAway();
   return { ok: true, url: link.url };
 }
 
@@ -276,8 +312,6 @@ function changeRefusal(
   }
   return null;
 }
-
-const SERVICE_AWAY_NOW: Extract<ActionAnswer, { ok: false }> = { ok: false, code: 'SERVICE_AWAY', message: 'This cannot be done online now. Try again later.' };
 
 /** What an upgrade at once would charge now, and what each period costs after it. */
 export type UpgradePreview = { ok: true; amount: string; currency: string; until: number | null; then: string } | Extract<ActionAnswer, { ok: false }>;
@@ -306,9 +340,9 @@ export async function previewUpgrade(
     const price = await keptPrice(deps, membership, entry, input.plan);
     const told = price === null ? null : await lookup.provider.previewChange(membership.subscriptionRef!, { priceRef: price.priceRef, quantity: membership.quantity });
     if (told !== null && !isProviderError(told)) return { ok: true, amount: told.amount, currency: told.currency, until: told.periodEnd, then };
-    if (told !== null && told.code !== 'NOT_SUPPORTED') return SERVICE_AWAY_NOW;
+    if (told !== null && told.code !== 'NOT_SUPPORTED') return serviceAway(told);
   } else if (membership.way === 'provider') {
-    return SERVICE_AWAY_NOW;
+    return serviceAway();
   }
   const paying = (await membershipsRepo(deps.meta).periodsOf(membership.id)).find((period) => period.kind === 'period' && (period.state === 'paid' || period.state === 'disputed') && period.startsAt <= now && now < period.endsAt);
   if (paying === undefined || membership.status === 'trialing') return { ok: true, amount: zeroOf(then), currency: membership.currency, until: null, then };
@@ -357,16 +391,18 @@ export async function changePlan(
   const lookup = await lookupOf(deps, membership);
   const service = lookup?.provider ?? null;
   const own = input.plan.key === membership.planKey ? membership.priceRef : null;
-  const priceRef = service === null ? null : (own ?? (await servicePrice(deps, membership, entry, input.plan))?.priceRef ?? null);
-  if (lookup === null || service === null || priceRef === null) return refused('SERVICE_AWAY', 'This cannot be done online now. Try again later.');
+  const price = service === null || own !== null ? null : await priceAtService(deps, membership, entry, input.plan);
+  if (isProviderError(price)) return serviceAway(price);
+  const priceRef = own ?? price?.priceRef ?? null;
+  if (lookup === null || service === null || priceRef === null) return serviceAway();
   const made = await service.changePrice(membership.subscriptionRef!, { priceRef, quantity: membership.quantity, when: input.when, returnUrl: input.returnUrl, idempotencyKey: `mch:${membership.id}:${input.plan.key}:${input.when}:${String(membership.version)}` });
-  if (isProviderError(made)) return made.code === 'NOT_SUPPORTED' ? refused('NOT_AN_UPGRADE', 'This change takes effect at your next renewal.') : refused('SERVICE_AWAY', 'This cannot be done online now. Try again later.');
+  if (isProviderError(made)) return made.code === 'NOT_SUPPORTED' ? refused('NOT_AN_UPGRADE', 'This change takes effect at your next renewal.') : serviceAway(made);
   if (input.by === 'staff' && made.approveUrl !== null) return refused('NEEDS_MEMBER', 'The member must approve this at the payment service. Ask them to change the plan on their membership page.');
   const moved = await repo.move(membership.id, membership.version, { nextPlanKey: input.plan.key === membership.planKey ? null : input.plan.key }, now);
   if (moved !== null) await mirrorMember(deps, entry, moved);
   await settleMembership(deps, membership.id);
   // An approval page on a host the provider never declared: the change stands waiting, and the member is not sent there.
-  if (made.approveUrl !== null && !memberPageAllowed(lookup, made.approveUrl, input.returnUrl)) return refused('SERVICE_AWAY', 'This cannot be done online now. Try again later.');
+  if (made.approveUrl !== null && !pageAllowed(deps, lookup, made.approveUrl, input.returnUrl)) return serviceAway();
   return { ok: true, url: made.approveUrl };
 }
 
@@ -389,7 +425,7 @@ export function withdrawalEnded(membership: Pick<Membership, 'earlyStart' | 'fir
 }
 
 /** Ends a membership now by a withdrawal, tells the app and, under the UK rules, the member (s.261 DMCCA), and closes the pay pages of what was still due. */
-async function endWithdrawn(deps: ActionDeps, entry: MembershipEntry, membership: Membership, withdrawal: 'contract' | 'renewal', now: number, giveBacks: (ended: Membership & { withdrawal: 'contract' | 'renewal' }) => Promise<string>): Promise<void> {
+async function endWithdrawn(deps: ActionDeps, entry: MembershipEntry, membership: Membership, withdrawal: 'contract' | 'renewal', now: number, giveBacks: (ended: Membership & { withdrawal: 'contract' | 'renewal' }) => Promise<{ refunded: string; owed: string }>): Promise<void> {
   const repo = membershipsRepo(deps.meta);
   let current = await repo.get(membership.id);
   for (let tries = 0; current !== null && current.status !== 'ended' && tries < 5; tries++) {
@@ -405,25 +441,28 @@ async function endWithdrawn(deps: ActionDeps, entry: MembershipEntry, membership
       }
     }
     // After the end is on record: a debit confirmed while this runs finds a withdrawn membership, and is given back too.
-    const refunded = await giveBacks({ ...moved, withdrawal });
+    const back = await giveBacks({ ...moved, withdrawal });
     await mirrorMember(deps, entry, moved, { withdrawn: true });
-    await sendEndingNotice(deps, entry, undefined, moved, { endsAt: now, refunded }).catch(() => 'skip');
+    await sendEndingNotice(deps, entry, undefined, moved, { endsAt: now, ...back }).catch(() => 'skip');
     return;
   }
 }
 
-/** What was paid by now, asked back; the sum, for the member's notice. A charge not on record yet is asked back once it is (`give-back.ts`). */
-async function askBack(deps: WithdrawDeps, membership: Membership & { withdrawal: 'contract' | 'renewal' }, periods: readonly MembershipPeriod[], recorded: boolean, now: number): Promise<string> {
+/** What was paid by now, asked back; the sum, and what the service did not give back, for the member's notice. A charge not on record yet is asked back once it is (`give-back.ts`). */
+async function askBack(deps: WithdrawDeps, membership: Membership & { withdrawal: 'contract' | 'renewal' }, periods: readonly MembershipPeriod[], recorded: boolean, now: number): Promise<{ refunded: string; owed: string }> {
   let refunded = '0';
+  let owed = '0';
   for (const period of periods) {
     if (period.attemptId === null || period.state !== 'paid') continue;
     const amount = owedBack(membership, period, now, recorded);
     if (amount === null) continue;
     const attempt = await paymentAttemptsRepo(deps.meta).byId(period.attemptId);
     const done = attempt === null ? null : await giveBack(deps, membership, period, attempt, amount);
-    if (done !== null && done.outcome !== 'owed') refunded = addAmounts(refunded, done.amount);
+    if (done === null) continue;
+    if (isOwed(done)) owed = addAmounts(owed, done.amount);
+    else refunded = addAmounts(refunded, done.amount);
   }
-  return refunded;
+  return { refunded, owed };
 }
 
 export type WithdrawDeps = ActionDeps & GiveBackDeps;
@@ -432,9 +471,9 @@ export type WithdrawDeps = ActionDeps & GiveBackDeps;
 async function coolOff(deps: WithdrawDeps, entry: MembershipEntry, membership: Membership, period: MembershipPeriod, now: number): Promise<ActionAnswer> {
   if (membership.way === 'provider') {
     const service = await serviceOf(deps, membership);
-    if (service === null) return refused('SERVICE_AWAY', 'This cannot be done online now. Try again later.');
+    if (service === null) return serviceAway();
     const ended = await service.cancel(membership.subscriptionRef!, { at: 'now' });
-    if (isProviderError(ended) && ended.code !== 'SUBSCRIPTION_ENDED') return refused('SERVICE_AWAY', 'This cannot be done online now. Try again later.');
+    if (isProviderError(ended) && ended.code !== 'SUBSCRIPTION_ENDED') return serviceAway(ended);
   }
   await endWithdrawn(deps, entry, membership, 'renewal', now, (gone) => askBack(deps, gone, [period], false, now));
   return { ok: true };
@@ -462,9 +501,9 @@ export async function withdraw(deps: WithdrawDeps, entry: MembershipEntry, membe
   if (withdrawalEnded(membership, plan)) return refused('RIGHT_ENDED', 'The right of withdrawal ended when the content was first opened, as agreed at sign-up.');
   if (membership.way === 'provider') {
     const service = await serviceOf(deps, membership);
-    if (service === null) return refused('SERVICE_AWAY', 'This cannot be done online now. Try again later.');
+    if (service === null) return serviceAway();
     const ended = await service.cancel(membership.subscriptionRef!, { at: 'now' });
-    if (isProviderError(ended) && ended.code !== 'SUBSCRIPTION_ENDED') return refused('SERVICE_AWAY', 'This cannot be done online now. Try again later.');
+    if (isProviderError(ended) && ended.code !== 'SUBSCRIPTION_ENDED') return serviceAway(ended);
   }
   await endWithdrawn(deps, entry, membership, 'contract', now, async (gone) => askBack(deps, gone, await membershipsRepo(deps.meta).periodsOf(membership.id), plan?.recorded === true, now));
   return { ok: true };

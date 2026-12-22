@@ -13,7 +13,9 @@
  *
  * GUARDED: every answer is parsed with the contract's schema; a throw is the
  * service being unavailable (retryable); an answer outside the contract is the
- * service being unavailable (not retryable), logged by call name only. And an
+ * service being unavailable (not retryable), logged by call name only. A
+ * refusal is logged with its code and the service's reason, without what says
+ * who (`said.ts`), so whoever only reads "not now" can be told why. And an
  * answer from the other mode — a test subscription read with a live key's
  * half, an event saying `livemode` the wrong way — is refused as
  * `MODE_MISMATCH` here, so no caller can bind one to a membership.
@@ -48,6 +50,7 @@ import { providerByKey } from '../add-ons/runtime.js';
 import { serverWideOrOnly } from '../installs/resolve.js';
 import { watchingClock } from './clock.js';
 import { modeCredentials } from './credentials.js';
+import { saidForLog } from './said.js';
 import { checkoutUrlAllowed, DEMO_CREDENTIALS, type PaymentSeamDeps, type ProviderLookupRefusal } from './providers.js';
 
 export interface SubscriptionSeamDeps extends Omit<PaymentSeamDeps, 'demo'> {
@@ -115,6 +118,9 @@ function modesOf(answer: Record<string, unknown>): boolean[] {
 /** Whether a price-change lead is one the contract allows. */
 const leadDaysSaid = (days: unknown): days is number => typeof days === 'number' && Number.isInteger(days) && days >= PRICE_CHANGE_LEAD_DAYS && days <= PRICE_CHANGE_LEAD_DAYS_MAX;
 
+/** Answers that say how a service works, or how a subscription stands: callers go on from them. */
+const NO_REFUSAL: ReadonlySet<string> = new Set(['NOT_SUPPORTED', 'SUBSCRIPTION_ENDED']);
+
 /** A recurring half whose every answer is checked against the contract and the mode it was built for. */
 export function guardSubscriptionProvider(inner: SubscriptionProvider, log?: PaymentSeamDeps['log']): SubscriptionProvider {
   const live = inner.mode === 'live';
@@ -133,7 +139,10 @@ export function guardSubscriptionProvider(inner: SubscriptionProvider, log?: Pay
     }
     if (isProviderError(answer)) {
       const parsed = providerErrorSchema.safeParse(answer);
-      return parsed.success ? parsed.data : outside(call);
+      if (!parsed.success) return outside(call);
+      const { code, providerMessage, retryable } = parsed.data;
+      if (!NO_REFUSAL.has(code)) log?.('the payment service refused', { key: inner.key, mode: inner.mode, call, code, retryable, said: saidForLog(providerMessage) });
+      return parsed.data;
     }
     const parsed = SUBSCRIPTION_ANSWER_SCHEMAS[call].safeParse(answer);
     if (!parsed.success) return outside(call);

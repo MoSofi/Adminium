@@ -195,6 +195,19 @@ describe('a guarded recurring half', () => {
     expect(code(await guarded.pause('sub_1'))).toBe('UNAVAILABLE');
   });
 
+  it('logs a refusal with its code and the service’s reason, never who it is about or a key', async () => {
+    const logs: { message: string; fields: Record<string, unknown> }[] = [];
+    const log = (message: string, fields: Record<string, unknown>) => void logs.push({ message, fields });
+    const said = "The customer 'Mia Berg' (mia@example.com) cannot be charged again before 2026-12-31: token sandbox_Zk3hT9aPq7LmN2xW8vR4.";
+    const guarded = guardSubscriptionProvider({ ...real, cancel: async () => providerError('INVALID_REQUEST', said), pause: async () => providerError('NOT_SUPPORTED', 'No pause.'), resume: async () => providerError('SUBSCRIPTION_ENDED', 'Ended.') }, log as never);
+    expect(await guarded.cancel('sub_1', { at: 'now' })).toMatchObject({ providerMessage: said });
+    expect(logs).toEqual([{ message: 'the payment service refused', fields: { key: 'demo', mode: 'test', call: 'cancel', code: 'INVALID_REQUEST', retryable: false, said: 'The customer […] ([…]) cannot be charged again before 2026-12-31: token […].' } }]);
+    // What a service cannot do, or has ended already, is no refusal: callers go on from it.
+    await guarded.pause('sub_1');
+    await guarded.resume('sub_1', { idempotencyKey: 'a-resume' });
+    expect(logs).toHaveLength(1);
+  });
+
   it('passes a refusal through as data', async () => {
     const guarded = guardSubscriptionProvider({ ...real, cancel: async () => providerError('NOT_SUPPORTED', 'Only at once.') });
     expect(await guarded.cancel('sub_1', { at: 'period_end' })).toEqual({ ok: false, code: 'NOT_SUPPORTED', providerMessage: 'Only at once.', retryable: false });

@@ -5369,7 +5369,9 @@ export default {
         "recordChanged": "Eine erfasste Zahlung hat sich geändert: {record} · {amount} ist nicht mehr so erfasst wie zuvor.",
         "disputed": "Rückbuchung: {record} · {amount}. Beantworten Sie sie im Dashboard von {service}.",
         "disputeLost": "Rückbuchung verloren: {amount} ging bei {record} an die Kundschaft zurück. Als Erstattung erfasst.",
-        "refundOwed": "Erstattung offen: {record} · {amount} wurde storniert, und die Erstattung startete nicht von selbst. Erstatten Sie den Betrag oder markieren Sie ihn als geprüft."
+        "refundOwed": "Erstattung offen: {record} · {amount} wurde storniert, und die Erstattung startete nicht von selbst. Erstatten Sie den Betrag oder markieren Sie ihn als geprüft.",
+        "refundOwedPart": "Erstattung offen: {owed} von {amount} für {record}. Der Zahlungsdienst hat sie nicht ausgeführt. Erstatten Sie später erneut, oder zahlen Sie auf anderem Weg zurück und markieren Sie es als geprüft.",
+        "serviceSaid": "Der Zahlungsdienst meldete: „{reason}“"
       },
       "why": {
         "alreadyPaid": "Die Rechnung war bereits vollständig bezahlt.",
@@ -5752,7 +5754,8 @@ export default {
       "requests": {
         "failed": "Das hat nicht geklappt. Versuchen Sie es erneut.",
         "refusedDone": "Abgelehnt. Das Mitglied erhält die Begründung per E-Mail, und das ordentliche Ende bleibt.",
-        "acceptedNoRefund": "Anerkannt. Die Erstattung ist nicht durchgegangen: Erstatten Sie den Zeitraum von Hand.",
+        "acceptedOwed": "Anerkannt. Dem Mitglied steht eine Rückzahlung von {amount} zu: Der Zahlungsdienst hat sie nicht ausgeführt.",
+        "acceptedNothingLeft": "Anerkannt. Es wurde nichts weiter erstattet: Das Gezahlte wurde bereits zurückgegeben.",
         "acceptedDone": "Anerkannt. Das Mitglied erhält die Entscheidung per E-Mail.",
         "refuseTitle": "Wichtigen Grund ablehnen",
         "nowTitle": "Anerkennen und jetzt beenden",

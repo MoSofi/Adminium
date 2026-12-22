@@ -259,7 +259,7 @@ payment, why a charge failed, and any dispute. Its actions, by right:
 | **Cancel at the end of the period** / **Undo the cancel** | As the member can. A cancel takes effect at the later of the end of the paid period and the plan's minimum term. |
 | **Change plan at renewal** | Books another plan from the next renewal. At a service where the member must approve such a change (PayPal), nothing is booked: ask them to change the plan on their membership page. |
 | **Take a desk payment** | Records a pay-link member's period due as paid by card terminal, cash or bank transfer, with a reference. |
-| **Cancel now** | Ends the membership now. When the period running now was paid online, the refund of its unused part is filled in for you; change it or refund nothing. |
+| **Cancel now** | Ends the membership now. When the period running now was paid online, the refund of its unused part is filled in for you; change it or refund nothing. Where the payment service refuses the refund, it is owed: see [A refund the service refuses](#a-refund-the-service-refuses). |
 | **Upgrade now** | A pay-link member, while upgrades at once are on: shows what it makes due, then writes the difference due. |
 | **Move to the plan's new price** | The member is emailed today with a link to cancel. A dearer price starts at their first renewal at least 30 days later; a cheaper one at the next. On PayPal it starts once the member has approved it there. |
 | **End this trial early** | A trial without a card, on a date at least three days away. |
@@ -293,6 +293,22 @@ A period's payment is a payment like any other: refund it from the member's pane
   as "Withdrawal by the member". In an app that keeps its refunds as rows of its own, Adminium writes
   the app's refund row for it, so the app's books say so.
 - **Cancel now** offers the unused part of the period running now, as above.
+
+### A refund the service refuses
+
+A payment service can refuse a refund, at once or days after it was asked. A bank debit, for one, may
+be given back only some days after it was taken. The money is then owed to the member (from Adminium
+0.4.12):
+
+- You read it as you end the membership, with the service's own reason, such as the day to try again
+  from. Everyone who manages payments is told.
+- The payment is marked "Refund owed" in **Admin → Payments → Activity**, with the sum and the reason.
+  Refund it there again later, which clears the mark, or pay it another way and mark it as checked.
+- The mail about the end tells the member that the refund is owed, not that it is on its way.
+
+When the payment service refuses something else you do to a member, such as a change of plan, whoever
+manages payments reads its reason on screen. The front desk reads only that it could not be done.
+The server's log has the reason too, without names, addresses, account numbers and keys.
 
 A refund made in the Stripe or PayPal dashboard is read back and recorded too.
 

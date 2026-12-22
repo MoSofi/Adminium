@@ -5369,7 +5369,9 @@ export default {
         "recordChanged": "En registreret betaling er ændret: {record} · {amount} står ikke længere som før.",
         "disputed": "Indsigelse: {record} · {amount}. Besvar den i {service}-dashboardet.",
         "disputeLost": "Indsigelse tabt: {amount} gik tilbage til kunden på {record}. Registreret som en refusion.",
-        "refundOwed": "Refundering skyldes: {record} · {amount} blev annulleret, og refunderingen startede ikke af sig selv. Giv pengene tilbage, eller markér den som tjekket."
+        "refundOwed": "Refundering skyldes: {record} · {amount} blev annulleret, og refunderingen startede ikke af sig selv. Giv pengene tilbage, eller markér den som tjekket.",
+        "refundOwedPart": "Refundering skyldes: {owed} af {amount} for {record}. Betalingstjenesten udbetalte den ikke. Refundér igen senere, eller betal på en anden måde og markér den som tjekket.",
+        "serviceSaid": "Betalingstjenesten svarede: “{reason}”"
       },
       "why": {
         "alreadyPaid": "Fakturaen var allerede betalt fuldt ud.",
@@ -5752,7 +5754,8 @@ export default {
       "requests": {
         "failed": "Det virkede ikke. Prøv igen.",
         "refusedDone": "Afvist. Medlemmet får begrundelsen pr. e-mail, og den almindelige afslutning står ved magt.",
-        "acceptedNoRefund": "Accepteret. Refusionen gik ikke igennem: refundér perioden manuelt.",
+        "acceptedOwed": "Accepteret. Medlemmet har en refusion på {amount} til gode: betalingstjenesten udbetalte den ikke.",
+        "acceptedNothingLeft": "Accepteret. Intet mere blev refunderet: det betalte er allerede givet tilbage.",
         "acceptedDone": "Accepteret. Medlemmet får afgørelsen pr. e-mail.",
         "refuseTitle": "Afvis den væsentlige grund",
         "nowTitle": "Acceptér og afslut nu",

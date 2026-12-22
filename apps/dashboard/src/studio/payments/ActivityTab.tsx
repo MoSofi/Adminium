@@ -235,6 +235,11 @@ export function flagSentence(row: ActivityRow, services: readonly ServiceView[],
     case 'status-refused':
       return t('studio:payments.activity.flag.statusRefused', 'Paid and recorded, but {record} did not move to its paid state: {reason} Move it in its app, or refund the payment.', { record, reason: row.flag.message ?? '' });
     case 'refund-owed':
+      // Asked of the service, and not made: what is owed may be less than was paid, and the service may have said why.
+      if (row.flag.owed !== undefined) {
+        const owed = t('studio:payments.activity.flag.refundOwedPart', 'Refund owed: {owed} of {amount} for {record}. The payment service did not pay it out. Refund it again later, or pay it another way and mark it as checked.', { record, amount, owed: money(row.flag.owed, row.currency, locale) });
+        return row.flag.said === undefined ? owed : `${owed} ${t('studio:payments.activity.flag.serviceSaid', 'The payment service said: “{reason}”', { reason: row.flag.said })}`;
+      }
       return t('studio:payments.activity.flag.refundOwed', 'Refund owed: {record} · {amount} was cancelled, and its refund did not start by itself. Give it back, or mark it as checked.', { record, amount });
     case 'record-changed':
       return t('studio:payments.activity.flag.recordChanged', 'A recorded payment changed: {record} · {amount} is no longer written down as it was.', { record, amount });

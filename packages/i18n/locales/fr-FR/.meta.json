@@ -25559,6 +25559,10 @@
     "status": "mt",
     "srcHash": "f5b9fd9a47dc"
   },
+  "email.membershipEnding.refundOwed": {
+    "status": "mt",
+    "srcHash": "e567b5fc64d1"
+  },
   "email.membershipEnding.subject": {
     "status": "mt",
     "srcHash": "7985c97bea1b"
@@ -29511,9 +29515,13 @@
     "status": "mt",
     "srcHash": "467d9d71d521"
   },
-  "payments.member.cancelNow.doneNoRefund": {
+  "payments.member.cancelNow.doneNothingLeft": {
     "status": "mt",
-    "srcHash": "5d17744ff48b"
+    "srcHash": "2277459e6748"
+  },
+  "payments.member.cancelNow.doneOwed": {
+    "status": "mt",
+    "srcHash": "d06855642526"
   },
   "payments.member.cancelNow.doneRefund": {
     "status": "mt",
@@ -29758,6 +29766,10 @@
   "payments.member.error.serviceAway": {
     "status": "mt",
     "srcHash": "8e552c79b283"
+  },
+  "payments.member.error.serviceRefused": {
+    "status": "mt",
+    "srcHash": "2197af26069a"
   },
   "payments.member.every.day": {
     "status": "mt",
@@ -30195,6 +30207,10 @@
     "status": "mt",
     "srcHash": "1a7acc51eac3"
   },
+  "payments.member.serviceSaid": {
+    "status": "mt",
+    "srcHash": "ccc91382b403"
+  },
   "payments.member.startsOn": {
     "status": "mt",
     "srcHash": "bd6579cd369f"
@@ -30543,6 +30559,10 @@
     "status": "mt",
     "srcHash": "2787263556bb"
   },
+  "payments.notice.memberships.refundOwedEnded": {
+    "status": "mt",
+    "srcHash": "869d9e377657"
+  },
   "payments.notice.memberships.refundOwedTitle": {
     "status": "mt",
     "srcHash": "30bfb763a4e4"
@@ -30606,6 +30626,10 @@
   "payments.notice.refundFailed.titleTest": {
     "status": "mt",
     "srcHash": "615a3503a453"
+  },
+  "payments.notice.serviceSaid": {
+    "status": "mt",
+    "srcHash": "3747944be237"
   },
   "payments.notice.webhook.body": {
     "status": "mt",
@@ -46751,6 +46775,10 @@
     "status": "mt",
     "srcHash": "2a825ea742ed"
   },
+  "studio.payments.activity.flag.refundOwedPart": {
+    "status": "mt",
+    "srcHash": "642a1a6e8d77"
+  },
   "studio.payments.activity.flag.refundPastPaid": {
     "status": "mt",
     "srcHash": "dedd64410903"
@@ -46766,6 +46794,10 @@
   "studio.payments.activity.flag.refundedThereNoRecord": {
     "status": "mt",
     "srcHash": "874d2a88d160"
+  },
+  "studio.payments.activity.flag.serviceSaid": {
+    "status": "mt",
+    "srcHash": "ccc91382b403"
   },
   "studio.payments.activity.flag.statusRefused": {
     "status": "mt",
@@ -47871,9 +47903,13 @@
     "status": "mt",
     "srcHash": "165206881ea2"
   },
-  "studio.payments.memberships.requests.acceptedNoRefund": {
+  "studio.payments.memberships.requests.acceptedNothingLeft": {
     "status": "mt",
-    "srcHash": "dd7704fe268b"
+    "srcHash": "94a75a82f04b"
+  },
+  "studio.payments.memberships.requests.acceptedOwed": {
+    "status": "mt",
+    "srcHash": "8faf50da1b49"
   },
   "studio.payments.memberships.requests.amount": {
     "status": "mt",

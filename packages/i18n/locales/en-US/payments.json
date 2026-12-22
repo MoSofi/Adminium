@@ -198,6 +198,7 @@
       "selfDeleted": "Memberships of {app} still being charged after the person who pays deleted their own details: {n}. They can no longer sign in to cancel. Nothing was cancelled or refunded. See Payments → Memberships, cancel each one, and give back what was charged since.",
       "refundOwedTitle": "A refund is owed",
       "refundOwed": "A member of {app} withdrew, and the payment service did not give {amount} back. Pay it another way, by bank transfer for one, by {date}.",
+      "refundOwedEnded": "A membership of {app} was ended with a refund, and the payment service did not give {amount} back. Refund it again later in Payments, or pay it another way.",
       "pauseFeeOwed": "A pause at {app} was taken back before it began, and the payment service did not give its fee of {amount} back. Pay it another way, by bank transfer for one.",
       "pauseFeeByHand": "A pause at {app} was taken back before it began. Its fee of {amount} was taken by hand: give it back the same way.",
       "endedTalking": "A membership ended here, and its subscription at {provider} still sends news. Check that {provider} stopped charging it.",
@@ -207,7 +208,8 @@
       "cancelFormSerious": "{name} ({address}) cancelled their membership of {app} for a serious reason: “{reason}”. It ends on {ends} unless you accept the reason and end it sooner. Check with the member at the address on file, then decide it under Payments → Memberships: the member is mailed your decision.",
       "cancelFormSeriousWaiting": "A cancellation of {app} for a serious reason is waiting for the owner’s decision.",
       "cancelLetterSerious": "A cancellation of {app} for a serious reason, received by letter or e-mail, waits for your decision under Payments → Memberships."
-    }
+    },
+    "serviceSaid": "The payment service said: “{said}”"
   },
   "refund": {
     "step1": "Step 1 of 2",
@@ -271,7 +273,8 @@
       "amount": "Amount",
       "amountErr": "Enter an amount above zero and no more than {amount}.",
       "done": "The membership has ended.",
-      "doneNoRefund": "The membership has ended. The refund did not go through: refund the period by hand.",
+      "doneOwed": "The membership has ended. A refund of {amount} is owed to the member: the payment service did not pay it out.",
+      "doneNothingLeft": "The membership has ended. Nothing more was refunded: what was paid was given back already.",
       "doneRefund": "The membership has ended. {amount} is on its way back.",
       "keep": "Keep the membership",
       "nothingOnline": "Nothing was paid online for the period running now, so nothing is refunded here.",
@@ -338,7 +341,8 @@
       "plan": "No such plan.",
       "samePlan": "The member is on this plan already.",
       "samePrice": "The member pays this price already.",
-      "serviceAway": "The payment service did not answer. Nothing changed. Try again later."
+      "serviceAway": "The payment service did not answer. Nothing changed. Try again later.",
+      "serviceRefused": "The payment service refused this, and nothing changed. It said: “{reason}”"
     },
     "kind": {
       "difference": "Upgrade difference",
@@ -528,6 +532,7 @@
     "offer": {
       "waiting": "New price {amount} offered from {date}: the member has not agreed yet and keeps {previous} until they do.",
       "accepted": "The member agreed to the new price {amount} on {date}."
-    }
+    },
+    "serviceSaid": "The payment service said: “{reason}”"
   }
 }

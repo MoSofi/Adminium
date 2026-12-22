@@ -5369,7 +5369,9 @@ export default {
         "recordChanged": "一笔已记录的付款发生了变化：{record} · {amount} 的记录已与之前不同。",
         "disputed": "有争议：{record} · {amount}。请在 {service} 控制台中答复。",
         "disputeLost": "争议败诉：{record} 的 {amount} 已退回客户。已记为退款。",
-        "refundOwed": "待退款：{record} · {amount} 已取消，但退款没有自动开始。请退还，或标记为已检查。"
+        "refundOwed": "待退款：{record} · {amount} 已取消，但退款没有自动开始。请退还，或标记为已检查。",
+        "refundOwedPart": "待退款：{record} 的 {amount} 中应退 {owed}。支付服务没有付出这笔退款。请稍后再次退款，或以其他方式支付并标记为已检查。",
+        "serviceSaid": "支付服务的答复：“{reason}”"
       },
       "why": {
         "alreadyPaid": "该发票已全额付清。",
@@ -5752,7 +5754,8 @@ export default {
       "requests": {
         "failed": "操作失败，请重试。",
         "refusedDone": "已拒绝。会员将通过邮件收到原因，普通终止日期保持不变。",
-        "acceptedNoRefund": "已接受。退款未成功：请手动退还该周期。",
+        "acceptedOwed": "已接受。应退还会员 {amount}：支付服务没有付出这笔退款。",
+        "acceptedNothingLeft": "已接受。没有再退款：已付的款项此前已退还。",
         "acceptedDone": "已接受。会员将通过邮件收到决定。",
         "refuseTitle": "拒绝重大理由",
         "nowTitle": "接受并立即终止",

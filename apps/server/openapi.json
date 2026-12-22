@@ -161292,6 +161292,25 @@
                             "null"
                           ]
                         },
+                        "owed": {
+                          "type": "object",
+                          "properties": {
+                            "amount": {
+                              "type": "string"
+                            },
+                            "reason": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "amount",
+                            "reason"
+                          ],
+                          "additionalProperties": false
+                        },
                         "offered": {
                           "type": "boolean"
                         },
@@ -162015,6 +162034,25 @@
                             "boolean",
                             "null"
                           ]
+                        },
+                        "owed": {
+                          "type": "object",
+                          "properties": {
+                            "amount": {
+                              "type": "string"
+                            },
+                            "reason": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "amount",
+                            "reason"
+                          ],
+                          "additionalProperties": false
                         }
                       },
                       "required": [
@@ -162092,6 +162130,25 @@
                             "boolean",
                             "null"
                           ]
+                        },
+                        "owed": {
+                          "type": "object",
+                          "properties": {
+                            "amount": {
+                              "type": "string"
+                            },
+                            "reason": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "amount",
+                            "reason"
+                          ],
+                          "additionalProperties": false
                         },
                         "offered": {
                           "type": "boolean"
@@ -162567,6 +162624,12 @@
                                           "string",
                                           "null"
                                         ]
+                                      },
+                                      "owed": {
+                                        "type": "string"
+                                      },
+                                      "said": {
+                                        "type": "string"
                                       }
                                     },
                                     "required": [

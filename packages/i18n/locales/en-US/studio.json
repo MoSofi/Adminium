@@ -5359,7 +5359,9 @@
         "recordChanged": "A recorded payment changed: {record} · {amount} is no longer written down as it was.",
         "disputed": "Disputed: {record} · {amount}. Answer it in the {service} dashboard.",
         "disputeLost": "Dispute lost: {amount} went back to the customer on {record}. Recorded as a refund.",
-        "refundOwed": "Refund owed: {record} · {amount} was cancelled, and its refund did not start by itself. Give it back, or mark it as checked."
+        "refundOwed": "Refund owed: {record} · {amount} was cancelled, and its refund did not start by itself. Give it back, or mark it as checked.",
+        "refundOwedPart": "Refund owed: {owed} of {amount} for {record}. The payment service did not pay it out. Refund it again later, or pay it another way and mark it as checked.",
+        "serviceSaid": "The payment service said: “{reason}”"
       },
       "why": {
         "alreadyPaid": "The invoice was already paid in full.",
@@ -5742,7 +5744,8 @@
       "requests": {
         "failed": "That did not work. Try again.",
         "refusedDone": "Refused. The member is mailed why, and the ordinary end stands.",
-        "acceptedNoRefund": "Accepted. The refund did not go through: refund the period by hand.",
+        "acceptedOwed": "Accepted. A refund of {amount} is owed to the member: the payment service did not pay it out.",
+        "acceptedNothingLeft": "Accepted. Nothing more was refunded: what was paid was given back already.",
         "acceptedDone": "Accepted. The member is mailed the decision.",
         "refuseTitle": "Refuse the serious reason",
         "nowTitle": "Accept and end it now",

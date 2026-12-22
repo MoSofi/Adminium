@@ -313,6 +313,32 @@ describe('the member panel', () => {
     await waitFor(() => expect(posts()).toEqual([{ id: 'ms_1', action: 'cancel-now', refund: null }]));
   });
 
+  it.each([
+    [{ refunded: false, owed: { amount: '24.50', reason: 'Try again from 2026-12-31.' } }, 'The membership has ended. A refund of €24.50 is owed to the member: the payment service did not pay it out.', 'The payment service said: “Try again from 2026-12-31.”'],
+    [{ refunded: false, owed: { amount: '24.50', reason: null } }, 'The membership has ended. A refund of €24.50 is owed to the member: the payment service did not pay it out.', null],
+    [{ refunded: false }, 'The membership has ended. Nothing more was refunded: what was paid was given back already.', null],
+  ])('says what became of the refund when it is not on its way: %j', async (data, title, why) => {
+    const user = userEvent.setup();
+    answers['POST /api/v1/payments/memberships/action'] = { data: { done: true, ...data } };
+    await show(viewOf());
+    await user.click(screen.getByTestId('member-more'));
+    await user.click(await screen.findByRole('menuitem', { name: 'Cancel now' }));
+    await user.click(screen.getByTestId('member-sheet-cancel-now-next'));
+    await user.click(screen.getByTestId('member-sheet-cancel-now-submit'));
+    expect(await screen.findByText(title)).toBeTruthy();
+    if (why === null) expect(screen.queryByText(/The payment service said/)).toBeNull();
+    else expect(screen.getByText(why)).toBeTruthy();
+  });
+
+  it('quotes the payment service’s reason to who may read it', async () => {
+    const user = userEvent.setup();
+    answers['POST /api/v1/payments/memberships/action'] = new Response(JSON.stringify({ error: { code: 'VALIDATION_FAILED', message: 'SERVICE_AWAY', details: { reason: 'service-away', said: 'This mandate is being replaced.' } } }), { status: 422, headers: { 'content-type': 'application/json' } });
+    await show(viewOf());
+    await user.click(screen.getByTestId('member-action-cancel'));
+    await user.click(screen.getByTestId('member-sheet-cancel-submit'));
+    expect(await screen.findByText('The payment service refused this, and nothing changed. It said: “This mandate is being replaced.”')).toBeTruthy();
+  });
+
   it('says a refusal in the reader’s words and keeps the sheet open', async () => {
     const user = userEvent.setup();
     answers['POST /api/v1/payments/memberships/action'] = new Response(JSON.stringify({ error: { code: 'VALIDATION_FAILED', message: 'SERVICE_AWAY', details: { reason: 'service-away' } } }), { status: 422, headers: { 'content-type': 'application/json' } });

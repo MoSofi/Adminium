@@ -181,6 +181,8 @@ export type MemberActionInput =
 export interface MemberActionAnswer {
   done: true;
   refunded: boolean | null;
+  /** A refund the payment service did not make: owed to the member, with the service's reason for who manages payments. */
+  owed?: { amount: string; reason: string | null };
   offered?: boolean;
   endsAt?: string | null;
   request?: boolean;
@@ -233,6 +235,13 @@ export async function previewUpgrade(id: string, plan: string): Promise<UpgradeP
 
 export async function rehearseStep(id: string, step: RehearseStep): Promise<{ done: true }> {
   return (await api.post<{ data: { done: true; refunded: null } }>('/api/v1/payments/memberships/rehearse', { id, step })).data;
+}
+
+/** What the payment service said of a refusal; only who manages payments is told. */
+export function serviceSaidOf(error: unknown): string | null {
+  if (!(error instanceof ApiError)) return null;
+  const said = (error.details as { said?: unknown } | null | undefined)?.said;
+  return typeof said === 'string' && said !== '' ? said : null;
 }
 
 /** The refusal's reason (`not-now`, `service-away`, `same-plan`, `live-members`, …), when the server gave one. */

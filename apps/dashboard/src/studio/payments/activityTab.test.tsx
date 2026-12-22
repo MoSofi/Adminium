@@ -121,6 +121,18 @@ describe('ActivityTab', () => {
   });
   afterAll(() => vi.unstubAllGlobals());
 
+  it('says how much of a refund is owed, and why the service did not make it', async () => {
+    const flag = { code: 'refund-owed' as const, reason: 'REFUND_OWED', message: 'x' };
+    stub({ open: [row({ id: 'pat_60', flag: { ...flag, owed: '15.00', said: 'Try again from 2026-12-31.' } }), row({ id: 'pat_61', flag: { ...flag, owed: '20.00' } }), row({ id: 'pat_62', flag })], list: [] });
+    show();
+    const card = await screen.findByTestId('activity-needs-look');
+    await waitFor(() => expect(textOf(screen.getByTestId('activity-needs-look-count'))).toBe('3'));
+    expect(textOf(card)).toContain('Refund owed: €15.00 of €120.00 for INV-0042. The payment service did not pay it out. Refund it again later, or pay it another way and mark it as checked. The payment service said: “Try again from 2026-12-31.”');
+    expect(textOf(card)).toContain('Refund owed: €20.00 of €120.00 for INV-0042.');
+    expect(textOf(card).match(/The payment service said/g)).toHaveLength(1);
+    expect(textOf(card)).toContain('Refund owed: INV-0042 · €120.00 was cancelled, and its refund did not start by itself.');
+  });
+
   it('says each flag in its own words, with the count', async () => {
     stub({ open: [NOT_RECORDED, DIFFERS, { ...AT_STRIPE, payable: null }], list: [row()] });
     show();

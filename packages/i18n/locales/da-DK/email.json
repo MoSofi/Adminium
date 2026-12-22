@@ -1479,6 +1479,7 @@
     "heading": "Dit medlemskab slutter {endsOn}",
     "ends": "Dit medlemskab er opsagt. Det slutter {endsOn}, og der opkræves intet derefter.",
     "refund": "Vi refunderer {refund} til dig på den måde, du betalte.",
+    "refundOwed": "Vi skylder dig en refusion på {refund}. Den kunne ikke udbetales endnu: vi sørger for, at du får den.",
     "notice": "Gem denne e-mail til dine optegnelser.",
     "footer": "{appName}"
   },

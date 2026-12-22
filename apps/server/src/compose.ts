@@ -631,7 +631,8 @@ import { MEMBERSHIPS_INTEGRITY_CRON, MEMBERSHIPS_INTEGRITY_NAME, MEMBERSHIPS_WAT
 import { registerMembershipsSettleHandler } from './memberships/settle.js';
 import { registerMembershipsStrayHandler } from './memberships/stray.js';
 import { enqueueMembershipsDaily, MEMBERSHIPS_DAILY_CRON, MEMBERSHIPS_DAILY_SCHEDULE, registerMembershipsDailyJob } from './memberships/daily.js';
-import { movedByPeriodPaid, periodPaidJob, registerPeriodPaidJob } from './memberships/link.js';
+import { movedByPeriodPaid, registerPeriodPaidJob } from './memberships/link.js';
+import { periodPaidJob } from './memberships/settle-job.js';
 import { withdrawnChargePaid } from './memberships/give-back.js';
 import { pauseFeePaid } from './memberships/pauses.js';
 import { membershipStaffRoutes } from './routes/payments/memberships.js';
@@ -4280,7 +4281,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         membershipStaffRoutes({
           meta,
           sources: paymentSources,
-          actions: membershipDeps,
+          actions: { ...membershipDeps, appName: withdrawalMoney.appName, hub: paymentWatchDeps.hub },
           refund: async (request, attemptId, amount, key) =>
             await membershipRefund(paymentRefundDeps, { attemptId, amount, key, note: 'The unused part of a membership ended now.', requestedBy: (request as unknown as { user?: { id?: string } }).user?.id ?? null, byMember: false }),
           // A serious reason and the address it came from are sealed with the cancel page's key.

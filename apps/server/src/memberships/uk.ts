@@ -124,14 +124,15 @@ export async function sendOnce(
 
 /**
  * The end-of-contract notice (s.261): the day the membership ends and any
- * refund. `endsAt` is that day; `refunded` what was given back, if anything.
+ * refund. `endsAt` is that day; `refunded` what was given back, if anything;
+ * `owed` what the payment service did not give back.
  */
 export async function sendEndingNotice(
   deps: UkNoticeDeps,
   entry: MembershipEntry,
   settings: Pick<MembershipSettings, 'ukRules'> | null | undefined,
   membership: Membership,
-  input: { endsAt: number; refunded?: string | null },
+  input: { endsAt: number; refunded?: string | null; owed?: string | null },
 ): Promise<'sent' | 'skip'> {
   if (!ukCovers(membership)) return 'skip';
   const own = settings === undefined ? await membershipsRepo(deps.meta).settingsFor(membership).catch(() => null) : settings;
@@ -141,8 +142,8 @@ export async function sendEndingNotice(
   const app = await appOf(deps, entry, membership);
   return await sendOnce(deps, membership, 'ending', input.endsAt, async (locale) => {
     const { t } = await translatorForLocale(deps.meta, locale);
-    const refund = input.refunded == null || /^0+(\.0+)?$/.test(input.refunded) ? null : moneyText(input.refunded, membership.currency, locale);
-    return { templateKey: MEMBERSHIP_ENDING_TEMPLATE_KEY, vars: { appName: app.appName, ...ukEndingLines(t, { endsOn: dayText(input.endsAt, locale, app.zone), refund }) } };
+    const said = (sum: string | null | undefined) => (sum == null || /^0+(\.0+)?$/.test(sum) ? null : moneyText(sum, membership.currency, locale));
+    return { templateKey: MEMBERSHIP_ENDING_TEMPLATE_KEY, vars: { appName: app.appName, ...ukEndingLines(t, { endsOn: dayText(input.endsAt, locale, app.zone), refund: said(input.refunded), owed: said(input.owed) }) } };
   }, to, app.replyTo);
 }
 

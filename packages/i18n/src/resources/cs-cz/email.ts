@@ -1489,6 +1489,7 @@ export default {
     "heading": "Vaše členství končí {endsOn}",
     "ends": "Vaše členství je vypovězeno. Končí {endsOn} a poté už se nic neúčtuje.",
     "refund": "Vracíme vám {refund}, stejnou cestou, jakou jste platili.",
+    "refundOwed": "Dlužíme vám vrácení {refund}. Zatím je nebylo možné vyplatit: postaráme se, abyste peníze dostali.",
     "notice": "Tento e-mail si uschovejte.",
     "footer": "{appName}"
   },

@@ -5359,7 +5359,9 @@
         "recordChanged": "Un paiement enregistré a changé : {record} · {amount} n'est plus enregistré comme avant.",
         "disputed": "Litige : {record} · {amount}. Répondez-y dans le tableau de bord {service}.",
         "disputeLost": "Litige perdu : {amount} est revenu au client sur {record}. Enregistré comme remboursement.",
-        "refundOwed": "Remboursement dû : {record} · {amount} a été annulé, et son remboursement n’a pas démarré tout seul. Remboursez-le, ou marquez-le comme vérifié."
+        "refundOwed": "Remboursement dû : {record} · {amount} a été annulé, et son remboursement n’a pas démarré tout seul. Remboursez-le, ou marquez-le comme vérifié.",
+        "refundOwedPart": "Remboursement dû : {owed} sur {amount} pour {record}. Le service de paiement ne l’a pas versé. Remboursez de nouveau plus tard, ou rendez la somme autrement et marquez-la comme vérifiée.",
+        "serviceSaid": "Le service de paiement a répondu : « {reason} »"
       },
       "why": {
         "alreadyPaid": "La facture était déjà entièrement payée.",
@@ -5742,7 +5744,8 @@
       "requests": {
         "failed": "Cela n’a pas fonctionné. Réessayez.",
         "refusedDone": "Refusé. Le membre reçoit le motif par e-mail, et la fin ordinaire est maintenue.",
-        "acceptedNoRefund": "Accepté. Le remboursement n’a pas abouti : remboursez la période à la main.",
+        "acceptedOwed": "Accepté. Un remboursement de {amount} est dû au membre : le service de paiement ne l’a pas versé.",
+        "acceptedNothingLeft": "Accepté. Rien de plus n’a été remboursé : la somme payée a déjà été rendue.",
         "acceptedDone": "Accepté. Le membre reçoit la décision par e-mail.",
         "refuseTitle": "Refuser le motif grave",
         "nowTitle": "Accepter et y mettre fin maintenant",

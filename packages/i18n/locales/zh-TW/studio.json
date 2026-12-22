@@ -5359,7 +5359,9 @@
         "recordChanged": "一筆已記錄的付款有了變化：{record} · {amount} 的紀錄已與先前不同。",
         "disputed": "有爭議：{record} · {amount}。請在 {service} 主控台中回覆。",
         "disputeLost": "爭議敗訴：{record} 的 {amount} 已退回客戶。已記為退款。",
-        "refundOwed": "待退款：{record} · {amount} 已取消，但退款沒有自動開始。請退還，或標記為已檢查。"
+        "refundOwed": "待退款：{record} · {amount} 已取消，但退款沒有自動開始。請退還，或標記為已檢查。",
+        "refundOwedPart": "待退款：{record} 的 {amount} 中應退 {owed}。付款服務沒有付出這筆退款。請稍後再次退款，或以其他方式支付並標記為已檢查。",
+        "serviceSaid": "付款服務的答覆：「{reason}」"
       },
       "why": {
         "alreadyPaid": "該發票已全額付清。",
@@ -5742,7 +5744,8 @@
       "requests": {
         "failed": "操作失敗，請重試。",
         "refusedDone": "已拒絕。會員將透過郵件收到原因，一般終止日期保持不變。",
-        "acceptedNoRefund": "已接受。退款未成功：請手動退還該週期。",
+        "acceptedOwed": "已接受。應退還會員 {amount}：付款服務沒有付出這筆退款。",
+        "acceptedNothingLeft": "已接受。沒有再退款：已付的款項先前已退還。",
         "acceptedDone": "已接受。會員將透過郵件收到決定。",
         "refuseTitle": "拒絕重大理由",
         "nowTitle": "接受並立即終止",

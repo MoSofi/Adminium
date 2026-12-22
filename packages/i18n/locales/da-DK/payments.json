@@ -198,6 +198,7 @@
       "selfDeleted": "Medlemskaber i {app}, der stadig opkræves, selv om den, der betaler, selv har slettet sine oplysninger: {n}. Personen kan ikke længere logge ind og opsige. Intet er opsagt eller refunderet. Se Betalinger → Medlemskaber, opsig hvert af dem, og betal det tilbage, der er opkrævet siden.",
       "refundOwedTitle": "Der skyldes en refundering",
       "refundOwed": "Et medlem af {app} har fortrudt, og betalingstjenesten gav ikke {amount} tilbage. Betal beløbet på en anden måde, f.eks. ved bankoverførsel, senest {date}.",
+      "refundOwedEnded": "Et medlemskab af {app} blev afsluttet med en refusion, og betalingstjenesten gav ikke {amount} tilbage. Refundér igen senere under Betalinger, eller betal beløbet på en anden måde.",
       "pauseFeeOwed": "En pause hos {app} blev taget tilbage, før den begyndte, og betalingstjenesten gav ikke gebyret på {amount} tilbage. Betal det på en anden måde, f.eks. ved bankoverførsel.",
       "pauseFeeByHand": "En pause hos {app} blev taget tilbage, før den begyndte. Gebyret på {amount} blev taget manuelt: giv det tilbage på samme måde.",
       "endedTalking": "Et medlemskab er afsluttet her, men dets abonnement hos {provider} sender stadig nyt. Tjek, at {provider} er holdt op med at trække betaling.",
@@ -207,7 +208,8 @@
       "cancelFormSerious": "{name} ({address}) har opsagt sit medlemskab af {app} af væsentlig grund: “{reason}”. Det ophører den {ends}, medmindre du accepterer grunden og afslutter det før. Tjek med medlemmet på den registrerede adresse, og afgør det så under Betalinger → Medlemskaber: medlemmet får din afgørelse pr. e-mail.",
       "cancelFormSeriousWaiting": "En opsigelse af {app} af en væsentlig grund venter på ejerens afgørelse.",
       "cancelLetterSerious": "En opsigelse af {app} af væsentlig grund, modtaget pr. brev eller e-mail, venter på din afgørelse under Betalinger → Medlemskaber."
-    }
+    },
+    "serviceSaid": "Betalingstjenesten svarede: “{said}”"
   },
   "refund": {
     "step1": "Trin 1 af 2",
@@ -271,7 +273,8 @@
       "amount": "Beløb",
       "amountErr": "Angiv et beløb over nul og højst {amount}.",
       "done": "Medlemskabet er afsluttet.",
-      "doneNoRefund": "Medlemskabet er afsluttet. Refusionen gik ikke igennem: refundér perioden manuelt.",
+      "doneOwed": "Medlemskabet er afsluttet. Medlemmet har en refusion på {amount} til gode: betalingstjenesten udbetalte den ikke.",
+      "doneNothingLeft": "Medlemskabet er afsluttet. Intet mere blev refunderet: det betalte er allerede givet tilbage.",
       "doneRefund": "Medlemskabet er afsluttet. {amount} er på vej tilbage.",
       "keep": "Behold medlemskabet",
       "nothingOnline": "Der er ikke betalt noget online for den igangværende periode, så intet refunderes her.",
@@ -338,7 +341,8 @@
       "plan": "Den plan findes ikke.",
       "samePlan": "Medlemmet har allerede denne plan.",
       "samePrice": "Medlemmet betaler allerede denne pris.",
-      "serviceAway": "Betalingstjenesten svarede ikke. Intet er ændret. Prøv igen senere."
+      "serviceAway": "Betalingstjenesten svarede ikke. Intet er ændret. Prøv igen senere.",
+      "serviceRefused": "Betalingstjenesten afviste det, og intet er ændret. Den svarede: “{reason}”"
     },
     "kind": {
       "difference": "Opgraderingsdifference",
@@ -528,6 +532,7 @@
     "offer": {
       "waiting": "Ny pris {amount} tilbudt fra {date}: medlemmet har ikke accepteret endnu og beholder {previous} indtil da.",
       "accepted": "Medlemmet accepterede den nye pris {amount} den {date}."
-    }
+    },
+    "serviceSaid": "Betalingstjenesten svarede: “{reason}”"
   }
 }

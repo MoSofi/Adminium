@@ -5369,7 +5369,9 @@ export default {
         "recordChanged": "Zaznamenaná platba se změnila: {record} · {amount} už není zaznamenána jako předtím.",
         "disputed": "Spor: {record} · {amount}. Odpovězte v ovládacím panelu {service}.",
         "disputeLost": "Spor prohrán: {amount} se vrátilo zákazníkovi u {record}. Zaznamenáno jako vrácení peněz.",
-        "refundOwed": "Dlužná refundace: {record} · {amount} bylo zrušeno a refundace se nespustila sama. Vraťte peníze, nebo to označte jako zkontrolované."
+        "refundOwed": "Dlužná refundace: {record} · {amount} bylo zrušeno a refundace se nespustila sama. Vraťte peníze, nebo to označte jako zkontrolované.",
+        "refundOwedPart": "Dlužná refundace: {owed} z {amount} za {record}. Platební služba ji nevyplatila. Zkuste to později znovu, nebo peníze vraťte jinak a označte to jako zkontrolované.",
+        "serviceSaid": "Platební služba uvedla: „{reason}“"
       },
       "why": {
         "alreadyPaid": "Faktura už byla zaplacena v plné výši.",
@@ -5752,7 +5754,8 @@ export default {
       "requests": {
         "failed": "Nepodařilo se. Zkuste to znovu.",
         "refusedDone": "Zamítnuto. Člen dostane důvod e-mailem a řádný konec zůstává.",
-        "acceptedNoRefund": "Přijato. Vrácení peněz neprošlo: vraťte období ručně.",
+        "acceptedOwed": "Přijato. Členovi dlužíte vrácení {amount}: platební služba peníze nevyplatila.",
+        "acceptedNothingLeft": "Přijato. Nic dalšího se nevrátilo: zaplacená částka už byla vrácena.",
         "acceptedDone": "Přijato. Člen dostane rozhodnutí e-mailem.",
         "refuseTitle": "Zamítnout závažný důvod",
         "nowTitle": "Přijmout a ukončit hned",
