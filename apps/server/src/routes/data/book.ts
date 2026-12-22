@@ -160,8 +160,8 @@ export function bookStaffRoutes<Context extends BookContext>(instance: FastifyIn
     const line = lineOf(at)!;
     return Object.fromEntries([line.key, line.rule.session, line.rule.person, line.rule.state.column, line.rule.joined, line.rule.until].map((column) => [column, row[column] ?? null]));
   };
-  const peopleOf = async (ctx: Context, at: BookAt, keys: readonly string[], most = 21): Promise<Row[]> =>
-    keys.length === 0 ? [] : rowsOf({ db: ctx.db as never, view: at.view, dialect: at.dialect }, at.people.table, [{ column: at.people.key, op: 'in', value: [...new Set(keys)] as never }], most);
+  const peopleOf = async (ctx: Context, at: BookAt, keys: readonly string[]): Promise<Row[]> =>
+    keys.length === 0 ? [] : rowsOf({ db: ctx.db as never, view: at.view, dialect: at.dialect }, at.people.table, [{ column: at.people.key, op: 'in', value: [...new Set(keys)] as never }], 21);
   const namedAs = (at: BookAt, row: Row): { id: string; name: string | null } => {
     const name = at.rule.person.name === undefined ? null : row[at.rule.person.name];
     return { id: String(row[at.people.key]), name: name === null || name === undefined ? null : String(name) };
@@ -281,8 +281,13 @@ export function bookStaffRoutes<Context extends BookContext>(instance: FastifyIn
       const context = requestWriteContext(request, 'dashboard');
       const knows = await knowsOf({ meta, writes }, at, ctx.db, home, context);
       const rows = await lineFor({ at, db: ctx.db, knows, home, context }, session, Date.now());
-      const people = new Map((await peopleOf(ctx, at, rows.map((row) => row.person), rows.length)).map((row) => [String(row[at.people.key]), namedAs(at, row)]));
-      return { data: rows.map(({ view, person, ...row }) => ({ ...row, ...view, person: people.get(person) ?? { id: person, name: null } })) };
+      const data = [];
+      for (const { view, person, ...row } of rows) {
+        // Of somebody out of this person's reach, their place in line and nothing more.
+        const reached = await deps.reached(request, ctx, at.people.table, person);
+        data.push(reached === null ? { ...row, ...view, passed: null, ended: null, person: { id: person, name: null }, reason: null, way: null, holding: null } : { ...row, ...view, person: namedAs(at, reached) });
+      }
+      return { data };
     },
   );
 
@@ -313,6 +318,7 @@ export function bookStaffRoutes<Context extends BookContext>(instance: FastifyIn
       const { ctx, at, home } = await hereOf(request);
       const { session, person } = request.body;
       await classOf(request, ctx, at, session);
+      await personOf(request, ctx, at, { person });
       const context = requestWriteContext(request, 'dashboard');
       const knows = await knowsOf({ meta, writes }, at, ctx.db, home, context);
       try {
