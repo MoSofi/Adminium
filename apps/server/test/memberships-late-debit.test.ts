@@ -12,7 +12,7 @@ import { membershipsRepo, notificationsRepo, paymentAttemptsRepo, refundsRepo, r
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { withdraw } from '../src/memberships/actions.js';
-import { withdrawnChargePaid } from '../src/memberships/give-back.js';
+import { giveBackKey, stillOwed, withdrawnChargePaid } from '../src/memberships/give-back.js';
 import { settleMembership } from '../src/memberships/settle.js';
 import { startMembership } from '../src/memberships/signup.js';
 import { cancelNow } from '../src/memberships/staff.js';
@@ -63,6 +63,57 @@ for (const engine of META_ENGINES) {
       await w.meta.db.updateTable('adminium_payment_attempts').set({ state: 'recorded' }).where('id', '=', period.attemptId!).execute();
       return period;
     };
+
+    /** A refund somebody on the staff made of a charge. */
+    const byStaff = async (attemptId: string, amount: string, committed = amount) => {
+      const made = await refundsRepo(w.meta).create({ attemptId, paymentId: null, provider: 'demo', mode: 'test', paymentRef: 'pi_1', amount, currency: 'EUR', reason: 'requested_by_customer', note: null, idempotencyKey: `staff-${attemptId}-${String(w.clock.now)}`, requestedBy: owner, source: 'staff' } as never, w.clock.now);
+      await w.meta.db.updateTable('adminium_payment_attempts').set({ refundCommitted: committed, takenAmount: '30.00', takenCurrency: 'EUR' }).where('id', '=', attemptId).execute();
+      return made;
+    };
+
+    it('is given back beside what staff gave back for another reason, up to what the charge still holds', async () => {
+      // 28.06 is owed. Given back before: a little, more than leaves enough, all but a cent, all of it.
+      for (const [before, back] of [['1.00', '28.06'], ['10.00', '20.00'], ['29.99', '0.01'], ['30.00', null]] as const) {
+        await open();
+        const one = await debited(true);
+        w.clock.now = T0 + 2 * DAY_MS;
+        await withdraw(money(), w.mapping, one);
+        w.clock.now += DAY_MS;
+        await settleMembership(w.deps(), one.id);
+        w.clock.now += 3 * DAY_MS;
+        await settleMembership(w.deps(), one.id);
+        const period = (await w.repo().periodsOf(one.id)).find((kept) => kept.attemptId !== null)!;
+        await byStaff(period.attemptId!, before);
+        asked = [];
+        const attempt = (await paymentAttemptsRepo(w.meta).byId(period.attemptId!))!;
+        expect(await stillOwed(w.meta, attempt, giveBackKey({ withdrawal: 'contract' }, period), '28.06', null)).toEqual({ given: false, amount: back ?? '0' });
+        expect(await withdrawnChargePaid(money(), period.attemptId!)).toBe(back === null ? 'covered' : 'asked');
+        expect(asked).toEqual(back === null ? [] : [back]);
+        if (back !== null) await w.close();
+      }
+    });
+
+    it('is not given twice once staff gave back what was marked owed', async () => {
+      await open();
+      refuse = true;
+      const one = await debited(true);
+      w.clock.now = T0 + 2 * DAY_MS;
+      await withdraw(money(), w.mapping, one);
+      const period = await confirm(one.id);
+      expect(await withdrawnChargePaid(money(), period.attemptId!)).toBe('owed');
+      refuse = false;
+      asked = [];
+      // A part of it, then the rest: what is left is asked, then nothing.
+      w.clock.now += DAY_MS;
+      await byStaff(period.attemptId!, '20.00');
+      const attempt = async () => (await paymentAttemptsRepo(w.meta).byId(period.attemptId!))!;
+      const since = (await w.get(one.id)).endedAt;
+      expect(await stillOwed(w.meta, await attempt(), giveBackKey({ withdrawal: 'contract' }, period), '28.06', since)).toEqual({ given: false, amount: '8.06' });
+      w.clock.now += DAY_MS;
+      await byStaff(period.attemptId!, '8.06', '28.06');
+      expect(await withdrawnChargePaid(money(), period.attemptId!)).toBe('covered');
+      expect(asked).toEqual([]);
+    });
 
     it('is given back: whole, or by the days left for who asked to start at once', async () => {
       for (const [early, back] of [[false, '30.00'], [true, '28.06']] as const) {
