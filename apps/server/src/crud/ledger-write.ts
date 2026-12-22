@@ -25,7 +25,7 @@
  * person saving: to them the add-on's plan failed.
  */
 import { postingOutputSchema, type PostingOutput, type PostingUse } from '@adminium/add-on-contracts';
-import type { LedgerAction } from '@adminium/manifest';
+import { postingMapAt, type LedgerAction } from '@adminium/manifest';
 import type { Kysely } from 'kysely';
 
 import { callDecider, DeciderFailed, withDeciders, type InstalledDecider } from '../add-ons/decide.js';
@@ -1023,7 +1023,7 @@ export function createLedgerWriter(kit: LedgerKit) {
       const at = outboundKey(target.view, table, column);
       return at === null ? null : kit.ledgers!.refOf(target.view.connectionId, at.tableId);
     };
-    const mapped = mapInputs({ posting: call.posting, action: call.action, table: line.table, tableRef: kit.ledgers!.refOf(target.view.connectionId, line.table.id), row: line.row, parent: line.parent, settings, linkRef });
+    const mapped = mapInputs({ posting: { ...call.posting, map: postingMapAt(call.posting, call.phase) }, action: call.action, table: line.table, tableRef: kit.ledgers!.refOf(target.view.connectionId, line.table.id), row: line.row, parent: line.parent, settings, linkRef });
     // An amount Adminium is asked to decide is empty until it is decided.
     const decided = new Set((call.action.decides ?? []).map((entry) => entry.input));
     const missing = mapped.missing.filter((entry) => !decided.has(entry.input));

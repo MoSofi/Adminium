@@ -31,6 +31,7 @@ they behave, with every way of writing a row, is in
 | `needs` | no | An app's [`addOns.features`](https://docs.adminium.dev/reference/manifest/#add-ons) id: the posting runs only while that feature is on. |
 | `via` | no | A foreign key of this table: its rows are **lines** of the row the key names, and every point but a create is judged on that parent row. |
 | `reserve`, `post`, `reverse` | one of the first two | `{ "on": <point> }`. `reverse` is required for an action that holds, and for an action that decides an amount when the row is created. |
+| `reverse.map` | no | Inputs of the give-back alone, read from the row as it is given back and written like `map` (`{ "called_off": "called_off" }`). They are never frozen, so the save that calls something off can say so. An input in `map` is not said here again. Needs Adminium 0.4.9. |
 | `map` | yes | An input of the action → where it is read: a column, `{ "row": true }` (the row itself), `{ "parent": "<column>" }` (under `via`), `{ "setting": "<column>" }` (the add-on's settings row), `{ "value": … }`. Every input the action needs is mapped, and nothing else. |
 | `multipliers` | no | The same, for `night`, `guest` and `guest_night` (which is `night × guest` when not mapped). |
 | `heldUntil` | with a `reserve` of an action that holds | A date-and-time column of the row, or `{ "parent": "<column>" }`. Nothing else: a hold ends at a moment a row keeps. |

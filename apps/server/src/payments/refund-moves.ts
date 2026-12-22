@@ -151,6 +151,18 @@ export function createRefundMoveWatch(deps: RefundMoveDeps & { warn?: (fields: R
   };
 }
 
+/** Asks for the refund of what a payable row still holds, paid online: for a row whose money goes back by something else than a move. Asked twice, it is given once. */
+export async function refundHeld(deps: RefundDeps & { enqueue?: RefundMoveDeps['enqueue'] }, input: { connectionId: string; table: RecordWriteEvent['table']; row: Record<string, unknown> }): Promise<void> {
+  const profile = await payableProfilesRepo(deps.meta).byTable(input.connectionId, input.table.id);
+  if (profile == null) return;
+  const ref = { kind: profile.shape != null ? ('shape' as const) : ('profile' as const), connectionId: input.connectionId, tableName: input.table.id, rowKey: rowKeyOf(input.table, input.row) };
+  const refunds = refundsRepo(deps.meta);
+  for (const attempt of (await paymentAttemptsRepo(deps.meta).forPayable(ref, 50)).filter(refundable)) {
+    if ((await refunds.forAttempt(attempt.id)).some((one) => one.source === 'auto')) continue;
+    await deps.enqueue?.({ kind: PAYMENTS_AUTO_REFUND_JOB, payload: { attemptId: attempt.id }, dedupeKey: `${PAYMENTS_AUTO_REFUND_JOB}:${attempt.id}`, maxAttempts: 20 });
+  }
+}
+
 /** The mark an automatic refund row carries in its reference column until the provider's reference replaces it. */
 const autoMark = (attemptId: string): string => `auto:${attemptId}`;
 

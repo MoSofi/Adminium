@@ -278,6 +278,8 @@ interface AskInput {
   origin: 'staff' | 'public' | 'system';
   /** The address this save's session proved by reading mail: what a voucher named by its row is held to. */
   provedAddress?: string | null | undefined;
+  /** Vouchers the door judged this order may name by their row, whoever holds them (`WriteContext.heldVouchers`). */
+  heldVouchers?: ReadonlySet<string> | undefined;
   mode: AdjustInput['mode'];
   point: 'line' | 'post';
   /** The moment the question is judged at. */
@@ -380,8 +382,39 @@ const unavailable = (): PostingRefusedError => new PostingRefusedError('The add-
 const tooLarge = (): PostingRefusedError => new PostingRefusedError('This is more than can be priced in one save.', { reason: 'too-large' });
 
 const ORIGINS: Readonly<Record<string, 'staff' | 'public' | 'system'>> = { public: 'public', automation: 'system', import: 'system', hook: 'system', action: 'system' };
+/** A signed-in user saving now — never a rule's or an import's writer, whoever it runs as: the only writer who names a customer on their own word, or takes anything off by hand. */
+function giverOf(context: Pick<WriteContext, 'actor' | 'origin'>): (WriteActor & { id: string }) | null {
+  const actor = context.actor;
+  return actor !== null && actor.kind === 'user' && actor.id !== null && context.origin !== 'automation' && context.origin !== 'import' ? { ...actor, id: actor.id } : null;
+}
+
+/** Whether a save that writes an order's customer proves them: staff naming them, or a door that proved that very person for this save. */
+function provedFor(table: string, column: string, link: unknown, context: WriteContext): boolean {
+  const proof = context.adjust?.proved;
+  return !empty(link) && (giverOf(context) !== null || (proof !== undefined && proof.table === table && proof.column === column && !empty(proof.link) && String(proof.link) === String(link)));
+}
+
 /** Who a write is, as an add-on is told: a customer, the system, or staff. */
 export const adjustOrigin = (context: Pick<WriteContext, 'origin'>): 'staff' | 'public' | 'system' => ORIGINS[context.origin] ?? 'staff';
+
+/** What the add-on that keeps packs names on each: how many uses are left of how many, its last day, its name, and the app's sale line it came from. */
+const PACK_COLUMNS = { worth: 'worth', left: 'uses_left', total: 'uses_total', until: 'expires_on', name: 'public_name', status: 'status', saleTable: 'sale_table', saleRow: 'sale_row' } as const;
+/** The most packs of one person that are read, the newest first. */
+const PACKS_READ_MOST = 100;
+
+/** A pack somebody holds, as the add-on keeps it. */
+export interface PackRow {
+  id: string;
+  /** Its holder's customer key. */
+  holder: string;
+  name: string;
+  left: number;
+  of: number | null;
+  until: string | null;
+  status: string | null;
+  /** The app's line that sold it (its table as every app names it, and the row's key); null: made by hand. */
+  sale: { table: string; row: string } | null;
+}
 
 /** The most refund rows of one order that are read: past so many the save is refused, never decided on a part of them. */
 const REFUND_ROWS_MAX = 200;
@@ -614,7 +647,8 @@ export function createAdjuster(kit: AdjustKit) {
     /*
      * A voucher a stranger names by its row, with no code. They name it only as
      * the holder: the address their session proved by reading mail is the one
-     * on the row. A row's own link or a found session proves no mailbox. What
+     * on the row — or the door has judged it for them (a pack a guardian
+     * bought for the child). A row's own link or a found session proves no mailbox. What
      * this order already took (its codes row holds the voucher, which no writer
      * fills) stays its own, so a later change of the order does not lose it.
      */
@@ -625,7 +659,7 @@ export function createAdjuster(kit: AdjustKit) {
       codes = codes.map((code) => {
         if (heldKeyOf(code.typed) === null || code.found === null) return code;
         const kept = adjust.codes !== undefined && code.row !== null && !empty(code.row[adjust.codes.voucher]) && String(code.row[adjust.codes.voucher]) === String(code.id);
-        return kept || (provedKey !== null && code.found[heldColumn] === provedKey) ? code : { ...code, kind: null, table: null, found: null, id: null };
+        return kept || (code.id !== null && input.heldVouchers?.has(code.id) === true) || (provedKey !== null && code.found[heldColumn] === provedKey) ? code : { ...code, kind: null, table: null, found: null, id: null };
       });
     }
     // A code typed longer than any code is: no code, said by Adminium — the add-on is never asked to say it back.
@@ -757,12 +791,13 @@ export function createAdjuster(kit: AdjustKit) {
     }
     // An order whose price stands is not asked again, even for what it used: that is read off what was applied to it, and nothing moves.
     if (stands) return await recordedOf(trx, input, order);
+    // Nor is one whose uses are recorded, where nothing its price rests on moved: it is only coming to stand, and what it used may be gone by
+    // now (a pack taken back by its sale, a code switched off), which is no reason to keep the row where it is.
+    if (closed && !input.touches) return input.point === 'post' ? await recordedOf(trx, input, order) : null;
     if (closed) pinned = await pinnedOf(trx, input.for, order, held);
     /** What this save decides of the order beside its reduction: whether its customer was proved, and who gave what was taken off by hand. */
     const stamps: Row = {};
-    const actor = input.context.actor;
-    /** A signed-in user saving now — never a rule's or an import's writer, whoever it runs as: the only writer who names a customer on their own word, or takes anything off by hand. */
-    const giver = actor !== null && actor.kind === 'user' && actor.id !== null && input.context.origin !== 'automation' && input.context.origin !== 'import' ? actor : null;
+    const giver = giverOf(input.context);
 
     // WHO IS BUYING. The save that writes the customer's link says whether it was proved — by the door (a verified session of that very
     // customer) or by staff naming them; any other writer of the link (the address finder, an automation) leaves it unproved. A save that
@@ -772,8 +807,7 @@ export function createAdjuster(kit: AdjustKit) {
       const link = order[customer.link];
       const written = input.stood === null ? !empty(link) : !sameValue(link ?? null, input.stood[customer.link] ?? null);
       if (written) {
-        const proof = input.context.adjust?.proved;
-        const proved = !empty(link) && (giver !== null || (proof !== undefined && proof.table === target.table.id && proof.column === customer.link && !empty(proof.link) && String(proof.link) === String(link)));
+        const proved = provedFor(target.table.id, customer.link, link, input.context);
         if (booleanOf(order[customer.proved]) !== proved) stamps[customer.proved] = proved;
         order = { ...order, [customer.proved]: proved };
       }
@@ -785,6 +819,7 @@ export function createAdjuster(kit: AdjustKit) {
       order,
       origin,
       provedAddress: input.context.provedAddress ?? null,
+      heldVouchers: input.context.heldVouchers,
       mode: input.mode,
       // (What an order used is recorded once: priced again after that, it is asked about as a line is.)
       point: closed ? 'line' : (input.point ?? 'line'),
@@ -1487,26 +1522,135 @@ export function createAdjuster(kit: AdjustKit) {
   }
 
   /**
+   * THE QUESTION PUT FOR AN ORDER NOT WRITTEN YET, whose one line is the order
+   * itself (a stay, a place in a class): what the add-on would answer to the
+   * row as it is prepared, with these codes typed. Plain reads and nothing
+   * written. A code that does not stand is listed with why, and the order is
+   * asked about without it. Null for an order with lines of its own: they are
+   * not there to be read before it is made.
+   */
+  async function look(
+    db: Db,
+    on: AdjustFor,
+    input: { order: Row; typed: readonly string[]; context: WriteContext; buyer?: string | undefined },
+  ): Promise<{ applied: AdjustApplied[]; uses: AdjustUse[]; refused: AdjustTried['refused']; discount: string; codes: LoadedCode[] } | null> {
+    const { adjust } = on;
+    if (!adjust.parts.every((part) => part.self)) return null;
+    const customer = adjust.rule.order.customer;
+    let order: Row = { ...input.order, [adjust.key]: input.order[adjust.key] ?? 0 };
+    if (customer?.proved !== undefined) order = { ...order, [customer.proved]: input.buyer !== undefined || provedFor(on.target.table.id, customer.link, order[customer.link], input.context) };
+    const asking = await prepare(db, {
+      for: on,
+      order,
+      origin: input.buyer === undefined ? adjustOrigin(input.context) : 'staff',
+      provedAddress: input.context.provedAddress ?? null,
+      heldVouchers: input.context.heldVouchers,
+      mode: 'dry',
+      point: 'post',
+      now: new Date(),
+      locale: input.context.adjust?.locale ?? 'en-US',
+      typed: input.typed,
+      ...(input.buyer === undefined ? {} : { buyer: { key: input.buyer, groups: [], orders: 0, uses: {} } }),
+    });
+    const refused: AdjustTried['refused'] = asking.long.map((typed) => ({ typed, reason: 'unknown' as const }));
+    let asked = asking.question;
+    let answer = asking.ask(asked);
+    for (let turn = 0; turn < asking.question.codes.length; turn += 1) {
+      const gone = new Set(answer.refused.filter((entry) => entry.typed !== '').map((entry) => entry.typed));
+      if (gone.size === 0) break;
+      for (const entry of answer.refused) if (entry.typed !== '') refused.push({ typed: entry.typed, reason: entry.reason, ...(entry.params === undefined ? {} : { params: entry.params }) });
+      asked = { ...asked, codes: asked.codes.filter((code) => !gone.has(code.typed)) };
+      answer = asking.ask(asked);
+    }
+    return { applied: answer.applied, uses: answer.uses, refused, discount: answer.order.discount, codes: asking.codes };
+  }
+
+  /**
+   * THE PACKS SOMEBODY HOLDS, as the add-on keeps them: those of these
+   * customer keys, those of these keys of its own (`ids`), and those sold by these lines of the app's own. Read
+   * plainly on the handle given; which of them pay for what is the add-on's
+   * to say (`look`). Never a pack with no holder: it is anybody's who knows
+   * its code, and nobody's to list.
+   */
+  async function packsHeld(db: Db, on: AdjustFor, input: { keys: readonly string[]; ids?: readonly string[] | undefined; sold?: { table: string; rows: readonly string[] } | undefined }): Promise<PackRow[]> {
+    const { adjuster } = on;
+    const declared = adjuster.declared.vouchers;
+    const table = adjuster.table(declared.table);
+    const key = table?.primaryKey[0];
+    if (table === null || key === undefined || declared.held === undefined) return [];
+    const has = (column: string) => table.columns.has(column);
+    const bySale = input.sold !== undefined && input.sold.rows.length > 0 && has(PACK_COLUMNS.saleTable) && has(PACK_COLUMNS.saleRow);
+    const byId = (input.ids ?? []).filter((id) => /^\d{1,10}$/.test(id));
+    if (input.keys.length === 0 && !bySale && byId.length === 0) return [];
+    const rows = (await db
+      .selectFrom(table.id as never)
+      .selectAll()
+      .where((eb) =>
+        eb.and([
+          eb(sql.ref(declared.held!), 'is not', null),
+          ...(has(PACK_COLUMNS.worth) ? [eb(sql.ref(PACK_COLUMNS.worth), '=', 'pack' as never)] : []),
+          eb.or([
+            ...(input.keys.length === 0 ? [] : [eb(sql.ref(declared.held!), 'in', [...input.keys] as never)]),
+            ...(byId.length === 0 ? [] : [eb(sql.ref(key), 'in', byId as never)]),
+            ...(bySale ? [eb.and([eb(sql.ref(PACK_COLUMNS.saleTable), '=', input.sold!.table as never), eb(sql.ref(PACK_COLUMNS.saleRow), 'in', [...input.sold!.rows] as never)])] : []),
+          ]),
+        ]),
+      )
+      .orderBy(sql.ref(key), 'desc')
+      .limit(PACKS_READ_MOST)
+      .execute()) as Row[];
+    const types = adjuster.typesOf(table.id);
+    return rows.map((stored) => {
+      const row = rowOut(table, stored, types);
+      const text = (column: string): string | null => (empty(row[column]) ? null : String(row[column]));
+      const whole = (column: string): number | null => (empty(row[column]) || !Number.isInteger(Number(row[column])) ? null : Number(row[column]));
+      const of = whole(PACK_COLUMNS.total);
+      return {
+        id: String(stored[key]),
+        holder: String(stored[declared.held!]),
+        name: text(PACK_COLUMNS.name) ?? '',
+        left: whole(PACK_COLUMNS.left) ?? of ?? 0,
+        of,
+        until: text(PACK_COLUMNS.until)?.slice(0, 10) ?? null,
+        status: text(PACK_COLUMNS.status),
+        sale: text(PACK_COLUMNS.saleTable) === null || text(PACK_COLUMNS.saleRow) === null ? null : { table: text(PACK_COLUMNS.saleTable)!, row: text(PACK_COLUMNS.saleRow)! },
+      };
+    });
+  }
+
+  /**
    * Every row a use of this order could be of, looked up before any lock:
    * the codes typed on it and the offers there to be asked about now — each
    * as a use of nothing. The rule that records uses names its locks from
    * them; the uses the order really has are a part of these, or the save
    * starts again.
+   *
+   * A new order that is its own one line is asked about first (`order`), and
+   * only the offers it was answered are named: else one offer kept in the
+   * add-on, used by nobody, would put every order of the business in one
+   * line. An answer that has changed by the time the save asks is a lock not
+   * held, and the save starts again from a new look.
    */
-  async function candidates(db: Db, order: AdjustFor, input: { key?: unknown; typed?: readonly string[] | undefined }): Promise<PostingUse[]> {
+  async function candidates(db: Db, order: AdjustFor, input: { key?: unknown; typed?: readonly string[] | undefined; order?: { row: Row; context: WriteContext } | undefined }): Promise<PostingUse[]> {
     const { adjust, adjuster } = order;
     const view = order.target.view;
     let codes: LoadedCode[] = [];
     try {
       if (input.typed !== undefined) codes = await findCodes(db, adjuster, input.typed);
       else if (input.key !== undefined && input.key !== null) codes = await loadCodes(db, view, adjust, adjuster, { [adjust.key]: input.key });
-      const settings = await ledgerSettings(adjuster, db);
-      const offers = await loadOffers(db, adjuster, { codes: codes.flatMap((code) => (code.kind === 'code' && code.id !== null ? [code.id] : [])), now: new Date().toISOString(), settings });
-      const first = adjuster.declared.offers[0];
       const out: PostingUse[] = [];
       const seen = new Set<string>();
+      const looked = input.order === undefined ? null : await look(db, order, { order: input.order.row, typed: input.typed ?? [], context: input.order.context }).catch(() => null);
+      for (const use of looked?.uses ?? []) {
+        if (use.offer === null || seen.has(use.offer)) continue;
+        seen.add(use.offer);
+        out.push({ offer: use.offer, code: null, voucher: null, amount: '0' });
+      }
+      const settings = looked === null ? await ledgerSettings(adjuster, db) : {};
+      const offers = looked === null ? await loadOffers(db, adjuster, { codes: codes.flatMap((code) => (code.kind === 'code' && code.id !== null ? [code.id] : [])), now: new Date().toISOString(), settings }) : {};
+      const first = adjuster.declared.offers[0];
       for (const read of adjuster.declared.offers) {
-        if (first === undefined || read.table !== first.table) continue;
+        if (looked !== null || first === undefined || read.table !== first.table) continue;
         const key = adjuster.table(read.table)?.primaryKey[0] ?? 'id';
         for (const row of offers[read.as] ?? []) {
           const id = String(row[key]);
@@ -1602,5 +1746,5 @@ export function createAdjuster(kit: AdjustKit) {
     if (made.length > 0) await kit.insert(target, made.map((row) => bound(target, row)));
   }
 
-  return { peek, run, tried, refund, reductions, live, forget, refuseBatch, inertCode, candidates };
+  return { peek, run, tried, look, packsHeld, refund, reductions, live, forget, refuseBatch, inertCode, candidates };
 }

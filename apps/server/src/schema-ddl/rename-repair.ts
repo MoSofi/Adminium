@@ -297,10 +297,11 @@ export function renamedInRule(op: string, value: unknown, from: string, to: stri
         postings: ((rule['postings'] ?? []) as Record<string, unknown>[]).map((posting) => {
           const lines = posting['via'] !== undefined;
           const phase = (name: 'reserve' | 'post' | 'reverse'): Record<string, unknown> => {
-            const on = (posting[name] as { on?: Record<string, unknown> } | undefined)?.on;
+            const { on, ...more } = (posting[name] ?? {}) as { on?: Record<string, unknown>; map?: unknown };
+            const own = more.map === undefined ? more : { map: record(more.map) };
             // Under `via` a column point is the parent's unless it says `own`.
-            if (on === undefined || !same(on['column']) || (lines && on['own'] !== true)) return {};
-            return { [name]: { on: { ...on, column: to } } };
+            if (on === undefined || !same(on['column']) || (lines && on['own'] !== true)) return on === undefined ? {} : { [name]: { on, ...own } };
+            return { [name]: { on: { ...on, column: to }, ...own } };
           };
           const only = posting['only'] as Record<string, unknown> | undefined;
           return {
@@ -460,11 +461,11 @@ async function repairIn(input: RenameRepairInput): Promise<RenameRepairResult> {
       .executeTakeFirst();
     result.overrides += Number(updated.numUpdatedRows ?? 0n);
   }
-  // A leave or desk word names its tables by id, and the gate reads them: a kept table left under its old id would take anybody's write.
+  // A leave, desk or booking word names its tables by id, and the gate reads them: a kept table left under its old id would take anybody's write.
   if (byOldId.size > 0) {
     for (const row of await overridesRepo(meta).listForConnection(connectionId)) {
-      if (row.op !== 'table.leave' && row.op !== 'table.desk') continue;
-      const moved = (row.op === 'table.leave' ? leaveValue : deskValue)(row.value, (id) => byOldId.get(id) ?? id).value;
+      if (row.op !== 'table.leave' && row.op !== 'table.desk' && row.op !== 'table.book') continue;
+      const moved = (row.op === 'table.leave' ? leaveValue : row.op === 'table.desk' ? deskValue : mapTableRefs<Record<string, unknown>>)(row.value, (id) => byOldId.get(id) ?? id).value;
       if (JSON.stringify(moved) === JSON.stringify(row.value)) continue;
       await meta.db.updateTable('adminium_schema_overrides').set({ value: JSON.stringify(moved) } as never).where('id', '=', row.id).execute();
       result.overrides += 1;

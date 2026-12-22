@@ -316,8 +316,8 @@ export function adjustIssues(
       const found = need(of, what.column, [...path, 'what', w, 'column']);
       if (found === undefined) return;
       const link = found.type === 'fk' || found.rules?.['addOnLink'] !== undefined;
-      if (what.as === 'tag' ? !['text', 'enum'].includes(found.type) : !link) {
-        out.push({ path: [...path, 'what', w], message: what.as === 'tag' ? `a tag is a text or an enum column; "${of.ref}.${what.column}" is ${found.type}` : `"${of.ref}.${what.column}" says which ${what.as} a line is: a foreign key, or a link into an add-on's table` });
+      if (what.as === 'tag' ? !['text', 'enum'].includes(found.type) && !link : !link) {
+        out.push({ path: [...path, 'what', w], message: what.as === 'tag' ? `a tag is a text, an enum or a link (its row's key, as text); "${of.ref}.${what.column}" is ${found.type}` : `"${of.ref}.${what.column}" says which ${what.as} a line is: a foreign key, or a link into an add-on's table` });
       }
     });
     if ('self' in part) {

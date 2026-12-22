@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { installFloorWords, ledgersOf, ledgersSchema, postingFitIssues, postingSchema, validateManifest, type Ledger, type Manifest, type Posting } from '../src/index.js';
+import { installFloorWords, ledgersOf, ledgersSchema, postingFitIssues, postingSchema, validateManifest, WORD_FLOORS, type Ledger, type Manifest, type Posting } from '../src/index.js';
 import { LEDGER, LEDGER_HOST, LEDGER_KIT, RECEIPTS } from './ledger-kit-fixture.js';
 
 type Doc = Record<string, unknown>;
@@ -372,5 +372,23 @@ describe('the column rules that came with ledgers', () => {
     expect(issuesOf(both(typed))).toEqual([]);
     // …and of no other text: a note is no code.
     expect(issuesOf(both({ ...typed, columns: [...typed.columns.slice(0, 3), { ...typed.columns[3], rules: { codeLast4: { of: 'note' } } }, typed.columns[4]] })).join('\n')).toContain('"card_payments.note" is neither a code Adminium makes');
+  });
+});
+
+describe("the give-back's own inputs", () => {
+  const reverse = { on: { to: ['cancelled'], from: ['sent'] } };
+  const mapped = (map: Doc) => ({ ...kit({ table: ['requests', posting({ reverse: { ...reverse, map } })] }), compatibility: { minAdminiumVersion: WORD_FLOORS['posting.reverse.map'] } });
+  const withNote = (doc: Doc): Doc => {
+    const tables = (doc['requiredSchema'] as { tables: TableDoc[] }).tables;
+    tables.find((table) => table.ref === 'requests')!.columns.push({ ref: 'why', type: 'text', maxLength: 40, nullable: true });
+    return doc;
+  };
+
+  it('are inputs of the action that the posting does not hand over already', () => {
+    expect(issuesOf(withNote(mapped({ note: 'why' })))).toEqual([]);
+    expect(issuesOf(withNote(mapped({ remark: 'why' }))).join('\n')).toContain('the action "use" takes no input "remark"');
+    expect(issuesOf(withNote(mapped({ quantity: 'why' }))).join('\n')).toContain('"quantity" is handed over by the posting itself ("map")');
+    expect(issuesOf(mapped({ note: 'why' })).join('\n')).toContain('"requests" has no column "why"');
+    expect(issuesOf(withNote({ ...mapped({ note: 'why' }), compatibility: { minAdminiumVersion: '0.4.5' } })).join('\n')).toContain('"posting.reverse.map" is read by Adminium');
   });
 });

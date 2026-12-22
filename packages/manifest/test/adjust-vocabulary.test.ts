@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { adjustDecidedColumns, adjustSchema, adjusterOf, adjusterSchema, installFloorWords, validateManifest, type Adjust, type Manifest } from '../src/index.js';
+import { adjustDecidedColumns, adjustSchema, adjusterOf, adjusterSchema, installFloorWords, validateManifest, WORD_FLOORS, type Adjust, type Manifest } from '../src/index.js';
 import { ADJUST, ADJUSTER, ADJUST_HOST, OFFERS_KIT } from './adjust-fixture.js';
 
 type Doc = Record<string, unknown>;
@@ -88,7 +88,11 @@ describe('the host\'s rule', () => {
     expect(issuesOf(host({ adjust: part({ price: 'cost' }) })).join('\n')).toContain('"order_lines" has no column "cost"');
     expect(issuesOf(host({ adjust: part({ quantity: 'tag' }) })).join('\n')).toContain('"order_lines.tag" is not a whole or a decimal number');
     expect(issuesOf(host({ adjust: part({ what: [{ column: 'tag', as: 'item' }] }) })).join('\n')).toContain('"order_lines.tag" says which item a line is: a foreign key, or a link into an add-on\'s table');
-    expect(issuesOf(host({ adjust: part({ what: [{ column: 'item_id', as: 'tag' }] }) })).join('\n')).toContain('a tag is a text or an enum column');
+    expect(issuesOf(host({ adjust: part({ what: [{ column: 'unit_price', as: 'tag' }] }) })).join('\n')).toContain('a tag is a text, an enum or a link');
+    // A link is a tag by its row's key, from the release that hands it over.
+    const linked = host({ adjust: part({ what: [{ column: 'item_id', as: 'tag' }] }) });
+    expect(issuesOf({ ...linked, compatibility: { minAdminiumVersion: WORD_FLOORS['adjust.what.link-tag'] } })).toEqual([]);
+    expect(issuesOf({ ...linked, compatibility: { minAdminiumVersion: '0.4.5' } }).join('\n')).toContain('"adjust.what.link-tag" is read by Adminium');
     expect(issuesOf(host({ adjust: part({ unlessSet: 'removed_at' }) })).join('\n')).toContain('"order_lines" has no column "removed_at"');
     // With no quantity, the price is the line's amount.
     expect(issuesOf(host({ adjust: part({ quantity: undefined }) }))).toEqual([]);

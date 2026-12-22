@@ -95,6 +95,7 @@ import { venueClock } from './venue-time.js';
 import { ruleNow, type WriteClock } from './write-clock.js';
 import type { WriteOrigin } from './write-context.js';
 import { booleanOf, sameValue } from './write-values.js';
+import { refuseBookedChange, refuseBookedCreate } from '../book/gate.js';
 
 type Db = Kysely<SourceDatabase>;
 
@@ -137,6 +138,8 @@ export interface StateGuard {
    * a pool's lock, and an effect whose row needs one is refused.
    */
   effectsNamed?: boolean | undefined;
+  /** The booking door's own write, or an app's sample rows: a booking changed past it is refused (`book/gate.ts`). */
+  booked?: boolean | undefined;
   /** The venue's time zone: where a moment's wall time and its days are read. */
   zone?: string | undefined;
   /** Where the write came from: a late move turns away a guest, or everyone. */
@@ -802,6 +805,7 @@ export async function guardedInsert<T>(
 ): Promise<T> {
   const guard = guardOf(row);
   if (guard === undefined || !tiedToStates(table)) return run(db);
+  if (guard.booked !== true) refuseBookedCreate(table);
   // A quote reads what it judges without a lock (read as SQLite reads it): it waits on no save, and no save on it.
   const hold: Dialect = guard.quote === true ? 'sqlite' : dialect;
   return within(db, async (tx) => {
@@ -1183,6 +1187,7 @@ export async function guardedUpdate(
         if (renewal) continue;
         if (tied) refuseUnresolvedLink(table, values, changed);
         if (tied && states !== undefined) await judgeOwnUpdate(tx, hold, table, states, stored, values, changed, guard, judging);
+        if (tied && guard.booked !== true) refuseBookedChange(table, stored, { ...stored, ...values }, changed);
         if (tied) await judgeParents(tx, hold, table, { now: { ...stored, ...values }, was: stored }, guard, changed);
         const lockedColumn = linked ? await linkLockedColumn(tx, hold, table, stored, changed) : null;
         if (lockedColumn !== null) {

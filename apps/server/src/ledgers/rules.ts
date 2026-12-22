@@ -150,7 +150,7 @@ const sorted = (record: Readonly<Record<string, unknown>>): [string, unknown][] 
 /** What a change of a stored posting may not touch while rows hold under it: where it goes, whose rows it reads, when it fires, what it hands over. */
 export function holdsChanged(before: Posting, after: Posting): boolean {
   const kept = (posting: Posting) =>
-    JSON.stringify([posting.into, posting.via ?? null, posting.reserve ?? null, posting.post ?? null, posting.reverse ?? null, sorted(posting.map), sorted(posting.multipliers ?? {}), posting.heldUntil ?? null, posting.unlessSet ?? null, posting.only ?? null]);
+    JSON.stringify([posting.into, posting.via ?? null, posting.reserve ?? null, posting.post ?? null, posting.reverse?.on ?? null, sorted(posting.map), sorted(posting.multipliers ?? {}), posting.heldUntil ?? null, posting.unlessSet ?? null, posting.only ?? null]);
   return kept(before) !== kept(after);
 }
 
@@ -206,12 +206,12 @@ export function storedPostingIssue({ model, table, posting, manifest }: PostingJ
   if (action === undefined) return `The ledger "${ledger.id}" has no action "${posting.into.action}".`;
   const missing = requiredInputs(action).find((input) => posting.map[input] === undefined);
   if (missing !== undefined) return `The action "${posting.into.action}" needs "${missing}", which the rule does not map.`;
-  const unknown = Object.keys(posting.map).find((input) => action.inputs[input] === undefined);
+  const unknown = [...Object.keys(posting.map), ...Object.keys(posting.reverse?.map ?? {})].find((input) => action.inputs[input] === undefined);
   if (unknown !== undefined) return `The action "${posting.into.action}" takes no input "${unknown}".`;
   // Posted again on a change: an amount Adminium decided would be decided anew, and the row would read two of them.
   if (posting.onChange === 'repost' && action.decides !== undefined) return `The action "${posting.into.action}" decides an amount: it is never posted again on a change.`;
   const settings = settingsOf(manifest);
-  for (const [input, mapping] of [...Object.entries(posting.map), ...Object.entries(posting.multipliers ?? {})]) {
+  for (const [input, mapping] of [...Object.entries(posting.map), ...Object.entries(posting.reverse?.map ?? {}), ...Object.entries(posting.multipliers ?? {})]) {
     if (typeof mapping !== 'object' || mapping === null || !('setting' in mapping)) continue;
     if (settings?.has(mapping.setting) !== true) return `"${input}" is read from the setting "${mapping.setting}", which "${posting.into.addOn}" does not keep.`;
   }
@@ -365,7 +365,7 @@ export function ownerPostingIssue(input: PostingJudged & { beside: readonly Post
   const decidedInputs = new Set((action.decides ?? []).map((rule) => rule.input));
   const others = ruleDecidedColumns({ ...table, postings: (table.postings ?? []).filter((other) => other.id !== posting.id) }, model);
   const balances = new Set(table.columns.flatMap((column) => (column.rollup?.balance === undefined ? [] : [column.rollup.balance.column])));
-  const read: [string, unknown][] = [...Object.entries(posting.map).filter(([name]) => !decidedInputs.has(name)), ...Object.entries(posting.multipliers ?? {}), ...(until === undefined ? [] : [['heldUntil', until] as [string, unknown]])];
+  const read: [string, unknown][] = [...Object.entries(posting.map).filter(([name]) => !decidedInputs.has(name)), ...Object.entries(posting.reverse?.map ?? {}), ...Object.entries(posting.multipliers ?? {}), ...(until === undefined ? [] : [['heldUntil', until] as [string, unknown]])];
   for (const [name, mapping] of read) {
     if (typeof mapping !== 'string') continue;
     const column = table.columns.find((candidate) => candidate.name === mapping);
@@ -380,7 +380,7 @@ export function ownerPostingIssue(input: PostingJudged & { beside: readonly Post
 /** The columns of the row a posting hands to the add-on's code, or keeps beside its rows: what it maps, multiplies by, and filters on. */
 export function columnsHanded(posting: Posting): string[] {
   const out = new Set<string>();
-  for (const mapping of [...Object.values(posting.map), ...Object.values(posting.multipliers ?? {})]) if (typeof mapping === 'string') out.add(mapping);
+  for (const mapping of [...Object.values(posting.map), ...Object.values(posting.reverse?.map ?? {}), ...Object.values(posting.multipliers ?? {})]) if (typeof mapping === 'string') out.add(mapping);
   return [...out];
 }
 

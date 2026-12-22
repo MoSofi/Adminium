@@ -234,6 +234,12 @@ async function namesOf(rule: Rule, target: Pick<WriteTarget, 'connectionId' | 't
   return out;
 }
 
+/** The one lock of a class's places (a parent rule locked by its own link): for a door that counts them, or changes who sits where. */
+export function placesLock(target: Pick<WriteTarget, 'connectionId' | 'view' | 'table'>, via: string, key: string): NamedLock | null {
+  const rule = rulesFor(target.view, target.table).find((one) => one.kind === 'parent' && one.viaColumn === via && one.lockBy === via);
+  return rule === undefined ? null : { name: `${target.connectionId}|${target.table.id}|cap|p${String(rule.index)}|${key}`, busy: 'CAPACITY_BUSY' };
+}
+
 /**
  * The lock a row's link to another row is held by: a new row pointing at an
  * order (or at the offer its hold ends with) and a change of that order take

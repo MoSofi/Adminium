@@ -36,6 +36,7 @@ import { personalColumn, unlistedColumn } from './public-access.js';
 import { reachedOnlyByUndo, type StateMove } from './states.js';
 import {
   bcp47TagSchema,
+  quietSchema,
   refSchema,
   scalarSchema,
   settingRefSchema,
@@ -230,6 +231,12 @@ const producerBase = {
    * before anyone is told. A message dropped so does not stop the next one.
    */
   holdSeconds: z.number().int().min(1).max(3600).optional(),
+  /**
+   * Not between these times of day, on the business's clock: a message made
+   * then waits for the end of them (a place given at 23:40 is told at 07:00).
+   * An empty setting: at any hour.
+   */
+  quiet: quietSchema.optional(),
   /**
    * A column of the row the message is about: one message for each value it
    * holds, not one for the row for ever — a ticket offered again, its link
@@ -775,7 +782,7 @@ const REFUSING_RULES = ['options', 'validation', 'required', 'requiredWhen', 'no
  * again after the message is written (to date it, drop it, overtake it, hold
  * it for a person, change it, or find who a reply goes to), and the row is gone.
  */
-export const NOT_ON_REMOVAL = ['hold', 'due', 'batchMinutes', 'holdSeconds', 'dropWhen', 'supersede', 'repeatBy', 'onSent', 'replyTo'] as const;
+export const NOT_ON_REMOVAL = ['hold', 'due', 'batchMinutes', 'holdSeconds', 'quiet', 'dropWhen', 'supersede', 'repeatBy', 'onSent', 'replyTo'] as const;
 
 /** The table whose rows' removal a producer announces, or undefined for any other producer. */
 export function removalTableOf(producer: OutboxProducer): string | undefined {
@@ -1265,7 +1272,7 @@ export function outboxIssues(
         if (!valueFits(found, value)) out.push({ path: here('dropWhen', d), message: `${JSON.stringify(value)} is not a value of "${linked}.${drop.column}"` });
       }
     });
-    if (producer.dropWhen !== undefined && producer.hold !== true && producer.due === undefined && producer.batchMinutes === undefined && producer.holdSeconds === undefined) {
+    if (producer.dropWhen !== undefined && producer.hold !== true && producer.due === undefined && producer.batchMinutes === undefined && producer.holdSeconds === undefined && producer.quiet === undefined) {
       out.push({ path: here('dropWhen'), message: 'only a message that waits (held, or due later) can be dropped' });
     }
     // A short wait before it may go: kept in the due column, and the only wait it has.
@@ -1273,6 +1280,13 @@ export function outboxIssues(
       if (box.columns.due === undefined) out.push({ path: here('holdSeconds'), message: 'a message waits in the outbox\'s due column, and none is named' });
       const other = producer.hold === true ? 'hold' : producer.due !== undefined ? 'due' : producer.batchMinutes !== undefined ? 'batchMinutes' : 'before' in producer ? 'before' : 'every' in producer ? 'every' : null;
       if (other !== null) out.push({ path: here('holdSeconds'), message: `a message that waits a few seconds takes no ${other} as well` });
+    }
+    // Not at night: kept in the due column until the end of the quiet hours. A reminder or a message by the clock keeps its own moment there.
+    if (producer.quiet !== undefined) {
+      if (box.columns.due === undefined) out.push({ path: here('quiet'), message: 'a message waits in the outbox\'s due column, and none is named' });
+      const other = 'before' in producer ? 'before' : 'every' in producer ? 'every' : producer.due !== undefined ? 'due' : null;
+      if (other !== null) out.push({ path: here('quiet'), message: `a message with a time of its own (${other}) takes no quiet hours: choose the time` });
+      for (const side of ['from', 'to'] as const) if (typeof producer.quiet[side] === 'object') setting(producer.quiet[side], here('quiet', side), producer);
     }
     // One message per value of a column of the row it is about: kept as a digest in the outbox.
     if (producer.repeatBy !== undefined) {

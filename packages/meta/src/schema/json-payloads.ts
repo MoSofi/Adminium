@@ -960,7 +960,7 @@ export const storedPosting = z
     via: ruleColumn.optional(),
     reserve: storedPostingPhase.optional(),
     post: storedPostingPhase.optional(),
-    reverse: storedPostingPhase.optional(),
+    reverse: storedPostingPhase.extend({ map: z.record(z.string().min(1).max(40), storedPostingMapping).optional() }).strict().optional(),
     map: z.record(z.string().min(1).max(40), storedPostingMapping),
     multipliers: z.record(z.string().min(1).max(40), storedPostingMapping).optional(),
     heldUntil: storedPostingMapping.optional(),
@@ -1665,6 +1665,32 @@ export const overridePatchSchema = z.discriminatedUnion('op', [
         countWhere: z.object({ column: bookingName, values: z.array(z.string().min(1)).min(1) }).strict().optional(),
         shared: z.literal(true).optional(),
         hours: z.object({ table: bookingTable, resource: bookingName, weekday: bookingName, opens: bookingName.optional(), closes: bookingName.optional() }).strict().optional(),
+      })
+      .strict(),
+  }),
+  /*
+   * A place booked by what a person holds (`table.book`): which column is what,
+   * and what may pay. Its tables are ids in the snapshot; what each part says
+   * is the manifest package's grammar, judged against the model before it is stored.
+   */
+  z.object({
+    op: z.literal('table.book'),
+    value: z
+      .object({
+        session: z.record(z.string(), z.unknown()),
+        person: z.record(z.string(), z.unknown()),
+        by: bookingName,
+        payer: bookingName,
+        stands: bookingName,
+        returned: z.record(z.string(), z.unknown()),
+        key: bookingName,
+        fills: bookingName,
+        refilled: bookingName,
+        freeUntil: bookingName.optional(),
+        ...Object.fromEntries(['excused', 'membership', 'pack', 'single', 'free', 'spot', 'signed', 'owes', 'marks', 'desk', 'list', 'newcomer'].map((part) => [part, z.record(z.string(), z.unknown()).optional()])),
+        state: z.record(z.string(), bookingName),
+        way: z.record(z.string(), z.unknown()),
+        channel: z.record(z.string(), bookingName),
       })
       .strict(),
   }),
