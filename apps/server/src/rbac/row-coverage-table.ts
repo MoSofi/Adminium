@@ -131,6 +131,8 @@ export const ROW_COVERAGE: Readonly<Record<string, RowMark>> = {
   'POST /api/v1/status-links/renew': rows('visible', 'A new link for one row, on a row the reader may update and read through its row limits.'),
   'GET /api/v1/status-links/copies': rows('visible', 'Which staff were handed the live link of one row, on a row the reader reaches as for copying it.'),
   'POST /api/v1/status-links/end': rows('visible', 'Ends the link of one row, on a row the reader may update through its row limits.'),
+  'GET /api/v1/status-links/copied-by/:user': noRows('How many live links one person copied, a number for whoever manages the team: no source row.'),
+  'POST /api/v1/status-links/copied-by/:user/end': noRows('Ends the links one person copied, by whoever manages the team: only the links\' own records go, no source row is read.'),
   'GET /api/v1/calendar-sync/row': rows('visible', 'A person\'s calendar state, on a row the reader reaches through its row limits.'),
   'GET /api/v1/calendar-sync/busy': rows('visible', 'A person\'s busy times, read as the system from the table only Adminium keeps, for a row the reader reaches through its row limits.'),
   'POST /api/v1/calendar-sync/row/choices': rows('visible', 'A person\'s calendar choices, on a row the reader may update through its row limits.'),
