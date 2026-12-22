@@ -635,7 +635,7 @@ import { pauseFeePaid } from './memberships/pauses.js';
 import { membershipStaffRoutes } from './routes/payments/memberships.js';
 import { plansInDatabase } from './memberships/staff.js';
 import { registerEndEveryJob } from './memberships/end-every.js';
-import { endPaidByOthers, exportMemberships, forgetMemberships, liveMemberRowsOf, liveMembershipsOf, sweepForgottenMemberships } from './memberships/privacy.js';
+import { endPaidByOthers, exportMemberships, forgetMemberships, liveMemberRowsOf, liveMembershipsOf, stillPaying, sweepForgottenMemberships } from './memberships/privacy.js';
 import { subscriptionProviderFor } from './payments/subscription-providers.js';
 import { registerPaymentsSettleHandler } from './payments/webhook.js';
 import { PAYMENTS_SWEEP_PLAN_CRON, PAYMENTS_SWEEP_PLAN_NAME, planSweeps, registerPaymentsSweepHandler } from './payments/sweep.js';
@@ -6179,6 +6179,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           // The member's own refund, never a person on the staff's.
           refund: async (attemptId, amount, key) => await membershipRefund(paymentRefundDeps, { attemptId, amount, key, note: 'Withdrawn within the legal period.', requestedBy: null, byMember: true }),
           refundPause: refundPauseFee,
+          stillPaying: (row) => stillPaying(membershipPrivacy, row),
           endPaidByOthers: (rows) => endPaidByOthers(membershipPrivacy, rows),
           currencyOf: (connectionId) => paymentSources.connectionCurrency(connectionId),
           settingOf: async (connectionId, table, column) => (await paymentSources.setting?.(connectionId, table, column)) ?? null,

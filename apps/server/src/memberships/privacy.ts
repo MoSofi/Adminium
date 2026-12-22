@@ -24,18 +24,25 @@
  * what was paid, since there is nobody left for it to be for; the guardian's
  * address, the service refs and every payment stay: those are the guardian's.
  * The child's download says what they hold, never what it costs or who pays.
+ *
+ * ── A PERSON WHO DELETES THEIR OWN DETAILS ─────────────────────────────────
+ * The public delete signs them out for good, so nothing they pay for may go on
+ * charging behind it: it is refused while one does (`stillPaying`), and they
+ * cancel first. The erasure above, done by staff, cancels for them.
  */
 import type { MembershipEntry } from '@adminium/manifest';
 import { membershipsRepo, type Membership, type MembershipSettings } from '@adminium/meta';
 import { sql } from 'kysely';
 
 import type { ConnectionManager } from '../connections/manager.js';
-import { cancelAtEnd, type ActionDeps } from './actions.js';
+import { cancelAtEnd, cancelTakesAt, CANCELLABLE_STATUSES, type ActionDeps } from './actions.js';
+import { readPlan } from './link.js';
 import { mirrorForget } from './mirror.js';
-import { entryOf } from './settle.js';
+import { entryOf, settleMembership } from './settle.js';
 import { termStart } from './terms.js';
 import { installOnConnection, installsOf } from '../installs/resolve.js';
 import type { AppScope } from '../privacy/scope.js';
+import { payerOf } from './who.js';
 
 export interface MembershipPrivacyDeps extends ActionDeps {
   manager: Pick<ConnectionManager, 'data'>;
@@ -156,6 +163,52 @@ export async function endPaidByOthers(deps: MembershipPrivacyDeps, rows: readonl
     ending += 1;
   }
   return { ending, away };
+}
+
+/**
+ * Why a person may not delete their own details yet: `running` (a membership
+ * they pay for goes on, their own or one for somebody else), `ends-later` (it
+ * is cancelled for a later day, `until`, and is paid until then) or `starting`
+ * (a sign-up they left open at the payment service may still be paid).
+ */
+export interface StillPaying {
+  reason: 'running' | 'ends-later' | 'starting';
+  until: number | null;
+}
+
+/** Whether a membership this person pays for would go on asking them for money: null when none does. A test membership and a trial without a card never do. */
+export async function stillPaying(deps: MembershipPrivacyDeps, row: PersonRow): Promise<StillPaying | null> {
+  const at = (deps.now ?? Date.now)();
+  const repo = membershipsRepo(deps.meta);
+  const found: StillPaying[] = [];
+  for (const settings of await repo.settingsOfConnection(row.connectionId)) {
+    const entry = await entryOf(settings);
+    if (entry === null || (await customersOf(deps, row.connectionId, entry)) !== row.table) continue;
+    const held = new Map([...(await repo.forCustomer(settings, row.key)), ...(await repo.forPayer(settings, row.key))].map((one) => [one.id, one]));
+    for (let one of held.values()) {
+      if (one.status === 'ended' || one.mode !== 'live' || payerOf(one) !== row.key) continue;
+      // A sign-up they came back from: the service says whether it was paid, before this is judged.
+      if (one.way === 'provider' && one.signupRef !== null && one.subscriptionRef === null) {
+        await settleMembership(deps, one.id).catch(() => null);
+        one = (await repo.get(one.id)) ?? one;
+        if (one.subscriptionRef === null && one.status !== 'ended' && one.signupExpiresAt !== null && one.signupExpiresAt > at) {
+          found.push({ reason: 'starting', until: one.signupExpiresAt });
+          continue;
+        }
+      }
+      // A trial without a card ends by itself, and a pay link charges nobody once it is cancelled.
+      if (one.way === 'trial') continue;
+      if (CANCELLABLE_STATUSES.includes(one.status) && !one.cancelAtPeriodEnd) {
+        found.push(one.endsOn === null ? { reason: 'running', until: null } : { reason: 'ends-later', until: one.endsOn });
+      } else if (one.way === 'provider' && (one.cancelAtPeriodEnd || one.status === 'cancelling')) {
+        // Cancelled at the service for the end of a minimum term: it is charged every period until then.
+        const end = cancelTakesAt(one, await readPlan(deps, entry, one, one.planKey));
+        if (end !== null && end > at && end > (one.paidThrough ?? 0)) found.push({ reason: 'ends-later', until: end });
+      }
+    }
+  }
+  // What they can act on now is said first.
+  return found.find((one) => one.reason === 'running') ?? found.find((one) => one.reason === 'starting') ?? found[0] ?? null;
 }
 
 /** The erasure's half: live memberships cancelled at their end and marked; ended ones emptied now. */

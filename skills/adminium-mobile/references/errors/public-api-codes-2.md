@@ -4,6 +4,8 @@
 
 | Code | Status | When | params |
 |---|---|---|---|
+| `PUBLIC_NOT_HOLDING` | 403 | The entry is open only to members (or to people holding a row the app keeps: an enrolment, a ticket), and the signed-in person holds none, or the row asked for is one their plan does not cover. Never more. | — |
+| `PUBLIC_WRITE_REFUSED` | 400, or 409 | A write refused. See [below](https://docs.adminium.dev/reference/errors/#a-refused-write). | several shapes |
 | `PUBLIC_WRITE_REJECTED` | 400 | A project hook refused the write. Its `message` is the project's own text, meant for people. | none |
 | `PUBLIC_SLOT_FULL` | 409 | The time asked for has no room left. | `column` |
 | `PUBLIC_SLOT_BUSY` | 409 | The write lost a race. Send it again in a moment. | none, or the row's place |

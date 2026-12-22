@@ -117,6 +117,12 @@ export const PUBLIC_ERROR_CODES = [
    */
   'PUBLIC_MEMBERSHIP_REFUSED',
   /**
+   * `forgetMe()` while the person still pays for a membership, their own or a child's (409; Adminium 0.4.10):
+   * `params.reason` is `running` (show them where to cancel it), `ends-later` (cancelled, and paid until
+   * `params.until`) or `starting` (a payment left open may still go through, until `params.until`).
+   */
+  'PUBLIC_MEMBERSHIP_RUNNING',
+  /**
    * An entry open only to members (or to holders of a row the app keeps),
    * asked by a person who holds none, or for a row their plan does not cover
    * (403): offer them the plans that do.
