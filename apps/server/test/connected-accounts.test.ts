@@ -1040,6 +1040,37 @@ for (const [dialect, reachable] of LEGS) {
       await manifests.uninstall(install.row.id);
     });
 
+    it('an account for the books passes to another person, and the one before is given back', async () => {
+      const BOOKS = 'books-solo';
+      const base = addOnManifest();
+      const solo = { ...base, key: BOOKS, name: 'Solo Books', addOn: { ...base.addOn, provides: [{ contract: 'accounting-provider', version: 1, server: 'dist/server.js' }], connect: { ...base.addOn.connect, accounts: 'install' } } };
+      const checked = validateManifest(solo);
+      expect(checked.ok, JSON.stringify(checked)).toBe(true);
+      const manifests = manifestsRepo(h.meta, addOnCredentialCryptoFromSecret(TEST_SECRET));
+      const install = await manifests.install({ manifestKey: BOOKS, version: '1.0.0', kind: 'add-on', source: 'marketplace', document: solo, scopeKey: h.connectionId, connectionId: h.connectionId });
+      const put = await app.inject({ method: 'PUT', url: `/api/v1/add-ons/${BOOKS}/connect/app`, headers: { cookie: cookies['admin']! }, payload: { clientId: 'client-1', clientSecret: 'client-secret-solo', tenant: 'contoso.example' } });
+      expect(put.statusCode, put.body).toBe(200);
+      const signIn = async (subject: string) => {
+        const link = await staff('admin', 'POST', `/add-ons/${BOOKS}/connect/accounts/link`);
+        const token = tokenOf((link.json() as { url: string }).url);
+        expect((await door('open', { token })).json()).toMatchObject({ about: 'books', calendar: null });
+        const begun = await door('start', { token, provider: BOOKS });
+        const authorize = new URL((begun.json() as { authorizeUrl: string }).authorizeUrl);
+        return finish({ token, state: authorize.searchParams.get('state')!, cookie: (begun.headers['set-cookie'] as string).split(';')[0]! }, { subject });
+      };
+      expect(await signIn('sub-anna')).toMatchObject({ outcome: 'connected' });
+      const [first] = await repo().forInstall(install.row.id);
+      const before = (await repo().tokensOf(first!.id))!.refreshToken;
+      provider.calls.length = 0;
+      expect(await signIn('sub-bert')).toMatchObject({ outcome: 'connected' });
+      const [second] = await repo().forInstall(install.row.id);
+      expect(second).toMatchObject({ id: first!.id, subject: 'sub-bert' });
+      const revoked = provider.calls.filter((call) => call.url.includes('revoke')).map((call) => call.form.get('token'));
+      expect(revoked).toEqual([before]);
+      await staff('admin', 'POST', `/add-ons/${BOOKS}/connect/accounts/${second!.id}/disconnect`);
+      await manifests.uninstall(install.row.id);
+    });
+
     // ─── The add-on's page ─────────────────────────────────────────────────
 
     const check = (who: string, payload: Record<string, unknown>) => app.inject({ method: 'POST', url: `/api/v1/add-ons/${KEY}/connect/check`, headers: { cookie: cookies[who]! }, payload, remoteAddress: `10.9.0.${String(++checkCalls)}` });
