@@ -56,6 +56,7 @@ import type { Dialect } from '@adminium/engine';
 import type { SourceDatabase } from '../connections/manager.js';
 import { compileFilter, type RecordFilter } from '../crud/filters.js';
 import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
+import type { RowTest } from '../crud/row-limit.js';
 import { claimPredicateFor, combinePredicates, type PublicSessionContext } from './claim.js';
 import { mandatoryAt } from './relative-filters.js';
 import { VISIBLE_WITH_MAX_STEPS, type CompiledResource, type CompiledScope, type VisibleWith } from './scope.js';
@@ -75,7 +76,7 @@ export interface VisibilityStep {
 }
 
 /** Whether a resource's rows can be reached at all, and the steps an EXISTS walks when they can. */
-export type Visibility = { reachable: false } | { reachable: true; steps: readonly VisibilityStep[] };
+export type Visibility = { reachable: false } | { reachable: true; steps: readonly VisibilityStep[]; /** On a screen's entry held to its staff member (`ofStaff`): the test their rows pass. */ rows?: RowTest | undefined };
 
 const UNREACHABLE: Visibility = { reachable: false };
 
@@ -103,6 +104,8 @@ export function visibilityOf(input: {
     const parent = scope.byRef.get(link.ref);
     if (parent === undefined || seen.has(parent.ref) || !parent.actions.has('read') || parent.kind !== 'records') return UNREACHABLE;
     seen.add(parent.ref);
+    // A screen's rows are held to its staff member by the read of that table itself: nothing is seen through them.
+    if (parent.ofStaff === true) return UNREACHABLE;
     if (parent.level === 'verified' && session?.level !== 'verified') return UNREACHABLE;
     // A parent's own `claim` (a person's rows), or none when it is a child in turn.
     const claim = claimPredicateFor(parent, session);
@@ -157,8 +160,8 @@ export function opensWithoutSession(scope: CompiledScope, resource: CompiledReso
 }
 
 /** A resource anyone reads (LA24): no claim, no session asked, no holding, no code, and no parent of its own. */
-export function readByAnyone(resource: Pick<CompiledResource, 'claim' | 'sessionOnly' | 'holds' | 'unlockBy' | 'visibleWith'>): boolean {
-  return resource.claim === null && resource.sessionOnly !== true && (resource.holds ?? null) === null && (resource.unlockBy ?? null) === null && (resource.visibleWith ?? null) === null;
+export function readByAnyone(resource: Pick<CompiledResource, 'claim' | 'ofStaff' | 'sessionOnly' | 'holds' | 'unlockBy' | 'visibleWith'>): boolean {
+  return resource.claim === null && resource.ofStaff !== true && resource.sessionOnly !== true && (resource.holds ?? null) === null && (resource.unlockBy ?? null) === null && (resource.visibleWith ?? null) === null;
 }
 
 interface BuildContext {
@@ -226,10 +229,11 @@ class VisibleRowsOnly implements KyselyPlugin {
  * table carries the parent chain's EXISTS.
  */
 export function readerFor(ctx: BuildContext, table: ResolvedTable, visibility: Visibility & { reachable: true }): Kysely<SourceDatabase> {
-  if (visibility.steps.length === 0) return ctx.db;
+  if (visibility.steps.length === 0 && visibility.rows === undefined) return ctx.db;
   const from = ctx.db.selectFrom(table.id as never).toOperationNode().from?.froms[0];
   if (from === undefined) throw new Error('a table with no name cannot be read');
-  const condition = visibleCondition(ctx, table.name, visibility.steps).toOperationNode();
+  const seen = visibleCondition(ctx, table.name, visibility.steps);
+  const condition = (visibility.rows === undefined ? seen : sql<SqlBool>`(${seen} and ${visibility.rows(ctx.db, table.name)})`).toOperationNode();
   return ctx.db.withPlugin(new VisibleRowsOnly(from, condition));
 }
 

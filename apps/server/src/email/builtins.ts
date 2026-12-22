@@ -137,6 +137,7 @@ export const BUILTIN_EMAIL_TEMPLATE_KEYS = [
   'sign-in-link',
   // An address invited to a customer surface's group: a link that signs them in there, making their customer record if need be.
   'surface-invite',
+  'child-login',
   /*
    * A guest who deleted their details: told at the address they had, the
    * last email it receives — sent even when switched off (`always`).
@@ -201,6 +202,13 @@ export const BUILTIN_EMAIL_TEMPLATE_KEYS = [
    */
   'membership-price-offer',
   'membership-price-notice',
+  /*
+   * Something a person told their own page, kept only while they say that it
+   * is still right: asked once, a month before it is deleted (`health/remind.ts`).
+   * Neither what it is about nor who it is about: not in the subject, the
+   * words, the values it is sent with, nor the key and the name staff see.
+   */
+  'still-right',
   /*
    * A staff member's reply in a website chat, mailed to the address the
    * visitor left once they left the page. Service mail with the business's
@@ -284,6 +292,7 @@ export const BUILTIN_EMAIL_TEMPLATE_VARS: Readonly<
   'person-link-confirm': ['appName', 'name', 'email', 'confirmUrl', 'expiresInDays'],
   'sign-in-link': ['appName', 'link', 'code', 'minutes'],
   'surface-invite': ['appName', 'surfaceName', 'link', 'days'],
+  'child-login': ['appName', 'link', 'days', 'askedLine', 'keepsLine'],
   // One of `keptLine` and `stoppedLine` holds a sentence (`detailsDeletedLines`), as above.
   'details-deleted': ['appName', 'name', 'heldLine', 'giftsLine', 'keptLine', 'stoppedLine'],
   /*
@@ -318,6 +327,8 @@ export const BUILTIN_EMAIL_TEMPLATE_VARS: Readonly<
   'membership-form-ending': ['appName', 'endsOn', 'receivedAt', 'page', 'endsLine', 'keepLine'],
   'membership-price-offer': ['appName', 'amount', 'previous', 'from', 'page', 'offerLine', 'acceptLine', 'keepLine', 'contactLine'],
   'membership-price-notice': ['appName', 'amount', 'previous', 'from', 'page', 'changeLine', 'howLine', 'contactLine'],
+  // The business, the day it is deleted, and the person's own page. Nothing more is ever put here: a name would say who.
+  'still-right': ['appName', 'until', 'page'],
   /*
    * `reply` is what the staff member wrote, as they wrote it; `postal` is the
    * sender's postal address, else the business's name. Nothing of the visitor.
@@ -468,6 +479,8 @@ const VAR = {
   rightLine: '{{rightLine}}',
   decisionLine: '{{decisionLine}}',
   noteLine: '{{noteLine}}',
+  askedLine: '{{askedLine}}',
+  keepsLine: '{{keepsLine}}',
   keepLine: '{{keepLine}}',
   previous: '{{previous}}',
   offerLine: '{{offerLine}}',
@@ -1044,6 +1057,36 @@ function surfaceInviteTemplate(t: Translate): BuiltinEmailTemplate {
   };
 }
 
+/** A child's own sign-in: who asked for it, and what stays the guardian's. */
+export function childLoginLines(t: Translate, input: { by: string | null }): { askedLine: string; keepsLine: string } {
+  return {
+    askedLine:
+      input.by === null
+        ? t('email:childLogin.askedNoName', { defaultValue: 'Your parent or guardian would like you to have your own sign-in.' })
+        : t('email:childLogin.asked', { by: input.by, defaultValue: '{by} would like you to have your own sign-in.' }),
+    keepsLine: t('email:childLogin.keeps', { defaultValue: 'Your parent or guardian still sees what is yours there, and pays for it.' }),
+  };
+}
+
+function childLoginTemplate(t: Translate): BuiltinEmailTemplate {
+  return {
+    key: 'child-login',
+    name: t('email:childLogin.name', { defaultValue: 'A child’s own sign-in' }),
+    subject: t('email:childLogin.subject', { appName: VAR.appName, defaultValue: 'Your own sign-in at {appName}' }),
+    preheader: t('email:childLogin.preheader', { days: VAR.days, defaultValue: 'The link works once, for {days} days.' }),
+    category: 'transactional',
+    blocks: [
+      heading(t('email:childLogin.heading', { appName: VAR.appName, defaultValue: 'Your own sign-in at {appName}' })),
+      paragraph('asked', VAR.askedLine),
+      paragraph('how', t('email:childLogin.how', { defaultValue: 'Press the button to say yes. From then on you sign in with this email address.' })),
+      paragraph('keeps', VAR.keepsLine),
+      button(t('email:childLogin.action', { defaultValue: 'Yes, sign me in' }), VAR.link),
+      paragraph('notice', t('email:childLogin.notice', { days: VAR.days, defaultValue: 'The link works once, for {days} days. Don’t know what this is? Ignore this email, and nothing changes.' })),
+    ],
+    footer: t('email:childLogin.footer', { appName: VAR.appName, defaultValue: '{appName}' }),
+  };
+}
+
 /**
  * The sentences the two payment emails fill per send, in the recipient's
  * language: each is a whole sentence or nothing, and the renderer drops a
@@ -1406,6 +1449,24 @@ function membershipRenewalReminderTemplate(t: Translate): BuiltinEmailTemplate {
       paragraph('contact', VAR.contactLine),
     ],
     footer: t('email:membershipRenewalReminder.footer', { appName: VAR.appName, defaultValue: '{appName}' }),
+  };
+}
+
+function stillRightTemplate(t: Translate): BuiltinEmailTemplate {
+  return {
+    key: 'still-right',
+    name: t('email:stillRight.name', { defaultValue: 'Details to confirm' }),
+    subject: t('email:stillRight.subject', { appName: VAR.appName, defaultValue: 'Is this still right? — {appName}' }),
+    preheader: t('email:stillRight.preheader', { defaultValue: 'A short look at your own page is enough.' }),
+    category: 'transactional',
+    blocks: [
+      heading(t('email:stillRight.heading', { defaultValue: 'Is what you told us still right?' })),
+      paragraph('intro', t('email:stillRight.intro', { appName: VAR.appName, defaultValue: 'You told {appName} something for your own page, about yourself or about a child you look after. We keep it only while you say that it is still right.' })),
+      paragraph('until', t('email:stillRight.until', { until: VAR.until, defaultValue: 'If we hear nothing from you, we delete it on {until}. Nothing else changes for you.' })),
+      button(t('email:stillRight.action', { defaultValue: 'Open my page' }), VAR.page),
+      paragraph('notice', t('email:stillRight.notice', { defaultValue: 'To keep it, sign in and tell us that it is still right. You can also change it there, or delete it now. To protect your privacy, this e-mail does not say what it is about.' })),
+    ],
+    footer: t('email:stillRight.footer', { appName: VAR.appName, defaultValue: '{appName}' }),
   };
 }
 
@@ -2035,6 +2096,7 @@ export function builtinEmailTemplates(t: Translate): BuiltinEmailTemplate[] {
     personLinkConfirmTemplate(t),
     signInLinkTemplate(t),
     surfaceInviteTemplate(t),
+    childLoginTemplate(t),
     detailsDeletedTemplate(t),
     paymentLinkTemplate(t),
     paymentReceiptTemplate(t),
@@ -2043,6 +2105,7 @@ export function builtinEmailTemplates(t: Translate): BuiltinEmailTemplate[] {
     membershipEndingTemplate(t),
     membershipTrialReminderTemplate(t),
     membershipRenewalReminderTemplate(t),
+    stillRightTemplate(t),
     membershipCoolingOffTemplate(t),
     membershipCancelDecisionTemplate(t),
     membershipFormEndingTemplate(t),

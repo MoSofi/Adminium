@@ -211,6 +211,8 @@ export const EMAIL_CHANGE_CONFIRM_TEMPLATE_KEY = 'email-change-confirm';
 export const PERSON_LINK_CONFIRM_TEMPLATE_KEY = 'person-link-confirm';
 /** A client's one-use sign-in link to an app's guest side (`public-api/sign-in-link.ts`). */
 export const SIGN_IN_LINK_TEMPLATE_KEY = 'sign-in-link';
+/** A child's own sign-in, asked for by their guardian (`public-api/child-login.ts`). */
+export const CHILD_LOGIN_TEMPLATE_KEY = 'child-login';
 /** An invitation to a customer surface's group (`public-api/surface-invite.ts`). */
 export const SURFACE_INVITE_TEMPLATE_KEY = 'surface-invite';
 /** The last email to a guest who deleted their details (`DELETE /public/account`). */
@@ -231,6 +233,8 @@ export const MEMBERSHIP_CANCEL_DECISION_TEMPLATE_KEY = 'membership-cancel-decisi
 export const MEMBERSHIP_FORM_ENDING_TEMPLATE_KEY = 'membership-form-ending';
 export const MEMBERSHIP_PRICE_OFFER_TEMPLATE_KEY = 'membership-price-offer';
 export const MEMBERSHIP_PRICE_NOTICE_TEMPLATE_KEY = 'membership-price-notice';
+/** Asks whether something a person told their own page is still right, before it is deleted (`health/remind.ts`). */
+export const STILL_RIGHT_TEMPLATE_KEY = 'still-right';
 /** The mail that asks a person to confirm marketing texts (`sms/marketing/confirm.ts`). */
 export const TEXT_MARKETING_CONFIRM_TEMPLATE_KEY = 'text-marketing-confirm';
 /** A staff member's reply in a website chat, to the address the visitor left (`chat/reply-mail.ts`). */

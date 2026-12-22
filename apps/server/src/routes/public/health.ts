@@ -33,7 +33,7 @@ import type { ResolvedTable } from '../../crud/identifiers.js';
 import type { Row } from '../../crud/mask.js';
 import { loadSnapshotView } from '../../data-io/snapshot-view.js';
 import { ConflictError } from '../../errors.js';
-import { agreeToAnswers, answerOf, answersShown, bandOf, confirmAnswers, giveAnswers, HealthAnswerRefused, HealthRefused, maySee, withdrawAnswers, type HealthActor, type HealthClock } from '../../health/store.js';
+import { agreeToAnswers, answerOf, answersShown, bandOf, confirmAnswers, giveAnswers, HealthAnswerRefused, HealthRefused, maySee, monthsAfter, withdrawAnswers, type HealthActor, type HealthClock } from '../../health/store.js';
 import { healthFormOf, healthOf, ownAge, type HealthSetup } from '../../health/word.js';
 import type { PublicSessionContext } from '../../public-api/claim.js';
 import type { PublicLimit } from '../../public-api/limiter.js';
@@ -206,8 +206,7 @@ export function registerHealthPublic(app: FastifyInstance, deps: HealthPublicDep
       if (row !== null && at.actor.is === 'guardian') await line(at, 'health.read')(request);
       const iso = (value: unknown) => readInstant(value)?.toISOString() ?? null;
       const confirmed = row === null ? null : readInstant(row['confirmed_at']);
-      const by = confirmed === null ? null : new Date(confirmed);
-      by?.setUTCMonth(by.getUTCMonth() + at.setup.word.kept.months);
+      const by = confirmed === null ? null : new Date(monthsAfter(confirmed.getTime(), at.setup.word.kept.months));
       const givenBy = row !== null && row['given_by'] !== null && row['given_by'] !== '' ? ('guardian' as const) : ('self' as const);
       const waiting = row !== null && iso(row['agreed_at']) === null;
       const d = at.form?.form.definition;

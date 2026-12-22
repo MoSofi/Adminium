@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
 /**
  * Record a payment taken by hand: a bank transfer, cash, a card on the shop's
- * own terminal, a cheque.
+ * own terminal, a cheque, the business's own till. Only the ways the business
+ * records are offered (Payments › Ways to pay), and a till receipt asks for its number.
  *
  * The amount starts at what is due and may not pass it. "Card on our own
  * terminal" asks for the slip's approval code and the card's last four
@@ -31,9 +32,10 @@ const WAY_WORDS: Record<HandWay, () => string> = {
   card: () => t('payments:record.ways.card', 'Card on our own terminal'),
   cheque: () => t('payments:record.ways.cheque', 'Cheque'),
   other: () => t('payments:record.ways.other', 'Other'),
+  'till-receipt': () => t('payments:record.ways.till-receipt', 'Till receipt'),
 };
 
-type Field = 'amount' | 'way' | 'paidOn' | 'note' | 'approvalCode' | 'last4';
+type Field = 'amount' | 'way' | 'paidOn' | 'note' | 'approvalCode' | 'last4' | 'receipt';
 
 export interface RecordPaymentDialogProps {
   open: boolean;
@@ -52,6 +54,7 @@ export function RecordPaymentDialog({ open, onOpenChange, record, view, onRecord
   const [note, setNote] = useState('');
   const [approval, setApproval] = useState('');
   const [last4, setLast4] = useState('');
+  const [receipt, setReceipt] = useState('');
   const [touched, setTouched] = useState<Partial<Record<Field, boolean>>>({});
   const [serverError, setServerError] = useState<{ field: Field | null; message: string } | null>(null);
   const key = useRef(newPaymentKey());
@@ -66,6 +69,7 @@ export function RecordPaymentDialog({ open, onOpenChange, record, view, onRecord
     setNote('');
     setApproval('');
     setLast4('');
+    setReceipt('');
     setTouched({});
     setServerError(null);
     key.current = newPaymentKey();
@@ -76,6 +80,7 @@ export function RecordPaymentDialog({ open, onOpenChange, record, view, onRecord
 
   const due = formatMoney(view.due, view.currency, locale);
   const terminal = way === 'card';
+  const till = way === 'till-receipt';
 
   // Recomputed when the words change: what it bakes in is translated text.
   const words = useWordsRevision();
@@ -91,8 +96,9 @@ export function RecordPaymentDialog({ open, onOpenChange, record, view, onRecord
       else if (!approvalCodeOk(approval)) out.approvalCode = t('payments:record.approvalErr', 'Use letters and digits only, up to 12.');
       if (!lastFourOk(last4)) out.last4 = t('payments:record.last4Err', 'Enter the last four digits only.');
     }
+    if (till && receipt.trim() === '') out.receipt = t('payments:record.receiptErr', 'Enter the number on the till receipt.');
     return out;
-  }, [amount, view.due, due, paidOn, note, terminal, approval, last4, words]);
+  }, [amount, view.due, due, paidOn, note, terminal, approval, last4, till, receipt, words]);
 
   // A field says what is wrong once the person has left it (or tried to send);
   // the server's own refusal shows on the field it names.
@@ -112,6 +118,7 @@ export function RecordPaymentDialog({ open, onOpenChange, record, view, onRecord
         note: note.trim() === '' ? null : note.trim(),
         approvalCode: terminal ? approval.trim() : null,
         last4: terminal ? last4.trim() : null,
+        ...(till ? { receipt: receipt.trim() } : {}),
         key: key.current,
       }),
     onSuccess: () => {
@@ -121,7 +128,7 @@ export function RecordPaymentDialog({ open, onOpenChange, record, view, onRecord
     onError: (error: unknown) => {
       if (error instanceof ApiError) {
         const field = (error.details as { field?: string } | undefined)?.field;
-        const known = field === 'amount' || field === 'way' || field === 'paidOn' || field === 'note' || field === 'approvalCode' || field === 'last4' ? field : null;
+        const known = field === 'amount' || field === 'way' || field === 'paidOn' || field === 'note' || field === 'approvalCode' || field === 'last4' || field === 'receipt' ? field : null;
         setServerError({ field: known, message: known === null ? t('payments:record.failed', 'The payment was not recorded: {message}', { message: error.message }) : error.message });
         return;
       }
@@ -131,7 +138,7 @@ export function RecordPaymentDialog({ open, onOpenChange, record, view, onRecord
 
   function submit(event: FormEvent): void {
     event.preventDefault();
-    setTouched({ amount: true, way: true, paidOn: true, note: true, approvalCode: true, last4: true });
+    setTouched({ amount: true, way: true, paidOn: true, note: true, approvalCode: true, last4: true, receipt: true });
     if (cannot || save.isPending) return;
     setServerError(null);
     save.mutate();
@@ -192,7 +199,7 @@ export function RecordPaymentDialog({ open, onOpenChange, record, view, onRecord
               <option value="" disabled>
                 {t('payments:record.wayPh', 'Choose a way to pay')}
               </option>
-              {HAND_WAYS.map((one) => (
+              {HAND_WAYS.filter((one) => view.handWays.includes(one)).map((one) => (
                 <option key={one} value={one}>
                   {WAY_WORDS[one]()}
                 </option>
@@ -230,6 +237,22 @@ export function RecordPaymentDialog({ open, onOpenChange, record, view, onRecord
                 />
               </FormField>
             </div>
+          ) : null}
+          {till ? (
+            <FormField label={t('payments:record.receipt', 'Receipt number')} error={shown('receipt')}>
+              <Input
+                dir="ltr"
+                mono
+                maxLength={64}
+                autoComplete="off"
+                value={receipt}
+                onChange={(event) => {
+                  setReceipt(event.target.value);
+                  edit('receipt');
+                }}
+                onBlur={leave('receipt')}
+              />
+            </FormField>
           ) : null}
           <FormField label={t('payments:record.date', 'Date')} error={shown('paidOn')}>
             <DateInput

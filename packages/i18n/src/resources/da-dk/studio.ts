@@ -5126,6 +5126,25 @@ export default {
       "choose": "Vælg…",
       "add": "Tilføj"
     },
+    "handWays": {
+      "title": "Betalingsmåder, personalet må registrere manuelt",
+      "help": "Til betalinger uden for Adminium. Én indstilling for virksomheden: betaling i receptionen, betalingspanelet og en refusion givet udenfor tager kun disse.",
+      "bank": "Bankoverførsel",
+      "bankHelp": "Betalt til virksomhedens konto",
+      "till": "Kassebon",
+      "tillHelp": "Betalt ved virksomhedens egen kasse. Bonnummeret er påkrævet.",
+      "card": "Kortterminal",
+      "cardHelp": "Betalt på virksomhedens egen kortterminal",
+      "cash": "Kontant",
+      "cashHelp": "Tælles af personalet og registreres her",
+      "cheque": "Check",
+      "chequeHelp": "Afleveret eller sendt med posten",
+      "other": "Andet",
+      "otherHelp": "Enhver anden måde, angivet i noten",
+      "unavailable": "Ikke tilgængelig",
+      "locked": "En installeret app siger, at virksomheden ikke registrerer det her: {apps}.",
+      "said": "Angivet af {apps}. Fjernes appen, ophæves låsen."
+    },
     "loading": "Indlæser…",
     "payables": {
       "issue": {
@@ -5902,6 +5921,7 @@ export default {
         "membershipsKept": "Navn og adresse fjernes, når medlemskabet er slut."
       },
       "mismatch": "Det er ikke den samme adresse. Skriv den igen.",
+      "nameMismatch": "Det er ikke det samme navn. Skriv det igen.",
       "failed": "Sletningen blev ikke færdig. Slet igen for at gøre den færdig: det, der allerede er gjort, forbliver gjort.",
       "title": "Slet alt om denne person?",
       "cancel": "Annullér",
@@ -5918,6 +5938,7 @@ export default {
       "sharedTitle": "Et af deres numre står også på en anden persons række",
       "sharedBody": "{numbers}: et delt eller videregivet nummer. Kun deres egne sms-data slettes. Nummerets sms’er og samtaler med den anden person bliver.",
       "confirmPhone": "Skriv nummeret for at bekræfte",
+      "confirmName": "Skriv barnets navn for at bekræfte",
       "phoneMismatch": "Det er ikke det samme nummer. Skriv det igen."
     },
     "title": "Privatliv & offentlige sider",
@@ -6308,6 +6329,17 @@ export default {
     },
     "tracking": {
       "tab": "Tracking"
+    },
+    "children": {
+      "heading": "Børn uden egen adresse",
+      "sub": "Hvert barn hentes og slettes for sig. Slettes denne person, bliver de.",
+      "active": "Forbundet nu",
+      "waiting": "Endnu ikke bekræftet",
+      "ended": "Ikke længere forbundet",
+      "noName": "Intet navn (post {key})",
+      "download": "Hent",
+      "downloadLabel": "Hent alt om {name}",
+      "eraseLabel": "Slet… alt om {name}"
     }
   },
   "marketingMail": {

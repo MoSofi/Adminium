@@ -42,7 +42,7 @@ import { formulaColumns, formulaExprSchema, tableFormulaIssues } from './formula
 import { lookUpIssues, lookUpSchema, type LookUp, type LookUpTable } from './look-up.js';
 import { pageBoardIssues } from './page-board.js';
 import { pageCalendarIssues } from './page-calendar.js';
-import { pageConfigIssues } from './page-config.js';
+import { keptFromStaff, pageConfigIssues } from './page-config.js';
 import { emailTemplateSchema, mustCarryIssues, outboxIssues, outboxProducerSchema, outboxSchema } from './outbox.js';
 import { CHAT_KEY, FORMS_KEY, PUBLIC_ENTRIES_MAX, SITE_KEY, chatKeyReserved, siteKeyReserved, codeWhereSchema, personalColumn, plainTextMax, plainTextRef, publicAccessIssues, publicAccessSchema, publicKeysSchema, shareCodeColumns, unlistedColumn, type PublicAccess } from './public-access.js';
 import { appGrantsIssues, appGrantsSchema, roleTableHold, type AppGrantTableShape, type RoleTableHold } from './app-grants.js';
@@ -78,6 +78,7 @@ import { outboxTextIssues, publicTextConsentIssues, textTemplateIssues, textTemp
 import { WORD_FLOORS, installFloorWords } from './words.js';
 import { savedPartsIssues, savedPartsShape } from './saved-parts.js';
 import { healthIssues, healthSchema } from './health.js';
+import { appLookUpIssues, appLookUpSchema } from './app-look-up.js';
 import { membershipsIssues, membershipsSchema } from './memberships.js';
 import { specialIssues, specialSchema, type Special } from './special.js';
 import { tableNameIssue, tableSchemaIssue } from './table-names.js';
@@ -3652,6 +3653,7 @@ export function appReferenceIssues(
       figures: figureColumns(m.requiredSchema.tables),
       mailsOnCreate: (table) => (m.outbox?.producers ?? []).some((producer) => 'onCreate' in producer && producer.onCreate.table === table),
       publicKeys: m.publicKeys,
+      lookUpKey: (m as { lookUp?: { screen?: { key: string } } }).lookUp?.screen?.key,
       chatReserved: chatKeyReserved(m),
       siteReserved: siteKeyReserved(m),
       roles: m.roles ?? [],
@@ -4493,6 +4495,8 @@ export const appManifestSchema = z
     memberships: membershipsSchema.optional(),
     /** Health questions people may answer about themselves: whose the answers are, who may give them, and when they go (see `health.ts`). */
     health: healthSchema.optional(),
+    /** A pass read at the door: whether whoever holds it may come in now, or why not (see `app-look-up.ts`). */
+    lookUp: appLookUpSchema.optional(),
     widgets: z.array(manifestWidgetSchema).optional(),
     capabilities: z.array(capabilitySchema).optional(),
     /**
@@ -4590,6 +4594,17 @@ export const appManifestSchema = z
     for (const issue of savedPartsIssues(m, tableIndex(m.requiredSchema.tables))) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
     for (const issue of membershipsIssues(m, tableIndex(m.requiredSchema.tables))) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
     for (const issue of healthIssues(m, tableIndex(m.requiredSchema.tables))) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
+    for (const issue of appLookUpIssues(m.lookUp, {
+      index: tableIndex(m.requiredSchema.tables),
+      belongs: new Set(m.requiredSchema.tables.filter((table) => table.belongs !== undefined).map((table) => table.ref)),
+      keptFromStaff: (ref, column) => {
+        const table = m.requiredSchema.tables.find((one) => one.ref === ref);
+        return table === undefined ? null : keptFromStaff(table as Parameters<typeof keptFromStaff>[0], column);
+      },
+      publicKeys: m.publicKeys,
+      publicAccess: (m.publicAccess ?? []) as Parameters<typeof appLookUpIssues>[1]['publicAccess'],
+    }))
+      ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
     // A calendar page's named columns, against the app's own tables.
     for (const issue of pageCalendarIssues(m.pages, tableIndex(m.requiredSchema.tables))) {
       ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });

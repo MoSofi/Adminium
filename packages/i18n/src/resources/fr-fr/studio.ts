@@ -5126,6 +5126,25 @@ export default {
       "choose": "Choisir…",
       "add": "Ajouter"
     },
+    "handWays": {
+      "title": "Moyens que l’équipe peut enregistrer à la main",
+      "help": "Pour les paiements effectués hors d’Adminium. Un seul réglage pour l’entreprise : le paiement à l’accueil, le panneau des paiements et un remboursement effectué à l’extérieur n’acceptent que ceux-ci.",
+      "bank": "Virement bancaire",
+      "bankHelp": "Versé sur le compte de l’entreprise",
+      "till": "Ticket de caisse",
+      "tillHelp": "Payé à la caisse de l’entreprise. Le numéro du ticket est obligatoire.",
+      "card": "Terminal de paiement",
+      "cardHelp": "Payé sur le terminal de l’entreprise",
+      "cash": "Espèces",
+      "cashHelp": "Compté par l’équipe et enregistré ici",
+      "cheque": "Chèque",
+      "chequeHelp": "Remis sur place ou envoyé par courrier",
+      "other": "Autre",
+      "otherHelp": "Tout autre moyen, précisé dans la note",
+      "unavailable": "Indisponible",
+      "locked": "Une application installée indique que cette entreprise ne l’enregistre pas ici : {apps}.",
+      "said": "Indiqué par {apps}. Supprimer l’application lève le verrou."
+    },
     "loading": "Chargement…",
     "payables": {
       "issue": {
@@ -5902,6 +5921,7 @@ export default {
         "membershipsKept": "Son nom et son adresse sont retirés une fois l’adhésion terminée."
       },
       "mismatch": "Ce n’est pas la même adresse. Saisissez-la à nouveau.",
+      "nameMismatch": "Ce n’est pas le même nom. Saisissez-le à nouveau.",
       "failed": "L’effacement n’est pas allé au bout. Effacez à nouveau pour le terminer : ce qui est fait reste fait.",
       "title": "Effacer tout ce qui concerne cette personne ?",
       "cancel": "Annuler",
@@ -5918,6 +5938,7 @@ export default {
       "sharedTitle": "Un de ses numéros figure aussi sur la ligne de quelqu’un d’autre",
       "sharedBody": "{numbers} : une ligne partagée ou transmise. Seules ses propres données SMS sont supprimées. Les SMS et conversations du numéro avec l’autre personne restent.",
       "confirmPhone": "Saisissez le numéro pour confirmer",
+      "confirmName": "Saisissez le nom de l’enfant pour confirmer",
       "phoneMismatch": "Ce n’est pas le même numéro. Saisissez-le à nouveau."
     },
     "title": "Confidentialité et pages publiques",
@@ -6308,6 +6329,17 @@ export default {
     },
     "tracking": {
       "tab": "Tracking"
+    },
+    "children": {
+      "heading": "Enfants sans adresse à eux",
+      "sub": "Chacun est téléchargé et effacé séparément. Effacer cette personne les laisse en place.",
+      "active": "Lié actuellement",
+      "waiting": "Pas encore confirmé",
+      "ended": "N’est plus lié",
+      "noName": "Sans nom (fiche {key})",
+      "download": "Télécharger",
+      "downloadLabel": "Télécharger tout sur {name}",
+      "eraseLabel": "Effacer… tout sur {name}"
     }
   },
   "marketingMail": {

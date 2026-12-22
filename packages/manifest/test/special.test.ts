@@ -142,6 +142,7 @@ describe('health', () => {
     expect(changed((doc) => (doc['health'].age.own = { table: 'settings', column: 'nothing' }))).toContain('is not a whole-number setting');
     expect(changed((doc) => (doc['health'].kept.by[0] = { table: 'memberships', person: 'person_id', open: { column: 'status', in: ['gone'] }, ended: 'ended_at' }))).toContain('"gone" is not a value');
     expect(changed((doc) => (doc['health'].kept.by[0] = { table: 'memberships', person: 'person_id' }))).not.toBe('');
+    expect(changed((doc) => (doc['health'].page = '/me/health'))).toContain('does not say it is about health');
     expect(changed((doc) => (doc['health'].kept.by[2].until = 'person_id'))).toContain('a date or timestamptz column');
     expect(changed((doc) => (doc['health'].kept.by[1].until.via = 'valid_days'))).toContain('is not a link');
     expect(changed((doc) => (doc['health'].kept.by[1].until.from = 'id'))).toContain('is not a date or timestamptz column');

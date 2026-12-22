@@ -269,6 +269,8 @@ export const ownPaymentsMappingSchema = z
     /** The payer's country as the service knows it, and the fee it kept (LA16): written by Adminium alone. */
     country: column.nullable().optional(),
     fee: column.nullable().optional(),
+    /** The number of the till receipt a payment recorded by hand names. */
+    receipt: column.nullable().optional(),
     /**
      * Dated money events (plan 92 LA21): one row of the app's own table for
      * each refund done or undone and each dispute opened, won or lost on a

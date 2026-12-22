@@ -29,6 +29,8 @@ that a route exists and what it answers.
 | `DELETE` | `/api/v1/public/account` |  | 200, 401, 403, 404, 409, 429, 503 |
 | `GET` | `/api/v1/public/account/data` |  | 401, 403, 404, 429, 503 |
 | `GET` | `/api/v1/public/add-ons/{key}/settings` |  | 200, 401, 403, 404, 429, 503 |
+| `GET` | `/api/v1/public/age` |  | 200, 400, 401, 403, 404, 409, 429, 503 |
+| `POST` | `/api/v1/public/age` |  | 200, 400, 401, 403, 404, 409, 429, 503 |
 | `GET` | `/api/v1/public/assets/{keyId}/{ref}/{rowId}/{column}/{fileId}` |  | 404, 429, 503 |
 | `GET` | `/api/v1/public/availability/{ref}` |  | 200, 400, 401, 403, 404, 429, 503 |
 | `GET` | `/api/v1/public/calendar-feed` |  | 200, 401, 403, 404, 429, 503 |
@@ -68,6 +70,9 @@ that a route exists and what it answers.
 | `POST` | `/api/v1/public/enrol/{ref}/{id}` |  | 200, 201, 400, 401, 403, 404, 409, 429, 503 |
 | `GET` | `/api/v1/public/files/{ref}/{rowId}/{column}` |  | 401, 403, 404, 429, 503 |
 | `GET` | `/api/v1/public/guardians` |  | 200, 401, 403, 404, 429, 503 |
+| `POST` | `/api/v1/public/guardians/children` |  | 200, 201, 400, 401, 403, 404, 409, 429, 503 |
+| `POST` | `/api/v1/public/guardians/children/{key}/login` |  | 202, 400, 401, 403, 404, 409, 429, 503 |
+| `POST` | `/api/v1/public/guardians/invites` |  | 202, 400, 401, 403, 404, 409, 429, 503 |
 | `POST` | `/api/v1/public/guardians/{id}/accept` |  | 200, 401, 403, 404, 409, 429, 503 |
 | `POST` | `/api/v1/public/guardians/{id}/end` |  | 200, 401, 403, 404, 409, 429, 503 |
 | `POST` | `/api/v1/public/guardians/{id}/prove` |  | 200, 401, 403, 404, 409, 429, 503 |
@@ -96,9 +101,3 @@ that a route exists and what it answers.
 | `POST` | `/api/v1/public/memberships/preview` |  | 200, 400, 401, 403, 404, 409, 429, 503 |
 | `POST` | `/api/v1/public/memberships/resume` |  | 200, 400, 401, 403, 404, 409, 429, 503 |
 | `POST` | `/api/v1/public/memberships/start` |  | 200, 400, 401, 403, 404, 409, 429, 503 |
-| `POST` | `/api/v1/public/memberships/undo-cancel` |  | 200, 400, 401, 403, 404, 409, 429, 503 |
-| `POST` | `/api/v1/public/memberships/withdraw` |  | 200, 400, 401, 403, 404, 409, 429, 503 |
-| `GET` | `/api/v1/public/payments/available` |  | 200, 401, 429, 503 |
-| `POST` | `/api/v1/public/payments/start` |  | 200, 401, 403, 404, 409, 429, 503 |
-| `GET` | `/api/v1/public/payments/state` |  | 200, 401, 404, 429, 503 |
-| `GET` | `/api/v1/public/pictures/{keyId}/{ref}/{rowId}/{column}/{fileId}` |  | 404, 429, 503 |

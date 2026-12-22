@@ -17,14 +17,14 @@
 | `references/manifest/people-3.md` | People (part 3) | 2802 |
 | `references/manifest/staff-accounts.md` | Staff accounts | 5204 |
 | `references/manifest/what-an-app-keeps-and-for-how-long.md` | What an app keeps, and for how long | 3149 |
-| `references/manifest/health-questions.md` | Health questions | 3863 |
+| `references/manifest/health-questions.md` | Health questions | 4247 |
 | `references/manifest/a-row-issued-when-another-moves.md` | A row issued when another moves | 3862 |
 | `references/manifest/legal-texts.md` | Legal texts | 7712 |
 | `references/manifest/shipping.md` | Shipping | 5707 |
 | `references/manifest/public-access.md` | Public access | 2048 |
 | `references/manifest/public-access-2.md` | Public access (part 2) | 7355 |
-| `references/manifest/public-access-3.md` | Public access (part 3) | 7748 |
-| `references/manifest/public-access-4.md` | Public access (part 4) | 5411 |
+| `references/manifest/public-access-3.md` | Public access (part 3) | 7587 |
+| `references/manifest/public-access-4.md` | Public access (part 4) | 6395 |
 | `references/manifest/public-access--filters.md` | Public access — Filters | 1201 |
 | `references/manifest/public-access--windows-on-a-moment.md` | Public access — Windows on a moment | 2049 |
 | `references/manifest/public-access--a-person-s-own-rows.md` | Public access — A person's own rows | 6622 |

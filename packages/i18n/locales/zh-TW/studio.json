@@ -5116,6 +5116,25 @@
       "choose": "請選擇…",
       "add": "新增"
     },
+    "handWays": {
+      "title": "員工可手動登記的方式",
+      "help": "用於在 Adminium 之外完成的付款。整個企業共用一項設定：前台收款、付款面板以及在外部給出的退款都只接受這些方式。",
+      "bank": "銀行轉帳",
+      "bankHelp": "已付至企業帳戶",
+      "till": "收銀收據",
+      "tillHelp": "在企業自己的收銀台付款。必須填寫收據編號。",
+      "card": "刷卡機",
+      "cardHelp": "在企業自己的刷卡機上付款",
+      "cash": "現金",
+      "cashHelp": "由員工清點並在此登記",
+      "cheque": "支票",
+      "chequeHelp": "當面交付或郵寄",
+      "other": "其他",
+      "otherHelp": "任何其他方式，在備註中說明",
+      "unavailable": "無法使用",
+      "locked": "已安裝的應用程式表明該企業不在此登記此方式：{apps}。",
+      "said": "由 {apps} 指定。移除該應用程式即可解除鎖定。"
+    },
     "loading": "正在載入…",
     "payables": {
       "issue": {
@@ -5892,6 +5911,7 @@
         "membershipsKept": "會員資格結束後，其姓名和地址將被移除。"
       },
       "mismatch": "地址不一致。請重新輸入。",
+      "nameMismatch": "姓名不一致。請重新輸入。",
       "failed": "刪除未完成。再次刪除即可完成：已完成的部分保持完成。",
       "title": "刪除有關此人的所有內容？",
       "cancel": "取消",
@@ -5908,6 +5928,7 @@
       "sharedTitle": "其某個號碼也在他人的記錄中",
       "sharedBody": "{numbers}：共用或已轉給他人的號碼。只刪除其本人的簡訊記錄。該號碼與另一人的簡訊和對話會保留。",
       "confirmPhone": "輸入號碼以確認",
+      "confirmName": "輸入孩子的姓名以確認",
       "phoneMismatch": "號碼不一致。請重新輸入。"
     },
     "title": "隱私與公開頁面",
@@ -6298,6 +6319,17 @@
     },
     "tracking": {
       "tab": "Tracking"
+    },
+    "children": {
+      "heading": "沒有自己電子郵件地址的孩子",
+      "sub": "每個孩子單獨下載和清除。清除此人不會影響他們。",
+      "active": "目前已關聯",
+      "waiting": "尚未確認",
+      "ended": "已不再關聯",
+      "noName": "無姓名（記錄 {key}）",
+      "download": "下載",
+      "downloadLabel": "下載關於 {name} 的全部內容",
+      "eraseLabel": "清除……關於 {name} 的全部內容"
     }
   },
   "marketingMail": {

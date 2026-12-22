@@ -125,9 +125,9 @@ async function customersOf(deps: Pick<MembershipPrivacyDeps, 'sources'>, connect
 }
 
 /** What the erase preview says stays: live memberships, per member table. */
-export async function liveMembershipsOf(deps: MembershipPrivacyDeps, address: string, apps: AppScope = null): Promise<{ connectionId: string; table: string; count: number }[]> {
+export async function liveMembershipsOf(deps: MembershipPrivacyDeps, address: string, apps: AppScope = null, rows: readonly PersonRow[] = []): Promise<{ connectionId: string; table: string; count: number }[]> {
   const counts = new Map<string, { connectionId: string; table: string; count: number }>();
-  for (const { membership } of await heldBy(deps, address, apps)) {
+  for (const { membership } of [...(await heldBy(deps, address, apps)), ...(await heldForOthers(deps, rows, apps))]) {
     if (membership.status === 'ended') continue;
     const key = `${membership.connectionId}\u0000${membership.membersTable}`;
     const one = counts.get(key) ?? { connectionId: membership.connectionId, table: membership.membersTable, count: 0 };

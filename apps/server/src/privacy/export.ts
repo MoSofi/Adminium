@@ -51,7 +51,7 @@ import type { DeskPersonRow } from '../desk/person.js';
 import { findPersonRows, textTargets, type PersonRows } from './erase-rows.js';
 import { findPersonRowsByUser, STAFF_SUBJECT } from './staff-rows.js';
 import { privacyScopeOf, refuseStaffAddress, type AppScope } from './scope.js';
-import { erasedNameOf, findPerson, searchAddress, type FoundSource, type PersonFound, type PrivacyFindDeps } from './sources.js';
+import { erasedNameOf, findPerson, ROW_SUBJECT, rowSubject, searchAddress, type FoundSource, type PersonFound, type PrivacyFindDeps } from './sources.js';
 import { plainValue } from './values.js';
 
 export const PRIVACY_EXPORT_KIND = 'privacy.export';
@@ -66,6 +66,8 @@ export const privacyExportPayloadSchema = z.object({
   address: z.string().min(1),
   /** A staff person asked for by their account: its id, as kept (the sealed subject is read in lower case). */
   user: z.string().min(1).max(64).optional(),
+  /** Somebody with no address: their one row (`children.ts`); the sealed subject says the same. */
+  row: z.object({ connectionId: z.string().min(1).max(64), table: z.string().min(1).max(200), key: z.string().min(1).max(200) }).strict().optional(),
   /** A support desk's notes on their tickets a person read and held back (`desk/export.ts`). */
   withhold: z.array(z.object({ connectionId: z.string().min(1).max(64), table: z.string().min(1).max(200), key: z.string().min(1).max(64) }).strict()).max(DESK_WITHHOLD_MAX).optional(),
 });
@@ -238,7 +240,13 @@ export async function runPrivacyExport(payload: PrivacyExportPayload, deps: Priv
     // A staff person is the privacy manager's alone to download.
     if (staffId !== null && !scope.manage) return await refuse();
     // A staff account's address, for one who holds `privacy.people` alone: nothing is written.
-    if (phone === null && staffId === null && !(await refuseStaffAddress(meta, scope, subject).then(() => true, () => false))) return await refuse();
+    if (phone === null && staffId === null && payload.row === undefined && !(await refuseStaffAddress(meta, scope, subject).then(() => true, () => false))) return await refuse();
+    // Somebody with no address, by their one row: the request named them through their guardian (`children.ts`).
+    const row1 = staffId === null && phone === null && payload.row !== undefined ? payload.row : null;
+    if (row1 === null ? subject.startsWith(ROW_SUBJECT) : subject.toLowerCase() !== rowSubject(row1).toLowerCase()) return await refuse();
+    /** Whose requests, memberships and texts are asked for by address: nobody's, for one found another way. */
+    const wanted = row1 === null && staffId === null && phone === null ? searchAddress(subject) : '';
+    const theirs = async () => findPersonRows({ meta, manager: deps.manager, erasedName: await erasedNameOf(meta), now }, wanted, scope.apps, undefined, row1 ?? undefined);
     const country = deps.texts === undefined ? null : await deps.texts.country();
     const extra: ExtraFile[] = [];
     let found: PersonFound;
@@ -248,6 +256,8 @@ export async function runPrivacyExport(payload: PrivacyExportPayload, deps: Priv
       found = staff.found;
       rows = staff.rows;
       extra.push(...staff.extra);
+    } else if (row1 !== null) {
+      found = await findPerson(deps, '', scope.apps, { row: row1 });
     } else if (phone === null) {
       found = await findPerson(deps, subject, scope.apps);
     } else {
@@ -259,24 +269,24 @@ export async function runPrivacyExport(payload: PrivacyExportPayload, deps: Priv
     // Their support requests: found by their rows and their address, less the notes held back.
     const attachments: DeskExportAttachment[] = [];
     if (deps.desk !== undefined && staffId === null && phone === null) {
-      rows ??= await findPersonRows({ meta, manager: deps.manager, erasedName: await erasedNameOf(meta), now }, searchAddress(subject), scope.apps);
-      const desk = await deps.desk.filesFor({ address: searchAddress(subject), byAddress: true, apps: scope.apps, rows: foundRowsOf(rows) }, payload.withhold ?? []);
+      rows ??= await theirs();
+      const desk = await deps.desk.filesFor({ address: wanted, byAddress: wanted !== '', apps: scope.apps, rows: foundRowsOf(rows) }, payload.withhold ?? []);
       extra.push(...desk.extra);
       attachments.push(...desk.attachments);
     }
     if (deps.memberships !== undefined && staffId === null && phone === null) {
-      rows ??= await findPersonRows({ meta, manager: deps.manager, erasedName: await erasedNameOf(meta), now }, searchAddress(subject), scope.apps);
-      const memberships = await deps.memberships.exportOf(searchAddress(subject), scope.apps, foundRowsOf(rows));
+      rows ??= await theirs();
+      const memberships = await deps.memberships.exportOf(wanted, scope.apps, foundRowsOf(rows));
       if (memberships.length > 0) extra.push({ id: 'memberships', rows: memberships });
     }
     if (deps.special !== undefined) {
-      rows ??= await findPersonRows({ meta, manager: deps.manager, erasedName: await erasedNameOf(meta), now }, searchAddress(subject), scope.apps);
+      rows ??= await theirs();
       // Never in the file: it says that there is some, and where the person reads it (`special/person.ts`).
       const apart = await deps.special.count(foundRowsOf(rows));
       if (apart > 0) extra.push({ id: 'kept-apart', rows: [{ records: apart, where: 'Not in this file. The person reads them in their own account; the owner opens them one at a time.' }] });
     }
     if (deps.texts !== undefined) {
-      rows ??= await findPersonRows({ meta, manager: deps.manager, erasedName: await erasedNameOf(meta), now }, searchAddress(subject), scope.apps);
+      rows ??= await theirs();
       const targets = [...(phone === null ? [] : [{ phone, person: null }]), ...textTargets(rows)];
       extra.push(...(await deps.texts.recordsFor({ targets, country, apps: scope.apps })));
     }

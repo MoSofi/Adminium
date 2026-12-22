@@ -164,6 +164,25 @@ describe('reports, invoice layouts, scheduled reports and payments', () => {
     expect(check({ ...app(parts), compatibility: { minAdminiumVersion: '0.3.45' } }).join('\n')).toContain('"payments" is read by Adminium 0.3.49');
   });
 
+  it('say the ways money is recorded by hand, each once and each one the payments take, from a catalog app too', () => {
+    const doc = (handWays: unknown, over: Doc = {}) => {
+      const one = structuredClone(parts) as { payments: { payables: { payments: Doc }[]; ways?: unknown; payPage?: unknown; handWays?: unknown } };
+      delete one.payments.ways;
+      delete one.payments.payPage;
+      one.payments.handWays = handWays;
+      Object.assign(one.payments.payables[0]!.payments, over);
+      return { ...app({ payments: one.payments }), compatibility: { minAdminiumVersion: '0.4.7' } } as Doc;
+    };
+    expect(check(doc(['bank-transfer', 'card', 'till-receipt'])).join('\n')).not.toContain('handWays');
+    expect(words(doc(['bank-transfer'], { receipt: 'reference' }))).toEqual(expect.arrayContaining(['payments.handWays', 'payments.receipt']));
+    expect(check(asCatalog(doc(['bank-transfer'])), false).join('\n')).not.toContain('payments.handWays: ');
+    expect(check(doc(['cash', 'cash'])).join('\n')).toContain('each way is named once');
+    expect(check(doc([])).join('\n')).toContain('handWays');
+    expect(check(doc(['gold'])).join('\n')).toContain('handWays');
+    expect(check(doc(['cash'], { receipt: 'nope' })).join('\n')).toContain('"order_payments" has no column "nope"');
+    expect(check({ ...doc(['cash']), compatibility: { minAdminiumVersion: '0.4.6' } }).join('\n')).toContain('"payments.handWays" is read by Adminium 0.4.7');
+  });
+
   it('are refused from any other publisher, which the published feed never carries', () => {
     const issues = check(asCatalog(app(parts)), false).join('\n');
     for (const block of ['reports', 'invoiceLayouts', 'scheduledReports']) expect(issues).toContain(`${block}: "${block}" is read only from a file made on an Adminium`);

@@ -474,6 +474,10 @@ const resourceSchema = z
     guardians: guardiansWireSchema.optional(),
     /** On a person's own rows: a linked guardian reads them, or writes for the student (`guardians.ts`). */
     guardian: guardianWireSchema.optional(),
+    /** Rows for families alone: a person a guardian link joins to somebody now (`guardians.ts` `inAFamily`). */
+    family: z.literal(true).optional(),
+    /** On a screen's key: only the rows that belong to the staff member signed in on it. */
+    ofStaff: z.literal(true).optional(),
     /** A number the server measures between saves, not the browser (`measured.ts`). */
     measured: measuredWireSchema.optional(),
     /** Seats a buyer hands out by address, through their purchase (`seats.ts`). */
@@ -798,6 +802,10 @@ export interface CompiledResource {
   guardians?: GuardiansSpec | undefined;
   /** A linked guardian's reach on these rows (`guardians.ts`); absent: none. */
   guardian?: GuardianReach | undefined;
+  /** Read only by a person a guardian link joins to somebody now; absent: by anybody the entry opens to. */
+  family?: true | undefined;
+  /** Only the rows that belong to the staff member signed in on this screen (`belongs`); absent: every row the entry shows. */
+  ofStaff?: true | undefined;
   /** A number the server measures between saves (`measured.ts`); absent: the browser's number is written as sent. */
   measured?: Measured | undefined;
   /** Seats a buyer hands out (`seats.ts`); absent: none. */
@@ -1677,6 +1685,8 @@ export function compileScope(
       ...(r.holds === undefined ? {} : { holds: structuredClone(r.holds) }),
       ...(r.guardians === undefined ? {} : { guardians: structuredClone(r.guardians) }),
       ...(r.guardian === undefined ? {} : { guardian: structuredClone(r.guardian) }),
+      ...(r.family === undefined ? {} : { family: true as const }),
+      ...(r.ofStaff === undefined ? {} : { ofStaff: true as const }),
       ...(r.measured === undefined ? {} : { measured: { ...r.measured } }),
       ...(r.seats === undefined ? {} : { seats: structuredClone(r.seats) }),
       ...(r.enrol === undefined ? {} : { enrol: structuredClone(r.enrol) }),

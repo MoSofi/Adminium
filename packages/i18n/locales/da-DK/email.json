@@ -880,6 +880,19 @@
     "notice": "Hvis du ikke ventede dette, kan du se bort fra denne e-mail.",
     "footer": "{appName}"
   },
+  "childLogin": {
+    "name": "Et barns eget login",
+    "subject": "Dit eget login hos {appName}",
+    "preheader": "Linket virker én gang i {days} dage.",
+    "heading": "Dit eget login hos {appName}",
+    "asked": "{by} vil gerne have, at du får dit eget login.",
+    "askedNoName": "Din forælder eller værge vil gerne have, at du får dit eget login.",
+    "how": "Tryk på knappen for at sige ja. Derefter logger du ind med denne e-mailadresse.",
+    "keeps": "Din forælder eller værge kan stadig se det, der er dit, og betaler for det.",
+    "action": "Ja, log mig ind",
+    "notice": "Linket virker én gang i {days} dage. Ved du ikke, hvad det handler om? Så ignorer denne e-mail, og intet ændres.",
+    "footer": "{appName}"
+  },
   "detailsDeleted": {
     "name": "Oplysninger slettet",
     "subject": "Dine oplysninger hos {appName} er slettet",
@@ -1560,6 +1573,17 @@
     "preheader": "{amount} fra {from}.",
     "heading": "Fra {from} betaler du {amount}",
     "change": "Prisen på dit medlemskab ændres fra {previous} til {amount}, opkrævet fra {from}.",
+    "footer": "{appName}"
+  },
+  "stillRight": {
+    "name": "Oplysninger, der skal bekræftes",
+    "subject": "Passer det stadig? — {appName}",
+    "preheader": "Et kort kig på din egen side er nok.",
+    "heading": "Passer det, du fortalte os, stadig?",
+    "intro": "Du har fortalt {appName} noget på din egen side, om dig selv eller om et barn, du tager dig af. Vi gemmer det kun, så længe du siger, at det stadig passer.",
+    "until": "Hvis vi ikke hører fra dig, sletter vi det den {until}. Ellers ændrer intet sig for dig.",
+    "action": "Åbn min side",
+    "notice": "Log ind og fortæl os, at det stadig passer, hvis vi skal beholde det. Du kan også ændre det dér eller slette det med det samme. Af hensyn til dit privatliv står der ikke i denne e-mail, hvad det handler om.",
     "footer": "{appName}"
   }
 }

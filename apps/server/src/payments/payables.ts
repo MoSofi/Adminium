@@ -160,6 +160,8 @@ export type RecordInto =
       /** The payer's country as the service knows it, and the service's fee (LA16), when the table keeps them. */
       country?: string | null;
       fee?: string | null;
+      /** The number of the till receipt a payment recorded by hand names; without it, the reference holds the number. */
+      receipt?: string | null;
       /** Where each payment's dated money events are written (LA21), when the app keeps them. */
       events?: MoneyEventsMapping | null;
       /**
@@ -446,6 +448,7 @@ async function resolveProfile(sources: PayableSources, ref: PayableRef, connecti
           events: mapping.payments.events ?? null,
           country: mapping.payments.country ?? null,
           fee: mapping.payments.fee ?? null,
+          receipt: mapping.payments.receipt ?? null,
           shapeColumns: false,
           paidAt: mapping.payments.paidAt ?? null,
           provider: mapping.payments.provider ?? null,
