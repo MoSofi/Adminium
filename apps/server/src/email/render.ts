@@ -588,6 +588,9 @@ function renderQr(source: string, ctx: RenderCtx, size: number): BlockOut | null
  * text reads its own `{{row.*}}` beside the message's variables. With no
  * rows — none to list, or a send that reads none (a campaign, a test send, a
  * preview) — the block says `empty`, or is left out.
+ *
+ * A row our own mail sends (never an app's: no column has such a name) may end
+ * with a button of its own: `@link` where it goes, `@action` what it says.
  */
 function renderRows(data: Record<string, unknown>, id: string | null, ctx: RenderCtx): BlockOut | null {
   const rows = id === null ? undefined : ctx.rows?.[id];
@@ -607,6 +610,7 @@ function renderRows(data: Record<string, unknown>, id: string | null, ctx: Rende
     const meta = part('meta');
     const amount = part('amount');
     const note = part('note');
+    const button = own['@link'] === undefined ? null : renderButton({ label: '{{action}}', url: '{{link}}' }, { ...row, vars: { action: own['@action'] ?? '', link: own['@link'] } });
     const image = typeof spec['image'] === 'string' ? qrCell(spec['image'], row, QR_SIZE) : null;
     const cells =
       (image === null ? '' : `<td width="${String(QR_SIZE + 18)}" valign="top" style="width:${String(QR_SIZE + 18)}px;padding-${ctx.dir === 'rtl' ? 'left' : 'right'}:14px;">${image.html}</td>`) +
@@ -614,13 +618,14 @@ function renderRows(data: Record<string, unknown>, id: string | null, ctx: Rende
       (title === null ? '' : `<div style="font-size:13.5px;font-weight:700;color:${PALETTE.heading};">${htmlOf(title, row)}</div>`) +
       (meta === null ? '' : `<div>${htmlOf(meta, row)}</div>`) +
       (note === null ? '' : `<div style="margin-top:4px;color:${PALETTE.body};">${multiline(note, row)}</div>`) +
+      (button === null ? '' : `<div style="margin-top:10px;">${button.html}</div>`) +
       `</td>` +
       (amount === null ? '' : `<td align="${end}" valign="top" style="padding-${ctx.dir === 'rtl' ? 'right' : 'left'}:10px;font-family:${MONO};font-size:13px;font-weight:700;color:${PALETTE.heading};white-space:nowrap;">${htmlOf(amount, row)}</td>`);
     html.push(
       `<tr><td style="padding:12px 0;${i === 0 ? '' : `border-top:1px solid ${PALETTE.rule};`}"><table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="width:100%;"><tr>${cells}</tr></table></td></tr>`,
     );
     const line = [title, meta, amount].filter((value): value is string => value !== null).map((value) => textOf(value, row));
-    text.push(`• ${line.join(' — ')}${note === null ? '' : `\n  ${textOf(note, row)}`}`);
+    text.push(`• ${line.join(' — ')}${note === null ? '' : `\n  ${textOf(note, row)}`}${button === null ? '' : `\n  ${button.text.trimEnd()}`}`);
   });
   return {
     html: `<table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="width:100%;border-collapse:collapse;">${html.join('')}</table>`,
