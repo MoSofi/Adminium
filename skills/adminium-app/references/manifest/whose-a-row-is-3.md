@@ -2,6 +2,12 @@
 
 # Manifest spec: Whose a row is
 
+Apart from any limit, **the columns that decide whose a row is** (the staff columns the table's
+own `belongs` names) are changed only by somebody the stored row names in one of them, or who
+leads that person where the role's reach is `team`. Somebody who reaches the row another way (a
+helper listed on it, a cover, the owner of its parent) works on the row and cannot give it away
+or take it. A record's `handOver` button frees whom the row may go to, not who may hand it over.
+
 Where such a column is kept as a copy of the row's parent (`copy` with `mode: "always"`), the
 person is decided by the link: a writer held to some rows sets that link only to a parent that
 names them there (or somebody they lead, with `set: "team"`), and is refused 403 with reason

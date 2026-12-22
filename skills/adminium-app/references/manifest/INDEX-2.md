@@ -4,6 +4,7 @@
 
 | File | What it covers | Bytes |
 |---|---|---|
+| `references/manifest/emails--held-messages.md` | Emails — Held messages | 4100 |
 | `references/manifest/emails--emailtemplates.md` | Emails — emailTemplates | 7452 |
 | `references/manifest/emails--emailtemplates-2.md` | Emails — emailTemplates (part 2) | 7601 |
 | `references/manifest/texts.md` | Texts | 1894 |
@@ -16,6 +17,7 @@
 | `references/manifest/people-3.md` | People (part 3) | 2802 |
 | `references/manifest/staff-accounts.md` | Staff accounts | 5204 |
 | `references/manifest/what-an-app-keeps-and-for-how-long.md` | What an app keeps, and for how long | 3149 |
+| `references/manifest/health-questions.md` | Health questions | 3380 |
 | `references/manifest/a-row-issued-when-another-moves.md` | A row issued when another moves | 3862 |
 | `references/manifest/legal-texts.md` | Legal texts | 7712 |
 | `references/manifest/shipping.md` | Shipping | 5707 |
@@ -79,6 +81,5 @@
 | `references/manifest/a-self-made-app--a-table-s-real-name-and-schema.md` | A self-made app — A table's real name and schema | 1029 |
 | `references/manifest/a-self-made-app--columns-under-their-own-names.md` | A self-made app — Columns under their own names | 932 |
 | `references/manifest/a-self-made-app--apps-requires.md` | A self-made app — `apps.requires` | 1407 |
-| `references/manifest/a-self-made-app--instance.md` | A self-made app — `instance` | 2455 |
 
 More: `references/manifest/INDEX-3.md`

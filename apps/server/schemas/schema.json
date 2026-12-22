@@ -89,6 +89,7 @@
               "table.private",
               "table.access",
               "table.readLog",
+              "table.special",
               "table.fromTemplate",
               "table.expiryNotice",
               "table.removal",
