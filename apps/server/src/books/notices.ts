@@ -2,7 +2,8 @@
 /**
  * What the books tell the people who look after them: everyone who may match
  * and send (`books.manage`), each in their own language. A notice names the
- * company and how many, never a customer, an amount or a word of the service.
+ * company and how many, or the number of one document, never a customer, an
+ * amount or a word of the service.
  *
  * Unlike most notices these must arrive: one that reached nobody throws, and
  * the sender tells it again at its next run. Where everyone has switched this
@@ -44,7 +45,7 @@ const HOLDS: Record<OutsideHold, Word> = {
   'switched-off': { key: 'holdSwitchedOff', fallback: 'The bookkeeping add-on is switched off. What waits is kept until it is on again.' },
   copied: { key: 'holdCopied', fallback: 'This looks like a copy of the server that was connected. Only one of the two may send. Open the books and say which.' },
   restored: { key: 'holdRestored', fallback: 'A backup was put back. Look through what waits before anything is sent again.' },
-  away: { key: 'holdAway', fallback: 'This server stood still for more than a day. Look through what waits before anything is sent again.' },
+  away: { key: 'holdAway', fallback: 'This server stood still for more than a day, and nobody could find out what was sent to your books meanwhile. Look there, and then say whether this server may go on.' },
   stopped: { key: 'holdStopped', fallback: 'The books hold other figures than the ones that were sent. Everything waits until you have looked at it.' },
   paused: { key: 'holdPaused', fallback: 'Sending was paused by hand. It goes on when someone turns it on again.' },
 };
@@ -53,6 +54,14 @@ function noticeOf(channel: OutsideChannel, news: News): Notice {
   const company = channel.remoteName;
   switch (news.what) {
     case 'hold':
+      if (news.hold === 'away' && news.about !== null) {
+        return {
+          kind: 'books.hold',
+          title: { key: 'holdTitle', fallback: 'Nothing goes to {company} right now' },
+          body: { key: 'holdOther', fallback: 'This server stood still, and meanwhile something was sent in its name: {number} is in your books, and this server knows nothing of it. This may be an old copy. Only one of the two may send. Open the books and say which.' },
+          values: { company, number: news.about },
+        };
+      }
       return { kind: 'books.hold', title: { key: 'holdTitle', fallback: 'Nothing goes to {company} right now' }, body: HOLDS[news.hold], values: { company } };
     case 'slow':
       if (news.code === 'look') {

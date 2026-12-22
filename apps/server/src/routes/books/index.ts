@@ -50,6 +50,8 @@ const stateReply = z.object({
       startDay: z.string(),
       hold: z.string().nullable(),
       holdSince: z.number().nullable(),
+      /** The number of the document in the books that is the reason. */
+      holdAbout: z.string().nullable(),
       holdWaits: z.boolean(),
       trouble: z.string().nullable(),
       troubleSince: z.number().nullable(),

@@ -93,6 +93,12 @@ database and the data folder by hand does not**: such a copy has the same
 secret and the same address as the real server, so it cannot tell that it is
 not the real one, and a test sale made on it could reach your real books.
 
+A server that did not run for more than a day looks in your books before it
+sends anything. It goes on by itself when nothing was sent there in its name
+meanwhile, and the audit log says that it looked. When something was, another
+copy is at work: it stops, names the document, and waits for you. A copy
+younger than a day does not look.
+
 Give a test server its own `ADMINIUM_SECRET`. It then cannot open the saved
 sign-in, and nothing is sent. The page for the books shows the server's name and
 the last document sent, so you can see whether another server is at work.

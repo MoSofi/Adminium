@@ -104,7 +104,7 @@ for (const engine of META_ENGINES) {
       expect(res.statusCode, res.body).toBe(status);
       if (reason !== undefined) expect(reasonOf(res), res.body).toBe(reason);
     };
-    type State = { server: { address: string | null; name: string }; accounts: unknown[]; company: { hold: string | null; holdWaits: boolean; open: boolean; startDay: string; last: { number: string } | null; counts: Record<string, number>; rules: { gear: string; waits: string[] }[]; questions: { answer: string | null; saidBy: string | null }[] } | null };
+    type State = { server: { address: string | null; name: string }; accounts: unknown[]; company: { hold: string | null; holdAbout: string | null; holdWaits: boolean; open: boolean; startDay: string; last: { number: string } | null; counts: Record<string, number>; rules: { gear: string; waits: string[] }[]; questions: { answer: string | null; saidBy: string | null }[] } | null };
     const state = async (who = 'ben'): Promise<State> => (await call(who, 'GET', '/books')).json() as State;
     const entries = async (list: string): Promise<{ id: string; number: string; code: string | null; state: string; total: number }[]> => ((await call('ben', 'GET', `/books/company/${id}/entries?list=${list}`)).json() as { entries: never[] }).entries;
     const entry = async (one: string, query = '') => (await call('ben', 'GET', `/books/entries/${one}${query}`)).json() as { entry: { state: string; code: string | null }; now: { ok: boolean; seen: string; about: { day: string } } | null; rows: { rowKey: string }[] };
@@ -319,6 +319,41 @@ for (const engine of META_ENGINES) {
       await done('ben', 'POST', `/books/company/${id}/go-on`, { hold: 'paused' });
       await work();
       expect(books()).toHaveLength(6);
+    });
+
+    it('after two days off it looks in the books first, says so in Activity, and names what somebody else sent', async () => {
+      const off = () => s.meta.db.updateTable('adminium_outside_channels').set({ tickedAt: Date.now() - 48 * 3_600_000 }).where('id', '=', id).execute();
+      const looks = async () => {
+        const log = await auditRepo(s.meta).list({ category: 'add-on', limit: 200 } as never);
+        return ((Array.isArray(log) ? log : (log as { rows: unknown[] }).rows) as { action: string; actorKind: string; changes: { after: object } }[]).filter((row) => row.action === 'books.looked-back' || row.action === 'books.others-found');
+      };
+      await off();
+      app.days.set('2026-03-08', { j: 1_000 });
+      await work();
+      expect(books()).toHaveLength(7);
+      expect((await state()).company).toMatchObject({ hold: null, holdAbout: null });
+      expect(await looks()).toMatchObject([{ action: 'books.looked-back', actorKind: 'system', changes: { after: { company: 'Acme Ltd' } } }]);
+      // Another copy of this server sent one meanwhile.
+      const { mark } = (await s.books.sends.repo.channel(id))!;
+      const put = await s.books.demo!.providerFor(`${DEMO_ACCOUNTING_SUBJECT_PREFIX}somebody-else`).put({
+        company: 'acme',
+        mark: `${mark}${'0A'.repeat(10)}`,
+        repeatKey: 'theirs',
+        document: { kind: 'takings', number: 'T-2026-03-09', day: '2026-03-09', due: null, currency: 'GBP', decimals: 2, party: null, on: null, lines: [{ text: 'x', account: 'acc-sales', taxCode: null, net: 100, tax: 0 }], money: [{ account: 'acc-cash', amount: 100 }], net: 100, tax: 0, total: 100 },
+      } as never);
+      expect(put).toHaveProperty('saved');
+      await off();
+      app.days.set('2026-03-10', { k: 1_000 });
+      await work();
+      expect(books()).toHaveLength(8);
+      expect((await state()).company).toMatchObject({ hold: 'away', holdAbout: 'T-2026-03-09', holdWaits: true });
+      expect((await looks()).map((row) => row.action).sort()).toEqual(['books.looked-back', 'books.others-found']);
+      const notice = (await notificationsRepo(s.meta).listForUser(s.ids['ben']!)).find((one: { kind: string }) => one.kind === 'books.hold');
+      expect(JSON.stringify(notice)).toContain('T-2026-03-09');
+      await done('ben', 'POST', `/books/company/${id}/go-on`, { hold: 'away' });
+      await work();
+      expect(books()).toHaveLength(9);
+      expect((await state()).company).toMatchObject({ hold: null, holdAbout: null });
     });
 
     it('asks nothing of the service from a copy of the server', async () => {

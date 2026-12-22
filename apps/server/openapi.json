@@ -145013,6 +145013,12 @@
                                 "null"
                               ]
                             },
+                            "holdAbout": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
                             "holdWaits": {
                               "type": "boolean"
                             },
@@ -145244,6 +145250,7 @@
                             "startDay",
                             "hold",
                             "holdSince",
+                            "holdAbout",
                             "holdWaits",
                             "trouble",
                             "troubleSince",

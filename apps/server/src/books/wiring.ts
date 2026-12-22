@@ -7,7 +7,7 @@
 import { randomBytes } from 'node:crypto';
 
 import { DEMO_ACCOUNTING_SUBJECT_PREFIX } from '@adminium/add-on-contracts';
-import { booksRepo, installTarget, outsideSendsRepo, settingsRepo, type ConnectedAccount, type EnqueueJobInput, type MetaDb, type OutsideChannel } from '@adminium/meta';
+import { auditRepo, booksRepo, installTarget, outsideSendsRepo, settingsRepo, type ConnectedAccount, type EnqueueJobInput, type MetaDb, type OutsideChannel } from '@adminium/meta';
 
 import type { AddOnRuntimeState } from '../add-ons/runtime.js';
 import type { ConnectedAccounts } from '../connected-accounts/service.js';
@@ -82,6 +82,12 @@ export function createBooks(wiring: BooksWiring) {
     wishes,
     tell: (channel, news) => tellBooks(notices, channel, news),
     who,
+    lookedBack: async (channel, { since, found }) => {
+      await auditRepo(meta).append(
+        { actorKind: 'system', actorLabel: 'Adminium', category: 'add-on', action: found === null ? 'books.looked-back' : 'books.others-found', changes: { after: { company: channel.remoteName, since: new Date(since).toISOString(), ...(found === null ? {} : { number: found }) } } },
+        now(),
+      );
+    },
     asks: (channel, questions) => asks(channel.id, questions, () => tellBooksAsk(notices, channel)),
   });
   const sends = createOutsideSends({ meta, kinds: [kind], enqueue: wiring.enqueue, here, now, ...(wiring.now === undefined ? { clock: () => outsideSendsRepo(meta).clock() } : {}), ...(wiring.log === undefined ? {} : { log: wiring.log }) });

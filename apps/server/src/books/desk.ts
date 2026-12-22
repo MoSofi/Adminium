@@ -193,6 +193,8 @@ export function createBooksDesk(deps: BooksDeskDeps) {
           startDay: channel.startDay,
           hold: channel.hold,
           holdSince: channel.holdSince,
+          /** The number of the document in the books that is the reason. */
+          holdAbout: channel.holdAbout,
           /** Whether a person has to end it. */
           holdWaits: channel.hold !== null && (OUTSIDE_PERSON_HOLDS as readonly string[]).includes(channel.hold),
           trouble: channel.trouble,
