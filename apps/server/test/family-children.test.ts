@@ -78,6 +78,8 @@ describe.each(LEGS)('a family — %s', (dialect, available) => {
     const res = await f.shop.composed.app.inject({ method: 'GET', url: '/api/v1/public/records/classes_verified', remoteAddress: f.g.from(), headers: { ...f.shop.headers(session), ...(child === undefined ? {} : { 'x-adminium-public-for': child }) } });
     return res.statusCode === 200 ? (res.json() as { data: { title: string }[] }).data.map((row) => row.title) : `${String(res.statusCode)} ${(res.json() as { error: { code: string } }).error.code}`;
   };
+  /** What one person has had sent to others is counted by the day: another day. */
+  const nextDay = () => f.h.meta.db.deleteFrom('adminium_public_challenges').where('purpose', '=', 'family-mail').execute();
   const row = async (table: string, id: unknown) => (await f.h.rows(`select * from ${table} where id = ${String(id)}`))[0]!;
   const count = async (table: string) => Number((await f.h.rows(`select count(*) as n from ${table}`))[0]!['n']);
   const tokenTo = async (address: string) => {
@@ -217,6 +219,7 @@ describe.each(LEGS)('a family — %s', (dialect, available) => {
   });
 
   it.skipIf(!available)('somebody invited by address reaches nothing, and no answer or list says whose it is', async () => {
+    await nextDay();
     const invite = (session: string, body: Doc) => post(session, '/guardians/invites', body);
     // On file, and not: one answer each, one line each, and nobody named.
     const known = await invite(s.gus, { as: 'child', email: 'lone@example.com' });
@@ -243,6 +246,7 @@ describe.each(LEGS)('a family — %s', (dialect, available) => {
   });
 
   it.skipIf(!available)('a second guardian proves their mailbox and waits for the office, and neither reads the other', async () => {
+    await nextDay();
     expect(await post(s.sam, '/guardians/invites', { as: 'guardian', for: '4', email: 'eva@example.com' })).toMatchObject({ status: 403, why: 'PUBLIC_NOT_GUARDIAN' });
     expect((await post(s.gus, '/guardians/invites', { as: 'guardian', for: '4', email: 'eva@example.com' })).status).toBe(202);
     const eva = await f.g.signIn('eva@example.com');

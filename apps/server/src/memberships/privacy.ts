@@ -142,18 +142,29 @@ export async function liveMemberRowsOf(deps: MembershipPrivacyDeps, address: str
   return (await heldBy(deps, address, apps)).filter(({ membership }) => membership.status !== 'ended' && membership.memberKey !== null).map(({ membership }) => ({ connectionId: membership.connectionId, table: membership.membersTable, key: membership.memberKey! }));
 }
 
+/**
+ * The memberships whose member is one of these rows and somebody else pays
+ * for: each ends with what was paid, and stays the payer's record. `away`: the
+ * payment service could not be told of so many, which run on.
+ */
+export async function endPaidByOthers(deps: MembershipPrivacyDeps, rows: readonly PersonRow[], apps: AppScope = null): Promise<{ ending: number; away: number }> {
+  let ending = 0;
+  let away = 0;
+  for (const { membership, entry } of await heldForOthers(deps, rows, apps)) {
+    if (membership.status === 'ended') continue;
+    if (!membership.cancelAtPeriodEnd && membership.status !== 'cancelling' && !(await cancelAtEnd(deps, entry, membership, null)).ok) away += 1;
+    ending += 1;
+  }
+  return { ending, away };
+}
+
 /** The erasure's half: live memberships cancelled at their end and marked; ended ones emptied now. */
 export async function forgetMemberships(deps: MembershipPrivacyDeps, address: string, apps: AppScope = null, rows: readonly PersonRow[] = []): Promise<{ kept: number; emptied: number }> {
   const at = (deps.now ?? Date.now)();
   const repo = membershipsRepo(deps.meta);
   let kept = 0;
   let emptied = 0;
-  // One somebody else pays for: it ends with what was paid, and stays the payer's record.
-  for (const { membership, entry } of await heldForOthers(deps, rows, apps)) {
-    if (membership.status === 'ended') continue;
-    if (!membership.cancelAtPeriodEnd && membership.status !== 'cancelling') await cancelAtEnd(deps, entry, membership, null);
-    kept += 1;
-  }
+  kept += (await endPaidByOthers(deps, rows, apps)).ending;
   for (const held of await heldBy(deps, address, apps)) {
     let { membership } = held;
     if (membership.status === 'ended') {

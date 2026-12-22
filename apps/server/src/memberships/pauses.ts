@@ -35,6 +35,7 @@ import type { MembershipEntry } from '@adminium/manifest';
 import { membershipsRepo, paymentAttemptsRepo, type Membership, type MembershipPause, type MembershipSettings } from '@adminium/meta';
 
 import type { ActionAnswer, ActionDeps } from './actions.js';
+import { givePauseFeeBack, type PauseFeeDeps } from './give-back.js';
 import { readPlan } from './link.js';
 import { mirrorMember, mirrorNewPause, mirrorPause } from './mirror.js';
 import { closePause, pauseLeft, termMovedBy } from './pause-rows.js';
@@ -166,11 +167,8 @@ async function bookNow(deps: ActionDeps, entry: MembershipEntry, membership: Mem
   return { ok: true };
 }
 
-export type PauseDeps = ActionDeps & { refund?: RefundFn | undefined };
-
-const giveBack = async (deps: PauseDeps, pause: MembershipPause, attemptId: string | null): Promise<void> => {
-  if (pause.fee !== null && attemptId !== null) await deps.refund?.(attemptId, pause.fee, `mbu:${pause.id}`.padEnd(20, 'x')).catch(() => false);
-};
+/** `appName`, `hub`: who is told of a fee the service does not give back, and how. */
+export type PauseDeps = ActionDeps & { refund?: RefundFn | undefined } & Pick<PauseFeeDeps, 'appName' | 'hub'>;
 
 /**
  * The member ends their own pause: one not begun is taken back, nothing
@@ -191,7 +189,7 @@ export async function endPause(deps: PauseDeps, entry: MembershipEntry, settings
   }
   const notBegun = membership.status !== 'paused';
   const answer = await resumeMembership(deps, entry, membership, plan);
-  if (answer.ok && notBegun) await giveBack(deps, open, open.attemptId);
+  if (answer.ok && notBegun) await givePauseFeeBack(deps, membership, open, open.attemptId);
   return answer;
 }
 
@@ -249,7 +247,7 @@ async function stepPause(deps: PauseDeps, entry: MembershipEntry, settings: Memb
   if (leaving) {
     const begun = pause.fromAt < at;
     const closed = await closePause(deps, entry, pause, begun ? 'over' : 'dropped', at);
-    if (closed && !begun) await giveBack(deps, pause, pause.attemptId);
+    if (closed && !begun) await givePauseFeeBack(deps, membership, pause, pause.attemptId);
     return closed;
   }
   // Staff resumed it, or it was moved by hand: it is no pause any more.
@@ -316,7 +314,7 @@ export async function pauseFeePaid(deps: PauseDeps, attemptId: string): Promise<
       }
       await closePause(deps, entry, { ...pause, state: 'booked' }, 'dropped', at);
     }
-    await giveBack(deps, pause, attemptId);
+    await givePauseFeeBack(deps, membership, pause, attemptId);
     return 'given-back';
   }
   return 'not-ours';

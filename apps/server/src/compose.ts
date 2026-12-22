@@ -631,7 +631,7 @@ import { pauseFeePaid } from './memberships/pauses.js';
 import { membershipStaffRoutes } from './routes/payments/memberships.js';
 import { plansInDatabase } from './memberships/staff.js';
 import { registerEndEveryJob } from './memberships/end-every.js';
-import { exportMemberships, forgetMemberships, liveMemberRowsOf, liveMembershipsOf, sweepForgottenMemberships } from './memberships/privacy.js';
+import { endPaidByOthers, exportMemberships, forgetMemberships, liveMemberRowsOf, liveMembershipsOf, sweepForgottenMemberships } from './memberships/privacy.js';
 import { subscriptionProviderFor } from './payments/subscription-providers.js';
 import { registerPaymentsSettleHandler } from './payments/webhook.js';
 import { PAYMENTS_SWEEP_PLAN_CRON, PAYMENTS_SWEEP_PLAN_NAME, planSweeps, registerPaymentsSweepHandler } from './payments/sweep.js';
@@ -3136,12 +3136,13 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   // The moves time makes: trials and cancellings ending, pay links falling due, stale sign-ups (`memberships/daily.ts`).
   registerMembershipsDailyJob(jobs.registry, {
     ...membershipDeps,
+    appName: withdrawalMoney.appName,
     // An owner's refund, pre-filled when they accepted a serious reason for a later day, given when that day comes.
     refund: async (attemptId: string, amount: string, key: string) =>
       await membershipRefund(paymentRefundDeps, { attemptId, amount, key, note: 'A serious reason accepted: the unused part of a membership ended on the day asked.', requestedBy: null, byMember: false }),
   });
   registerPeriodPaidJob(jobs.registry, membershipDeps, async (attemptId, outcome) => {
-    if (outcome === 'not-ours') return pauseFeePaid({ ...membershipDeps, refund: refundPauseFee }, attemptId);
+    if (outcome === 'not-ours') return pauseFeePaid({ ...membershipDeps, appName: withdrawalMoney.appName, refund: refundPauseFee }, attemptId);
     const back = await withdrawnChargePaid({ ...membershipDeps, ...withdrawalMoney }, attemptId);
     return back === 'not-ours' || back === 'nothing' ? outcome : back;
   });
@@ -6099,6 +6100,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           // The member's own refund, never a person on the staff's.
           refund: async (attemptId, amount, key) => await membershipRefund(paymentRefundDeps, { attemptId, amount, key, note: 'Withdrawn within the legal period.', requestedBy: null, byMember: true }),
           refundPause: refundPauseFee,
+          endPaidByOthers: (rows) => endPaidByOthers(membershipPrivacy, rows),
           currencyOf: (connectionId) => paymentSources.connectionCurrency(connectionId),
           settingOf: async (connectionId, table, column) => (await paymentSources.setting?.(connectionId, table, column)) ?? null,
           // A cancel form that matched no membership by itself: the payment managers look it up.

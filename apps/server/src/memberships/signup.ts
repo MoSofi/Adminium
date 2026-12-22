@@ -39,6 +39,7 @@ import { settleMembership, type SettleDeps } from './settle.js';
 import { startAfterWithdrawal } from './terms.js';
 import { mirrorMember, mirrorNewMember, mirrorNewPeriod, mirrorPeriodState } from './mirror.js';
 import { amountPlus, quantityTimes, type MembershipPlan } from './plans.js';
+import { payerOf } from './who.js';
 import { memberPageAllowed } from '../payments/subscription-providers.js';
 
 export interface SignupDeps extends SettleDeps {
@@ -107,6 +108,12 @@ export function trialHashOfMember(secret: string, membersTable: string, customer
   return createHmac('sha256', key).update(`${membersTable}\n${customerKey}`, 'utf8').digest('base64url');
 }
 
+/** How many free trials one payer takes for others, ever: a family's children, and not the same mailbox behind any number of them. */
+export const TRIALS_FOR_OTHERS = 5;
+
+/** What the trials a payer took for others are counted by: their address, one mark for each. */
+const payerTrialHash = (secret: string, membersTable: string, email: string, nth: number): string => trialHashOfMember(secret, membersTable, JSON.stringify(['payer', normalisedAddress(email), nth]));
+
 /** What a trial is remembered by: the proved address of who pays for themself, and the member's row where the app keeps a payer. */
 function trialHashes(secret: string, input: Pick<StartRequest, 'entry' | 'email' | 'customerKey' | 'payerKey'>): string[] {
   return [
@@ -152,10 +159,17 @@ export async function startMembership(deps: SignupDeps, input: StartRequest, opt
   const hashes = trialHashes(deps.secret, input);
   const hadTrial = async (): Promise<boolean> => {
     for (const hash of hashes) if (await repo.hadTrial(input.connectionId, input.appKey, hash)) return true;
-    return false;
+    // Taken for somebody else: the last of the payer's marks is there once they have had as many as they may.
+    return input.payerKey != null && (await repo.hadTrial(input.connectionId, input.appKey, payerTrialHash(deps.secret, entry.members, input.email, TRIALS_FOR_OTHERS)));
   };
-  const noteTrial = async (now_: number): Promise<void> => {
+  /** Remembers it. False when the payer's last mark went to another trial of theirs a moment ago. */
+  const noteTrial = async (now_: number): Promise<boolean> => {
+    for (let nth = 1; input.payerKey != null; nth += 1) {
+      if (nth > TRIALS_FOR_OTHERS) return false;
+      if (await repo.noteTrial(input.connectionId, input.appKey, payerTrialHash(deps.secret, entry.members, input.email, nth), now_)) break;
+    }
     for (const hash of hashes) await repo.noteTrial(input.connectionId, input.appKey, hash, now_);
+    return true;
   };
   const trialWanted = settings.trialsOn && plan.trialDays > 0 && input.way !== 'link';
   const trialOwed = trialWanted && !(await hadTrial());
@@ -198,6 +212,13 @@ export async function startMembership(deps: SignupDeps, input: StartRequest, opt
   );
   if (!started.ok) {
     const holder = started.holder;
+    /*
+     * Somebody else's: a child has one place on a plan, and another parent
+     * holds it or is on its page now. That page is theirs. Their address and
+     * their customer at the service are behind it, and what is paid on it is a
+     * contract of theirs. So it is neither handed to this one nor closed under them.
+     */
+    if (holder !== null && payerOf(holder) !== (input.payerKey ?? input.customerKey)) return refused('ALREADY_A_MEMBER', 'This membership is being taken out already, or is held.');
     // The same person, another answer to "start at once": the page still open asks for the old one, so it is closed and asked for anew.
     const other = holder === null ? 'same' : await otherStart(deps, entry, holder, startsAt !== null);
     if (other === 'closed' && opts.again !== true) return await startMembership(deps, input, { again: true });
@@ -220,7 +241,7 @@ export async function startMembership(deps: SignupDeps, input: StartRequest, opt
 
     // 5. By way.
     if (input.way === 'trial') {
-      await noteTrial(at);
+      if (!(await noteTrial(at))) throw new TrialsUsed();
       const trialing = await repo.move(membership.id, membership.version, { status: 'trialing', trialEndsAt }, at);
       if (trialing !== null) await mirrorMember(deps, entry, trialing);
       // Credits in a no-card trial, where the admin switched them on and the app takes a trial period: one, paid and
@@ -244,7 +265,7 @@ export async function startMembership(deps: SignupDeps, input: StartRequest, opt
     }
     const url = await signupPage(deps, input, membership, startsAt === null ? { trialEndsAt } : { startsAt });
     if (url === null) throw new SignupAway();
-    if (trialEndsAt !== null) await noteTrial(at);
+    if (trialEndsAt !== null && !(await noteTrial(at))) throw new TrialsUsed();
     return { ok: true, next: 'page', membershipId: membership.id, url };
   } catch (error) {
     // Nothing half made stays live: the slot is let go for the next try.
@@ -254,11 +275,13 @@ export async function startMembership(deps: SignupDeps, input: StartRequest, opt
       if (ended?.memberKey != null) await mirrorMember(deps, entry, ended).catch(() => 'missing');
     }
     if (error instanceof SignupAway) return refused('SERVICE_AWAY', 'Memberships cannot be paid online now.');
+    if (error instanceof TrialsUsed) return refused('TRIAL_USED', 'You have had a free trial here already.');
     throw error;
   }
 }
 
 class SignupAway extends Error {}
+class TrialsUsed extends Error {}
 
 /**
  * An open sign-up at a service made for another start than the one wanted

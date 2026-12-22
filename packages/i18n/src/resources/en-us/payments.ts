@@ -207,6 +207,8 @@ export default {
       "chargedAfter": "Memberships of {app} that PayPal went on charging after the member had cancelled: {n}. They are cancelled for good now, and nothing was refunded. See Payments → Memberships, and give back what was charged after each cancellation.",
       "refundOwedTitle": "A refund is owed",
       "refundOwed": "A member of {app} withdrew, and the payment service did not give {amount} back. Pay it another way, by bank transfer for one, by {date}.",
+      "pauseFeeOwed": "A pause at {app} was taken back before it began, and the payment service did not give its fee of {amount} back. Pay it another way, by bank transfer for one.",
+      "pauseFeeByHand": "A pause at {app} was taken back before it began. Its fee of {amount} was taken by hand: give it back the same way.",
       "endedTalking": "A membership ended here, and its subscription at {provider} still sends news. Check that {provider} stopped charging it.",
       "silent": "Memberships renewed at {provider} and no news came. Renewals are found by asking, more slowly.",
       "putRight": "Member rows of {app} that no longer said what their memberships do, now put right: {n}.",

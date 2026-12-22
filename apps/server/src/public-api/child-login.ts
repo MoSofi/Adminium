@@ -17,19 +17,27 @@
  * ── CAPS ───────────────────────────────────────────────────────────────────
  * One link open per child: another address takes the earlier one back, so a
  * mistyped address opens nothing once it is put right. Per address, as any
- * invitation: three in fifteen minutes, ten a day, whoever asks. An address
- * somebody signs in with already is sent nothing, and the guardian is told
- * the same as for any other.
+ * invitation: three in fifteen minutes, ten a day, whoever asks; and who asks
+ * has a share of their own (`family-mail.ts`). An address somebody signs in
+ * with already is sent nothing, and the guardian is told the same as for any
+ * other: the asking is kept as any other is, with a link nobody was given.
+ *
+ * ── THE GUARDIANS ARE TOLD ─────────────────────────────────────────────────
+ * A sign-in gives away everything of the child's that the app shows. So every
+ * guardian who follows the child is mailed that one was asked for, and to
+ * which address, half hidden: whoever finds a session left open cannot do it
+ * unseen. Any of them takes it back until it is used ({@link takeBackChildLogin});
+ * after that it is the office's to put right.
  */
 import { createHash, randomBytes } from 'node:crypto';
 
 import { publicChallengesRepo, settingsRepo, type DsnCrypto, type MetaDb, type PublicChallenge } from '@adminium/meta';
 
 import type { ConnectionManager } from '../connections/manager.js';
-import { childLoginLines, translatorForLocale } from '../email/builtins.js';
-import { CHILD_LOGIN_TEMPLATE_KEY, enqueueEmail } from '../email/send.js';
+import { childLoginAskedLines, childLoginLines, translatorForLocale } from '../email/builtins.js';
+import { CHILD_LOGIN_ASKED_TEMPLATE_KEY, CHILD_LOGIN_TEMPLATE_KEY, enqueueEmail } from '../email/send.js';
 import { appContact } from '../outbox/sender.js';
-import { hashAddress, normaliseAddress } from './claim-code.js';
+import { hashAddress, maskAddress, normaliseAddress, plausibleAddress } from './claim-code.js';
 import { linkFreeText } from './plain-text.js';
 import { linkSubject, newLinkToken, openPointer, sealPointer } from './sign-in-link.js';
 import { INVITE_SENDS_15M, INVITE_SENDS_DAY, INVITE_TTL_DAYS, INVITE_TTL_MS } from './surface-invite.js';
@@ -54,18 +62,18 @@ export interface ChildLoginDeps {
   addressSecret: Buffer;
 }
 
-/** Mails the address the link that makes it the child's own; `held`: it had as many as it may for now. */
+/** Mails the address the link that makes it the child's own; `held`: it had as many as it may for now, or (`silent`) is sent nothing at all. */
 export async function sendChildLogin(
   deps: ChildLoginDeps,
-  input: { keyId: string; appKey: string | null; ref: string; connectionId: string; tableId: string; login: ChildLogin; by: string | null; base: string; surface: string | null; locale: string; now: number },
+  input: { keyId: string; appKey: string | null; ref: string; connectionId: string; tableId: string; login: ChildLogin; by: string | null; base: string; surface: string | null; locale: string; now: number; silent: boolean },
 ): Promise<'sent' | 'held' | 'no-mail'> {
   const challenges = publicChallengesRepo(deps.meta);
   const { now, login } = input;
   const address = normaliseAddress(login.address);
   const destinationHash = hashAddress(deps.addressSecret, address);
   const mailbox = linkSubject(destinationHash);
-  if ((await challenges.sentSince(mailbox, now - 15 * 60_000, SENT_PURPOSE)) >= INVITE_SENDS_15M || (await challenges.sentSince(mailbox, now - 24 * 60 * 60_000, SENT_PURPOSE)) >= INVITE_SENDS_DAY) return 'held';
-  await challenges.mark({ keyId: input.keyId, ref: input.ref, sessionId: null, subject: mailbox, purpose: SENT_PURPOSE }, now);
+  const silent = input.silent || (await challenges.sentSince(mailbox, now - 15 * 60_000, SENT_PURPOSE)) >= INVITE_SENDS_15M || (await challenges.sentSince(mailbox, now - 24 * 60 * 60_000, SENT_PURPOSE)) >= INVITE_SENDS_DAY;
+  if (!silent) await challenges.mark({ keyId: input.keyId, ref: input.ref, sessionId: null, subject: mailbox, purpose: SENT_PURPOSE }, now);
   const subject = childSubject(input.connectionId, input.tableId, login.child);
   await challenges.revokePurpose(subject, CHILD_LOGIN_PURPOSE, now);
   const { token, hash } = newLinkToken();
@@ -86,8 +94,8 @@ export async function sendChildLogin(
     },
     now,
   );
-  const contact = input.appKey === null ? null : await appContact(deps.meta, deps.manager, input.appKey, input.connectionId);
-  const appName = contact?.name ?? String((await settingsRepo(deps.meta).get('branding.appName')) ?? 'Adminium');
+  if (silent) return 'held';
+  const appName = await appNameOf(deps, input);
   // A name typed by a person goes into a stranger's mail only as a name: anything else, and nobody is named.
   const by = input.by !== null && input.by.trim() !== '' && linkFreeText(input.by) ? input.by.trim() : null;
   const send = async (locale: string) => {
@@ -96,6 +104,37 @@ export async function sendChildLogin(
   };
   if ((await send(input.locale)) !== null) return 'sent';
   return input.locale !== 'en_US' && (await send('en_US')) !== null ? 'sent' : 'no-mail';
+}
+
+const appNameOf = async (deps: ChildLoginDeps, input: { appKey: string | null; connectionId: string }): Promise<string> =>
+  (input.appKey === null ? null : await appContact(deps.meta, deps.manager, input.appKey, input.connectionId))?.name ?? String((await settingsRepo(deps.meta).get('branding.appName')) ?? 'Adminium');
+
+/** Tells each guardian that a sign-in was asked for, whether or not anything was sent. Answers how many mails were queued. */
+export async function tellGuardians(deps: ChildLoginDeps, input: { appKey: string | null; connectionId: string; guardians: readonly { address: string; locale: string }[]; child: string | null; address: string; page: string }): Promise<number> {
+  const appName = await appNameOf(deps, input);
+  const child = input.child !== null && input.child.trim() !== '' && linkFreeText(input.child) ? input.child.trim() : null;
+  let told = 0;
+  for (const { address, locale } of input.guardians) {
+    if (!plausibleAddress(address)) continue;
+    const send = async (language: string) => {
+      const { t } = await translatorForLocale(deps.meta, language);
+      return await enqueueEmail({ meta: deps.meta }, { to: normaliseAddress(address), templateKey: CHILD_LOGIN_ASKED_TEMPLATE_KEY, locale: language, vars: { appName, link: input.page, ...childLoginAskedLines(t, { child, address: maskAddress(input.address) }) }, counts: { days: INVITE_TTL_DAYS } });
+    };
+    if ((await send(locale)) !== null || (locale !== 'en_US' && (await send('en_US')) !== null)) told += 1;
+  }
+  return told;
+}
+
+/** The sign-in asked for a child and not used yet: the address, half hidden, and until when it may be used. Null when none is. */
+export async function askedChildLogin(deps: Pick<ChildLoginDeps, 'meta' | 'crypto' | 'addressSecret'>, at: { connectionId: string; tableId: string; child: string }, now: number): Promise<{ to: string; until: number } | null> {
+  const open = await publicChallengesRepo(deps.meta).openFor(childSubject(at.connectionId, at.tableId, at.child), CHILD_LOGIN_PURPOSE, now);
+  const login = open === null ? null : childLoginOf(deps, open);
+  return open === null || login === null ? null : { to: maskAddress(login.address), until: Number(open.expiresAt) };
+}
+
+/** Takes back the sign-in asked for a child: its link opens nothing from now on. */
+export async function takeBackChildLogin(meta: MetaDb, at: { connectionId: string; tableId: string; child: string }, now: number): Promise<void> {
+  await publicChallengesRepo(meta).revokePurpose(childSubject(at.connectionId, at.tableId, at.child), CHILD_LOGIN_PURPOSE, now);
 }
 
 /** What such a challenge opens; null when it is not one, or its sealed address no longer is what it was made for. */

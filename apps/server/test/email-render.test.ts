@@ -71,6 +71,7 @@ import {
   PERSON_LINK_CONFIRM_TEMPLATE_KEY,
   SURFACE_INVITE_TEMPLATE_KEY,
   CHILD_LOGIN_TEMPLATE_KEY,
+  CHILD_LOGIN_ASKED_TEMPLATE_KEY,
 } from '../src/email/send.js';
 
 const RESET_URL = 'https://admin.example.com/reset?token=abc123&x=1';
@@ -515,6 +516,7 @@ describe('built-in coverage', () => {
         PERSON_LINK_CONFIRM_TEMPLATE_KEY,
         SURFACE_INVITE_TEMPLATE_KEY,
         CHILD_LOGIN_TEMPLATE_KEY,
+        CHILD_LOGIN_ASKED_TEMPLATE_KEY,
         BOARD_EMAIL_TEMPLATE_KEY,
         DESK_REPLY_TEMPLATE_KEY,
         DESK_RECEIVED_TEMPLATE_KEY,

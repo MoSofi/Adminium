@@ -8,6 +8,7 @@ that a route exists and what it answers.
 
 | Method | Path | What | Answers |
 |---|---|---|---|
+| `POST` | `/api/v1/public/memberships/start` |  | 200, 400, 401, 403, 404, 409, 429, 503 |
 | `POST` | `/api/v1/public/memberships/undo-cancel` |  | 200, 400, 401, 403, 404, 409, 429, 503 |
 | `POST` | `/api/v1/public/memberships/withdraw` |  | 200, 400, 401, 403, 404, 409, 429, 503 |
 | `POST` | `/api/v1/public/passes/enter` |  | 200, 400, 401, 403, 404, 409, 429, 503 |

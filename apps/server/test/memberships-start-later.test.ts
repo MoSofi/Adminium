@@ -376,6 +376,52 @@ for (const engine of META_ENGINES) {
       expect(isCurrent(failed, w.clock.now)).toBe(false);
     });
 
+    it('a sign-up another payer has open is theirs: neither handed over nor closed, at a service that knows it by its membership too', async () => {
+      w = await makeWorld(engine, { at: T0, member: { ...LATER, payer: 'payer_id' } });
+      const asked: { membershipId: string; customerEmail: string }[] = [];
+      // As the real services answer: a sign-up asked for again is found by its membership, whatever address asks.
+      const knowing = () => {
+        const deps = w.deps();
+        const subscriptionFor = async (key: string, mode: 'test' | 'live') => {
+          const found = await deps.subscriptionFor(key, mode);
+          if (!found.ok) return found;
+          const service = Object.create(found.provider) as typeof found.provider;
+          service.startSignup = async (input) => {
+            asked.push({ membershipId: input.membershipId, customerEmail: input.customerEmail });
+            return await found.provider.startSignup({ ...input, customerEmail: 'one@service.example' });
+          };
+          return { ...found, provider: service };
+        };
+        return { ...deps, subscriptionFor };
+      };
+      const legal = (earlyStart: boolean) => ({ version: '1', acceptedAt: T0, earlyStart });
+      const gus = { customerKey: '2', payerKey: '1', email: 'gus@example.com' };
+      const eva = { customerKey: '2', payerKey: '9', email: 'eva@example.com' };
+      for (const deps of [knowing, w.deps]) {
+        const first = await startMembership(deps(), w.request({ ...gus, legal: legal(true) }));
+        if (!first.ok || first.next !== 'page') throw new Error(JSON.stringify(first));
+        const before = await w.get(first.membershipId);
+        asked.length = 0;
+        for (const early of [true, false]) {
+          const second = await startMembership(deps(), w.request({ ...eva, legal: legal(early) }));
+          expect(second, String(early)).toMatchObject({ ok: false, code: 'ALREADY_A_MEMBER' });
+          expect(JSON.stringify(second)).not.toContain('gus');
+        }
+        // The service was asked nothing in Eva's name, and Gus's page is as open as it was.
+        expect(asked).toEqual([]);
+        expect(await w.get(first.membershipId)).toEqual(before);
+        const again = await startMembership(deps(), w.request({ ...gus, legal: legal(true) }));
+        expect(again).toEqual(first);
+        // The child themself, paying for nobody else, is no more its payer.
+        expect(await startMembership(deps(), w.request({ customerKey: '2', email: 'two@example.com', legal: legal(true) }))).toMatchObject({ ok: false, code: 'ALREADY_A_MEMBER' });
+        await w.backend.completeSignup(before.signupRef!, 'succeeds');
+        await settleMembership(deps(), before.id);
+        expect(await w.get(before.id)).toMatchObject({ status: 'active', payerKey: '1' });
+        expect(await startMembership(deps(), w.request({ ...eva, legal: legal(true) }))).toMatchObject({ ok: false, code: 'ALREADY_A_MEMBER' });
+        await cancelNow({ ...w.deps(), refund: async () => true } as never, w.mapping, await w.get(before.id), null);
+      }
+    });
+
     it('is no renewal and no trial to the UK notices, even on a yearly plan', async () => {
       await open();
       await w.set({ ukRules: 'on' });

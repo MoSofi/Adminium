@@ -14,7 +14,9 @@
  *
  * An address may stand in for a code where the app says so. It proves nothing
  * of who types it, so on a screen every miss is one answer (`none`): it never
- * says whether somebody is known here, booked elsewhere, or come and gone.
+ * says whether somebody is known here, booked elsewhere, or come and gone. A
+ * desk is told of the rows it reaches, and of any other nothing: only the code
+ * itself, in somebody's hand, says where it is good.
  *
  * Plain reads: nothing is written, and nothing is held.
  */
@@ -133,6 +135,8 @@ export async function judgeAddress(setup: PassSetup, typed: string, rows: RowLim
   let first: PassJudged | null = null;
   for (const row of ahead) {
     const judged = await judge(setup, row, rows, now);
+    // Out of the reader's reach: as if they had no such row. An address proves nothing of who types it, so it never tells where somebody is.
+    if (!judged.ok && judged.why === 'elsewhere') continue;
     // Agreeing to the rules is all that is missing: this is the one they came for.
     if (judged.ok || judged.why === 'rules') return judged;
     first ??= judged;

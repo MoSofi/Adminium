@@ -76,6 +76,8 @@ export type MembershipsDailyDeps = SettleDeps &
   Pick<UkNoticeDeps, 'contact' | 'logger'> & {
     /** A refund an owner pre-filled when accepting a serious reason for a later day, given when that day comes. */
     refund?: RefundFn | undefined;
+    /** An app's name as staff know it, where they are told of money owed back. */
+    appName?: ((connectionId: string, appKey: string) => Promise<string>) | undefined;
   };
 
 export interface MembershipsDailyTally {

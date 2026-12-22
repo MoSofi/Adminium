@@ -19,7 +19,7 @@
  */
 import { compareAmounts } from '@adminium/add-on-contracts';
 import type { MembershipEntry } from '@adminium/manifest';
-import { membershipsRepo, paymentAttemptsRepo, refundsRepo, sumAmounts, type Membership, type MembershipPeriod, type PaymentAttempt } from '@adminium/meta';
+import { membershipsRepo, paymentAttemptsRepo, refundsRepo, sumAmounts, type Membership, type MembershipPause, type MembershipPeriod, type PaymentAttempt } from '@adminium/meta';
 
 import type { NotificationPublisher } from '../notifications/notify.js';
 import { noticeMoney, tellPaymentManagers } from '../payments/notices.js';
@@ -89,7 +89,7 @@ export async function giveBack(deps: GiveBackDeps, membership: Membership & { wi
   const at = (deps.now ?? Date.now)();
   const currency = attempt.takenCurrency ?? attempt.currency;
   const due = (membership.endedAt ?? at) + REFUND_DUE_DAYS * DAY_MS;
-  if (attempt.problem?.code !== REFUND_OWED) await paymentAttemptsRepo(deps.meta).flagRecorded(attempt.id, { code: REFUND_OWED, message: `The member withdrew, and the payment service gave nothing back: ${amount} ${currency} is owed to them until ${new Date(due).toISOString().slice(0, 10)}. Refund it another way.`, amount }, at);
+  await markOwed(deps, attempt, `The member withdrew, and the payment service gave nothing back: ${amount} ${currency} is owed to them until ${new Date(due).toISOString().slice(0, 10)}. Refund it another way.`, amount, at);
   const app = deps.appName === undefined ? membership.appKey : await deps.appName(membership.connectionId, membership.appKey).catch(() => membership.appKey);
   await tellPaymentManagers(
     { meta: deps.meta, now: () => at, ...(deps.hub === undefined ? {} : { hub: deps.hub }) },
@@ -101,6 +101,53 @@ export async function giveBack(deps: GiveBackDeps, membership: Membership & { wi
         title: { key: 'memberships.refundOwedTitle', fallback: 'A refund is owed' },
         body: { key: 'memberships.refundOwed', fallback: 'A member of {app} withdrew, and the payment service did not give {amount} back. Pay it another way, by bank transfer for one, by {date}.' },
         values: { app, amount: noticeMoney(amount, currency, locale), date: dayText(due, locale, 'UTC') },
+      }),
+    },
+  ).catch(() => 0);
+  return 'owed';
+}
+
+/** Marks a payment "Refund owed" in Payments › Activity, once. */
+const markOwed = async (deps: Pick<GiveBackDeps, 'meta'>, attempt: PaymentAttempt, message: string, amount: string, at: number): Promise<void> => {
+  if (attempt.problem?.code !== REFUND_OWED) await paymentAttemptsRepo(deps.meta).flagRecorded(attempt.id, { code: REFUND_OWED, message, amount }, at);
+};
+
+export type PauseFeeDeps = Pick<GiveBackDeps, 'meta' | 'now' | 'appName' | 'hub'> & { refund?: GiveBackDeps['refund'] | undefined };
+
+/**
+ * The fee of a pause that never began, given back. Where the service refuses,
+ * or nobody can ask it, it is owed as a withdrawal's money is: marked on its
+ * payment, and told to the payment managers. A fee taken by hand (`attemptId`
+ * null) has no payment to refund: they are told to give it back by hand.
+ */
+export async function givePauseFeeBack(deps: PauseFeeDeps, membership: Pick<Membership, 'connectionId' | 'appKey'>, pause: Pick<MembershipPause, 'id' | 'fee' | 'currency'>, attemptId: string | null): Promise<'nothing' | 'asked' | 'owed'> {
+  if (pause.fee === null || isNothing(pause.fee)) return 'nothing';
+  const attempt = attemptId === null ? null : await paymentAttemptsRepo(deps.meta).byId(attemptId);
+  // One key a payment: a fee paid twice is given back twice.
+  const key = `mbu:${attempt?.id ?? pause.id}`.padEnd(20, 'x');
+  if (attempt !== null && deps.refund !== undefined) {
+    const asked = await deps.refund(attempt.id, pause.fee, key).catch(() => false);
+    const made = await refundsRepo(deps.meta).byKey(key);
+    if (asked && made?.state !== 'failed' && made?.state !== 'cancelled') return 'asked';
+  }
+  const at = (deps.now ?? Date.now)();
+  const currency = attempt?.takenCurrency ?? attempt?.currency ?? pause.currency;
+  const amount = pause.fee;
+  if (attempt !== null) await markOwed(deps, attempt, `A pause was taken back before it began, and the payment service did not give its fee of ${amount} ${currency} back. Refund it another way.`, amount, at);
+  const app = deps.appName === undefined ? membership.appKey : await deps.appName(membership.connectionId, membership.appKey).catch(() => membership.appKey);
+  await tellPaymentManagers(
+    { meta: deps.meta, now: () => at, ...(deps.hub === undefined ? {} : { hub: deps.hub }) },
+    {
+      kind: 'payments.needs-look',
+      about: `memberships-pause-fee-owed:${attempt?.id ?? pause.id}`,
+      urgent: true,
+      words: (locale) => ({
+        title: { key: 'memberships.refundOwedTitle', fallback: 'A refund is owed' },
+        body:
+          attempt === null
+            ? { key: 'memberships.pauseFeeByHand', fallback: 'A pause at {app} was taken back before it began. Its fee of {amount} was taken by hand: give it back the same way.' }
+            : { key: 'memberships.pauseFeeOwed', fallback: 'A pause at {app} was taken back before it began, and the payment service did not give its fee of {amount} back. Pay it another way, by bank transfer for one.' },
+        values: { app, amount: noticeMoney(amount, currency, locale) },
       }),
     },
   ).catch(() => 0);

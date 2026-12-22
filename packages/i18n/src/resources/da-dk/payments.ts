@@ -207,6 +207,8 @@ export default {
       "chargedAfter": "Medlemskaber i {app}, som PayPal blev ved med at opkræve efter opsigelsen: {n}. De er nu endeligt opsagt, og intet er refunderet. Se Betalinger → Medlemskaber, og betal det tilbage, der er opkrævet efter hver opsigelse.",
       "refundOwedTitle": "Der skyldes en refundering",
       "refundOwed": "Et medlem af {app} har fortrudt, og betalingstjenesten gav ikke {amount} tilbage. Betal beløbet på en anden måde, f.eks. ved bankoverførsel, senest {date}.",
+      "pauseFeeOwed": "En pause hos {app} blev taget tilbage, før den begyndte, og betalingstjenesten gav ikke gebyret på {amount} tilbage. Betal det på en anden måde, f.eks. ved bankoverførsel.",
+      "pauseFeeByHand": "En pause hos {app} blev taget tilbage, før den begyndte. Gebyret på {amount} blev taget manuelt: giv det tilbage på samme måde.",
       "endedTalking": "Et medlemskab er afsluttet her, men dets abonnement hos {provider} sender stadig nyt. Tjek, at {provider} er holdt op med at trække betaling.",
       "silent": "Medlemskaber blev fornyet hos {provider}, men der kom ingen besked. Fornyelser findes nu ved at spørge, langsommere.",
       "putRight": "Medlemsrækker i {app}, der ikke længere svarede til deres medlemskaber, nu rettet: {n}.",

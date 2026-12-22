@@ -23,6 +23,7 @@ describe('a family', () => {
     await client.family.links();
     await client.family.addChild({ name: 'Mia', born: '2019-01-02' });
     await client.family.inviteLogin('3', 'mia@example.com');
+    await client.family.takeBackLogin('3');
     await client.family.invite({ as: 'guardian', for: '3', email: 'eva@example.com' });
     await client.family.invite({ as: 'child', email: 'tim@example.com' });
     for (const verb of ['prove', 'accept', 'end'] as const) await client.family[verb]('7');
@@ -34,6 +35,7 @@ describe('a family', () => {
       'GET /guardians',
       'POST /guardians/children {"name":"Mia","born":"2019-01-02"}',
       'POST /guardians/children/3/login {"email":"mia@example.com"}',
+      'DELETE /guardians/children/3/login',
       'POST /guardians/invites {"as":"guardian","for":"3","email":"eva@example.com"}',
       'POST /guardians/invites {"as":"child","email":"tim@example.com"}',
       'POST /guardians/7/prove {}',

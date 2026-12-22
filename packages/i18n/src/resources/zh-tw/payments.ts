@@ -207,6 +207,8 @@ export default {
       "chargedAfter": "會員取消後 PayPal 仍繼續扣款的 {app} 會員資格：{n}。它們現已徹底取消，但尚未退款。請查看「付款 → 會員資格」，退還每次取消之後扣取的款項。",
       "refundOwedTitle": "有一筆退款待支付",
       "refundOwed": "{app} 的一名會員已撤回合約，但付款服務未退還 {amount}。請在 {date} 前以其他方式退還，例如銀行轉帳。",
+      "pauseFeeOwed": "{app} 的一次暫停在開始前已取消，但付款服務未退還 {amount} 的費用。請以其他方式退還，例如銀行轉帳。",
+      "pauseFeeByHand": "{app} 的一次暫停在開始前已取消。其 {amount} 的費用是人工收取的：請以同樣方式退還。",
       "endedTalking": "一個會員資格已在此結束，但它在 {provider} 的訂閱仍在傳送訊息。請確認 {provider} 已停止扣款。",
       "silent": "{provider} 上的會員資格已續訂，但沒有收到任何訊息。續訂現在透過查詢來發現，速度更慢。",
       "putRight": "{app} 有 {n} 列會員資料與其會員資格不再一致，已被更正。",

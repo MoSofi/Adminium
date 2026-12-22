@@ -146,7 +146,10 @@ export function registerPictures(app: FastifyInstance, deps: PictureDeps): void 
       (resource.visibleWith ?? null) !== null ||
       (resource.unlockBy ?? null) !== null ||
       // Rows a session's holder alone reads: an <img> carries no session, so there are none (as a read without one).
-      resource.sessionOnly === true
+      resource.sessionOnly === true ||
+      // Nor a family's or a screen's.
+      resource.family === true ||
+      resource.ofStaff === true
     ) {
       return none();
     }

@@ -1595,5 +1595,18 @@ export default {
     "action": "Ouvrir ma page",
     "notice": "Pour la conserver, connectez-vous et dites-nous qu’elle est toujours exacte. Vous pouvez aussi la modifier ou la supprimer dès maintenant. Pour protéger votre vie privée, cet e-mail ne dit pas de quoi il s’agit.",
     "footer": "{appName}"
+  },
+  "childLoginAsked": {
+    "name": "Accès demandé pour un enfant, aux responsables",
+    "subject": "Un accès a été demandé pour votre enfant chez {appName}",
+    "preheader": "Vous pouvez l’annuler tant qu’il n’a pas été utilisé.",
+    "heading": "Un accès a été demandé pour votre enfant",
+    "what": "Une personne connectée comme parent ou responsable a demandé un accès pour {child}, avec l’adresse {address}.",
+    "whatNoName": "Une personne connectée comme parent ou responsable a demandé un accès pour votre enfant, avec l’adresse {address}.",
+    "means": "Quiconque lit les e-mails à cette adresse peut se connecter à la place de votre enfant et voir ce qui le concerne. Si vous êtes au courant, vous n’avez rien à faire.",
+    "back": "Sinon, connectez-vous et annulez-le sur votre page famille. C’est possible tant qu’il n’a pas été utilisé, pendant {days} jours au plus.",
+    "action": "Ouvrir {appName}",
+    "used": "Déjà utilisé ? Contactez-nous et nous réglerons cela.",
+    "footer": "{appName}"
   }
 } as const;

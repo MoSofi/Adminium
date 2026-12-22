@@ -225,7 +225,11 @@ child they follow: `start({ …, for: childKey })`. The child is the member (`cu
 row's `email` is the guardian's.
 
 - The link must reach when they join: active, with both proofs. Otherwise `PUBLIC_NOT_GUARDIAN`.
-- One membership per child and plan, so two children on one plan hold one each. Each child has a free trial of their own.
+- One membership per child and plan, so two children on one plan hold one each. Each child has a free trial of their own,
+  and one payer takes at most 5 for others, ever.
+- While one parent's sign-up for a child is open, another parent's for the same plan is refused
+  (`already-a-member`). The open page stays the first one's.
+- A child with a sign-in who deletes their details ends the membership with the period that is paid.
 - What the membership gives is the child's: members-only entries open for the child.
 - Every action is the guardian's alone. The child's own `mine()` says `paidByOther: true` with no `actions`, and an
   action they try is refused `not-payer` (403). The guardian's `mine()` lists it with `for`, the child's key.

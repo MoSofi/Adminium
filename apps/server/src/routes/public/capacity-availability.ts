@@ -40,6 +40,7 @@ import { mandatoryAt } from '../../public-api/relative-filters.js';
 import type { CompiledResource } from '../../public-api/scope.js';
 import { parentOf } from '../../public-api/visible-with.js';
 import type { PublicAvailabilityQuery } from './schema.js';
+import { readersFor, type FamilyAsk } from '../../public-api/readers.js';
 
 export type CapacityAnswer = { ok: true; body: { data: unknown[]; earliest?: string | null } } | { ok: false; message: string };
 
@@ -64,6 +65,8 @@ export interface CapacityQuestion {
   unlocked?: ((reader: CompiledResource) => Promise<unknown[]>) | undefined;
   /** Whether the asker holds a session: a read kept for signed-in guests shows its rows to nobody else. */
   signedIn?: boolean | undefined;
+  /** Whether the asker belongs to a family now: rows for families are counted for nobody else (`public-api/readers.ts`). */
+  family?: FamilyAsk | undefined;
 }
 
 const refused = (message: string): CapacityAnswer => ({ ok: false, message });
@@ -175,7 +178,7 @@ async function readableIds(q: CapacityQuestion, target: ResolvedTable, key: stri
 }
 
 /** What says which rows of a table a guest may see: the key's plain reads, and the database they are asked of. */
-export type ReadableQuestion = Pick<CapacityQuestion, 'byRef' | 'timezone' | 'view' | 'db' | 'dialect' | 'now' | 'unlocked' | 'signedIn'>;
+export type ReadableQuestion = Pick<CapacityQuestion, 'byRef' | 'timezone' | 'view' | 'db' | 'dialect' | 'now' | 'unlocked' | 'signedIn' | 'family'>;
 
 /**
  * The values of `key` in the rows of `target` a guest may see: what the
@@ -184,9 +187,10 @@ export type ReadableQuestion = Pick<CapacityQuestion, 'byRef' | 'timezone' | 'vi
  * given; at most 200.
  */
 export async function readableKeys(q: ReadableQuestion, target: ResolvedTable, key: string, only: RecordFilter | null): Promise<string[]> {
-  const readers = [...q.byRef.values()].filter(
+  const readers = await readersFor(
     // A read kept for signed-in guests is no plain public read: without a session its rows are not listed, nor answered about.
-    (r) => r.table === target.id && r.kind === 'records' && r.actions.has('read') && r.claim === null && parentOf(r) === null && (r.sessionOnly !== true || q.signedIn === true),
+    [...q.byRef.values()].filter((r) => r.table === target.id && r.kind === 'records' && r.actions.has('read') && r.claim === null && parentOf(r) === null && (r.sessionOnly !== true || q.signedIn === true)),
+    q.family,
   );
   const out = new Set<string>();
   for (const reader of readers) {

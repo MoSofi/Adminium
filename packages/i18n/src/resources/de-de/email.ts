@@ -1595,5 +1595,18 @@ export default {
     "action": "Meine Seite öffnen",
     "notice": "Um es zu behalten, melden Sie sich an und sagen Sie uns, dass es noch stimmt. Sie können es dort auch ändern oder sofort löschen. Zum Schutz Ihrer Privatsphäre steht in dieser E-Mail nicht, worum es geht.",
     "footer": "{appName}"
+  },
+  "childLoginAsked": {
+    "name": "Zugang für ein Kind angefragt, an die Erziehungsberechtigten",
+    "subject": "Für Ihr Kind wurde ein Zugang bei {appName} angefragt",
+    "preheader": "Sie können ihn zurücknehmen, bis er benutzt wird.",
+    "heading": "Für Ihr Kind wurde ein Zugang angefragt",
+    "what": "Jemand, der als Elternteil oder erziehungsberechtigte Person angemeldet war, hat einen Zugang für {child} mit der Adresse {address} angefragt.",
+    "whatNoName": "Jemand, der als Elternteil oder erziehungsberechtigte Person angemeldet war, hat einen Zugang für Ihr Kind mit der Adresse {address} angefragt.",
+    "means": "Wer dort E-Mails liest, kann sich als Ihr Kind anmelden und sieht, was zu ihm gehört. Wenn Sie davon wissen, müssen Sie nichts tun.",
+    "back": "Wenn nicht, melden Sie sich an und nehmen Sie ihn auf Ihrer Familienseite zurück. Das geht, bis er benutzt wird, höchstens {days} Tage lang.",
+    "action": "{appName} öffnen",
+    "used": "Schon benutzt? Dann melden Sie sich bei uns, und wir bringen es in Ordnung.",
+    "footer": "{appName}"
   }
 } as const;

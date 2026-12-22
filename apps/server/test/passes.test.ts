@@ -318,6 +318,12 @@ describe.each(LEGS)('passes — %s', (dialect, available) => {
     expect((await screen(cookies.second, { value: code, sign: { name: 'Sam Holt', text: '2' } })).data).toMatchObject({ ok: true, first: 'Sam' });
     expect(await f.h.rows('select typed_name, where_signed, rules_id from signatures where customer_id = 5')).toMatchObject([{ typed_name: 'Sam Holt', where_signed: 'kiosk' }]);
     expect((await screen(cookies.second, { value: await book(41, 5, 1, 30) })).data).toMatchObject({ ok: true });
+    // Nor does somebody whose age nobody knows: a child the desk added with no birth date.
+    await f.h.rows(`insert into customers (id, name, email, born_on) values (70, 'Nina Oak', null, null)`);
+    const unknown = await book(43, 70, 1, 30);
+    expect((await screen(cookies.second, { value: unknown })).data).toEqual({ ok: false, why: 'rules', at: null, place: null, sign: null });
+    expect((await screen(cookies.second, { value: unknown, sign: { name: 'Nina Oak', text: '2' } })).data).toMatchObject({ ok: false, why: 'rules', sign: null });
+    expect(await f.h.rows('select * from signatures where customer_id = 70')).toEqual([]);
     // A child agrees to nothing on a tablet: the desk.
     const child = await book(42, 3, 1, 30);
     expect((await screen(cookies.second, { value: child, sign: { name: 'Tim Berg', text: '2' } })).data).toEqual({ ok: false, why: 'rules', at: null, place: null, sign: null });
@@ -350,6 +356,17 @@ describe.each(LEGS)('passes — %s', (dialect, available) => {
     expect((await desk(cookies.desk, await book(62, 3, 1, 30))).data).toMatchObject({ ok: false, why: 'rules', row: { key: '62', signed: false, person: { name: 'Tim Berg' } } });
     expect((await desk(cookies.desk, codeOf(9998))).data).toMatchObject({ why: 'unknown', row: null });
     expect((await desk(cookies.desk, 'gus@example.com')).data).toMatchObject({ ok: true, key: '60' });
+    // An address says nothing of a place they do not reach: somebody booked there, and somebody not booked at all, are one answer. Their code, in hand, still says where.
+    await f.h.rows(`insert into customers (id, name, email, born_on) values (71, 'Pat Holt', 'pat@example.com', '1990-01-01')`);
+    const elsewhere = await book(63, 71, 2, 30);
+    const none = { ok: false, why: 'none', at: null, place: null, row: null };
+    expect((await desk(cookies.desk, 'pat@example.com')).data).toEqual(none);
+    expect((await desk(cookies.desk, 'nobody@example.com')).data).toEqual(none);
+    expect((await desk(cookies.desk, elsewhere)).data).toMatchObject({ why: 'elsewhere', place: 'Winterhude' });
+    // Booked here as well: this one is told.
+    await sign(71);
+    await book(64, 71, 1, 40);
+    expect((await desk(cookies.desk, 'pat@example.com')).data).toMatchObject({ ok: true, key: '64' });
     // A role that does not read the bookings, a tablet's among them, and nobody signed in.
     expect((await desk(cookies.ottensen, code)).status).toBe(403);
     expect((await desk(cookies.nobody, code)).status).toBe(403);
