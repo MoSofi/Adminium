@@ -406,6 +406,7 @@ export {
   statusPersonal,
   type StatusPage,
   type StatusShown,
+  type StatusSteps,
 } from './status-pages.js';
 export {
   PAGE_VIEWS_MAX,
