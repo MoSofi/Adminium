@@ -19,3 +19,16 @@ column listed here takes no larger file: an upload or a chosen file above 5 MiB 
 customers see the column's pictures, whatever the column's own `maxBytes` says. A `file` rule with a
 larger `maxBytes` is a warning. See
 [Pictures on public pages](https://docs.adminium.dev/guides/apps/public-pictures/).
+
+On an entry read at level `verified` with a `claimedBy`, a `visibleWith` or `holds`, the same word
+shows the pictures to **signed-in people only**: whoever may read the row, for as long as they may.
+There a column may also be `json` with a `file` rule that takes only pictures (the photos of a post).
+
+```json
+{ "table": "posts", "methods": ["GET"], "level": "verified", "select": ["id", "title", "photos"],
+  "holds": { "membership": { "table": "memberships" } }, "pictures": ["photos"] }
+```
+
+The page asks `POST /api/v1/public/picture-links/{ref}` for addresses, each also in a small size.
+See [Pictures only members see](https://docs.adminium.dev/guides/apps/public-pictures/#pictures-only-members-see). Needs
+Adminium 0.4.11.

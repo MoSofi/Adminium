@@ -2269,6 +2269,31 @@ is ignored. See [Availability](/reference/manifest/#availability).
 may see, with no key header, so an `<img>` can load it. The config's `pictures` gives the base. See
 [Pictures](/reference/manifest/#pictures).
 
+### Pictures only members see
+
+`POST /public/picture-links/{ref}` gives addresses for the pictures of up to 100 rows, read through
+an entry signed-in people read, with their session:
+
+```json
+{ "column": "photos", "ids": [41, 42, 43] }
+```
+
+```json
+{ "data": [{ "id": "41", "n": 0, "url": "/api/v1/public/member-pictures/eyJ…",
+  "small": "/api/v1/public/member-pictures/eyJ…?size=small", "expiresAt": 1765990200000 }] }
+```
+
+`n` counts the pictures of a row, from 0. A row the person may not read, one that does not exist and
+one with no picture are all simply missing. At most 200 pictures are answered. The addresses are
+counted apart from the list itself: 120 requests a minute for one person and entry.
+
+`GET /public/member-pictures/{token}` is the picture, for an `<img>`, with no key and no session
+header. It lasts ten to fifteen minutes, and everything is asked again each time it is used: the
+session, and whether that person may still read the row. Every refusal is `404`
+`PUBLIC_REF_NOT_FOUND`, one opened outside a page of the app included. See
+[Pictures only members see](/guides/apps/public-pictures/#pictures-only-members-see). Needs
+Adminium 0.4.11.
+
 ### A guest's file for a column
 
 `POST /public/uploads?ref={ref}&column={column}&name={file name}` takes one file a guest uploads
@@ -2332,7 +2357,11 @@ is bound to the key, the session, the row, the column and the file: a link chang
 is a `404`. It lasts the film's length (read from an MP4's own index) and half an hour, three hours
 when the length is unknown, twelve at most, and is checked again at every request: `410
 PUBLIC_MEDIA_EXPIRED` when it ran out or the key was revoked, `401 PUBLIC_MEDIA_SESSION_ENDED` when
-the session ended, and `404` when the entry stopped playing the column or the file left the row.
+the session ended, and `404` when the entry stopped playing the column, the file left the row, or
+(from 0.4.11) the person may no longer read the row: their membership ended, or the row was hidden.
+That answer is shared for two seconds. A player may go on with what it has loaded, and with an S3
+store's address for the five minutes it lasts; a film on a video service keeps the token it was
+started with, for the film's length and half an hour.
 Ask for a new link then, and set the player's `currentTime` back. A signed-in person's film is kept
 by no cache; an open entry's by the browser only. An address is held to 1,200 pieces a minute
 (a [classroom](/guides/public-api/endpoints-and-keys/#rate-limits) 120 a seat).

@@ -9,6 +9,7 @@
 | `PUBLIC_CLAIM_LEVEL` | 403 | A lookup session on a verified read, sign-out everywhere or delete. |
 | `PUBLIC_CLAIM_UNAVAILABLE` | 403 | Sign-out everywhere or delete from a row's own link, or on a key with no `forget`. |
 | `PUBLIC_CODE_STEP_UP` | 403 | Delete my details without a mailbox proved in the last 10 minutes. |
+| `PUBLIC_FORGET_CHOICE` | 400 | Delete my details without one of the answers the app asks for (`params.choices`), or with one where it asks nothing. |
 | `PUBLIC_REF_NOT_FOUND` | 404 | A session-only read with no session; a new link asked for a row that is not the person's, or by a session that may not. |
 | `LINK_EXPIRED` | 410 | An own link stopped or past its end. |
 | `PUBLIC_LIMIT_REACHED` | 409 | Over `perValue`, `perIpHour`, 5 new links a day for one row, or 5 resent links a day to one mailbox. |

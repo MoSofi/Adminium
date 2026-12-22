@@ -27,3 +27,17 @@ their own row. A row is found by that link alone, so a row that merely holds the
 stays as it is. A table with `keep` stays whole. The rows are written directly: no state moves, no
 booking is judged again, and no mail or rule runs. The manifest is refused when no copy of the person
 has a `via`.
+
+`choices` (Adminium 0.4.11 or later) lets the person say what becomes of what they made: 2–4 answers
+by name (`a–z`, digits, `-`, `_`), each a list of 1–12 tables. The delete takes `{ "choice": "<name>" }`
+and is refused without one (`400` `PUBLIC_FORGET_CHOICE`). See
+[what becomes of what they made](https://docs.adminium.dev/guides/apps/identity-and-own-links/#what-becomes-of-what-they-made).
+
+| Key | Meaning |
+|---|---|
+| `table` | A table of the app. Every choice names the same ones. Never one the law keeps, nor one whose rows count somewhere else (`booking`, `capacity`, a payable, `memberships`, the outbox). |
+| `by` | The link that says whose a row is: an `fk` to the identity's table. |
+| `self` | `true` in place of `by`: the person's own row. |
+| `empty` | 1–16 columns to empty: nullable ones, texts, `json`. A file column's files are deleted. Never a key, a link, the state or a column Adminium decides. |
+| `set` | 1–8 columns to set: a value of an `enum` (the state too), or `true`/`false` for a `bool`. No move is judged. |
+| `unlink` | `true` to empty the link as well; it must be nullable. |

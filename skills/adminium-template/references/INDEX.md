@@ -36,7 +36,7 @@ file. Every file is 8 KB or less.
 | `references/guides/public-access--when-it-stops-answering.md` | When it stops answering | 710 |
 | `references/guides/public-access--origins.md` | Origins | 853 |
 | `references/guides/public-access--the-customer-domain.md` | The customer domain | 464 |
-| `references/guides/public-access--rate-limits.md` | Rate limits | 1102 |
+| `references/guides/public-access--rate-limits.md` | Rate limits | 1205 |
 | `references/guides/counting-visits--overview.md` | Counting what visitors look at | 1664 |
 | `references/guides/counting-visits--rows-marked-counted.md` | Rows marked counted | 2675 |
 | `references/guides/counting-visits--a-customer-side-s-own-screens-pageseen.md` | A customer side's own screens: pageSeen | 2160 |

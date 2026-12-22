@@ -4709,9 +4709,70 @@ The moment is kept in the outbox's `due` column (the outbox names one), so each 
 person, gets one message each time however often the minute scan runs. A moment that passed while
 the server was away is sent within the day after it, never later. A digest's figures are columns
 of the row the message is about (a course's total of questions waiting, a rollup; `has_questions`,
-a formula of it that is 1 or 0, for `where`), read by the template as any other. At most 5000 rows a time; past that the rest wait for the next. It takes
+a formula of it that is 1 or 0, for `where`), read by the template as any other. Every row that meets `where` gets its
+message, however large the table: 5000 are written in one look, and the next minute goes on with the rest. It takes
 none of `due`, `batchMinutes`, `holdSeconds` and `repeatBy`. Needs Adminium 0.4.0-rc.19 (the word
 `outbox.every`).
+
+From Adminium 0.4.11 (the word `outbox.everySetting`) `day` and `at` may each be read from the app's settings row, so the
+business picks them: `"day": { "setting": { "table": "settings", "column": "weekly_day" } }`, an enum column of the seven
+days, and `"at": { "setting": { … } }`, a text column holding `08:00`. A setting that is empty or cannot be read sends
+none. A day or a time changed after this week's message went does not send that week's again.
+
+#### Mail that holds only what its reader may read
+
+A mail reads the database itself, so it can print what a page would refuse: a post of a group the reader has left, a
+draft hidden a minute ago. From Adminium 0.4.11 a producer and a list are judged by a public entry, as the page is.
+
+```json
+"publicAccess": [{ "table": "comments", "name": "answers", "methods": ["GET"], "level": "verified",
+                   "select": ["id", "body", "author_id", "post_id", "written_at"], "holds": { "…": "…" } }],
+"outbox": { "producers": [
+  { "kind": "answered", "link": "comment_id", "onCreate": { "table": "comments" },
+    "each": { "from": "post_id", "through": [{ "table": "follows", "from": "post_id", "to": "person_id" }] },
+    "readsAs": "answers",
+    "except": [{ "is": "author_id" },
+               { "table": "hidden_people", "person": "person_id", "other": "hidden_id", "is": "author_id" }] },
+  { "kind": "weekly", "link": "person_id",
+    "every": { "table": "people", "day": "monday", "at": "08:00", "where": { "column": "weekly_mail", "eq": 1 } },
+    "onlyWithRows": true }
+] }
+```
+
+| Word | What it does |
+|---|---|
+| `readsAs` | The `name` of a public entry on the customer key. The message goes only if its reader may read the row it is about through that entry, asked **when the message goes**. The template then prints of that row only what the entry's `select` lists, and what the entry withholds from this reader is empty. |
+| `except` | 1 to 4 lines naming who gets none. `{ "is" }`: whoever a column of the producing row names (its writer). `{ "table", "person", "other", "is" }`: everybody with a row of `table` whose `person` is them and whose `other` is what that column names (they hid the writer). Asked when the message is queued, and again when it goes if the message links that row. |
+| `onlyWithRows` | `true`: not sent when every list of the reader's own rows in it (below) is empty. |
+
+A list of the reader's own rows is an `email.rows` block whose `from` names an entry:
+
+```json
+{ "block": "email.rows",
+  "data": { "from": { "entry": "posts", "since": { "column": "posted_at", "days": 7 }, "orderBy": "score.desc", "limit": 10,
+                      "except": [{ "is": "author_id" }] },
+            "row": { "title": "{{row.title}}", "meta": "{{row.posted_at.date}}" } } }
+```
+
+The rows are the ones this reader would see on that entry's page now, with its filters, its claim, its parent and its
+`holds`. `since` keeps the last 1 to 60 days, `orderBy` is a column (`score.desc` for downwards), `limit` at most 50.
+`under: { "link", "via" }` keeps the rows whose `via` column names the row one of the outbox's links names (the answers
+to one post). `except` leaves rows out by the same lines, about the reader. A row prints the columns the entry shows and
+nothing else: no joins, no codes, no columns of a row it links to. A mail holds at most 2 such lists.
+
+- **Which entries.** One with `GET` and `level: "verified"`, on the customer key, that asks who reads it (`claimedBy`,
+  `visibleWith` or `holds`). An entry that needs more than a sign-in (`unlockBy`, `ofStaff`, `family`, `heldBy`) is refused.
+- **Who reads.** The person whose own row holds the address, in the table the key signs people in by an emailed link. A
+  message to staff, to an address of a setting or of the row, or to a guest with no row, is refused at install or not sent.
+- **When it is not sent.** The row reads `skipped`, "They may no longer read this", once a membership has ended, the
+  person was put out, or the row was hidden or removed; `failed` when the entry is not there any more. When the database
+  cannot be asked the message waits: it never goes unjudged.
+- A mail with `readsAs` carries no `attach`, keeps no `was`, and lists only the reader's own rows.
+- **Only the row it is about is judged.** Another row the message links is printed as the template says: link the row
+  `readsAs` names, and take the rest from a list.
+- The message rows themselves are data of your app. An entry that shows a person their messages must be judged the same way.
+
+The words are `outbox.readsAs`, `outbox.except`, `outbox.onlyWithRows` and `emailTemplates.rowsAsReader`.
 
 #### A row that is removed
 
@@ -5924,7 +5985,7 @@ the update's check, which sends `"publicAccess": true` to `POST /api/v1/apps/{ke
 | `defaults` | no | Values the server writes whatever the browser sends. |
 | `claim` | no | How a person proves who they are: by a row's details, by a link emailed to them, or by a token. Makes the entry its key's identity. See [A person's own rows](#a-persons-own-rows). |
 | `claimedBy` | no | `{ "table", "column", "optional"? }`. The entry reaches only the rows of the person its key's identity claimed. |
-| `visibleWith` | no | `{ "table", "via", "entry"? }`. The entry reaches a row only where the entry on `table` (on the same key) reaches the row it belongs to: an invoice's lines are exactly as visible as the invoice. `entry` names the parent by its `name` when two entries read `table`. See [Rows visible with their parent](#rows-visible-with-their-parent). |
+| `visibleWith` | no | `{ "table", "via", "entry"?, "holds"? }`. The entry reaches a row only where the entry on `table` (on the same key) reaches the row it belongs to: an invoice's lines are exactly as visible as the invoice. `entry` names the parent by its `name` when two entries read `table`. See [Rows visible with their parent](#rows-visible-with-their-parent). |
 | `name` | no | The entry's own name, a lower-case letter then up to 39 lower-case letters, digits and `_`, unique on its key: what a child's `visibleWith.entry` and a held row's `holds.via.entry` name when two entries of the key read one table (the catalogue anyone reads, and the courses a person holds). A handle only: the endpoint keeps the address Adminium gives it. Needs Adminium 0.4.0-rc.19. |
 | `enrol` | no | A person enrols themself free, by a credit of their own membership, or by a membership whose plan opens the course, through Adminium's door on their own read of their enrolments: `{ "target", "person"?, "values"?, "at"?, "free"?, "credit"?, "membership"? }`. See [The enrol door](#the-enrol-door). Needs Adminium 0.4.0-rc.19. |
 | `book` | no | `{ "guardian"?: true }`: a person books, cancels and sees what they hold through Adminium's door on their own read of their bookings, and with `guardian` for a child they follow. See [A place booked by what a person holds](#a-place-booked-by-what-a-person-holds). Needs Adminium 0.4.9. |
@@ -5964,7 +6025,7 @@ the update's check, which sends `"publicAccess": true` to `POST /api/v1/apps/{ke
 | `withhold` | no | Columns left out of a row for some readers. See [Withheld columns](#withheld-columns). |
 | `limits` | no | Limits on a change a guest makes. See [Limits on a guest's change](#limits-on-a-guests-change). |
 | `unlockBy` | no | Rows readable only with a code that unlocks them. See [Codes that unlock rows](#codes-that-unlock-rows). |
-| `pictures` | no | 1–6 image columns any visitor may see (1–4 before Adminium 0.3.91). See [Pictures](#pictures). |
+| `pictures` | no | 1–6 image columns any visitor may see (1–4 before Adminium 0.3.91), or, on an entry read at level `verified`, signed-in people alone (from 0.4.11). See [Pictures](#pictures). |
 | `assets` | no | 1–8 file columns of product assets (models, fonts, SVG pieces) any visitor's browser may load. See [Assets](#assets). Needs Adminium 0.3.43. |
 | `media` | no | 1–8 file columns of films, recordings and captions a page plays by a signed link: a signed-in person's on an entry with a claim, anyone's on one that only reads. See [Media](#media). Needs Adminium 0.4.0-rc.16. |
 | `everySurface` | no | `true`: the entry answers on every [customer surface](/guides/apps/building-a-side/#which-customer-surface-it-is) of the install, whatever its audience and on one switched off. For what a shop must keep reachable for everyone: its legal pages and the form to cancel a contract. |
@@ -6232,6 +6293,7 @@ lines stay as hidden as the draft.
 | `table` | The parent's table. Exactly one other entry on the same key reads it with `GET`: that entry is the parent. |
 | `via` | This table's foreign key to the parent, or the parent's foreign key to this table. |
 | `entry` | The parent's `name`, when more than one entry on the key reads `table` (a catalogue anyone reads beside the courses a person holds). Needs Adminium 0.4.0-rc.19. |
+| `holds` | `true`: the parent's own `holds` is asked too. See [below](#rows-seen-only-with-a-parent-open-to-holders). Needs Adminium 0.4.11. |
 
 A row is reached only where the parent entry reaches the row it belongs to, with the parent's
 filters and claim. An entry may be at most two steps from the entry its person claims (a
@@ -6246,6 +6308,33 @@ child's rows are read by. No entry on the key that creates or changes the parent
 it, choose its values or fill it by default (`writable`, `writableValues`, `defaults`): a browser
 that could would re-point its own row at another person's child and read it. An entry that only
 reads writes nothing, so it does not count.
+
+#### Rows seen only with a parent open to holders
+
+A parent's filters and claim always count for its children. Its `holds` counts only where the child
+says so, with `"holds": true` (from 0.4.11):
+
+```json
+{ "table": "posts", "name": "feed", "methods": ["GET"], "level": "verified",
+  "select": ["id", "space_id", "title"],
+  "filters": [{ "column": "hidden", "op": "eq", "value": false }],
+  "holds": { "membership": { "table": "memberships", "cover": {
+    "table": "plan_spaces", "plan": "plan_id", "column": "space_id", "row": "space_id" } } } },
+{ "table": "comments", "methods": ["GET"], "level": "verified",
+  "select": ["id", "post_id", "body"], "filterable": ["post_id"], "count": true,
+  "visibleWith": { "table": "posts", "via": "post_id", "entry": "feed", "holds": true } }
+```
+
+A comment is then seen only where this person could read its post now: in a list, a count, a filter,
+a search, one row by its key, and a change. Somebody who holds nothing gets `403 PUBLIC_NOT_HOLDING`.
+A create under a post they may not read is refused as one under a post that does not exist. The child
+may have a `holds` of its own as well: then both are asked.
+
+The parent must have `holds`, the child is read at level `verified`, and it is one step: the parent
+has no `visibleWith`, and no entry is seen with the child. Without the word, a child of a claimed
+parent stays readable after a membership ended (the decision about somebody's own post), and a parent
+that has only `holds` is refused. On a large table, index the child's link with its order:
+`"indexes": [["post_id", "created_at"]]`.
 
 #### Children of a list anyone reads
 
@@ -6588,6 +6677,20 @@ stays as it is. A table with `keep` stays whole. The rows are written directly: 
 booking is judged again, and no mail or rule runs. The manifest is refused when no copy of the person
 has a `via`.
 
+`choices` (Adminium 0.4.11 or later) lets the person say what becomes of what they made: 2–4 answers
+by name (`a–z`, digits, `-`, `_`), each a list of 1–12 tables. The delete takes `{ "choice": "<name>" }`
+and is refused without one (`400` `PUBLIC_FORGET_CHOICE`). See
+[what becomes of what they made](/guides/apps/identity-and-own-links/#what-becomes-of-what-they-made).
+
+| Key | Meaning |
+|---|---|
+| `table` | A table of the app. Every choice names the same ones. Never one the law keeps, nor one whose rows count somewhere else (`booking`, `capacity`, a payable, `memberships`, the outbox). |
+| `by` | The link that says whose a row is: an `fk` to the identity's table. |
+| `self` | `true` in place of `by`: the person's own row. |
+| `empty` | 1–16 columns to empty: nullable ones, texts, `json`. A file column's files are deleted. Never a key, a link, the state or a column Adminium decides. |
+| `set` | 1–8 columns to set: a value of an `enum` (the state too), or `true`/`false` for a `bool`. No move is judged. |
+| `unlink` | `true` to empty the link as well; it must be nullable. |
+
 ### Download my data
 
 `"download": true` on an identity entry that signs people in by email lets a person download what
@@ -6738,6 +6841,19 @@ customers see the column's pictures, whatever the column's own `maxBytes` says. 
 larger `maxBytes` is a warning. See
 [Pictures on public pages](/guides/apps/public-pictures/).
 
+On an entry read at level `verified` with a `claimedBy`, a `visibleWith` or `holds`, the same word
+shows the pictures to **signed-in people only**: whoever may read the row, for as long as they may.
+There a column may also be `json` with a `file` rule that takes only pictures (the photos of a post).
+
+```json
+{ "table": "posts", "methods": ["GET"], "level": "verified", "select": ["id", "title", "photos"],
+  "holds": { "membership": { "table": "memberships" } }, "pictures": ["photos"] }
+```
+
+The page asks `POST /api/v1/public/picture-links/{ref}` for addresses, each also in a small size.
+See [Pictures only members see](/guides/apps/public-pictures/#pictures-only-members-see). Needs
+Adminium 0.4.11.
+
 ### Guests' uploads
 
 A guest may upload a file into a file column (a customer's logo, a print job's artwork) when the
@@ -6873,7 +6989,8 @@ A player sends no header, so a page asks for a link first:
 file the column of that row names, read as `GET /public/files` reads it. The reply's `data.path` is set as
 the player's source on the API's origin; it lasts the film's length and half an hour (three hours
 when its length is unknown), and is refused once the session ends, the key is revoked, the entry
-stops playing the column or the file leaves the row. A link the player is refused for (`410
+stops playing the column, the person may no longer read the row (a membership that ended, a row
+hidden; from 0.4.11) or the file leaves the row. A link the player is refused for (`410
 PUBLIC_MEDIA_EXPIRED`, `401 PUBLIC_MEDIA_SESSION_ENDED`) is asked for again, and played from the
 second it reached. The page keeps a person's place with `PUT /public/media/positions` every half
 minute or so, and reads it back with `GET /public/media/positions`. See

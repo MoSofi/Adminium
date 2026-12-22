@@ -4,6 +4,7 @@
 
 | Code | Status | When | params |
 |---|---|---|---|
+| `PUBLIC_WRITE_REFUSED` | 400, or 409 | A write refused. See [below](https://docs.adminium.dev/reference/errors/#a-refused-write). | several shapes |
 | `PUBLIC_WRITE_REJECTED` | 400 | A project hook refused the write. Its `message` is the project's own text, meant for people. | none |
 | `PUBLIC_SLOT_FULL` | 409 | The time asked for has no room left. | `column` |
 | `PUBLIC_SLOT_BUSY` | 409 | The write lost a race. Send it again in a moment. | none, or the row's place |

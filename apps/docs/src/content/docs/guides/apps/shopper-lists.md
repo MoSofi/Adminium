@@ -79,8 +79,10 @@ A member's list has three rules of its own:
 The public config names what may be asked of a list anyone reads and of a person's own rows. It does
 not name a list with `holds`, so a screen writes those columns itself.
 
-A child list (`visibleWith`) follows its parent's rows, not its parent's `holds`. When the child
-must close with the membership too, say `holds` on it as well.
+A child list (`visibleWith`) follows its parent's rows, not its parent's `holds`. When the child must
+close with the membership too, say `"holds": true` in its `visibleWith`: a comment is then seen,
+counted and found only where its post may be read. See [Rows seen only with a parent open to
+holders](/reference/manifest/#rows-seen-only-with-a-parent-open-to-holders).
 
 An entry that also writes (`POST`, `PATCH`) cannot say them. Add a second entry on the same table,
 with `GET` alone and a `name`.

@@ -38,6 +38,7 @@ The identity entry names what is emptied:
 | `forget.stamp` | A nullable `timestamptz`, not in `columns`. |
 | `forget.links` | `true` to stop the person's own links too ([below](https://docs.adminium.dev/guides/apps/identity-and-own-links/#stopping-own-links-too)). |
 | `forget.copies` | `true` to also empty the person's copies on the rows linked to them ([below](https://docs.adminium.dev/guides/apps/identity-and-own-links/#emptying-their-copies-too)). Needs Adminium 0.3.71. |
+| `forget.choices` | 2 to 4 named answers to what becomes of what the person made ([below](https://docs.adminium.dev/guides/apps/identity-and-own-links/#what-becomes-of-what-they-made)). Needs Adminium 0.4.11. |
 
 See the [manifest reference](https://docs.adminium.dev/reference/manifest/#delete-my-details).
 
@@ -63,6 +64,53 @@ empties each copy the app declares in `people[].copies` with a `via` link:
 - **Tables the law keeps stay whole** (`keep`): invoices, payments and the like keep what they hold.
 - **Nothing else runs.** No state moves, no booking is judged again, no mail or rule fires. The key,
   the links and the row's other columns stay.
+
+### What becomes of what they made
+
+Posts, comments and pictures are not a copy of the person: they stay as they are, unless the app asks.
+With `forget.choices` (from Adminium 0.4.11) it asks the person who leaves:
+
+```json
+"forget": { "columns": ["name", "email"], "stamp": "forgotten_at",
+  "choices": {
+    "remove": [
+      { "table": "posts", "by": "author_id", "empty": ["title", "body", "pictures"], "set": { "state": "taken_back" } },
+      { "table": "comments", "by": "author_id", "empty": ["body"], "set": { "state": "taken_back" } },
+      { "table": "applications", "by": "person_id", "set": { "state": "left" } } ],
+    "keep": [
+      { "table": "posts", "by": "author_id", "empty": ["pictures"], "unlink": true },
+      { "table": "comments", "by": "author_id" },
+      { "table": "applications", "by": "person_id", "set": { "state": "left" } } ] } }
+```
+
+The names are the app's. The config lists them as `claim.forgetChoices`, the page asks in its own
+words, and the delete carries the answer:
+
+```ts
+await client.forgetMe({ choice: 'keep' });
+```
+
+- **Adminium never answers for them.** A delete with no answer, or an unknown one, is refused `400`
+  `PUBLIC_FORGET_CHOICE` with the names in `params.choices`, and nothing is changed. Show every
+  choice, with none picked.
+- **Every choice names the same tables**, so none can quietly do less than the page says. A table
+  whose rows stay as they are is named with nothing to do.
+- **`empty`** empties columns; a file column lets go of its files, which are deleted, and their links
+  stop at once. **`set`** sets an enum or a yes/no. **`unlink`** empties the link too. Without it the
+  rows of one person who left still share a number: they are nameless, but told apart.
+- **`"self": true`** in place of `by` is about the person's own row (a card's text, "show me in the
+  list"), beside what `columns` always empties.
+- **In one transaction** with their own row: all of it happens or none does. Somebody with more than
+  2,000 such rows has the first ones written before it, 500 at a time; if that takes longer than 20
+  seconds the answer is `409` `PUBLIC_SLOT_BUSY`, and sending the same choice again goes on from there.
+- **No move is judged, no lock holds, no mail or rule runs.** What the rows feed is worked out again
+  at once: a post's number of comments, a copy that follows a state.
+- **Not for every table.** Rows that count somewhere else (bookings, places, payments, memberships,
+  a ledger, the outbox) and tables the law keeps (`keep`) are refused when the app is installed.
+- Words the person wrote about themselves in a text that is kept stay in it. Say so on the page.
+
+Give the link an index of its own: only MySQL makes one by itself, and without it each delete reads
+the whole table.
 
 ### What stops being sent
 

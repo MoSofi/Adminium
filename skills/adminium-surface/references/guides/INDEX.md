@@ -54,20 +54,20 @@
 | `references/guides/public-access--when-it-stops-answering.md` | When it stops answering | 710 |
 | `references/guides/public-access--origins.md` | Origins | 853 |
 | `references/guides/public-access--the-customer-domain.md` | The customer domain | 464 |
-| `references/guides/public-access--rate-limits.md` | Rate limits | 1102 |
+| `references/guides/public-access--rate-limits.md` | Rate limits | 1205 |
 | `references/guides/identity-and-own-links--overview.md` | Guests, their details and their own links | 1192 |
 | `references/guides/identity-and-own-links--a-person-found-by-address.md` | A person found by address | 6502 |
 | `references/guides/identity-and-own-links--a-row-s-own-link.md` | A row's own link | 4207 |
 | `references/guides/identity-and-own-links--keeping-a-session.md` | Keeping a session | 5480 |
 | `references/guides/identity-and-own-links--sign-out-everywhere.md` | Sign out everywhere | 992 |
 | `references/guides/identity-and-own-links--download-my-data.md` | Download my data | 581 |
-| `references/guides/identity-and-own-links--delete-my-details.md` | Delete my details | 4424 |
+| `references/guides/identity-and-own-links--delete-my-details.md` | Delete my details | 7411 |
 | `references/guides/identity-and-own-links--when-a-session-was-ended.md` | When a session was ended | 1276 |
 | `references/guides/identity-and-own-links--make-a-new-link.md` | Make a new link | 6391 |
 | `references/guides/identity-and-own-links--withheld-columns.md` | Withheld columns | 4012 |
 | `references/guides/identity-and-own-links--limits-on-a-guest-s-change.md` | Limits on a guest's change | 4391 |
 | `references/guides/identity-and-own-links--personal-columns-on-an-entry-anyone-may-call.md` | Personal columns on an entry anyone may call | 932 |
-| `references/guides/identity-and-own-links--refusals.md` | Refusals | 1644 |
+| `references/guides/identity-and-own-links--refusals.md` | Refusals | 1796 |
 | `references/guides/identity-and-own-links--upgrading.md` | Upgrading | 329 |
 | `references/guides/counting-visits--overview.md` | Counting what visitors look at | 1664 |
 | `references/guides/counting-visits--rows-marked-counted.md` | Rows marked counted | 2675 |
@@ -76,7 +76,7 @@
 | `references/guides/counting-visits--buttons-and-links-on-a-site-measure.md` | Buttons and links on a site: measure | 1551 |
 | `references/guides/counting-visits--what-the-owner-sees-and-decides.md` | What the owner sees and decides | 502 |
 | `references/guides/public-pictures--overview.md` | Pictures on public pages | 526 |
-| `references/guides/public-pictures--declaring-them.md` | Declaring them | 2152 |
+| `references/guides/public-pictures--declaring-them.md` | Declaring them | 2279 |
 | `references/guides/public-pictures--what-a-page-puts-in-img-src.md` | What a page puts in `<img src>` | 1475 |
 | `references/guides/public-pictures--when-a-picture-is-served.md` | When a picture is served | 1448 |
 

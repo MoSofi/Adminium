@@ -5,6 +5,7 @@
 | What | Limit |
 |---|---|
 | Each endpoint the install makes | 60 requests a minute per visitor |
+| The same, read by a person signed in at `verified` | 120 a minute, and 250 over all lists together |
 | A search on a list that lets shoppers search | 30 a minute per visitor, counted apart from the list's other reads |
 | A claim | 5 tries a minute per visitor, and 60 a minute across the whole key |
 | Asking for a code and typing one | 10 a minute per session, never counted across the whole key |
