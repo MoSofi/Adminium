@@ -25,6 +25,14 @@
   },
   "history": [
     {
+      "when": "2026-12-22",
+      "by": "loading the `POSTING_REASON`, `CHECK_REASON` and `ADJUST_REASON` groups of `errors` (why an add-on refused a save, a design or a price) once a save is refused, in `en-us/errors-deferred`",
+      "from": 261005,
+      "measured": "259,830 bytes (253.7 KiB gz). The ratchet is NOT lowered (it stays 261,005): the margin is 1,175 bytes, over the 1,024 a local build keeps against CI's own measurement.",
+      "why": "The margin had shrunk to about 0.5 KiB. The sentences have one reader, `api/ledgerRefusal.ts`, which is itself fetched when a save is refused; it carries each one as its fallback too, so the entry shipped a text it could not show.",
+      "cost": "One small chunk beside the reader's own, the first time a save is refused. Until it is in, the reader's inline text says the same words (`crud.test.ts` holds them to the catalogue)."
+    },
+    {
       "when": "2026-12-10",
       "by": "drawing the toasts from their own chunk, fetched when the browser is first idle and drawn from the first toast on (the queue stays in the entry), and taking out of the entry what only later screens read: the Analytics place's address check, the menu's choice-list and submenu parts, the list's filters, the step-up and password-reset requests, the capability gates and the logo upload",
       "from": 261005,

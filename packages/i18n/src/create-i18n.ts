@@ -24,7 +24,7 @@ export type { BundleLoader, CreateI18nOptions, I18nInstance } from './create-i18
 export async function createI18n(opts: CreateI18nOptions): Promise<I18nInstance> {
   const english: Partial<Record<Namespace, ResourceBundle>> = { ...EN_US_EAGER };
   // The widget and template words, once any instance in this process has read them (ui-words.ts).
-  for (const ns of ['ui', 'common'] as const) {
+  for (const ns of ['ui', 'common', 'errors'] as const) {
     const words = loadedWords(ns);
     if (words !== null) english[ns] = { ...(english[ns] as object), ...words } as ResourceBundle;
   }

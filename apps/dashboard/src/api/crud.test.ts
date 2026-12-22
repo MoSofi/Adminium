@@ -4,6 +4,10 @@
  * (apps/server/src/routes/data): URL/param serialization, reply mapping, and
  * a list → create → undo round-trip against a mocked in-memory server.
  */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+import { EN_US_RESOURCES, ERRORS_DEFERRED_GROUPS } from '@adminium/i18n/resources';
 import { isDeletePreview } from '@adminium/widgets';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -69,6 +73,15 @@ describe('a save a ledger refused', () => {
     await expect(crud.create({ name: 'x' })).rejects.toMatchObject({ message: 'This could not be saved: the add-on that keeps its records refused it.' });
     captureFetch(() => jsonResponse(409, { error: { code: 'BALANCE_EXCEEDED', message: 'That is more than the balance.', requestId: 'r' } }));
     await expect(crud.create({ name: 'x' })).rejects.toMatchObject({ code: 'BALANCE_EXCEEDED', message: 'That is more than the balance.' });
+  });
+
+  it('says the catalogue’s own words before they are in: each sentence beside its key is the same text', () => {
+    // The reasons’ words come in their own chunk (`ERRORS_DEFERRED_GROUPS`): a different text here would be seen until then.
+    const source = readFileSync(join(import.meta.dirname, 'ledgerRefusal.ts'), 'utf8');
+    const written = [...source.matchAll(/t\('errors:([A-Z_]+)\.([\w-]+)', '((?:[^'\\]|\\.)*)'/g)];
+    const words = EN_US_RESOURCES.errors as Record<string, Record<string, string>>;
+    for (const [, group, key, text] of written) expect(words[group!]?.[key!], `${group!}.${key!}`).toBe(text);
+    expect(written).toHaveLength(ERRORS_DEFERRED_GROUPS.reduce((sum, group) => sum + Object.keys(words[group]!).length, 0));
   });
 
   it('has a sentence for every reason a ledger or Adminium gives', () => {

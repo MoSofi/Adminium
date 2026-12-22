@@ -35,6 +35,7 @@ import reportBuilder from './en-us/reportBuilder.js';
 import roles from './en-us/roles.js';
 import studio from './en-us/studio.js';
 import commonDeferred from './en-us/common-deferred.js';
+import errorsDeferred from './en-us/errors-deferred.js';
 import uiDeferred from './en-us/ui-deferred.js';
 
 import { EN_US_EAGER } from './eager.js';
@@ -46,6 +47,7 @@ export {
   NAMESPACES,
   COMMON_DEFERRED_GROUPS,
   DEFERRED_GROUPS,
+  ERRORS_DEFERRED_GROUPS,
   UI_DEFERRED_GROUPS,
   type DeferredNamespace,
   type EagerNamespace,
@@ -61,6 +63,8 @@ export const EN_US_RESOURCES: Record<Namespace, ResourceBundle> = {
   ui: { ...EN_US_EAGER.ui, ...uiDeferred },
   // And the whole `common`: the eager part and the four screens' groups.
   common: { ...EN_US_EAGER.common, ...commonDeferred },
+  // And the whole `errors`: the eager part and the reasons an add-on refuses with.
+  errors: { ...EN_US_EAGER.errors, ...errorsDeferred },
   assistant,
   addOns,
   apiDocs,
