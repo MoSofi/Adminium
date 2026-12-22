@@ -886,6 +886,17 @@ A request that leaves `publicAccess` out, or sends it by someone who may not all
 that does not refuse (connecting an add-on to an app, switching it on), succeeds and opens
 nothing: the reply's `publicAccess.skipped` lists each entry left off the app's key, with why.
 
+### Points to check
+
+What installing an app or an add-on answers when its [points](/reference/manifest/#points-to-check) lead nowhere, and
+what the routes under `/points` answer.
+
+| Status | Code | Meaning |
+|---|---|---|
+| `422` | `VALIDATION_FAILED` with `details.reason: "POINT_PLACE_MISSING"` | A point names a word (`words:<part>:<key>`) the package does not have. `details.issues` lists each. Nothing was installed or changed. |
+| `409` | `POINT_CHANGED` | The point has another revision than the one that was read, or is gone. `details.rev` is the one now (`null` when gone). Nothing was marked: read it again. |
+| `403` | `FORBIDDEN` | The install is not one this person looks after, or is not there: the two are not told apart. |
+
 ### Saving an endpoint in Admin
 
 An endpoint Admin cannot compile is refused `422` `VALIDATION_FAILED`, with

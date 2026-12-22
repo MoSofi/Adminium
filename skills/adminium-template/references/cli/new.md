@@ -16,7 +16,8 @@ In the current folder nothing that exists is changed. Missing files are added,
 and so on. It refuses your home folder, the filesystem root, and a folder that
 is already a project.
 
-It then writes `.env` with a new `ADMINIUM_SECRET`, starts a git repository,
+It then writes `.env` with a new `ADMINIUM_SECRET` and
+`ADMINIUM_PUBLIC_API_ORIGINS=self` (not over an existing instance), starts a git repository,
 installs the dependencies with the package manager that ran it, and prints what
 to run next.
 

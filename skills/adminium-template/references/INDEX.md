@@ -11,7 +11,7 @@ file. Every file is 8 KB or less.
 |---|---|---|
 | `references/guides/site-templates--overview.md` | Site templates | 943 |
 | `references/guides/site-templates--the-loop.md` | The loop | 1712 |
-| `references/guides/site-templates--the-folder.md` | The folder | 952 |
+| `references/guides/site-templates--the-folder.md` | The folder | 967 |
 | `references/guides/site-templates--the-site-document.md` | The site document | 1611 |
 | `references/guides/site-templates--what-a-template-may-hold.md` | What a template may hold | 2744 |
 | `references/guides/site-templates--the-catalog.md` | The catalog | 1715 |
@@ -53,7 +53,7 @@ file. Every file is 8 KB or less.
 | `references/cli/environment.md` | Environment | 969 |
 | `references/cli/exit-codes.md` | Exit codes | 1102 |
 | `references/cli/project-files.md` | Project files | 1898 |
-| `references/cli/new.md` | `new` | 3295 |
+| `references/cli/new.md` | `new` | 3366 |
 | `references/cli/dev.md` | `dev` | 3007 |
 | `references/cli/design.md` | `design` | 1569 |
 | `references/cli/app-approve-build.md` | `app approve-build` | 1277 |

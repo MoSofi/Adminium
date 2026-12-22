@@ -23,6 +23,7 @@
 | `references/manifest/health-questions.md` | Health questions | 4247 |
 | `references/manifest/a-row-issued-when-another-moves.md` | A row issued when another moves | 3862 |
 | `references/manifest/legal-texts.md` | Legal texts | 7712 |
+| `references/manifest/points-to-check.md` | Points to check | 3065 |
 | `references/manifest/shipping.md` | Shipping | 5707 |
 | `references/manifest/public-access.md` | Public access | 2048 |
 | `references/manifest/public-access-2.md` | Public access (part 2) | 7704 |
@@ -81,6 +82,5 @@
 | `references/manifest/a-self-made-app--icon.md` | A self-made app — `icon` | 406 |
 | `references/manifest/a-self-made-app--remix.md` | A self-made app — `remix` | 1088 |
 | `references/manifest/a-self-made-app--a-page-s-envelope-and-its-views.md` | A self-made app — A page's envelope and its views | 1336 |
-| `references/manifest/a-self-made-app--a-table-s-real-name-and-schema.md` | A self-made app — A table's real name and schema | 1029 |
 
 More: `references/manifest/INDEX-3.md`

@@ -44,5 +44,6 @@
 | `references/errors/codes-met-outside-a-request--workspace-files.md` | Codes met outside a request — Workspace files | 3410 |
 | `references/errors/codes-met-outside-a-request--workspaces-and-their-senders.md` | Codes met outside a request — Workspaces and their senders | 1117 |
 | `references/errors/codes-met-outside-a-request--installing-updating-and-removing-an-add-on.md` | Codes met outside a request — Installing, updating and removing an add-on | 2633 |
+| `references/errors/codes-met-outside-a-request--points-to-check.md` | Codes met outside a request — Points to check | 963 |
 | `references/errors/codes-met-outside-a-request--saving-an-endpoint-in-admin.md` | Codes met outside a request — Saving an endpoint in Admin | 4619 |
 | `references/errors/codes-met-outside-a-request--saving-an-invoice-made-on-the-invoices-page.md` | Codes met outside a request — Saving an invoice made on the Invoices page | 1188 |
