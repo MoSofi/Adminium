@@ -83,6 +83,19 @@ After the restore:
   [operator endpoint](/self-hosting/operator-endpoint/#post-apiv1operatorreinstall)
   fetch them all with `POST /api/v1/operator/reinstall` once the server is up.
 - Switch the Designer on again if you use it.
+- A line to a bookkeeping service sends nothing until someone with the permission
+  for the books looks at it and lets it go on.
+
+### A copy that is only for trying things out
+
+Restoring an archive holds what would go out to your books. **Copying the
+database and the data folder by hand does not**: such a copy has the same
+secret and the same address as the real server, so it cannot tell that it is
+not the real one, and a test sale made on it could reach your real books.
+
+Give a test server its own `ADMINIUM_SECRET`. It then cannot open the saved
+sign-in, and nothing is sent. The page for the books shows the server's name and
+the last document sent, so you can see whether another server is at work.
 
 ## The signature, and `ADMINIUM_ARCHIVE_KEY`
 

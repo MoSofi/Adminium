@@ -129,6 +129,10 @@ const DESCRIPTIONS = {
     'choose the default, and move existing files between them; and the malware scanner (ClamAV) the files people send are handed to',
   auth: 'Login, logout, session listing, 2FA enrolment, password change and reset',
   bootstrap: 'Everything the dashboard needs on first paint, in one call',
+  books:
+    'What goes to the business’s bookkeeping service: the one company it goes to, which account and tax code each line ' +
+    'is matched to, the owner’s switches and answers, and every entry that waits, was sent or needs a person. ' +
+    'It needs the books permissions, and an API key acts for nobody here',
   branding: 'Instance name, colours and logo (read is public; writes are admin)',
   consent:
     'Consent and the do-not-email list — the list itself (search, add, remove), and a record\'s consent: its standing per purpose, its history, recording a yes, "Replied" and "They said no"',

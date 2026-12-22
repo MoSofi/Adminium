@@ -107,6 +107,8 @@ export interface QueuedEmail {
 export interface WholeServer {
   /** What sockets hear: publish here to reach whoever is subscribed. */
   hub: ComposedHub;
+  /** What goes to the bookkeeping service, with its demo company. */
+  books: ComposedServer['books'];
   dialect: Dialect;
   app: AdminiumServer;
   meta: MetaDb;
@@ -167,7 +169,7 @@ export async function wholeServer(
     /** More files of the app's package, by path: its sample data, say. */
     files?: Record<string, string>;
     /** Test seams handed to the server as it is composed (marketing mail's DNS and postal address, say; a logger whose lines a test reads). */
-    compose?: Pick<ComposeServerOptions, 'marketingSeams' | 'logger' | 'leaveClock' | 'mailboxSeams' | 'resendSeams'>;
+    compose?: Pick<ComposeServerOptions, 'marketingSeams' | 'logger' | 'leaveClock' | 'mailboxSeams' | 'resendSeams' | 'booksSources'>;
     /** A meta store of the caller's, already migrated (`meta-dialects.ts`): the caller drops it. Absent, an in-memory SQLite one. */
     meta?: MetaDb;
   } = {},
@@ -250,6 +252,7 @@ export async function wholeServer(
   return {
     scheduler: composed.jobs.scheduler,
     hub: composed.jobs.hub,
+    books: composed.books,
     dialect,
     app,
     meta,

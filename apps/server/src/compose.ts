@@ -646,6 +646,10 @@ import { createConnectedAccounts } from './connected-accounts/service.js';
 import { connectCallbackRoutes, connectDoorRoutes } from './routes/connect-door/index.js';
 import { connectedAccountRoutes } from './routes/connected-accounts/index.js';
 import { calendarDeskRoutes, calendarHookRoutes } from './routes/calendar-sync/index.js';
+import { booksRoutes } from './routes/books/index.js';
+import type { BooksSources } from './books/sources.js';
+import { createBooks, type Books } from './books/wiring.js';
+import { OUTSIDE_SENDS_LOOK_CRON, OUTSIDE_SENDS_LOOK_NAME, OUTSIDE_SENDS_TICK_CRON, OUTSIDE_SENDS_TICK_NAME, registerOutsideSendsJobs } from './outside-sends/jobs.js';
 import { demoCalendarFor } from './calendar-sync/provider.js';
 import { createCalendarSync, type CalendarSync } from './calendar-sync/service.js';
 import { CALENDAR_DAILY_CRON, CALENDAR_DAILY_NAME, CALENDAR_PLAN_CRON, CALENDAR_PLAN_NAME, CALENDAR_SWEEP_CRON, CALENDAR_SWEEP_NAME, registerCalendarSyncJobs } from './calendar-sync/jobs.js';
@@ -861,6 +865,8 @@ export const PUBLIC_STATS_FLUSH_NAME = 'public-request-stats-flush';
 export const RETENTION_GC_CRON = '0 3 * * *';
 
 export interface ComposeServerOptions {
+  /** What the apps have for the books, for a test that brings its own. */
+  booksSources?: BooksSources | undefined;
   /**
    * Ask adminium.dev for the lists when the server starts, where a list is on
    * and nothing was fetched in the last day. Set by the commands that start a
@@ -1005,6 +1011,8 @@ export interface ComposeServerOptions {
 export interface ComposedServer {
   /** The calendar sync (`calendar-sync/`): its demo calendar and its passes, for a contract or a sample. */
   calendarSync: CalendarSync;
+  /** What goes to the bookkeeping service (`books/`): its sender, its desk and its demo company. */
+  books: Books;
   app: AdminiumServer;
   /**
    * The live chat's engine: what finds a chat, the one writer of its
@@ -3363,6 +3371,19 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     log: (message, fields) => app.log.warn(fields, message),
   });
   connectedAccounts.addOnConnected((account) => calendarSync.onConnected(account));
+  // THE BOOKS: what an app sold and was paid, sent to the business's bookkeeping service exactly once (`books/`, `outside-sends/`).
+  const books = createBooks({
+    meta,
+    accounts: connectedAccounts,
+    runtime: () => addOnRuntime,
+    sources: opts.booksSources,
+    nodeEnv: process.env['NODE_ENV'],
+    enqueue: (input) => jobs.enqueue(input),
+    publicOrigin: () => storedPublicOrigin(meta),
+    hub: paymentWatchDeps.hub,
+    log: (message, fields) => app.log.warn(fields, message),
+  });
+  connectedAccounts.addOnConnected((account) => books.onConnected(account));
   // Asked before a person's rows are handed on: what comes back ends the connections those rows held.
   app.decorate('connectionsLeavingWith', async (person: { id: string; email: string }) => {
     const ids = await connectedAccounts.accountsOfPerson(person);
@@ -3468,6 +3489,9 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   registerDeskClocksJob(jobs.registry, deskClockDeps);
   app.decorate('deskClocks', createDeskClockWatch({ ...deskClockDeps, enqueue: (input) => jobs.enqueue(input), warn: (fields, message) => app.log.warn(fields, message) }));
   registerCalendarSyncJobs(jobs.registry, calendarSync);
+  registerOutsideSendsJobs(jobs.registry, books.sends);
+  jobs.scheduler.registerSchedule(OUTSIDE_SENDS_TICK_NAME, OUTSIDE_SENDS_TICK_CRON, () => books.sends.tick(), { jitterMs: 30_000 });
+  jobs.scheduler.registerSchedule(OUTSIDE_SENDS_LOOK_NAME, OUTSIDE_SENDS_LOOK_CRON, () => books.sends.lookTick(), { jitterMs: 60_000 });
   jobs.scheduler.registerSchedule(CALENDAR_PLAN_NAME, CALENDAR_PLAN_CRON, async () => {
     await calendarSync.plan();
   }, { jitterMs: 5_000 });
@@ -4154,6 +4178,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       await api.register(connectCallbackRoutes());
       // Where Microsoft and Google send a mailbox sign-in back: no session is read there.
       await api.register(mailboxes.callbackRoutes());
+      await api.register(booksRoutes(books));
       // The calendar sync: where a calendar service calls, and what the desk asks.
       await api.register(calendarHookRoutes({ sync: calendarSync }));
       await api.register(
@@ -7262,5 +7287,6 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     chat: { catalog: chatCatalog, store: chatStore, caps: chatCaps, door: chatDoor, staff: chatStaff, waiting: chatWaiting, tickets: chatTickets, presence: chatPresence },
     leads: { deps: leadsPeopleDeps, keep: (input) => keepFoundPeople(leadsPeopleDeps, input), sweep: sweepLeads, step: companyFillDeps },
     calendarSync,
+    books,
   };
 }

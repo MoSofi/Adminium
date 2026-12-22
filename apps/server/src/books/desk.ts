@@ -1,0 +1,434 @@
+// SPDX-License-Identifier: MIT
+/**
+ * What a person can see of the books and do about them. Everything that
+ * decides whether money is written into somebody's books is checked here, on
+ * the server: a page only shows it.
+ *
+ *  - ONE COMPANY. A line is opened for one company, whose name the person has
+ *    typed, and never moves to another. Another company needs the first one
+ *    closed. One that is opened again waits for a person's word.
+ *  - A SWITCH stays off until a person turns it on, and cannot be turned on
+ *    while something only the owner knows is still open.
+ *  - A YES names what was seen. If the rows changed since, there is no yes.
+ *  - A COPY of the server asks the service for nothing, not even for a list:
+ *    using its sign-in would end the real one's.
+ */
+import { createHash } from 'node:crypto';
+import { hostname } from 'node:os';
+
+import { ACCOUNTING_PROVIDER_CONTRACT, ACCOUNTING_PROVIDER_VERSION, isAccountingError, type AccountingAccount, type AccountingAnswer, type AccountingCompany, type AccountingDocument, type AccountingProvider, type AccountingTaxCode } from '@adminium/add-on-contracts';
+import { INSTALL_ACCOUNT_TABLE, OUTSIDE_PERSON_HOLDS, booksRepo, usersRepo, type BooksGear, type ConnectedAccount, type MetaDb, type OutsideChannel, type OutsideHold, type OutsideSend, type OutsideSendState } from '@adminium/meta';
+
+import { providersFor } from '../add-ons/runtime.js';
+import { OUTSIDE_TIMES, channelMarkOf, type NamedRow, type OutsideSends, type SendRow } from '../outside-sends/service.js';
+import { BOOKS_CHANNEL, refusalOf, standingOf, type BooksWishes } from './kind.js';
+import { booksProviderFor, companyOf, isDemoBooks, placeOf, serviceOfAccount, type BooksProviderDeps } from './provider.js';
+import type { BooksLine, BooksSources } from './sources.js';
+
+/** Why a person's wish was not done. Fixed words, for the page to say in its own. */
+export class BooksRefused extends Error {
+  override readonly name = 'BooksRefused';
+  /** `now`: true of this moment, and another may bring another answer. */
+  constructor(
+    readonly reason: string,
+    readonly how: 'wrong' | 'now' | 'missing' = 'wrong',
+    readonly detail: Record<string, unknown> = {},
+  ) {
+    super(`The books cannot do this: ${reason}.`);
+  }
+}
+
+export interface BooksDeskDeps extends BooksProviderDeps {
+  meta: MetaDb;
+  sends: OutsideSends;
+  sources: BooksSources;
+  wishes: BooksWishes;
+  here: () => Promise<{ instanceId: string; origin: string | null }>;
+}
+
+/** Who does something, for the record of it. */
+export interface BooksPerson {
+  id: string;
+  name: string;
+}
+
+export const BOOKS_LISTS = ['waiting', 'needs-you', 'on-its-way', 'sent', 'changed', 'left-out'] as const;
+export type BooksList = (typeof BOOKS_LISTS)[number];
+const LIST_STATES: Record<BooksList, readonly OutsideSendState[]> = {
+  waiting: ['prepared'],
+  'needs-you': ['needs-you', 'closed-month'],
+  'on-its-way': ['approved', 'looking', 'putting', 'unsure'],
+  sent: ['sent'],
+  changed: ['sent'],
+  'left-out': ['left-out'],
+};
+
+/** Kept beside the owner's answers: whose sign-in people know of. No source can ask it. */
+export const SIGNED_IN = '@signed-in';
+export const whoOf = (account: Pick<ConnectedAccount, 'subject'>): string => createHash('sha256').update(account.subject).digest('hex').slice(0, 32);
+
+const DAY_MS = 86_400_000;
+const isoDay = (at: number): string => new Date(at).toISOString().slice(0, 10);
+/** A day that is on the calendar. */
+export const isDay = (day: string): boolean => /^20\d{2}-\d{2}-\d{2}$/.test(day) && !Number.isNaN(Date.parse(`${day}T00:00:00Z`)) && isoDay(Date.parse(`${day}T00:00:00Z`)) === day;
+
+export function createBooksDesk(deps: BooksDeskDeps) {
+  const { meta, sends, sources, wishes } = deps;
+  const { repo } = sends;
+  const store = booksRepo(meta);
+  const now = deps.now ?? Date.now;
+
+  async function theChannel(id: string): Promise<OutsideChannel> {
+    const channel = await repo.channel(id);
+    if (channel === null || channel.kind !== BOOKS_CHANNEL) throw new BooksRefused('no-company', 'missing');
+    return channel;
+  }
+  async function openOne(id: string): Promise<OutsideChannel> {
+    const channel = await theChannel(id);
+    if (channel.state !== 'open') throw new BooksRefused('closed', 'now');
+    return channel;
+  }
+  /** A send, with its open line. */
+  async function theSend(id: string): Promise<{ send: OutsideSend; channel: OutsideChannel }> {
+    const send = await repo.send(id);
+    if (send === null) throw new BooksRefused('no-entry', 'missing');
+    return { send, channel: await theChannel(send.channelId) };
+  }
+  async function openSend(id: string): Promise<{ send: OutsideSend; channel: OutsideChannel }> {
+    const { send } = await theSend(id);
+    return { send, channel: await openOne(send.channelId) };
+  }
+
+  /** The accounts that reach books: an install's own, of a bookkeeping add-on. */
+  async function accountsHere(): Promise<{ account: ConnectedAccount; key: string; name: string }[]> {
+    const found: { account: ConnectedAccount; key: string; name: string }[] = [];
+    let after: string | null = null;
+    for (;;) {
+      const page: ConnectedAccount[] = await deps.accounts.repo.page(after, 200);
+      for (const account of page) {
+        after = account.id;
+        if (account.tableName !== INSTALL_ACCOUNT_TABLE) continue;
+        if (isDemoBooks(account)) {
+          if (deps.demo !== null) found.push({ account, key: 'demo', name: 'Demo' });
+          continue;
+        }
+        const install = await deps.accounts.installOf(account.manifestId).catch(() => null);
+        const provides = (install?.manifest.addOn.provides ?? []).some((entry) => entry.contract === ACCOUNTING_PROVIDER_CONTRACT);
+        if (install !== null && provides) found.push({ account, key: install.spec.key, name: install.manifest.name });
+      }
+      if (page.length < 200) return found;
+    }
+  }
+
+  /** One question to the service, in this person's time. Its refusal becomes one of ours. */
+  async function ask<T>(accountId: string | null, call: (books: AccountingProvider) => Promise<AccountingAnswer<T>>): Promise<T> {
+    const stop = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const found = await booksProviderFor(deps, accountId, { signal: stop.signal, until: now() + OUTSIDE_TIMES.lookMs });
+      if (!found.ok) throw new BooksRefused(found.reason === 'unavailable' ? 'down' : found.reason, 'now');
+      const late = new Promise<{ accountingError: 'UNAVAILABLE' }>((resolve) => (timer = setTimeout(() => resolve({ accountingError: 'UNAVAILABLE' }), OUTSIDE_TIMES.lookMs)));
+      const answer = await Promise.race([call(found.provider), late]);
+      if (!isAccountingError(answer)) return answer as T;
+      const refused = refusalOf(answer);
+      throw new BooksRefused(refused.how === 'hold' ? refused.hold : refused.how === 'busy' ? 'busy' : 'down', 'now');
+    } finally {
+      clearTimeout(timer);
+      stop.abort();
+    }
+  }
+
+  /** A server that is a copy of the one that was connected leaves the sign-in alone. */
+  async function notACopy(channel: OutsideChannel): Promise<void> {
+    const here = await deps.here();
+    if (channel.hold === 'copied' || channel.instanceId !== here.instanceId || channel.origin !== here.origin) throw new BooksRefused('copied', 'now');
+  }
+
+  async function listsOf(channel: OutsideChannel): Promise<{ accounts: readonly AccountingAccount[]; taxCodes: readonly AccountingTaxCode[] }> {
+    await notACopy(channel);
+    const { accounts } = await ask(channel.accountId, (books) => books.accounts({ company: companyOf(channel) }));
+    const { taxCodes } = await ask(channel.accountId, (books) => books.taxCodes({ company: companyOf(channel) }));
+    return { accounts: accounts.filter((one) => one.active), taxCodes: taxCodes.filter((one) => one.active) };
+  }
+
+  const nameOf = async (id: string | null): Promise<string | null> => (id === null ? null : ((await usersRepo(meta).findById(id).catch(() => null))?.name ?? null));
+
+  /** The open one, or the one that was closed last. */
+  async function current(): Promise<OutsideChannel | null> {
+    const all = await repo.channelsOf(BOOKS_CHANNEL);
+    return all.find((one) => one.state === 'open') ?? all.sort((a, b) => b.updatedAt - a.updatedAt)[0] ?? null;
+  }
+
+  return {
+    /** Where everything stands. Nothing is asked outside for it. */
+    async state() {
+      const here = await deps.here();
+      const channel = await current();
+      const state = deps.runtime();
+      const accounts = (await accountsHere()).map(({ account, key, name }) => ({ id: account.id, key, name, address: account.address, signedIn: account.state === 'connected' && account.hasTokens }));
+      const addOns = state === null ? [] : providersFor(state, ACCOUNTING_PROVIDER_CONTRACT, ACCOUNTING_PROVIDER_VERSION).map((entry) => entry.addOnKey);
+      // The two that tell a copy from the server that was connected: a raw copy shares all else.
+      const server = { address: here.origin, name: hostname() };
+      if (channel === null) return { server, accounts, addOns, company: null };
+      const [standing, last, counts, changed, rules, questions, given] = await Promise.all([
+        standingOf({ sources, wishes }, channel),
+        repo.lastSent(channel.id),
+        repo.counts(channel.id),
+        repo.drifted(channel.id),
+        sources.rules(channel),
+        sources.questions(channel),
+        store.answers(channel.id),
+      ]);
+      const set = new Map((await store.rules(channel.id)).map((one) => [one.rule, one]));
+      const of = (states: readonly OutsideSendState[]) => states.reduce((sum, one) => sum + (counts[one] ?? 0), 0);
+      return {
+        server,
+        accounts,
+        addOns,
+        company: {
+          id: channel.id,
+          name: channel.remoteName,
+          open: channel.state === 'open',
+          accountId: channel.accountId,
+          startDay: channel.startDay,
+          hold: channel.hold,
+          holdSince: channel.holdSince,
+          /** Whether a person has to end it. */
+          holdWaits: channel.hold !== null && (OUTSIDE_PERSON_HOLDS as readonly string[]).includes(channel.hold),
+          trouble: channel.trouble,
+          troubleSince: channel.troubleSince,
+          last: last === null ? null : { kind: last.kind, number: last.number, day: last.day, sentAt: last.sentAt },
+          lookedAt: channel.lookedAt,
+          counts: Object.fromEntries(BOOKS_LISTS.map((list) => [list, list === 'changed' ? changed : of(LIST_STATES[list])])) as Record<BooksList, number>,
+          rules: rules.map(({ rule, words }) => ({ rule, words, gear: set.get(rule)?.gear ?? ('off' as const), sinceDay: set.get(rule)?.sinceDay ?? null, waits: standing.asks.filter((one) => one.needed?.rules.includes(rule) === true).map((one) => one.question) })),
+          questions: questions.map((one) => {
+            const said = given.find((answer) => answer.question === one.question);
+            const holds = said?.answer != null && said.about === one.about;
+            return {
+              question: one.question,
+              words: one.words,
+              options: [...one.options],
+              about: one.about,
+              answer: standing.answers.get(one.question) ?? null,
+              needed: one.needed?.answer ?? null,
+              saidBy: holds ? said.setName : null,
+              saidAt: holds ? said.setAt : null,
+            };
+          }),
+        },
+      };
+    },
+
+    /** The companies a signed-in account reaches. */
+    async companies(accountId: string): Promise<readonly AccountingCompany[]> {
+      const channel = await current();
+      if (channel !== null && channel.state === 'open' && channel.accountId === accountId) await notACopy(channel);
+      if (!(await accountsHere()).some(({ account }) => account.id === accountId)) throw new BooksRefused('no-account', 'missing');
+      return (await ask(accountId, (books) => books.companies())).companies;
+    },
+
+    /** Opens the line to one company, for good. The name is typed by hand, so the wrong one of two is noticed. */
+    async pin(input: { accountId: string; company: string; name: string; startDay: string }, by: BooksPerson): Promise<OutsideChannel> {
+      if (!isDay(input.startDay)) throw new BooksRefused('bad-day');
+      const found = (await this.companies(input.accountId)).find((one) => one.id === input.company);
+      if (found === undefined) throw new BooksRefused('no-company', 'missing');
+      if (found.name.trim() !== input.name.trim()) throw new BooksRefused('name-differs');
+      const account = await deps.accounts.repo.find(input.accountId);
+      const service = account === null ? null : await serviceOfAccount(deps, account);
+      if (account === null || service === null) throw new BooksRefused('no-account', 'missing');
+      const place = placeOf(service, found.id);
+      const others = async () => (await repo.channelsOf(BOOKS_CHANNEL)).filter((one) => one.state === 'open' && one.remoteKey !== place);
+      if ((await others()).length > 0) throw new BooksRefused('other-company-open', 'now');
+      const here = await deps.here();
+      const channel = await repo.openChannel(
+        { kind: BOOKS_CHANNEL, remoteKey: place, remoteName: found.name, manifestId: account.manifestId, accountId: account.id, mark: channelMarkOf(here.instanceId, BOOKS_CHANNEL, place), ...here, startDay: input.startDay, createdBy: by.id },
+        now(),
+      );
+      // Two people at the same moment, for two companies: neither, rather than both.
+      if ((await others()).length > 0) {
+        await repo.closeChannel(channel.id, now());
+        throw new BooksRefused('other-company-open', 'now');
+      }
+      await store.markAsked(channel.id, SIGNED_IN, whoOf(account), now());
+      await sends.nudge(channel.id);
+      return channel;
+    },
+
+    /**
+     * Ends the line. What was sent stays known, and opening it again waits for
+     * a person. A closed line looks for nothing, so one with creates that were
+     * never answered closes only for someone who was told how many (`anyway`).
+     */
+    async close(id: string, anyway = false): Promise<void> {
+      const channel = await openOne(id);
+      const unanswered = await repo.unanswered(channel.id);
+      if (unanswered > 0 && !anyway) throw new BooksRefused('no-answer-yet', 'now', { count: unanswered });
+      await repo.hold(channel.id, 'paused', now());
+      await repo.closeChannel(channel.id, now());
+    },
+
+    async startOn(id: string, startDay: string): Promise<void> {
+      const channel = await openOne(id);
+      if (!isDay(startDay)) throw new BooksRefused('bad-day');
+      const done = await repo.restart(channel.id, startDay, now());
+      if (done !== 'done') throw new BooksRefused(done, 'now');
+      await sends.nudge(channel.id);
+    },
+
+    async lists(id: string) {
+      return listsOf(await openOne(id));
+    },
+
+    /** Every line that can occur, and where it goes. */
+    async lines(id: string) {
+      const channel = await theChannel(id);
+      const matches = await wishes.matches(channel.id);
+      return (await sources.lines(channel)).map((one) => ({ ...one, account: matches.get(one.line)?.account ?? null, taxCode: matches.get(one.line)?.taxCode ?? null }));
+    },
+
+    /** Matches lines to accounts and tax codes the company has now. `account: null` takes a match away. */
+    async match(id: string, wanted: readonly { line: string; account: string | null; taxCode: string | null }[], by: BooksPerson): Promise<void> {
+      const channel = await openOne(id);
+      const known = new Map<string, BooksLine>((await sources.lines(channel)).map((one) => [one.line, one]));
+      const { accounts, taxCodes } = wanted.some((one) => one.account !== null) ? await listsOf(channel) : { accounts: [], taxCodes: [] };
+      for (const one of wanted) {
+        const line = known.get(one.line);
+        if (line === undefined) throw new BooksRefused('no-line', 'wrong', { line: one.line });
+        if (one.account === null) continue;
+        if (!accounts.some((account) => account.id === one.account)) throw new BooksRefused('no-such-account', 'wrong', { line: one.line });
+        if (!line.taxed) {
+          if (one.taxCode !== null) throw new BooksRefused('no-tax-here', 'wrong', { line: one.line });
+          continue;
+        }
+        const code = taxCodes.find((tax) => tax.id === one.taxCode);
+        if (code === undefined) throw new BooksRefused('no-such-tax-code', 'wrong', { line: one.line });
+        // A code that says another rate would have the service count another tax than was charged.
+        if (line.rateBp !== null && code.rateBp !== null && line.rateBp !== code.rateBp) throw new BooksRefused('other-rate', 'wrong', { line: one.line });
+      }
+      for (const one of wanted) {
+        if (one.account === null) await store.dropMatch(channel.id, one.line);
+        else await store.setMatch(channel.id, { line: one.line, account: one.account, taxCode: one.taxCode }, by.id, now());
+      }
+      await sends.nudge(channel.id);
+    },
+
+    /** Turns a switch. On only with the answers it needs. */
+    async turn(id: string, to: { rule: string; gear: BooksGear; sinceDay?: string | undefined }, by: BooksPerson): Promise<void> {
+      const channel = await openOne(id);
+      if (!(await sources.rules(channel)).some((one) => one.rule === to.rule)) throw new BooksRefused('no-rule', 'missing');
+      const before = (await store.rules(channel.id)).find((one) => one.rule === to.rule);
+      const sinceDay = to.sinceDay ?? before?.sinceDay ?? channel.startDay;
+      if (!isDay(sinceDay)) throw new BooksRefused('bad-day');
+      if (sinceDay < channel.startDay) throw new BooksRefused('before-start');
+      if (to.gear !== 'off') {
+        const { answers } = await standingOf({ sources, wishes }, channel);
+        const open = (await sources.questions(channel)).filter((one) => one.needed?.rules.includes(to.rule) === true && answers.get(one.question) !== one.needed.answer);
+        if (open.length > 0) throw new BooksRefused('needs-answer', 'now', { questions: open.map((one) => one.question) });
+      }
+      await store.setRule(channel.id, { rule: to.rule, gear: to.gear, sinceDay }, by.id, now());
+      if (to.gear !== 'off') await sends.nudge(channel.id);
+    },
+
+    /** Keeps what the owner says, with their name. `about`: what they were shown it was about. */
+    async answer(id: string, said: { question: string; answer: string; about: string | null }, by: BooksPerson): Promise<void> {
+      const channel = await openOne(id);
+      const question = (await sources.questions(channel)).find((one) => one.question === said.question);
+      if (question === undefined) throw new BooksRefused('no-question', 'missing');
+      if (!question.options.includes(said.answer)) throw new BooksRefused('no-such-answer');
+      if (question.about !== said.about) throw new BooksRefused('changed', 'now');
+      const before = (await standingOf({ sources, wishes }, channel)).answers.get(question.question);
+      await store.setAnswer(channel.id, said, by, now());
+      if (before !== said.answer && question.redo !== undefined) await repo.forgetWritten(channel.id, question.redo);
+      await sends.nudge(channel.id);
+    },
+
+    async list(id: string, of: { list: BooksList; after: { day: string; id: string } | null; limit: number }): Promise<OutsideSend[]> {
+      const channel = await theChannel(id);
+      return repo.list(channel.id, { states: LIST_STATES[of.list], ...(of.list === 'changed' ? { drifted: true } : {}), after: of.after, limit: of.limit });
+    },
+
+    /** One entry: what was written down, and what would go right now. */
+    async entry(sendId: string, asDay?: string | null) {
+      const { send, channel } = await theSend(sendId);
+      const parts = await repo.partsOf(send.id);
+      const people = { approvedBy: await nameOf(send.approvedBy), settledBy: await nameOf(send.settledBy) };
+      const waits = channel.state === 'open' && ['prepared', 'needs-you', 'closed-month', 'left-out'].includes(send.state) && send.remoteId === null && send.putAt === null;
+      const seen = waits ? await sends.preview(send.id, asDay) : null;
+      const drafted = seen?.drafted ?? null;
+      const rightNow =
+        drafted === null || seen === null
+          ? null
+          : drafted.ok
+            ? { ok: true as const, seen: seen.seen, about: drafted.about, document: (drafted.body as Omit<AccountingDocument, 'on'> | null) ?? null, never: drafted.never ?? null, lookOnly: drafted.lookOnly === true }
+            : drafted.why === 'stuck'
+              ? { ok: false as const, why: 'stuck' as const, seen: seen.seen, about: drafted.about, code: drafted.code as string, part: drafted.part ?? null, ref: drafted.ref ?? null, rows: (drafted.rows ?? []) as readonly NamedRow[] }
+              : { ok: false as const, why: drafted.why, seen: null };
+      return { send, parts, ...people, now: rightNow };
+    },
+
+    /** Yes, to what was seen. `asDay`: on that day instead, for an entry whose month is closed. Null: on its own again. */
+    async send(sendId: string, seen: string, by: BooksPerson, asDay?: string | null): Promise<OutsideSend> {
+      const { send, channel } = await openSend(sendId);
+      if (asDay != null) {
+        if (send.state !== 'closed-month' && send.asDay === null) throw new BooksRefused('not-closed', 'now');
+        // The end of today in the place on earth that is furthest on.
+        if (!isDay(asDay) || asDay > isoDay(now() + DAY_MS)) throw new BooksRefused('bad-day');
+        if (asDay < channel.startDay) throw new BooksRefused('before-start');
+      }
+      const done = await sends.approve(sendId, seen, by.id, asDay);
+      if (done !== 'done') throw new BooksRefused(done, 'now');
+      return send;
+    },
+
+    async leaveOut(sendId: string, reason: string, by: BooksPerson): Promise<OutsideSend> {
+      const { send } = await openSend(sendId);
+      if (reason.trim() === '') throw new BooksRefused('no-reason');
+      if (!(await sends.leaveOut(sendId, reason.trim(), by.id))) throw new BooksRefused('moved-on', 'now');
+      return send;
+    },
+
+    /** The entry goes on without these rows, which wait on their own. */
+    async without(sendId: string, rows: readonly SendRow[], reason: string, by: BooksPerson): Promise<OutsideSend> {
+      const { send } = await openSend(sendId);
+      if (reason.trim() === '') throw new BooksRefused('no-reason');
+      const done = await sends.without(sendId, rows, reason.trim(), by.id);
+      if (done !== 'done') throw new BooksRefused(done, 'now');
+      return send;
+    },
+
+    async putBack(sendId: string, by: BooksPerson): Promise<OutsideSend> {
+      const { send, channel } = await openSend(sendId);
+      if (!(await repo.putBack(sendId, by.id, now()))) throw new BooksRefused('moved-on', 'now');
+      await sends.nudge(channel.id);
+      return send;
+    },
+
+    /** The document that is there is this one. */
+    async same(sendId: string, by: BooksPerson): Promise<OutsideSend> {
+      const { send } = await openSend(sendId);
+      if (!(await repo.sameAsThere(sendId, by.id, now()))) throw new BooksRefused('moved-on', 'now');
+      return send;
+    },
+
+    async lookAgain(sendId: string, by: BooksPerson): Promise<OutsideSend> {
+      const { send, channel } = await openSend(sendId);
+      if (!(await repo.lookAgain(sendId, by.id, now()))) throw new BooksRefused('moved-on', 'now');
+      await sends.nudge(channel.id);
+      return send;
+    },
+
+    async pause(id: string): Promise<void> {
+      const channel = await openOne(id);
+      if (!(await repo.hold(channel.id, 'paused', now()))) throw new BooksRefused('held', 'now');
+    },
+
+    /** Goes on, from this server. The hold is named: another that came meanwhile was not seen. */
+    async release(id: string, hold: OutsideHold): Promise<void> {
+      const channel = await openOne(id);
+      if (!(OUTSIDE_PERSON_HOLDS as readonly string[]).includes(hold)) throw new BooksRefused('ends-by-itself');
+      if (!(await repo.release(channel.id, hold, await deps.here(), now()))) throw new BooksRefused('changed', 'now');
+      await sends.nudge(channel.id);
+    },
+  };
+}
+export type BooksDesk = ReturnType<typeof createBooksDesk>;

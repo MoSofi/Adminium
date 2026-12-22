@@ -37,6 +37,11 @@ const readsNone = (why: string): ReadLogMark => ({ kind: 'reads-no-logged-table'
 const logs = (why: string): ReadLogMark => ({ kind: 'writes-the-log', why });
 
 export const READ_LOG_COVERAGE: Readonly<Record<string, ReadLogMark>> = {
+  'GET /api/v1/books/company/:id/entries': readsNone('An entry is made from invoices, payments and days of sales; an app may not name a read-logged table for the books.'),
+  'GET /api/v1/books/entries/:id': readsNone('An entry is made from invoices, payments and days of sales; an app may not name a read-logged table for the books.'),
+  'POST /api/v1/books/entries/:id/send': readsNone('An entry is made from invoices, payments and days of sales; an app may not name a read-logged table for the books.'),
+  'POST /api/v1/books/entries/:id/leave-out': readsNone('An entry is made from invoices, payments and days of sales; an app may not name a read-logged table for the books.'),
+  'POST /api/v1/books/entries/:id/without': readsNone('An entry is made from invoices, payments and days of sales; an app may not name a read-logged table for the books.'),
   'GET /api/v1/privacy/records/classes': readsNone('Counts a class\'s rows and reads its oldest date: no value of a logged row.'),
   'GET /api/v1/privacy/records/holds': readsNone('A held person\'s name, and from a read-logged table only for its very reader.'),
   'GET /api/v1/privacy/records/people': readsNone('A read-logged table gives no names to this list.'),
