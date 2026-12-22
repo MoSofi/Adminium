@@ -32,9 +32,10 @@ import { everyRow, holdsAll, rowsAmong, rowsOf } from '../public-api/enrol.js';
 import { takesPlace, type BookAt } from './at.js';
 import { readBook, type BookFor, type BookKnows, type BookRead } from './facts.js';
 import { isGuardian, type BookHome } from './home.js';
-import { fullFor, spotFor, stoppedBy, waysOf, type BookReason } from './judge.js';
+import { fullFor, spotFor, stoppedBy, waysOf, type BookReason, type Spot } from './judge.js';
 import { lineOf, lineOn, lineRows, lineSettings, lineTimes, movesNow, movesUntil, offersNow, openOffers, type Line, type LineSettings, type LineTimes } from './line.js';
 import { bookPlace, BookRefused, doorContext, lookAt, personLock, targetOf, type BookDeps } from './place.js';
+import { placesOf, spotsOf, whole } from './spots.js';
 import { tellBooked, type BookTeller } from './tell.js';
 
 type Db = Kysely<SourceDatabase>;
@@ -94,17 +95,21 @@ const classOf = async (input: Pick<ListInput, 'at'>, db: Db, session: string): P
 
 const bookingsOf = (at: BookAt, db: Db, session: string): Promise<Row[]> => everyRow({ db: db as never, view: at.view, dialect: at.dialect }, at.table, [{ column: at.rule.session.column, op: 'eq', value: session as never }]);
 
-/** How many places anybody could book online now, every open offer left out: below nothing, more was offered than there is. */
-async function freePlaces(at: BookAt, line: Line, db: Db, session: Row, now: number): Promise<{ free: number; taken: Row[]; gone: Row[] }> {
+/**
+ * How many places anybody could book online now, every open offer left out: below nothing, more was offered than there is.
+ * `least`: what the caller asks for at all; below it the room's spots are not looked at, as they only make it less.
+ */
+async function freePlaces(at: BookAt, line: Line, db: Db, session: Row, now: number, least = 1): Promise<{ free: number; taken: Row[]; gone: Row[] }> {
   const key = String(session[at.sessions.key]);
   const rows = await bookingsOf(at, db, key);
   const taken = rows.filter((row) => takesPlace(at, row));
   const online = taken.filter((row) => String(row[at.rule.channel.column]) !== at.rule.channel.desk).length;
   const offered = (await openOffers(at, line, db, key, new Set(taken.map((row) => String(row[at.key]))), now)).length;
-  const whole = (value: unknown): number | null => (value === null || value === undefined || value === '' || !Number.isFinite(Number(value)) ? null : Math.trunc(Number(value)));
-  const places = whole(session[at.limit.size]) ?? Number.MAX_SAFE_INTEGER;
   const most = at.rule.session.online === undefined ? null : whole(session[at.rule.session.online]);
-  return { free: Math.min(places - taken.length, (most ?? Number.MAX_SAFE_INTEGER) - online) - offered, taken, gone: rows.filter((row) => !takesPlace(at, row)) };
+  const left = (spots: readonly Spot[] | null) => Math.min(placesOf(at, session, spots) - taken.length, (most ?? Number.MAX_SAFE_INTEGER) - online) - offered;
+  let free = left(null);
+  if (free >= least) free = left((await spotsOf(at, db, [session]))[0] ?? null);
+  return { free, taken, gone: rows.filter((row) => !takesPlace(at, row)) };
 }
 
 export interface Pass {
@@ -332,7 +337,7 @@ async function offer(deps: BookDeps, input: ListInput, line: Line, row: Row, who
         // Under the class's lock, with this offer counted: never more promised than there is.
         inside: async (trx) => {
           const fresh = await classOf(input, trx, who.session);
-          if (fresh === undefined || !holdsAll(fresh, at.rule.session.where) || (await freePlaces(at, line, trx, fresh, now)).free < 0) throw new BookRefused('full');
+          if (fresh === undefined || !holdsAll(fresh, at.rule.session.where) || (await freePlaces(at, line, trx, fresh, now, 0)).free < 0) throw new BookRefused('full');
         },
       },
     );
