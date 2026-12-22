@@ -52,7 +52,7 @@
  * Nothing here runs for a writer nothing limits and a table with no staff
  * column: the checks return before they read anything.
  */
-import { teamsRepo, usersRepo, type MetaDb } from '@adminium/meta';
+import { keyStaffBinding, publicKeysRepo, teamsRepo, usersRepo, type MetaDb } from '@adminium/meta';
 
 import { heldRoles } from '../rbac/held-roles.js';
 import { permissionSetAllows, resolvePermissionSet } from '../rbac/resolver.js';
@@ -533,7 +533,14 @@ async function listedOpens(meta: MetaDb, db: Db, model: ListingModel, connection
     const holds = (reach: (typeof held)[number]): boolean => reach.while === undefined || reach.while.in.some((one) => String(one) === String((row as Row)[reach.while!.column]));
     if (held.some((reach) => holds(reach) && (reach.reach === 'all' || reach.by === undefined))) return true;
   }
-  return false;
+  return signsInScreen(meta, userId);
+}
+
+/** Whether they sign in a screen of the app's (`publicKeys.*.requiresStaff`): a tablet's role reads no table, and its own key shows it the rows of the place it is listed at. */
+async function signsInScreen(meta: MetaDb, userId: string): Promise<boolean> {
+  const bound = new Set((await publicKeysRepo(meta).list()).flatMap((key) => (key.revokedAt === null ? [keyStaffBinding(key)?.roleSlug] : [])));
+  bound.delete(undefined);
+  return bound.size > 0 && (await heldRoles(meta, userId)).some((role) => bound.has(role.slug));
 }
 
 /** Whether a write to `tableId` that sets any of these columns could be asked anything by the listing rule: a staff column some table is read through. */
