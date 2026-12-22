@@ -2153,7 +2153,7 @@ export function publicConfigOf(scope: CompiledScope): {
   refs: Record<string, ReturnType<typeof projectResource>>;
 } {
   const refs: Record<string, ReturnType<typeof projectResource>> = {};
-  const forgetChoices = scope.claim === null ? undefined : scope.byRef.get(scope.claim.ref)?.forget?.choices;
+  const forgetChoices = scope.claim ? scope.byRef.get(scope.claim.ref)?.forget?.choices : undefined;
   // A read for a session's holder alone (bank details) is not advertised to every visitor.
   for (const [ref, r] of scope.byRef) if (r.sessionOnly !== true) refs[ref] = projectResource(r);
   return {

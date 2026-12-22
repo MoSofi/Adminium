@@ -63,7 +63,7 @@ describe('the endpoint limiter', () => {
     const usual = { max: 60, windowMs: 60_000, usual: true as const };
     expect(readRateFor(usual, on)).toEqual({ max: SIGNED_IN_READS_A_MINUTE, windowMs: 60_000 });
     expect(readRateFor({ max: 60, windowMs: 60_000 }, on)).toEqual({ max: 60, windowMs: 60_000 });
-    for (const other of [{ ...on, verified: false }, { ...on, app: false }, { ...on, limit: 'public-create' as const }]) expect(readRateFor(usual, other)?.max).toBe(60);
+    for (const other of [{ ...on, verified: false }, { ...on, app: false }, { ...on, limit: 'public-write' as const }]) expect(readRateFor(usual, other)?.max).toBe(60);
   });
 
   it('a request is allowed only if its whole cost fits, and a refusal spends nothing', () => {
