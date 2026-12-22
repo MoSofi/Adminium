@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * GENERATED MIRROR of ../../../locales/en-US/common.json (its builder, kb, about, team, quietHours, security, reports, changelog, onboarding, audit, capabilities, palette, account, templates, consent, shownIn, workspaces, appFiles, appCopies, operatorLock, operatorSwitches, board, calendar, scheduler, chat, planning, trial, setup, prefs, notifications, desktop, slipCode, confirmPerson, settings, projectAction, views, analytics groups: en-US's deferred part of `common`) — do not edit by hand.
+ * GENERATED MIRROR of ../../../locales/en-US/common.json (its builder, kb, about, team, quietHours, security, reports, changelog, onboarding, audit, capabilities, palette, account, templates, consent, shownIn, workspaces, appFiles, appCopies, operatorLock, operatorSwitches, demo, board, calendar, scheduler, chat, planning, trial, setup, prefs, notifications, desktop, slipCode, confirmPerson, settings, projectAction, views, analytics groups: en-US's deferred part of `common`) — do not edit by hand.
  * The JSON file is the canonical hand-authored bundle;
  * this TS mirror exists so the runtime can bundle a namespace (en-US's eager
  * ones) or chunk-split it (every other locale, and en-US's deferred `studio`)
@@ -1577,6 +1577,25 @@ export default {
     "reasonOperatorAiOnly": "On this installation, AI runs on the operator’s connection unless you add your own key to Anthropic, OpenAI or Google.",
     "reasonOperatorAiScope": "The AI that comes with this installation builds dashboards only.",
     "reasonNotAllowed": "The operator does not allow this on this installation."
+  },
+  "demo": {
+    "accounts": {
+      "title": "This is a demo",
+      "lead": "Pick an account to look around. You get your own copy: change what you like, nobody else sees it, and it is deleted within a day.",
+      "signInAs": "Sign in as {label}"
+    },
+    "locked": {
+      "title": "The setup is locked in this demo",
+      "body": "Everyone who tries this demo starts from the same setup, so it cannot be changed here. Records can: add, edit and delete as you like. Your own Adminium has all of this open.",
+      "primary": "Back to the app"
+    },
+    "refused": {
+      "full": "This demo is full right now. Try again in a few minutes.",
+      "limit": "Too many demos were started from this network. Try again in an hour.",
+      "notReady": "This demo is being updated. Try again in a few minutes.",
+      "setup": "This is a demo, so its setup cannot be changed. Records can.",
+      "off": "This is switched off in the demo."
+    }
   },
   "board": {
     "addCard": "Add card",

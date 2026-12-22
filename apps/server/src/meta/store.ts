@@ -36,6 +36,8 @@ import {
 import { bootstrapPath, readBootstrap } from '../config/bootstrap.js';
 import { checkHost, type HostLookup } from '../net/address-guard.js';
 import { decryptSecret, deriveKey, encryptSecret } from '../config/secrets.js';
+import { dsnFor, type DemoRouting } from '../demo/routing.js';
+import type { ControlPool } from '../demo/copies.js';
 import { metaDialLookup, mysqlMetaStream, pgMetaStream, type CheckedMetaHosts } from './dial.js';
 
 /**
@@ -393,6 +395,19 @@ export interface ConnectMetaStoreOptions {
   checked?: CheckedMetaHosts | undefined;
   /** Test seam: the host lookup each connection's re-check makes. Default: the one the drivers make. */
   lookup?: HostLookup | undefined;
+  /** A public demo: each request's connection comes from its visitor's database (`demo/routing.ts`). */
+  demo?: Pick<DemoRouting, 'dialect'> | undefined;
+}
+
+/** How long a visitor's connection waits unused: there may be hundreds of visitors, each here for a few minutes. */
+const VISITOR_IDLE_MS = 5_000;
+
+/** The pool a demo keeps its list of copies through (`demo/copies.ts`). */
+export async function openControlPool(url: string): Promise<ControlPool> {
+  const Pool = driverExport<new (config: unknown) => ControlPool & PgEmitter>(await importDriver('pg', 'postgres'), 'Pool', 'postgres', 'pg');
+  const pool = new Pool({ connectionString: url, max: 5 });
+  surviveDroppedConnections(pool);
+  return pool;
 }
 
 /**
@@ -416,14 +431,22 @@ export async function connectMetaStore(
     case 'postgres': {
       const mod = await importDriver('pg', 'postgres');
       const Pool = driverExport<new (config: unknown) => never>(mod, 'Pool', 'postgres', 'pg');
-      const pool = new Pool({
-        connectionString: resolved.url,
-        max: poolSize,
-        types: postgresInt8AsNumber(mod),
-        stream: pgMetaStream(dialLookup()),
-      });
-      surviveDroppedConnections(pool);
-      meta = createPostgresMetaDb({ pool });
+      const open = (url: string, idleTimeoutMillis?: number): never => {
+        const pool = new Pool({
+          connectionString: url,
+          max: poolSize,
+          ...(idleTimeoutMillis === undefined ? {} : { idleTimeoutMillis }),
+          types: postgresInt8AsNumber(mod),
+          stream: pgMetaStream(dialLookup()),
+        });
+        surviveDroppedConnections(pool);
+        return pool;
+      };
+      const { demo } = opts;
+      meta = createPostgresMetaDb(
+        { pool: open(resolved.url) },
+        demo === undefined ? undefined : (base, make) => demo.dialect(base, (target) => make({ pool: open(dsnFor(resolved.url, target), VISITOR_IDLE_MS) })),
+      );
       break;
     }
     case 'mysql': {
@@ -551,5 +574,5 @@ export async function openMetaStore(opts: OpenMetaStoreOptions): Promise<MetaSto
   const resolved = await resolveMetaUrl(opts);
   const checked = await guardBootMetaUrl(resolved, { lookup: opts.lookup });
   await opts.guard?.(resolved);
-  return connectMetaStore(resolved, { poolSize: opts.poolSize, checked, lookup: opts.lookup });
+  return connectMetaStore(resolved, { poolSize: opts.poolSize, checked, lookup: opts.lookup, demo: opts.demo });
 }

@@ -1,0 +1,77 @@
+// SPDX-License-Identifier: MIT
+/**
+ * A public demo's requests (`ADMINIUM_DEMO_MODE`): each runs as its visitor,
+ * and what a demo does not do is refused before anything else looks at it.
+ *
+ *  - The cookie {@link DEMO_COOKIE} finds the visitor's copy (`copies.ts`).
+ *  - The first request that CHANGES something makes the copy, signing in
+ *    among them: a guest's order must not land in the shop everybody sees.
+ *    Looking around makes none.
+ *  - A write that is not on the list (`allowed.ts`) is 403 `OFF_BY_OPERATOR`,
+ *    question `setupWrites`, and makes no copy either.
+ *
+ * The context is entered again where Fastify leaves the request's own chain
+ * (a body read from the socket, the answer finished).
+ */
+import type { FastifyInstance, FastifyRequest } from 'fastify';
+
+import { OffByOperatorError } from '../trial/refuse.js';
+import { demoUse } from './allowed.js';
+import { LIFE_MS, type DemoCopies } from './copies.js';
+import type { DemoRouting, Visitor } from './routing.js';
+
+export const DEMO_COOKIE = 'adminium_demo';
+const COOKIE_RE = new RegExp(`(?:^|;\\s*)${DEMO_COOKIE}=([\\w-]{43})(?:;|$)`);
+
+const WRITE_METHODS: ReadonlySet<string> = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+
+declare module 'fastify' {
+  interface FastifyRequest {
+    /** A public demo's visitor; null: somebody with no copy yet. Undefined on any other server. */
+    demoVisitor?: Visitor | null;
+  }
+}
+
+export interface DemoVisitorsOptions {
+  routing: DemoRouting;
+  copies: DemoCopies;
+  /** The demo's address is https: the cookie is sent over nothing else. */
+  secure: boolean;
+}
+
+export function registerDemoVisitors(app: FastifyInstance, { routing, copies, secure }: DemoVisitorsOptions): void {
+  app.addHook('onRequest', (request, reply, done) => {
+    const enter = (who: Visitor | null): void => {
+      request.demoVisitor = who;
+      routing.run(who, () => done());
+    };
+    const cookie = COOKIE_RE.exec(request.headers.cookie ?? '')?.[1];
+    const known = cookie === undefined ? null : copies.visitor(cookie);
+    if (!WRITE_METHODS.has(request.method)) return enter(known);
+    const use = demoUse(request.method, request.routeOptions.url);
+    if (use === null) {
+      request.demoVisitor = known;
+      routing.run(known, () => done(new OffByOperatorError('setupWrites', 'demo-mode', 'This is a demo, so its setup cannot be changed.')));
+      return;
+    }
+    if (known !== null || use === 'read') return enter(known);
+    copies.make(request.ip).then(
+      (made) => {
+        void reply.header('set-cookie', `${DEMO_COOKIE}=${made.cookie}; Path=/; Max-Age=${String(LIFE_MS / 1000)}; HttpOnly; SameSite=Lax${secure ? '; Secure' : ''}`);
+        enter(made.visitor);
+      },
+      (error: unknown) => {
+        request.demoVisitor = null;
+        routing.run(null, () => done(error as Error));
+      },
+    );
+  });
+
+  const again = (request: FastifyRequest, go: () => void): void => {
+    const who = request.demoVisitor ?? null;
+    if (routing.current() === who) go();
+    else routing.run(who, go);
+  };
+  app.addHook('preValidation', (request, _reply, done) => again(request, () => done()));
+  app.addHook('onResponse', (request, _reply, done) => again(request, () => done()));
+}

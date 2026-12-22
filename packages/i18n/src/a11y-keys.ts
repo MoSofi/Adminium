@@ -11,7 +11,7 @@
  *   pnpm --filter @adminium/i18n gen:a11y-keys
  */
 
-/** `namespace:key` — 4906 entries. */
+/** `namespace:key` — 4908 entries. */
 export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'addOns:failed.title',
   'addOns:noBundle.title',
@@ -585,6 +585,8 @@ export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'common:consent.confirm.saidNoTitle',
   'common:consent.dialog.close',
   'common:consent.dialog.title',
+  'common:demo.locked.primary',
+  'common:demo.locked.title',
   'common:desktop.chip.lanShare',
   'common:desktop.chip.local',
   'common:desktop.chip.remoteDb',

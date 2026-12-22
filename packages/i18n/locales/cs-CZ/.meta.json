@@ -8007,6 +8007,50 @@
     "status": "mt",
     "srcHash": "4ac2d685b8c4"
   },
+  "common.demo.accounts.lead": {
+    "status": "mt",
+    "srcHash": "19691e7d2ca1"
+  },
+  "common.demo.accounts.signInAs": {
+    "status": "mt",
+    "srcHash": "9d297c3ad7b9"
+  },
+  "common.demo.accounts.title": {
+    "status": "mt",
+    "srcHash": "ce096d7e1a0e"
+  },
+  "common.demo.locked.body": {
+    "status": "mt",
+    "srcHash": "3ef9f7a74a7d"
+  },
+  "common.demo.locked.primary": {
+    "status": "mt",
+    "srcHash": "bcb8e4262dab"
+  },
+  "common.demo.locked.title": {
+    "status": "mt",
+    "srcHash": "f7631900a59f"
+  },
+  "common.demo.refused.full": {
+    "status": "mt",
+    "srcHash": "dbbd3158e60d"
+  },
+  "common.demo.refused.limit": {
+    "status": "mt",
+    "srcHash": "6a23430e8a23"
+  },
+  "common.demo.refused.notReady": {
+    "status": "mt",
+    "srcHash": "4b5a93da0971"
+  },
+  "common.demo.refused.off": {
+    "status": "mt",
+    "srcHash": "5d578f985e16"
+  },
+  "common.demo.refused.setup": {
+    "status": "mt",
+    "srcHash": "7b13b407c9be"
+  },
   "common.desktop.chip.lanShare": {
     "srcHash": "32651de5cf51",
     "status": "mt"

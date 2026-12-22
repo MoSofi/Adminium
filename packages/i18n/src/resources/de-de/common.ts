@@ -2351,6 +2351,25 @@ export default {
     "reasonOperatorAiScope": "Die KI, die mit dieser Installation kommt, baut nur Dashboards.",
     "reasonNotAllowed": "Der Betreiber erlaubt das in dieser Installation nicht."
   },
+  "demo": {
+    "accounts": {
+      "title": "Das ist eine Demo",
+      "lead": "Wählen Sie ein Konto und sehen Sie sich um. Sie bekommen eine eigene Kopie: Ändern Sie, was Sie möchten, niemand sonst sieht es, und sie wird innerhalb eines Tages gelöscht.",
+      "signInAs": "Als {label} anmelden"
+    },
+    "locked": {
+      "title": "Die Einrichtung ist in dieser Demo gesperrt",
+      "body": "Alle, die diese Demo ausprobieren, beginnen mit derselben Einrichtung, deshalb lässt sie sich hier nicht ändern. Datensätze schon: Legen Sie an, bearbeiten und löschen Sie, was Sie möchten. In Ihrem eigenen Adminium ist all das offen.",
+      "primary": "Zurück zur App"
+    },
+    "refused": {
+      "full": "Diese Demo ist gerade voll. Versuchen Sie es in ein paar Minuten erneut.",
+      "limit": "Aus diesem Netzwerk wurden zu viele Demos gestartet. Versuchen Sie es in einer Stunde erneut.",
+      "notReady": "Diese Demo wird gerade aktualisiert. Versuchen Sie es in ein paar Minuten erneut.",
+      "setup": "Das ist eine Demo, deshalb lässt sich die Einrichtung nicht ändern. Datensätze schon.",
+      "off": "Das ist in der Demo ausgeschaltet."
+    }
+  },
   "trial": {
     "noBackups": "Testzeiträume werden nicht gesichert. Exportieren Sie alles, was Sie behalten möchten.",
     "daysLeft": "{count, plural, one {Noch # Tag} other {Noch # Tage}}",

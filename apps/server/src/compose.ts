@@ -427,6 +427,8 @@ import { sweepAssistantSessions } from './assistant/retention.js';
 import { INTERRUPTED_ERROR } from './jobs/assistant-turn.js';
 import type { AssistantAddOn } from './assistant/types.js';
 import { AI_ENV_NAMES, createAiEnv } from './llm/ai-env.js';
+import { DEMO_UPLOAD_MAX_BYTES } from './demo/copies.js';
+import type { Demo } from './demo/index.js';
 import { trialPolicy } from './trial/policy.js';
 import { projectDotEnvValue } from './trial/project-env.js';
 import { createSizeCap, useStorageHold } from './trial/size-cap.js';
@@ -887,6 +889,8 @@ export interface ComposeServerOptions {
   allowed: AllowedVocabularies | null;
   /** Statistics collector for the prompt builder. */
   collectStats?: CollectRunStats | undefined;
+  /** A public demo's visitors: the store and the manager above were opened with its routing (`cli/runtime.ts`). */
+  demo?: Demo | undefined;
   /** Dashboard build directory; omitted ⇒ API only. */
   staticRoot?: string | undefined;
   /** Hosted app surfaces (`plugins/surfaces.ts`); omitted ⇒ none mounted. */
@@ -1192,6 +1196,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     ...(opts.openapi === undefined ? {} : { openapi: opts.openapi }),
     ...(opts.designer === undefined ? {} : { design: { port: opts.designer.port } }),
     ...(opts.shared === undefined ? {} : { sharedHosts: { port: opts.shared.port } }),
+    ...(opts.demo === undefined ? {} : { demo: opts.demo }),
   });
   // A trial's size caps: each operator database's live data and the data folder, measured and held (`trial/size-cap.ts`).
   const caps = app.trialPolicy.limits;
@@ -1288,7 +1293,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   // product does not fail to boot over it.
   configureEmailRuntime({ secret: env.ADMINIUM_SECRET, userMail: () => app.trialPolicy.allows('userMail').allowed });
   // The user's own mail server under ADMINIUM_NETWORK_POLICY=strict: not this machine, nor the server's own network.
-  configureSmtpNetwork({ strict: env.ADMINIUM_NETWORK_POLICY === 'strict', lookup: manager.outboundPolicy.lookup });
+  configureSmtpNetwork({ off: !app.trialPolicy.allows('mailOut').allowed, strict: env.ADMINIUM_NETWORK_POLICY === 'strict', lookup: manager.outboundPolicy.lookup });
   // A trial's mail: only through the operator's relay, shaped and capped (`email/trial-relay.ts`). Any other server:
   // the operator's mail server (`ADMINIUM_OPERATOR_SMTP_URL`) while it has none of its own, else nothing.
   configureTrialMail(trialMailSetupOf(env, app.trialPolicy) ?? operatorMailSetupOf(env));
@@ -1548,6 +1553,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     files: filesRepo(meta),
     // A trial's caps: no file past the data folder's limit, no upload larger than the trial's per-file limit.
     ...(sizeCap === null || caps === null ? {} : { guard: { reserve: (bytes: number) => sizeCap.reserve(bytes), uploadMaxBytes: caps.uploadMaxBytes } }),
+    // A demo's: small pictures, which is all a stranger puts on a public server.
+    ...(app.trialPolicy.profile === 'demo' ? { guard: { reserve: () => null, uploadMaxBytes: DEMO_UPLOAD_MAX_BYTES, picturesOnly: true } } : {}),
   });
   // Which columns hold files, and the hook that keeps `adminium_files` in step
   // with what those columns say. One reader, shared by the upload
@@ -6274,7 +6281,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
    * should cost a start and nothing more. Its daily tick and the Add-ons page
    * still ask.
    */
-  if (opts.catalogBootRefresh === true && app.trialPolicy.profile !== 'trial') {
+  if (opts.catalogBootRefresh === true && app.trialPolicy.profile !== 'trial' && app.trialPolicy.profile !== 'demo') {
     app.addHook('onReady', async () => {
       try {
         const stale = async (store: { readCatalogCache(): Promise<{ fetchedAt: number } | null> }): Promise<boolean> => {
@@ -6544,6 +6551,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   let addOnsLoading = true;
   void addOnsLoaded.finally(() => {
     addOnsLoading = false;
+    // The start is over: from here only a visitor's request writes, and only to their own copy.
+    opts.demo?.routing.seal();
   });
   if (!app.hasDecorator('addOnsLoading')) app.decorate('addOnsLoading', () => addOnsLoading);
 

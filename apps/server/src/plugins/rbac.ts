@@ -34,6 +34,7 @@ import {
   hashApiKey,
   parseBearerApiKey,
 } from '../rbac/api-keys.js';
+import { demoWithholds } from '../demo/rights.js';
 import { parsePermission } from '../rbac/permissions.js';
 import { signedInGuard } from '../security/route-audience.js';
 import { getPrincipal, type ApiKeyPrincipal } from '../rbac/principal.js';
@@ -104,7 +105,8 @@ export const rbacPlugin = fp<RbacPluginOptions>(
       if (principal === null) {
         throw new UnauthorizedError();
       }
-      const set = await resolvePermissionSet(meta, principal);
+      const held = await resolvePermissionSet(meta, principal);
+      const set = !app.hasDecorator('trialPolicy') || app.trialPolicy.allows('setupWrites').allowed ? held : { ...held, withholds: demoWithholds };
       request.rbacResolution = set;
       return set;
     }

@@ -201,6 +201,12 @@ export const systemInfoReply = z.object({
     })
     .nullable(),
   /**
+   * A public demo (`ADMINIUM_DEMO_MODE`): the accounts its sign-in page shows,
+   * passwords included. They are everybody's, and open only the visitor's own
+   * copy. Null on any other server.
+   */
+  demo: z.object({ accounts: z.array(z.object({ label: z.string(), email: z.string(), password: z.string() })) }).nullable(),
+  /**
    * What the operator has switched off for this installation (trial mode, the
    * hosted profile), for the screens that offer it before anyone signs in or
    * without a reply of their own: each `{ allowed, reason }` under the name

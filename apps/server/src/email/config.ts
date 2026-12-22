@@ -139,6 +139,8 @@ export function assertSmtpHostAllowed(host: string): void {
 /** How the user's own mail server may be reached: `strict` refuses this machine and the server's own network. */
 export interface SmtpNetwork {
   strict: boolean;
+  /** No mail server at all, whatever is saved: a public demo (`mailOut`, `trial/policy.ts`). */
+  off?: boolean | undefined;
   /** Test seam: the lookup. Default the system resolver's. */
   lookup?: HostLookup | undefined;
 }
@@ -172,6 +174,7 @@ function signInGone(account: string): NonNullable<SmtpConfig['signIn']>['send'] 
  */
 export async function checkSmtpHost(host: string, network: SmtpNetwork = smtpNetwork): Promise<string | null> {
   assertSmtpHostAllowed(host);
+  if (network.off === true) throw new ValidationFailedError('This server hands no mail to a mail server.', { host });
   if (!network.strict) return null;
   const check = await checkHost(host, { blockLoopback: true, blockPrivate: true, failClosed: true, lookup: network.lookup });
   if (check.ok) return check.addresses[0] ?? null;
@@ -199,6 +202,8 @@ export async function checkSmtpHost(host: string, network: SmtpNetwork = smtpNet
  * what `smtpConfigured` on `/system/info` already reports.
  */
 export async function resolveSmtpConfig(meta: MetaDb, key: Uint8Array): Promise<SmtpConfig | null> {
+  // A template may have been built on a server with mail set up: a demo reads none of it.
+  if (smtpNetwork.off === true) return null;
   // On a trial the operator's relay is the only transport, and the setting is not read (`trial-relay.ts`).
   const relay = trialRelaySmtp();
   if (relay !== undefined) return relay;

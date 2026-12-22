@@ -2,7 +2,7 @@
 /**
  * Trial mode and the hosted profile: every "is this allowed?" in one place.
  *
- * Three profiles, each from the environment alone (`config/env.ts`; no
+ * Four profiles, each from the environment alone (`config/env.ts`; no
  * setting switches one, no route writes one):
  *
  *   off     an ordinary server: everything here is allowed.
@@ -12,6 +12,9 @@
  *           What would let their code or their connections reach
  *           the operator stays off; the clock, banners, caps and relay-only
  *           mail go.
+ *   demo    `ADMINIUM_DEMO_MODE=on`: anybody, each in a database of their own
+ *           (`demo/visitors.ts`). Everything a trial has off is off, and so
+ *           are AI, all mail and every change to the setup.
  *
  * Each question is answered `{ allowed, reason }`. `reason` is a stable code
  * the dashboard translates ("Set by the operator", "Read-only: this trial has
@@ -41,7 +44,7 @@ declare module 'fastify' {
   }
 }
 
-export type Profile = 'off' | 'trial' | 'hosted';
+export type Profile = 'off' | 'trial' | 'hosted' | 'demo';
 
 /** Why something is not allowed. Stable: the dashboard and the API's error details carry it. */
 export type PolicyReason =
@@ -49,6 +52,8 @@ export type PolicyReason =
   | 'trial-mode'
   /** The hosted profile keeps it off. */
   | 'hosted-mode'
+  /** A public demo keeps it off. */
+  | 'demo-mode'
   /** The trial's end date has passed: the instance is read-only, public pages hidden, user mail stopped. */
   | 'trial-ended'
   /** `ADMINIUM_AI_OPERATOR_ONLY`: AI runs on the operator's connection unless it is the user's own key to a fixed provider. */
@@ -58,7 +63,7 @@ export type PolicyReason =
   /** A trial's size caps: a database or the data folder past its limit. */
   | 'size-cap';
 
-export const POLICY_REASONS: readonly PolicyReason[] = ['trial-mode', 'hosted-mode', 'trial-ended', 'operator-ai-only', 'operator-ai-scope', 'size-cap'];
+export const POLICY_REASONS: readonly PolicyReason[] = ['trial-mode', 'hosted-mode', 'demo-mode', 'trial-ended', 'operator-ai-only', 'operator-ai-scope', 'size-cap'];
 
 export interface PolicyAnswer {
   allowed: boolean;
@@ -79,11 +84,14 @@ interface RuleContext {
 
 type Rule = (ctx: RuleContext) => PolicyReason | null;
 
-/** Allowed or not per profile: `true` keeps it as an ordinary server has it. */
+/** Allowed or not per profile: `true` keeps it as an ordinary server has it. A demo has off what a trial has, unless said. */
 const profiles =
-  (trial: boolean, hosted: boolean): Rule =>
-  (ctx) =>
-    ctx.profile === 'trial' && !trial ? 'trial-mode' : ctx.profile === 'hosted' && !hosted ? 'hosted-mode' : null;
+  (trial: boolean, hosted: boolean, demo: boolean = trial): Rule =>
+  (ctx) => {
+    if (ctx.profile === 'trial') return trial ? null : 'trial-mode';
+    if (ctx.profile === 'hosted') return hosted ? null : 'hosted-mode';
+    return ctx.profile === 'demo' && !demo ? 'demo-mode' : null;
+  };
 
 /** Not past a trial's size caps; a hosted or ordinary server has none. */
 const uncappedOutsideTrial: Rule = (ctx) => (ctx.profile === 'trial' ? 'size-cap' : null);
@@ -103,8 +111,8 @@ const QUESTIONS = {
   sqliteSources: profiles(false, false),
   /** The server's own network (private ranges) for sources, webhooks and storage: `ADMINIUM_NETWORK_POLICY=open`. */
   privateNetwork: profiles(false, false),
-  /** On an operator host, a login other than `ADMINIUM_SOURCE_URL`'s user and database. */
-  anyDatabaseLogin: profiles(false, false),
+  /** (A demo's connections are locked with its setup, and its visitors each have a database of their own.) On an operator host, a login other than `ADMINIUM_SOURCE_URL`'s user and database. */
+  anyDatabaseLogin: profiles(false, false, true),
   /** `POST /connections/test` without the per-instance rate limit. */
   unlimitedConnectionTests: profiles(false, false),
   /** `/meta/relocate`, `/setup/probe`, `/setup/adopt`: the meta store is fixed by env. */
@@ -150,6 +158,13 @@ const QUESTIONS = {
   aiBaseUrl: unlessOperatorAi,
   /** AI connections other than the user's own key to a fixed public provider (`openai-compatible`, Ollama). */
   customAiProviders: unlessOperatorAi,
+  /** AI of any kind: the assistant, translations, schema help, the Designer, an add-on's own. */
+  ai: profiles(true, true, false),
+  /** Handing mail to a mail server at all, the account's own mail included. */
+  mailOut: profiles(true, true, false),
+  // ── setup ────────────────────────────────────────────────────────────────
+  /** Changing how the installation is set up: pages, tables, roles, settings, apps and add-ons (`demo/locked-setup.ts`). */
+  setupWrites: profiles(true, true, false),
   // ── own code ─────────────────────────────────────────────────────────────
   /**
    * `POST /add-ons/upload`, `/apps/upload` and `/apps/upload-workspace`: under a profile, installs only from the
@@ -235,7 +250,7 @@ export type PolicyEnv = Pick<
   | 'ADMINIUM_AI_OPERATOR_ONLY'
   | 'ADMINIUM_AI_OPERATOR_SCOPE'
 > &
-  Partial<Pick<Env, 'ADMINIUM_NETWORK_POLICY' | 'ADMINIUM_PACKAGE_REVIEW'>>;
+  Partial<Pick<Env, 'ADMINIUM_DEMO_MODE' | 'ADMINIUM_NETWORK_POLICY' | 'ADMINIUM_PACKAGE_REVIEW'>>;
 
 export interface TrialState {
   on: boolean;
@@ -268,8 +283,9 @@ export interface TrialPolicy {
   strictNetwork: boolean;
 }
 
-export function profileOf(env: Pick<Env, 'ADMINIUM_TRIAL_MODE' | 'ADMINIUM_HOSTED_MODE'>): Profile {
-  // Both on fails the boot (`config/env.ts`); a caller that built an env by hand still gets the stricter one.
+export function profileOf(env: Pick<Env, 'ADMINIUM_TRIAL_MODE' | 'ADMINIUM_HOSTED_MODE'> & Partial<Pick<Env, 'ADMINIUM_DEMO_MODE'>>): Profile {
+  // Two on fails the boot (`config/env.ts`); a caller that built an env by hand still gets the stricter one.
+  if (env.ADMINIUM_DEMO_MODE === true) return 'demo';
   if (env.ADMINIUM_TRIAL_MODE) return 'trial';
   if (env.ADMINIUM_HOSTED_MODE) return 'hosted';
   return 'off';
@@ -281,7 +297,7 @@ export function profileOf(env: Pick<Env, 'ADMINIUM_TRIAL_MODE' | 'ADMINIUM_HOSTE
  */
 export function rawProfile(raw: Readonly<Record<string, string | undefined>>): Profile {
   const on = (name: string): boolean => ['on', 'true', '1'].includes(raw[name] ?? '');
-  return profileOf({ ADMINIUM_TRIAL_MODE: on('ADMINIUM_TRIAL_MODE'), ADMINIUM_HOSTED_MODE: on('ADMINIUM_HOSTED_MODE') });
+  return profileOf({ ADMINIUM_DEMO_MODE: on('ADMINIUM_DEMO_MODE'), ADMINIUM_TRIAL_MODE: on('ADMINIUM_TRIAL_MODE'), ADMINIUM_HOSTED_MODE: on('ADMINIUM_HOSTED_MODE') });
 }
 
 /**

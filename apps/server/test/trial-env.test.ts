@@ -328,6 +328,82 @@ describe('a trial or hosted boot refuses what contradicts it', () => {
   });
 });
 
+describe('a public demo', () => {
+  /** The least a demo boot needs. */
+  const DEMO: Record<string, string> = {
+    ADMINIUM_SECRET: TEST_SECRET,
+    ADMINIUM_DEMO_MODE: 'on',
+    ADMINIUM_PUBLIC_ORIGIN: 'https://shop.demo.example.com',
+    ADMINIUM_DATABASE_HOSTS: 'pg-demos:5432',
+    ADMINIUM_META_URL: 'postgres://demo:secret@pg-demos:5432/shop',
+    ADMINIUM_DEMO_CONTROL_URL: 'postgres://demo:secret@pg-demos:5432/demo_control',
+    ADMINIUM_DEMO_TEMPLATE: 'shop_template',
+  };
+
+  it('boots with what it needs, through both loaders, and not without any of it', () => {
+    expect(booted(DEMO)).toMatchObject({ ADMINIUM_DEMO_ACCOUNTS: [], ADMINIUM_DEMO_MAX_COPIES: 300 });
+    expect(cliBoot(DEMO).ok).toBe(true);
+    for (const name of Object.keys(DEMO).filter((key) => key !== 'ADMINIUM_SECRET' && key !== 'ADMINIUM_DEMO_MODE')) {
+      const raw = { ...DEMO };
+      Reflect.deleteProperty(raw, name);
+      refused(raw, name);
+      expect(cliBoot(raw)).toMatchObject({ ok: false, message: expect.stringContaining(name) });
+    }
+  });
+
+  it('is PostgreSQL only, and its template is a database no server opens', () => {
+    refused({ ...DEMO, ADMINIUM_META_URL: 'mysql://demo:secret@pg-demos:3306/shop' }, 'ADMINIUM_META_URL');
+    refused({ ...DEMO, ADMINIUM_DEMO_TEMPLATE: 'shop' }, 'ADMINIUM_DEMO_TEMPLATE');
+    refused({ ...DEMO, ADMINIUM_DEMO_TEMPLATE: 'demo_control' }, 'ADMINIUM_DEMO_TEMPLATE');
+    for (const name of ['Shop', 'shop"; drop', '1shop', 'a'.repeat(41)]) refused({ ...DEMO, ADMINIUM_DEMO_TEMPLATE: name }, 'ADMINIUM_DEMO_TEMPLATE');
+  });
+
+  it('reads the accounts its sign-in page shows, and refuses a list it cannot read without printing a password', () => {
+    const accounts = [{ label: 'Owner', email: 'owner@example.com', password: 'demo-password' }];
+    expect(booted({ ...DEMO, ADMINIUM_DEMO_ACCOUNTS: JSON.stringify(accounts) }).ADMINIUM_DEMO_ACCOUNTS).toEqual(accounts);
+    for (const value of ['owner:s3cret-words', '[]', '[{"label":"Owner","password":"s3cret-words"}]', JSON.stringify([{ ...accounts[0], password: 's3cret-words', role: 'admin' }])]) {
+      expect(refused({ ...DEMO, ADMINIUM_DEMO_ACCOUNTS: value }, 'ADMINIUM_DEMO_ACCOUNTS')).not.toContain('s3cret-words');
+    }
+  });
+
+  it('is no trial and no paid installation, and its variables do nothing without it', () => {
+    refused({ ...DEMO, ADMINIUM_HOSTED_MODE: 'on' }, 'ADMINIUM_HOSTED_MODE');
+    refused({ ...TRIAL, ...DEMO }, 'ADMINIUM_TRIAL_MODE');
+    for (const [name, value] of [['ADMINIUM_DEMO_CONTROL_URL', DEMO.ADMINIUM_DEMO_CONTROL_URL], ['ADMINIUM_DEMO_TEMPLATE', 'shop_template'], ['ADMINIUM_DEMO_MAX_COPIES', '10']] as const) {
+      refused({ ADMINIUM_SECRET: TEST_SECRET, [name]: value }, name);
+      refused({ ...HOSTED, [name]: value }, name);
+    }
+  });
+
+  it('is given no AI, no mail server and no other service', () => {
+    for (const [name, value] of [
+      ['ADMINIUM_DESIGNER', 'live'],
+      ['ADMINIUM_TELEMETRY', 'on'],
+      ['ADMINIUM_MAP_SERVER', 'https://tiles.example.com'],
+      ['ADMINIUM_SUPABASE_CONNECT_URL', 'https://connect.example.com'],
+      ['ADMINIUM_AI_OPERATOR_ONLY', 'on'],
+      ['ADMINIUM_STORAGE_URL', 's3://bucket?endpoint=https://s3.example.com'],
+      ['ADMINIUM_RATE_LIMIT_SCALE', '50'],
+    ] as const) {
+      refused({ ...DEMO, [name]: value }, name);
+    }
+  });
+
+  it('runs with no network features, no timer and nobody’s presence', () => {
+    expect(booted({ ...DEMO, ADMINIUM_SCHEDULER: 'on', ADMINIUM_NETWORK_FEATURES: 'on' })).toMatchObject({
+      ADMINIUM_NETWORK_POLICY: 'strict',
+      ADMINIUM_NETWORK_FEATURES: false,
+      ADMINIUM_LOCAL_DATABASES: 'off',
+      ADMINIUM_TELEMETRY: false,
+      ADMINIUM_MAP_SERVER: 'off',
+      ADMINIUM_ROUTING_SERVER: 'off',
+      ADMINIUM_DEPLOY_LINK: false,
+      ADMINIUM_PRESENCE: false,
+      ADMINIUM_SCHEDULER: false,
+    });
+  });
+});
+
 describe('implied values are enforced, never defaults', () => {
   it('a trial runs strict, with local databases, telemetry and maps off', () => {
     const env = booted(TRIAL);
@@ -350,13 +426,14 @@ describe('implied values are enforced, never defaults', () => {
 describe('the operator-decided list', () => {
   it('names every trial and operator variable the schema validates', () => {
     const pattern =
-      /^ADMINIUM_(TRIAL_|HOSTED_MODE$|PUBLIC_ORIGIN$|PREVIEW_ORIGIN$|DATABASE_HOSTS$|LOCAL_DATABASES$|NETWORK_POLICY$|SQLITE_DIRS$|STORAGE_DIRS$|SETUP_TOKEN$|DEPLOY_LINK$|OPERATOR_|AI_OPERATOR_|SUPABASE_CONNECT_URL$|DESIGNER_START_PROMPT|DESIGNER_START_TEMPLATE$|YOUR_DATABASE$|DATABASE_USER_HOST$|DATABASE_DENY_ADDRESSES$|AI_BUILD_API_KEY$|PACKAGE_REVIEW$|PACKAGE_UPLOADS_PER_DAY$|STUDIO_URL$|STUDIO_KEY$|VIDEO_URL$|VIDEO_API_KEY$|VIDEO_WEBHOOK_SECRET$)/;
+      /^ADMINIUM_(TRIAL_|HOSTED_MODE$|PUBLIC_ORIGIN$|PREVIEW_ORIGIN$|DATABASE_HOSTS$|LOCAL_DATABASES$|NETWORK_POLICY$|SQLITE_DIRS$|STORAGE_DIRS$|SETUP_TOKEN$|DEPLOY_LINK$|OPERATOR_|AI_OPERATOR_|SUPABASE_CONNECT_URL$|DESIGNER_START_PROMPT|DESIGNER_START_TEMPLATE$|YOUR_DATABASE$|DATABASE_USER_HOST$|DATABASE_DENY_ADDRESSES$|AI_BUILD_API_KEY$|PACKAGE_REVIEW$|PACKAGE_UPLOADS_PER_DAY$|STUDIO_URL$|STUDIO_KEY$|VIDEO_URL$|VIDEO_API_KEY$|VIDEO_WEBHOOK_SECRET$|DEMO_(?!SEED_SCRIPT$))/;
     const fromSchema = Object.keys(envSchema.shape).filter((name) => pattern.test(name)).sort();
     expect([...OPERATOR_DECIDED_ENV].sort()).toEqual(fromSchema);
     // 33, the build box's five (the operator project, the user's database, its host, the deny list, the build key), and
     // the Designer's preview address, the operator's check of uploads (the switch and its daily cap), the
     // operator's own admin page that frames a held package's preview, the template a new instance starts from, and
-    // Adminium Studio's address and key, the host's own add-ons, and the video service's address, key and webhook secret.
-    expect(fromSchema.length).toBe(49);
+    // Adminium Studio's address and key, the host's own add-ons, and the video service's address, key and webhook secret,
+    // and a public demo's five.
+    expect(fromSchema.length).toBe(54);
   });
 });

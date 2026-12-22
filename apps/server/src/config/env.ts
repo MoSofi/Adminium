@@ -398,6 +398,12 @@ export const OPERATOR_DECIDED_ENV = [
   'ADMINIUM_OPERATOR_MAIL_FROM',
   'ADMINIUM_OPERATOR_EMAIL_MAX_PER_DAY',
   'ADMINIUM_HOSTED_MODE',
+  // A public demo (`demo/visitors.ts`): one database per visitor.
+  'ADMINIUM_DEMO_MODE',
+  'ADMINIUM_DEMO_CONTROL_URL',
+  'ADMINIUM_DEMO_TEMPLATE',
+  'ADMINIUM_DEMO_ACCOUNTS',
+  'ADMINIUM_DEMO_MAX_COPIES',
   'ADMINIUM_PUBLIC_ORIGIN',
   'ADMINIUM_DATABASE_HOSTS',
   'ADMINIUM_LOCAL_DATABASES',
@@ -437,12 +443,41 @@ export const OPERATOR_DECIDED_ENV = [
   'ADMINIUM_VIDEO_WEBHOOK_SECRET',
 ] as const;
 
+/** A demo template's name, short enough for its visitors' databases to be named after it. */
+const DEMO_DATABASE_RE = /^[a-z][a-z0-9_]{0,39}$/;
+
+/** One account the demo's sign-in page shows. */
+export interface DemoAccount {
+  /** What the person is there: "Owner", "Staff". */
+  label: string;
+  email: string;
+  password: string;
+}
+
+const DEMO_ACCOUNTS_WORDS = 'must be one JSON list of 1 to 6 accounts, e.g. [{"label":"Owner","email":"owner@example.com","password":"demo-password"}]';
+const demoAccounts = z
+  .array(z.object({ label: z.string().trim().min(1).max(40), email: z.string().trim().min(1).max(200), password: z.string().min(1).max(200) }).strict())
+  .min(1)
+  .max(6);
+
+function readDemoAccounts(value: string): DemoAccount[] | null {
+  try {
+    const parsed = demoAccounts.safeParse(JSON.parse(value));
+    return parsed.success ? parsed.data : null;
+  } catch {
+    return null;
+  }
+}
+
 /** The ones that hold only for a trial: set without trial mode, they would do nothing, so the boot says so. */
 const TRIAL_ONLY_ENV = OPERATOR_DECIDED_ENV.filter((name) => name.startsWith('ADMINIUM_TRIAL_') && name !== 'ADMINIUM_TRIAL_MODE');
 
+/** The ones that hold only for a demo. */
+const DEMO_ONLY_ENV = OPERATOR_DECIDED_ENV.filter((name) => name.startsWith('ADMINIUM_DEMO_') && name !== 'ADMINIUM_DEMO_MODE');
+
 /** The variables this plan added: a control character in one fails the boot on any server. */
 const NEW_OPERATOR_ENV: readonly string[] = [
-  ...OPERATOR_DECIDED_ENV.filter((name) => /^ADMINIUM_(TRIAL_|HOSTED_MODE|PUBLIC_ORIGIN|OPERATOR_|AI_OPERATOR_|DESIGNER_START_(?:PROMPT|TEMPLATE)|YOUR_DATABASE|DATABASE_USER_HOST|DATABASE_DENY_ADDRESSES|AI_BUILD_API_KEY|STUDIO_)/.test(name)),
+  ...OPERATOR_DECIDED_ENV.filter((name) => /^ADMINIUM_(TRIAL_|HOSTED_MODE|DEMO_|PUBLIC_ORIGIN|OPERATOR_|AI_OPERATOR_|DESIGNER_START_(?:PROMPT|TEMPLATE)|YOUR_DATABASE|DATABASE_USER_HOST|DATABASE_DENY_ADDRESSES|AI_BUILD_API_KEY|STUDIO_)/.test(name)),
 ];
 
 /** A catalog template's key: `template-` and a name of small letters, digits and `-` (as the catalog's own). */
@@ -1493,6 +1528,39 @@ export const envSchema = z.object({
    */
   ADMINIUM_HOSTED_MODE: booleanVar(false),
   /*
+   * A public demo of one app: anybody signs in with the accounts shown, and
+   * the first thing they change gives them a database of their own, copied
+   * from a template and dropped when they have gone (`demo/visitors.ts`). The
+   * setup is locked, AI, mail and every outgoing call are off. PostgreSQL only.
+   */
+  ADMINIUM_DEMO_MODE: booleanVar(false),
+  /* The control database: which visitor has which copy. Its login makes and drops databases. */
+  ADMINIUM_DEMO_CONTROL_URL: z.preprocess(emptyToUndefined, z.string().max(2000).regex(/^postgres(?:ql)?:\/\//, 'must be a postgres:// address').optional()),
+  /* The database every copy is made from. No running server ever opens it: PostgreSQL copies no database in use. */
+  ADMINIUM_DEMO_TEMPLATE: z.preprocess(emptyToUndefined, z.string().regex(DEMO_DATABASE_RE, 'must be a database name of small letters, digits and _, at most 40, e.g. shop_template').optional()),
+  /* The accounts the sign-in page shows, passwords included: they are public, and open nothing but the visitor's own copy. */
+  ADMINIUM_DEMO_ACCOUNTS: z.preprocess(
+    emptyToUndefined,
+    z
+      .string()
+      .max(4000)
+      .optional()
+      .transform((value, ctx) => {
+        if (value === undefined) return [];
+        const accounts = readDemoAccounts(value);
+        if (accounts === null) {
+          ctx.addIssue({ code: 'custom', message: DEMO_ACCOUNTS_WORDS });
+          return z.NEVER;
+        }
+        return accounts;
+      }),
+  ),
+  /* Copies at once, over every demo that shares the control database. */
+  ADMINIUM_DEMO_MAX_COPIES: z.preprocess(
+    emptyToUndefined,
+    z.coerce.number({ error: 'must be a whole number' }).int('must be a whole number').min(1).max(10_000).optional().transform((value) => value ?? 300),
+  ),
+  /*
    * The user's own verified domains, honoured with or
    * without trial mode: plain lower-case host names, no wildcard, address,
    * port or path.
@@ -1764,6 +1832,19 @@ export const envSchema = z.object({
     if (env.ADMINIUM_TRIAL_MODE && env.ADMINIUM_HOSTED_MODE) {
       need(true, 'ADMINIUM_HOSTED_MODE', 'is on as well as ADMINIUM_TRIAL_MODE: a server is a trial or a paid installation, not both. Switch one off.');
     }
+    if (env.ADMINIUM_DEMO_MODE) {
+      need(env.ADMINIUM_TRIAL_MODE, 'ADMINIUM_TRIAL_MODE', 'is on as well as ADMINIUM_DEMO_MODE: a server is a trial or a demo, not both. Switch one off.');
+      need(env.ADMINIUM_HOSTED_MODE, 'ADMINIUM_HOSTED_MODE', 'is on as well as ADMINIUM_DEMO_MODE: a server is a paid installation or a demo, not both. Switch one off.');
+      need(env.ADMINIUM_META_URL === undefined || !/^postgres(?:ql)?:\/\//.test(env.ADMINIUM_META_URL), 'ADMINIUM_META_URL', 'must be a postgres:// address in demo mode: each visitor gets a PostgreSQL database copied from the template.');
+      need(env.ADMINIUM_DEMO_CONTROL_URL === undefined, 'ADMINIUM_DEMO_CONTROL_URL', 'is required in demo mode: the database that remembers which visitor has which copy, with a login that may create databases, e.g. postgres://demo:password@pg:5432/demo_control');
+      need(env.ADMINIUM_DEMO_TEMPLATE === undefined, 'ADMINIUM_DEMO_TEMPLATE', 'is required in demo mode: the database each visitor\'s copy is made from, e.g. shop_template');
+      const store = databaseNameOf(env.ADMINIUM_META_URL);
+      need(
+        env.ADMINIUM_DEMO_TEMPLATE !== undefined && (store === env.ADMINIUM_DEMO_TEMPLATE || databaseNameOf(env.ADMINIUM_DEMO_CONTROL_URL) === env.ADMINIUM_DEMO_TEMPLATE),
+        'ADMINIUM_DEMO_TEMPLATE',
+        'is a database this server opens itself (ADMINIUM_META_URL or ADMINIUM_DEMO_CONTROL_URL), and PostgreSQL copies no database in use. Give the template a database of its own.',
+      );
+    }
     if (env.ADMINIUM_TRIAL_MODE) {
       need(
         env.ADMINIUM_SOURCE_POOL_MAX !== undefined && env.ADMINIUM_SOURCE_POOL_MAX > TRIAL_SOURCE_POOL_MAX,
@@ -1788,8 +1869,8 @@ export const envSchema = z.object({
       'ADMINIUM_OPERATOR_SMTP_URL',
       'is required with ADMINIUM_OPERATOR_MAIL_FROM: the mail server that sends from it, e.g. smtp://user:password@mail.example.com:587',
     );
-    if (env.ADMINIUM_TRIAL_MODE || env.ADMINIUM_HOSTED_MODE) {
-      const which = env.ADMINIUM_TRIAL_MODE ? 'trial mode' : 'hosted mode';
+    if (env.ADMINIUM_TRIAL_MODE || env.ADMINIUM_HOSTED_MODE || env.ADMINIUM_DEMO_MODE) {
+      const which = env.ADMINIUM_DEMO_MODE ? 'demo mode' : env.ADMINIUM_TRIAL_MODE ? 'trial mode' : 'hosted mode';
       need(env.ADMINIUM_PUBLIC_ORIGIN === undefined, 'ADMINIUM_PUBLIC_ORIGIN', `is required in ${which}: the operator's address for this instance, e.g. https://shop.example.com`);
       need((env.ADMINIUM_DATABASE_HOSTS ?? []).length === 0, 'ADMINIUM_DATABASE_HOSTS', `is required in ${which}: the only database hosts connections may reach, e.g. pg-trials:5432`);
       need(
@@ -1913,6 +1994,16 @@ function namesNoLogin(url: string | undefined): boolean {
   }
 }
 
+/** The database a DSN names, or null. */
+function databaseNameOf(url: string | undefined): string | null {
+  if (url === undefined) return null;
+  try {
+    return parseDsn(url).database;
+  } catch {
+    return null;
+  }
+}
+
 export type Env = z.infer<typeof envSchema>;
 
 /** One problem with the environment, as the boot's table names it. */
@@ -1947,14 +2038,18 @@ const isSet = (value: string | undefined): value is string => value !== undefine
  * Saying what a profile implies (`ADMINIUM_NETWORK_POLICY=strict`) is no
  * contradiction, and passes.
  */
+/** What a demo is never given: AI and Studio keys, mail servers, the video service, an address of the operator's to call. */
+const DEMO_REFUSED_ENV = /^ADMINIUM_(?:AI_|STUDIO_|VIDEO_|OPERATOR_(?:SMTP_URL|MAIL_FROM|EVENTS_URL|EMAIL_MAX_PER_DAY)|SUPABASE_CONNECT_URL|YOUR_DATABASE|DESIGNER_START_)/;
+
 /** `NODE_OPTIONS` holding heap sizes and nothing else, such as the Docker image's `--max-old-space-size=512`. */
 const HEAP_ONLY_NODE_OPTIONS = /^\s*(?:--max-(?:old|semi)-space-size=\d{1,6}\s*)+$/;
 
 export function profileIssues(raw: Readonly<Record<string, string | undefined>>): EnvProblem[] {
   const trial = TRUTHY.has(raw['ADMINIUM_TRIAL_MODE'] ?? '');
   const hosted = TRUTHY.has(raw['ADMINIUM_HOSTED_MODE'] ?? '');
+  const demo = TRUTHY.has(raw['ADMINIUM_DEMO_MODE'] ?? '');
   const problems: EnvProblem[] = [];
-  for (const name of trial || hosted ? OPERATOR_DECIDED_ENV : NEW_OPERATOR_ENV) {
+  for (const name of trial || hosted || demo ? OPERATOR_DECIDED_ENV : NEW_OPERATOR_ENV) {
     const value = raw[name];
     const found = value === undefined ? null : CONTROL_CHARACTER.exec(value);
     if (found !== null) {
@@ -1968,9 +2063,14 @@ export function profileIssues(raw: Readonly<Record<string, string | undefined>>)
       if (isSet(raw[name])) problems.push({ variable: name, problem: 'is set, but ADMINIUM_TRIAL_MODE is off, so it does nothing. Set ADMINIUM_TRIAL_MODE=on as well, or remove this variable.' });
     }
   }
-  if (!trial && !hosted) return problems;
+  if (!demo) {
+    for (const name of DEMO_ONLY_ENV) {
+      if (isSet(raw[name])) problems.push({ variable: name, problem: 'is set, but ADMINIUM_DEMO_MODE is off, so it does nothing. Set ADMINIUM_DEMO_MODE=on as well, or remove this variable.' });
+    }
+  }
+  if (!trial && !hosted && !demo) return problems;
 
-  const which = trial ? 'trial mode' : 'hosted mode';
+  const which = demo ? 'demo mode' : trial ? 'trial mode' : 'hosted mode';
   const refuse = (name: string, why: string): void => {
     problems.push({ variable: name, problem: `cannot be set in ${which}: ${why}` });
   };
@@ -1989,14 +2089,24 @@ export function profileIssues(raw: Readonly<Record<string, string | undefined>>)
   }
   if (word('ADMINIUM_NETWORK_POLICY') === 'open') refuse('ADMINIUM_NETWORK_POLICY', 'it is strict there. Remove it, or set strict.');
   if (word('ADMINIUM_LOCAL_DATABASES') === 'setting') refuse('ADMINIUM_LOCAL_DATABASES', 'databases on this server are off there, and only ADMINIUM_DATABASE_HOSTS counts. Remove it, or set off.');
+  if (demo) {
+    // Anybody is its admin: nothing it could be billed for or send from is given to it.
+    for (const name of Object.keys(raw)) {
+      if (isSet(raw[name]) && DEMO_REFUSED_ENV.test(name)) refuse(name, 'a demo has no AI, sends no mail and calls no other service. Remove it.');
+    }
+    if (word('ADMINIUM_DESIGNER') === 'live') refuse('ADMINIUM_DESIGNER', 'a demo\'s setup is locked, and it has no AI. Remove it, or set off.');
+    if (TRUTHY.has(word('ADMINIUM_OPERATOR_PROJECT'))) refuse('ADMINIUM_OPERATOR_PROJECT', 'a demo serves the app in its template, not a project. Remove it.');
+  }
+  if (trial || demo) {
+    if (TRUTHY.has(word('ADMINIUM_TELEMETRY'))) refuse('ADMINIUM_TELEMETRY', `a ${demo ? 'demo' : 'trial'} sends no usage data. Remove it, or set off.`);
+    for (const name of ['ADMINIUM_MAP_SERVER', 'ADMINIUM_ROUTING_SERVER']) {
+      if (isSet(raw[name]) && word(name) !== MAP_SERVER_OFF) refuse(name, `a ${demo ? 'demo makes no outgoing calls' : 'trial makes no outgoing calls but the operator’s'}. Remove it, or set off.`);
+    }
+  }
   if (trial) {
     // A trial's mail goes through the trial relay alone: the operator's mail server is for an installation that is not a trial.
     for (const name of ['ADMINIUM_OPERATOR_SMTP_URL', 'ADMINIUM_OPERATOR_MAIL_FROM', 'ADMINIUM_OPERATOR_EMAIL_MAX_PER_DAY']) {
       if (isSet(raw[name])) refuse(name, 'a trial sends mail through the trial relay (ADMINIUM_TRIAL_SMTP_URL and ADMINIUM_TRIAL_MAIL_FROM). Remove it.');
-    }
-    if (TRUTHY.has(word('ADMINIUM_TELEMETRY'))) refuse('ADMINIUM_TELEMETRY', 'a trial sends no usage data. Remove it, or set off.');
-    for (const name of ['ADMINIUM_MAP_SERVER', 'ADMINIUM_ROUTING_SERVER']) {
-      if (isSet(raw[name]) && word(name) !== MAP_SERVER_OFF) refuse(name, 'a trial makes no outgoing calls but the operator’s. Remove it, or set off.');
     }
   }
   return problems;
@@ -2011,18 +2121,27 @@ export function profileIssues(raw: Readonly<Record<string, string | undefined>>)
  *
  *  - both profiles: `ADMINIUM_NETWORK_POLICY=strict`, `ADMINIUM_LOCAL_DATABASES=off`;
  *  - trial mode: `ADMINIUM_TELEMETRY=off` and no map or routing server;
- *    pools of 3 against a source and the meta store unless set lower.
+ *    pools of 3 against a source and the meta store unless set lower;
+ *  - demo mode: the same, and no network features, deploy link, presence or
+ *    scheduler.
  */
 export function enforceProfile(env: Env): Env {
-  if (!env.ADMINIUM_TRIAL_MODE && !env.ADMINIUM_HOSTED_MODE) return env;
+  if (!env.ADMINIUM_TRIAL_MODE && !env.ADMINIUM_HOSTED_MODE && !env.ADMINIUM_DEMO_MODE) return env;
   const enforced: Env = { ...env, ADMINIUM_NETWORK_POLICY: 'strict', ADMINIUM_LOCAL_DATABASES: 'off' };
-  if (env.ADMINIUM_TRIAL_MODE) {
+  if (env.ADMINIUM_TRIAL_MODE || env.ADMINIUM_DEMO_MODE) {
     // Small pools on the operator's shared servers: what an unset variable reads as; the operator may set less.
     enforced.ADMINIUM_SOURCE_POOL_MAX = env.ADMINIUM_SOURCE_POOL_MAX ?? TRIAL_SOURCE_POOL_MAX;
     enforced.ADMINIUM_META_POOL_MAX = env.ADMINIUM_META_POOL_MAX ?? TRIAL_META_POOL_MAX;
     enforced.ADMINIUM_TELEMETRY = false;
     enforced.ADMINIUM_MAP_SERVER = MAP_SERVER_OFF;
     enforced.ADMINIUM_ROUTING_SERVER = MAP_SERVER_OFF;
+  }
+  if (env.ADMINIUM_DEMO_MODE) {
+    enforced.ADMINIUM_NETWORK_FEATURES = false;
+    enforced.ADMINIUM_DEPLOY_LINK = false;
+    enforced.ADMINIUM_PRESENCE = false;
+    // A job has no visitor, so it would run on the content every visitor starts from.
+    enforced.ADMINIUM_SCHEDULER = false;
   }
   return enforced;
 }
@@ -2106,6 +2225,11 @@ const ENV_HINTS: Record<string, string> = {
   ADMINIUM_OPERATOR_MAIL_FROM: 'the address your mail server pins for this installation, e.g. shop-7f3a9c@mail.example.com (needed with ADMINIUM_OPERATOR_SMTP_URL)',
   ADMINIUM_OPERATOR_EMAIL_MAX_PER_DAY: 'mail people write, a day, through ADMINIUM_OPERATOR_SMTP_URL (default 500; account mail is not counted)',
   ADMINIUM_HOSTED_MODE: `one of ${BOOLEANISH.join(', ')} (default off; on runs a paid installation on the operator's server: needs ADMINIUM_PUBLIC_ORIGIN and ADMINIUM_DATABASE_HOSTS)`,
+  ADMINIUM_DEMO_MODE: `one of ${BOOLEANISH.join(', ')} (default off; on runs a public demo, one PostgreSQL database per visitor: needs ADMINIUM_META_URL, ADMINIUM_DEMO_CONTROL_URL, ADMINIUM_DEMO_TEMPLATE, ADMINIUM_PUBLIC_ORIGIN and ADMINIUM_DATABASE_HOSTS)`,
+  ADMINIUM_DEMO_CONTROL_URL: 'the database that remembers which visitor has which copy, postgres://user:password@host:5432/demo_control; its login creates and drops databases (demo mode only)',
+  ADMINIUM_DEMO_TEMPLATE: 'the database each visitor\'s copy is made from, on the same server, e.g. shop_template (demo mode only)',
+  ADMINIUM_DEMO_ACCOUNTS: 'the accounts the sign-in page shows, [{"label":"Owner","email":"owner@example.com","password":"demo-password"}] (demo mode only)',
+  ADMINIUM_DEMO_MAX_COPIES: 'visitors\' copies at once, over every demo on the control database (default 300; demo mode only)',
   ADMINIUM_OPERATOR_DOMAINS: 'CSV of the user\'s own verified domains: plain lower-case host names, e.g. shop.example.com',
   ADMINIUM_PREVIEW_ORIGIN: 'the address the Designer\'s preview is served on, on a different site from ADMINIUM_PUBLIC_ORIGIN, e.g. https://shop.preview-example.com (needs ADMINIUM_PUBLIC_ORIGIN)',
   ADMINIUM_OPERATOR_ORIGIN: 'the operator\'s own admin page, e.g. https://operator.example.com: it may frame a held package\'s preview, and nothing else (needs ADMINIUM_PREVIEW_ORIGIN)',
