@@ -118,13 +118,13 @@ describe.each(LEGS)('a removal while Adminium is at work — %s', (dialect, avai
   const jobMakes = async (ref: string, values: Record<string, unknown>) =>
     (await createWriteService(writeStores(s!.meta)).create({ target: await at(ref), values, context, announce: async () => {} }))['id'];
   /** The same in two steps, as a job has them: the row in, then the entry. */
-  const jobMakesUnlisted = async (ref: string, values: Record<string, unknown>) => {
+  const jobMakesUnlisted = async (ref: string, values: Record<string, unknown>, slow?: KyselyPlugin) => {
     const target = await at(ref);
     const classes = await at('classes');
     const lists = await sampleListsNaming(s!.meta, plain.db, s!.connectionId, classes.table, { id: await idOf('classes', 'title', 'Yoga') });
     expect(lists).toHaveLength(1);
     const row = await insertRow(plain.db, plain.dialect, target.table, values as never);
-    return () => listRuleMadeRow(s!.meta, target, { id: row['id'] }, lists, Date.now());
+    return () => listRuleMadeRow(s!.meta, slow === undefined ? target : { ...target, db: target.db.withPlugin(slow) }, { id: row['id'] }, lists, Date.now());
   };
 
   it.runIf(available)('takes a row a job makes while it looks, and what that row names', async () => {
@@ -156,6 +156,27 @@ describe.each(LEGS)('a removal while Adminium is at work — %s', (dialect, avai
       if (nth !== 1) return;
       const enter = await jobMakesUnlisted('bookings', { class_id: yoga, person_id: eva });
       entered = new Promise((resolve) => setTimeout(resolve, 80)).then(enter);
+    };
+    expect(await remove()).toMatchObject({ kept: 0, later: false });
+    await entered;
+    expect(await left()).toEqual(NOTHING);
+  }, 120_000);
+
+  it.runIf(available)('waits longer for it on a busy machine, where the entry itself takes a second', async () => {
+    await start();
+    const [yoga, eva] = [await idOf('classes', 'title', 'Yoga'), await idOf('people', 'name', 'Eva')];
+    const slow: KyselyPlugin = {
+      transformQuery: ({ node }) => node,
+      transformResult: async ({ result }) => {
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        return result;
+      },
+    };
+    let entered: Promise<unknown> = Promise.resolve();
+    onRead = async (nth) => {
+      if (nth !== 1) return;
+      const enter = await jobMakesUnlisted('bookings', { class_id: yoga, person_id: eva }, slow);
+      entered = enter();
     };
     expect(await remove()).toMatchObject({ kept: 0, later: false });
     await entered;

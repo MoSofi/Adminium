@@ -98,7 +98,7 @@ import { createAppFiles, type AppFiles } from './app-files.js';
 import { roleSlugFor } from './manifest-roles.js';
 import { tableOfReal } from '../installs/table-id.js';
 import { typedWhileRehearsing, type ListedRow } from './sample-by-hand.js';
-import { asDb, canonicalJson, entryKey, hashRow, isReceipts, keyIdOf, LEDGER_DATES_AS_DAYS, normaliseValue, REF_WIDTH, rehashSampleRow, safeJson, type LedgerRow } from './sample-ledger.js';
+import { asDb, canonicalJson, entryKey, hashRow, isReceipts, keyIdOf, LEDGER_DATES_AS_DAYS, normaliseValue, REF_WIDTH, rehashSampleRow, safeJson, writingWithin, type LedgerRow } from './sample-ledger.js';
 import type { AppStore } from './store.js';
 import { applyOverrides, type EffectiveModel } from '../connections/effective-schema.js';
 import { runIntrospection } from '../connections/introspect.js';
@@ -179,6 +179,8 @@ const JOB_WAIT_MS = 300_000;
 const PREVIEW_WAIT_MS = 8_000;
 /** A row a job has written is entered in the list a moment later: how long a removal gives it. */
 const LIST_SETTLES_MS = 250;
+/** …and for how long at most, when Adminium is seen writing on the same database all the while. */
+const LIST_SETTLES_AT_MOST_MS = 5_000;
 
 /** What a removal is told. */
 export interface RemoveOptions {
@@ -2800,7 +2802,11 @@ export function createSampleDataService(deps: SampleDataDeps) {
       const shared = await alsoAnothers(app, connectionId, handle, view, names, resolved);
       const rows = resolved.filter((row) => !shared.has(row.seq));
       const analysis = await analyse(handle, view, names, rows, opts.keepChanged, await deps.storedRefs?.(connectionId), typedAmong(connectionId), stays);
-      if (analysis.used.size > 0 || analysis.changed.size > 0) await pause(LIST_SETTLES_MS);
+      if (analysis.used.size > 0 || analysis.changed.size > 0) {
+        const enough = Date.now() + LIST_SETTLES_AT_MOST_MS;
+        do await pause(LIST_SETTLES_MS);
+        while (writingWithin(connectionId, LIST_SETTLES_MS) && Date.now() < enough);
+      }
       const print = listPrint(read);
       const moving = listPrint(await ledgerRows(handle, list)) !== print;
       if (!moving || Date.now() >= opts.until) return { all, names, ghosts, shared, rows, analysis, print, moving };
