@@ -713,7 +713,8 @@ test('a template is built only after its plan is approved, and what goes beyond 
     roles: [{ role: 'staff', tables: ['products', 'subscribers'] }],
   });
   // The app has no customer side yet: the model is told to add one, and use_html_site again.
-  expect(claudeResults.find((result) => result.tool === 'use_html_site' && result.input['plan'] !== undefined)?.content).toContain('call add_side for the customer side');
+  // Waited for: the plan is on disk before the tool's answer is on its way to the model.
+  await expect.poll(() => claudeResults.find((result) => result.tool === 'use_html_site' && result.input['plan'] !== undefined)?.content ?? '', { timeout: 30_000 }).toContain('call add_side for the customer side');
   expect(project.exists(`apps/${SHOP_KEY}/customer/src/site`)).toBe(false);
   releaseBuild();
 
