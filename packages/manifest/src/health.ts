@@ -78,7 +78,7 @@ export const healthSchema = z
     /** The forms add-on that asks and keeps the answers. */
     addOn: z.string().regex(/^[a-z][a-z0-9-]{1,79}$/, 'an add-on key'),
     consents: z.object({ table: refSchema, person: refSchema, answer: refSchema, version: refSchema, givenBy: refSchema, confirmedAt: refSchema }).strict(),
-    /** Where on the app's customer side a person looks at their answers: a mail that asks whether they are still right leads there. Its first page when left out. */
+    /** Where on the app's customer side a person looks at their answers: a mail that asks whether they are still right leads there. Its first page when left out. The address is in the mail, so it may not say what it is about. */
     page: returnToSchema.optional(),
     age: z.object({ born: refSchema, own: z.union([z.number().int().min(0).max(18), settingRefSchema]), alone: z.number().int().min(13).max(HEALTH_ALONE_MAX) }).strict(),
     kept: z.object({ by: z.array(keptBySchema).min(1).max(8), days: z.number().int().min(1).max(HEALTH_DAYS_MAX), months: z.number().int().min(1).max(HEALTH_MONTHS_MAX) }).strict(),
@@ -105,6 +105,7 @@ export function healthIssues(m: HealthManifest, index: TableIndex): ReferenceIss
   if (![...(m.addOns?.requires ?? []), ...(m.addOns?.suggests ?? [])].some((need) => need.key === health.addOn)) {
     out.push({ path: at('addOn'), message: `"${health.addOn}" is not an add-on this manifest names: add it to addOns.requires or addOns.suggests` });
   }
+  if (health.page !== undefined && /health/i.test(health.page)) out.push({ path: at('page'), message: `"${health.page}" is in the mail that asks whether the answers are still right, for anybody who sees it: use an address that does not say it is about health, such as "/me"` });
   const { consents } = health;
   const table = index.table(consents.table) as { columns: readonly HealthColumn[]; special?: Special } | undefined;
   if (table === undefined) {

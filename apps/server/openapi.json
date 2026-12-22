@@ -174779,7 +174779,7 @@
         "tags": [
           "forms"
         ],
-        "description": "Whether mail a stranger causes goes, whether strangers can reach the pages, whether the privacy notice is set, the public address, the listed websites, and the roles a form may tell. For a signed-in person who may read the forms of an installed forms add-on.",
+        "description": "Whether mail a stranger causes goes, whether strangers can reach the pages, whether the privacy notice is set, the public address, the listed websites, the roles a form may tell, and the apps that ask health questions with how long they keep the answers. For a signed-in person who may read the forms of an installed forms add-on.",
         "responses": {
           "200": {
             "description": "Default Response",
@@ -174879,6 +174879,33 @@
                             ],
                             "additionalProperties": false
                           }
+                        },
+                        "health": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "app": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "days": {
+                                "type": "number"
+                              },
+                              "months": {
+                                "type": "number"
+                              }
+                            },
+                            "required": [
+                              "app",
+                              "name",
+                              "days",
+                              "months"
+                            ],
+                            "additionalProperties": false
+                          }
                         }
                       },
                       "required": [
@@ -174887,7 +174914,8 @@
                         "notice",
                         "publicOrigin",
                         "websites",
-                        "roles"
+                        "roles",
+                        "health"
                       ],
                       "additionalProperties": false
                     }

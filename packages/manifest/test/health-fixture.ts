@@ -155,7 +155,7 @@ export function studioManifest(over: Doc = {}): Doc {
     health: {
       addOn: 'forms',
       consents: { table: 'health_consents', person: 'person_id', answer: 'answer_id', version: 'consent_version', givenBy: 'given_by_id', confirmedAt: 'confirmed_at' },
-      page: '/me/health',
+      page: '/me/about-you',
       age: { born: 'born_on', own: { table: 'settings', column: 'consent_age' }, alone: 18 },
       kept: {
         by: [

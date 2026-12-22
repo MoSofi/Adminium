@@ -111,10 +111,11 @@ describe.each(LEGS)('asked whether health answers are still right — %s', (dial
     const [mail, ...more] = await mails();
     expect(more).toEqual([]);
     expect(mail).toMatchObject({ to: 'lena@mail.example', locale: 'en_US', template: 'still-right' });
-    expect(mail!.all).toContain('https://studio.example/apps/studio/customer/me/health');
+    expect(mail!.all).toContain('https://studio.example/apps/studio/customer/me/about-you');
     expect(mail!.all).toContain(new Intl.DateTimeFormat('en-US', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Berlin' }).format(monthsAfter(now, 12)));
     // Neither what they said, what they were asked, the form's title, nor who they are.
-    for (const never of [MARKER, 'Your health', 'instructor', 'Lena', 'health answers']) expect(mail!.all, never).not.toContain(never);
+    for (const never of [MARKER, 'Your health', 'instructor', 'Lena']) expect(mail!.all, never).not.toContain(never);
+    expect(mail!.all).not.toMatch(/health/i);
     // Every hour after, and until the end: not again.
     for (const days of [29, 15, 1]) expect(await w.sweep(before(days))).toEqual({});
     expect(await mails()).toEqual([]);
