@@ -22,11 +22,14 @@
  * transaction: an agreement landing at the same moment waits on the answers'
  * row and finds it gone, so no consent is left pointing at nothing.
  */
+import { createHash } from 'node:crypto';
+
 import type { Dialect } from '@adminium/engine';
 import { checkAnswer, type Form } from '@adminium/add-on-contracts/forms';
 import { sql, type Kysely } from 'kysely';
 
 import type { SourceDatabase } from '../connections/manager.js';
+import { ConflictError } from '../errors.js';
 import type { Row } from '../crud/mask.js';
 import { readInstant } from '../crud/moments.js';
 import { bindWriteValue } from '../crud/write-values.js';
@@ -155,6 +158,17 @@ async function putConsent(db: Db, dialect: Dialect, setup: HealthSetup, personKe
   });
 }
 
+/** A yes to answers that are there: to these words of the consent, and to the answers as they were shown. */
+export interface HealthYes {
+  consent: boolean;
+  version: number;
+  /** {@link markOf} of what was read. */
+  seen: string;
+}
+
+/** What is there is not what was read. */
+const changed = (): ConflictError => new ConflictError('The answers changed since they were shown; look again.', 'WRITE_CONFLICT', { retry: true });
+
 export interface HealthGiven {
   language: string;
   values: unknown;
@@ -211,8 +225,20 @@ export async function giveAnswers(at: { db: Db; dialect: Dialect; setup: HealthS
   return { agreed, version: health.version };
 }
 
+/**
+ * What stands for the answers as somebody was shown them: sent with them, and
+ * sent back with a yes, so a yes is to what was read. Answers given again are a
+ * new row, and so another mark, whether or not they say the same. It says
+ * nothing by itself.
+ */
+export function markOf(setup: Pick<HealthSetup, 'answers'>, row: Row): string {
+  return createHash('sha256')
+    .update(JSON.stringify([String(row[setup.answers.primaryKey[0]!]), msOf(row['given_at']), answersShown(row)]))
+    .digest('base64url');
+}
+
 /** The second yes: by the guardian where the person answered, by the person where a guardian did. */
-export async function agreeToAnswers(at: { db: Db; dialect: Dialect; setup: HealthSetup; person: Row; own: number; clock: HealthClock }, actor: HealthActor, given: Pick<HealthGiven, 'consent' | 'version'>): Promise<{ version: number }> {
+export async function agreeToAnswers(at: { db: Db; dialect: Dialect; setup: HealthSetup; person: Row; own: number; clock: HealthClock }, actor: HealthActor, given: HealthYes): Promise<{ version: number }> {
   const { setup, clock } = at;
   const band = bandOf(setup, at.person, at.own, clock);
   mayDecide(band, actor);
@@ -225,6 +251,7 @@ export async function agreeToAnswers(at: { db: Db; dialect: Dialect; setup: Heal
     // Nothing waits, or it waits for the other one.
     if (row === null || filled(row['agreed_at']) || filled(row['given_by']) === (actor.is === 'guardian')) throw new HealthRefused('nothing');
     if (given.consent !== true) throw new HealthRefused('consent');
+    if (given.seen !== markOf(setup, row)) throw changed();
     if (given.version !== Number(row['consent_version'])) throw new HealthRefused('version');
     const moved = await onSpecialRows(setup.answers, () =>
       db
@@ -234,14 +261,15 @@ export async function agreeToAnswers(at: { db: Db; dialect: Dialect; setup: Heal
         .where(sql.ref('agreed_at'), 'is', null)
         .executeTakeFirst(),
     );
-    if (Number(moved.numUpdatedRows) !== 1) throw new HealthRefused('nothing');
+    // Named by its key, which answers given again do not keep: put in their place meanwhile, there is no such row to agree to.
+    if (Number(moved.numUpdatedRows) !== 1) throw changed();
     await putConsent(db, at.dialect, setup, personKey, row, clock.now);
     return { version: Number(row['consent_version']) };
   });
 }
 
 /** "Still right": twelve months more, under the consent as it reads now. */
-export async function confirmAnswers(at: { db: Db; dialect: Dialect; setup: HealthSetup; form: { id: string; form: Form } | null; person: Row; own: number; clock: HealthClock }, actor: HealthActor, given: Pick<HealthGiven, 'consent' | 'version'>): Promise<{ version: number }> {
+export async function confirmAnswers(at: { db: Db; dialect: Dialect; setup: HealthSetup; form: { id: string; form: Form } | null; person: Row; own: number; clock: HealthClock }, actor: HealthActor, given: HealthYes): Promise<{ version: number }> {
   const { setup, clock } = at;
   const band = bandOf(setup, at.person, at.own, clock);
   mayDecide(band, actor);
@@ -256,6 +284,7 @@ export async function confirmAnswers(at: { db: Db; dialect: Dialect; setup: Heal
     const db = trx as unknown as Db;
     const row = await answerOf(db, setup, personKey);
     if (row === null || !filled(row['agreed_at'])) throw new HealthRefused('nothing');
+    if (given.seen !== markOf(setup, row)) throw changed();
     const language = typeof row['language'] === 'string' ? row['language'] : '';
     const next: Row = {
       consent_version: health.version,
@@ -266,7 +295,7 @@ export async function confirmAnswers(at: { db: Db; dialect: Dialect; setup: Heal
     };
     const moved = await onSpecialRows(setup.answers, () => db.updateTable(setup.answers.id as never).set(next as never).where(sql.ref(key), '=', row[key] as never).executeTakeFirst());
     // MySQL counts the rows it changed: a second press in the same second changes none, and is no refusal.
-    if (Number(moved.numUpdatedRows) !== 1 && (await answerOf(db, setup, personKey)) === null) throw new HealthRefused('nothing');
+    if (Number(moved.numUpdatedRows) !== 1 && (await answerOf(db, setup, personKey))?.[key] !== row[key]) throw changed();
     await putConsent(db, at.dialect, setup, personKey, { ...row, ...next }, clock.now);
   });
   return { version: health.version };
@@ -283,7 +312,6 @@ export async function withdrawAnswers(at: { db: Db; setup: HealthSetup; person: 
 
 /** Why a person's answers go: nothing holds them any more, nobody confirmed them, the second yes never came. */
 export type HealthDue = 'ended' | 'unconfirmed' | 'waited';
-
 
 /** Whether something of the app still holds a person's answers, and if not, the day the last of it ended (null: nothing ever held them). */
 export async function heldUntil(db: Db, setup: HealthSetup, personKey: string, clock: HealthClock): Promise<{ held: true } | { held: false; ended: string | null }> {
