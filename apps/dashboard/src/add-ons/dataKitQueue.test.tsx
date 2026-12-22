@@ -176,9 +176,38 @@ describe('at a sign-out', () => {
       deleteDatabase: (name: string) => soon(void stores.delete(name)),
     });
     expect(await unsentSaves('usr_dana')).toBe(3);
-    await clearSaves('usr_dana');
+    expect(await clearSaves('usr_dana')).toBe(0);
     expect([...stores.keys()]).toEqual(['adminium-queue:add-on.deliveries:cnx_1:usr_omar', 'adminium-queue:crm:cnx_1:usr_dana', 'something-else']);
     expect(await unsentSaves('usr_dana')).toBe(0);
+  });
+
+  it('finds them in a browser that cannot list its databases, and says when one could not be deleted', async () => {
+    const DANA = 'adminium-queue:add-on.deliveries:cnx_1:usr_dana';
+    // Drawing the page is what notes its store.
+    await session();
+    expect(JSON.parse(localStorage.getItem('adminium-queues') ?? '[]')).toEqual([DANA]);
+    let held = true;
+    const stores = new Map([[DANA, [{ state: 'waiting' }]]]);
+    const answering = <T,>(result: T, how: 'onsuccess' | 'onblocked' | 'onerror' = 'onsuccess') => {
+      const request: { result: T } & Partial<Record<'onsuccess' | 'onblocked' | 'onerror', () => void>> = { result };
+      queueMicrotask(() => request[how]?.());
+      return request;
+    };
+    vi.stubGlobal('indexedDB', {
+      open: (name: string) =>
+        stores.has(name)
+          ? answering({ objectStoreNames: { contains: () => true }, close: () => undefined, transaction: () => ({ objectStore: () => ({ getAll: () => answering(stores.get(name)) }) }) })
+          : answering(null, 'onerror'),
+      deleteDatabase: (name: string) => (held ? answering(undefined, 'onblocked') : answering(void stores.delete(name))),
+    });
+    expect(await unsentSaves('usr_omar')).toBe(0);
+    expect(await unsentSaves('usr_dana')).toBe(1);
+    // Another tab holds it: said, and looked for again at the next sign-out.
+    expect(await clearSaves('usr_dana')).toBe(1);
+    held = false;
+    expect(await clearSaves('usr_dana')).toBe(0);
+    expect(stores.size).toBe(0);
+    expect(localStorage.getItem('adminium-queues')).toBeNull();
   });
 
   it('is asked nothing in a browser that keeps none', async () => {

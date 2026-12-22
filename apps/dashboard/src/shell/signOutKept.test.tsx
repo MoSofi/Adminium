@@ -11,12 +11,12 @@ import { createAppRouter } from '../app/router.js';
 import { installTestI18n } from '../i18n/testing.js';
 import { jsonResponse, makeBootstrap } from '../test/fixtures.js';
 
-const device = vi.hoisted(() => ({ unsent: 0, cleared: [] as string[] }));
+const device = vi.hoisted(() => ({ unsent: 0, cleared: [] as string[], left: 0 }));
 vi.mock('../add-ons/deviceSaves.js', () => ({
   unsentSaves: () => Promise.resolve(device.unsent),
   clearSaves: (person: string) => {
     device.cleared.push(person);
-    return Promise.resolve();
+    return Promise.resolve(device.left);
   },
 }));
 
@@ -73,6 +73,15 @@ describe('signing out', () => {
     await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Sign out and delete them' }));
     await waitFor(() => expect(device.cleared).toEqual([makeBootstrap().user.id]));
     expect(posts.filter((url) => url.includes('logout'))).toHaveLength(1);
+  });
+
+  it('says on the sign-in page when something is left on the device', async () => {
+    device.unsent = 0;
+    device.left = 1;
+    await pressSignOut();
+    await waitFor(() => expect(device.cleared).toHaveLength(1));
+    expect(await screen.findByText(/still on this device. Close every other tab/)).toBeTruthy();
+    device.left = 0;
   });
 
   it('asks nothing when there is nothing left to send', async () => {
