@@ -7,7 +7,7 @@
  */
 import type { FormDefinitionInput } from '@adminium/add-on-contracts/forms';
 import { parseDatabaseModel } from '@adminium/engine';
-import { permissionsRepo, publicSessionsRepo, rolesRepo, settingsRepo, snapshotsRepo, usersRepo, type Dialect } from '@adminium/meta';
+import { permissionsRepo, publicSessionsRepo, rolesRepo, settingsRepo, snapshotsRepo, usersRepo } from '@adminium/meta';
 import { expect } from 'vitest';
 import type { Logger } from 'pino';
 
@@ -19,7 +19,7 @@ import { hashPublishableKey } from '../src/public-api/keys.js';
 import { matrixRowsFromGrants } from '../src/rbac/permissions.js';
 import { bindWriteValue } from '../src/crud/write-values.js';
 import { sweepHealth } from '../src/health/sweep.js';
-import { addOnHarness, type Harness } from './app-add-ons.helpers.js';
+import { addOnHarness, type Dialect, type Harness } from './app-add-ons.helpers.js';
 import { ADMIN_PASSWORD, adminPasswordHash, sessionCookie } from './auth-helpers.js';
 import { published } from './forms-door.helpers.js';
 import { servePublic, type Served } from './public-lane.helpers.js';
@@ -76,9 +76,11 @@ export interface StudioWorld {
   close(): Promise<void>;
 }
 
-export async function studioWorld(dialect: Dialect, opts: { logger?: Logger } = {}): Promise<StudioWorld> {
+export async function studioWorld(dialect: Dialect, opts: { logger?: Logger; change?: (manifest: Doc) => void } = {}): Promise<StudioWorld> {
   const h = await addOnHarness(dialect, { unbuiltWords: {} });
-  await h.stageApp(studioManifest());
+  const manifest = studioManifest();
+  opts.change?.(manifest);
+  await h.stageApp(manifest);
   const installed = await h.install('studio', '1.0.0', { publicAccess: true });
   expect(installed.statusCode, installed.body).toBe(200);
   const keyId = (installed.json() as { publicAccess: { keyId: string } }).publicAccess.keyId;

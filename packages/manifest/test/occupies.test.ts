@@ -128,15 +128,15 @@ describe('a table whose rows take a resource for a time', () => {
 
   it('takes two resources for the same time, and asks for the release that runs them', () => {
     const two = { resource: ['space_id', 'note'], start: 'starts_at', end: 'ends_at', countWhere: COUNTED };
-    expect(said(app(bookings(two), '0.4.6'))).toBe('');
-    expect(said(app(bookings({ resource: ['space_id', 'note'], day: 'day', until: 'last_day' }), '0.4.6'))).toBe('');
+    expect(said(app(bookings(two), '0.4.9'))).toBe('');
+    expect(said(app(bookings({ resource: ['space_id', 'note'], day: 'day', until: 'last_day' }), '0.4.9'))).toBe('');
     expect(installFloorWords(app(bookings(two))).map((found) => found.word)).toContain('table.occupies.two');
-    expect(said(app(bookings(two), '0.4.5'))).toContain('0.4.6');
+    expect(said(app(bookings(two), '0.4.5'))).toContain('0.4.9');
     expect(installFloorWords(app(bookings({ resource: 'space_id', day: 'day' }))).map((found) => found.word)).not.toContain('table.occupies.two');
   });
 
   it('refuses two resources that are one, are not there, are three, or come with one resource\'s hours', () => {
-    const two = (resource: unknown, more: Record<string, unknown> = {}) => said(app(bookings({ resource, day: 'day', ...more }), '0.4.6'));
+    const two = (resource: unknown, more: Record<string, unknown> = {}) => said(app(bookings({ resource, day: 'day', ...more }), '0.4.9'));
     expect(two(['space_id', 'space_id'])).toContain('two different columns');
     expect(two(['space_id', 'room_id'])).toContain('"bookings" has no column "room_id"');
     expect(two(['space_id', 'note', 'state'])).not.toBe('');

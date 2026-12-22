@@ -1827,7 +1827,7 @@ else that can be taken twice by mistake. Needs Adminium 0.3.28.
 
 | Field | Required | Rule |
 |---|---|---|
-| `resource` | yes | What is taken: a column of the table, usually a foreign key. Or two of them, `["teacher_id", "room_id"]`, for a row that takes both at once (needs Adminium 0.4.6); see below. |
+| `resource` | yes | What is taken: a column of the table, usually a foreign key. Or two of them, `["teacher_id", "room_id"]`, for a row that takes both at once (needs Adminium 0.4.9); see below. |
 | `start` | one of `start`, `day` | A `timestamptz` column: when the row starts, read in the venue's time zone. Comes with `minutes` or `end`, one of the two. |
 | `minutes` | with `start` | An `int` column: how long the row lasts. |
 | `end` | with `start` | A `timestamptz` column: when the row ends. It must be after the start. |
@@ -1901,7 +1901,7 @@ Needs Adminium 0.3.44.
 `timetable` sits on a table of dated rows (the classes of a studio) and makes them from a table of
 weekly slots: one row a slot a week, so many weeks ahead, on the venue's clock. It keeps the rows to
 come in step with their slot, leaves alone what somebody changed by hand, and writes down each row it
-could not make. Needs Adminium 0.4.6. An app's word only, never an add-on's.
+could not make. Needs Adminium 0.4.9. An app's word only, never an add-on's.
 
 ```json
 "timetable": {
@@ -1959,7 +1959,7 @@ nothing.
   hand stays.
 - Another weekday: an empty row moves to the new day of its week. One somebody is in stays on its day.
 - Switched off, ended, or a day that is closed: an empty row is deleted, or cancelled while other rows
-  still name it. One somebody is in stays until a person cancels it. If the slot or the day opens again,
+  still name it. One somebody is in stays until a person cancels it, or the last person takes their booking back. If the slot or the day opens again,
   the empty ones are made again.
 - A slot has one row a week. A week that has one already, a cancelled one too, gets no second: a
   cancelled class never comes back.
@@ -3568,6 +3568,25 @@ a person is read from:
 | a listing | `through`: `table` lists people against rows; `link` is the listing's column that equals this row's key, or this row's `on` column when it is not the key; `user` is the listing's staff column (or, with `person`, a link to a row that holds one). `from` and `to` are date columns of the listing: the listing counts from the first to the second, by the business's day, and either may be empty. `while` makes a listing row count only while another column of it holds one of some values (`{ "column": "kind", "in": ["helper"] }`) or is empty, or not (`{ "column": "ended_on", "isNull": true }`, for a nullable column): a member row whose end is set lists nobody, from that moment, on every read. Not the `user` or the `link` column. `while` needs Adminium 0.3.28. In place of `user`, `via`: a link of the listing, and the people of the row it points at are this row's people while the listing counts (a person is a teacher's while they hold a place in a class of the teacher's, or an active enrolment on a course of theirs). The row it points at is judged by its own ways; a listing's link takes none of the two links below, and a path crosses one at most. A rule's step to "the people listed" does not read such a listing. Needs Adminium 0.4.0-rc.19. `near` counts the listing around the day of a moment it holds: `{ "column": "starts_at", "daysBefore": 1, "daysAfter": 0 }` is from the day before a class to the end of its day, by the business's calendar (0 to 31 days either side; a `timestamptz` column). Needs Adminium 0.4.6. |
 | a parent | `via`: a link of this table. Whoever reaches the row it points at reaches this one. |
 
+**A stand-in.** A column way with `person` holds a writer who is limited on the table to themselves, so the
+front desk that runs a class's location could not put another teacher on it. `standIn` lets them, and only them:
+
+```json
+"belongs": [
+  { "through": { "table": "location_staff", "link": "location_id", "on": "location_id", "user": "user_id" } },
+  { "column": "teacher_id", "person": "user_id",
+    "standIn": { "roles": ["manager", "desk"], "place": "location_id",
+                 "among": { "table": "teacher_locations", "link": "teacher_id", "place": "location_id" } } }
+]
+```
+
+The writer holds one of `roles`, and is listed at the row's `place` by a `through` way on that column (with `on` and
+`user` alone), both where the row stands and where the save leaves it. The person they name is listed by `among` at
+that place: `link` holds what the column holds, `place` the place. They need no account. Anybody else is refused with
+`COLUMN_FORBIDDEN` (403): `details.reason` is `staff-column`, or `not-there` for a person not listed there. A teacher
+still neither gives a class away nor takes one, whatever role they hold at another location. The audit log keeps who
+put whom. Needs Adminium 0.4.9.
+
 A row is reached through at most two links (`via` of a table that is itself reached `via`
 another). The listing a way goes through cannot itself be reached through the table it lists
 for. Each staff column a way names, and each link a `via` follows, should be first in one of the
@@ -3838,7 +3857,8 @@ so is every other place in the manifest that names it: another table's link, cop
   `user`). Not `via`: whoever another table's row is given to later would read these rows too.
 - **A role** may be given `read`, `read_pii` and `delete`, each only as its own rows:
   `"limits": { "health_consents": { "rows": { "read": { "reach": "own" } } } }`. The owner needs no role. A
-  role an admin makes by hand with every row of the table reaches none.
+  role an admin makes by hand with every row of the table reaches none. Read through a listing with `while`, the role may not itself
+  set that column to a value that counts on a row that does not.
 - **On an add-on's table**, `appGrants` gives an app's role `read` and no more; the role reaches the
   rows through the app's own (`host`), again as its own.
 
@@ -5308,13 +5328,61 @@ may change a class's period on the install; how it ends stays the app's.
 | `what` | no | A keyed label: what the class holds, in a sentence. |
 | `tables` | yes | 1–24 of the app's tables. A table is in one class at most. |
 | `person` | no | For each of `tables`, the column linking a row to its person, so a hold on somebody keeps their rows. Left out: the class's rows belong to no person (below). |
-| `keep` | yes | `{ "n", "unit", "from" }`: `n` (1–1200) `days`, `months` or `years` from `from`, a path of 1–4 steps read from a row: links (`fk`), and last a `date` or `timestamptz` column. A row whose date is empty is never due. |
+| `keep` | yes | `{ "n", "unit", "from", "while"? }`: `n` (1–1200) `days`, `months` or `years` from `from`, a path of 1–4 steps read from a row: links (`fk`), and last a `date` or `timestamptz` column. A row whose date is empty is never due. |
 | `then` | yes | `delete` (the row goes), `empty` (the `empties` columns are blanked and the row stays) or `bundle` (the class is one unit, judged from its first table, such as a leave year and what was counted in it, and removed whole). |
 | `empties` | for `empty` | 1–64 columns to blank, each allowing no value on every table of the class. Only with `"then": "empty"`. |
 | `law` | no | `tax`, `health`, `contract` or `safety`: the law keeps these rows, so an erasure leaves them until the period ends. See [Kept by law](#kept-by-law). |
 
 A `delete` or `empty` class is swept table by table, so `from` must lead to a date from each of its
 tables. Needs Adminium 0.3.80.
+
+### Rows kept while something holds their person
+
+Staff's notes about a member may hold what nobody should keep once the member has left, and no column says when that was:
+a membership ended, a pack ran out, a last class was attended. `while` lists what holds a person. Their rows stay as long as one of
+them does, and go `n` after the last of it ended.
+
+```json
+{ "key": "notes",
+  "label": { "en-US": "Notes about members" },
+  "tables": ["notes"],
+  "person": { "notes": "person_id" },
+  "keep": { "n": 30, "unit": "days", "from": ["created_at"],
+    "while": [
+      { "table": "memberships", "person": "person_id",
+        "open": { "column": "status", "in": ["pending", "active", "past_due", "paused", "ending"] }, "ended": "ended_at" },
+      { "table": "order_lines", "person": "for_person_id",
+        "until": { "via": "order_id", "from": "paid_at", "days": "valid_days" } },
+      { "table": "bookings", "person": "person_id", "until": "starts_at",
+        "open": { "column": "state", "in": ["booked", "attended"] } } ] },
+  "then": "delete" }
+```
+
+Each entry reads as one of [`health.kept.by`](#health-questions). The period runs from the end of the last of them, or from `from` if
+that is later: a row is never younger than the period when it goes, and one about somebody nothing ever held goes that long after it was
+written. Somebody who comes back holds their rows again. A row of `while` that no longer holds and has no end day counts as nothing, so an app that adds its
+`ended` column in an update fills it for the rows that ended before. It is asked every night, on the business's calendar. A row that names nobody
+stays, and so does a row of somebody on hold (**Privacy → Records**).
+
+- **No copy is left.** There is no undo and no removed row's history, and the row's values are taken out of the audit log. The log still
+  says who changed which row and when, and one line says how many rows went, never whose. A row somebody deletes by hand before then
+  leaves its values in the log for the log's own time, so mark such a column [`personal`](#column-rules): the log never holds it.
+- **What cannot be read deletes nothing.** A source that is not there any more fails the class for that night, and **Privacy → Records**
+  says so.
+- **The owner may change the period**, to a week at least.
+
+A list that leaves something out deletes too soon, so the check refuses what it can know:
+
+| Refused | Why |
+|---|---|
+| Less than 7 days | A membership that lapses over a weekend is paid on Monday. |
+| The app's [memberships](/guides/memberships/) left out of `while`, or one of their running states left out of `in` | Somebody who is still a member would count as gone. |
+| A value the column does not have, a table of other people, or the class's own table in `while` | A slip in a word would leave nobody held. |
+| `law`, or a table with `keep` | What the law keeps is kept for the law's time. |
+| A `money` column, a number without gaps, legal texts, a file | The books, or bytes that would outlive the row. |
+| A table that payments, memberships, documents, a posting or any other rule names, that another table links to, or that a total is worked out from | Its rows count for something else. |
+
+Needs Adminium 0.4.6 (the word `recordClasses.while`).
 
 ### Rows that belong to no person
 

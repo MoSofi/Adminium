@@ -13,38 +13,39 @@
  * each string column at exactly its declared length for that reason.
  */
 import { sql } from 'kysely';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 
 import { ALL_MIGRATIONS, applyMigrations, assistantSessionsRepo, newId, usersRepo } from '../src/index.js';
-import { TEST_DIALECTS, type TestDb } from './helpers/db.js';
+import { migrateOnly, TEST_DIALECTS, useMetaDb, type TestDb } from './helpers/db.js';
 
 const T0 = 1_750_000_000_000;
 const PRE_0036 = ALL_MIGRATIONS.filter((m) => m.name < '0036_assistant_sessions');
 
 for (const dialect of TEST_DIALECTS) {
   describe.skipIf(!dialect.available)(`0036_assistant_sessions [${dialect.name}]`, () => {
-    let t: TestDb;
-
-    beforeEach(async () => {
-      t = await dialect.make();
-      await applyMigrations(t.meta.db, { dialect: t.meta.dialect, migrations: ALL_MIGRATIONS });
-    });
-    afterEach(async () => {
-      await t.destroy();
+    // One store, emptied between tests; only the upgrade below climbs one of its own.
+    const db = useMetaDb(dialect, migrateOnly);
+    let t: Pick<TestDb, 'meta'>;
+    beforeEach(() => {
+      t = { meta: db() };
     });
 
-    it('upgrades a released install rather than needing a fresh one', async () => {
-      await t.destroy();
-      t = await dialect.make();
-      // Ends exactly where 0036 begins — not "0036 is last", which every later
-      // wave would invalidate.
-      expect(PRE_0036.at(-1)?.name).toBe('0035_option_lists');
-      await applyMigrations(t.meta.db, { dialect: t.meta.dialect, migrations: PRE_0036 });
-      await applyMigrations(t.meta.db, { dialect: t.meta.dialect, migrations: ALL_MIGRATIONS });
+    // It climbs the whole ladder: on a busy MySQL longer than the suite's 30 s.
+    it('upgrades a released install rather than needing a fresh one', { timeout: 120_000 }, async () => {
+      const old = await dialect.make();
+      try {
+        // Ends exactly where 0036 begins — not "0036 is last", which every later
+        // wave would invalidate.
+        expect(PRE_0036.at(-1)?.name).toBe('0035_option_lists');
+        await applyMigrations(old.meta.db, { dialect: old.meta.dialect, migrations: PRE_0036 });
+        await applyMigrations(old.meta.db, { dialect: old.meta.dialect, migrations: ALL_MIGRATIONS });
 
-      const repo = assistantSessionsRepo(t.meta);
-      const session = await repo.create({ context: 'email', host: { connectionIds: [] } }, T0);
-      expect(session.id.startsWith('ast_')).toBe(true);
+        const repo = assistantSessionsRepo(old.meta);
+        const session = await repo.create({ context: 'email', host: { connectionIds: [] } }, T0);
+        expect(session.id.startsWith('ast_')).toBe(true);
+      } finally {
+        await old.destroy();
+      }
     });
 
     it('round-trips a session with its host, draft and totals', async () => {

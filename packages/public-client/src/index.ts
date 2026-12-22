@@ -936,6 +936,8 @@ export interface PublicHealthKept {
   confirmedAt: string | null;
   /** Without a word from anybody they are deleted then; sooner where nothing holds them any more. */
   confirmBy: string | null;
+  /** Stands for these answers as they were read: send it back with `agree` and `confirm`. */
+  seen: string;
   /** The yes that is waited for is this reader's. */
   yours: boolean;
 }
@@ -962,10 +964,10 @@ export interface PublicHealth {
   mine(options?: { for?: string; signal?: AbortSignal }): Promise<PublicHealthState>;
   /** In place of whatever was there. `waiting` where a second person's yes is needed. */
   answer(input: { for?: string; language: string; values: Record<string, unknown>; consent: boolean; version: number }): Promise<{ state: 'waiting' | 'kept'; version: number }>;
-  /** The second yes, by the one who did not answer. */
-  agree(input: { for?: string; consent: boolean; version: number }): Promise<{ state: 'waiting' | 'kept'; version: number }>;
-  /** "Still right": kept another year. */
-  confirm(input: { for?: string; consent: boolean; version: number }): Promise<{ state: 'waiting' | 'kept'; version: number }>;
+  /** The second yes, by the one who did not answer: to the answers they were shown (`kept.seen`). Refused `changed` when they were given again since: show them again. */
+  agree(input: { for?: string; consent: boolean; version: number; seen: string }): Promise<{ state: 'waiting' | 'kept'; version: number }>;
+  /** "Still right": kept another year, as they were shown (`kept.seen`). */
+  confirm(input: { for?: string; consent: boolean; version: number; seen: string }): Promise<{ state: 'waiting' | 'kept'; version: number }>;
   withdraw(options?: { for?: string }): Promise<{ withdrawn: boolean }>;
 }
 

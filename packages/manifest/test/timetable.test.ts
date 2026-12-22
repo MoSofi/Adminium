@@ -34,7 +34,7 @@ const WORD = {
 };
 type Word = Record<string, unknown>;
 
-function app(word: Word | undefined = WORD, floor = '0.4.6', change: (tables: Record<string, Word>) => void = () => undefined): Word {
+function app(word: Word | undefined = WORD, floor = '0.4.9', change: (tables: Record<string, Word>) => void = () => undefined): Word {
   const tables: Word[] = [
     { ref: 'settings', columns: [id, { ref: 'weeks', type: 'int', default: 4 }, { ref: 'days', type: 'int', default: 14 }, { ref: 'opening', type: 'enum', enum: ['rolling', 'weekly'], default: 'rolling' }, { ref: 'release_day', type: 'enum', enum: WEEK, default: 'sun' }, { ref: 'release_time', type: 'text', maxLength: 5, ...opt }, { ref: 'earlier', type: 'int', default: 0 }, { ref: 'fee', type: 'money', default: 0 }] },
     { ref: 'places', columns: [id, { ref: 'name', type: 'text', maxLength: 40 }, { ref: 'days', type: 'int', ...opt }, { ref: 'hours', type: 'int', ...opt }, { ref: 'kept', type: 'int', default: 0 }] },
@@ -78,8 +78,8 @@ describe('a table whose rows a weekly timetable makes', () => {
 
   it('asks for the release that runs it, and says which columns are Adminium\'s', () => {
     expect(installFloorWords(app()).map((found) => found.word)).toContain('table.timetable');
-    expect(installFloorWords(app(undefined, '0.4.6', (t) => void delete t['lessons']!['timetable'])).map((found) => found.word)).not.toContain('table.timetable');
-    expect(said(app(WORD, '0.4.5'))).toContain('0.4.6');
+    expect(installFloorWords(app(undefined, '0.4.9', (t) => void delete t['lessons']!['timetable'])).map((found) => found.word)).not.toContain('table.timetable');
+    expect(said(app(WORD, '0.4.5'))).toContain('0.4.9');
     expect(timetableDecidedColumns(WORD as unknown as Timetable)).toEqual(['opens_at', 'members_at', 'cancel_until', 'fee']);
   });
 
@@ -89,9 +89,9 @@ describe('a table whose rows a weekly timetable makes', () => {
     expect(said(app(but('slots', { ...WORD.slots, weekday: 'kind' })))).toContain('must be an enum of mon, tue');
     expect(said(app(but('slots', { ...WORD.slots, starts: 'minutes' })))).toContain('a text column holding HH:MM');
     expect(said(app(but('slots', { ...WORD.slots, link: 'place_id' })))).toContain('must be a link to "weekly"');
-    expect(said(app(WORD, '0.4.6', (t) => void delete t['lessons']!['unique']))).toContain('needs a unique set of "slot_id" and "slot_on"');
-    expect(said(app(WORD, '0.4.6', (t) => void delete t['not_made']!['unique']))).toContain('"not_made" needs a unique set');
-    expect(said(app(WORD, '0.4.6', (t) => (t['lessons']!['columns'] as Word[]).forEach((c) => void (c['ref'] === 'slot_id' && delete c['nullable']))))).toContain('empty on a row made by hand');
+    expect(said(app(WORD, '0.4.9', (t) => void delete t['lessons']!['unique']))).toContain('needs a unique set of "slot_id" and "slot_on"');
+    expect(said(app(WORD, '0.4.9', (t) => void delete t['not_made']!['unique']))).toContain('"not_made" needs a unique set');
+    expect(said(app(WORD, '0.4.9', (t) => (t['lessons']!['columns'] as Word[]).forEach((c) => void (c['ref'] === 'slot_id' && delete c['nullable']))))).toContain('empty on a row made by hand');
   });
 
   it('refuses what a slot gives when it does not fit, is given twice, or shares a mark', () => {
@@ -122,12 +122,12 @@ describe('a table whose rows a weekly timetable makes', () => {
     expect(rules({ column: 'cancel_until', hoursBefore: [{ via: 'places', column: 'hours' }] })).toContain('"lessons.places" must be a link');
     expect(rules({ column: 'cancel_until', hoursBefore: [{ table: 'settings', column: 'release_time' }] })).toContain('must be an int');
     expect(rules({ column: 'fee', takes: [{ table: 'settings', column: 'earlier' }] })).toContain('does not hold what "lessons.fee" holds');
-    expect(said(app(but('rules', [{ column: 'cancel_until', hoursBefore: hours }]), '0.4.6', (t) => (t['lessons']!['columns'] as Word[]).forEach((c) => void (c['ref'] === 'cancel_until' && (c['rules'] = { stamp: { set: 'now', on: 'create' } })))))).toContain('has a rule of its own');
+    expect(said(app(but('rules', [{ column: 'cancel_until', hoursBefore: hours }]), '0.4.9', (t) => (t['lessons']!['columns'] as Word[]).forEach((c) => void (c['ref'] === 'cancel_until' && (c['rules'] = { stamp: { set: 'now', on: 'create' } })))))).toContain('has a rule of its own');
   });
 
   it('refuses two tables made from the same slots, and a key it does not know', () => {
     expect(said(app({ ...WORD, every: 2 }))).not.toBe('');
-    const twice = app(WORD, '0.4.6');
+    const twice = app(WORD, '0.4.9');
     const tables = (twice['requiredSchema'] as { tables: Word[] }).tables;
     tables.push({ ...tables.at(-1)!, ref: 'more_lessons' });
     expect(said(twice)).toContain('already make the rows of "lessons"');

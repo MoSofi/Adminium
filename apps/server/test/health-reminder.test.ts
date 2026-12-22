@@ -136,7 +136,7 @@ describe.each(LEGS)('asked whether health answers are still right — %s', (dial
   it.skipIf(!available)('asks again a year on, once they said it was right', async () => {
     const [row] = await w.rows('health_answers');
     expect(row!['reminded_at']).not.toBeNull();
-    expect((await w.me('POST', '/health/confirm', 'lena', { consent: true, version: 2 })).statusCode).toBe(200);
+    expect((await w.me('POST', '/health/confirm', 'lena', { consent: true, version: 2, seen: (await w.me('GET', '/health', 'lena')).json()['data'].kept.seen })).statusCode).toBe(200);
     expect((await w.rows('health_answers'))[0]!['reminded_at']).toBeNull();
     expect(await w.sweep(before(20))).toEqual({ reminded: 1 });
     expect(await mails()).toHaveLength(1);
@@ -169,7 +169,7 @@ describe.each(LEGS)('asked whether health answers are still right — %s', (dial
     await clear();
     await give('tom');
     expect(await w.sweep(now + 20 * DAY)).toEqual({});
-    expect((await w.me('POST', '/health/agree', 'jana', { for: '4', consent: true, version: 2 })).statusCode).toBe(200);
+    expect((await w.me('POST', '/health/agree', 'jana', { for: '4', consent: true, version: 2, seen: (await w.me('GET', '/health?for=4', 'jana')).json()['data'].kept.seen })).statusCode).toBe(200);
     // Tom would be eighteen by then: made a year younger, so that both still decide.
     const [tom] = (await w.rows('people')).filter((one) => Number(one['id']) === 4);
     await w.set('people', 4, { born_on: new Date(before(20) - 16.5 * 365.25 * DAY).toISOString().slice(0, 10) });
@@ -179,7 +179,7 @@ describe.each(LEGS)('asked whether health answers are still right — %s', (dial
     await clear();
     await w.set('people', 4, { born_on: new Date(now - 17 * 365.25 * DAY).toISOString().slice(0, 10) });
     await give('tom');
-    expect((await w.me('POST', '/health/agree', 'jana', { for: '4', consent: true, version: 2 })).statusCode).toBe(200);
+    expect((await w.me('POST', '/health/agree', 'jana', { for: '4', consent: true, version: 2, seen: (await w.me('GET', '/health?for=4', 'jana')).json()['data'].kept.seen })).statusCode).toBe(200);
     await w.set('people', 4, { born_on: new Date(before(20) - 18.5 * 365.25 * DAY).toISOString().slice(0, 10) });
     expect(await w.sweep(before(20))).toEqual({ reminded: 1 });
     expect((await mails()).map((mail) => mail.to)).toEqual(['tom@mail.example']);

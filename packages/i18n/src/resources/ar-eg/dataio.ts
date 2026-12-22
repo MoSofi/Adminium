@@ -310,6 +310,7 @@ export default {
     },
     "keep": {
       "from": "{period} من {column}",
+      "while": "ما دام أحد هذه يربط الشخص ({tables})، ثم {period} من انتهاء آخرها، أو من {column} إن كان ذلك لاحقًا",
       "untilDeleted": "إلى أن يحذفه أحد",
       "untilRead": "يُحتفظ به حتى قراءته، ثم لمدة {period}",
       "session": "حتى تسجّل الخروج، و{period} على الأكثر",

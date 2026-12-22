@@ -58,6 +58,13 @@ await client.health.withdraw();
 
 A guardian names the child: `client.health.mine({ for: childKey })`.
 
+A second yes, and "Still right", are said of the answers as they were read. Send back `kept.seen` with them. Answers given
+again in between refuse it with `409` `PUBLIC_HEALTH_REFUSED` and the reason `changed`: read them again, and ask again.
+
+```ts
+if (kept?.yours) await client.health.agree({ consent: true, version: kept.consentVersion, seen: kept.seen });
+```
+
 **The consent is its own.** Draw its box unticked, alone, under the questions, and send the version
 that was shown. Without a yes nothing is kept (`consent`); a yes to words that changed since is
 refused (`version`), so the page shows them again.
@@ -83,6 +90,11 @@ An instructor reads the answers of the people booked into their own classes, fro
 class to the end of its day, on the business's calendar. A substitute reads them as soon as the class
 is theirs, and the instructor they stand in for no longer does. A booking that is cancelled, attended or missed, or
 whose class is called off, opens nothing.
+
+Whoever reads by a booking may not open one to themself. A role that reads through the listing and may set its state back to `booked` is
+refused at install: keep the column out of its `writable`, or give it only the values it needs (`"writableValues": { "state": ["attended",
+"no_show"] }`). The check does not refuse a role that may **add** a booking, or move the time of one: by adding somebody to their own class of
+tomorrow, an instructor opens that person's answers. Leave both to the desk where that matters. Every open is in the read log.
 
 A manager or a front desk is given no grant on either table, and then sees neither. Somebody who runs a
 location and teaches there reads the answers of their own classes, no more.
@@ -116,7 +128,7 @@ which address.
 
 Somebody ends a contract for a serious reason and is asked for a letter. A special table with
 [`proof`](/reference/manifest/#a-proof-for-one-row) takes one file for one row of the app's, from the
-person that row names, while the row is open:
+person that row names, while the row is open. A new one takes the place of the earlier one; of several sent at once, one is kept and the others are deleted:
 
 ```ts
 await client.proofs.give('requests', requestId, file);

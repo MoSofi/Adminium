@@ -310,6 +310,7 @@ export default {
     },
     "keep": {
       "from": "{period} od {column}",
+      "while": "Dokud osobu drží něco z toho ({tables}), potom {period} od konce posledního, nebo od {column}, je-li to později",
       "untilDeleted": "Dokud to někdo nesmaže",
       "untilRead": "Do přečtení, potom ještě {period}",
       "session": "Dokud se neodhlásíte, nejvýše {period}",

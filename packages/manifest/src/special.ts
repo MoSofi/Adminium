@@ -53,6 +53,7 @@
 import { z } from 'zod';
 
 import { refSchema, type ColumnShape, type ReferenceIssue, type TableIndex } from './refs.js';
+import { grantsOf, opensListing, type ListingStates, type ListingWhile, type RoleShape } from './roles.js';
 
 /** The Adminium release that first keeps a special table, and a health form's answers in one. */
 export const SPECIAL_FLOOR = '0.4.6';
@@ -188,6 +189,20 @@ export function specialIssues(document: Readonly<Record<string, unknown>>, table
         const reaches = reachesOf(role.limits?.[ref]?.rows?.[action]);
         if (reaches.length === 0 || reaches.some((reach) => reach.reach !== 'own')) {
           out.push({ path: ['roles', r, 'limits', ref], message: `"${role.key}" reaches rows of "${ref}" that are not its own: a special table is given as { "rows": { "${action}": { "reach": "own" } } } (the owner reads it without a role)` });
+        }
+      }
+      // Read through a listing that counts while a column says so: whoever reads by it may not set that column themself.
+      if (!grantsOf(role as RoleShape, roles as readonly RoleShape[]).has(`table:@${ref}:read`)) continue;
+      for (const way of tables.find((table) => table.ref === ref)?.belongs ?? []) {
+        const through = (way as { through?: { table: string; while?: ListingWhile | undefined } }).through;
+        if (through?.while === undefined) continue;
+        const states = (tables.find((table) => table.ref === through.table) as { states?: ListingStates } | undefined)?.states;
+        const by = opensListing(role as RoleShape, roles as readonly RoleShape[], through.table, through.while, states);
+        if (by !== null) {
+          out.push({
+            path: ['roles', r, 'limits', through.table],
+            message: `"${role.key}" reads "${ref}" while "${through.table}.${through.while.column}" counts, and may itself set it to ${by === 'empty' || by === 'a value' ? by : `"${by}"`} on a row that does not: it would open what was closed to it. Keep the column out of its "writable" there, that value out of its "writableValues", or name the rows it may change ("writableFrom")`,
+          });
         }
       }
     }

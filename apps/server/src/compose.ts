@@ -2473,7 +2473,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   // The dated rows of a weekly timetable: asked for by what is written, and looked for once a minute, one job per connection at a time.
   const timetables = { meta, manager, app, writes: recordWrites, log: app.log, viewFor: (connectionId: string) => publicViews.viewFor(connectionId) };
   registerTimetableHandler(jobs.registry, timetables);
-  app.decorate('timetableRows', createTimetableWatch({ meta, viewFor: timetables.viewFor, enqueue: (input) => jobs.enqueue(input), warn: (fields, message) => app.log.warn(fields, message) }));
+  app.decorate('timetableRows', createTimetableWatch({ meta, manager, viewFor: timetables.viewFor, enqueue: (input) => jobs.enqueue(input), warn: (fields, message) => app.log.warn(fields, message) }));
   jobs.scheduler.registerSchedule(
     TIMETABLE_SCHEDULE_NAME,
     AUTOMATION_POLL_CRON,
@@ -3230,7 +3230,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     }),
   );
   // A row an app's `issues` owes when a watched column moves (a certificate on completion): heard at the move, made by a job.
-  const issueDeps = { meta, sources: paymentSources, app, enqueue: (input: Parameters<typeof jobs.enqueue>[0]) => jobs.enqueue(input), warn: (fields: Record<string, unknown>, message: string) => app.log.warn(fields, message) };
+  const issueDeps = { meta, sources: paymentSources, app, writes: recordWrites, enqueue: (input: Parameters<typeof jobs.enqueue>[0]) => jobs.enqueue(input), warn: (fields: Record<string, unknown>, message: string) => app.log.warn(fields, message) };
   registerIssueHandler(jobs.registry, issueDeps);
   app.decorate('issueRows', createIssueWatch(issueDeps));
   // A link matched by columns of its row (`column.linkBy`): filled again when the matched row is made later, by a job.

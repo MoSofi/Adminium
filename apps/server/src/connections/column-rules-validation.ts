@@ -1922,6 +1922,13 @@ export function belongsRuleIssue(raw: unknown, table: TableModel, model: Databas
     if (typeof way['column'] === 'string') {
       const issue = person(table, way['column'], way['person']);
       if (issue !== null) return issue;
+      const standIn = way['standIn'] as { place?: unknown; among?: { table?: unknown; link?: unknown; place?: unknown } } | undefined;
+      if (standIn !== undefined) {
+        if (!has(table, standIn.place)) return `${JSON.stringify(standIn.place)} is not a column of ${table.name}.`;
+        const among = model.tables.find((candidate) => candidate.id === standIn.among?.table);
+        if (among === undefined) return `The table ${JSON.stringify(standIn.among?.table)} is not in this database.`;
+        for (const name of [standIn.among?.link, standIn.among?.place]) if (!has(among, name)) return `${JSON.stringify(name)} is not a column of ${among.name}.`;
+      }
     } else if (typeof way['via'] === 'string') {
       if (!has(table, way['via'])) return `${JSON.stringify(way['via'])} is not a column of ${table.name}.`;
       if (linked(table, way['via']) === undefined) return `${JSON.stringify(way['via'])} of ${table.name} links to no table.`;

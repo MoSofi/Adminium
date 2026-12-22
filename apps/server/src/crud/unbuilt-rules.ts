@@ -211,6 +211,8 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'listing.while',
   // A column that says who a row is about: the hand-over skips it (crud/rows-naming.ts).
   'belongs.identity',
+  // …and who may put another person in such a column: a role at the row's place, judged by every write of a row (crud/row-writes.ts mayStandIn).
+  'belongs.standIn',
   // Who may invite and stop the app's staff: a grant of its own, judged by the people door.
   'roles.peopleManage',
   'roles.leaveReport',
@@ -702,6 +704,8 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'payments.evidence',
   // Plan 92's smaller asks: a record class of rows that belong to no person, swept as any (retention/record-classes.ts).
   'recordClasses.noPerson',
+  // Rows kept while a membership, a pack or a booking holds their person, and so many days after (retention/record-classes.ts, retention/held.ts).
+  'recordClasses.while',
   // A role that grants nothing to a person without a second factor (rbac/resolver.ts resolveForRoles).
   'roles.secondFactor',
   // A membership's withdrawal by what its plan sells (memberships/actions.ts withdrawalEnded; public-api/holds.ts firstAccessOf).
