@@ -35,6 +35,7 @@ function demoOptions(backend: ReturnType<typeof createDemoAccountingBackend>, na
       voidOutside: async (id) => backend.voidDocument(COMPANY, id),
       removeOutside: async (id) => backend.remove(COMPANY, id),
       typeOutside: async ({ number, day, total }) => void backend.type(COMPANY, { kind: 'invoice', number, day, currency: 'GBP', total, tax: 0, party: 'By hand' }),
+      doubleOutside: async ({ number, day, total }) => void backend.type(COMPANY, { kind: 'invoice', number, day, currency: 'GBP', total, tax: 0, party: 'By hand' }),
       closeUntil: async (day) => backend.close(COMPANY, day),
     },
   };

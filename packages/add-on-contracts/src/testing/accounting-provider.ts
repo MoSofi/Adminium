@@ -37,6 +37,8 @@ export interface AccountingConformanceDriver {
   voidOutside?(id: string): Promise<void>;
   /** The person deletes a document, as far as their books allow it. */
   removeOutside?(id: string): Promise<void>;
+  /** The person types in a second invoice under a number that is in use. Left out where the books refuse that. */
+  doubleOutside?(document: { number: string; day: string; total: number }): Promise<void>;
   /** The person types in an invoice by hand, under this number. */
   typeOutside?(input: { number: string; day: string; total: number }): Promise<void>;
   /** The person closes the books up to and with this day; null opens them. */
@@ -280,6 +282,15 @@ export function accountingConformanceCases(options: AccountingConformanceOptions
     const made = await saved(invoice(numbered()));
     await driver.removeOutside!(made.id);
     expect(answered('read', await make().read({ company, documents: [{ kind: 'invoice', id: made.id }] })).documents.filter((one) => one.state === 'live')).toEqual([]);
+  });
+
+  when(driver.doubleOutside)('a second one under the same number is found beside the first', async () => {
+    const document = invoice(numbered());
+    const made = await saved(document);
+    await driver.doubleOutside!({ number: document.number, day: openDay, total: 5_000 });
+    const there = await found(document);
+    expect(there).toHaveLength(2);
+    expect(there.filter((one) => one.mark === made.mark)).toMatchObject([{ id: made.id }]);
   });
 
   when(driver.typeOutside)('one typed in by hand is found, and carries no mark of ours', async () => {
