@@ -30,6 +30,8 @@ import {
   PAYMENT_PROVIDER_CONTRACT,
   PAYMENT_PROVIDER_FACTORY,
   PAYMENT_PROVIDER_VERSION,
+  PAYMENT_WEBHOOK_BAD_SIGNATURE_EXPORT,
+  PAYMENT_WEBHOOK_BATCHES_EXPORT,
   createDemoPaymentProvider,
   decimalAmountSchema,
   isProviderError,
@@ -88,6 +90,10 @@ export type ProviderLookup =
       provider: PaymentProvider;
       /** The hosts a checkout URL from this provider may send a customer to. */
       redirectHosts: readonly string[];
+      /** One webhook delivery of this service may hold several events (`webhookBatches`). */
+      batches?: boolean;
+      /** The service asks for 498 on a bad signature (`webhookBadSignatureStatus`); 400 otherwise. */
+      badSignatureStatus?: 498;
     }
   | { ok: false; code: ProviderLookupRefusal; message: string };
 
@@ -101,6 +107,16 @@ export function factoryOf(module: unknown): CreatePaymentProvider | null {
   if (typeof direct === 'function') return direct as CreatePaymentProvider;
   const viaDefault = ((module as { default?: Record<string, unknown> } | null)?.default ?? null)?.[PAYMENT_PROVIDER_FACTORY];
   return typeof viaDefault === 'function' ? (viaDefault as CreatePaymentProvider) : null;
+}
+
+/** What a loaded module says of its service's webhooks: a plain `true`, and 498 alone; anything else is as if it said nothing. */
+function webhookHabits(module: unknown): { batches?: true; badSignatureStatus?: 498 } {
+  const top = module as Record<string, unknown> | null;
+  const read = (name: string): unknown => top?.[name] ?? (top?.['default'] as Record<string, unknown> | null | undefined)?.[name];
+  return {
+    ...(read(PAYMENT_WEBHOOK_BATCHES_EXPORT) === true ? { batches: true } : {}),
+    ...(read(PAYMENT_WEBHOOK_BAD_SIGNATURE_EXPORT) === 498 ? { badSignatureStatus: 498 } : {}),
+  };
 }
 
 /**
@@ -218,6 +234,7 @@ export async function paymentProviderFor(deps: PaymentSeamDeps, key: string, mod
     mode,
     provider: guardProvider(provider, deps.log),
     redirectHosts: manifest.data.addOn.network?.allow ?? [],
+    ...webhookHabits(entry.module),
   };
 }
 

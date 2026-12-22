@@ -67,6 +67,29 @@ The ways a customer sees on the pay page:
 Each way can be limited to countries, currencies or tables. **What a customer sees** shows the pay
 page for a customer you pick, so you can check your rules.
 
+### Ways staff may record by hand
+
+**Ways staff may record by hand**, on the same tab, is one answer for the whole business. Three
+places ask it, and each takes only what is switched on:
+
+- the desk payment of a [membership](https://docs.adminium.dev/guides/run-memberships/);
+- **Record a payment** on a record or an invoice;
+- a refund written down as given outside.
+
+| Way | |
+|---|---|
+| Bank transfer, card terminal, cash, cheque, other | On, unless you switch them off. |
+| Till receipt | Paid at your own till. The receipt's number is needed, and one receipt is one payment. Off until you switch it on, or an app asks for it. |
+
+An app can say which ways your business has (`payments.handWays`). What it leaves out is
+**Unavailable** and says which app rules it out; removing the app lifts that. In some countries a
+system that records cash counts as a cash register, with duties of its own. An app made for a business
+that keeps its cash at a separate till therefore records none here. With several such apps, only the
+ways all of them name are left.
+
+The server asks again for every payment, so a page left open takes nothing that was ruled out since.
+Needs Adminium 0.4.9.
+
 ### What can be paid
 
 Choose the tables whose rows customers may pay, and for each one:

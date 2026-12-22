@@ -36,7 +36,7 @@
 | `references/manifest/requiredschema--booking.md` | requiredSchema — Booking | 7410 |
 | `references/manifest/requiredschema--booking-2.md` | requiredSchema — Booking (part 2) | 2165 |
 | `references/manifest/requiredschema--a-resource-and-a-time.md` | requiredSchema — A resource and a time | 6425 |
-| `references/manifest/requiredschema--a-weekly-timetable.md` | requiredSchema — A weekly timetable | 7518 |
+| `references/manifest/requiredschema--a-weekly-timetable.md` | requiredSchema — A weekly timetable | 7563 |
 | `references/manifest/requiredschema--a-weekly-timetable-2.md` | requiredSchema — A weekly timetable (part 2) | 658 |
 | `references/manifest/requiredschema--states.md` | requiredSchema — States | 7604 |
 | `references/manifest/requiredschema--states-2.md` | requiredSchema — States (part 2) | 7486 |
@@ -66,10 +66,10 @@
 | `references/manifest/pages--a-page-kept-off-the-sidebar.md` | Pages — A page kept off the sidebar | 1236 |
 | `references/manifest/pages--navlinks.md` | Pages — navLinks | 2645 |
 | `references/manifest/frontends.md` | Frontends | 6600 |
-| `references/manifest/whose-a-row-is.md` | Whose a row is | 7175 |
-| `references/manifest/whose-a-row-is-2.md` | Whose a row is (part 2) | 7414 |
-| `references/manifest/whose-a-row-is-3.md` | Whose a row is (part 3) | 4974 |
-| `references/manifest/whose-a-row-is--special-data.md` | Whose a row is — Special data | 3817 |
+| `references/manifest/whose-a-row-is.md` | Whose a row is | 7717 |
+| `references/manifest/whose-a-row-is-2.md` | Whose a row is (part 2) | 7367 |
+| `references/manifest/whose-a-row-is-3.md` | Whose a row is (part 3) | 5688 |
+| `references/manifest/whose-a-row-is--special-data.md` | Whose a row is — Special data | 3943 |
 | `references/manifest/roles.md` | Roles | 7640 |
 | `references/manifest/roles-2.md` | Roles (part 2) | 5033 |
 | `references/manifest/roles--a-role-that-needs-a-second-factor.md` | Roles — A role that needs a second factor | 1340 |

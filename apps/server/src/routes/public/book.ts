@@ -250,7 +250,7 @@ export function registerBookPublic(app: FastifyInstance, deps: BookPublicDeps): 
     if (of === null) return null;
     const at = bookAt({ connectionId: ok.key.connectionId, view: of.found.view, dialect: of.found.dialect, zone: ok.key.scope.timezone, table: of.found.table });
     if (at === null) return notFound(reply);
-    const home = await bookHome(meta, at);
+    const home = await bookHome(meta, at, of.found.db);
     const knows = await knowsOf({ meta, writes }, at, of.found.db, home, of.context, { rehearsing: of.rehearsing, paysOnline: at.rule.single !== undefined && (await of.paysOnline()) });
     return { ok, of, at, home, knows };
   };

@@ -890,6 +890,19 @@ export default {
     "notice": "如果您没有预期收到此邮件，可以忽略它。",
     "footer": "{appName}"
   },
+  "childLogin": {
+    "name": "孩子自己的登录",
+    "subject": "您在 {appName} 的专属登录",
+    "preheader": "该链接仅可使用一次，{days} 天内有效。",
+    "heading": "您在 {appName} 的专属登录",
+    "asked": "{by} 希望您拥有自己的登录。",
+    "askedNoName": "您的家长或监护人希望您拥有自己的登录。",
+    "how": "点击按钮即表示同意。此后您将使用此邮箱地址登录。",
+    "keeps": "您的家长或监护人仍可查看您在那里的内容，并为其付款。",
+    "action": "同意并登录",
+    "notice": "该链接仅可使用一次，{days} 天内有效。不清楚这是什么？忽略此邮件即可，不会有任何更改。",
+    "footer": "{appName}"
+  },
   "detailsDeleted": {
     "name": "资料已删除",
     "subject": "您在 {appName} 的资料已删除",
@@ -1570,6 +1583,17 @@ export default {
     "preheader": "自 {from} 起 {amount}。",
     "heading": "自 {from} 起您将支付 {amount}",
     "change": "您的会员价格将从 {previous} 调整为 {amount}，自 {from} 起收取。",
+    "footer": "{appName}"
+  },
+  "stillRight": {
+    "name": "待确认的信息",
+    "subject": "这些信息仍然正确吗？ — {appName}",
+    "preheader": "到您自己的页面看一眼即可。",
+    "heading": "您告诉我们的信息仍然正确吗？",
+    "intro": "您曾在自己的页面上向 {appName} 提供过一些信息，关于您本人或您照顾的孩子。只有在您确认信息仍然正确时，我们才会继续保存。",
+    "until": "如果没有收到您的回复，我们将于 {until} 删除它。其他一切不变。",
+    "action": "打开我的页面",
+    "notice": "如需保留，请登录并告诉我们它仍然正确。您也可以在那里修改，或立即删除。为保护您的隐私，本邮件不说明具体内容。",
     "footer": "{appName}"
   }
 } as const;

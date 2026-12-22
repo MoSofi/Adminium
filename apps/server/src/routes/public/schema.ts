@@ -666,6 +666,11 @@ export const PUBLIC_ERROR_CODES = [
    */
   'PUBLIC_NOT_GUARDIAN',
   /**
+   * A door that sells, asked by a person who may not buy, in an app that tells its minors by their birth date (403):
+   * `params.reason` is `minor` (their guardian buys for them) or `age-unknown` (they give their date of birth first).
+   */
+  'PUBLIC_BUYER_REFUSED',
+  /**
    * A seat a buyer hands out, or frees, refused (409): `params.reason` is `closed` (the purchase is not open), `full`
    * (every seat is held), `invites` (today's invitations for the purchase are spent), `taken` (the address holds a
    * seat already) or `moved` (a taken seat moved as often as a period allows). Never more.
@@ -852,7 +857,8 @@ export const linkVerifyBody = z.union([
 ]);
 
 /** The name the link's page greets its person by — the first name, and nothing else. */
-export const linkPeekReply = z.object({ data: z.object({ firstName: z.string() }) });
+/** `newLogin`: the link makes the address a child's own sign-in (their guardian asked for it): Continue is their yes. */
+export const linkPeekReply = z.object({ data: z.object({ firstName: z.string(), newLogin: z.literal(true).optional() }) });
 
 export const linkVerifyReply = z.object({
   data: z.object({

@@ -59,6 +59,24 @@ export const PAYMENT_PROVIDER_FACTORY = 'createPaymentProvider';
 export const PAYMENT_WEBHOOK_EVENTS_EXPORT = 'webhookEvents';
 
 /**
+ * The name of an OPTIONAL export of the server half: `true` for a provider
+ * that puts several events in one webhook delivery (GoCardless sends a day's
+ * debits together). `verifyWebhook` and `readEvent` answer one of them; for
+ * such a provider Adminium reads its events list right after each verified
+ * delivery, so the others are heard at once and not at the next hourly check.
+ */
+export const PAYMENT_WEBHOOK_BATCHES_EXPORT = 'webhookBatches';
+
+/**
+ * The name of an OPTIONAL export of the server half: the status a delivery
+ * whose signature does not verify is answered with, for a provider that names
+ * one of its own. 498 is the only one taken (GoCardless stops sending such a
+ * delivery again on it); without the export, or with any other value, the
+ * answer is 400.
+ */
+export const PAYMENT_WEBHOOK_BAD_SIGNATURE_EXPORT = 'webhookBadSignatureStatus';
+
+/**
  * The name of an OPTIONAL export of the server half for a provider whose key is
  * made by an app the shop uploads to its own account (Stripe's private app):
  * `(input: { shopName: string; installId: string }) => { appId: string;

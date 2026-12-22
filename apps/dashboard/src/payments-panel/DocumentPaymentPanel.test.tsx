@@ -27,6 +27,7 @@ const VIEW: PaymentPanelView = {
   links: { on: true, reason: null },
   mayChange: true,
   mayRecord: true,
+  handWays: ['bank-transfer', 'cash', 'card', 'cheque', 'other'],
   mayRefund: false,
   waiting: [],
   payments: [

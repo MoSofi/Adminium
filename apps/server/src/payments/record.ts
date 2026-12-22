@@ -360,6 +360,8 @@ export interface PaymentWrite {
   fee?: { amount: string; currency: string } | null;
   /** A card reader payment's tip, beside the amount asked. */
   tip?: string | null;
+  /** The number of the till receipt, for a payment taken at the business's own till. */
+  receipt?: string | null;
   /** The system for an online payment; the person who recorded one by hand. */
   actor: PaymentActor;
   request: FastifyRequest | null;
@@ -423,6 +425,7 @@ export async function writePaymentRow(deps: RecordDeps, payable: ResolvedPayable
   if (into.provider !== undefined && into.provider !== null && write.provider !== null) values[into.provider] = serviceMark(write.provider);
   if (into.approvalCode !== undefined && into.approvalCode !== null && write.approvalCode !== null) values[into.approvalCode] = write.approvalCode;
   if (into.last4 !== undefined && into.last4 !== null && write.cardLast4 !== null) values[into.last4] = write.cardLast4;
+  if (into.receipt != null && write.receipt != null) values[into.receipt] = write.receipt;
   if (into.currency !== undefined && into.currency !== null) values[into.currency] = write.currency;
   if (into.country != null && write.country != null) values[into.country] = write.country;
   // The fee in the payment's own currency only: a fee in another is the service's statement's, not this row's.

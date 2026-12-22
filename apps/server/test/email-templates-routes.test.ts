@@ -172,7 +172,7 @@ describe('email document routes', () => {
     // two payment emails, then `sign-up-confirm`, then `chat-reply`, then the two account mails, then `email-change-confirm`,
     // then `text-marketing-confirm`, then `person-link-confirm`, then `surface-invite`, then `board-email`, then the
     // help desk's reply and acknowledgement, then a membership's cancellation receipt, then the membership notices: the UK ones, the serious-reason decision, the cancel page's last word, the price mails).
-    expect(body.counts).toEqual({ template: 312, campaign: 0, archived: 0 });
+    expect(body.counts).toEqual({ template: 328, campaign: 0, archived: 0 });
     const reset = body.items.filter((i) => i.key === 'password-reset');
     expect(reset).toHaveLength(8);
     expect(reset[0]?.locale).toBe('en_US');

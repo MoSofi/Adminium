@@ -12,6 +12,7 @@ import { join } from 'node:path';
 
 import { apiKeysRepo, auditRepo, filesRepo, readLogRepo, rolesRepo, type StoredFile } from '@adminium/meta';
 import { unzipSync } from 'fflate';
+import { sql } from 'kysely';
 import { pino } from 'pino';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -114,6 +115,33 @@ describe.each(LEGS)('the ways out of a special table — %s', (dialect, availabl
       expect(rows).toHaveLength(1);
       fileId = String(rows[0]!['file']);
       expect(fileId).not.toBe(before.id);
+    });
+
+    it('sent several times at once is kept once: no other copy is left, attached or waiting', async () => {
+      const every = async () => (await w.h.meta.db.selectFrom('adminium_files').select(['id', 'filename', 'deletedAt']).where('filename', '=', 'proof').execute()).map((file) => file.id).sort();
+      const ofJana = String((await w.rows('proof_files')).find((row) => Number(row['request_id']) === 2)!['file']);
+      for (let round = 0; round < 2; round += 1) {
+        const replies = await Promise.all([1, 2, 3, 4].map(() => upload('paul', 1)));
+        for (const reply of replies) expect([200, 409], reply.body).toContain(reply.statusCode);
+        const rows = (await w.rows('proof_files')).filter((row) => Number(row['request_id']) === 1);
+        expect(rows.length).toBeLessThanOrEqual(1);
+        expect(await every()).toEqual([ofJana, ...rows.map((row) => String(row['file']))].sort());
+        // Whoever was told that theirs was taken: there is one.
+        if (replies.some((reply) => reply.statusCode === 200)) expect(rows).toHaveLength(1);
+      }
+      if (dialect === 'sqlite') {
+        // Put in its place between the row and the file: the one that lost is told so, and not left waiting for a row.
+        const { db } = await w.h.manager.data(w.h.connectionId);
+        const table = w.id['proof_files']!.split('.').pop()!;
+        await sql.raw(`CREATE TRIGGER other_file AFTER INSERT ON "${table}" BEGIN UPDATE "${table}" SET file = 'file_other' WHERE id = NEW.id; END`).execute(db);
+        const lost = await upload('paul', 1);
+        await sql.raw('DROP TRIGGER other_file').execute(db);
+        expect([lost.statusCode, (lost.json() as Doc)['error'].params.reason]).toEqual([409, 'changed']);
+        expect(await every()).toEqual([ofJana]);
+      }
+      const last = await upload('paul', 1);
+      expect(last.statusCode, last.body).toBe(200);
+      fileId = String((await w.rows('proof_files')).find((row) => Number(row['request_id']) === 1)!['file']);
     });
 
     it('opens for the owner alone, each time written down, and is kept by no browser', async () => {

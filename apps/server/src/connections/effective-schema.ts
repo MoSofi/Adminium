@@ -1000,9 +1000,16 @@ export interface EffectiveTable extends Omit<TableModel, 'columns'> {
  * `identity` is who the row is about: a hand-over leaves it alone.
  */
 export type BelongsWay =
-  | { column: string; person?: string; set?: 'self' | 'team' | 'anyone'; identity?: true }
+  | { column: string; person?: string; set?: 'self' | 'team' | 'anyone'; identity?: true; standIn?: StandInRule }
   | { through: { table: string; link: string; on?: string; user?: string; person?: string; via?: string; from?: string; to?: string; near?: { column: string; daysBefore: number; daysAfter: number }; while?: ListingWhile } }
   | { via: string };
+
+/** Who may put another person in a `belongs` column: holders of `roles` (by slug) listed at the row's `place`, and only a person `among.table` (an id) lists there. */
+export interface StandInRule {
+  roles: string[];
+  place: string;
+  among: { table: string; link: string; place: string };
+}
 
 /** What a listing row must hold to count: one of some values in a column of it, or that column empty (or not). */
 export type ListingWhile = { column: string; in: (string | number | boolean)[] } | { column: string; isNull: boolean };

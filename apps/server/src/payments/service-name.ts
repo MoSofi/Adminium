@@ -9,6 +9,7 @@ const MARKS: Readonly<Record<string, string>> = {
   'payments-stripe': 'Stripe',
   'payments-paypal': 'PayPal',
   'payments-square': 'Square',
+  'payments-gocardless': 'GoCardless',
   demo: 'Demo',
 };
 

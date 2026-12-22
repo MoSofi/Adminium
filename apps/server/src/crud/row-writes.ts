@@ -52,13 +52,14 @@
  * Nothing here runs for a writer nothing limits and a table with no staff
  * column: the checks return before they read anything.
  */
-import { teamsRepo, usersRepo, type MetaDb } from '@adminium/meta';
+import { keyStaffBinding, publicKeysRepo, teamsRepo, usersRepo, type MetaDb } from '@adminium/meta';
 
+import { heldRoles } from '../rbac/held-roles.js';
 import { permissionSetAllows, resolvePermissionSet } from '../rbac/resolver.js';
 import { rowReachesOf, type RowReach } from '../rbac/row-limits.js';
 import { sql, type Kysely } from 'kysely';
 
-import type { BelongsWay, EffectiveTable } from '../connections/effective-schema.js';
+import type { BelongsWay, EffectiveTable, StandInRule } from '../connections/effective-schema.js';
 import type { SourceDatabase } from '../connections/manager.js';
 import { ConflictError, ForbiddenError, ValidationFailedError } from '../errors.js';
 import type { Row } from './mask.js';
@@ -432,6 +433,47 @@ function personWaysOf(table: EffectiveTable, column: string): { set: 'self' | 't
   return (table.belongs ?? []).flatMap((way) => ('column' in way && way.column === column && way.person !== undefined ? [{ set: way.set ?? 'self', person: way.person }] : []));
 }
 
+/**
+ * A STAND-IN (`belongs[].standIn`): whether somebody held to some rows may put
+ * the person `value` links to in `column` of this row. Three questions, all
+ * read here and none taken from what the writer sent:
+ *
+ *  - they hold one of the rule's roles NOW (one that waits on a second factor,
+ *    or of a part switched off, is not held);
+ *  - they are LISTED at the row's place, where it stands and where the write
+ *    leaves it — so not somebody who reaches the row only by being its
+ *    teacher, whatever other role they hold elsewhere;
+ *  - the person is listed at the place the row is left in. Whether that person
+ *    has an account is not asked: the row stays its place's to work on.
+ */
+async function mayStandIn(meta: MetaDb, db: Db, model: { tables: readonly EffectiveTable[]; relations: RowLimitContext['model']['relations'] }, table: EffectiveTable, rule: StandInRule, writer: string | null, value: unknown, values: Row, before: Row | null): Promise<true | 'role' | 'place' | 'not-there'> {
+  if (writer === null || !(await heldRoles(meta, writer)).some((role) => rule.roles.includes(role.slug))) return 'role';
+  /** The row's place as the write leaves it: a place copied from a row it links to (a room's location) is that row's, never what was sent. */
+  const placeAfter = async (): Promise<unknown> => {
+    const copy = table.columns.find((candidate) => candidate.name === rule.place)?.copy;
+    if (copy?.mode !== 'always') return Object.prototype.hasOwnProperty.call(values, rule.place) ? values[rule.place] : before?.[rule.place];
+    if (!Object.prototype.hasOwnProperty.call(values, copy.via)) return before?.[rule.place];
+    const relation = model.relations.find((r) => r.through === null && r.from.tableId === table.id && r.from.columns.length === 1 && r.from.columns[0] === copy.via && r.to.columns.length === 1);
+    if (relation === undefined || empty(values[copy.via])) return null;
+    const from = (await db.selectFrom(relation.to.tableId as never).select(sql.ref(copy.from).as('place')).where(sql.ref(relation.to.columns[0]!), '=', values[copy.via] as never).limit(1).executeTakeFirst()) as { place?: unknown } | undefined;
+    return from?.place;
+  };
+  const listed = async (place: unknown): Promise<boolean> => {
+    if (empty(place)) return false;
+    for (const way of table.belongs ?? []) {
+      if (!('through' in way)) continue;
+      const { table: list, link, on, user, ...more } = way.through;
+      if (on !== rule.place || user === undefined || Object.values(more).some((part) => part !== undefined)) continue;
+      if ((await db.selectFrom(list as never).select(sql<number>`1`.as('one')).where(sql.ref(link), '=', place as never).where(sql.ref(user), '=', writer as never).limit(1).executeTakeFirst()) !== undefined) return true;
+    }
+    return false;
+  };
+  const place = await placeAfter();
+  if ((before !== null && !(await listed(before[rule.place]))) || !(await listed(place))) return 'place';
+  const found = await db.selectFrom(rule.among.table as never).select(sql<number>`1`.as('one')).where(sql.ref(rule.among.link), '=', value as never).where(sql.ref(rule.among.place), '=', place as never).limit(1).executeTakeFirst();
+  return found === undefined ? 'not-there' : true;
+}
+
 export interface StaffWriteOptions {
   /** A record's own hand-over: any person who can sign in may be named. */
   handOver?: boolean | undefined;
@@ -491,7 +533,14 @@ async function listedOpens(meta: MetaDb, db: Db, model: ListingModel, connection
     const holds = (reach: (typeof held)[number]): boolean => reach.while === undefined || reach.while.in.some((one) => String(one) === String((row as Row)[reach.while!.column]));
     if (held.some((reach) => holds(reach) && (reach.reach === 'all' || reach.by === undefined))) return true;
   }
-  return false;
+  return signsInScreen(meta, userId);
+}
+
+/** Whether they sign in a screen of the app's (`publicKeys.*.requiresStaff`): a tablet's role reads no table, and its own key shows it the rows of the place it is listed at. */
+async function signsInScreen(meta: MetaDb, userId: string): Promise<boolean> {
+  const bound = new Set((await publicKeysRepo(meta).list()).flatMap((key) => (key.revokedAt === null ? [keyStaffBinding(key)?.roleSlug] : [])));
+  bound.delete(undefined);
+  return bound.size > 0 && (await heldRoles(meta, userId)).some((role) => bound.has(role.slug));
 }
 
 /** Whether a write to `tableId` that sets any of these columns could be asked anything by the listing rule: a staff column some table is read through. */
@@ -703,6 +752,14 @@ export async function assertStaffColumns(ctx: RowLimitContext | null, meta: Meta
       continue;
     }
     if (deciding.has(column) && !(await holdsItself())) refuse(column, 'not-theirs-to-give');
+    // Another person put there by whoever runs the row's place (a class's stand-in). Judged by that rule alone on a stored
+    // row: nobody takes one for themselves by it either. A new row in one's own name stays what it always was.
+    const standIn = reaches === null || opts.handOver === true || empty(value) ? undefined : (table.belongs ?? []).flatMap((way) => ('column' in way && way.column === column && way.standIn !== undefined ? [way.standIn] : []))[0];
+    if (standIn !== undefined) {
+      const answer = await mayStandIn(meta, db, model, table, standIn, me, value, values, before);
+      if (answer === true) continue;
+      if (before !== null || answer === 'not-there') refuse(column, answer === 'not-there' ? 'not-there' : 'staff-column');
+    }
     let rule = setRuleOf(table, column);
     // A link to a person's row: who that row holds is who is being named.
     const viaPerson = rule.person !== undefined && found.staff !== true;

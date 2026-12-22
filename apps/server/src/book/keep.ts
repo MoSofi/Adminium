@@ -241,7 +241,7 @@ class Look {
     if (rule.membership === undefined || members === null) return;
     const ahead = await this.ahead('membership');
     if (ahead.length === 0) return;
-    const home = await bookHome(this.deps.meta, this.at);
+    const home = await bookHome(this.deps.meta, this.at, this.db);
     if (home === null) return;
     const repo = membershipsRepo(this.deps.meta);
     const known = new Map<string, Membership[]>();
@@ -470,7 +470,7 @@ export function goneBy(membership: Membership, moment: number): boolean {
 
 /** One class's list moved on by Adminium itself, with what the app's memberships and payments say now; the end of an offer made is looked at when it comes. */
 async function moveClass(deps: KeepDeps, at: BookAt, db: Db, session: string, opts: { fresh?: boolean } = {}): Promise<Pass> {
-  const home = await bookHome(deps.meta, at);
+  const home = await bookHome(deps.meta, at, db);
   const paysOnline = home !== null && (await deps.paysOnline?.({ connectionId: at.connectionId, appKey: home.appKey, tableId: at.table.id })) === true;
   const knows = await knowsOf(deps, at, db, home, CONTEXT, { paysOnline });
   const pass = await moveOn(deps, { at, db, knows, home, context: CONTEXT }, session, opts);

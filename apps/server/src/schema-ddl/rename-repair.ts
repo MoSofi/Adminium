@@ -233,7 +233,10 @@ export function renamedInRule(op: string, value: unknown, from: string, to: stri
       const next = {
         ...rule,
         ways: ((rule['ways'] ?? []) as Record<string, unknown>[]).map((way) => {
-          if (same(way['column'])) return { ...way, column: to };
+          if (way['column'] !== undefined) {
+            const standIn = way['standIn'] as Record<string, unknown> | undefined;
+            return { ...way, ...(same(way['column']) ? { column: to } : {}), ...(standIn !== undefined && same(standIn['place']) ? { standIn: { ...standIn, place: to } } : {}) };
+          }
           if (same(way['via'])) return { ...way, via: to };
           const through = way['through'] as Record<string, unknown> | undefined;
           return through !== undefined && same(through['on']) ? { ...way, through: { ...through, on: to } } : way;
@@ -342,6 +345,14 @@ export function renamedInListing(value: unknown, table: string, from: string, to
   if (rule === null || typeof rule !== 'object' || !Array.isArray(rule.ways)) return value;
   let changed = false;
   const ways = rule.ways.map((way) => {
+    // …and the listing a stand-in is picked from.
+    const standIn = way['standIn'] as Record<string, unknown> | undefined;
+    const among = standIn?.['among'] as Record<string, unknown> | undefined;
+    if (among !== undefined && among['table'] === table) {
+      const next = { ...among, ...(among['link'] === from ? { link: to } : {}), ...(among['place'] === from ? { place: to } : {}) };
+      changed ||= next.link !== among['link'] || next.place !== among['place'];
+      return { ...way, standIn: { ...standIn, among: next } };
+    }
     const through = way['through'] as Record<string, unknown> | undefined;
     if (through === undefined || through['table'] !== table) return way;
     const next = { ...through };

@@ -38,7 +38,7 @@
  */
 import { PAYMENT_MODES, PORTAL_WARNINGS, type DemoSubscriptionBackend } from '@adminium/add-on-contracts';
 import type { MembershipEntry } from '@adminium/manifest';
-import { keptPaymentsRepo, MEMBERSHIP_CANCELLED_BY, MEMBERSHIP_REQUEST_STATES, MEMBERSHIP_STATUSES, MEMBERSHIP_WAYS, membershipsRepo, payableProfilesRepo, type DsnCrypto, type Membership, type MembershipCancelRequest, type MembershipSettings, type MembershipSettingsChange, type MetaDb } from '@adminium/meta';
+import { keptPaymentsRepo, manifestsRepo, MEMBERSHIP_CANCELLED_BY, MEMBERSHIP_REQUEST_STATES, MEMBERSHIP_STATUSES, MEMBERSHIP_WAYS, membershipsRepo, payableProfilesRepo, type DsnCrypto, type Membership, type MembershipCancelRequest, type MembershipSettings, type MembershipSettingsChange, type MetaDb } from '@adminium/meta';
 import { CANCEL_FIELDS, CANCEL_KINDS } from '@adminium/legal-kit';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
@@ -48,9 +48,13 @@ import { audited, auditExempt } from '../../audit/coverage.js';
 import { tableRulesFor } from '../../crud/column-rules.js';
 import type { ResolvedTable, SnapshotView } from '../../crud/identifiers.js';
 import { isUniqueViolation } from '../../crud/decided-columns.js';
+import { DESK_HAND_WAYS, handWaysNow, receiptOf, requireHandWay } from '../../payments/hand-ways.js';
 import { HAND_REFERENCE_PREFIX } from '../../crud/write-service.js';
 import { ForbiddenError, NotFoundError, UnauthorizedError, ValidationFailedError } from '../../errors.js';
-import { grantKeyOn } from '../../installs/resolve.js';
+import { grantKeyOn, installOnConnection } from '../../installs/resolve.js';
+import { roleSlugFor } from '../../apps/manifest-roles.js';
+import { NO_SECRETS } from '../../privacy/sources.js';
+import { heldRoles } from '../../rbac/held-roles.js';
 import { cancelAtEnd, CANCELLABLE_STATUSES, changePlan, checkPortals, portalWarningsOf, previewUpgrade, undoCancel, type ActionAnswer, type ActionDeps } from '../../memberships/actions.js';
 import { readPlan } from '../../memberships/link.js';
 import { longTermPlans, planOf, type MembershipPlan } from '../../memberships/plans.js';
@@ -184,6 +188,33 @@ const memberView = z.object({
   /** When that cancel arrived. */
   cancelReceivedAt: z.string().nullable(),
 });
+/** The requests a role's count looks at: more waiting than that is a number nobody acts on one by one. */
+const COUNTED_MOST = 200;
+
+/** Every price offered on a member table that needs a yes, and the answer to each: the newest of each membership. */
+const offersReply = z.object({
+  data: z.object({
+    offers: z.array(
+      z.object({
+        /** The membership, and the app's own row of it. */
+        id: z.string(),
+        memberKey: z.string().nullable(),
+        planKey: z.string(),
+        status: z.string(),
+        amount: z.string(),
+        previous: z.string(),
+        currency: z.string(),
+        movesFrom: z.string(),
+        offeredAt: z.string(),
+        /** The day they said yes; null while they have not. */
+        acceptedAt: z.string().nullable(),
+      }),
+    ),
+    /** `after` of the next page; null on the last. */
+    next: z.string().nullable(),
+  }),
+});
+
 /** A dearer price offered where it needs the member's yes, and whether they gave it. */
 const offerView = z.object({ amount: z.string(), previous: z.string(), currency: z.string(), movesFrom: z.string(), offeredAt: z.string(), acceptedAt: z.string().nullable() }).nullable();
 /** A cancellation for a serious reason. `reason` only for the owners; `null` with `reasonHidden` for everyone else. */
@@ -240,6 +271,8 @@ const memberReply = z.object({
     membership: memberView,
     periods: z.array(periodView),
     actions: z.array(z.enum(STAFF_ACTIONS)),
+    /** The ways a desk payment is recorded here (`payments/hand-ways.ts`). */
+    deskWays: z.array(z.enum(DESK_HAND_WAYS)),
     /** What cancel now offers back of the period running now, or null when nothing was paid online for it. */
     unused: z.object({ periodId: z.string(), amount: z.string() }).nullable(),
     /** The test panel's steps for a test membership; empty for a live one, or for a person who may not rehearse. */
@@ -266,7 +299,7 @@ const actionBody = z.discriminatedUnion('action', [
   z.object({ id, action: z.enum(['pause', 'resume', 'cancel', 'undo-cancel', 'move-price']) }).strict(),
   z.object({ id, action: z.literal('change'), plan: z.string().min(1).max(255) }).strict(),
   z.object({ id, action: z.literal('upgrade'), plan: z.string().min(1).max(255) }).strict(),
-  z.object({ id, action: z.literal('desk-payment'), periodId: id, way: z.enum(['card', 'cash', 'bank-transfer']), reference: z.string().max(64).nullable(), key: z.string().regex(/^[A-Za-z0-9_-]{8,40}$/) }).strict(),
+  z.object({ id, action: z.literal('desk-payment'), periodId: id, way: z.enum(DESK_HAND_WAYS), reference: z.string().max(64).nullable(), key: z.string().regex(/^[A-Za-z0-9_-]{8,40}$/) }).strict(),
   z.object({ id, action: z.literal('cancel-now'), refund: z.string().regex(/^\d{1,12}(\.\d{1,4})?$/).nullable() }).strict(),
   z.object({ id, action: z.literal('end-trial'), endsAt: z.string().datetime() }).strict(),
   /** A cancellation that arrived by letter or e-mail, with the moment it arrived: that moment sets the end. */
@@ -326,7 +359,7 @@ const settingsBody = z
 const iso = (at: number | null): string | null => (at === null ? null : new Date(at).toISOString());
 
 /** A desk payment's way, as a refusal names it. */
-const WAY_WORDS: Record<'card' | 'cash' | 'bank-transfer', string> = { card: 'card', cash: 'cash', 'bank-transfer': 'bank transfer' };
+const WAY_WORDS: Record<(typeof DESK_HAND_WAYS)[number], string> = { card: 'card', cash: 'cash', 'bank-transfer': 'bank transfer', 'till-receipt': 'till receipt' };
 
 /** Whether a column takes a value: the values its database or its admin fixed, when it has any. */
 function columnTakes(found: { table: ResolvedTable; target: { view: SnapshotView } }, column: string, value: string): boolean {
@@ -663,6 +696,7 @@ export function membershipStaffRoutes(deps: MembershipStaffDeps): FastifyPluginA
               disputedAt: iso(period.disputedAt),
             })),
             actions: staffActionsOf(membership, rights, await repo.settingsFor(membership)),
+            deskWays: await handWaysNow(meta).then((open) => DESK_HAND_WAYS.filter((way) => open.includes(way))),
             unused: running === null || running.attemptId === null ? null : { periodId: running.id, amount: unusedPart(running, at) },
             rehearse: rights.manage ? rehearseStepsOf(membership) : [],
             plan: plan === null ? null : lineOf(plan),
@@ -787,6 +821,8 @@ export function membershipStaffRoutes(deps: MembershipStaffDeps): FastifyPluginA
 
     /** A due period paid at the desk: the payment row the app keeps, as the manual payment writes it, then the period paid. */
     async function deskPayment(request: FastifyRequest, person: { id: string; label: string }, membership: Membership, entry: MembershipEntry, body: Extract<z.infer<typeof actionBody>, { action: 'desk-payment' }>): Promise<ActionAnswer> {
+      await requireHandWay(meta, body.way);
+      const receipt = receiptOf(body.way, body.reference, 'reference');
       const period = (await repo.periodsOf(membership.id)).find((one) => one.id === body.periodId);
       if (period === undefined || period.state !== 'due' || period.periodKey === null) return { ok: false, code: 'NOT_NOW', message: 'This period is not due.' };
       const ref = { kind: 'profile' as const, connectionId: membership.connectionId, tableName: entry.periods.table, rowKey: period.periodKey };
@@ -808,13 +844,14 @@ export function membershipStaffRoutes(deps: MembershipStaffDeps): FastifyPluginA
           return { ok: false, code: 'NOT_NOW', message: `This app's payments cannot be marked as paid by ${WAY_WORDS[body.way]}. Choose another way.` };
         }
         // The reference staff typed goes in the reference column; with none, the request's own key does.
-        const typed = body.reference === null || body.reference.trim() === '' ? null : body.reference.trim();
+        // A till receipt's number goes in the app's column for it, where it keeps one.
+        const typed = body.reference === null || body.reference.trim() === '' || (receipt !== null && into.receipt != null) ? null : body.reference.trim();
         const reference = typed ?? `${HAND_REFERENCE_PREFIX}${body.key}`;
         // Written already (a retry after a lost answer): the period's payment with this reference.
         if (await referenceOn(found, into, reference)) fresh = false;
         else {
           try {
-            const written = await writePaymentRow(recordDeps, payable, { ref, amount: period.amount, currency: period.currency, method, manual: true, note: body.reference, reference, paidAt: at, provider: null, approvalCode: null, cardLast4: null, actor, request });
+            const written = await writePaymentRow(recordDeps, payable, { ref, amount: period.amount, currency: period.currency, method, manual: true, note: body.reference, reference, paidAt: at, provider: null, approvalCode: null, cardLast4: null, receipt, actor, request });
             if (written === 'refused') return { ok: false, code: 'NOT_NOW', message: "The payment cannot be written into this period's payments." };
             if (membership.mode === 'test') await listPaymentOfSampleRow(recordDeps, payable, written);
           } catch (error) {
@@ -885,6 +922,85 @@ export function membershipStaffRoutes(deps: MembershipStaffDeps): FastifyPluginA
         const out: z.infer<typeof requestView>[] = [];
         for (const one of await repo.cancelRequestsOf(settings, { open: request.query.decided !== '1', limit: 50 })) out.push(await requestViewOf(one, owner, at));
         return { data: { requests: out, mayDecide: owner } };
+      },
+    );
+
+    app.get(
+      '/payments/memberships/requests/count',
+      {
+        config: { audit: auditExempt('Answers one number: how many cancellations for a serious reason wait for the owner.') },
+        schema: { querystring: z.object({ app: z.string().min(1).max(64), connectionId: id.optional() }).strict(), response: { 200: z.object({ data: z.object({ waiting: z.number().int() }) }) } },
+      },
+      async (request) => {
+        const person = signedIn(request);
+        const { app: appKey, connectionId } = request.query;
+        const tables: MembershipSettings[] = [];
+        for (const on of connectionId === undefined ? await repo.connectionsWithSettings() : [connectionId]) tables.push(...(await repo.settingsOfApp(on, appKey)));
+        const [first] = tables;
+        // Two databases with the same app: which one is said, never guessed.
+        if (first === undefined || tables.some((one) => one.connectionId !== first.connectionId)) throw new NotFoundError('No such member table.');
+        const manages = await canRead(request);
+        const held = manages ? [] : await heldRoles(meta, person.id);
+        const install = manages ? null : await installOnConnection(manifestsRepo(meta, NO_SECRETS), appKey, first.connectionId);
+        let waiting = 0;
+        let told = manages;
+        for (const settings of tables) {
+          const named = (await entryOf(settings))?.requests?.counted ?? [];
+          if (!manages) {
+            if (install === null || !named.some((role) => held.some((one) => one.appKey === appKey && one.slug === roleSlugFor(appKey, role, install.row.instanceSlug)))) continue;
+            told = true;
+          }
+          if (manages) {
+            waiting += await repo.countOpenRequests(settings);
+            continue;
+          }
+          // Of the members they reach, as every other figure of theirs is.
+          for (const one of await repo.cancelRequestsOf(settings, { open: true, limit: COUNTED_MOST })) {
+            const membership = await repo.get(one.membershipId);
+            if (membership !== null && (await reachesMember(request, membership))) waiting += 1;
+          }
+        }
+        if (!told) throw new ForbiddenError('This role is not told of cancellations for a serious reason.');
+        return { data: { waiting } };
+      },
+    );
+
+    app.get(
+      '/payments/memberships/price-offers',
+      {
+        config: { audit: auditExempt('Reads the prices offered on one member table and their answers; writes nothing.') },
+        schema: {
+          querystring: z.object({ settingsId: id, plan: z.string().min(1).max(255).optional(), after: z.string().regex(/^\d{1,16}_[\w-]{1,64}$/).optional(), limit: z.coerce.number().int().min(1).max(200).default(100) }).strict(),
+          response: { 200: offersReply },
+        },
+      },
+      async (request) => {
+        if (!(await canRead(request))) throw new ForbiddenError('Seeing memberships needs payments.manage or payments.view.');
+        const settings = await settingsById(request.query.settingsId);
+        if (settings === null) throw new NotFoundError('No such member table.');
+        const { plan, after, limit } = request.query;
+        const cut = after === undefined ? null : after.indexOf('_');
+        // One more than is answered, so the last page says it is the last.
+        const found = await repo.offersOf(settings, { planKey: plan, limit: limit + 1, after: after === undefined || cut === null ? undefined : { offeredAt: Number(after.slice(0, cut)), id: after.slice(cut + 1) } });
+        const page = found.slice(0, limit);
+        const last = page.at(-1);
+        return {
+          data: {
+            offers: page.map(({ offer, membership }) => ({
+              id: membership.id,
+              memberKey: membership.memberKey,
+              planKey: membership.planKey,
+              status: membership.status,
+              amount: offer.amount,
+              previous: offer.previous,
+              currency: offer.currency,
+              movesFrom: new Date(offer.movesFrom).toISOString(),
+              offeredAt: new Date(offer.offeredAt).toISOString(),
+              acceptedAt: iso(offer.acceptedAt),
+            })),
+            next: found.length > limit && last !== undefined ? `${String(last.offer.offeredAt)}_${last.offer.id}` : null,
+          },
+        };
       },
     );
 

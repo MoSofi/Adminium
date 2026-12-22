@@ -227,7 +227,7 @@ describe.each(LEGS)('what a forms builder reads for its staff — %s', (dialect,
     expect(forwarded.data['reach']).toEqual({ state: 'proxy-hidden', proxyUnchecked: false });
     // Nobody's address, no member of a role, nobody who added a website.
     for (const name of ['boss', 'marketer', 'writer', 'clerk']) expect(res.body).not.toContain(`${name}@forms.dev`);
-    expect(Object.keys(data).sort()).toEqual(['mail', 'notice', 'publicOrigin', 'reach', 'roles', 'websites']);
+    expect(Object.keys(data).sort()).toEqual(['health', 'mail', 'notice', 'publicOrigin', 'reach', 'roles', 'websites']);
     // What a marketer is still refused: the privacy action's reads and the roles.
     expect((await call('GET', '/api/v1/privacy/reach', 'marketer')).statusCode).toBe(403);
     expect((await call('GET', '/api/v1/roles', 'marketer')).statusCode).toBe(403);

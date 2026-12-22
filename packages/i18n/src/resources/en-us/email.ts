@@ -890,6 +890,19 @@ export default {
     "notice": "If you weren’t expecting this, you can ignore this email.",
     "footer": "{appName}"
   },
+  "childLogin": {
+    "name": "A child’s own sign-in",
+    "subject": "Your own sign-in at {appName}",
+    "preheader": "The link works once, for {days} days.",
+    "heading": "Your own sign-in at {appName}",
+    "asked": "{by} would like you to have your own sign-in.",
+    "askedNoName": "Your parent or guardian would like you to have your own sign-in.",
+    "how": "Press the button to say yes. From then on you sign in with this email address.",
+    "keeps": "Your parent or guardian still sees what is yours there, and pays for it.",
+    "action": "Yes, sign me in",
+    "notice": "The link works once, for {days} days. Don’t know what this is? Ignore this email, and nothing changes.",
+    "footer": "{appName}"
+  },
   "detailsDeleted": {
     "name": "Details deleted",
     "subject": "Your details at {appName} were deleted",
@@ -1570,6 +1583,17 @@ export default {
     "preheader": "{amount} from {from}.",
     "heading": "From {from} you pay {amount}",
     "change": "The price of your membership changes from {previous} to {amount}, charged from {from}.",
+    "footer": "{appName}"
+  },
+  "stillRight": {
+    "name": "Details to confirm",
+    "subject": "Is this still right? — {appName}",
+    "preheader": "A short look at your own page is enough.",
+    "heading": "Is what you told us still right?",
+    "intro": "You told {appName} something for your own page, about yourself or about a child you look after. We keep it only while you say that it is still right.",
+    "until": "If we hear nothing from you, we delete it on {until}. Nothing else changes for you.",
+    "action": "Open my page",
+    "notice": "To keep it, sign in and tell us that it is still right. You can also change it there, or delete it now. To protect your privacy, this e-mail does not say what it is about.",
     "footer": "{appName}"
   }
 } as const;

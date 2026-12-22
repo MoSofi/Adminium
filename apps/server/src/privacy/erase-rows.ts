@@ -63,7 +63,7 @@ import { chainedGroups, chainOf, chainParentKeys, inList, linkColumnsOf, phoneCo
 import type { CopyLink } from './erase-meta.js';
 import { TEXT_NO_NUMBER } from '../outbox/text-words.js';
 import { alreadyBlank, blankValue, columnFacts, erasedColumns, type ErasedRole } from './erase-values.js';
-import { addressIs, keptTablesOf, NO_SECRETS, PRESENT, tableOf, type AppOnDatabase } from './sources.js';
+import { addressIs, keptTablesOf, NO_SECRETS, PRESENT, rowsByKey, tableOf, type AppOnDatabase, type RowTarget } from './sources.js';
 import { inScope, type AppScope } from './scope.js';
 
 /** What the erasure does to one row. */
@@ -248,15 +248,17 @@ export function blankRow(table: ResolvedTable, row: Row, columns: ReadonlyMap<st
 }
 
 /** Everything of a person in the apps' own databases, with what each row gets (nothing is written). */
-export async function findPersonRows(deps: EraseRowsDeps, address: string, scope?: AppScope, phone?: PhoneTarget): Promise<PersonRows> {
+export async function findPersonRows(deps: EraseRowsDeps, address: string, scope?: AppScope, phone?: PhoneTarget, one?: RowTarget): Promise<PersonRows> {
   const { meta } = deps;
   const out: PersonRows = { address, databases: [], left: [], ...(phone === undefined ? {} : { keptByPhone: [] }) };
+  const oneKey = one?.key;
   // Only the apps of the scope (`scope.ts`), as the search reads them.
   const installed = (await manifestsRepo(meta, NO_SECRETS).list('app')).filter((entry) => entry.row.connectionId !== null && PRESENT.has(entry.row.status) && inScope(scope, entry.row.id));
   const outboxes = await appOutboxesRepo(meta).list();
   const connections = [...new Set(installed.map((entry) => entry.row.connectionId as string))].sort();
 
   for (const connectionId of connections) {
+    if (one !== undefined && one.connectionId !== connectionId) continue;
     let view: SnapshotView;
     try {
       view = await loadSnapshotView(meta, connectionId, { forPrivacy: true });
@@ -307,7 +309,8 @@ export async function findPersonRows(deps: EraseRowsDeps, address: string, scope
         }
         if (source.rows.length > 0) sources.push(source);
       }
-      const rows = [...byAddress, ...soleRows.map((one) => one.row)];
+      const named = oneKey === undefined || one?.table !== table.id || entry.kind !== 'people' ? [] : await rowsByKey(db, table, oneKey);
+      const rows = [...byAddress, ...soleRows.map((one) => one.row), ...named];
       if (rows.length === 0) continue;
       const numberColumns = new Map<Row, string[]>(soleRows.map((one): [Row, string[]] => [one.row, one.columns]));
       if (table.primaryKey.length === 1) keysOf.set(table.id, [...(keysOf.get(table.id) ?? []), ...rows.map((row) => row[table.primaryKey[0]!])]);

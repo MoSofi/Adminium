@@ -384,6 +384,7 @@ import { createPayableSources } from './payments/payables.js';
 import { consentTableSource, createConsentService } from './consent/index.js';
 import { createIssueWatch, registerIssueHandler } from './issues/watch.js';
 import { createLinkFillWatch, registerLinkFillHandler } from './link-fill/watch.js';
+import { enqueueOfAge, OF_AGE_CRON, OF_AGE_SCHEDULE_NAME, registerOfAgeHandler } from './family/of-age.js';
 import { TIMETABLE_JITTER_MS, TIMETABLE_SCHEDULE_NAME, createTimetableWatch, enqueueTimetables, registerTimetableHandler } from './timetable/run.js';
 import { createPeopleConsent, type PeopleConsent } from './people/consent-writes.js';
 import { createTickConfirm } from './people/confirm-tick.js';
@@ -462,6 +463,7 @@ import { addOnKitRoutes } from './routes/add-ons/kit.js';
 import { formSummaryRoutes } from './routes/add-ons/form-summary.js';
 import { addOnCodesRoutes } from './routes/add-ons/codes.js';
 import { addOnLookUpRoutes } from './routes/add-ons/look-up.js';
+import { passRoutes } from './routes/passes/index.js';
 import { wordsRoutes } from './routes/words/index.js';
 import { auditRoutes } from './routes/audit/index.js';
 import { desktopSessionRoutes } from './routes/auth/desktop-session.js';
@@ -1745,7 +1747,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   const sweepSpecial = async (): Promise<void> => {
     // Nearly every server keeps no special table: one small question, and nothing more is read.
     if (!(await anySpecial(meta))) return;
-    const answers = await sweepHealth(specialRows);
+    const answers = await sweepHealth({ ...specialRows, contact: (connectionId, appKey) => appContact(meta, manager, appKey, connectionId) });
     const proofs = await proofRows.sweep();
     await forgetOlderCopies(specialRows);
     const abandoned = await emptyAbandoned(specialRows);
@@ -2472,7 +2474,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   // The dated rows of a weekly timetable: asked for by what is written, and looked for once a minute, one job per connection at a time.
   const timetables = { meta, manager, app, writes: recordWrites, log: app.log, viewFor: (connectionId: string) => publicViews.viewFor(connectionId) };
   registerTimetableHandler(jobs.registry, timetables);
-  app.decorate('timetableRows', createTimetableWatch({ meta, viewFor: timetables.viewFor, enqueue: (input) => jobs.enqueue(input), warn: (fields, message) => app.log.warn(fields, message) }));
+  app.decorate('timetableRows', createTimetableWatch({ meta, manager, viewFor: timetables.viewFor, enqueue: (input) => jobs.enqueue(input), warn: (fields, message) => app.log.warn(fields, message) }));
   jobs.scheduler.registerSchedule(
     TIMETABLE_SCHEDULE_NAME,
     AUTOMATION_POLL_CRON,
@@ -2481,6 +2483,12 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     },
     { jitterMs: TIMETABLE_JITTER_MS },
   );
+  // A child who came of age: the guardian links that reach them are asked about again, once an hour.
+  const ofAge = { meta, manager, manifests: appManifests, app, writes: recordWrites, log: app.log, viewFor: (connectionId: string) => publicViews.viewFor(connectionId) };
+  registerOfAgeHandler(jobs.registry, ofAge);
+  jobs.scheduler.registerSchedule(OF_AGE_SCHEDULE_NAME, OF_AGE_CRON, async () => {
+    await enqueueOfAge(ofAge, (input: EnqueueJobInput) => jobs.enqueue(input));
+  });
   // Payments: the job that records a payment exactly once, and the
   // pickup that queues it again for any attempt a dead job left behind.
   const paymentSources = createPayableSources({ meta, manager });
@@ -3118,7 +3126,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   // An erasure's and a download's half of a person's memberships, by their address.
   const membershipPrivacy = { ...membershipDeps, manager };
   const membershipErasure: MembershipErasure = {
-    preview: (address, apps) => liveMembershipsOf(membershipPrivacy, address, apps),
+    preview: (address, apps, rows) => liveMembershipsOf(membershipPrivacy, address, apps, rows),
     keepRows: (address, apps) => liveMemberRowsOf(membershipPrivacy, address, apps),
     forget: (address, apps, rows) => forgetMemberships(membershipPrivacy, address, apps, rows),
   };
@@ -3240,7 +3248,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   app.decorate('bookKeep', bookWatch);
   membershipChanges.on((change) => bookWatch.onMembershipChange(change));
   // A row an app's `issues` owes when a watched column moves (a certificate on completion): heard at the move, made by a job.
-  const issueDeps = { meta, sources: paymentSources, app, enqueue: (input: Parameters<typeof jobs.enqueue>[0]) => jobs.enqueue(input), warn: (fields: Record<string, unknown>, message: string) => app.log.warn(fields, message) };
+  const issueDeps = { meta, sources: paymentSources, app, writes: recordWrites, enqueue: (input: Parameters<typeof jobs.enqueue>[0]) => jobs.enqueue(input), warn: (fields: Record<string, unknown>, message: string) => app.log.warn(fields, message) };
   registerIssueHandler(jobs.registry, issueDeps);
   app.decorate('issueRows', createIssueWatch(issueDeps));
   // A link matched by columns of its row (`column.linkBy`): filled again when the matched row is made later, by a job.
@@ -3864,6 +3872,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       await api.register(adjustRuleRoutes({ manager, meta, ledgers, crypto: dsnCryptoFromSecret(env.ADMINIUM_SECRET) }));
       // One typed code looked up across an add-on's code tables, as the caller reads them.
       await api.register(addOnLookUpRoutes({ manager, meta }));
+      // A pass read at the desk: whether whoever holds it may come in now, or why not.
+      await api.register(passRoutes({ manager, meta }));
       await api.register(addOnCodesRoutes({ manager, meta }));
       // What staff are told of the rows a screen shows, in an add-on's stock words: the figure for who reads the stock.
       await api.register(wordsRoutes({ manager, meta, ledgers }));
@@ -4309,6 +4319,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           secret: env.ADMINIUM_SECRET,
           // The status read's reach answer is the forms door's own, as the Privacy page's card reads it.
           reach: { networkFeatures: env.ADMINIUM_NETWORK_FEATURES, desktop: env.ADMINIUM_RUNTIME === 'desktop', trustProxy: env.ADMINIUM_TRUST_PROXY },
+          installs: () => addOnInstalls.fresh(),
         }),
       );
       // The marketing mail settings: each sender's DKIM key and DNS checks, the reply address, the bounce card's notice addresses.

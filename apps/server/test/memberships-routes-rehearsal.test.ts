@@ -33,6 +33,7 @@ import type { MembershipPlan } from '../src/memberships/plans.js';
 import { ADMIN_PASSWORD, adminPasswordHash, sessionCookie } from './auth-helpers.js';
 import { TEST_SECRET } from './helpers.js';
 import { installInvoicing, LEGS, type InvoicingHarness } from './invoicing-install.helpers.js';
+import { sayHandWays } from './hand-ways.helpers.js';
 import { guest, mailReady } from './person-fixture.js';
 import { ORIGIN, servePublic, type Served } from './public-lane.helpers.js';
 
@@ -264,5 +265,27 @@ describe.each(LEGS)('a test membership and a desk payment — %s', (dialect, ava
     const taken = await shop.composed.app.inject({ method: 'POST', url: '/api/v1/payments/memberships/action', remoteAddress: '10.9.0.3', headers: { cookie }, payload: { id: cash.membershipId, action: 'desk-payment', periodId: due!.id, way: 'cash', reference: null, key: 'deskkey0002' } });
     expect(taken.statusCode, taken.body).toBe(200);
     expect(await h.rows(`select payment_ref, method from payments where period_id = ${cash.periodKey}`)).toEqual([{ payment_ref: 'hand_deskkey0002', method: 'cash' }]);
+  });
+
+  it.skipIf(!available)('takes no desk payment in cash where an app says this business records none, and a till receipt only with its number', async () => {
+    await h.rows(`insert into customers (id, name, email) values (60, 'Nik', 'nik@example.com')`);
+    const held = await start('60', 'live');
+    const [due] = await membershipsRepo(h.meta).periodsOf(held.membershipId);
+    const desk = (way: string, reference: string | null, key: string) =>
+      shop.composed.app.inject({ method: 'POST', url: '/api/v1/payments/memberships/action', remoteAddress: '10.9.0.3', headers: { cookie }, payload: { id: held.membershipId, action: 'desk-payment', periodId: due!.id, way, reference, key } });
+    const member = async () => (await shop.composed.app.inject({ method: 'GET', url: `/api/v1/payments/memberships/member?id=${held.membershipId}`, remoteAddress: '10.9.0.3', headers: { cookie } })).json().data as { deskWays: string[] };
+    expect((await member()).deskWays).toEqual(['card', 'cash', 'bank-transfer']);
+    await sayHandWays(h.meta, ['bank-transfer', 'card', 'till-receipt']);
+    try {
+      expect((await member()).deskWays).toEqual(['card', 'bank-transfer', 'till-receipt']);
+      expect((await desk('cash', null, 'deskkey0101')).json()).toMatchObject({ error: { details: { reason: 'HAND_WAY' } } });
+      expect((await desk('till-receipt', null, 'deskkey0102')).json()).toMatchObject({ error: { details: { reason: 'RECEIPT', field: 'reference' } } });
+      expect(await h.rows(`select id from payments where period_id = ${held.periodKey}`)).toEqual([]);
+      const paid = await desk('till-receipt', '0421', 'deskkey0103');
+      expect(paid.statusCode, paid.body).toBe(200);
+      expect(await h.rows(`select payment_ref from payments where period_id = ${held.periodKey}`)).toEqual([{ payment_ref: '0421' }]);
+    } finally {
+      await sayHandWays(h.meta, null);
+    }
   });
 });

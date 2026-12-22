@@ -1407,6 +1407,44 @@ export function membershipsRepo(meta: MetaDb) {
       return row === undefined ? null : offerOf(row as never);
     },
 
+    /**
+     * The newest offer of each membership of a member table, not taken back: open, or accepted. By plan when one is
+     * named; the newest first, a page at a time (`after`: the last of the page before).
+     */
+    async offersOf(name: MemberTableName, query: { planKey?: string | undefined; after?: { offeredAt: number; id: string } | undefined; limit: number }): Promise<{ offer: MembershipPriceOffer; membership: Membership }[]> {
+      let q = db
+        .selectFrom('adminium_membership_price_offers as o')
+        .innerJoin('adminium_memberships as m', 'm.id', 'o.membershipId')
+        .select(['o.id as offerId', 'm.id as memberId'])
+        .where('m.connectionId', '=', name.connectionId)
+        .where('m.appKey', '=', name.appKey)
+        .where('m.membersTable', '=', name.membersTable)
+        .where('o.closedAt', 'is', null)
+        .where((eb) =>
+          eb.not(
+            eb.exists(
+              eb
+                .selectFrom('adminium_membership_price_offers as n')
+                .select('n.id')
+                .whereRef('n.membershipId', '=', 'o.membershipId')
+                .where('n.closedAt', 'is', null)
+                .where((later) => later.or([later('n.offeredAt', '>', later.ref('o.offeredAt')), later.and([later('n.offeredAt', '=', later.ref('o.offeredAt')), later('n.id', '>', later.ref('o.id'))])])),
+            ),
+          ),
+        );
+      if (query.planKey !== undefined) q = q.where('m.planKey', '=', query.planKey);
+      const { after } = query;
+      if (after !== undefined) q = q.where((eb) => eb.or([eb('o.offeredAt', '<', after.offeredAt), eb.and([eb('o.offeredAt', '=', after.offeredAt), eb('o.id', '<', after.id)])]));
+      const page = await q.orderBy('o.offeredAt', 'desc').orderBy('o.id', 'desc').limit(query.limit).execute();
+      const out: { offer: MembershipPriceOffer; membership: Membership }[] = [];
+      for (const one of page) {
+        const offer = await repo.priceOffer(one.offerId);
+        const membership = await repo.get(one.memberId);
+        if (offer !== null && membership !== null) out.push({ offer, membership });
+      }
+      return out;
+    },
+
     /** The member's yes: once, while the offer is open. */
     async acceptOffer(id: string, at: number = Date.now()): Promise<boolean> {
       const result = await db.updateTable('adminium_membership_price_offers').set({ acceptedAt: at }).where('id', '=', id).where('acceptedAt', 'is', null).where('closedAt', 'is', null).executeTakeFirst();

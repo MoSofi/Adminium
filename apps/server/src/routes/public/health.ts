@@ -33,7 +33,7 @@ import type { ResolvedTable } from '../../crud/identifiers.js';
 import type { Row } from '../../crud/mask.js';
 import { loadSnapshotView } from '../../data-io/snapshot-view.js';
 import { ConflictError } from '../../errors.js';
-import { agreeToAnswers, answerOf, answersShown, bandOf, confirmAnswers, giveAnswers, HealthAnswerRefused, HealthRefused, maySee, withdrawAnswers, type HealthActor, type HealthClock } from '../../health/store.js';
+import { agreeToAnswers, answerOf, answersShown, bandOf, confirmAnswers, giveAnswers, HealthAnswerRefused, HealthRefused, markOf, maySee, monthsAfter, withdrawAnswers, type HealthActor, type HealthClock } from '../../health/store.js';
 import { healthFormOf, healthOf, ownAge, type HealthSetup } from '../../health/word.js';
 import type { PublicSessionContext } from '../../public-api/claim.js';
 import type { PublicLimit } from '../../public-api/limiter.js';
@@ -66,7 +66,8 @@ export interface HealthPublicDeps {
 const errors = { 400: publicErrorReply, 401: publicErrorReply, 403: publicErrorReply, 404: publicErrorReply, 409: publicErrorReply, 429: publicErrorReply, 503: publicErrorReply };
 const child = z.string().min(1).max(200);
 const forQuery = z.object({ for: child.optional() }).strict();
-const consentBody = z.object({ for: child.optional(), consent: z.boolean(), version: z.number().int().min(1) }).strict();
+/** `seen`: `kept.seen` of the answers the yes is to, as they were shown. */
+const consentBody = z.object({ for: child.optional(), consent: z.boolean(), version: z.number().int().min(1), seen: z.string().min(1).max(100) }).strict();
 const answersBody = z.object({ for: child.optional(), language: z.string().min(2).max(20), values: z.record(z.string().max(64), z.unknown()), consent: z.boolean(), version: z.number().int().min(1) }).strict();
 
 const formReply = z.object({
@@ -90,6 +91,8 @@ const keptReply = z.object({
   confirmedAt: z.string().nullable(),
   /** Kept at most until then without a word from anybody; sooner where nothing holds them any more. */
   confirmBy: z.string().nullable(),
+  /** Stands for these answers as they are shown here: sent back with a yes to them. */
+  seen: z.string(),
   /** This reader's own yes is the one that is waited for. */
   yours: z.boolean(),
 });
@@ -183,7 +186,7 @@ export function registerHealthPublic(app: FastifyInstance, deps: HealthPublicDep
       return fail(reply, status, 'PUBLIC_HEALTH_REFUSED', SAYS[error.reason] ?? 'Refused.', { reason: error.reason });
     }
     if (error instanceof HealthAnswerRefused) return fail(reply, 400, 'PUBLIC_WRITE_REJECTED', 'An answer is not one its question takes.', { questions: error.errors });
-    if (error instanceof ConflictError) return fail(reply, 409, 'PUBLIC_HEALTH_REFUSED', 'It changed at the same moment: look again.', { reason: 'changed' });
+    if (error instanceof ConflictError) return fail(reply, 409, 'PUBLIC_HEALTH_REFUSED', 'The answers changed since they were shown: look again.', { reason: 'changed' });
     throw error;
   };
 
@@ -206,8 +209,7 @@ export function registerHealthPublic(app: FastifyInstance, deps: HealthPublicDep
       if (row !== null && at.actor.is === 'guardian') await line(at, 'health.read')(request);
       const iso = (value: unknown) => readInstant(value)?.toISOString() ?? null;
       const confirmed = row === null ? null : readInstant(row['confirmed_at']);
-      const by = confirmed === null ? null : new Date(confirmed);
-      by?.setUTCMonth(by.getUTCMonth() + at.setup.word.kept.months);
+      const by = confirmed === null ? null : new Date(monthsAfter(confirmed.getTime(), at.setup.word.kept.months));
       const givenBy = row !== null && row['given_by'] !== null && row['given_by'] !== '' ? ('guardian' as const) : ('self' as const);
       const waiting = row !== null && iso(row['agreed_at']) === null;
       const d = at.form?.form.definition;
@@ -223,6 +225,7 @@ export function registerHealthPublic(app: FastifyInstance, deps: HealthPublicDep
               : {
                   state: waiting ? ('waiting' as const) : ('kept' as const),
                   ...answersShown(row),
+                  seen: markOf(at.setup, row),
                   language: String(row['language'] ?? ''),
                   consentVersion: Number(row['consent_version']),
                   givenBy,

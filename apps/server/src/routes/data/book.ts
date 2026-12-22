@@ -131,7 +131,7 @@ export function bookStaffRoutes<Context extends BookContext>(instance: FastifyIn
     const ctx = await deps.contextFor(request, 'create');
     const at = bookAt({ connectionId: ctx.connectionId, view: ctx.view, dialect: ctx.target.dialect, zone: await deps.zoneOf(ctx.connectionId), table: ctx.table });
     if (at === null) throw new NotFoundError('Nothing is booked in this table.', { table: ctx.table.id });
-    return { ctx, at, home: await bookHome(meta, at) };
+    return { ctx, at, home: await bookHome(meta, at, ctx.db) };
   };
   const classOf = async (request: FastifyRequest, ctx: Context, at: BookAt, session: string): Promise<Row> => {
     const row = await deps.reached(request, ctx, at.sessions.table, session);

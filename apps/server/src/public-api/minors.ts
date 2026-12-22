@@ -13,7 +13,35 @@ import type { Row } from '../crud/mask.js';
 import { localDate } from '../payments/record.js';
 
 /** A yes/no column, or the birth-date column and the age from which a person decides for themself. */
-export type MinorSpec = string | { born: string; age: number };
+export type MinorSpec = string | AgedSpec;
+export interface AgedSpec {
+  born: string;
+  age: number;
+  /** A setting that says the age instead (`agedBy` reads it). */
+  setting?: { table: string; column: string } | undefined;
+  /** The person writes their birth date themself, while none is kept. */
+  once?: true | undefined;
+}
+
+/** The ages a setting may say; any other value is not one, and the manifest's own holds. */
+const SETTING_AGES = { least: 13, most: 25 } as const;
+
+/** The spec with the age it is judged by now: the setting's, where it says a whole age, else the manifest's. */
+export async function agedBy(spec: MinorSpec, read: (table: string, column: string) => Promise<unknown>): Promise<MinorSpec> {
+  if (typeof spec === 'string' || spec.setting === undefined) return spec;
+  const value = await read(spec.setting.table, spec.setting.column).catch(() => undefined);
+  const age = typeof value === 'string' && /^\d{1,3}$/.test(value.trim()) ? Number(value) : typeof value === 'bigint' ? Number(value) : value;
+  return typeof age === 'number' && Number.isInteger(age) && age >= SETTING_AGES.least && age <= SETTING_AGES.most ? { ...spec, age } : spec;
+}
+
+/** The oldest anybody is taken to be: a birth date before that is a slip of the keyboard. */
+const OLDEST = 120;
+
+/** Whether a day may be somebody's birth date: a real one, not ahead, and not before anybody living. */
+export function plausibleBirth(born: string, today: string): boolean {
+  const real = /^\d{4}-\d{2}-\d{2}$/.test(born) && !Number.isNaN(Date.parse(`${born}T00:00:00Z`)) && new Date(`${born}T00:00:00Z`).toISOString().slice(0, 10) === born;
+  return real && born <= today && ageOn(born, today) <= OLDEST;
+}
 
 /** A birth date as `YYYY-MM-DD`: text as it is stored, a driver's Date by its own calendar day. */
 export function dayOf(value: unknown): string | null {
@@ -51,11 +79,18 @@ export function minorNow(spec: MinorSpec, row: Row | null | undefined, clock: { 
   const born = dayOf(row?.[spec.born]);
   const today = localDate(clock.now, clock.timezone);
   if (born === null || born > today) return 'unknown';
-  return ageOn(born, today) < spec.age ? 'minor' : 'of-age';
+  // An age that is not a number judges nobody of age.
+  return ageOn(born, today) >= spec.age ? 'of-age' : 'minor';
 }
 
-/** Why somebody may not buy here, as a door's reason: a minor never may; one whose age nobody knows is asked for it first. Null: they may. */
-export function buyerRefusal(answer: MinorAnswer): { reason: 'minor' | 'age-unknown'; message: string } | null {
+/** Why somebody may not buy here, as a door's reason. */
+export interface BuyerRefusal {
+  reason: 'minor' | 'age-unknown';
+  message: string;
+}
+
+/** A minor never buys; one whose age nobody knows is asked for it first. Null: they may. */
+export function buyerRefusal(answer: MinorAnswer): BuyerRefusal | null {
   if (answer === 'of-age') return null;
   return answer === 'minor' ? { reason: 'minor', message: 'A parent or guardian buys this for you.' } : { reason: 'age-unknown', message: 'We need your date of birth first.' };
 }

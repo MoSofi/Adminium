@@ -890,6 +890,19 @@ export default {
     "notice": "Si vous ne vous y attendiez pas, vous pouvez ignorer cet e-mail.",
     "footer": "{appName}"
   },
+  "childLogin": {
+    "name": "L’accès personnel d’un enfant",
+    "subject": "Votre propre accès chez {appName}",
+    "preheader": "Le lien fonctionne une seule fois, pendant {days} jours.",
+    "heading": "Votre propre accès chez {appName}",
+    "asked": "{by} souhaite que vous ayez votre propre accès.",
+    "askedNoName": "Votre parent ou responsable légal souhaite que vous ayez votre propre accès.",
+    "how": "Appuyez sur le bouton pour accepter. Vous vous connecterez ensuite avec cette adresse e-mail.",
+    "keeps": "Votre parent ou responsable légal continue de voir ce qui vous concerne et de payer pour vous.",
+    "action": "Oui, me connecter",
+    "notice": "Le lien fonctionne une seule fois, pendant {days} jours. Vous ne savez pas de quoi il s’agit ? Ignorez cet e-mail et rien ne changera.",
+    "footer": "{appName}"
+  },
   "detailsDeleted": {
     "name": "Données supprimées",
     "subject": "Vos données chez {appName} ont été supprimées",
@@ -1570,6 +1583,17 @@ export default {
     "preheader": "{amount} à partir du {from}.",
     "heading": "À partir du {from}, vous payez {amount}",
     "change": "Le prix de votre abonnement passe de {previous} à {amount}, facturé à partir du {from}.",
+    "footer": "{appName}"
+  },
+  "stillRight": {
+    "name": "Informations à confirmer",
+    "subject": "Est-ce toujours exact ? — {appName}",
+    "preheader": "Un coup d’œil à votre page personnelle suffit.",
+    "heading": "Ce que vous nous avez dit est-il toujours exact ?",
+    "intro": "Vous avez confié une information à {appName} sur votre page personnelle, à votre sujet ou au sujet d’un enfant dont vous vous occupez. Nous ne la conservons que tant que vous nous dites qu’elle est toujours exacte.",
+    "until": "Sans nouvelles de votre part, nous la supprimerons le {until}. Rien d’autre ne change pour vous.",
+    "action": "Ouvrir ma page",
+    "notice": "Pour la conserver, connectez-vous et dites-nous qu’elle est toujours exacte. Vous pouvez aussi la modifier ou la supprimer dès maintenant. Pour protéger votre vie privée, cet e-mail ne dit pas de quoi il s’agit.",
     "footer": "{appName}"
   }
 } as const;

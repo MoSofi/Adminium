@@ -13,10 +13,14 @@
  * An app whose word cannot be read, or whose tables are not there, is left
  * alone and logged: a file that will not parse today is no reason to delete.
  *
+ * A month before a year is over, whoever can say that they are still right is
+ * asked once by e-mail (`remind.ts`).
+ *
  * Each person's removal is one audit line, by the system, with why and never
  * what.
  */
 import { auditRepo, connectionTenantConfig, type MetaDb } from '@adminium/meta';
+import type { Dialect } from '@adminium/engine';
 import { sql, type Kysely } from 'kysely';
 import type { FastifyBaseLogger } from 'fastify';
 
@@ -27,6 +31,7 @@ import type { Row } from '../crud/mask.js';
 import { loadSnapshotView } from '../data-io/snapshot-view.js';
 import { formsAddOnsOn, storedFormsAddOns } from '../forms/installed.js';
 import { onSpecialRows, wipedForGood } from '../special/rows.js';
+import { remindOf, type RemindDeps } from './remind.js';
 import { dropAnswers, dueOf, type HealthDue } from './store.js';
 import { healthOf, type HealthSetup } from './word.js';
 
@@ -38,6 +43,8 @@ export interface HealthSweepDeps {
   installs: () => Promise<AddOnInstalls>;
   now?: (() => number) | undefined;
   log?: Pick<FastifyBaseLogger, 'info' | 'warn'> | undefined;
+  /** How the business signs its mail (`health/remind.ts`). */
+  contact?: RemindDeps['contact'];
 }
 
 type Why = HealthDue | 'app-gone' | 'person-gone';
@@ -60,17 +67,18 @@ export async function auditHealth(meta: MetaDb, input: { connectionId: string; t
 }
 
 /** One pass over every forms add-on's health answers. Answers how many people's went, by why. */
-export async function sweepHealth(deps: HealthSweepDeps): Promise<Partial<Record<Why, number>>> {
+export async function sweepHealth(deps: HealthSweepDeps): Promise<Partial<Record<Why | 'reminded', number>>> {
   const now = (deps.now ?? Date.now)();
   const stored = await storedFormsAddOns(deps.meta);
-  const out: Partial<Record<Why, number>> = {};
+  const out: Partial<Record<Why | 'reminded', number>> = {};
   const installs = await deps.installs();
   for (const connectionId of [...new Set(stored.filter((one) => one.block.health !== undefined).map((one) => one.connectionId))].sort()) {
     let view: SnapshotView;
     let db: Kysely<SourceDatabase>;
+    let dialect: Dialect;
     try {
       view = await loadSnapshotView(deps.meta, connectionId);
-      ({ db } = await deps.manager.data(connectionId));
+      ({ db, dialect } = await deps.manager.data(connectionId));
     } catch {
       // A database that cannot be reached now is swept the next hour.
       continue;
@@ -98,7 +106,7 @@ export async function sweepHealth(deps: HealthSweepDeps): Promise<Partial<Record
       let after: unknown;
       for (;;) {
         // Never what was said: only what says whether it goes.
-        let query = db.selectFrom(answers.id as never).select([key, 'app', 'person_table', 'person_key', 'given_at', 'agreed_at', 'confirmed_at'].map((name) => sql.ref(name).as(name)) as never);
+        let query = db.selectFrom(answers.id as never).select([key, 'app', 'person_table', 'person_key', 'language', 'given_at', 'agreed_at', 'confirmed_at', 'reminded_at'].map((name) => sql.ref(name).as(name)) as never);
         if (after !== undefined) query = query.where(sql.ref(key), '>', after as never);
         const page = (await onSpecialRows(answers, () => query.orderBy(sql.ref(key) as never).limit(PAGE).execute())) as Row[];
         for (const row of page) {
@@ -114,7 +122,13 @@ export async function sweepHealth(deps: HealthSweepDeps): Promise<Partial<Record
             }
             const person = await db.selectFrom(setup.people.id as never).select(sql.ref(setup.people.primaryKey[0]!).as('key') as never).where(sql.ref(setup.people.primaryKey[0]!), '=', personKey as never).executeTakeFirst();
             const why: Why | null = person === undefined || row['person_table'] !== setup.peopleRef ? 'person-gone' : await dueOf(db, setup, row, { now, timezone });
-            if (why === null) continue;
+            if (why === null) {
+              const to = await remindOf(deps, { db, dialect, view, setup, clock: { now, timezone } }, row);
+              if (to === null) continue;
+              out.reminded = (out.reminded ?? 0) + 1;
+              await auditHealth(deps.meta, { connectionId, table: setup.consents.id, personKey, app, action: 'health.reminded', changes: { to } }, now);
+              continue;
+            }
             await wipedForGood(db, () => db.transaction().execute(async (trx) => {
               if (row['person_table'] === setup.peopleRef) await dropAnswers(trx as unknown as Kysely<SourceDatabase>, setup, personKey);
               else await onSpecialRows(answers, () => trx.deleteFrom(answers.id as never).where(sql.ref(key), '=', row[key] as never).execute());

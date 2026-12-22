@@ -25,6 +25,8 @@ describe.each(LEGS)('health answers — %s', (dialect, available) => {
   let w: StudioWorld;
   const health = (who: string | null, forChild?: number) => w.me('GET', `/health${forChild === undefined ? '' : `?for=${String(forChild)}`}`, who);
   const give = (who: string, over: Doc = {}) => w.me('PUT', '/health', who, { ...ANSWERS, ...over });
+  /** What stands for the answers as this reader is shown them now. */
+  const seen = async (who: string, forChild?: number): Promise<string> => (await health(who, forChild)).json()['data'].kept.seen;
   const answerOf = async (person: number): Promise<Doc | undefined> => (await w.rows('health_answers')).find((row) => row['person_key'] === String(person));
   const consentOf = async (person: number): Promise<Doc | undefined> => (await w.rows('health_consents')).find((row) => Number(row['person_id']) === person);
   /** What a member of staff opens of a person's answers, by the key the consent holds (or the row's own). */
@@ -114,20 +116,53 @@ describe.each(LEGS)('health answers — %s', (dialect, available) => {
     expect(await consentOf(4)).toBeUndefined();
     expect((await opened('olga', 4)).statusCode).toBe(404);
     // Not agreed to twice by the same one.
-    expect(reason(await w.me('POST', '/health/agree', 'tom', { consent: true, version: 2 }))).toBe('nothing');
+    expect(reason(await w.me('POST', '/health/agree', 'tom', { consent: true, version: 2, seen: 'x' }))).toBe('nothing');
     expect((await health('jana', 4)).json()['data'].kept.yours).toBe(true);
-    expect(reason(await w.me('POST', '/health/agree', 'jana', { for: '4', consent: false, version: 2 }))).toBe('consent');
-    const agreed = await w.me('POST', '/health/agree', 'jana', { for: '4', consent: true, version: 2 });
+    expect(reason(await w.me('POST', '/health/agree', 'jana', { for: '4', consent: false, version: 2, seen: await seen('jana', 4) }))).toBe('consent');
+    const agreed = await w.me('POST', '/health/agree', 'jana', { for: '4', consent: true, version: 2, seen: await seen('jana', 4) });
     expect(agreed.statusCode, agreed.body).toBe(200);
     expect(await consentOf(4)).toBeDefined();
     expect((await opened('olga', 4)).statusCode).toBe(200);
-    expect(reason(await w.me('POST', '/health/confirm', 'tom', { consent: true, version: 2 }))).toBe('both');
+    expect(reason(await w.me('POST', '/health/confirm', 'tom', { consent: true, version: 2, seen: await seen('tom') }))).toBe('both');
     // Turned eighteen: theirs alone, the guardian sees nothing more.
     const born = (await w.rows('people')).find((row) => Number(row['id']) === 4)!['born_on'];
     await w.set('people', 4, { born_on: `${String(new Date().getUTCFullYear() - 18)}-01-01` });
     expect(reason(await health('jana', 4))).toBe('self-only');
     expect(reason(await w.me('DELETE', '/health?for=4', 'jana'))).toBe('self-only');
     await w.set('people', 4, { born_on: born });
+  });
+
+  it.skipIf(!available)('are agreed to as they were read: changed since, the yes is to nothing', async () => {
+    const asthma = { for: '4', values: { qany: 'yes', qwhat: 'asthma' } };
+    expect((await give('jana', asthma)).json()['data'].state).toBe('waiting');
+    const read = await seen('tom');
+    // Read twice, the same mark; and a yes that says nothing of what was read is none.
+    expect(await seen('tom')).toBe(read);
+    expect((await w.me('POST', '/health/agree', 'tom', { consent: true, version: 2 })).statusCode).toBe(400);
+    expect((await give('jana', { ...asthma, values: { qany: 'yes', qwhat: 'epilepsy' } })).json()['data'].state).toBe('waiting');
+    const late = await w.me('POST', '/health/agree', 'tom', { consent: true, version: 2, seen: read });
+    expect([late.statusCode, reason(late)], late.body).toEqual([409, 'changed']);
+    expect(late.body).not.toContain('epilepsy');
+    expect(await consentOf(4)).toBeUndefined();
+    expect((await answerOf(4))!['agreed_at']).toBeNull();
+    // Sent and pressed at once: whichever is first, no yes to what was not read.
+    for (let i = 0; i < 4; i += 1) {
+      const shown = await seen('tom');
+      await Promise.all([give('jana', { ...asthma, values: { qany: 'yes', qwhat: `round ${String(i)}` } }), w.me('POST', '/health/agree', 'tom', { consent: true, version: 2, seen: shown })]);
+      const kept = (await health('tom')).json()['data'].kept;
+      if (kept.seen !== shown) expect([kept.state, await consentOf(4)], String(i)).toEqual(['waiting', undefined]);
+      else expect(kept.state).toBe('kept');
+      if (kept.state === 'kept') expect((await give('jana', asthma)).statusCode).toBe(200);
+    }
+    const agreed = await w.me('POST', '/health/agree', 'tom', { consent: true, version: 2, seen: await seen('tom') });
+    expect(agreed.statusCode, agreed.body).toBe(200);
+    // "Still right" too is said of what was read.
+    const old = await seen('lena');
+    expect((await give('lena')).statusCode).toBe(200);
+    expect(reason(await w.me('POST', '/health/confirm', 'lena', { consent: true, version: 2, seen: old }))).toBe('changed');
+    // Pressed twice, it is said twice.
+    const still = { consent: true, version: 2, seen: await seen('lena') };
+    for (let i = 0; i < 2; i += 1) expect((await w.me('POST', '/health/confirm', 'lena', still)).statusCode).toBe(200);
   });
 
   it.skipIf(!available)('are not taken from somebody whose age nobody knows', async () => {
@@ -150,6 +185,13 @@ describe.each(LEGS)('health answers — %s', (dialect, available) => {
     expect(log.statusCode, log.body).toBe(200);
     expect(log.body).toContain('Lena');
     expect(log.body).not.toContain(MARKER);
+  });
+
+  it.skipIf(!available)('say to whoever builds the form which app asks, and how long it keeps them', async () => {
+    const status = await w.as('fred', 'GET', '/api/v1/forms/status');
+    expect(status.statusCode, status.body).toBe(200);
+    expect(status.json()['data'].health).toEqual([{ app: 'studio', name: 'Studio', days: 30, months: 12 }]);
+    expect((await w.as('mia', 'GET', '/api/v1/forms/status')).statusCode).toBe(403);
   });
 
   it.skipIf(!available)('are counted for the add-on’s own staff, one bare figure, and the count is written down', async () => {
@@ -292,7 +334,7 @@ describe.each(LEGS)('health answers — %s', (dialect, available) => {
     await give('paul');
     const { db } = await w.h.manager.data(w.h.connectionId);
     await db.updateTable(w.id['health_answers']! as never).set({ confirmed_at: w.stamp(now - 300 * DAY) } as never).execute();
-    expect((await w.me('POST', '/health/confirm', 'paul', { consent: true, version: 2 })).statusCode).toBe(200);
+    expect((await w.me('POST', '/health/confirm', 'paul', { consent: true, version: 2, seen: await seen('paul') })).statusCode).toBe(200);
     await w.sweep(now + 100 * DAY);
     expect(await answerOf(6)).toBeDefined();
 
@@ -308,8 +350,8 @@ describe.each(LEGS)('health answers — %s', (dialect, available) => {
     const { db } = await w.h.manager.data(w.h.connectionId);
     const form = (values: Doc) => db.updateTable(w.id['forms']! as never).set(values as never).where('id' as never, '=', 'health-1' as never).execute();
     await form({ published: published(reworded, {}) });
-    expect(reason(await w.me('POST', '/health/confirm', 'lena', { consent: true, version: 2 }))).toBe('version');
-    expect((await w.me('POST', '/health/confirm', 'lena', { consent: true, version: 3 })).statusCode).toBe(200);
+    expect(reason(await w.me('POST', '/health/confirm', 'lena', { consent: true, version: 2, seen: await seen('lena') }))).toBe('version');
+    expect((await w.me('POST', '/health/confirm', 'lena', { consent: true, version: 3, seen: await seen('lena') })).statusCode).toBe(200);
     expect(await consentOf(1)).toMatchObject({ consent_version: 3 });
     // Closed: nothing new is taken, and what is kept is still theirs to see and take back.
     await form({ state: 'closed' });
@@ -321,6 +363,8 @@ describe.each(LEGS)('health answers — %s', (dialect, available) => {
   });
 
   it.skipIf(!available)('one write wins when two arrive together, and never two rows', async () => {
+    // A session of its own: the last one has asked a great deal by now.
+    await w.signIn('lena@mail.example', 'lena');
     const replies = await Promise.all(Array.from({ length: 6 }, () => give('lena')));
     expect(replies.some((reply) => reply.statusCode === 200)).toBe(true);
     for (const reply of replies) expect([200, 409], reply.body).toContain(reply.statusCode);

@@ -186,6 +186,8 @@ export const FORMS_COLUMNS: Readonly<Record<FormsPart, Readonly<Record<string, F
     /** When everybody whose yes it needs had given it; empty while one is waited for, and then no staff member reads the row. */
     agreed_at: moment(true),
     confirmed_at: moment(true),
+    /** When they were asked whether it is still right, before it goes; empty until then, and again once they say so. */
+    reminded_at: moment(true),
   },
 };
 

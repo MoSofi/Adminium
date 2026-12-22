@@ -124,6 +124,11 @@ export const PUBLIC_ERROR_CODES = [
   'PUBLIC_NOT_HOLDING',
   /** A guardian asked for a student no active link of theirs reaches (403): show their links instead. */
   'PUBLIC_NOT_GUARDIAN',
+  /**
+   * Something to pay for, asked by a person who may not buy (403; Adminium 0.4.9): `params.reason` is `minor` (their
+   * guardian buys for them) or `age-unknown` (ask for their date of birth, then try again: `client.family.age`).
+   */
+  'PUBLIC_BUYER_REFUSED',
   /** A seat refused (409): `params.reason` is `closed`, `full`, `invites`, `taken` or `moved`. */
   'PUBLIC_SEATS_REFUSED',
   /** An enrolment refused (409): `params.reason` is `way`, `person`, `membership`, `plan`, `credits` or `exists`. */
@@ -817,6 +822,93 @@ export interface PublicMemberships {
   cancelForm(input: PublicCancelFormInput): Promise<PublicCancelFormReceipt>;
 }
 
+/** One guardian link as the signed-in person reads it: the other person, where its proofs stand, and whether it reaches. */
+export interface PublicGuardianLink {
+  id: string;
+  state: string;
+  /**
+   * The other person. In an app whose families invite by address (Adminium 0.4.9), `key` is empty and `name` null until
+   * that person has acted.
+   */
+  person: { key: string; name: string | null };
+  guardianProved: boolean;
+  studentAccepted: boolean;
+  officeConfirmed: boolean;
+  /** Acting for the child works now: pass `person.key` as `for`. */
+  reaches: boolean;
+  ended: boolean;
+  invitationEndsAt?: string | null;
+  invitationEnded?: boolean;
+  /** The guardian added this child themself. */
+  added?: boolean;
+  /** The child is of age: without their `accept`, the link ends then. */
+  endsUnlessAgreed?: string;
+}
+
+/**
+ * A family's own doors: who may buy, a child added, a child's own sign-in, and the links between them.
+ *
+ * - `age`: `unknown` with `asks: true` means ask for the date of birth and send it with `giveBirthDate`. It is taken
+ *   once; staff change it afterwards. Anything to pay for is refused `PUBLIC_BUYER_REFUSED` until then, and to a minor.
+ * - `prove`, `accept` and `end` need the mailbox proved within ten minutes: on `PUBLIC_CODE_STEP_UP`, send a code
+ *   (`requestCode`, then `verifyCode`) and call them again.
+ */
+export interface PublicFamily {
+  /** Whether the signed-in person, or a child of theirs, is of age. */
+  age(options?: { for?: string; signal?: AbortSignal }): Promise<{ age: 'minor' | 'of-age' | 'unknown'; asks: boolean }>;
+  /** A date of birth (`YYYY-MM-DD`), kept once. Refused with `reason` `kept` (staff change it) or `guardian` (their guardian gives it). */
+  giveBirthDate(born: string, options?: { for?: string }): Promise<{ age: 'minor' | 'of-age' | 'unknown'; asks: boolean }>;
+  /** Whom I follow, and who follows me. */
+  links(signal?: AbortSignal): Promise<{ following: PublicGuardianLink[]; followedBy: PublicGuardianLink[] }>;
+  /** As the guardian of an invited link (a child the office added): my mailbox is mine. With the office's check there, the link reaches at once. */
+  prove(link: string): Promise<PublicGuardianLink>;
+  /** As a grown child: yes. Also the answer when a link asks again at coming of age. */
+  accept(link: string): Promise<PublicGuardianLink>;
+  end(link: string): Promise<PublicGuardianLink>;
+  /** Adds a child of mine, under age. `key` works as `for` at once. The same name and day again answers the same child. */
+  addChild(input: { name: string; born: string }): Promise<{ key: string; name: string; link: string; created: boolean }>;
+  /** Mails the child a link that makes this address their own sign-in, once they accept it. Refused with `reason` `too-young`, `age-unknown`, `has-login` or `own-address`. */
+  inviteLogin(child: string, email: string): Promise<{ sentTo: string }>;
+  /** Asks somebody to follow a child with me (`as: 'guardian'`), or a child who has an account (`as: 'child'`). The answer is the same whoever the address belongs to. */
+  invite(input: { as: 'guardian'; for: string; email: string } | { as: 'child'; email: string }): Promise<{ sentTo: string }>;
+}
+
+/** One pass of the signed-in person's, or of a child's. */
+export interface PublicPass {
+  /** What the picture holds, and nothing else (`qrSvg(code)`); null while there is none to show. */
+  code: string | null;
+  /** Why there is none: used already, no place held, or over. */
+  why: 'in' | 'none' | 'over' | null;
+  /** It lets in from then, until then, there. */
+  from: string | null;
+  until: string | null;
+  place: string | null;
+}
+
+/** What a screen by a door says of a code it read. A refusal names nobody. */
+export type PublicEntry =
+  | { ok: true; first: string; startsAt: string | null; place: string | null; record: Record<string, unknown> }
+  | {
+      ok: false;
+      why: 'unknown' | 'elsewhere' | 'in' | 'none' | 'over' | 'early' | 'rules';
+      /** When it opens (`early`), or when somebody came in on it (`in`). */
+      at: string | null;
+      place: string | null;
+      /** With `rules`: the text to show, when it may be agreed to on this screen; null sends them to the desk. */
+      sign: { text: string } | null;
+    };
+
+/** Passes at the door (`lookUp`). */
+export interface PublicPasses {
+  /** The pass of one row of mine, or of a child's. */
+  of(id: string | number, options?: { for?: string; signal?: AbortSignal }): Promise<PublicPass>;
+  /**
+   * On a screen signed in by a staff member (its own key, `publicKeys`, with `csrfToken`): reads a code, or an address where
+   * the app takes one, and lets them in, in one step. After `rules`, the same again with the name typed under that text.
+   */
+  enter(value: string, sign?: { name: string; text: string }): Promise<PublicEntry>;
+}
+
 /** The health questions of an app as they stand: a form's own vocabulary (`@adminium/add-on-contracts/forms`). */
 export interface PublicHealthForm {
   title: Record<string, string>;
@@ -842,6 +934,8 @@ export interface PublicHealthKept {
   confirmedAt: string | null;
   /** Without a word from anybody they are deleted then; sooner where nothing holds them any more. */
   confirmBy: string | null;
+  /** Stands for these answers as they were read: send it back with `agree` and `confirm`. */
+  seen: string;
   /** The yes that is waited for is this reader's. */
   yours: boolean;
 }
@@ -868,10 +962,10 @@ export interface PublicHealth {
   mine(options?: { for?: string; signal?: AbortSignal }): Promise<PublicHealthState>;
   /** In place of whatever was there. `waiting` where a second person's yes is needed. */
   answer(input: { for?: string; language: string; values: Record<string, unknown>; consent: boolean; version: number }): Promise<{ state: 'waiting' | 'kept'; version: number }>;
-  /** The second yes, by the one who did not answer. */
-  agree(input: { for?: string; consent: boolean; version: number }): Promise<{ state: 'waiting' | 'kept'; version: number }>;
-  /** "Still right": kept another year. */
-  confirm(input: { for?: string; consent: boolean; version: number }): Promise<{ state: 'waiting' | 'kept'; version: number }>;
+  /** The second yes, by the one who did not answer: to the answers they were shown (`kept.seen`). Refused `changed` when they were given again since: show them again. */
+  agree(input: { for?: string; consent: boolean; version: number; seen: string }): Promise<{ state: 'waiting' | 'kept'; version: number }>;
+  /** "Still right": kept another year, as they were shown (`kept.seen`). */
+  confirm(input: { for?: string; consent: boolean; version: number; seen: string }): Promise<{ state: 'waiting' | 'kept'; version: number }>;
   withdraw(options?: { for?: string }): Promise<{ withdrawn: boolean }>;
 }
 
@@ -2328,6 +2422,10 @@ export interface PublicClient {
   payments: PublicPayments;
   /** Texts: whether they can come, and where the signed-in person stands (see {@link PublicTexts}). */
   texts: PublicTexts;
+  /** Who may buy, and a guardian's children (see {@link PublicFamily}). */
+  family: PublicFamily;
+  /** Passes: a person's own, and the screen by the door (see {@link PublicPasses}). */
+  passes: PublicPasses;
   /** Health questions a person may answer about themself, or for their child (see {@link PublicHealth}). */
   health: PublicHealth;
   /** One file for one row, by the person it is about (see {@link PublicProofs}). */
@@ -3449,6 +3547,38 @@ export function createPublicClient(
       };
       return memberships;
     })(),
+
+    family: ((): PublicFamily => {
+      const base = '/api/v1/public';
+      const send = async <T>(path: string, input: Record<string, unknown> = {}): Promise<T> => (await request<{ data: T }>(`${base}${path}`, { method: 'POST', body: JSON.stringify(input) })).data;
+      const move = (link: string, verb: string) => send<PublicGuardianLink>(`/guardians/${encodeURIComponent(link)}/${verb}`);
+      return {
+        async age(options) {
+          const query = options?.for === undefined ? '' : `?${new URLSearchParams({ for: options.for }).toString()}`;
+          return (await request<{ data: { age: 'minor' | 'of-age' | 'unknown'; asks: boolean } }>(`${base}/age${query}`, options?.signal === undefined ? {} : { signal: options.signal })).data;
+        },
+        giveBirthDate: (born, options) => send('/age', { born, ...(options?.for === undefined ? {} : { for: options.for }) }),
+        async links(signal) {
+          return (await request<{ data: { following: PublicGuardianLink[]; followedBy: PublicGuardianLink[] } }>(`${base}/guardians`, signal === undefined ? {} : { signal })).data;
+        },
+        prove: (link) => move(link, 'prove'),
+        accept: (link) => move(link, 'accept'),
+        end: (link) => move(link, 'end'),
+        addChild: (input) => send('/guardians/children', { name: input.name, born: input.born }),
+        inviteLogin: (child, email) => send(`/guardians/children/${encodeURIComponent(child)}/login`, { email }),
+        invite: (input) => send('/guardians/invites', { ...input }),
+      };
+    })(),
+
+    passes: {
+      async of(id, options) {
+        const query = options?.for === undefined ? '' : `?${new URLSearchParams({ for: options.for }).toString()}`;
+        return (await request<{ data: PublicPass }>(`/api/v1/public/passes/${encodeURIComponent(String(id))}${query}`, options?.signal === undefined ? {} : { signal: options.signal })).data;
+      },
+      async enter(value, sign) {
+        return (await request<{ data: PublicEntry }>('/api/v1/public/passes/enter', { method: 'POST', body: JSON.stringify({ value, ...(sign === undefined ? {} : { sign }) }) })).data;
+      },
+    } satisfies PublicPasses,
 
     health: {
       async mine(options) {

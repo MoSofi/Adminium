@@ -6,7 +6,8 @@
  *
  *   - the guardian's proof (their mailbox) and the student's (their accept)
  *     are written only by Adminium's guardian doors. Emptying one is allowed
- *     to anyone who may change the row: it only takes reach away;
+ *     to anyone who may change the row: it only takes reach away. So is the
+ *     proof that a guardian added the child themself (`made`);
  *   - the office's proof (a check made outside the app) is a person's act on
  *     the staff side: the dashboard, a bulk edit, an undo or a state action.
  *     Never a person's file, an automation, a hook or the public door;
@@ -24,6 +25,7 @@ import { guardianLinkTables, type Guardians } from '@adminium/manifest';
 import { appTablesRepo, type ManifestsRepo, type MetaDb } from '@adminium/meta';
 
 import { ForbiddenError } from '../errors.js';
+import { agreedBy } from '../public-api/guardians.js';
 import type { HoldsSourceDoor, SourceDoorWrite } from './holds-source-door.js';
 import type { Row } from './mask.js';
 import { readInstant } from './moments.js';
@@ -56,20 +58,21 @@ export function invitationExpired(spec: { state: { column: string; active: strin
 export function checkGuardianLink(spec: Guardians, table: string, context: WriteContext, values: Row, stored: Row | null | undefined): void {
   if (history(context)) return;
   const changes = (column: string) => Object.prototype.hasOwnProperty.call(values, column) && filled(values[column]) && String(values[column]) !== String(stored?.[column] ?? '');
-  for (const column of [spec.proofs.guardian, spec.proofs.student]) {
+  for (const column of [spec.proofs.guardian, spec.proofs.student, ...(spec.proofs.made === undefined ? [] : [spec.proofs.made])]) {
     if (changes(column) && context.guardianDoor !== true) refuse('A guardian link is proved by the guardian and the student themselves: nobody writes their proof for them.', table, column);
   }
   if (changes(spec.proofs.office) && !OFFICE_WRITERS.has(context.origin)) refuse('The office confirms a guardian link by hand, after its own check.', table, spec.proofs.office);
   // The row as it will be: what is written over what is stored.
   const after: Row = { ...(stored ?? {}), ...values };
   // An invitation that ran out is proved by nobody: the office invites again (a new end, or a new link).
-  const proving = [spec.proofs.guardian, spec.proofs.student, spec.proofs.office].find((column) => changes(column));
+  const proofs = Object.values(spec.proofs).filter((column) => column !== undefined);
+  const proving = proofs.find((column) => changes(column));
   if (proving !== undefined && invitationExpired(spec, after, Date.now())) {
     throw new ForbiddenError('This invitation has ended: the school sends a new one.', 'FORBIDDEN', { reason: 'GUARDIAN_INVITATION_ENDED', table, columns: [proving] });
   }
   if (stored !== null && stored !== undefined) {
     // A proof belongs to the pair it was made for: kept on another pair, it would hand a student to a guardian nobody proved.
-    const carriesProof = [spec.proofs.guardian, spec.proofs.student, spec.proofs.office].some((column) => filled(after[column])) || after[spec.state.column] === spec.state.active;
+    const carriesProof = proofs.some((column) => filled(after[column])) || after[spec.state.column] === spec.state.active;
     for (const column of [spec.guardian, spec.student]) {
       if (changes(column) && carriesProof) refuse('A proved guardian link joins the guardian and the student who proved it: end it and invite the new pair instead.', table, column);
     }
@@ -77,7 +80,7 @@ export function checkGuardianLink(spec: Guardians, table: string, context: Write
   const activating = Object.prototype.hasOwnProperty.call(values, spec.state.column) && after[spec.state.column] === spec.state.active && stored?.[spec.state.column] !== spec.state.active;
   const creatingActive = (stored === null || stored === undefined) && after[spec.state.column] === spec.state.active;
   if (activating || creatingActive) {
-    const proved = filled(after[spec.proofs.guardian]) && (filled(after[spec.proofs.student]) || filled(after[spec.proofs.office]));
+    const proved = filled(after[spec.proofs.guardian]) && agreedBy(spec).some((column) => filled(after[column]));
     const ended = spec.ended !== undefined && filled(after[spec.ended]);
     if (!proved || ended) refuse('A guardian link is active only once the guardian proved their mailbox and the student accepted, or the office checked.', table, spec.state.column);
   }

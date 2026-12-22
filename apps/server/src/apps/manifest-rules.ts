@@ -545,6 +545,17 @@ export function realRuleRefs(
   const written = op === 'table.states' && Array.isArray(value['actions']) ? (value['actions'] as Record<string, unknown>[]).map((action) => action['set']) : [];
   const bare = written.length === 0 ? value : { ...value, actions: (value['actions'] as Record<string, unknown>[]).map(({ set: _set, ...rest }) => rest) };
   const mapped = mapTableRefs(bare, realId, { refKeys: refKeysOf(op) });
+  if (op === 'table.belongs' && appKey !== undefined) {
+    // A stand-in's roles are named by slug, as the people who hold them do.
+    const ways = (mapped.value as { ways?: Record<string, unknown>[] }).ways ?? [];
+    mapped.value = {
+      ...mapped.value,
+      ways: ways.map((way) => {
+        const standIn = way['standIn'] as { roles: string[] } | undefined;
+        return standIn === undefined ? way : { ...way, standIn: { ...standIn, roles: standIn.roles.map((role) => roleSlugFor(appKey, role)) } };
+      }),
+    };
+  }
   if (op !== 'table.states') return mapped;
   // A button's words are kept as every label is: one string, or a map keyed by locale. Its child table was mapped above.
   const actions = (mapped.value as { actions?: Record<string, unknown>[] }).actions;

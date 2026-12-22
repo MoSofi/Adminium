@@ -38,14 +38,18 @@
  *
  * WHEN THEY GO. At once when the consent is withdrawn. `days` after the last
  * row of `kept.by` that held them ended (with none, `days` after they were
- * given). `months` after they were last confirmed. And with the person.
+ * given). `months` after they were last confirmed; a month before that the
+ * person, or a child's guardians, are asked once by e-mail whether they are
+ * still right. And with the person.
  *
  * Pure: no I/O, and nothing imported from the manifest's own schema file, so
  * that file may import this one.
  */
 import { z } from 'zod';
 
+import { HELD_BY_MAX, heldByIssues, heldBySchema, type HoldingMemberships } from './held-by.js';
 import { refSchema, settingRefSchema, type ColumnShape, type ReferenceIssue, type TableIndex } from './refs.js';
+import { returnToSchema } from './saved-parts.js';
 import type { Special } from './special.js';
 
 /** The longest health answers are kept with nothing said again, and after the last thing that held them. */
@@ -54,39 +58,23 @@ export const HEALTH_DAYS_MAX = 90;
 /** From this age, everywhere, nobody else has a say. */
 export const HEALTH_ALONE_MAX = 21;
 
-const keptBySchema = z
-  .object({
-    table: refSchema,
-    /** Its link to the person. */
-    person: refSchema,
-    /** The row holds the answers while its column is one of these (with `until`: only such a row does, up to its day)… */
-    open: z.object({ column: refSchema, in: z.array(z.string().min(1).max(64)).min(1).max(16) }).strict().optional(),
-    /** …and ended at this moment, once it is not. */
-    ended: refSchema.optional(),
-    /** Or: the row holds them up to and including this day, or the day of this moment; or so many days on from a moment of its own or of the row `via` links to. */
-    until: z.union([refSchema, z.object({ via: refSchema.optional(), from: refSchema, days: z.union([refSchema, z.number().int().min(0).max(3650)]) }).strict()]).optional(),
-  })
-  .strict()
-  .refine((one) => (one.until === undefined) !== (one.ended === undefined), { message: 'a row holds the answers while a column says so ("open", with "ended"), or up to a day ("until")' })
-  .refine((one) => one.ended === undefined || one.open !== undefined, { message: '"ended" is when a row stopped holding them: say while it does ("open")' });
-
 export const healthSchema = z
   .object({
     /** The forms add-on that asks and keeps the answers. */
     addOn: z.string().regex(/^[a-z][a-z0-9-]{1,79}$/, 'an add-on key'),
     consents: z.object({ table: refSchema, person: refSchema, answer: refSchema, version: refSchema, givenBy: refSchema, confirmedAt: refSchema }).strict(),
+    /** Where on the app's customer side a person looks at their answers: a mail that asks whether they are still right leads there. Its first page when left out. The address is in the mail, so it may not say what it is about. */
+    page: returnToSchema.optional(),
     age: z.object({ born: refSchema, own: z.union([z.number().int().min(0).max(18), settingRefSchema]), alone: z.number().int().min(13).max(HEALTH_ALONE_MAX) }).strict(),
-    kept: z.object({ by: z.array(keptBySchema).min(1).max(8), days: z.number().int().min(1).max(HEALTH_DAYS_MAX), months: z.number().int().min(1).max(HEALTH_MONTHS_MAX) }).strict(),
+    kept: z.object({ by: z.array(heldBySchema).min(1).max(HELD_BY_MAX), days: z.number().int().min(1).max(HEALTH_DAYS_MAX), months: z.number().int().min(1).max(HEALTH_MONTHS_MAX) }).strict(),
   })
   .strict();
 export type Health = z.infer<typeof healthSchema>;
 
-/** What a day is read from. */
-const DAYS: readonly string[] = ['date', 'timestamptz'];
-
 interface HealthManifest {
   kind?: string | undefined;
   health?: Health | undefined;
+  memberships?: readonly HoldingMemberships[] | undefined;
   addOns?: { requires?: readonly { key: string }[] | undefined; suggests?: readonly { key: string }[] | undefined } | undefined;
 }
 type HealthColumn = ColumnShape & { unique?: boolean | undefined; default?: unknown; rules?: { addOnLink?: { addOn: string } | undefined } | undefined };
@@ -100,6 +88,7 @@ export function healthIssues(m: HealthManifest, index: TableIndex): ReferenceIss
   if (![...(m.addOns?.requires ?? []), ...(m.addOns?.suggests ?? [])].some((need) => need.key === health.addOn)) {
     out.push({ path: at('addOn'), message: `"${health.addOn}" is not an add-on this manifest names: add it to addOns.requires or addOns.suggests` });
   }
+  if (health.page !== undefined && /health/i.test(health.page)) out.push({ path: at('page'), message: `"${health.page}" is in the mail that asks whether the answers are still right, for anybody who sees it: use an address that does not say it is about health, such as "/me"` });
   const { consents } = health;
   const table = index.table(consents.table) as { columns: readonly HealthColumn[]; special?: Special } | undefined;
   if (table === undefined) {
@@ -140,30 +129,6 @@ export function healthIssues(m: HealthManifest, index: TableIndex): ReferenceIss
     if (own === undefined || own.type !== 'int') out.push({ path: at('age', 'own'), message: `"${health.age.own.table}.${health.age.own.column}" is not a whole-number setting` });
   } else if (health.age.own > health.age.alone) out.push({ path: at('age', 'own'), message: 'the age from which a person has a say is not above the one from which they decide alone' });
 
-  health.kept.by.forEach((one, i) => {
-    const here = (...rest: (string | number)[]): (string | number)[] => at('kept', 'by', i, ...rest);
-    if (index.table(one.table) === undefined) {
-      out.push({ path: here('table'), message: `"${one.table}" is not a table of this app` });
-      return;
-    }
-    if ((index.table(one.table) as { special?: unknown }).special !== undefined) out.push({ path: here('table'), message: `"${one.table}" is special itself: what holds the answers is a membership, a pack or a booking` });
-    const link = index.column(one.table, one.person);
-    if (link === undefined || link.type !== 'fk' || link.references !== people) out.push({ path: here('person'), message: `"${one.table}.${one.person}" does not link to the people who answer` });
-    if (one.open !== undefined) {
-      const open = index.column(one.table, one.open.column);
-      if (open === undefined || open.type !== 'enum') out.push({ path: here('open', 'column'), message: `"${one.table}.${one.open.column}" is not an enum column` });
-      else for (const value of one.open.in) if (!(open.enum ?? []).includes(value)) out.push({ path: here('open', 'in'), message: `"${value}" is not a value of "${one.table}.${one.open.column}"` });
-    }
-    if (one.ended !== undefined && index.column(one.table, one.ended)?.type !== 'timestamptz') out.push({ path: here('ended'), message: `"${one.table}.${one.ended}" is when it ended: a timestamptz column` });
-    if (typeof one.until === 'string') {
-      if (!DAYS.includes(index.column(one.table, one.until)?.type ?? '')) out.push({ path: here('until'), message: `"${one.table}.${one.until}" is the last day it holds: a date or timestamptz column` });
-    } else if (one.until !== undefined) {
-      const { via, from, days } = one.until;
-      const at = via === undefined ? one.table : index.column(one.table, via)?.type === 'fk' ? index.column(one.table, via)?.references : undefined;
-      if (at === undefined || index.table(at) === undefined) out.push({ path: here('until', 'via'), message: `"${one.table}.${String(via)}" is not a link to one of the app's tables` });
-      else if (!DAYS.includes(index.column(at, from)?.type ?? '')) out.push({ path: here('until', 'from'), message: `"${at}.${from}" is not a date or timestamptz column` });
-      if (typeof days === 'string' && index.column(one.table, days)?.type !== 'int') out.push({ path: here('until', 'days'), message: `"${one.table}.${days}" is not a whole number of days` });
-    }
-  });
+  out.push(...heldByIssues(health.kept.by, people, m.memberships, index, (...rest) => at('kept', 'by', ...rest)));
   return out;
 }

@@ -12,6 +12,7 @@
   "consents": {
     "table": "health_consents", "person": "person_id", "answer": "answer_id",
     "version": "consent_version", "givenBy": "given_by_id", "confirmedAt": "confirmed_at" },
+  "page": "/me/about-you",
   "age": { "born": "born_on", "own": { "table": "settings", "column": "consent_age" }, "alone": 18 },
   "kept": {
     "by": [
@@ -29,6 +30,7 @@
 |---|---|
 | `addOn` | The forms add-on, named in `addOns.requires` or `addOns.suggests`. |
 | `consents` | One of the app's tables, `special` with `subject` the same as `person`. `person`: a unique link to the people who sign in. `answer`: a nullable text column with `rules.addOnLink` to the add-on's table of answers, which roles reach the answers through (`host`). `version`: int. `givenBy`: a nullable link to the same people, the guardian who answered. `confirmedAt`: `timestamptz`. Any other column is nullable or has a default: Adminium alone makes and removes the rows. |
+| `page` | Optional. The path on the app's customer side where a person sees their answers, such as `/me/about-you`: no query, no fragment. It is in the reminder's link, so a path that says `health` is refused. The [reminder](https://docs.adminium.dev/guides/apps/health-questions/#the-reminder) leads there; without it, to the first page. |
 | `age.born` | A `date` column of the people. |
 | `age.own` | From which age a person has a say: 0–18, or an int column of the app's settings row. An empty setting counts as `alone`. |
 | `age.alone` | From which age they decide alone: 13–21. |
@@ -54,4 +56,4 @@ these columns, which Adminium alone writes:
 | `asked`, `values` | json: the questions as they were asked, and the answers |
 | `consent_wording`, `consent_version` | text, 2000, and int |
 | `given_at` | timestamptz |
-| `agreed_at`, `confirmed_at` | timestamptz, nullable |
+| `agreed_at`, `confirmed_at`, `reminded_at` | timestamptz, nullable |

@@ -10,6 +10,7 @@ import { appTablesRepo, manifestsRepo, realTableOf, type MetaDb } from '@adminiu
 import type { Kysely } from 'kysely';
 
 import type { SourceDatabase } from '../connections/manager.js';
+import { Reads } from '../crud/capacity/count.js';
 import { installedCustomerKey } from '../public-api/customer-key.js';
 import type { WriteContext } from '../crud/write-context.js';
 import type { RecordWriteService } from '../crud/write-service.js';
@@ -17,7 +18,7 @@ import { grantKeyOn } from '../installs/resolve.js';
 import { tableIdOrNull } from '../installs/table-id.js';
 import { linkedStudent, reachingFilter, type GuardiansSpec } from '../public-api/guardians.js';
 import { rowsOf } from '../public-api/enrol.js';
-import type { MinorSpec } from '../public-api/minors.js';
+import { agedBy, type MinorSpec } from '../public-api/minors.js';
 import { targetOf } from './place.js';
 import type { BookAt } from './at.js';
 import type { BookKnows } from './facts.js';
@@ -43,7 +44,7 @@ const NO_SECRETS = {
 /** Stored manifests never change under their id: what each says of guardians is worked out once. */
 const LINKS = new Map<string, ReadonlyMap<string, { identity: string; guardians: Guardians }>>();
 
-export async function bookHome(meta: MetaDb, at: Pick<BookAt, 'connectionId' | 'view' | 'table' | 'people'>): Promise<BookHome | null> {
+export async function bookHome(meta: MetaDb, at: Pick<BookAt, 'connectionId' | 'view' | 'table' | 'people'>, db: Kysely<SourceDatabase>): Promise<BookHome | null> {
   const model = at.view.model;
   const records = (await appTablesRepo(meta).forConnection(at.connectionId)).filter((one) => one.role === 'app' && one.state !== 'dropped');
   const mine = records.find((one) => tableIdOrNull(model, realTableOf(one)) === at.table.id);
@@ -63,7 +64,17 @@ export async function bookHome(meta: MetaDb, at: Pick<BookAt, 'connectionId' | '
     const table = idOf(ref);
     if (table !== null && idOf(link.identity) === at.people.table.id) guardians = { ...link.guardians, table } as GuardiansSpec;
   }
-  return { appKey: await grantKeyOn(meta, mine.appKey, at.connectionId), guardians, minor: (guardians?.minor as MinorSpec | undefined) ?? null };
+  // The age somebody decides for themself from may be the business's own setting.
+  const reads = new Reads(db);
+  const said = (guardians?.minor as MinorSpec | undefined) ?? null;
+  const minor =
+    said === null
+      ? null
+      : await agedBy(said, async (ref, column) => {
+          const table = idOf(ref);
+          return table === null ? undefined : reads.setting({ table, column });
+        });
+  return { appKey: await grantKeyOn(meta, mine.appKey, at.connectionId), guardians, minor };
 }
 
 /** What a booking is judged with, by the app it came with. */

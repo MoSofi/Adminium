@@ -58,6 +58,13 @@ await client.health.withdraw();
 
 A guardian names the child: `client.health.mine({ for: childKey })`.
 
+A second yes, and "Still right", are said of the answers as they were read. Send back `kept.seen` with them. Answers given
+again in between refuse it with `409` `PUBLIC_HEALTH_REFUSED` and the reason `changed`: read them again, and ask again.
+
+```ts
+if (kept?.yours) await client.health.agree({ consent: true, version: kept.consentVersion, seen: kept.seen });
+```
+
 **The consent is its own.** Draw its box unticked, alone, under the questions, and send the version
 that was shown. Without a yes nothing is kept (`consent`); a yes to words that changed since is
 refused (`version`), so the page shows them again.
@@ -84,6 +91,11 @@ class to the end of its day, on the business's calendar. A substitute reads them
 is theirs, and the instructor they stand in for no longer does. A booking that is cancelled, attended or missed, or
 whose class is called off, opens nothing.
 
+Whoever reads by a booking may not open one to themself. A role that reads through the listing and may set its state back to `booked` is
+refused at install: keep the column out of its `writable`, or give it only the values it needs (`"writableValues": { "state": ["attended",
+"no_show"] }`). The check does not refuse a role that may **add** a booking, or move the time of one: by adding somebody to their own class of
+tomorrow, an instructor opens that person's answers. Leave both to the desk where that matters. Every open is in the read log.
+
 A manager or a front desk is given no grant on either table, and then sees neither. Somebody who runs a
 location and teaches there reads the answers of their own classes, no more.
 
@@ -97,11 +109,26 @@ location and teaches there reads the answers of their own classes, no more.
 
 The pass runs every hour, and once when the server starts, before it answers anybody.
 
+### The reminder
+
+Thirty days before the 12 months are over, Adminium asks once, by e-mail, whether what the person said is still
+right. The mail goes to the person. For a child it goes to each guardian whose link is active, and from the age of
+consent to 18 to both, since both have to agree. It says when it is deleted and leads to the page the app names in
+`health.page`, where they sign in. Neither its subject nor its words say that it is about health, or who it is about.
+
+It is a built-in mail, in the language the answers were given in. Reword it in **Email → Templates** ("Details to
+confirm") or in Translations. It is sent with three values and no more: your business's name, the day and the page.
+Your wording can say more than ours does, so keep health out of it: a subject is read on a locked phone.
+
+No mail goes when something else ends the answers sooner, when the person has no address, when e-mail is not set up, or when the app has no
+public address to lead to. The answers are deleted on their day all the same. The audit log says that a reminder went (`health.reminded`), never to
+which address.
+
 ## A proof for one request
 
 Somebody ends a contract for a serious reason and is asked for a letter. A special table with
 [`proof`](/reference/manifest/#a-proof-for-one-row) takes one file for one row of the app's, from the
-person that row names, while the row is open:
+person that row names, while the row is open. A new one takes the place of the earlier one; of several sent at once, one is kept and the others are deleted:
 
 ```ts
 await client.proofs.give('requests', requestId, file);

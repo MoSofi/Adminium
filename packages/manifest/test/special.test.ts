@@ -26,6 +26,34 @@ describe('a special table', () => {
     expect(said(healthFormsAddOn())).toEqual([]);
   });
 
+  it('is read by nobody who may open it to themself', () => {
+    const bookings = (limit: Doc | undefined, more: (doc: Doc) => void = () => undefined): string =>
+      changed((doc) => {
+        const role = doc['roles'].find((one: Doc) => one['key'] === 'instructor');
+        if (limit === undefined) delete role.limits.bookings;
+        else role.limits.bookings = { rows: { read: { reach: 'own' }, update: { reach: 'own' } }, ...limit };
+        more(doc);
+      });
+    const opens = 'may itself set it to "booked" on a row that does not';
+    expect(bookings({ writable: ['state'] })).toContain(opens);
+    expect(bookings({ writable: ['state'], writableValues: { state: ['attended', 'booked'] } })).toContain(opens);
+    expect(bookings(undefined)).toContain(opens);
+    // By another role it is a copy of, too.
+    expect(bookings({ writable: ['state'] }, (doc) => doc['roles'].push({ key: 'stand-in', name: 'Stand-in', cloneFrom: 'instructor' }))).toContain('"stand-in" reads "health_consents"');
+    // Not the column, not that value, or only a row that counts already.
+    expect(bookings({ writable: ['starts_at'] })).not.toContain(opens);
+    expect(bookings({ writable: ['state'], writableValues: { state: ['attended', 'no_show'] } })).not.toContain(opens);
+    expect(bookings({ writable: ['state'], writableFrom: { state: ['booked'] } })).not.toContain(opens);
+    // The table's own states: no move back, or not for this role.
+    const states = (back: unknown[]) => (doc: Doc) => (tableOf(doc, 'bookings')['states'] = { column: 'state', initial: 'booked', moves: { booked: ['attended', 'cancelled'], cancelled: back } });
+    expect(bookings({ writable: ['state'] }, states([]))).not.toContain(opens);
+    expect(bookings({ writable: ['state'] }, states([{ to: 'booked', roles: ['manager'] }]))).not.toContain(opens);
+    expect(bookings({ writable: ['state'] }, states(['booked']))).toContain(opens);
+    expect(bookings({ writable: ['state'] }, states([{ to: 'booked', roles: ['instructor'] }]))).toContain(opens);
+    // Whoever does not read it writes what they like: the manager of this studio.
+    expect(said(studioManifest())).toEqual([]);
+  });
+
   it('needs the release that keeps one', () => {
     const words = installFloorWords(studioManifest()).map((one) => one.word);
     expect(words).toEqual(expect.arrayContaining(['table.special', 'health', 'belongs.near']));
@@ -142,6 +170,7 @@ describe('health', () => {
     expect(changed((doc) => (doc['health'].age.own = { table: 'settings', column: 'nothing' }))).toContain('is not a whole-number setting');
     expect(changed((doc) => (doc['health'].kept.by[0] = { table: 'memberships', person: 'person_id', open: { column: 'status', in: ['gone'] }, ended: 'ended_at' }))).toContain('"gone" is not a value');
     expect(changed((doc) => (doc['health'].kept.by[0] = { table: 'memberships', person: 'person_id' }))).not.toBe('');
+    expect(changed((doc) => (doc['health'].page = '/me/health'))).toContain('does not say it is about health');
     expect(changed((doc) => (doc['health'].kept.by[2].until = 'person_id'))).toContain('a date or timestamptz column');
     expect(changed((doc) => (doc['health'].kept.by[1].until.via = 'valid_days'))).toContain('is not a link');
     expect(changed((doc) => (doc['health'].kept.by[1].until.from = 'id'))).toContain('is not a date or timestamptz column');

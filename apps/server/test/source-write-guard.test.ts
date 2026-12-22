@@ -91,6 +91,8 @@ const ALLOWED: Record<string, string> = {
     "what a person holds on an add-on's table (a pack, a gift card), written as the system: their details emptied or marked when they are forgotten, and their key and address moved when their address changes, by key or by the old key, so a save's rules, mail and hooks do not run for a change the person did not make to that row",
   'privacy/forget-copies.ts':
     "a person's own delete empties the declared copies on the rows linked to their key, inside the transaction that empties their own row, as the system: a save would judge the booking again, move or lock on a state, stamp, mail and fire the app's rules",
+  'privacy/children.ts':
+    "the links to an erased child ended with the erasure, as the system, under the privacy action: the state and its end alone, so nobody acts for somebody who is gone, for the reasons the erasure of the child's own row gives (privacy/erase-rows.ts)",
   'privacy/erase-rows.ts':
     "a person erased in place under the privacy action: their own fields, their declared copies and their outbox mail emptied by key, one transaction a database, as the system — a save would run under a role's reach and stop half-way, drop the strict stamps it empties, fire the rules (which would mail and copy the name back into history), follow copies into sent and locked rows, and log the name in its before-image; the erasure audits itself with counts and a keyed hash",
   'forms/invitation.ts':
@@ -115,6 +117,14 @@ const ALLOWED: Record<string, string> = {
     "the company row the lead door had just added for a sole trader, removed as the engine when the person it is could not be kept, whoever asked: a person's details may not stay with nobody told, and a rep's missing delete grant must not keep them",
   'landing/move-pages.ts':
     "a landing pages add-on's pages rewritten in the format its update writes, and written back from the kept copies by `adminium pages restore-v1`: only the draft and published copies, by key, in one transaction, the same page in another notation with its dates untouched, its version 1 copy kept first in Adminium's own table and one audit entry for the whole move; no person changed a page, so no rule, hook or live frame is owed",
+  'special/rows.ts':
+    "a special table's row made or taken away by Adminium's own doors alone (`table.special`): no role, import or rule writes one, and a save would keep its before and after in the audit log, tell the live screens and rules of it and offer an undo, which is what the word forbids; the door that asked writes its own audit line, without what the row holds",
+  'health/store.ts':
+    "a person's health answers and the consent beside them, two special tables: kept, agreed to, given again and taken away in the health door's one transaction, for the reasons `special/rows.ts` gives",
+  'health/sweep.ts':
+    "health answers and consents whose time is up deleted for good by key, as the system, when the server starts and every hour, for the reasons `special/rows.ts` gives; one audit line a person, with why and never what",
+  'special/archive.ts': 
+    "special tables emptied in the COPY of a database that \"export everything\" packs, never in the database itself: the rows a person agreed to have kept here do not leave in a file",
   'forms/files.ts':
     "a form answer's files in the forms add-on's own files table, which Adminium alone writes (the manifest refuses any role, grant, step or public entry that would): written with the answer they belong to and removed with it, as a ledger's receipts are — no rule, hook or live frame is owed for rows no person writes",
 };

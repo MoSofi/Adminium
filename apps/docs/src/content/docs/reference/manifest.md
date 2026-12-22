@@ -1828,7 +1828,7 @@ else that can be taken twice by mistake. Needs Adminium 0.3.28.
 
 | Field | Required | Rule |
 |---|---|---|
-| `resource` | yes | What is taken: a column of the table, usually a foreign key. Or two of them, `["teacher_id", "room_id"]`, for a row that takes both at once (needs Adminium 0.4.6); see below. |
+| `resource` | yes | What is taken: a column of the table, usually a foreign key. Or two of them, `["teacher_id", "room_id"]`, for a row that takes both at once (needs Adminium 0.4.9); see below. |
 | `start` | one of `start`, `day` | A `timestamptz` column: when the row starts, read in the venue's time zone. Comes with `minutes` or `end`, one of the two. |
 | `minutes` | with `start` | An `int` column: how long the row lasts. |
 | `end` | with `start` | A `timestamptz` column: when the row ends. It must be after the start. |
@@ -1902,7 +1902,7 @@ Needs Adminium 0.3.44.
 `timetable` sits on a table of dated rows (the classes of a studio) and makes them from a table of
 weekly slots: one row a slot a week, so many weeks ahead, on the venue's clock. It keeps the rows to
 come in step with their slot, leaves alone what somebody changed by hand, and writes down each row it
-could not make. Needs Adminium 0.4.6. An app's word only, never an add-on's.
+could not make. Needs Adminium 0.4.9. An app's word only, never an add-on's.
 
 ```json
 "timetable": {
@@ -1960,7 +1960,7 @@ nothing.
   hand stays.
 - Another weekday: an empty row moves to the new day of its week. One somebody is in stays on its day.
 - Switched off, ended, or a day that is closed: an empty row is deleted, or cancelled while other rows
-  still name it. One somebody is in stays until a person cancels it. If the slot or the day opens again,
+  still name it. One somebody is in stays until a person cancels it, or the last person takes their booking back. If the slot or the day opens again,
   the empty ones are made again.
 - A slot has one row a week. A week that has one already, a cancelled one too, gets no second: a
   cancelled class never comes back.
@@ -3729,6 +3729,25 @@ a person is read from:
 | a listing | `through`: `table` lists people against rows; `link` is the listing's column that equals this row's key, or this row's `on` column when it is not the key; `user` is the listing's staff column (or, with `person`, a link to a row that holds one). `from` and `to` are date columns of the listing: the listing counts from the first to the second, by the business's day, and either may be empty. `while` makes a listing row count only while another column of it holds one of some values (`{ "column": "kind", "in": ["helper"] }`) or is empty, or not (`{ "column": "ended_on", "isNull": true }`, for a nullable column): a member row whose end is set lists nobody, from that moment, on every read. Not the `user` or the `link` column. `while` needs Adminium 0.3.28. In place of `user`, `via`: a link of the listing, and the people of the row it points at are this row's people while the listing counts (a person is a teacher's while they hold a place in a class of the teacher's, or an active enrolment on a course of theirs). The row it points at is judged by its own ways; a listing's link takes none of the two links below, and a path crosses one at most. A rule's step to "the people listed" does not read such a listing. Needs Adminium 0.4.0-rc.19. `near` counts the listing around the day of a moment it holds: `{ "column": "starts_at", "daysBefore": 1, "daysAfter": 0 }` is from the day before a class to the end of its day, by the business's calendar (0 to 31 days either side; a `timestamptz` column). Needs Adminium 0.4.6. |
 | a parent | `via`: a link of this table. Whoever reaches the row it points at reaches this one. |
 
+**A stand-in.** A column way with `person` holds a writer who is limited on the table to themselves, so the
+front desk that runs a class's location could not put another teacher on it. `standIn` lets them, and only them:
+
+```json
+"belongs": [
+  { "through": { "table": "location_staff", "link": "location_id", "on": "location_id", "user": "user_id" } },
+  { "column": "teacher_id", "person": "user_id",
+    "standIn": { "roles": ["manager", "desk"], "place": "location_id",
+                 "among": { "table": "teacher_locations", "link": "teacher_id", "place": "location_id" } } }
+]
+```
+
+The writer holds one of `roles`, and is listed at the row's `place` by a `through` way on that column (with `on` and
+`user` alone), both where the row stands and where the save leaves it. The person they name is listed by `among` at
+that place: `link` holds what the column holds, `place` the place. They need no account. Anybody else is refused with
+`COLUMN_FORBIDDEN` (403): `details.reason` is `staff-column`, or `not-there` for a person not listed there. A teacher
+still neither gives a class away nor takes one, whatever role they hold at another location. The audit log keeps who
+put whom. Needs Adminium 0.4.9.
+
 A row is reached through at most two links (`via` of a table that is itself reached `via`
 another). The listing a way goes through cannot itself be reached through the table it lists
 for. Each staff column a way names, and each link a `via` follows, should be first in one of the
@@ -3999,7 +4018,8 @@ so is every other place in the manifest that names it: another table's link, cop
   `user`). Not `via`: whoever another table's row is given to later would read these rows too.
 - **A role** may be given `read`, `read_pii` and `delete`, each only as its own rows:
   `"limits": { "health_consents": { "rows": { "read": { "reach": "own" } } } }`. The owner needs no role. A
-  role an admin makes by hand with every row of the table reaches none.
+  role an admin makes by hand with every row of the table reaches none. Read through a listing with `while`, the role may not itself
+  set that column to a value that counts on a row that does not.
 - **On an add-on's table**, `appGrants` gives an app's role `read` and no more; the role reaches the
   rows through the app's own (`host`), again as its own.
 
@@ -5469,13 +5489,61 @@ may change a class's period on the install; how it ends stays the app's.
 | `what` | no | A keyed label: what the class holds, in a sentence. |
 | `tables` | yes | 1–24 of the app's tables. A table is in one class at most. |
 | `person` | no | For each of `tables`, the column linking a row to its person, so a hold on somebody keeps their rows. Left out: the class's rows belong to no person (below). |
-| `keep` | yes | `{ "n", "unit", "from" }`: `n` (1–1200) `days`, `months` or `years` from `from`, a path of 1–4 steps read from a row: links (`fk`), and last a `date` or `timestamptz` column. A row whose date is empty is never due. |
+| `keep` | yes | `{ "n", "unit", "from", "while"? }`: `n` (1–1200) `days`, `months` or `years` from `from`, a path of 1–4 steps read from a row: links (`fk`), and last a `date` or `timestamptz` column. A row whose date is empty is never due. |
 | `then` | yes | `delete` (the row goes), `empty` (the `empties` columns are blanked and the row stays) or `bundle` (the class is one unit, judged from its first table, such as a leave year and what was counted in it, and removed whole). |
 | `empties` | for `empty` | 1–64 columns to blank, each allowing no value on every table of the class. Only with `"then": "empty"`. |
 | `law` | no | `tax`, `health`, `contract` or `safety`: the law keeps these rows, so an erasure leaves them until the period ends. See [Kept by law](#kept-by-law). |
 
 A `delete` or `empty` class is swept table by table, so `from` must lead to a date from each of its
 tables. Needs Adminium 0.3.80.
+
+### Rows kept while something holds their person
+
+Staff's notes about a member may hold what nobody should keep once the member has left, and no column says when that was:
+a membership ended, a pack ran out, a last class was attended. `while` lists what holds a person. Their rows stay as long as one of
+them does, and go `n` after the last of it ended.
+
+```json
+{ "key": "notes",
+  "label": { "en-US": "Notes about members" },
+  "tables": ["notes"],
+  "person": { "notes": "person_id" },
+  "keep": { "n": 30, "unit": "days", "from": ["created_at"],
+    "while": [
+      { "table": "memberships", "person": "person_id",
+        "open": { "column": "status", "in": ["pending", "active", "past_due", "paused", "ending"] }, "ended": "ended_at" },
+      { "table": "order_lines", "person": "for_person_id",
+        "until": { "via": "order_id", "from": "paid_at", "days": "valid_days" } },
+      { "table": "bookings", "person": "person_id", "until": "starts_at",
+        "open": { "column": "state", "in": ["booked", "attended"] } } ] },
+  "then": "delete" }
+```
+
+Each entry reads as one of [`health.kept.by`](#health-questions). The period runs from the end of the last of them, or from `from` if
+that is later: a row is never younger than the period when it goes, and one about somebody nothing ever held goes that long after it was
+written. Somebody who comes back holds their rows again. A row of `while` that no longer holds and has no end day counts as nothing, so an app that adds its
+`ended` column in an update fills it for the rows that ended before. It is asked every night, on the business's calendar. A row that names nobody
+stays, and so does a row of somebody on hold (**Privacy → Records**).
+
+- **No copy is left.** There is no undo and no removed row's history, and the row's values are taken out of the audit log. The log still
+  says who changed which row and when, and one line says how many rows went, never whose. A row somebody deletes by hand before then
+  leaves its values in the log for the log's own time, so mark such a column [`personal`](#column-rules): the log never holds it.
+- **What cannot be read deletes nothing.** A source that is not there any more fails the class for that night, and **Privacy → Records**
+  says so.
+- **The owner may change the period**, to a week at least.
+
+A list that leaves something out deletes too soon, so the check refuses what it can know:
+
+| Refused | Why |
+|---|---|
+| Less than 7 days | A membership that lapses over a weekend is paid on Monday. |
+| The app's [memberships](/guides/memberships/) left out of `while`, or one of their running states left out of `in` | Somebody who is still a member would count as gone. |
+| A value the column does not have, a table of other people, or the class's own table in `while` | A slip in a word would leave nobody held. |
+| `law`, or a table with `keep` | What the law keeps is kept for the law's time. |
+| A `money` column, a number without gaps, legal texts, a file | The books, or bytes that would outlive the row. |
+| A table that payments, memberships, documents, a posting or any other rule names, that another table links to, or that a total is worked out from | Its rows count for something else. |
+
+Needs Adminium 0.4.6 (the word `recordClasses.while`).
 
 ### Rows that belong to no person
 
@@ -5506,6 +5574,7 @@ with no `person`.
   "consents": {
     "table": "health_consents", "person": "person_id", "answer": "answer_id",
     "version": "consent_version", "givenBy": "given_by_id", "confirmedAt": "confirmed_at" },
+  "page": "/me/about-you",
   "age": { "born": "born_on", "own": { "table": "settings", "column": "consent_age" }, "alone": 18 },
   "kept": {
     "by": [
@@ -5523,6 +5592,7 @@ with no `person`.
 |---|---|
 | `addOn` | The forms add-on, named in `addOns.requires` or `addOns.suggests`. |
 | `consents` | One of the app's tables, `special` with `subject` the same as `person`. `person`: a unique link to the people who sign in. `answer`: a nullable text column with `rules.addOnLink` to the add-on's table of answers, which roles reach the answers through (`host`). `version`: int. `givenBy`: a nullable link to the same people, the guardian who answered. `confirmedAt`: `timestamptz`. Any other column is nullable or has a default: Adminium alone makes and removes the rows. |
+| `page` | Optional. The path on the app's customer side where a person sees their answers, such as `/me/about-you`: no query, no fragment. It is in the reminder's link, so a path that says `health` is refused. The [reminder](/guides/apps/health-questions/#the-reminder) leads there; without it, to the first page. |
 | `age.born` | A `date` column of the people. |
 | `age.own` | From which age a person has a say: 0–18, or an int column of the app's settings row. An empty setting counts as `alone`. |
 | `age.alone` | From which age they decide alone: 13–21. |
@@ -5548,7 +5618,7 @@ these columns, which Adminium alone writes:
 | `asked`, `values` | json: the questions as they were asked, and the answers |
 | `consent_wording`, `consent_version` | text, 2000, and int |
 | `given_at` | timestamptz |
-| `agreed_at`, `confirmed_at` | timestamptz, nullable |
+| `agreed_at`, `confirmed_at`, `reminded_at` | timestamptz, nullable |
 
 ## A row issued when another moves
 
@@ -5857,8 +5927,10 @@ the update's check, which sends `"publicAccess": true` to `POST /api/v1/apps/{ke
 | `onClaim` | no | `{ "clear": [1–12 columns] }`: on an entry whose `claimedBy` is `optional`, the nullable columns a signed-in create empties (the name and number a first visit would type). |
 | `maxOpen` | no | `{ "column", "values", "n", "upcoming"? }`: a claimed person may hold at most `n` (1–50) rows whose column holds one of `values`. With `upcoming`, a `timestamptz`, only rows still ahead count. Needs `claimedBy` and `POST`. |
 | `measured` | no | `{ "column", "at" }`: a whole number the server measures between saves, not the browser (time on a lesson). A create through the entry writes it 0; a change keeps at most what the row held plus the whole seconds since `at`, a nullable `timestamptz` Adminium writes, and a lower number as sent. A change that does not write the number leaves both alone. The column is one of `writable`; `at` is written by no entry; every other entry that writes the column measures it the same way; the entry takes `GET`, `POST` and `PATCH` only. Staff writes are not measured. It is wall-clock time: an open tab counts. Needs Adminium 0.4.0-rc.19. |
-| `guardians` | no | On the entry a person signs in through: `{ "table", "guardian", "student", "state": { "column", "active", "ended", "invited"? }, "proofs": { "guardian", "student", "office" }, "ended"?, "endedBy"?, "minor"? }`, the link table that makes a person another's guardian. A link reaches only in its active state, not ended, with the guardian's proof and the student's or the office's. When the sign-in address of one of its people changes, the proofs made from the old address go, and an active link goes back to `invited` (from Adminium 0.4.0-rc.19; without it, the link ends). See [People of a school](/guides/apps/school-people/#guardians). Needs Adminium 0.4.0-rc.17. |
+| `guardians` | no | On the entry a person signs in through: `{ "table", "guardian", "student", "state": { "column", "active", "ended", "invited"? }, "proofs": { "guardian", "student", "office" }, "ended"?, "endedBy"?, "minor"? }`, the link table that makes a person another's guardian. From Adminium 0.4.9, `minor` may name a date of birth (`{ "born", "age", "setting"?, "once"? }`), and a minor then buys nothing; `adds` (with `proofs.made`) lets a guardian add a child, and `comesOfAge` asks again when the child is of age: see [Families](/guides/apps/families/). A link reaches only in its active state, not ended, with the guardian's proof and the student's or the office's. When the sign-in address of one of its people changes, the proofs made from the old address go, and an active link goes back to `invited` (from Adminium 0.4.0-rc.19; without it, the link ends). See [People of a school](/guides/apps/school-people/#guardians). Needs Adminium 0.4.0-rc.17. |
 | `guardian` | no | `true`: a linked guardian reads the student's own rows here, read-only (`x-adminium-public-for`). `{ "writes": ["POST" and/or "PATCH"], "stamp", "only"? }`: they write for the student too, their own key in `stamp`. With `"only": true` those writes are the guardian's alone: the student reads the row and never makes them (a minor's purchase waits for a guardian's yes), and the entry takes no other write; needs Adminium 0.4.0-rc.19. Never with `holds`, `heldBy`, consent, `identity`, `children`, `uploads` and the other words that would make them the student. See [People of a school](/guides/apps/school-people/#reading-and-writing-for-a-student). Needs Adminium 0.4.0-rc.17. |
+| `family` | no | `true`, with `"level": "verified"` and `GET` alone: rows read only by a person a guardian link joins to somebody now, as guardian or as child. See [Families](/guides/apps/families/#rows-for-families). Needs Adminium 0.4.9. |
+| `ofStaff` | no | `true`, on a key with `requiresStaff`, with `GET` alone: only the rows that belong to the staff member signed in on the screen, as the table's `belongs` says. A tablet then reads its own place and no other. Needs Adminium 0.4.9. |
 | `seats` | no | `{ "count", "open", "email", "person", "invited", "accepted", "removed", "invitesPerDay", "movesWithinDays" }` on a holders entry read through the buyer's purchase (`visibleWith`). See [People of a school](/guides/apps/school-people/#seats). Needs Adminium 0.4.0-rc.17. |
 | `sessionCode` | no | `{ "table", "link", "column", "opened", "minutes" }`: a create taken only with the open code of the session its `link` names, sent in `x-adminium-code`. See [People of a school](/guides/apps/school-people/#a-session-code). Needs Adminium 0.4.0-rc.17. |
 | `calendar` | no | On the entry a person signs in through: `{ "table", "through", "title", "starts", "ends", "location"?, "name"? }`, the person's own calendar feed. See [People of a school](/guides/apps/school-people/#a-persons-own-calendar). Needs Adminium 0.4.0-rc.17. |
@@ -7841,11 +7913,31 @@ What Adminium guards in the payments table, whoever writes (staff, an API key, t
 
 | Field | Rule |
 |---|---|
+| `handWays` | The ways this business records money by hand, each once: `bank-transfer`, `cash`, `card` (its own terminal), `cheque`, `other`, `till-receipt` (paid at its own till; the receipt's number is needed). Everything on the install that records money by hand then takes these and no other. Where the payments table's method column is a choice, `payments.method.values` names the word for each. See [Ways staff may record by hand](/guides/take-payments/#ways-staff-may-record-by-hand). Needs Adminium 0.4.9. |
 | `payables` | Up to 16 payable tables, each once: `table`; `amount: { "column", "unit"? }` (`units` or `minor`); `currency` as `{ "column" }`, `{ "fixed": "EUR" }` or `{ "connection": true }`; `due: { "column" }`; `payments` as `{ "kind": "kept" }` (Adminium keeps them) or the table's own payments table, column by column (then `due` is required); and optionally `label`, `status: { "column", "paid", "refunded"?, "from"?, "refundedFrom"?, "set"? }`, `customerEmail`, `customerCountry` and up to 50 `pageFields`. Every column is one of that table's. `currency` may also be `{ "setting": { "table", "column" } }`, a text column of the app's one-row settings table. The payments table may leave out `date` when it names `paidAt` (the moment), and names `provider`, `approvalCode`, `last4` and `currency` columns, which Adminium fills on a payment taken online (a payment recorded by hand fills them as its person writes them: what is guarded is listed above). `status.from` lists the states a payment moves a row to `paid` from (`["paying"]`); a row in any other state keeps its state. `status.set` (Adminium 0.3.62 and later) names up to 4 more columns of the record, with fixed values, that a payment made on the pay page writes in the same write as its move to `paid` — a ticket order's `{ "paid_method": "online" }`; a payment recorded by hand, or taken on a card reader, writes none of them. Only plain columns of the payable's own table: never the state column, the amount, the balance, the currency, a money column, a key or a link. Also: `payableWhen` (1–8 conditions on the row, the `requires` grammar: outside them there is no link and no checkout), `returnTo` (a path on the app's customer side, no query and no fragment), `receipt` (`app` or `engine`: who mails the receipt, never both), `onlyOnline` (the pay page offers no way to pay by hand) and `instantOnly` (`true`, or `{ "where": [...] }`: only ways that settle at once). And `withdraw` (Adminium 0.4.4, the word `payments.withdraw`): a buyer withdraws from their own purchase online, `{ "table", "link", "within": { "days", "from" }, "refund", "kept"?, "noRight"?: { "column", "filled": true }, "state": { "column", "to" } }` — see [A buyer's withdrawal](#a-buyers-withdrawal). An invoice built on the Invoices shape at version 2 or later is `{ "table", "shape": true }` with only `returnTo`, `receipt` and `onlyOnline`. |
 | `payments.country`, `payments.fee` | Adminium 0.4.0-rc.17 and later (plan 92 LA16). Columns of the payments table Adminium fills on a payment taken online with what the payment service says: `country`, the two-letter country it knows the payer by (a card's issuing country, a PayPal account's), a third party's word on where the buyer is for EU VAT, never typed by the buyer; `fee`, what the service kept, in the amount's unit, written when it is in the payment's currency. Either may stay empty: a service that does not say. |
+| `payments.receipt` | A column of the payments table for the number of the till receipt a payment recorded by hand names (`till-receipt`). Without it, the number goes in `reference`. Needs Adminium 0.4.9. |
 | `payments.events` | Adminium 0.4.0-rc.17 and later (plan 92 LA21). `{ "table", "payment", "ref", "kind", "amount", "at", "currency"?, "source"? }`: a table of the app's own where Adminium writes one row for each refund done (`refund`) or undone (`refund_undone`) and each dispute opened (`dispute_opened`), won (`dispute_won`) or lost (`dispute_lost`) on a payment taken online and recorded in the payments table. `payment` links to the payments table; `ref` is a unique text column (Adminium's key: each event is written once, however often a payment's record follows); `kind` holds the five kinds (an enum lists them all); `amount` is in the amount's unit; `at` is a `timestamptz`, when the money moved (a refund as the payment service dates it, else when its event was made, else when it succeeded; a dispute when it opened and when it closed); `source` says who sent a refund (`staff`, `member`, `app`, `auto`, `provider` for one made in the service's dashboard). A lost dispute's money is its own event, never a refund too. The rows are written as a payment's and told to the app's outbox, rules and postings as every write is, so an add-on's ledger posts dated lines from them. No public entry writes the table. A test payment writes none. |
 | `ways` | Up to 32 ways to pay, each `{ "source", "method" }` once: `manual` or a payment service's key, and the way to pay, with `enabled`, a `label` per language, `rules` (`countries`, `currencies`, `min`, `max`) and `position`. |
 | `payPage` | The pay page's plain settings: `shopName`, `shopCountry` (two letters) and `showLines`. Never a logo or a contact. |
+
+### `lookUp`
+
+A pass read at the door: a code on each row (a booking, a ticket) that says whether whoever holds
+it may come in now. Not the add-on's `addOn.lookUp`, which finds a card or a voucher. The doors and
+the answers are in [Passes at the door](/guides/apps/passes/). Needs Adminium 0.4.9.
+
+| Field | Required | Rule |
+|---|---|---|
+| `table`, `code` | yes | The rows, and the column of the code: a text with `rules.code` of `length` 16 or more and `hiddenFromStaff`, and `rules.secret`. No public entry shows it, takes it, unlocks by it or signs anybody in by it. |
+| `person` | yes | `{ "column", "name"?, "email"? }`: the link to the people who sign in, their name, and the address that may be typed instead of a code. |
+| `starts`, `ends` | yes | Two moments of the row. |
+| `opens` | yes | `{ "minutes", "setting"? }`: good from so many minutes before the start (0 to 1440), to the end. `setting` is a whole number of the settings row that says it instead. |
+| `place` | no | `{ "column", "name" }`: a link of the row to where it is, and the column of that table that names it. |
+| `state` | yes | `{ "column", "good", "in", "at"? }`: the states a pass is good in, the one letting somebody in moves to, and the moment that says when. |
+| `show` | no | Up to 16 columns of the row the desk's answer shows. |
+| `signed` | no | `{ "table", "person", "of", "where" }`: a text everybody agrees to once. The kept yeses, their links to the person and to the text, and which text is in force (`where`, 1 or 2 of `{ "column", "in" }`). |
+| `screen` | no | The screen by the door: `key`, one of `publicKeys` with `requiresStaff`; `show`; `set`, values written on the row beside the move; `address: true` when an address may be typed; `signs`, `{ "name", "set"? }`, when the text may be agreed to there. The table needs `belongs`. |
 
 ### A buyer's withdrawal
 

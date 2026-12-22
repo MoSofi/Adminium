@@ -220,7 +220,7 @@ that knows a later start take a joining fee at sign-up.
 ### A guardian pays for a child
 
 Adminium 0.4.6 (the word `memberships.payer`). Map `member.payer`, a nullable link to the same table as `customer`, in
-an app whose sign-in entry names [`guardians`](/reference/manifest/#publicaccess). A guardian signed in then joins for a
+an app whose sign-in entry names [`guardians`](/reference/manifest/#public-access). A guardian signed in then joins for a
 child they follow: `start({ …, for: childKey })`. The child is the member (`customer`), the guardian the payer, and the
 row's `email` is the guardian's.
 
@@ -295,6 +295,23 @@ Adminium makes one row when a request opens and moves it to `decided` when the o
 unique text of at least 40 characters. The row never says the reason or the decision, and a cancel that matched no
 membership has none. Mail the way to send a proof from the row (an outbox producer on its creation) to the membership's
 address, never to one typed on the cancel page, and delete the file when the row reads `decided`.
+
+**Who is told how many wait.** The reasons, the names and the decision are the owner's. A manager or the desk may be told
+the number alone: name their roles in `requests.counted` (Adminium 0.4.9), and
+`GET /api/v1/payments/memberships/requests/count?app=<app key>` answers `{ "waiting": 2 }`. It counts the members that
+person reaches, so a manager of one location is told of theirs. Any other role is refused.
+
+```json
+"requests": { "table": "cancel_proofs", "…": "…", "counted": ["manager", "desk"] }
+```
+
+### Who said yes to a new price
+
+A dearer price that needs a yes is an offer, one for each membership. For whoever sees payments,
+`GET /api/v1/payments/memberships/price-offers?settingsId=…&plan=…` lists them all, newest first: the member's row, the
+old and the new amount, the day it was offered, the day it moves and the day they said yes (`acceptedAt`, or `null`). A
+page holds 100 (`limit`, up to 200); `next` is the `after` of the following page. An offer that was replaced or taken back
+is not in it. Adminium 0.4.9.
 
 ### `returnTo`
 

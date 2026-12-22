@@ -117,6 +117,7 @@ function providerWord(provider: KnownProvider, fallback: string): string {
   if (provider === 'stripe') return 'Stripe';
   if (provider === 'paypal') return 'PayPal';
   if (provider === 'square') return 'Square';
+  if (provider === 'gocardless') return 'GoCardless';
   return fallback;
 }
 

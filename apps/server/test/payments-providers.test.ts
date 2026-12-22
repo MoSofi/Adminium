@@ -189,6 +189,21 @@ describe('the provider a key names', () => {
     expect(found.ok ? 'found' : found.code).toBe(code);
   });
 
+  it.each([
+    ['nothing', {}, {}],
+    ['both', { webhookBatches: true, webhookBadSignatureStatus: 498 }, { batches: true, badSignatureStatus: 498 }],
+    ['both, on its default export', { default: { webhookBatches: true, webhookBadSignatureStatus: 498 } }, { batches: true, badSignatureStatus: 498 }],
+    // A module cannot have a bad signature answered as if it were good, nor any status but the one the contract names.
+    ['anything else', { webhookBatches: 'yes', webhookBadSignatureStatus: 200 }, {}],
+    ['the status as a text', { webhookBadSignatureStatus: '498' }, {}],
+  ])('says of its webhooks what its module says: %s', async (_name, exported, expected) => {
+    const module = { createPaymentProvider: (ctx: PaymentProviderContext) => createDemoPaymentProvider(ctx), ...exported };
+    const runtime = { providers: new Map([['payment-provider@1', [{ addOnKey: 'pay-x', contract: 'payment-provider', version: 1, module }]]]), slots: new Map(), conflicts: [], problems: [], deciders: new Map() } as AddOnRuntimeState;
+    const found = await paymentProviderFor(seam({ state: runtime }), 'pay-x', 'test');
+    if (!found.ok) throw new Error(found.message);
+    expect({ ...(found.batches === undefined ? {} : { batches: found.batches }), ...(found.badSignatureStatus === undefined ? {} : { badSignatureStatus: found.badSignatureStatus }) }).toEqual(expected);
+  });
+
   it('is refused in live mode when only a test key is saved', async () => {
     const found = await paymentProviderFor(seam(), 'pay-x', 'live');
     expect(found.ok ? 'found' : found.code).toBe('NO_CREDENTIAL');

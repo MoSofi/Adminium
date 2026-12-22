@@ -31,7 +31,7 @@ export async function openStudio(dialect: Dialect) {
   const w = await writerFor(h, 'Europe/Berlin');
   const target = w.targetOf('bookings');
   const at = bookAt({ connectionId: h.connectionId, view: w.view, dialect: target.dialect, zone: 'Europe/Berlin', table: target.table })!;
-  const home = (await bookHome(h.meta, at))!;
+  const home = (await bookHome(h.meta, at, target.db))!;
   const kind = await w.create('kinds', { name: 'Yoga' });
   const room = await w.create('rooms', { name: 'Hall' });
   const plan = await w.create('membership_plans', { name: 'Unlimited', price: '89.00' });

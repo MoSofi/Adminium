@@ -310,6 +310,7 @@ export default {
     },
     "keep": {
       "from": "{period} from {column}",
+      "while": "While one of these holds the person ({tables}), then {period} from the last one's end, or from {column} if that is later",
       "untilDeleted": "Until someone deletes it",
       "untilRead": "Kept until read, then for {period}",
       "session": "Until you sign out, and {period} at most",

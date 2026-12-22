@@ -890,6 +890,19 @@ export default {
     "notice": "Pokud jste to nečekali, můžete tento e-mail ignorovat.",
     "footer": "{appName}"
   },
+  "childLogin": {
+    "name": "Vlastní přihlášení dítěte",
+    "subject": "Vaše vlastní přihlášení do {appName}",
+    "preheader": "Odkaz funguje jednou, po dobu {days} dní.",
+    "heading": "Vaše vlastní přihlášení do {appName}",
+    "asked": "{by} si přeje, abyste měli vlastní přihlášení.",
+    "askedNoName": "Váš rodič nebo zákonný zástupce si přeje, abyste měli vlastní přihlášení.",
+    "how": "Souhlasíte-li, stiskněte tlačítko. Od té chvíle se přihlašujete touto e-mailovou adresou.",
+    "keeps": "Váš rodič nebo zákonný zástupce nadále vidí, co tam máte, a platí za to.",
+    "action": "Ano, přihlásit",
+    "notice": "Odkaz funguje jednou, po dobu {days} dní. Nevíte, o co jde? Tento e-mail ignorujte a nic se nezmění.",
+    "footer": "{appName}"
+  },
   "detailsDeleted": {
     "name": "Údaje smazány",
     "subject": "Vaše údaje u {appName} byly smazány",
@@ -1570,6 +1583,17 @@ export default {
     "preheader": "{amount} od {from}.",
     "heading": "Od {from} platíte {amount}",
     "change": "Cena vašeho členství se mění z {previous} na {amount}, účtovaná od {from}.",
+    "footer": "{appName}"
+  },
+  "stillRight": {
+    "name": "Údaje k potvrzení",
+    "subject": "Platí to ještě? — {appName}",
+    "preheader": "Stačí se krátce podívat na svou stránku.",
+    "heading": "Platí ještě to, co jste nám sdělili?",
+    "intro": "Na své stránce jste {appName} něco sdělili, o sobě nebo o dítěti, o které se staráte. Uchováváme to jen tak dlouho, dokud nám říkáte, že to stále platí.",
+    "until": "Pokud se neozvete, smažeme to {until}. Nic dalšího se pro vás nemění.",
+    "action": "Otevřít mou stránku",
+    "notice": "Chcete-li to ponechat, přihlaste se a potvrďte, že to stále platí. Můžete to tam také změnit nebo hned smazat. Kvůli ochraně vašeho soukromí v tomto e-mailu není uvedeno, čeho se týká.",
     "footer": "{appName}"
   }
 } as const;

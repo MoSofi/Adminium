@@ -22,15 +22,18 @@
  * transaction: an agreement landing at the same moment waits on the answers'
  * row and finds it gone, so no consent is left pointing at nothing.
  */
+import { createHash } from 'node:crypto';
+
 import type { Dialect } from '@adminium/engine';
 import { checkAnswer, type Form } from '@adminium/add-on-contracts/forms';
 import { sql, type Kysely } from 'kysely';
 
 import type { SourceDatabase } from '../connections/manager.js';
-import type { ResolvedTable } from '../crud/identifiers.js';
+import { ConflictError } from '../errors.js';
 import type { Row } from '../crud/mask.js';
 import { readInstant } from '../crud/moments.js';
 import { bindWriteValue } from '../crud/write-values.js';
+import { dayAfter, personHeld } from '../retention/held.js';
 import { monthsBefore } from '../forms/answers.js';
 import { jsonOf } from '../forms/catalog.js';
 import { ageOn, dayOf } from '../public-api/minors.js';
@@ -155,6 +158,17 @@ async function putConsent(db: Db, dialect: Dialect, setup: HealthSetup, personKe
   });
 }
 
+/** A yes to answers that are there: to these words of the consent, and to the answers as they were shown. */
+export interface HealthYes {
+  consent: boolean;
+  version: number;
+  /** {@link markOf} of what was read. */
+  seen: string;
+}
+
+/** What is there is not what was read. */
+const changed = (): ConflictError => new ConflictError('The answers changed since they were shown; look again.', 'WRITE_CONFLICT', { retry: true });
+
 export interface HealthGiven {
   language: string;
   values: unknown;
@@ -211,8 +225,20 @@ export async function giveAnswers(at: { db: Db; dialect: Dialect; setup: HealthS
   return { agreed, version: health.version };
 }
 
+/**
+ * What stands for the answers as somebody was shown them: sent with them, and
+ * sent back with a yes, so a yes is to what was read. Answers given again are a
+ * new row, and so another mark, whether or not they say the same. It says
+ * nothing by itself.
+ */
+export function markOf(setup: Pick<HealthSetup, 'answers'>, row: Row): string {
+  return createHash('sha256')
+    .update(JSON.stringify([String(row[setup.answers.primaryKey[0]!]), msOf(row['given_at']), answersShown(row)]))
+    .digest('base64url');
+}
+
 /** The second yes: by the guardian where the person answered, by the person where a guardian did. */
-export async function agreeToAnswers(at: { db: Db; dialect: Dialect; setup: HealthSetup; person: Row; own: number; clock: HealthClock }, actor: HealthActor, given: Pick<HealthGiven, 'consent' | 'version'>): Promise<{ version: number }> {
+export async function agreeToAnswers(at: { db: Db; dialect: Dialect; setup: HealthSetup; person: Row; own: number; clock: HealthClock }, actor: HealthActor, given: HealthYes): Promise<{ version: number }> {
   const { setup, clock } = at;
   const band = bandOf(setup, at.person, at.own, clock);
   mayDecide(band, actor);
@@ -225,6 +251,7 @@ export async function agreeToAnswers(at: { db: Db; dialect: Dialect; setup: Heal
     // Nothing waits, or it waits for the other one.
     if (row === null || filled(row['agreed_at']) || filled(row['given_by']) === (actor.is === 'guardian')) throw new HealthRefused('nothing');
     if (given.consent !== true) throw new HealthRefused('consent');
+    if (given.seen !== markOf(setup, row)) throw changed();
     if (given.version !== Number(row['consent_version'])) throw new HealthRefused('version');
     const moved = await onSpecialRows(setup.answers, () =>
       db
@@ -234,14 +261,15 @@ export async function agreeToAnswers(at: { db: Db; dialect: Dialect; setup: Heal
         .where(sql.ref('agreed_at'), 'is', null)
         .executeTakeFirst(),
     );
-    if (Number(moved.numUpdatedRows) !== 1) throw new HealthRefused('nothing');
+    // Named by its key, which answers given again do not keep: put in their place meanwhile, there is no such row to agree to.
+    if (Number(moved.numUpdatedRows) !== 1) throw changed();
     await putConsent(db, at.dialect, setup, personKey, row, clock.now);
     return { version: Number(row['consent_version']) };
   });
 }
 
 /** "Still right": twelve months more, under the consent as it reads now. */
-export async function confirmAnswers(at: { db: Db; dialect: Dialect; setup: HealthSetup; form: { id: string; form: Form } | null; person: Row; own: number; clock: HealthClock }, actor: HealthActor, given: Pick<HealthGiven, 'consent' | 'version'>): Promise<{ version: number }> {
+export async function confirmAnswers(at: { db: Db; dialect: Dialect; setup: HealthSetup; form: { id: string; form: Form } | null; person: Row; own: number; clock: HealthClock }, actor: HealthActor, given: HealthYes): Promise<{ version: number }> {
   const { setup, clock } = at;
   const band = bandOf(setup, at.person, at.own, clock);
   mayDecide(band, actor);
@@ -256,16 +284,18 @@ export async function confirmAnswers(at: { db: Db; dialect: Dialect; setup: Heal
     const db = trx as unknown as Db;
     const row = await answerOf(db, setup, personKey);
     if (row === null || !filled(row['agreed_at'])) throw new HealthRefused('nothing');
+    if (given.seen !== markOf(setup, row)) throw changed();
     const language = typeof row['language'] === 'string' ? row['language'] : '';
     const next: Row = {
       consent_version: health.version,
       consent_wording: wordsIn(health.consent, language, at.form!.form.definition.defaultLanguage),
       given_by: actor.is === 'guardian' ? actor.key : null,
       confirmed_at: bindWriteValue(setup.answers.columns.get('confirmed_at')!, new Date(clock.now).toISOString(), at.dialect),
+      reminded_at: null,
     };
     const moved = await onSpecialRows(setup.answers, () => db.updateTable(setup.answers.id as never).set(next as never).where(sql.ref(key), '=', row[key] as never).executeTakeFirst());
     // MySQL counts the rows it changed: a second press in the same second changes none, and is no refusal.
-    if (Number(moved.numUpdatedRows) !== 1 && (await answerOf(db, setup, personKey)) === null) throw new HealthRefused('nothing');
+    if (Number(moved.numUpdatedRows) !== 1 && (await answerOf(db, setup, personKey))?.[key] !== row[key]) throw changed();
     await putConsent(db, at.dialect, setup, personKey, { ...row, ...next }, clock.now);
   });
   return { version: health.version };
@@ -283,67 +313,52 @@ export async function withdrawAnswers(at: { db: Db; setup: HealthSetup; person: 
 /** Why a person's answers go: nothing holds them any more, nobody confirmed them, the second yes never came. */
 export type HealthDue = 'ended' | 'unconfirmed' | 'waited';
 
-const dayAfter = (day: string, days: number): string => new Date(Date.parse(`${day}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
-
-/** A stored day, or the day of a stored moment on the business's calendar; null when empty. */
-function dayIn(value: unknown, timezone: string, table: ResolvedTable, column: string): string | null {
-  if (table.columns.get(column)?.logicalType === 'date') return dayOf(value);
-  const at = msOf(value);
-  return at === null ? null : localDate(at, timezone);
+/** Whether something of the app still holds a person's answers, and if not, the day the last of it ended (null: nothing ever held them). */
+export async function heldUntil(db: Db, setup: HealthSetup, personKey: string, clock: HealthClock): Promise<{ held: true } | { held: false; ended: string | null }> {
+  const held = await personHeld(db, { by: setup.word.kept.by, table: setup.table, linked: setup.linked }, keyValue(setup, personKey), clock);
+  // A source that cannot be read as written (a column renamed since) is no reason to delete: the months still end it.
+  return held.held === 'unreadable' ? { held: true } : held;
 }
 
-/** The day so many days on from a moment of the row, or of the row it links to; null while there is no such moment (an order not paid yet). */
-async function countedDay(db: Db, setup: HealthSetup, table: ResolvedTable, rule: { via?: string | undefined; from: string; days: string | number }, row: Row, clock: HealthClock): Promise<string | null> {
-  let from: string | null;
-  if (rule.via === undefined) from = dayIn(row[rule.from], clock.timezone, table, rule.from);
-  else {
-    const target = setup.linked(table, rule.via);
-    if (target === null || !target.columns.has(rule.from) || row[rule.via] === null || row[rule.via] === undefined) return null;
-    const parent = (await db.selectFrom(target.id as never).select(sql.ref(rule.from).as('at') as never).where(sql.ref(target.primaryKey[0]!), '=', row[rule.via] as never).executeTakeFirst()) as { at?: unknown } | undefined;
-    from = dayIn(parent?.at, clock.timezone, target, rule.from);
-  }
-  const days = typeof rule.days === 'number' ? rule.days : Number(row[rule.days]);
-  return from === null || !Number.isInteger(days) || (typeof rule.days === 'string' && (row[rule.days] === null || row[rule.days] === undefined)) ? null : dayAfter(from, days);
+/** `months` calendar months after a moment, never sooner: when what was confirmed then is over. */
+export function monthsAfter(at: number, months: number): number {
+  const day = new Date(at);
+  day.setUTCDate(1);
+  day.setUTCMonth(day.getUTCMonth() + months);
+  let end = day.getTime() + (new Date(at).getUTCDate() - 1) * DAY_MS;
+  // The 31st of a month that has 30 days is the 1st of the next.
+  while (monthsBefore(end - DAY_MS, months) >= at) end -= DAY_MS;
+  return end;
 }
+
+/** How long before their end a person is asked whether the answers are still right. */
+export const REMIND_DAYS = 30;
 
 /**
- * Whether something of the app still holds a person's answers, and if not,
- * the day the last of it ended (null: nothing ever held them).
+ * The moment a row's answers go unless somebody says they are still right,
+ * when now is the time to ask that; null when it is not, when it was asked
+ * already, or when saying so would not keep them (nothing of the app holds
+ * them any more, or a second yes is still waited for).
  */
-export async function heldUntil(db: Db, setup: HealthSetup, personKey: string, clock: HealthClock): Promise<{ held: true } | { held: false; ended: string | null }> {
-  const today = localDate(clock.now, clock.timezone);
-  let last: string | null = null;
-  const seen = (day: string): void => {
-    if (last === null || day > last) last = day;
-  };
-  for (const source of setup.word.kept.by) {
-    const table = setup.table(source.table);
-    // One that cannot be read as written (a column renamed since) is no reason to delete: the months still end it.
-    if (table === null || !table.columns.has(source.person)) return { held: true };
-    const counted = typeof source.until === 'object' ? source.until : undefined;
-    const columns = [...new Set([source.open?.column, source.ended, typeof source.until === 'string' ? source.until : undefined, counted?.via ?? counted?.from, typeof counted?.days === 'string' ? counted.days : undefined])].filter((name): name is string => name !== undefined);
-    if (columns.some((name) => !table.columns.has(name))) return { held: true };
-    const rows = (await db
-      .selectFrom(table.id as never)
-      .select(columns.map((name) => sql.ref(name).as(name)) as never)
-      .where(sql.ref(source.person), '=', keyValue(setup, personKey) as never)
-      .execute()) as Row[];
-    for (const row of rows) {
-      if (source.until !== undefined) {
-        // With `open`, a row in another state holds nothing: a class that was called off, a pack that was given back.
-        if (source.open !== undefined && !source.open.in.includes(String(row[source.open.column]))) continue;
-        const until = typeof source.until === 'string' ? dayIn(row[source.until], clock.timezone, table, source.until) : await countedDay(db, setup, table, source.until, row, clock);
-        if (until === null) continue;
-        if (until >= today) return { held: true };
-        seen(until);
-        continue;
-      }
-      if (source.open!.in.includes(String(row[source.open!.column]))) return { held: true };
-      const ended = msOf(row[source.ended!]);
-      if (ended !== null) seen(localDate(ended, clock.timezone));
-    }
-  }
-  return { held: false, ended: last };
+export async function askedStillRight(db: Db, setup: HealthSetup, row: Row, clock: HealthClock): Promise<number | null> {
+  if (filled(row['reminded_at']) || !filled(row['agreed_at'])) return null;
+  const confirmed = msOf(row['confirmed_at']);
+  if (confirmed === null) return null;
+  const end = monthsAfter(confirmed, setup.word.kept.months);
+  // Answers kept a month alone are asked about halfway, not the day they were given.
+  if (clock.now >= end || clock.now < Math.max(end - REMIND_DAYS * DAY_MS, confirmed + (end - confirmed) / 2)) return null;
+  return (await heldUntil(db, setup, String(row['person_key']), clock)).held ? end : null;
+}
+
+/** Writes down that they were asked, or that they were not after all. True for the one who wrote it: two passes at once ask once. */
+export async function markAsked(db: Db, dialect: Dialect, setup: HealthSetup, key: unknown, at: number | null): Promise<boolean> {
+  const { answers } = setup;
+  const value = at === null ? null : bindWriteValue(answers.columns.get('reminded_at')!, new Date(at).toISOString(), dialect);
+  const done = await onSpecialRows(answers, () => {
+    const query = db.updateTable(answers.id as never).set({ reminded_at: value } as never).where(sql.ref(answers.primaryKey[0]!), '=', key as never);
+    return (at === null ? query : query.where(sql.ref('reminded_at'), 'is', null)).executeTakeFirst();
+  });
+  return Number(done.numUpdatedRows) === 1;
 }
 
 /** Why this row of answers goes now, or null: it stays. */
@@ -352,7 +367,7 @@ export async function dueOf(db: Db, setup: HealthSetup, row: Row, clock: HealthC
   const given = msOf(row['given_at']) ?? 0;
   if (!filled(row['agreed_at'])) return clock.now >= given + days * DAY_MS ? 'waited' : null;
   const confirmed = msOf(row['confirmed_at']) ?? given;
-  if (confirmed <= monthsBefore(clock.now, months)) return 'unconfirmed';
+  if (clock.now >= monthsAfter(confirmed, months)) return 'unconfirmed';
   const held = await heldUntil(db, setup, String(row['person_key']), clock);
   if (held.held) return null;
   // With nothing that ever held them, from the day they were given or last confirmed.

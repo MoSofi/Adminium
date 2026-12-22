@@ -864,6 +864,7 @@ function tableRules(c: Context, saved: SavedTable, out: Writable<RequiredTable>,
       }
       raw = states;
     }
+    if (op === 'table.belongs' && Array.isArray(raw)) raw = belongsBack(c, table.name, raw as Row[]);
     const mapped =
       op === 'table.leave'
         ? leaveValue(raw as Row, (id) => c.ctx.refs.table(id) ?? undefined)
@@ -881,6 +882,22 @@ function tableRules(c: Context, saved: SavedTable, out: Writable<RequiredTable>,
     }
     (out as Row)[key] = parsed.data;
   }
+}
+
+/** Stored ways with a stand-in's roles back from slugs to keys; a role that does not travel puts nobody there, and a rule left with none goes. */
+function belongsBack(c: Context, tableName: string, ways: readonly Row[]): Row[] {
+  return ways.map((way) => {
+    const standIn = way['standIn'];
+    if (!isRecord(standIn) || !Array.isArray(standIn['roles'])) return way;
+    const slugs = standIn['roles'] as unknown[];
+    const roles = slugs.flatMap((slug) => {
+      const key = typeof slug === 'string' ? c.roleKeys.get(slug) : undefined;
+      return key === undefined ? [] : [key];
+    });
+    if (roles.length < slugs.length) info(c, 'STATE_ROLE_NOT_CARRIED', 'table', tableName, `Who may put a stand-in on a row of "${tableName}" names a role that is not in the app; it keeps the roles that are.`, 'belongs');
+    const { standIn: _standIn, ...rest } = way;
+    return roles.length === 0 ? rest : { ...way, standIn: { ...standIn, roles } };
+  });
 }
 
 /**
