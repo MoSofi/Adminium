@@ -364,7 +364,7 @@ export interface RoleShape {
 }
 
 /** The grants a role ends up with: its own and the ones of the role it clones. */
-function grantsOf(role: RoleShape, roles: readonly RoleShape[]): Set<string> {
+export function grantsOf(role: RoleShape, roles: readonly RoleShape[]): Set<string> {
   const from = role.cloneFrom === undefined ? undefined : roles.find((other) => other.key === role.cloneFrom);
   return new Set([...(from?.permissions ?? []), ...(role.permissions ?? [])]);
 }
@@ -383,6 +383,42 @@ function writesListingColumn(role: RoleShape, roles: readonly RoleShape[], grant
     return allowed === undefined || counted === null || counted.some((value) => allowed.includes(value));
   };
   return (grants.has(`table:@${table}:update`) && reaches(limit?.writable, limit?.writableValues)) || (grants.has(`table:@${table}:create`) && reaches(limit?.creatable, limit?.creatableValues));
+}
+
+/** A table's state machine, as far as {@link opensListing} reads it. */
+export interface ListingStates {
+  column: string;
+  moves: Readonly<Record<string, readonly (string | { to: string; roles?: readonly string[] | undefined })[]>>;
+}
+
+/**
+ * Whether a role may change a row of a listing that does not count into one
+ * that does (a cancelled booking set back to booked), and by which value. Says
+ * nothing of a role whose changes cannot do that: the column or its values are
+ * kept out, the update reaches only rows that count already, or the table's
+ * states list no such move, or not for this role.
+ */
+export function opensListing(role: RoleShape, roles: readonly RoleShape[], table: string, when: ListingWhile, states: ListingStates | undefined): string | null {
+  if (!grantsOf(role, roles).has(`table:@${table}:update`)) return null;
+  const limit = role.limits?.[table] ?? (role.cloneFrom === undefined ? undefined : roles.find((other) => other.key === role.cloneFrom)?.limits?.[table]);
+  if (limit?.writable !== undefined && !limit.writable.includes(when.column)) return null;
+  const values = limit?.writableValues?.[when.column];
+  if (!('in' in when)) return when.isNull ? (values === undefined ? 'empty' : null) : 'a value';
+  const counts = (value: unknown): boolean => (when.in as readonly unknown[]).includes(value);
+  const from = limit?.writableFrom?.[when.column];
+  if (from !== undefined && from.every(counts)) return null;
+  for (const to of when.in) {
+    if (values !== undefined && !(values as readonly unknown[]).includes(to)) continue;
+    if (states?.column !== when.column) return String(to);
+    const moved = Object.entries(states.moves).some(
+      ([state, moves]) =>
+        !counts(state) &&
+        (from === undefined || (from as readonly unknown[]).includes(state)) &&
+        moves.some((move) => (typeof move === 'string' ? move === to : move.to === to && (move.roles === undefined || move.roles.includes(role.key)))),
+    );
+    if (moved) return String(to);
+  }
+  return null;
 }
 
 /** Every `limits` problem across the app's roles. */

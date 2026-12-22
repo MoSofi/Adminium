@@ -3838,7 +3838,8 @@ so is every other place in the manifest that names it: another table's link, cop
   `user`). Not `via`: whoever another table's row is given to later would read these rows too.
 - **A role** may be given `read`, `read_pii` and `delete`, each only as its own rows:
   `"limits": { "health_consents": { "rows": { "read": { "reach": "own" } } } }`. The owner needs no role. A
-  role an admin makes by hand with every row of the table reaches none.
+  role an admin makes by hand with every row of the table reaches none. Read through a listing with `while`, the role may not itself
+  set that column to a value that counts on a row that does not.
 - **On an add-on's table**, `appGrants` gives an app's role `read` and no more; the role reaches the
   rows through the app's own (`host`), again as its own.
 
