@@ -276,11 +276,24 @@ export const plainMomentSchema: z.ZodType<PlainMoment> = z.object(momentFields).
  */
 export interface Moment extends PlainMoment {
   or?: PlainMoment[] | undefined;
+  /** The latest of this one and `or`, not the first that is filled in. Only in what a move or a create waits for (`requires.time`). */
+  latest?: true | undefined;
 }
 export const momentSchema: z.ZodType<Moment> = z
   .object({ ...momentFields, or: z.array(plainMomentSchema).min(1).max(3).optional() })
   .strict()
   .refine(oneShift, ONE_SHIFT);
+
+/**
+ * A moment a move waits for, which may be the LATEST of several: somebody
+ * promised a longer time to cancel keeps it, and has the class's own when
+ * that is later still.
+ */
+export const boundMomentSchema: z.ZodType<Moment> = z
+  .object({ ...momentFields, or: z.array(plainMomentSchema).min(1).max(3).optional(), latest: z.literal(true).optional() })
+  .strict()
+  .refine(oneShift, ONE_SHIFT)
+  .refine((m) => m.latest === undefined || m.or !== undefined, { message: 'the latest is one of several: name the others in "or"' });
 
 /** The weekday values a weekly hours table's weekday enum holds, in this order. */
 const WEEKDAY_VALUES = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const;

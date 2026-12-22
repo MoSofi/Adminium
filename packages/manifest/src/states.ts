@@ -88,6 +88,7 @@ import { stateActionIssues, stateActionsSchema } from './state-actions.js';
 import {
   momentIssues,
   momentOffsetSchema,
+  boundMomentSchema,
   momentSchema,
   refSchema,
   scalarSchema,
@@ -132,7 +133,7 @@ export type LinkedCondition = z.infer<typeof linkedConditionSchema>;
 
 /** A move allowed only after one moment, before another, or between the two. */
 export const timeConditionSchema = z
-  .object({ after: momentSchema.optional(), before: momentSchema.optional() })
+  .object({ after: boundMomentSchema.optional(), before: boundMomentSchema.optional() })
   .strict()
   .refine((t) => t.after !== undefined || t.before !== undefined, { message: 'a time condition says after, before or both' });
 export type TimeCondition = z.infer<typeof timeConditionSchema>;

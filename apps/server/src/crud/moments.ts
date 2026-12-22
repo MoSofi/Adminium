@@ -256,9 +256,17 @@ async function plainMomentOf(moment: PlainMoment, context: MomentContext): Promi
  * empty column, a missing linked row, an unreadable setting — the first of
  * `or` that answers stands in). What null means is the reader's rule: a
  * condition refuses, a timed move never fires, a late rule is not late, a
- * stamp writes empty.
+ * stamp writes empty. With `latest` it is the latest of all that answer.
  */
 export async function momentOf(moment: Moment | PlainMoment, context: MomentContext): Promise<Date | null> {
+  if ('latest' in moment && moment.latest === true) {
+    let latest: Date | null = null;
+    for (const one of [moment, ...(moment.or ?? [])]) {
+      const found = await plainMomentOf(one, context);
+      if (found !== null && (latest === null || found.getTime() > latest.getTime())) latest = found;
+    }
+    return latest;
+  }
   const first = await plainMomentOf(moment, context);
   if (first !== null) return first;
   for (const fallback of ('or' in moment ? moment.or : undefined) ?? []) {

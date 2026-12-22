@@ -526,6 +526,8 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'board.secondAmount',
   'board.daysLabel',
   'states.notPast',
+  // The latest of several moments a move waits for.
+  'states.latest',
   'states.moveOnCreate',
   'publicAccess.requiresWhen',
   'frontend.records',
@@ -1138,6 +1140,7 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'board.daysLabel': '0.3.35',
   // A move refused once a date of its row has passed, for every writer.
   'states.notPast': '0.3.28',
+  'states.latest': BOOK_FLOOR,
   // A new child row moves its parent to a state by the parent's own move (a job signed off by the sign-off made on site).
   'states.moveOnCreate': '0.3.30',
   // A column a public write must fill only with some values of another, and may write at no other time.
@@ -1879,6 +1882,8 @@ export function installFloorWords(document: unknown): ManifestWord[] {
         list(moves).forEach((move, m) => {
           if (isDoc(move) && move['planned'] === true) out.push({ word: 'states.planned', path: `${at}.states.moves.${from}.${String(m)}.planned` });
           if (isDoc(move) && isDoc(move['requires']) && move['requires']['notPast'] !== undefined) out.push({ word: 'states.notPast', path: `${at}.states.moves.${from}.${String(m)}.requires.notPast` });
+          const time = isDoc(move) && isDoc(move['requires']) && isDoc(move['requires']['time']) ? move['requires']['time'] : {};
+          for (const bound of ['after', 'before']) if (isDoc(time[bound]) && time[bound]['latest'] !== undefined) out.push({ word: 'states.latest', path: `${at}.states.moves.${from}.${String(m)}.requires.time.${bound}.latest` });
           if (isDoc(move) && isDoc(move['requires']) && move['requires']['noPaymentInFlight'] !== undefined) out.push({ word: 'states.noPaymentInFlight', path: `${at}.states.moves.${from}.${String(m)}.requires.noPaymentInFlight` });
         });
       }

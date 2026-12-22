@@ -686,10 +686,12 @@ const momentFields = {
   minus: momentOffset.optional(),
 };
 const storedMoment = z.object({ ...momentFields, or: z.array(z.object(momentFields).strict()).min(1).max(3).optional() }).strict();
+/** A moment a move waits for: with `latest`, the latest of it and its fallbacks. */
+const storedBound = z.object({ ...momentFields, or: z.array(z.object(momentFields).strict()).min(1).max(3).optional(), latest: z.literal(true).optional() }).strict();
 /** What a move waits for beyond its own row: a linked row, the clock, the settings row. */
 const moveConditions = {
   linked: z.array(z.object({ via: ruleColumn, where: z.array(stateCondition).min(1).max(8) }).strict()).min(1).max(4).optional(),
-  time: z.object({ after: storedMoment.optional(), before: storedMoment.optional() }).strict().optional(),
+  time: z.object({ after: storedBound.optional(), before: storedBound.optional() }).strict().optional(),
   setting: z
     .array(z.object({ table: ruleTable, column: ruleColumn, eq: z.union([z.string().max(256), z.number(), z.boolean()]) }).strict())
     .min(1)
