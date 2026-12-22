@@ -407,6 +407,8 @@ const OWN: ReadonlySet<WriteOrigin> = new Set<WriteOrigin>(['automation', 'membe
 export function sampleWritesOf(meta: MetaDb): { written(write: SampleWrite): Promise<void> } {
   return {
     async written(write) {
+      // Rows brought in, a sample's own among them: whoever brings them keeps the list (`sample-data.ts`).
+      if (write.context.origin === 'import') return;
       const own = OWN.has(write.context.origin);
       const changed = [
         ...(own ? (write.changed ?? []) : []),

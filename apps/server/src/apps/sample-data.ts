@@ -3092,19 +3092,20 @@ function isReceipts(table: ResolvedTable): boolean {
 }
 
 /**
- * The columns of a table that Adminium alone writes: totals, formulas, copies
- * kept in step, stamps, a timetable's moments, a membership's mirror. They move
- * when another row does — a real booking counted on a sample class — and
- * nobody typed them. A leave request's are not among them: a person decides it.
+ * The columns of a table that Adminium alone writes: totals, balances,
+ * formulas, copies kept in step, a timetable's moments, a membership's mirror.
+ * They move when another row does — a real booking counted on a sample class —
+ * and nobody typed them. A leave request's are not among them: a person
+ * decides it; nor is a stamp a person may type over (a due date).
  */
 function decidedByAdminium(view: SnapshotView, table: ResolvedTable): ReadonlySet<string> {
   const rules = tableRulesFor({ view, table });
   const { leave: _leave, ...rest } = table.table;
   return new Set([
     ...ruleDecidedColumns(rest, view.model),
-    ...table.table.columns.filter((column) => column.rollup !== undefined || column.copy?.mode === 'always').map((column) => column.name),
-    ...(rules?.formulas ?? []).map((formula) => formula.column),
-    ...(rules?.stamps ?? []).map((stamp) => stamp.column),
+    ...(rules?.readOnly ?? []),
+    ...table.table.columns.filter((column) => column.copy?.mode === 'always').map((column) => column.name),
+    ...[...(rules?.bands ?? []), ...(rules?.linkBys ?? []), ...(rules?.lastFours ?? []), ...(rules?.secondFactors ?? []), ...(rules?.stamps ?? []).filter((stamp) => stamp.strict === true)].map((rule) => rule.column),
   ]);
 }
 
