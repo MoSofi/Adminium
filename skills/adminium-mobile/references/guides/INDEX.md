@@ -38,13 +38,13 @@
 | `references/guides/identity-and-own-links--keeping-a-session.md` | Keeping a session | 5480 |
 | `references/guides/identity-and-own-links--sign-out-everywhere.md` | Sign out everywhere | 992 |
 | `references/guides/identity-and-own-links--download-my-data.md` | Download my data | 581 |
-| `references/guides/identity-and-own-links--delete-my-details.md` | Delete my details | 4424 |
+| `references/guides/identity-and-own-links--delete-my-details.md` | Delete my details | 4930 |
 | `references/guides/identity-and-own-links--when-a-session-was-ended.md` | When a session was ended | 1276 |
 | `references/guides/identity-and-own-links--make-a-new-link.md` | Make a new link | 6391 |
 | `references/guides/identity-and-own-links--withheld-columns.md` | Withheld columns | 4012 |
 | `references/guides/identity-and-own-links--limits-on-a-guest-s-change.md` | Limits on a guest's change | 4391 |
 | `references/guides/identity-and-own-links--personal-columns-on-an-entry-anyone-may-call.md` | Personal columns on an entry anyone may call | 932 |
-| `references/guides/identity-and-own-links--refusals.md` | Refusals | 1644 |
+| `references/guides/identity-and-own-links--refusals.md` | Refusals | 1748 |
 | `references/guides/identity-and-own-links--upgrading.md` | Upgrading | 329 |
 | `references/guides/public-pictures--overview.md` | Pictures on public pages | 526 |
 | `references/guides/public-pictures--declaring-them.md` | Declaring them | 2152 |

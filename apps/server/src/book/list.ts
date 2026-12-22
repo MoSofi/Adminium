@@ -263,7 +263,11 @@ async function endOffer(deps: BookDeps, input: ListInput, line: Line, row: Row, 
 async function whoFor(input: ListInput, line: Line, row: Row, session: string): Promise<BookFor> {
   const person = String(row[line.rule.person]);
   const by = text(row[line.rule.by]);
-  return { session, person, caller: by !== null && by !== person && (await isGuardian(input.at, input.db, input.home, by, person)) ? by : person };
+  if (by === null || by === person || !(await isGuardian(input.at, input.db, input.home, by, person))) return { session, person, caller: person };
+  // One the business has blocked since books for nobody: the person goes on as themself.
+  const { people } = input.at;
+  const [guardian] = await rowsOf({ db: input.db as never, view: input.at.view, dialect: input.at.dialect }, people.table, [{ column: people.key, op: 'eq', value: by as never }], 1);
+  return { session, person, caller: guardian !== undefined && holdsAll(guardian, input.at.rule.person.where) ? by : person };
 }
 
 /** One person asked: booked, offered the place, passed over; `stop` when there is no place after all. */

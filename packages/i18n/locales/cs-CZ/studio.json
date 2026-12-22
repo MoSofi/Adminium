@@ -5615,7 +5615,8 @@
         "other": "Na tomto členství je třeba něco prohlédnout.",
         "pastDue": "Poslední obnovení se nepovedlo.",
         "price": "Platební služba účtuje jinou cenu, než jakou si toto členství drží.",
-        "second": "U platební služby se našlo druhé předplatné tohoto členství: bylo zrušeno a strženou částku jsme vrátili."
+        "second": "U platební služby se našlo druhé předplatné tohoto členství: bylo zrušeno a strženou částku jsme vrátili.",
+        "selfDeleted": "Platící osoba si sama smazala své údaje a platby se jí dál strhávají. Zrušte členství a vraťte, co bylo od té doby strženo."
       },
       "lookBack": "Zpět na členství",
       "lookEmpty": "Teď není nic k prohlédnutí.",

@@ -116,6 +116,8 @@ function lookWord(reason: string | null): string {
       return t('payments:member.look.periodCount', 'This plan has a fixed number of payments, and the member changed plans on the way. Adminium cannot tell how many were paid on this plan, so it did not end the membership. Count them, and cancel it once the last one is paid.');
     case 'chargedAfter':
       return t('payments:member.look.chargedAfter', 'PayPal went on charging after the member had cancelled. The membership is cancelled for good now. Give back what was charged after the cancellation.');
+    case 'selfDeleted':
+      return t('payments:member.look.selfDeleted', 'The person who pays deleted their own details, and the payment service went on charging them. They can no longer sign in to cancel. Cancel the membership, and give back what was charged since that day: the activity log has the day. Adminium cancelled and refunded nothing.');
     case 'second':
       return t('payments:member.look.second', 'A second subscription for this membership was found at the payment service: it was cancelled and what it took refunded.');
     case 'mapping':

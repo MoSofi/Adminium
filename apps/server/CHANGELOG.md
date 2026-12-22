@@ -1,5 +1,115 @@
 # @adminium/server
 
+## 0.4.10
+
+### Patch Changes
+
+- 1c27f3f: A person's own calendar feed shows no more than the app shows them. Where a list of the feed's table is open only to people who hold something (a membership, a class with its fee paid), the feed now asks the same on every fetch, so sessions leave the calendar when the list closes. Before, their titles, times and places stayed there for as long as the link did.
+- 3c39193: A row given to a colleague who has no account yet is theirs. For a role held to "their own rows and the ones nobody owns yet", such a row (a shift, a ticket) read as nobody's: others saw it and could take it. A person held to some rows can no longer hand one to a colleague without an account to be rid of it. And where a role reaches the rows nobody owns only while they are in some state, a row is given back only in that state.
+- b459887: "Delete my details" is refused while the person still pays for a membership, their own or a child's. It used to empty their details and sign them out while the subscription went on charging, with no page left to cancel it on. The answer is `409 PUBLIC_MEMBERSHIP_RUNNING` and says why: cancel it first, wait for the day it ends, or finish the payment left open. An erasure by staff works as before and cancels the membership for them.
+- 0fcf556: People who deleted their own details while they paid for a membership, and are still charged, are found once after the update and marked "needs a look" in Payments > Memberships; the payment managers are told how many. Only where it is certain: the activity log holds the person's own delete, their row is still empty, they are the one who pays, and the payment service says the subscription runs with no end. Nothing is cancelled or refunded by itself.
+- Updated dependencies [d74188f]
+- Updated dependencies [0fcf556]
+  - @adminium/meta@0.4.10
+  - @adminium/i18n@0.4.10
+  - @adminium/engine@0.4.10
+  - @adminium/llm@0.4.10
+  - @adminium/adapter-mysql@0.4.10
+  - @adminium/adapter-postgres@0.4.10
+  - @adminium/adapter-sqlite@0.4.10
+  - @adminium/schema-import@0.4.10
+  - @adminium/add-on-contracts@0.4.10
+  - @adminium/legal-kit@0.4.10
+  - @adminium/manifest@0.4.10
+  - @adminium/site@0.4.10
+  - @adminium/skin-kit@0.4.10
+
+## 0.4.9
+
+### Patch Changes
+
+- 2d1736f: Two short answers for the staff of a membership app. A manager or the front desk can be told how many cancellations for a serious reason wait for the owner: the number only, among the members they look after, for the roles the app names. And whoever manages payments can read all answers to a new price in one list, by plan, instead of opening one membership after another.
+- ce5ad92: A payment service that sends several events in one webhook (a day of direct debits) has them all read at once, not at the next hourly check: its add-on exports `webhookBatches`. An add-on may also ask that a bad signature is answered with 498 (`webhookBadSignatureStatus`), which stops the service sending it again; every other service gets 400 as before. A webhook may be up to one megabyte. GoCardless is named as itself on the pay page, in Studio and on receipts.
+- 2755ba7: Apps can tell a minor by their date of birth, and a minor then buys nothing: no order, no payment, no membership. A person whose age is not known is asked for their date of birth first, once; staff change it afterwards. A guardian can add their own child, give them a sign-in of their own from the age the app sets, and invite a second guardian, whom the office still checks. When a child comes of age, they are asked whether their guardian may go on, and the link ends without their yes. Children's classes can be shown to families alone. Adding a child, inviting somebody and giving a child a sign-in each ask for a fresh code, every guardian is mailed when a sign-in is asked for and can take it back until it is used. A child who types the address on the sign-in page instead of opening the invitation is sent it again rather than given an empty account, every one that waits in one mail with who asks and for which child, and whoever reads that mailbox can make an account of their own instead. Nobody else ends an invitation by inviting its address. One person can have at most five such mails sent to others a day.
+- bf77b11: You choose which ways staff may record money by hand, in Payments › Ways to pay: bank transfer, till receipt, card terminal, cash, cheque or another way. An installed app can say which ways your business has, for example a studio that records no cash here. The desk payment of a membership, a payment recorded on a record or an invoice, and a refund given outside then take only those. A till receipt needs its number, and one receipt is one payment. If no app says anything, everything works as before.
+- 9da922b: A move may wait for the latest of several moments: `requires.time` takes `"latest": true` beside `or`. Somebody moved up from a waiting list keeps the later free cancel when the class itself is moved to another day.
+- eb1cb89: A bank debit confirmed after its member withdrew is given back. Before, the withdrawal refunded only what was paid by then, and a debit still at the bank was kept when it came in. It is now refunded by the same rule once it is on record. When the payment service gives nothing back, the payment is marked "Refund owed" with its sum and the payment managers are told how much, by when. A withdrawal from a pay-link membership also closes the pay page of what was still due.
+- ec72d86: A member can pause their own membership, by the rules of their plan. An app that maps `memberships.plans.memberPause` and `memberships.pauses` gets it: how long, how many in twelve months, the notice, a fee paid before the pause is booked, and whether the pause moves the end of the minimum term. The member reads the dates, the fee and the term before and after (`memberships.previewPause`), and only that is booked (`memberships.pause`). The pause ends by itself: a declined card then makes the membership past due and is tried again on days 1, 3, 7 and 14. Members paid through a service pause only where its add-on says it can bring a pause back (`resumesAtOnce`). A payment add-on that changes prices from the next period only is no longer offered for an upgrade at once: what it said of itself did not reach the server. If the payment service does not give a pause's fee back, the payment is marked as a refund owed and whoever manages payments is told.
+- a984614: A guardian can join a membership for a child. An app that maps `memberships.member.payer` gets it: the guardian names the child they follow when they join (`memberships.start({ for })`), the child is the member and books on it, and the guardian pays. The card, the plan, the end and every other action are the guardian's alone; the child reads that they hold it. Two children on one plan hold one each, and each has a free trial of their own. The public cancel page no longer ends a membership for its member when somebody else pays for it.
+- eb1cb89: An app is told that a cancellation for a serious reason opened, and that it was decided. An app that maps `memberships.requests` gets one row per request: its ref, its membership, and `open` or `decided`. The row never says the reason or the decision, and a cancellation that matched no membership has none. The app can then mail the member a way to send a proof, and delete it once the owner decided.
+- 31bf439: A membership can start after the withdrawal period. An app that maps `memberships.member.startsAt` (and a `scheduled` status) gets it: a member who does not ask to start at once is `scheduled` until the fifteenth day. Until then it gives nothing and nothing is charged; the first charge, or the first pay link, falls on that day, the minimum term counts from it, and it can be cancelled or withdrawn from before it begins. A payment add-on is told apart a later start from a free trial (`firstChargeFor`). A joining fee charged with a card's first period no longer marks the membership as needing a look.
+- 9f443c6: An app's outbox takes up to 96 producers (64 before): the word `outbox.mostProducers`, for more than 64.
+- d544a98: An app can have rows about people go by themselves once those people have nothing left: a record class says what holds a person (`keep.while`: a running membership, a pack, a booking), and its rows are deleted so many days after the last of it ended. Nothing goes on a guess: rows about somebody nothing ever held, or whose membership ended on no day it says, stay. A first night, a night after an import and a night that would take an unusual share only count: Record keeping, the audit log and a notice say how many rows would go and from which day, a week on. No copy is left behind, and nothing goes on a night when what holds somebody cannot be read. A manifest whose list would leave a running membership out, or whose table counts for money, the law or another table, is refused.
+  
+  Each record class that deleted or emptied rows in the night leaves one line in the audit log, with how many.
+- 87aded5: A row can take two resources for the same time (`occupies.resource` with two columns): a class takes its teacher and its room. Each is judged under its own lock, and a refusal says which one is taken. A rule with one resource works as before.
+- d594366: Two faults with Offers, in every app that sells packs. A record whose pack was withdrawn could no longer be cancelled or moved on, because its pack was asked about once more. And a priced record that another one follows (a mark, a line) could not be changed after that other one was made: staff could not excuse a late cancel once it was marked. Both now work.
+- 62cc911: An app can give each booking a pass: a random code its person shows at the door. The desk scans it and is told whether they may come in now, or why not: another location, too early, over, in already, or house rules not signed. Nobody on the staff ever sees the code. A tablet by the door can let people in by itself. It works only at the location its own sign-in is listed at, lets in once per pass, greets by a first name, and names nobody when it says no.
+- b29075e: An app can let people book a place in a class by what they hold: a membership, a pack, a single price, or nothing for a free class (`book` on the bookings table, and on the person's own entry). The place, what pays for it and the spot are taken in one save. Cancelling says first whether it is still free and what a late cancel costs. The front desk books through the same rule, and Adminium closes the bookings of a class that is called off and gives back what they took. A full class can keep a waiting list that moves on by itself: the first in line whose holding pays is booked when a place frees, somebody without one is offered the place to buy for a while, and nobody is booked at night who could not say no in the morning. An offer for newcomers is sold once to somebody new; staff can sell it again with a reason. An app's message can wait for the end of the quiet hours (`quiet` on an outbox producer). A posting's give-back can carry inputs of its own (`reverse.map`), and an offer's tag can be a link.
+- e0f7ed1: The Privacy page finds a child who has no e-mail address. Search for the parent or guardian: their children are listed below, and you can download or erase each child's data by itself. Erasing a child ends the links to them, and a membership paid for them ends with the period already paid.
+- 5bd06b6: Sample data that was left in for a while can be removed whole. What Adminium did by itself as time passed — a class moved on, a total counted, a mark, a membership's period, a pay line written — is no longer taken for a change you made, and what it made from sample rows goes with them. Only what a person changed is kept when you ask for it, and without asking everything of the sample goes, whatever state it is in. A real record still keeps the sample row it uses, whose totals are counted again without the sample's rows.
+- 68e471b: Adding an app's sample data is many times faster for an app with memberships or many totals: each period row is read once instead of once for every member, and a table's totals are added up again only when something they count was written. On SQLite the server goes on answering meanwhile.
+  
+  A new row's formulas read the database's defaults: a booking saved without its state is worked out in the state it is kept in, and an unticked box is a no, not an empty value. This holds for a save, a dry run and an app's sample rows.
+  
+  An enum value called `children` or `table` keeps its label when an app is installed.
+- 5123326: Removing sample data no longer takes a row that Adminium or a rule made about a sample record when the row names somebody real: by a link, or only by the address, phone number or name written in it.
+- 442eb59: What the law protects most is kept apart. A table marked `special` is opened one row at a time by the owner, or by staff whose role reaches the row as their own, and every open is written down first: who, whose, when. Its rows and files are in no export, search, widget, summary, rule, mail, bell, document, live update, saved app or sample, reach no API key, assistant or Studio preset, and leave no value in the audit log. Deleted is deleted: no undo, no bin. A manifest that would lead a row anywhere else is refused.
+  
+  An app can ask its people health questions (`health`), through a forms add-on that keeps the answers in a special table: under a consent of their own, answered by a signed-in person or a child's guardian, or by both from the age of consent to 18. A second yes, and "still right", are to the answers as they were read (`kept.seen`): changed since, they are refused. The answers go when the consent is withdrawn, so many days after the last membership or pack ended, a year after they were last confirmed, and with the person. A person's download says that there are some and holds none.
+  
+  Thirty days before that year is over, whoever can say that the answers are still right is asked once by e-mail: the person, a child's guardians, or both while both must agree. The mail ("Details to confirm", in eight languages) says what day something is deleted and leads to the app's page (`health.page`), and never what it is about or who.
+  
+  A role that reads special rows through a listing and may itself set that listing back to a value that counts is refused at install.
+  
+  A person can hand in one file as proof for a request of theirs; of several sent at once, one is kept. The owner alone opens it, and its bytes are deleted when the request is decided.
+  
+  A role's listing can count around the day of a moment (`near`): an instructor reaches who is booked into their class from the day before it to the end of its day, on the business's calendar.
+  
+  No film or title of a special row goes to the video service, no file of one is sent for another row, and a film that was there before is given no address to play at.
+  
+  A Studio preset and a lead's notes no longer read a row of a read-logged table.
+- b58ee12: An app can let the staff of a row's place put another person on it (`standIn` on a `belongs` way): the front desk and the manager of a location put a stand-in on its class, and only somebody who teaches there. A teacher still neither gives a class away nor takes one. An app without the word works as before.
+  
+  A class kept only because somebody was booked on it is taken away as soon as its last booking is cancelled, not at the next daily run.
+- 4b44dee: `POST /api/v1/video/from-file` hands a person's own earlier upload to the video service only while they may still read it where it hangs now: a video that a row of another table, or a row their role does not reach, has taken since is answered as not found.
+- 6cd77fa: An app can have its dated rows made from a weekly timetable (`timetable` on a table): one class a slot a week, so many weeks ahead, on the venue's clock. Classes to come move with their slot, one changed by hand is left alone column by column, one somebody is in is never deleted, and a cancelled one never comes back. A class that cannot be made is written down and tried again. When booking opens and until when a cancel is free is worked out on every class from the nearest rule. A dry run of a slot's or a closure's save says what would happen to each class.
+  
+  A change that moved a row's time and the places others book in it, in one save, no longer fails on a table whose rows take a teacher or a room.
+- Updated dependencies [2d1736f]
+- Updated dependencies [ce5ad92]
+- Updated dependencies [2755ba7]
+- Updated dependencies [bf77b11]
+- Updated dependencies [9da922b]
+- Updated dependencies [eb1cb89]
+- Updated dependencies [ec72d86]
+- Updated dependencies [a984614]
+- Updated dependencies [eb1cb89]
+- Updated dependencies [31bf439]
+- Updated dependencies [9f443c6]
+- Updated dependencies [d544a98]
+- Updated dependencies [87aded5]
+- Updated dependencies [62cc911]
+- Updated dependencies [b29075e]
+- Updated dependencies [e0f7ed1]
+- Updated dependencies [442eb59]
+- Updated dependencies [b58ee12]
+- Updated dependencies [a4d29ce]
+- Updated dependencies [6cd77fa]
+  - @adminium/manifest@0.4.9
+  - @adminium/meta@0.4.9
+  - @adminium/add-on-contracts@0.4.9
+  - @adminium/i18n@0.4.9
+  - @adminium/legal-kit@0.4.9
+  - @adminium/engine@0.4.9
+  - @adminium/llm@0.4.9
+  - @adminium/adapter-mysql@0.4.9
+  - @adminium/adapter-postgres@0.4.9
+  - @adminium/adapter-sqlite@0.4.9
+  - @adminium/schema-import@0.4.9
+  - @adminium/site@0.4.9
+  - @adminium/skin-kit@0.4.9
+
 ## 0.4.8
 
 ### Patch Changes

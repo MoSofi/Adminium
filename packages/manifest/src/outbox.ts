@@ -621,7 +621,7 @@ export const outboxSchema = z
      * The kinds whose template may print `{{status_link}}`: the private link
      * to the status page of the row the message is about, made when the
      * message goes (`status-pages.ts`). A text may carry it too, to a page
-     * that shows no personal data. From Adminium 0.4.11.
+     * that shows no personal data. From Adminium 0.4.12.
      */
     statusLinks: z.array(statusLinkSchema).min(1).max(OUTBOX_PRODUCERS_MAX).optional(),
     /**

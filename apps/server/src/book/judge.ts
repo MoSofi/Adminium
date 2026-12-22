@@ -102,6 +102,8 @@ export interface HeldPack {
   reason: 'pack-cover' | 'pack-from' | 'pack-ends' | 'used-up' | 'pack' | null;
   /** The day it can be used from (`pack-from`). */
   from: string | null;
+  /** The sale it came from; null: made by hand. */
+  order: string | null;
 }
 
 export interface TakenPlace {
@@ -124,6 +126,10 @@ export interface OwnBooking {
   late: boolean;
   way: BookWay | null;
   spot: string | null;
+  /** What paid for a late cancel is there no more (its pack withdrawn from, its membership ended): it is not taken back. */
+  lost: 'pack' | 'ends' | null;
+  /** The sale its pack came from. */
+  order: string | null;
 }
 
 export interface Spot {
@@ -199,6 +205,8 @@ export interface BookPlan {
   way: BookWay;
   membership: string | null;
   pack: string | null;
+  /** The sale the pack that pays came from: the booking takes its turn, and none while it is being withdrawn from. */
+  order: string | null;
   payer: string;
   spot: string | null;
   /** The late cancel this booking takes the place of. */
@@ -233,6 +241,7 @@ export function stoppedBy(facts: BookFacts, ask: Pick<BookAsk, 'by' | 'override'
   if (now >= (ask.by === 'desk' ? session.endsAt : session.startsAt)) return { reason: 'started', params: {} };
   if (!facts.person.ok) return { reason: 'person', params: {} };
   if (facts.own !== null && !facts.own.late) return { reason: 'booked', params: { booking: facts.own.key } };
+  if (facts.own?.late === true && facts.own.lost !== null) return { reason: facts.own.lost, params: {} };
   if (!facts.signed && ask.by !== 'desk') return { reason: 'rules', params: {} };
   if (facts.blockedUntil !== null && facts.blockedUntil > now && !aside('block')) return { reason: 'blocked', params: { until: iso(facts.blockedUntil) } };
   // A debt of the person's own, or of whoever books; somebody else's is not told (`waysOf`).
@@ -351,7 +360,7 @@ export function judgeBook(facts: BookFacts, ask: BookAsk): Verdict {
     if (fullFor(facts, ask.by, taken)) return no('full');
     const spot = spotFor(facts, ask, own.spot);
     if (!spot.ok) return spot;
-    return { ok: true, plan: { back: own.key, way: own.way ?? 'free', membership: null, pack: null, payer: facts.caller.key, spot: spot.spot, fills: filledBy(facts, ask.by, taken), state: 'booked' } };
+    return { ok: true, plan: { back: own.key, way: own.way ?? 'free', membership: null, pack: null, order: own.order, payer: facts.caller.key, spot: spot.spot, fills: filledBy(facts, ask.by, taken), state: 'booked' } };
   }
 
   // ── what pays ──
@@ -386,6 +395,7 @@ export function judgeBook(facts: BookFacts, ask: BookAsk): Verdict {
       way: way.way,
       membership: way.way === 'membership' ? way.id : null,
       pack: way.way === 'pack' ? way.id : null,
+      order: way.way === 'pack' ? way.held.order : null,
       payer,
       spot: spot.spot,
       fills: filledBy(facts, ask.by, taken),

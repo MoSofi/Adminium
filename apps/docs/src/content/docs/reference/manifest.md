@@ -2596,7 +2596,7 @@ what pays for it, or not at all. Needs Adminium 0.4.9 (the words `table.book` an
 | `state` | The table's `states` column with its states. `held`, `booked` and `came` take a place and are counted by the limit; the others take none. |
 | `way`, `channel` | The choices that say what paid, and where it was booked. A way is offered only when it has a value and its own block. |
 | `membership` | `column` links the member row of an app's [`memberships`](/guides/memberships/). `plan` names the plan's `perWeek`, `perMonth` and `aheadDays` columns (empty: no limit, 0: none). Weeks run Monday to Sunday, months from the day the membership began. Every one of `covers` must hold. |
-| `pack` | Packs of the add-on the table's [`adjust`](#a-price-an-add-on-lowers) names, typed as a code and spent by its `uses` posting; `adjust.order.customer.link` is `payer`. `sold` reads for whom alone a pack was bought. `gone`: what was booked ahead with it is cancelled. `used`: Adminium writes how many classes it was used for: those that have begun, and those the person was let in to before. A withdrawal has it worked out again before the refund is read. |
+| `pack` | Packs of the add-on the table's [`adjust`](#a-price-an-add-on-lowers) names, typed as a code and spent by its `uses` posting; `adjust.order.customer.link` is `payer`. `sold` reads for whom alone a pack was bought. `gone`: what was booked ahead with it is cancelled. `used`: Adminium writes how many classes it was used for: those that have begun, and those the person was let in to before. While somebody withdraws from the sale, its packs are out of use: what is booked ahead with them is cancelled, then what is used is counted, and only then is the refund read. |
 | `single` | `where`, `price` (the class's), `total` (the booking's), `toGiveBack?`. Online, the place is held until it is paid; at the desk it is booked with something to pay. Never chosen for a person: they press it. |
 | `free` | `where`: the class is said to be free. An empty price never is. |
 | `spot` | `{ "column", "table", "room", "number", "where"?, "session", "asked": { "table", "column" }, "out"?: { "table", "spot", "from", "until" } }`: a spot of the class's room, where the room asks for one. |
@@ -2618,7 +2618,7 @@ somebody else takes that place for good (paid, and past their own free moment), 
 
 **By itself**, within a minute, Adminium closes every booking of a class called off, also those
 cancelled late or missed; cancels what is booked past the end or into the pause of a membership, or
-with a pack given back; writes `refilled`, the person's `until` and the sale's `used`.
+with a pack given back (past its free moment too, everything comes back); writes `refilled`, the person's `until` and the sale's `used`.
 
 **The waiting list** (`list`) is a table of its own, one row a class and person:
 
@@ -3165,7 +3165,7 @@ once somebody has answered, no later install asks again. Needs Adminium 0.3.28.
 
 An add-on whose pages use the [`MapView` part](/guides/add-ons-with-tables/#on-a-phone) says
 `"maps": true` at the top of its own manifest, and its install check asks the same question, on
-its own or as one of the add-ons an app brings. Needs Adminium 0.4.11.
+its own or as one of the add-ons an app brings. Needs Adminium 0.4.12.
 
 Until somebody answers, maps are shown: the core's own map widget works on a fresh install. The
 answer is changed in **Settings → Maps**, and the operator can switch maps off for the install
@@ -3762,7 +3762,7 @@ for. Each staff column a way names, and each link a `via` follows, should be fir
 table's [`indexes`](#tables): a limited list is as fast as an unlimited one with the index, and
 several times slower without it.
 
-**On an add-on's table** the same words are read from Adminium 0.4.11 (`compatibility.minAdminiumVersion`):
+**On an add-on's table** the same words are read from Adminium 0.4.12 (`compatibility.minAdminiumVersion`):
 a staff column, `belongs` with every way above, and `rows` in the add-on's own roles. A way names the
 add-on's own tables and nothing of an app's; `private`, `access` and `readLog` stay an app's. See
 [Rows that are somebody's](/guides/add-ons-with-tables/#rows-that-are-somebodys).
@@ -4106,7 +4106,7 @@ A manifest cannot know the real table names or page ids, so it grants through pl
 | `privacy:@:people` | Find, download and erase a person's data, on the dashboard's privacy page (`/studio/privacy?tab=person`). See below. Needs Adminium 0.3.47. |
 | `legal:@:edit` | Write and publish this install's own [legal texts](#legal-texts) and its business identity, in Admin → Legal texts (`/studio/legal`); never another install's, and never the server's own set, which needs the privacy settings permission. Only an app's role, and only in an app with a `legal` block. The install check names each role that holds it, and an update that gives it to a role asks first. Needs Adminium 0.3.86. |
 | `holds:@:enrol` | Make the rows a public entry's [`holds`](/guides/apps/course-gates/#enrolling-the-source-door) reads (an enrolment, a credit, an accepted application, a class place), and move the columns it reads, from the dashboard, a bulk edit, an undo or an import. Without it such a write answers `403`. Only an app's role, and only in an app with an entry that holds by `rows`. Needs Adminium 0.4.0-rc.16. |
-| `answers:@:note` | Note an answer a customer gave in person to something a [status page](#answers) asks. The role also reads all of that page and may change its row. Only an app's role, and only in an app with a page that has `answers`. Needs Adminium 0.4.11. |
+| `answers:@:note` | Note an answer a customer gave in person to something a [status page](#answers) asks. The role also reads all of that page and may change its row. Only an app's role, and only in an app with a page that has `answers`. Needs Adminium 0.4.12. |
 
 `privacy:@:people` is given as the console key `system:privacy:people`: the role may search what
 the app keeps about one e-mail address, download it for the person, and erase them, past every
@@ -4282,7 +4282,7 @@ A driver of the app then reads the stops of their own runs, on every door, whate
 stop is somebody's. `via`, `notThrough` and `listedWhile` name a link or a listing inside the add-on and are
 taken only in the add-on's own roles. An add-on that does not say whose its rows are gives such an entry
 nothing: the role holds no row of the table, never all of them, and the install check says so
-(`skipped: "no-people"`). Needs Adminium 0.4.11.
+(`skipped: "no-people"`). Needs Adminium 0.4.12.
 
 A reach on an add-on's table may also go **through the app's own rows** (`host`): the rows the app's rows
 link to, of those the person reaches. `host.table` is one of the app's tables and `host.column` its
@@ -5375,7 +5375,7 @@ answer is audited. An API key never reads or answers a conversation.
 `statusPages` gives each row of a table a page that whoever holds the row's private link opens, with
 no account ("is my bike ready?"). Adminium draws and serves it, for an app and an add-on alike. See
 [A status page by private link](/guides/apps/status-pages/) for an example and for what staff do
-with the links. It needs `"compatibility": { "minAdminiumVersion": "0.4.11" }`.
+with the links. It needs `"compatibility": { "minAdminiumVersion": "0.4.12" }`.
 
 | Field | Meaning |
 | --- | --- |

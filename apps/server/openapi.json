@@ -7532,6 +7532,9 @@
                             "additionalProperties": {}
                           }
                         },
+                        "unshown": {
+                          "type": "number"
+                        },
                         "mayNote": {
                           "type": "boolean"
                         }
@@ -7540,6 +7543,7 @@
                         "language",
                         "zone",
                         "cards",
+                        "unshown",
                         "mayNote"
                       ],
                       "additionalProperties": false

@@ -245,6 +245,10 @@ with a title, the times and a place.
 - **The feed** is served at `/x/cal/<token>.ics`, beside the staff feeds. It holds the rows from
   30 days back to 60 ahead, read on every fetch, so a student who leaves a class loses its
   sessions at once.
+- **It shows no more than the app does.** From 0.4.10, where a list of the same table is open only to
+  holders (`holds`), a row is in the feed only while one of that table's lists would show it to this
+  person. A membership that ended or a fee that is overdue empties the calendar as it closes the list.
+  A list read through a parent (`visibleWith`), by a family or with a code opens nothing in the feed.
 - **What an entry carries**: the title, the times and the place. Never another column: a
   calendar entry is copied and forwarded with every field. The install refuses a title or place
   marked personal, so no other student's name reaches a feed. Never name a meeting link there.

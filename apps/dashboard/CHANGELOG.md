@@ -1,5 +1,46 @@
 # @adminium/dashboard
 
+## 0.4.10
+
+### Patch Changes
+
+- Updated dependencies [0fcf556]
+  - @adminium/i18n@0.4.10
+  - @adminium/charts@0.4.10
+  - @adminium/widgets@0.4.10
+  - @adminium/engine@0.4.10
+  - @adminium/add-on-contracts@0.4.10
+  - @adminium/legal-kit@0.4.10
+  - @adminium/site@0.4.10
+  - @adminium/tokens@0.4.10
+  - @adminium/ui@0.4.10
+
+## 0.4.9
+
+### Patch Changes
+
+- ce5ad92: A payment service that sends several events in one webhook (a day of direct debits) has them all read at once, not at the next hourly check: its add-on exports `webhookBatches`. An add-on may also ask that a bad signature is answered with 498 (`webhookBadSignatureStatus`), which stops the service sending it again; every other service gets 400 as before. A webhook may be up to one megabyte. GoCardless is named as itself on the pay page, in Studio and on receipts.
+- bf77b11: You choose which ways staff may record money by hand, in Payments › Ways to pay: bank transfer, till receipt, card terminal, cash, cheque or another way. An installed app can say which ways your business has, for example a studio that records no cash here. The desk payment of a membership, a payment recorded on a record or an invoice, and a refund given outside then take only those. A till receipt needs its number, and one receipt is one payment. If no app says anything, everything works as before.
+- e0f7ed1: The Privacy page finds a child who has no e-mail address. Search for the parent or guardian: their children are listed below, and you can download or erase each child's data by itself. Erasing a child ends the links to them, and a membership paid for them ends with the period already paid.
+- Updated dependencies [ce5ad92]
+- Updated dependencies [2755ba7]
+- Updated dependencies [bf77b11]
+- Updated dependencies [eb1cb89]
+- Updated dependencies [ec72d86]
+- Updated dependencies [31bf439]
+- Updated dependencies [d544a98]
+- Updated dependencies [e0f7ed1]
+- Updated dependencies [442eb59]
+  - @adminium/add-on-contracts@0.4.9
+  - @adminium/i18n@0.4.9
+  - @adminium/legal-kit@0.4.9
+  - @adminium/widgets@0.4.9
+  - @adminium/charts@0.4.9
+  - @adminium/engine@0.4.9
+  - @adminium/site@0.4.9
+  - @adminium/tokens@0.4.9
+  - @adminium/ui@0.4.9
+
 ## 0.4.8
 
 ### Patch Changes

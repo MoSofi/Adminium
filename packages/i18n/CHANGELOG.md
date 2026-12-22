@@ -1,5 +1,40 @@
 # @adminium/i18n
 
+## 0.4.10
+
+### Patch Changes
+
+- 0fcf556: People who deleted their own details while they paid for a membership, and are still charged, are found once after the update and marked "needs a look" in Payments > Memberships; the payment managers are told how many. Only where it is certain: the activity log holds the person's own delete, their row is still empty, they are the one who pays, and the payment service says the subscription runs with no end. Nothing is cancelled or refunded by itself.
+
+## 0.4.9
+
+### Patch Changes
+
+- 2755ba7: Apps can tell a minor by their date of birth, and a minor then buys nothing: no order, no payment, no membership. A person whose age is not known is asked for their date of birth first, once; staff change it afterwards. A guardian can add their own child, give them a sign-in of their own from the age the app sets, and invite a second guardian, whom the office still checks. When a child comes of age, they are asked whether their guardian may go on, and the link ends without their yes. Children's classes can be shown to families alone. Adding a child, inviting somebody and giving a child a sign-in each ask for a fresh code, every guardian is mailed when a sign-in is asked for and can take it back until it is used. A child who types the address on the sign-in page instead of opening the invitation is sent it again rather than given an empty account, every one that waits in one mail with who asks and for which child, and whoever reads that mailbox can make an account of their own instead. Nobody else ends an invitation by inviting its address. One person can have at most five such mails sent to others a day.
+- bf77b11: You choose which ways staff may record money by hand, in Payments › Ways to pay: bank transfer, till receipt, card terminal, cash, cheque or another way. An installed app can say which ways your business has, for example a studio that records no cash here. The desk payment of a membership, a payment recorded on a record or an invoice, and a refund given outside then take only those. A till receipt needs its number, and one receipt is one payment. If no app says anything, everything works as before.
+- eb1cb89: A bank debit confirmed after its member withdrew is given back. Before, the withdrawal refunded only what was paid by then, and a debit still at the bank was kept when it came in. It is now refunded by the same rule once it is on record. When the payment service gives nothing back, the payment is marked "Refund owed" with its sum and the payment managers are told how much, by when. A withdrawal from a pay-link membership also closes the pay page of what was still due.
+- ec72d86: A member can pause their own membership, by the rules of their plan. An app that maps `memberships.plans.memberPause` and `memberships.pauses` gets it: how long, how many in twelve months, the notice, a fee paid before the pause is booked, and whether the pause moves the end of the minimum term. The member reads the dates, the fee and the term before and after (`memberships.previewPause`), and only that is booked (`memberships.pause`). The pause ends by itself: a declined card then makes the membership past due and is tried again on days 1, 3, 7 and 14. Members paid through a service pause only where its add-on says it can bring a pause back (`resumesAtOnce`). A payment add-on that changes prices from the next period only is no longer offered for an upgrade at once: what it said of itself did not reach the server. If the payment service does not give a pause's fee back, the payment is marked as a refund owed and whoever manages payments is told.
+- 31bf439: A membership can start after the withdrawal period. An app that maps `memberships.member.startsAt` (and a `scheduled` status) gets it: a member who does not ask to start at once is `scheduled` until the fifteenth day. Until then it gives nothing and nothing is charged; the first charge, or the first pay link, falls on that day, the minimum term counts from it, and it can be cancelled or withdrawn from before it begins. A payment add-on is told apart a later start from a free trial (`firstChargeFor`). A joining fee charged with a card's first period no longer marks the membership as needing a look.
+- d544a98: An app can have rows about people go by themselves once those people have nothing left: a record class says what holds a person (`keep.while`: a running membership, a pack, a booking), and its rows are deleted so many days after the last of it ended. Nothing goes on a guess: rows about somebody nothing ever held, or whose membership ended on no day it says, stay. A first night, a night after an import and a night that would take an unusual share only count: Record keeping, the audit log and a notice say how many rows would go and from which day, a week on. No copy is left behind, and nothing goes on a night when what holds somebody cannot be read. A manifest whose list would leave a running membership out, or whose table counts for money, the law or another table, is refused.
+  
+  Each record class that deleted or emptied rows in the night leaves one line in the audit log, with how many.
+- e0f7ed1: The Privacy page finds a child who has no e-mail address. Search for the parent or guardian: their children are listed below, and you can download or erase each child's data by itself. Erasing a child ends the links to them, and a membership paid for them ends with the period already paid.
+- 442eb59: What the law protects most is kept apart. A table marked `special` is opened one row at a time by the owner, or by staff whose role reaches the row as their own, and every open is written down first: who, whose, when. Its rows and files are in no export, search, widget, summary, rule, mail, bell, document, live update, saved app or sample, reach no API key, assistant or Studio preset, and leave no value in the audit log. Deleted is deleted: no undo, no bin. A manifest that would lead a row anywhere else is refused.
+  
+  An app can ask its people health questions (`health`), through a forms add-on that keeps the answers in a special table: under a consent of their own, answered by a signed-in person or a child's guardian, or by both from the age of consent to 18. A second yes, and "still right", are to the answers as they were read (`kept.seen`): changed since, they are refused. The answers go when the consent is withdrawn, so many days after the last membership or pack ended, a year after they were last confirmed, and with the person. A person's download says that there are some and holds none.
+  
+  Thirty days before that year is over, whoever can say that the answers are still right is asked once by e-mail: the person, a child's guardians, or both while both must agree. The mail ("Details to confirm", in eight languages) says what day something is deleted and leads to the app's page (`health.page`), and never what it is about or who.
+  
+  A role that reads special rows through a listing and may itself set that listing back to a value that counts is refused at install.
+  
+  A person can hand in one file as proof for a request of theirs; of several sent at once, one is kept. The owner alone opens it, and its bytes are deleted when the request is decided.
+  
+  A role's listing can count around the day of a moment (`near`): an instructor reaches who is booked into their class from the day before it to the end of its day, on the business's calendar.
+  
+  No film or title of a special row goes to the video service, no file of one is sent for another row, and a film that was there before is given no address to play at.
+  
+  A Studio preset and a lead's notes no longer read a row of a read-logged table.
+
 ## 0.4.8
 
 ### Patch Changes

@@ -46,12 +46,20 @@ export const LOOKS = {
   mapping: "The app's memberships could not be read.",
   periodCount: 'The plan has a fixed number of payments and the member changed plans on the way: how many were paid on this one is not certain, so it was not ended.',
   chargedAfter: 'The payment service went on charging after the member had cancelled. It is cancelled for good now; nothing was refunded.',
+  selfDeleted: 'The person who pays deleted their own details before that was refused, and the payment service went on charging them. Nothing was cancelled or refunded.',
   second: 'A second subscription for this membership was found at the payment service: it was cancelled and what it took refunded.',
 } as const;
 export type LookReason = keyof typeof LOOKS;
 /** The reasons that hold the membership's access until a person looks. */
 export const BLOCKING_LOOKS: readonly LookReason[] = ['binding', 'discounted', 'foreign'];
 const HELD_REASONS: readonly string[] = BLOCKING_LOOKS;
+
+/** Whether a new reason takes the place of the one kept. A person charged with no way left to cancel stays marked for that, unless the new one holds the access. */
+export function takesLook(current: Pick<Membership, 'needsLook' | 'needsLookReason'>, reason: LookReason): boolean {
+  if (!current.needsLook) return true;
+  if (current.needsLookReason === reason) return false;
+  return current.needsLookReason !== 'selfDeleted' || BLOCKING_LOOKS.includes(reason);
+}
 
 /** A renewal in flight: the member stays current this long past the end of what they paid for. */
 export const IN_FLIGHT_MARGIN_MS = 3 * DAY_MS;
