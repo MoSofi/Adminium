@@ -2,6 +2,12 @@
 
 # Manifest spec: requiredSchema — Column rules
 
+#### Links to some rows
+
+`linkable` says that a foreign key names only a row meeting some conditions: a quote line names a
+price-list line that is still offered, so a rep cannot price a quote from a retired line the list
+no longer gives.
+
 ```json
 { "ref": "price_id", "type": "fk", "references": "price_list", "nullable": true,
   "rules": { "linkable": { "where": [{ "column": "active", "eq": true }] } } },
