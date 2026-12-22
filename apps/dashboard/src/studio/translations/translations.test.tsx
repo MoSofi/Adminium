@@ -117,6 +117,7 @@ const SHOP_PAGE: PackagePage = {
     { part: 'customer', words: 431 },
   ],
   languages: [
+    { ...counts('en-US', { locked: 0 }), locale: 'en_US', name: 'English', dir: 'ltr', room: { used: 0, budget: 62464 } },
     { ...counts('de-DE', { englishChanged: 6, locked: 9 }), locale: 'de_DE', name: 'Deutsch', dir: 'ltr', room: { used: 2150, budget: 62464 } },
     { ...counts(POLISH, { percent: 58, aiPercent: 31, untranslated: 609, aiDraft: 456 }), locale: 'pl_PL', name: 'Polski', dir: 'ltr', room: { used: 31744, budget: 62464 } },
   ],
@@ -244,7 +245,7 @@ function stub(): Call[] {
       if (url === '/api/v1/i18n/packages/app%3Ashop') return ok(SHOP_PAGE);
       if (url === '/api/v1/i18n/packages/app%3Aloyalty') return ok({ ...SHOP_PAGE, package: MATRIX.groups[1]!.packages[1]!, parts: [], languages: [], installs: [], templates: null });
       if (url === '/api/v1/i18n/packages/kit%3Alegal') return ok({ ...SHOP_PAGE, package: MATRIX.groups[0]!.packages[1]!, installs: [], templates: null });
-      if (url === '/api/v1/i18n/packages/workspace') return ok({ ...SHOP_PAGE, package: MATRIX.groups[0]!.packages[0]!, installs: [], templates: null, languages: [{ ...SHOP_PAGE.languages[0]!, tag: 'ar-EG', locale: 'ar_EG', name: 'العربية', dir: 'rtl' }] });
+      if (url === '/api/v1/i18n/packages/workspace') return ok({ ...SHOP_PAGE, package: MATRIX.groups[0]!.packages[0]!, installs: [], templates: null, languages: [{ ...SHOP_PAGE.languages[1]!, tag: 'ar-EG', locale: 'ar_EG', name: 'العربية', dir: 'rtl' }] });
       if (url === '/api/v1/i18n/approve') return ok({ ok: true, version: 5, approved: 1 });
       if (url.startsWith('/api/v1/i18n/keys') && method === 'PUT') return ok({ ok: true, version: 4, row: null });
       if (url.startsWith('/api/v1/i18n/locked')) return method === 'PUT' ? ok({ ok: true, version: 7 }) : ok(LOCKED_POLISH);
@@ -332,6 +333,24 @@ describe('the matrix', () => {
 });
 
 describe('a package’s page', () => {
+  it('offers an app’s own English first, to read and change, with nothing to fill or export', async () => {
+    await renderAt('/studio/translations/app%3Ashop');
+    const page = await screen.findByTestId('translations-package');
+    const rows = [...page.querySelectorAll('[data-language]')];
+    expect(rows.map((one) => one.getAttribute('data-language'))).toEqual(['en-US', 'de-DE', POLISH]);
+    const english = within(rows[0] as HTMLElement);
+    expect(rows[0]!.textContent).toContain('your wording wins');
+    expect(english.getByRole('link', { name: 'Open' }).getAttribute('href')).toBe('/studio/translations/app%3Ashop/en-US');
+    expect(english.queryByRole('button')).toBeNull();
+    expect(within(rows[1] as HTMLElement).getByRole('button', { name: 'More for Deutsch' })).toBeTruthy();
+  });
+
+  it('has no English row for the core’s words', async () => {
+    await renderAt('/studio/translations/workspace');
+    const page = await screen.findByTestId('translations-package');
+    expect(page.querySelector('[data-language="en-US"]')).toBeNull();
+  });
+
   it('shows room for edits, the installs with their own edits, and copies one install’s words from the preview', async () => {
     const { calls } = await renderAt('/studio/translations/app%3Ashop');
     const page = await screen.findByTestId('translations-package');
