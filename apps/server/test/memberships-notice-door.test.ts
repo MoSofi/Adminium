@@ -105,7 +105,8 @@ describe.each(LEGS)('a month’s notice, as its member reads it — %s', (dialec
     expect(await line(s.gus, own.id)).toMatchObject({ status: 'cancelling', endsAt: want.endsAt, givesBack: want.back, cancelTakesAt: null, cancelGivesBack: null, actions: expect.arrayContaining(['undo-cancel']) });
     const stored = await row(own);
     const at = stored['ends_at'];
-    const kept = at instanceof Date ? at.getTime() : new Date(String(at).replace(' ', 'T').replace(/(\d)$/, '$1Z')).getTime();
+    // SQLite keeps the server's own wall clock.
+    const kept = at instanceof Date ? at.getTime() : new Date(String(at).replace(' ', 'T')).getTime();
     // To the second: a database may keep no more of a moment.
     expect(Math.abs(kept - Date.parse(want.endsAt))).toBeLessThanOrEqual(1000);
     expect(kept).toBeLessThan(own.paidThrough!);
