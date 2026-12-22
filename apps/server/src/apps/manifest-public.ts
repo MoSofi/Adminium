@@ -351,7 +351,7 @@ function definitionOf(
           ? 'authenticated'
           : 'anon',
     },
-    rate_limit: rate === undefined ? { requests: 60, window: '1m' } : { requests: rate.requests, window: rate.window },
+    rate_limit: rate === undefined ? { requests: 60, window: '1m', usual: true } : { requests: rate.requests, window: rate.window },
     response: entry.response === 'array' ? { shape: 'array' } : entry.response === 'single' ? { shape: 'single' } : { shape: 'object', envelope: 'data' },
     // A child writes only what it names: never the default of every column shown.
     ...(entry.writable === undefined ? (entry.visibleWith === undefined ? {} : { writable: [] }) : { writable: [...entry.writable] }),

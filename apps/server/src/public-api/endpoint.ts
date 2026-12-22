@@ -308,6 +308,8 @@ export const publicEndpointDefinitionSchema = z
       .object({
         requests: z.number().int().min(1),
         window: z.enum(Object.keys(RATE_WINDOWS) as [RateWindow, ...RateWindow[]]),
+        /** The app named no rate: this is the usual one, and somebody signed in may read more often (`limiter.ts`). */
+        usual: z.literal(true).optional(),
       })
       .strict(),
     response: responseSchema,
@@ -645,7 +647,7 @@ function ordered(def: PublicEndpointDefinition): Record<string, unknown> {
       order: def.pagination.order,
     },
     auth: { role: def.auth.role },
-    rate_limit: { requests: def.rate_limit.requests, window: def.rate_limit.window },
+    rate_limit: { requests: def.rate_limit.requests, window: def.rate_limit.window, ...(def.rate_limit.usual === true ? { usual: true as const } : {}) },
     response:
       def.response.shape === 'object'
         ? { shape: 'object', envelope: 'data' }
@@ -1129,7 +1131,7 @@ export function definitionToResource(
     limit: def.pagination.max_limit,
     defaultLimit: def.pagination.default_limit,
     ...(orderColumn.length > 0 ? { defaultOrder: def.pagination.order } : {}),
-    rate: { max: def.rate_limit.requests, windowMs: RATE_WINDOWS[def.rate_limit.window] },
+    rate: { max: def.rate_limit.requests, windowMs: RATE_WINDOWS[def.rate_limit.window], ...(def.rate_limit.usual === true ? { usual: true as const } : {}) },
     response: { shape: responseShapeOf(def) },
     count: 'none',
   };

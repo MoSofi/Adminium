@@ -2500,6 +2500,9 @@ export function publicAccessIssues(entries: readonly PublicAccess[], ctx: Public
       if (v.holds === true && above !== undefined) {
         // The parent's own gate asked too: it has one, one step up, with nothing seen under this entry.
         if (above.holds === undefined) out.push({ path: at('visibleWith', 'holds'), message: `the entry "${v.table}" is read by is open to more than holders (it has no holds), so there is nothing to ask` });
+        for (const word of ['heldBy', 'unlockBy'] as const) {
+          if (above[word] !== undefined) out.push({ path: at('visibleWith', 'holds'), message: `the entry "${v.table}" is read by asks more than holding (${word}), which is not asked for the rows seen with it` });
+        }
         if (above.visibleWith !== undefined || entries.some((other, j) => other.visibleWith !== undefined && parentEntryIndex(entries, j) === i)) {
           out.push({ path: at('visibleWith', 'holds'), message: 'rows seen with a parent open only to holders are one step from it: the parent has no visibleWith, and no entry is seen with this one' });
         }

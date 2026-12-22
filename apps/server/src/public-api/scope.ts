@@ -416,6 +416,8 @@ const resourceSchema = z
       .object({
         max: z.number().int().min(1),
         windowMs: z.union([z.literal(1_000), z.literal(60_000), z.literal(3_600_000)]),
+        /** The usual rate, which nobody chose. */
+        usual: z.literal(true).optional(),
       })
       .strict()
       .optional(),
@@ -881,7 +883,7 @@ export interface CompiledResource {
   defaultLimit: number;
   /** `column.dir`, or null to leave the order to the caller and the database. */
   defaultOrder: string | null;
-  rate: { max: number; windowMs: number } | null;
+  rate: { max: number; windowMs: number; usual?: true | undefined } | null;
   response: { shape: PublicResponseShape };
   /** `none` is the whole vocabulary (see `PUBLIC_COUNT_MODES`). */
   count: 'none';
@@ -1759,7 +1761,7 @@ export function compileScope(
       limit: r.limit,
       defaultLimit: r.defaultLimit ?? r.limit,
       defaultOrder: r.defaultOrder ?? null,
-      rate: r.rate === undefined ? null : { max: r.rate.max, windowMs: r.rate.windowMs },
+      rate: r.rate === undefined ? null : { max: r.rate.max, windowMs: r.rate.windowMs, ...(r.rate.usual === true ? { usual: true as const } : {}) },
       response: { shape: r.response?.shape ?? 'wrapped' },
       count: r.count,
       kind: r.kind ?? 'records',
@@ -1994,7 +1996,7 @@ function visibleWithIssues(doc: PublicScopeDocument, columnsOf: TableColumnLooku
     }
     // A child of a list anyone reads (LA24) only reads: its rows are anyone's where the list keeps the parent row.
     const openRoot = at !== undefined && at.claim === undefined && at.sessionOnly !== true && at.family !== true && at.ofStaff !== true && at.holds === undefined && at.unlockBy === undefined && r.actions.every((action) => action === 'read');
-    const heldRoot = link.holds === true && at?.holds !== undefined && at.claim === undefined;
+    const heldRoot = link.holds === true && at?.holds !== undefined && at.claim === undefined && at.heldBy === undefined && at.unlockBy === undefined;
     if (problem === null && !openRoot && !heldRoot && (at?.claim === undefined || at.claim.optional === true)) problem = 'unclaimed';
     if (problem === 'deep') push('SCOPE_VISIBLE_WITH_TOO_DEEP', `ref "${r.ref}" is more than ${String(VISIBLE_WITH_MAX_STEPS)} steps from the resource its person claims`);
     if (problem === 'unreadable') push('SCOPE_VISIBLE_WITH_PARENT_UNREADABLE', `ref "${r.ref}" is visible with a parent this scope does not read rows of`);

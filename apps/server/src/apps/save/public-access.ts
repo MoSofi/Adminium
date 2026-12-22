@@ -226,7 +226,7 @@ function entryOf(inv: Inverse, endpoint: PublicEndpoint, def: Def, keyName: stri
     ...(def.filters.length === 0 ? {} : { filters: def.filters.map((filter) => ({ ...filter })) as PublicAccess['filters'] }),
     pagination: { defaultLimit: def.pagination.default_limit, maxLimit: def.pagination.max_limit, order: def.pagination.order },
     ...shopperEntryOf(inv, def),
-    rateLimit: { requests: def.rate_limit.requests, window: def.rate_limit.window },
+    ...(def.rate_limit.usual === true ? {} : { rateLimit: { requests: def.rate_limit.requests, window: def.rate_limit.window } }),
     response: def.response.shape === 'array' ? 'array' : def.response.shape === 'single' ? 'single' : 'wrapped',
     ...opt('writable', def.writable === undefined ? undefined : [...def.writable]),
     ...opt('writableValues', def.writable_values as PublicAccess['writableValues']),

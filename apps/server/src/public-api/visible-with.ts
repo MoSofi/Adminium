@@ -136,7 +136,8 @@ export function visibilityOf(input: {
     } catch {
       return UNREACHABLE;
     }
-    if (link.holds === true && parent.holds === undefined) return UNREACHABLE;
+    // What a row asks beyond holding (an address on it, a code) is asked by a read of that table itself.
+    if (link.holds === true && (parent.holds === undefined || parent.heldBy !== undefined || (parent.unlockBy ?? null) !== null)) return UNREACHABLE;
     const own = combinePredicates(mandatoryAt(parent.where, table, scope.timezone, input.now), claim.predicate);
     steps.push({ link, parent, table, predicate: link.holds === true && input.held?.kind === 'only' ? combinePredicates(own, input.held.filter) : own });
     at = parent;

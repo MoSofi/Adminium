@@ -13,6 +13,7 @@ import { membershipsRepo, snapshotsRepo } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { app as studio } from '../../../packages/manifest/test/memberships-fixture.js';
+import { visibilityOf } from '../src/public-api/visible-with.js';
 import { installInvoicing, LEGS, type InvoicingHarness } from './invoicing-install.helpers.js';
 import { guest, mailReady } from './person-fixture.js';
 import { servePublic, type Served } from './public-lane.helpers.js';
@@ -91,6 +92,23 @@ describe('what the check says', () => {
     })).toContain('so there is nothing to ask');
     expect(said((doc) => (doc['publicAccess'] as Doc[]).push({ table: 'comments', name: 'deep', methods: ['GET'], select: ['id'], level: 'verified', visibleWith: { table: 'comments', via: 'answers_id', entry: 'talk' } }))).toContain('one step from it');
     expect(said((doc) => (entry(doc, 'marks')['level'] = 'lookup'))).toContain('are read at level "verified"');
+  });
+  it('refuses a parent that asks more than holding: an address on the row, or a code', () => {
+    expect(said((doc) => (entry(doc, 'feed')['heldBy'] = { address: 'title' }))).toContain('asks more than holding (heldBy)');
+    expect(said((doc) => (entry(doc, 'feed')['unlockBy'] = { header: true, column: 'title', self: true, length: 12 }))).toContain('asks more than holding (unlockBy)');
+  });
+  it('reaches nothing through such a parent, however it came to be there', () => {
+    const resource = (ref: string, more: object) => ({ ref, table: ref, kind: 'records', level: 'verified', actions: new Set(['read']), claim: null, where: { fixed: null, relative: [] }, visibleWith: null, unlockBy: null, holds: { rows: [] }, ...more });
+    const reached = (more: object) => {
+      const parent = resource('posts', more);
+      const child = resource('comments', { holds: undefined, visibleWith: { ref: 'posts', localColumn: 'post_id', parentColumn: 'id', holds: true } });
+      const scope = { byRef: new Map([['posts', parent], ['comments', child]]), timezone: 'UTC' };
+      const view = { table: () => ({ columns: new Map() }) };
+      return visibilityOf({ scope, resource: child, session: { level: 'verified', grant: {} }, view, held: { kind: 'full' } } as never).reachable;
+    };
+    expect(reached({})).toBe(true);
+    expect(reached({ heldBy: 'recipient' })).toBe(false);
+    expect(reached({ unlockBy: { column: 'code' } })).toBe(false);
   });
 });
 
@@ -225,5 +243,24 @@ describe.each(LEGS)('comments seen only with their post — %s', (dialect, avail
     expect(await one(refs.talk, 1, mia)).toBe(404);
     await h.rows(`update posts set hidden = ${no} where id = 1`);
     expect(await one(refs.talk, 1, mia)).toBe(200);
+  });
+
+  // Last: it changes what the key was given.
+  it.skipIf(!available)('a scope whose parent asks an address too answers nobody', async () => {
+    const keyId = (h.reply['publicAccess'] as { keys: Record<string, string> }).keys['customer']!;
+    const { scopeId } = await h.meta.db.selectFrom('adminium_public_keys').select('scopeId').where('id', '=', keyId).executeTakeFirstOrThrow();
+    const stored = await h.meta.db.selectFrom('adminium_public_scopes').select('document').where('id', '=', scopeId).executeTakeFirstOrThrow();
+    const document = JSON.parse(stored.document) as { resources: { ref: string; heldBy?: string }[] };
+    document.resources.find((one) => one.ref === 'posts_verified')!.heldBy = 'title';
+    await h.meta.db.updateTable('adminium_public_scopes').set({ document: JSON.stringify(document) }).where('id', '=', scopeId).execute();
+    // A server started since: it reads the key afresh.
+    const again = await servePublic(h, keyId);
+    try {
+      const res = await guest(again, h).request('GET', `/records/${refs.talk}`, { session: mia });
+      expect(res.statusCode, res.body).toBeGreaterThanOrEqual(400);
+      expect(res.body).not.toContain('wheat');
+    } finally {
+      await again.close();
+    }
   });
 });
