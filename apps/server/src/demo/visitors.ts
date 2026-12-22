@@ -17,12 +17,15 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 
 import { OffByOperatorError } from '../trial/refuse.js';
 import { demoUse } from './allowed.js';
-import { LIFE_MS, type DemoCopies } from './copies.js';
+import type { DemoBackground } from './background.js';
+import { DemoSizeError, LIFE_MS, type DemoCopies } from './copies.js';
 import type { DemoRouting, Visitor } from './routing.js';
 
 export const DEMO_COOKIE = 'adminium_demo';
 const COOKIE_RE = new RegExp(`(?:^|;\\s*)${DEMO_COOKIE}=([\\w-]{43})(?:;|$)`);
 
+/** What a copy that is full still does: signing in and out. */
+const ALWAYS: ReadonlySet<string> = new Set(['/api/v1/auth/login', '/api/v1/auth/logout', '/surface-sign-out']);
 const WRITE_METHODS: ReadonlySet<string> = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
 declare module 'fastify' {
@@ -35,11 +38,12 @@ declare module 'fastify' {
 export interface DemoVisitorsOptions {
   routing: DemoRouting;
   copies: DemoCopies;
+  background: Pick<DemoBackground, 'wake' | 'known'>;
   /** The demo's address is https: the cookie is sent over nothing else. */
   secure: boolean;
 }
 
-export function registerDemoVisitors(app: FastifyInstance, { routing, copies, secure }: DemoVisitorsOptions): void {
+export function registerDemoVisitors(app: FastifyInstance, { routing, copies, background, secure }: DemoVisitorsOptions): void {
   app.addHook('onRequest', (request, reply, done) => {
     const enter = (who: Visitor | null): void => {
       request.demoVisitor = who;
@@ -52,6 +56,11 @@ export function registerDemoVisitors(app: FastifyInstance, { routing, copies, se
     if (use === null) {
       request.demoVisitor = known;
       routing.run(known, () => done(new OffByOperatorError('setupWrites', 'demo-mode', 'This is a demo, so its setup cannot be changed.')));
+      return;
+    }
+    if (known !== null && use === 'copy' && copies.isFull(known) && !ALWAYS.has(request.routeOptions.url ?? '')) {
+      request.demoVisitor = known;
+      routing.run(known, () => done(new DemoSizeError()));
       return;
     }
     if (known !== null || use === 'read') return enter(known);
@@ -73,5 +82,10 @@ export function registerDemoVisitors(app: FastifyInstance, { routing, copies, se
     else routing.run(who, go);
   };
   app.addHook('preValidation', (request, _reply, done) => again(request, () => done()));
-  app.addHook('onResponse', (request, _reply, done) => again(request, () => done()));
+  app.addHook('onResponse', (request, _reply, done) => {
+    // What a change queued is run soon after it; a visitor from before a restart may have something waiting.
+    const who = request.demoVisitor ?? null;
+    if (who !== null && (WRITE_METHODS.has(request.method) || !background.known(who))) background.wake(who);
+    again(request, () => done());
+  });
 }

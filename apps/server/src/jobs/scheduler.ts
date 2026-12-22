@@ -13,6 +13,7 @@ import { Cron } from 'croner';
 
 import type { Job } from '@adminium/meta';
 
+import { visitorCell } from '../demo/per-visitor.js';
 import type { WorkerLogger } from './worker.js';
 
 /** Default scheduler timezone until settings wiring lands. */
@@ -45,6 +46,8 @@ export interface JobSchedulerOptions {
   random?: (() => number) | undefined;
   /** Asked at each tick: true holds that schedule's tick (a trial past its end date, `trial/ended-jobs.ts`). */
   held?: ((name: string) => boolean) | undefined;
+  /** Runs a tick once for each visitor of a public demo, as them, without its jitter (`demo/background.ts`). */
+  each?: ((tick: () => Promise<unknown>) => Promise<void>) | undefined;
 }
 
 interface ScheduleEntry {
@@ -53,10 +56,12 @@ interface ScheduleEntry {
   enqueue: ScheduleEnqueue;
   jitterMs: number;
   cron: Cron;
-  /** Guard against a slow enqueue overlapping the next tick. */
-  inFlight: boolean;
-  /** Last job this schedule enqueued — checked for pending/running overlap. */
-  lastJobId: string | null;
+  /**
+   * `inFlight` guards against a slow enqueue overlapping the next tick;
+   * `lastJobId` is the last job this schedule enqueued, checked for
+   * pending/running overlap.
+   */
+  last: { value: { inFlight: boolean; lastJobId: string | null } };
 }
 
 const noopLogger: WorkerLogger = { info() {}, warn() {}, error() {} };
@@ -68,6 +73,7 @@ export class JobScheduler {
   private readonly logger: WorkerLogger;
   private readonly random: () => number;
   private readonly held: (name: string) => boolean;
+  private readonly each: JobSchedulerOptions['each'];
   private readonly schedules = new Map<string, ScheduleEntry>();
   private started = false;
 
@@ -78,6 +84,7 @@ export class JobScheduler {
     this.logger = opts.logger ?? noopLogger;
     this.random = opts.random ?? Math.random;
     this.held = opts.held ?? (() => false);
+    this.each = opts.each;
   }
 
   /**
@@ -107,7 +114,9 @@ export class JobScheduler {
         },
       },
       () => {
-        void this.trigger(name).catch((err: unknown) => {
+        if (this.each !== undefined && this.held(name)) return;
+        const fired = this.each === undefined ? this.trigger(name) : this.each(() => this.trigger(name));
+        void fired.catch((err: unknown) => {
           this.logger.error({ schedule: name, err }, 'schedule trigger failed');
         });
       },
@@ -116,10 +125,9 @@ export class JobScheduler {
       name,
       cronExpr,
       enqueue,
-      jitterMs: opts.jitterMs ?? this.defaultJitterMs,
+      jitterMs: this.each === undefined ? (opts.jitterMs ?? this.defaultJitterMs) : 0,
       cron,
-      inFlight: false,
-      lastJobId: null,
+      last: visitorCell(() => ({ inFlight: false, lastJobId: null })),
     });
     if (this.started) cron.resume();
   }
@@ -154,30 +162,31 @@ export class JobScheduler {
     const entry = this.schedules.get(name);
     if (entry === undefined) throw new Error(`unknown schedule "${name}"`);
 
-    if (entry.inFlight) return { status: 'skipped-inflight' };
+    const last = entry.last.value;
+    if (last.inFlight) return { status: 'skipped-inflight' };
     if (this.held(name)) return { status: 'skipped-held' };
 
-    if (entry.lastJobId !== null) {
-      const previous = await this.jobs.findById(entry.lastJobId);
+    if (last.lastJobId !== null) {
+      const previous = await this.jobs.findById(last.lastJobId);
       if (previous !== null && (previous.status === 'pending' || previous.status === 'running')) {
         this.logger.info(
-          { schedule: name, jobId: entry.lastJobId, status: previous.status },
+          { schedule: name, jobId: last.lastJobId, status: previous.status },
           'schedule tick skipped — previous job still active',
         );
-        return { status: 'skipped-overlap', jobId: entry.lastJobId };
+        return { status: 'skipped-overlap', jobId: last.lastJobId };
       }
     }
 
-    entry.inFlight = true;
+    last.inFlight = true;
     try {
       if (entry.jitterMs > 0) {
         await sleep(Math.floor(this.random() * entry.jitterMs));
       }
       const job = await entry.enqueue();
-      entry.lastJobId = job?.id ?? null;
-      return { status: 'enqueued', jobId: entry.lastJobId };
+      last.lastJobId = job?.id ?? null;
+      return { status: 'enqueued', jobId: last.lastJobId };
     } finally {
-      entry.inFlight = false;
+      last.inFlight = false;
     }
   }
 }

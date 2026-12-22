@@ -31,6 +31,8 @@ export const SWEEP_MS = 60_000;
 export const COPIES_PER_HOUR = 5;
 /** The largest file a visitor uploads, a picture. */
 export const DEMO_UPLOAD_MAX_BYTES = 2 * 1024 * 1024;
+/** What a copy may grow by, its files with it, before it takes no more. */
+export const COPY_GROWTH_MAX_BYTES = 64 * 1024 * 1024;
 const HOUR_MS = 60 * 60_000;
 /** A server that is being replaced holds the demo a moment longer: how long a new one waits for it. */
 const LOCK_WAIT_MS = 20_000;
@@ -59,6 +61,14 @@ export class DemoNotReadyError extends AppError {
   }
 }
 
+/** This visitor filled their copy: it is read from then on. */
+export class DemoSizeError extends AppError {
+  override readonly name = 'DemoSizeError';
+  constructor() {
+    super(403, 'DEMO_SIZE', 'This demo has reached its size, so nothing more can be saved in it.');
+  }
+}
+
 export interface ControlClient {
   query(text: string, values?: unknown[]): Promise<{ rows: Record<string, unknown>[]; rowCount: number | null }>;
   release(destroy?: boolean): void;
@@ -78,6 +88,9 @@ export interface DemoCopiesOptions {
   maxCopies: number;
   now?: (() => number) | undefined;
   lockWaitMs?: number | undefined;
+  maxGrowthBytes?: number | undefined;
+  /** The visitors' files on the disk (`demo/files.ts`). */
+  files?: { drop(id: string): Promise<void>; keepOnly(ids: ReadonlySet<string>): Promise<void>; bytes(id: string): Promise<number> } | undefined;
   /** Something went wrong in work nobody waits for. */
   onError?: ((error: unknown, what: string) => void) | undefined;
 }
@@ -88,6 +101,8 @@ interface Copy extends Visitor {
   usedAt: number;
   /** Used since it was last written down. */
   touched: boolean;
+  /** Grown as far as it may ({@link COPY_GROWTH_MAX_BYTES}), when last measured. */
+  full: boolean;
 }
 
 export interface DemoCopies {
@@ -100,6 +115,10 @@ export interface DemoCopies {
   /** Drop what has expired, and write down who was here. How many went. */
   sweep(): Promise<number>;
   count(): number;
+  /** The visitors with a request in the last `ms`. */
+  about(ms: number): Visitor[];
+  /** Whether this visitor's copy takes no more. */
+  isFull(who: Visitor): boolean;
   close(): Promise<void>;
 }
 
@@ -114,6 +133,7 @@ export function createDemoCopies(opts: DemoCopiesOptions): DemoCopies {
   // Both reach SQL as identifiers, so they are held to the pattern the environment already asks for.
   if (!/^[a-z][a-z0-9_]{0,39}$/.test(template)) throw new Error('the demo template is not a database name');
   const now = opts.now ?? Date.now;
+  const maxGrowth = opts.maxGrowthBytes ?? COPY_GROWTH_MAX_BYTES;
   const own = copyName(template);
   const copies = new Map<string, Copy>();
   const made = new Map<string, number[]>();
@@ -134,6 +154,7 @@ export function createDemoCopies(opts: DemoCopiesOptions): DemoCopies {
     dropping.add(database);
     await routing.forget(database);
     await pool.query(`drop database if exists "${database}" with (force)`);
+    await opts.files?.drop(database.slice(prefixOf(template).length));
     await pool.query('delete from demo_visitors where database = $1', [database]);
     dropping.delete(database);
   }
@@ -175,6 +196,18 @@ export function createDemoCopies(opts: DemoCopiesOptions): DemoCopies {
     return kept;
   }
 
+  /** Measures the copies used since the last sweep: whoever is not here does not grow. */
+  async function measure(here: readonly Copy[]): Promise<void> {
+    const { rows } = await pool.query('select datname, pg_database_size(oid)::text as bytes from pg_database where datname = any($1::text[])', [[template, ...here.map((copy) => copy.database)]]);
+    const sizes = new Map(rows.map((row) => [String(row['datname']), Number(row['bytes'])]));
+    const start = sizes.get(template);
+    if (start === undefined) return;
+    for (const copy of here) {
+      const files = (await opts.files?.bytes(copy.id)) ?? 0;
+      copy.full = (sizes.get(copy.database) ?? start) - start + files >= maxGrowth;
+    }
+  }
+
   return {
     async open() {
       await hold();
@@ -197,13 +230,14 @@ export function createDemoCopies(opts: DemoCopiesOptions): DemoCopies {
       const kept = new Set<string>();
       for (const row of rows) {
         const database = String(row['database']);
-        const copy: Copy = { id: database.slice(prefixOf(template).length), database, hash: String(row['hash']), madeAt: Number(row['made_at']), usedAt: Number(row['used_at']), touched: false };
+        const copy: Copy = { id: database.slice(prefixOf(template).length), database, hash: String(row['hash']), madeAt: Number(row['made_at']), usedAt: Number(row['used_at']), touched: false, full: false };
         if (row['build'] !== build || !there.has(database) || expired(copy, at)) continue;
         copies.set(copy.hash, copy);
         kept.add(database);
       }
       const listed = rows.map((row) => String(row['database']));
       await dropAll([...new Set([...there, ...listed])].filter((database) => own.test(database) && !kept.has(database)));
+      await opts.files?.keepOnly(new Set([...copies.values()].map((copy) => copy.id)));
     },
 
     visitor(cookie) {
@@ -224,7 +258,7 @@ export function createDemoCopies(opts: DemoCopiesOptions): DemoCopies {
       made.set(from, [...before, at]);
       const cookie = randomBytes(32).toString('base64url');
       const id = randomBytes(8).toString('hex');
-      const copy: Copy = { id, database: `${prefixOf(template)}${id}`, hash: hashOf(cookie), madeAt: at, usedAt: at, touched: false };
+      const copy: Copy = { id, database: `${prefixOf(template)}${id}`, hash: hashOf(cookie), madeAt: at, usedAt: at, touched: false, full: false };
       let written = false;
       try {
         const oid = await templateOid();
@@ -267,11 +301,19 @@ export function createDemoCopies(opts: DemoCopiesOptions): DemoCopies {
           here.map((copy) => copy.usedAt),
         ]);
         for (const copy of here) copy.touched = false;
+        await measure(here);
       }
       return dropAll([...new Set([...dropping, ...gone])]);
     },
 
     count: () => copies.size,
+
+    about(ms) {
+      const at = now();
+      return [...copies.values()].filter((copy) => at - copy.usedAt < ms && !expired(copy, at));
+    },
+
+    isFull: (who) => (who as Copy).full,
 
     async close() {
       lock?.release(true);

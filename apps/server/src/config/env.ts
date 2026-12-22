@@ -2140,7 +2140,7 @@ export function enforceProfile(env: Env): Env {
     enforced.ADMINIUM_NETWORK_FEATURES = false;
     enforced.ADMINIUM_DEPLOY_LINK = false;
     enforced.ADMINIUM_PRESENCE = false;
-    // A job has no visitor, so it would run on the content every visitor starts from.
+    // The ordinary loops have no visitor, so they would work on the content every visitor starts from: `demo/background.ts` runs in their place.
     enforced.ADMINIUM_SCHEDULER = false;
   }
   return enforced;

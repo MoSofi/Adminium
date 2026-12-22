@@ -7,7 +7,9 @@
  */
 import type { Env } from '../config/env.js';
 import { APP_VERSION } from '../version.js';
+import { createDemoBackground, type DemoBackground } from './background.js';
 import { createDemoCopies, SWEEP_MS, type ControlPool, type DemoCopies } from './copies.js';
+import { demoFileBytes, dropDemoFiles, dropOtherDemoFiles } from './files.js';
 import { createDemoRouting, type DemoRouting } from './routing.js';
 import { createSetupReads, type SetupReads } from './setup-reads.js';
 
@@ -16,24 +18,36 @@ export interface Demo {
   copies: DemoCopies;
   /** The store's setup, answered from memory. */
   setup: SetupReads;
-  /** Sweeps until it is called again to stop. */
-  startSweeping(onError: (error: unknown) => void): () => void;
+  /** The visitors' jobs and schedules. */
+  background: DemoBackground;
+  /** Sweeps until what it answers is called. `told` hears whatever goes wrong in work nobody waits for, from here on. */
+  start(told: (error: unknown, what: string) => void): () => void;
 }
 
 export async function createDemo(
-  env: Pick<Env, 'ADMINIUM_DEMO_CONTROL_URL' | 'ADMINIUM_DEMO_TEMPLATE' | 'ADMINIUM_DEMO_MAX_COPIES'>,
+  env: Pick<Env, 'ADMINIUM_DEMO_CONTROL_URL' | 'ADMINIUM_DEMO_TEMPLATE' | 'ADMINIUM_DEMO_MAX_COPIES' | 'ADMINIUM_DATA_DIR'>,
   openPool: (url: string) => Promise<ControlPool>,
-  onError: (error: unknown, what: string) => void = () => undefined,
 ): Promise<Demo> {
-  const { ADMINIUM_DEMO_CONTROL_URL: url, ADMINIUM_DEMO_TEMPLATE: template } = env;
+  const { ADMINIUM_DEMO_CONTROL_URL: url, ADMINIUM_DEMO_TEMPLATE: template, ADMINIUM_DATA_DIR: dataDir } = env;
   if (url === undefined || template === undefined) throw new Error('A demo needs ADMINIUM_DEMO_CONTROL_URL and ADMINIUM_DEMO_TEMPLATE.');
+  // Made before there is a log to write to.
+  let hears: (error: unknown, what: string) => void = () => undefined;
+  const onError = (error: unknown, what: string): void => hears(error, what);
   const routing = createDemoRouting();
-  const copies = createDemoCopies({ pool: await openPool(url), routing, template, version: APP_VERSION, maxCopies: env.ADMINIUM_DEMO_MAX_COPIES, onError });
-  const told = new Set<string>();
+  const copies = createDemoCopies({
+    pool: await openPool(url),
+    routing,
+    template,
+    version: APP_VERSION,
+    maxCopies: env.ADMINIUM_DEMO_MAX_COPIES,
+    files: { drop: (id) => dropDemoFiles(dataDir, id), keepOnly: (ids) => dropOtherDemoFiles(dataDir, ids), bytes: (id) => demoFileBytes(dataDir, id) },
+    onError,
+  });
+  const written = new Set<string>();
   const setup = createSetupReads({
     onOwnSetup: (table) => {
-      if (told.has(table)) return;
-      told.add(table);
+      if (written.has(table)) return;
+      written.add(table);
       onError(new Error(`${table} was written by a visitor's request`), 'a demo visitor changed setup; they read it from their own copy from now on');
     },
   });
@@ -41,14 +55,16 @@ export async function createDemo(
     routing,
     copies,
     setup,
-    startSweeping(failed) {
+    background: createDemoBackground({ about: (ms) => copies.about(ms), onError }),
+    start(told) {
+      hears = told;
       let running = false;
       const timer = setInterval(() => {
         if (running) return;
         running = true;
         copies
           .sweep()
-          .catch(failed)
+          .catch((error: unknown) => told(error, 'the demo copies could not be swept; tried again in a minute'))
           .finally(() => {
             running = false;
           });
