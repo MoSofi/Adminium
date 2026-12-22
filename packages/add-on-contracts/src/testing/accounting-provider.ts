@@ -303,7 +303,8 @@ export function accountingConformanceCases(options: AccountingConformanceOptions
     expect(answered('read', await make().read({ company, documents: [{ kind: 'invoice', id: made.id }] })).documents).toMatchObject([{ state: 'void' }]);
     if (!make().traits.findsMarked) return;
     const marked = answered('marked', await make().marked({ company, mark: markOf(document.number), since: new Date(Date.now() - 3_600_000).toISOString() })).documents;
-    expect(marked.find((one) => one.id === made.id)).toMatchObject({ state: 'void' });
+    // Not every service still lists a void one; one that does must say that it is void.
+    for (const one of marked.filter((one) => one.id === made.id)) expect(one.state).toBe('void');
   });
 
   when(driver.removeOutside)('a deleted document is left out of a read', async () => {

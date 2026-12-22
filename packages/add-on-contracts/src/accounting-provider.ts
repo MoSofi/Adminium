@@ -298,7 +298,7 @@ export interface AccountingProvider {
   read(input: ReadInput): Promise<AccountingAnswer<ReadAnswer>>;
   /**
    * Every document of every kind whose mark begins so and that was made since
-   * then, the void ones too. A service that cannot search by mark lists what
+   * then, void ones too where the service still lists them. A service that cannot search by mark lists what
    * was made or changed since, and the provider picks out the marks; ones that
    * are older and were only changed since may be among them. A list that could
    * not be read to its end is an error, never a short answer. Asked only where
