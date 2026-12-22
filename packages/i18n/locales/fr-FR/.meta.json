@@ -23291,6 +23291,50 @@
     "status": "mt",
     "srcHash": "26cd776257f8"
   },
+  "email.childLogin.action": {
+    "status": "mt",
+    "srcHash": "abc61a3502f1"
+  },
+  "email.childLogin.asked": {
+    "status": "mt",
+    "srcHash": "7a5cff58ceca"
+  },
+  "email.childLogin.askedNoName": {
+    "status": "mt",
+    "srcHash": "8d9567c30fa1"
+  },
+  "email.childLogin.footer": {
+    "status": "src",
+    "srcHash": "401110dbbabf"
+  },
+  "email.childLogin.heading": {
+    "status": "mt",
+    "srcHash": "026676090ebc"
+  },
+  "email.childLogin.how": {
+    "status": "mt",
+    "srcHash": "70b3b97cb3c2"
+  },
+  "email.childLogin.keeps": {
+    "status": "mt",
+    "srcHash": "c000daab3e6c"
+  },
+  "email.childLogin.name": {
+    "status": "mt",
+    "srcHash": "863e11973871"
+  },
+  "email.childLogin.notice": {
+    "status": "mt",
+    "srcHash": "3893446dd1f4"
+  },
+  "email.childLogin.preheader": {
+    "status": "mt",
+    "srcHash": "db341f4c1084"
+  },
+  "email.childLogin.subject": {
+    "status": "mt",
+    "srcHash": "026676090ebc"
+  },
   "email.connectLink.action": {
     "status": "mt",
     "srcHash": "6e549e0320e1"

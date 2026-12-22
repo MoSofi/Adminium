@@ -3,8 +3,11 @@
  * A FAMILY'S OWN DOORS, on a key whose app tells its minors by their birth
  * date (`guardians.minor`):
  *
- *   GET  /public/age            whether I (or a child of mine, `for`) may buy, and whether my birth date is asked for
- *   POST /public/age            a birth date, given once
+ *   GET  /public/age                             whether I (or a child of mine, `for`) may buy, and whether my birth date is asked for
+ *   POST /public/age                             a birth date, given once
+ *   POST /public/guardians/children              a child of mine, added by name and birth date (`guardians.adds`)
+ *   POST /public/guardians/children/:key/login   an address for a child's own sign-in, which it accepts by the mail it gets
+ *   POST /public/guardians/invites               somebody asked to follow my child with me, or a child who has an account
  *
  * ── A BIRTH DATE IS GIVEN ONCE ─────────────────────────────────────────────
  * Who may buy hangs on it, so it is written while none is kept and never
@@ -13,6 +16,20 @@
  * office or a guardian stands behind) does not give their own: their guardian
  * does, or the office. Staff change it afterwards. The change is one
  * conditional statement, so two at once keep one.
+ *
+ * ── A CHILD ADDED BY A GUARDIAN ────────────────────────────────────────────
+ * The child is a person with no address, so nobody signs in as them, and the
+ * link reaches at once: proved by the guardian's session and by `made`, which
+ * this door alone writes. Only an adult adds one, only somebody under age is
+ * added, and so many at most. The same name and day sent again is the same
+ * child.
+ *
+ * ── SOMEBODY ELSE, BY THEIR ADDRESS ────────────────────────────────────────
+ * An invitation reaches nothing: the other person proves their own mailbox and
+ * says yes, or the office checks, as for any link. The answer is the same for
+ * an address on file, one nobody has, one invited before and one with an ended
+ * link, and a list of links names nobody who has not acted (`index.ts`,
+ * `linkView`): typing an address tells nothing about whose it is.
  */
 import { sql, type Kysely } from 'kysely';
 import type { Dialect } from '@adminium/engine';
@@ -23,13 +40,20 @@ import { auditExempt, audited } from '../../audit/coverage.js';
 import type { SourceDatabase } from '../../connections/manager.js';
 import type { ResolvedTable, SnapshotView } from '../../crud/identifiers.js';
 import type { Row } from '../../crud/mask.js';
+import { compileFilter, type RecordFilter } from '../../crud/filters.js';
+import { readDay } from '../../crud/moments.js';
+import { isUniqueViolation } from '../../crud/decided-columns.js';
+import { invitationExpired } from '../../crud/guardian-links.js';
 import type { WriteContext } from '../../crud/write-context.js';
 import type { RecordWriteService } from '../../crud/write-service.js';
 import { localDate } from '../../payments/record.js';
 import type { PublicSessionContext } from '../../public-api/claim.js';
-import { linkedStudent, type GuardiansSpec } from '../../public-api/guardians.js';
+import { agreedBy, linkedStudent, reachingFilter, type GuardiansSpec } from '../../public-api/guardians.js';
+import { maskAddress, normaliseAddress, plausibleAddress } from '../../public-api/claim-code.js';
+import { PLAIN_TEXT_REFUSED } from '../../public-api/anonymous-caps.js';
+import { linkFreeText } from '../../public-api/plain-text.js';
 import type { PublicLimit } from '../../public-api/limiter.js';
-import { agedBy, minorNow, plausibleBirth, type AgedSpec, type MinorAnswer } from '../../public-api/minors.js';
+import { agedBy, buyerRefusal, minorNow, plausibleBirth, type AgedSpec, type MinorAnswer } from '../../public-api/minors.js';
 import type { ResolvedKey } from '../../public-api/resolve.js';
 import { publicErrorReply, type PublicErrorCode } from './schema.js';
 
@@ -42,6 +66,8 @@ export interface FamilyPlace {
   /** The person's own key, as links name them. */
   me: string;
   row: Row | null;
+  /** The people's address column. */
+  email: string;
   /** The column of the people's table a session, and a link, names a person by. */
   keyColumn: string;
   found: { view: SnapshotView; table: ResolvedTable; db: Kysely<SourceDatabase>; dialect: Dialect };
@@ -64,6 +90,10 @@ export interface FamilyDeps {
   mapError(error: unknown): never;
   /** A value of the app's settings row. */
   settingOf(connectionId: string, table: string, column: string): Promise<unknown>;
+  /** The people's row with this address, found or made; its key as links hold it, or null when neither could be. */
+  personFor(request: FastifyRequest, ok: Ok, place: FamilyPlace, address: string, values: Readonly<Row>): Promise<unknown>;
+  /** Mails the address a link that makes it the child's own sign-in. */
+  inviteLogin(request: FastifyRequest, ok: Ok, place: FamilyPlace, login: { child: string; address: string }): Promise<'sent' | 'held' | 'no-mail' | 'no-key' | 'no-address'>;
   /** What a person reads here is theirs alone: never kept by a browser or a cache. */
   personal(request: FastifyRequest): void;
   now?: () => number;
@@ -92,6 +122,25 @@ export async function answerOf(deps: Pick<FamilyDeps, 'settingOf' | 'now'>, plac
   const aged = await agedBy(spec, (table, column) => deps.settingOf(place.connectionId, table, column));
   return minorNow(aged, row, { now: (deps.now ?? Date.now)(), timezone: place.timezone });
 }
+
+const values = (given: Readonly<Record<string, string | number | boolean>> | undefined): Row => ({ ...(given ?? {}) });
+/** A name as it is told apart from another: its words, whatever the spaces and capitals. */
+const sameName = (value: unknown): string => String(value ?? '').normalize('NFC').trim().replace(/\s+/g, ' ').toLocaleLowerCase();
+
+const familyChildBody = z.object({ name: z.string().trim().min(1).max(120), born: day }).strict();
+const familyChildParams = z.object({ key }).strict();
+const familyLoginBody = z.object({ email: z.string().trim().min(3).max(254) }).strict();
+const familyInviteBody = z.discriminatedUnion('as', [z.object({ as: z.literal('guardian'), for: key, email: z.string().trim().min(3).max(254) }).strict(), z.object({ as: z.literal('child'), email: z.string().trim().min(3).max(254) }).strict()]);
+/** `created`: false when this child was added before. */
+export const familyChildReply = z.object({ data: z.object({ key: z.string(), name: z.string(), link: z.string(), created: z.boolean() }) });
+export const familySentReply = z.object({ data: z.object({ sentTo: z.string() }) });
+
+/** How many children one guardian may add, where the app says no number; and how many invitations of theirs wait at once. */
+const MOST_CHILDREN = 8;
+const MOST_INVITED = 5;
+
+/** The day a stored birth date is, or null. */
+const dayText = (value: unknown): string | null => readDay(value) ?? null;
 
 export function registerFamilyPublic(app: FastifyInstance, deps: FamilyDeps): void {
   const { fail } = deps;
@@ -125,7 +174,7 @@ export function registerFamilyPublic(app: FastifyInstance, deps: FamilyDeps): vo
     const row = await db
       .selectFrom(spec.table)
       .select(sql<number>`1`.as('one'))
-      .where((eb) => eb.and([eb(ref(spec.student), '=', place.row![place.keyColumn] as never), eb.or([eb(ref(spec.state.column), '=', spec.state.active as never), ...[spec.proofs.student, spec.proofs.office].map((column) => eb(ref(column), 'is not', null))])]))
+      .where((eb) => eb.and([eb(ref(spec.student), '=', place.row![place.keyColumn] as never), eb.or([eb(ref(spec.state.column), '=', spec.state.active as never), ...agreedBy(spec).map((column) => eb(ref(column), 'is not', null))])]))
       .limit(1)
       .executeTakeFirst();
     return row !== undefined;
@@ -177,6 +226,172 @@ export function registerFamilyPublic(app: FastifyInstance, deps: FamilyDeps): vo
       });
       if (done.count === 0) return kept();
       return reply.send({ data: { age: await answerOf(deps, place, spec, { ...row, ...values }), asks: false } });
+    },
+  );
+
+  /* ------------------------------------------------- a child, and invitations */
+
+  type Adds = NonNullable<GuardiansSpec['adds']>;
+
+  /** An adult on an app whose families add to themselves. Null once it has replied. */
+  async function adult(request: FastifyRequest, reply: FastifyReply, ok: Ok): Promise<{ place: FamilyPlace; aged: AgedSpec; adds: Adds; row: Row } | null> {
+    const place = await deps.placeOf(request, reply, ok);
+    if (place === null) return null;
+    const { minor, adds } = place.spec;
+    if (adds === undefined || minor === undefined || typeof minor === 'string' || place.spec.proofs.made === undefined || place.row === null) {
+      fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such resource.');
+      return null;
+    }
+    deps.personal(request);
+    const refusal = buyerRefusal(await answerOf(deps, place, minor, place.row));
+    if (refusal !== null) {
+      fail(reply, 403, 'PUBLIC_BUYER_REFUSED', refusal.reason === 'minor' ? 'Only an adult can do this.' : refusal.message, { reason: refusal.reason });
+      return null;
+    }
+    return { place, aged: minor, adds, row: place.row };
+  }
+
+  /** Links of this place that meet a filter, at most a page. */
+  async function linksWhere(place: FamilyPlace, filter: RecordFilter): Promise<Row[]> {
+    const { found, links } = place;
+    const db = found.db as unknown as Kysely<Record<string, Record<string, unknown>>>;
+    return (await db
+      .selectFrom(links.id)
+      .selectAll()
+      .where((eb) => compileFilter(eb as never, { view: found.view, table: links, canReadPii: true, dynamic: db.dynamic as never, dialect: found.dialect }, filter) as never)
+      .limit(200)
+      .execute()) as Row[];
+  }
+
+  const targetOf = (place: FamilyPlace, table: ResolvedTable) => ({ connectionId: place.connectionId, view: place.found.view, table, db: place.found.db, dialect: place.found.dialect, timezone: place.timezone });
+
+  for (const path of ['/public/guardians/children', '/public/guardians/children/:key/login', '/public/guardians/invites']) app.options(path, { schema: { hide: true } }, deps.preflight);
+
+  app.post<{ Body: z.infer<typeof familyChildBody> }>(
+    '/public/guardians/children',
+    { config: { rateLimitBucket: 'public', audit: audited('rbac') }, schema: { body: familyChildBody, response: { 200: familyChildReply, 201: familyChildReply, ...errors } } },
+    async (request, reply) => {
+      const ok = await deps.gate(request, reply, 'public-write');
+      if (ok === null) return reply;
+      const at = await adult(request, reply, ok);
+      if (at === null) return reply;
+      const { place, aged, adds } = at;
+      const { spec, found, links } = place;
+      const { name, born } = request.body;
+      if (!linkFreeText(name)) return fail(reply, 400, 'PUBLIC_WRITE_REFUSED', PLAIN_TEXT_REFUSED, { column: adds.name });
+      if (!plausibleBirth(born, localDate(now(), place.timezone))) return fail(reply, 400, 'PUBLIC_WRITE_REFUSED', 'That is not a date of birth.', { column: aged.born });
+      // Somebody of age adds themself: a person with no address and no way in is made of a child alone.
+      if ((await answerOf(deps, place, aged, { [aged.born]: born })) !== 'minor') return fail(reply, 400, 'PUBLIC_WRITE_REFUSED', 'Only somebody under age is added here.', { reason: 'of-age' });
+
+      const linkKey = links.primaryKey[0]!;
+      const mine = await linksWhere(place, { and: [{ column: spec.guardian, op: 'eq', value: place.row![place.keyColumn] }, reachingFilter(spec)] });
+      for (const link of mine) {
+        const child = await personOf(place, link[spec.student]);
+        if (child !== null && sameName(child[adds.name]) === sameName(name) && dayText(child[aged.born]) === born) return reply.send({ data: { key: String(link[spec.student]), name: String(child[adds.name]), link: String(link[linkKey]), created: false } });
+      }
+      if (mine.filter((link) => filled(link[spec.proofs.made!])).length >= (adds.most ?? MOST_CHILDREN)) return fail(reply, 409, 'PUBLIC_LIMIT_REACHED', 'You have added as many children as can be added here. Please get in touch.');
+
+      const moment = new Date(now()).toISOString();
+      const written: { table: ResolvedTable; row: Row }[] = [];
+      const outcome = await deps.writes.createTree({
+        root: {
+          name: found.table.name,
+          target: targetOf(place, found.table),
+          values: { ...values(adds.person), [adds.name]: name, [aged.born]: born },
+          at: [],
+          children: [
+            {
+              name: links.name,
+              target: targetOf(place, links),
+              values: { ...values(adds.link), [spec.guardian]: place.row![place.keyColumn], [spec.state.column]: spec.state.active, [spec.proofs.guardian]: moment, [spec.proofs.made!]: moment },
+              via: { column: spec.student, parentKey: place.keyColumn },
+              at: [links.name, 0],
+              children: [],
+            },
+          ],
+        },
+        context: { ...(await deps.contextOf(request, ok)), guardianDoor: true },
+        mode: 'save',
+        announce: async (one) => void written.push({ table: one.node.target.table, row: one.record }),
+        mapError: (error) => deps.mapError(error),
+      });
+      for (const one of written) await deps.wrote(request, ok, one.table.id === links.id ? 'public.guardian.child-linked' : 'public.guardian.child-added', one.table, one.row);
+      const link = written.find((one) => one.table.id === links.id)!.row;
+      return reply.code(201).send({ data: { key: String(outcome.root[place.keyColumn]), name, link: String(link[linkKey]), created: true } });
+    },
+  );
+
+  app.post<{ Params: z.infer<typeof familyChildParams>; Body: z.infer<typeof familyLoginBody> }>(
+    '/public/guardians/children/:key/login',
+    { config: { rateLimitBucket: 'public', audit: audited('rbac') }, schema: { params: familyChildParams, body: familyLoginBody, response: { 202: familySentReply, ...errors } } },
+    async (request, reply) => {
+      const ok = await deps.gate(request, reply, 'public-write');
+      if (ok === null) return reply;
+      const at = await adult(request, reply, ok);
+      if (at === null) return reply;
+      const { place, aged, adds } = at;
+      if (adds.login === undefined) return fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such resource.');
+      const value = await linkedStudent({ db: place.found.db as never, view: place.found.view, dialect: place.found.dialect }, place.spec, place.me, request.params.key.trim());
+      const child = value === null ? null : await personOf(place, value);
+      if (child === null) return fail(reply, 403, 'PUBLIC_NOT_GUARDIAN', 'You do not follow this person.');
+      const address = normaliseAddress(request.body.email);
+      if (!plausibleAddress(address)) return fail(reply, 400, 'PUBLIC_WRITE_REFUSED', 'That address cannot be used.', { reason: 'address' });
+      if (address === normaliseAddress(String(at.row[place.email] ?? ''))) return fail(reply, 400, 'PUBLIC_WRITE_REFUSED', 'Your child needs an address of their own.', { reason: 'own-address' });
+      if (filled(child[place.email])) return fail(reply, 409, 'PUBLIC_WRITE_REFUSED', 'They sign in with an address of their own already.', { reason: 'has-login' });
+      const old = await answerOf(deps, place, { ...adds.login, born: aged.born }, child);
+      if (old !== 'of-age') return fail(reply, 403, 'PUBLIC_WRITE_REFUSED', 'They are too young for a sign-in of their own.', { reason: old === 'unknown' ? 'age-unknown' : 'too-young' });
+      const sent = await deps.inviteLogin(request, ok, place, { child: String(value), address });
+      if (sent === 'no-key' || sent === 'no-address' || sent === 'no-mail') return fail(reply, 503, 'PUBLIC_CODE_UNAVAILABLE', 'An invitation cannot be sent right now. Get in touch instead.');
+      await deps.wrote(request, ok, 'public.guardian.login-invited', place.found.table, child);
+      return reply.code(202).send({ data: { sentTo: maskAddress(address) } });
+    },
+  );
+
+  app.post<{ Body: z.infer<typeof familyInviteBody> }>(
+    '/public/guardians/invites',
+    { config: { rateLimitBucket: 'public', audit: audited('rbac') }, schema: { body: familyInviteBody, response: { 202: familySentReply, ...errors } } },
+    async (request, reply) => {
+      const ok = await deps.gate(request, reply, 'public-write');
+      if (ok === null) return reply;
+      const at = await adult(request, reply, ok);
+      if (at === null) return reply;
+      const { place, adds } = at;
+      const { spec, links } = place;
+      if (adds.invites === undefined || spec.state.invited === undefined) return fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such resource.');
+      const body = request.body;
+      const me = place.row![place.keyColumn];
+      let child: unknown = null;
+      if (body.as === 'guardian') {
+        child = await linkedStudent({ db: place.found.db as never, view: place.found.view, dialect: place.found.dialect }, spec, place.me, body.for.trim());
+        if (child === null) return fail(reply, 403, 'PUBLIC_NOT_GUARDIAN', 'You do not follow this person.');
+      }
+      const address = normaliseAddress(body.email);
+      if (!plausibleAddress(address)) return fail(reply, 400, 'PUBLIC_WRITE_REFUSED', 'That address cannot be used.', { reason: 'address' });
+      if (address === normaliseAddress(String(at.row[place.email] ?? ''))) return fail(reply, 400, 'PUBLIC_WRITE_REFUSED', 'That is your own address.', { reason: 'own-address' });
+      // What waits already, of mine or for this child: counted before anything about the address is looked up.
+      const waiting = await linksWhere(place, { and: [body.as === 'guardian' ? { column: spec.student, op: 'eq', value: child } : { column: spec.guardian, op: 'eq', value: me }, { column: spec.state.column, op: 'eq', value: spec.state.invited }] });
+      if (waiting.filter((link) => !invitationExpired(spec, link, now())).length >= MOST_INVITED) return fail(reply, 409, 'PUBLIC_LIMIT_REACHED', 'As many invitations as can wait are waiting. Please get in touch.');
+
+      const answer = { data: { sentTo: maskAddress(address) } };
+      const other = await deps.personFor(request, ok, place, address, values(adds.invites.person));
+      if (other === null || other === undefined) return reply.code(202).send(answer);
+      const pair: Row = body.as === 'guardian' ? { [spec.guardian]: other, [spec.student]: child } : { [spec.guardian]: me, [spec.student]: other };
+      // The child themself is nobody's guardian here, and one link joins a pair: whatever became of an earlier one is not told.
+      const known = String(pair[spec.guardian]) === String(pair[spec.student]) || (await linksWhere(place, { and: [spec.guardian, spec.student].map((column) => ({ column, op: 'eq', value: pair[column] }) as RecordFilter) })).length > 0;
+      if (known) return reply.code(202).send(answer);
+      try {
+        const made = await deps.writes.create({
+          target: targetOf(place, links),
+          values: { ...values(adds.link), ...pair, [spec.state.column]: spec.state.invited },
+          context: await deps.contextOf(request, ok),
+          announce: async () => undefined,
+        });
+        await deps.wrote(request, ok, 'public.guardian.invited', links, made);
+      } catch (error) {
+        // Two at once: the unique pair kept one.
+        if (!isUniqueViolation(error)) deps.mapError(error);
+      }
+      return reply.code(202).send(answer);
     },
   );
 }

@@ -850,7 +850,8 @@ export const linkVerifyBody = z.union([
 ]);
 
 /** The name the link's page greets its person by — the first name, and nothing else. */
-export const linkPeekReply = z.object({ data: z.object({ firstName: z.string() }) });
+/** `newLogin`: the link makes the address a child's own sign-in (their guardian asked for it): Continue is their yes. */
+export const linkPeekReply = z.object({ data: z.object({ firstName: z.string(), newLogin: z.literal(true).optional() }) });
 
 export const linkVerifyReply = z.object({
   data: z.object({

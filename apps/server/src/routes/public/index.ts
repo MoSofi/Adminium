@@ -144,13 +144,15 @@ import type { NotificationPublisher } from '../../notifications/notify.js';
 import { customerFeedNonces, customerFeedOf, makeCustomerFeedToken } from '../../calendar/customer-feed.js';
 import { feedUrl } from '../../calendar/feed.js';
 import { storedPublicOrigin } from '../../email/door-reach.js';
-import { keptForGuardian, linkedStudent } from '../../public-api/guardians.js';
+import { agreedBy, inAFamily, keptForGuardian, linkedStudent } from '../../public-api/guardians.js';
 import { agedBy, buyerRefusal, minorNow, type BuyerRefusal } from '../../public-api/minors.js';
 import { measureChange } from '../../public-api/measured.js';
 import { sessionCodeAnswer } from '../../public-api/session-code.js';
 import { inviteRefusal, moveRefusal, openPurchase, overfull, type SeatPlace, type SeatRefusal } from '../../public-api/seats.js';
 import { conditionFilter, currentMemberships, ENROL_REFUSALS, holdsAll, MEMBERSHIP_REFUSALS, periodOf, rowsOf } from '../../public-api/enrol.js';
 import { isUniqueViolation } from '../../crud/decided-columns.js';
+import { readInstant } from '../../crud/moments.js';
+import { childLoginOf, sendChildLogin, type ChildLogin } from '../../public-api/child-login.js';
 import { invitationExpired } from '../../crud/guardian-links.js';
 import { firstAccessOf, gatedColumns, holdingOf, holdingRow, type HoldsAnswer, type HoldsTarget } from '../../public-api/holds.js';
 import { addressesOf, hashToken, normaliseToken, stillOpen, tokenClaimOf, tokenSessionOpen, type TokenClaim, type TokenGrant } from '../../public-api/token-claim.js';
@@ -266,7 +268,7 @@ import { withNamedLocks } from '../../crud/capacity/locks.js';
 import { blankWithheld, linkedRowsOf, sessionReader, withholdFor, withholding, withholdRulesOf, type TableWithholds } from '../../public-api/withhold.js';
 import { recentWithholdsOn, withholdsOn } from '../../public-api/withholds-on.js';
 import { chargeChange, notPlainChange } from '../../public-api/change-limits.js';
-import { PersonRaced, PersonRefused, PersonTableUnusable, checkPerson, personLocks, resolvePerson } from '../../crud/person.js';
+import { PersonRaced, PersonRefused, PersonTableUnusable, checkPerson, personLocks, resolvePerson, type ResolvedPerson } from '../../crud/person.js';
 import { sameValue } from '../../crud/write-values.js';
 import { privilegesOf } from '../../connections/privileges.js';
 import { emitRecordEvent, invalidateWidgetData } from '../../crud/after-record-write.js';
@@ -2197,7 +2199,8 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
       fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such resource.');
       return null;
     };
-    const reach = resource?.guardian;
+    // Rows for families are a guardian's own to read: naming the child they read them for changes nothing of what is shown.
+    const reach = resource?.family === true && action === 'read' ? true : resource?.guardian;
     if (!door || resource === undefined || reach === undefined) return unknown();
     const allowed = action === 'read' || (reach !== true && ((action === 'create' && reach.writes.includes('POST')) || (action === 'update' && reach.writes.includes('PATCH'))));
     if (!allowed) return unknown();
@@ -2489,6 +2492,16 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         fail(reply, 403, 'PUBLIC_SWITCHED_OFF', 'This is not open online right now.');
         return null;
       }
+    }
+    // Rows for families: a person a link joins to somebody now, as guardian or as child. A guardian naming the child has been asked already.
+    if (resource.family === true) {
+      const identity = ok.session === null || ok.session.kind === 'token' ? undefined : ok.key.scope.byRef.get(ok.session.grant.ref);
+      const joined = ok.session?.guardian !== undefined || (identity?.guardians !== undefined && (await inAFamily({ db: handle.db as never, view, dialect: handle.dialect }, identity.guardians, ok.session?.grant.value)));
+      if (!joined) {
+        fail(reply, 403, 'PUBLIC_NOT_GUARDIAN', 'This is shown to parents and their children.');
+        return null;
+      }
+      personal.add(request);
     }
     // A door that sells: a minor buys nothing, and one whose age nobody knows is asked for it first.
     if (action === 'create' || action === 'batch') {
@@ -5983,19 +5996,19 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
      * (the same checks, the same lock on the address), or the one another
      * request made a moment before. Null has answered.
      */
-    const makeInvitedPerson = async (
+    const personAt = async (
       request: FastifyRequest,
-      reply: FastifyReply,
       ok: { key: ResolvedKey; session: PublicSessionContext | null },
       identity: LinkIdentity,
       found: { db: Kysely<SourceDatabase>; dialect: Dialect; view: SnapshotView; table: ResolvedTable; timezone: string },
       address: string,
-    ): Promise<Row | null> => {
+      fill: Readonly<Row> = {},
+    ): Promise<ResolvedPerson | null> => {
       const target: WriteTarget = { connectionId: ok.key.connectionId, view: found.view, table: found.table, db: found.db, dialect: found.dialect, timezone: ok.key.scope.timezone };
       const context = await publicWriteContext(request, ok);
       const rights = privilegesOf(await manager.tablePrivilegesById(ok.key.connectionId), found.table.id);
-      const once = () => withNamedLocks(target, personLocks(target, found.table.id, address), (tdb) => resolvePerson({ writes, identity: { ...target, db: tdb, rights }, email: identity.email, address, fill: {}, context }));
-      let made;
+      const once = () => withNamedLocks(target, personLocks(target, found.table.id, address), (tdb) => resolvePerson({ writes, identity: { ...target, db: tdb, rights }, email: identity.email, address, fill, context }));
+      let made: ResolvedPerson;
       try {
         try {
           made = await once();
@@ -6005,16 +6018,81 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         }
       } catch (error) {
         request.log.warn({ err: error, keyId: ok.key.keyId }, 'an invited customer could not be made');
-        fail(reply, 409, 'SURFACE_INVITE_REFUSED', 'Your customer record could not be made. Ask the shop.');
         return null;
       }
       if (made.made !== null) await announcePerson(request, ok, found.table, made.made, identity.ref);
+      return made;
+    };
+
+    /** The customer record of an address a surface's owner invited. Null has answered. */
+    const makeInvitedPerson = async (
+      request: FastifyRequest,
+      reply: FastifyReply,
+      ok: { key: ResolvedKey; session: PublicSessionContext | null },
+      identity: LinkIdentity,
+      found: { db: Kysely<SourceDatabase>; dialect: Dialect; view: SnapshotView; table: ResolvedTable; timezone: string },
+      address: string,
+    ): Promise<Row | null> => {
+      if ((await personAt(request, ok, identity, found, address)) === null) {
+        fail(reply, 409, 'SURFACE_INVITE_REFUSED', 'Your customer record could not be made. Ask the shop.');
+        return null;
+      }
       const person = await personByAddress({ ...found, identity, address, addressSecret });
       if (person === null) {
         fail(reply, 409, 'SURFACE_INVITE_REFUSED', 'Your customer record could not be made. Ask the shop.');
         return null;
       }
       return person;
+    };
+
+    /** The child a mailed link makes an address the own of, while everything that let it be sent still holds (`child-login.ts`); null for any other token. */
+    const childLoginAt = async (ok: { key: ResolvedKey }, identity: LinkIdentity, found: { db: Kysely<SourceDatabase>; dialect: Dialect; view: SnapshotView; table: ResolvedTable; timezone: string }, token: string, now: number) => {
+      const challenge = await liveLinkChallenge({ meta, keyId: ok.key.keyId, token, now });
+      const login = challenge === null ? null : childLoginOf({ crypto: addressCrypto, addressSecret }, challenge);
+      const spec = identity.resource.guardians;
+      const rule = spec?.adds?.login;
+      if (challenge === null || login === null || spec === undefined || rule === undefined || typeof spec.minor !== 'object') return null;
+      const value = await linkedStudent({ db: found.db as never, view: found.view, dialect: found.dialect }, spec, login.guardian, login.child);
+      const person = typeof value === 'string' || typeof value === 'number' ? await personByKey({ ...found, identity, value }) : null;
+      if (person === null || (person[identity.email] ?? null) !== null) return null;
+      const aged = await agedBy({ ...rule, born: spec.minor.born }, (table, column) => switches.value(ok.key.connectionId, table, column));
+      return minorNow(aged, person, { now, timezone: found.timezone }) === 'of-age' ? { challenge, login, person } : null;
+    };
+
+    /** Writes the address a child accepted, where they still have none; the child with it, or null when it was somebody else's by then. */
+    const takeChildLogin = async (
+      request: FastifyRequest,
+      ok: { key: ResolvedKey; session: PublicSessionContext | null },
+      identity: LinkIdentity,
+      found: { db: Kysely<SourceDatabase>; dialect: Dialect; view: SnapshotView; table: ResolvedTable; timezone: string },
+      own: { login: ChildLogin; person: Row },
+    ): Promise<Row | null> => {
+      const { table } = found;
+      const pk = Object.fromEntries(table.primaryKey.map((column) => [column, own.person[column]]));
+      const address = own.login.address;
+      const holder = await found.db.selectFrom(table.id).select(sql<number>`1`.as('one')).where(sql`lower(trim(${sql.ref(identity.email)}))`, '=', address as never).limit(1).executeTakeFirst();
+      if (holder !== undefined) return null;
+      const done = await writes
+        .update({
+          target: { connectionId: ok.key.connectionId, view: found.view, table, db: found.db, dialect: found.dialect, timezone: found.timezone },
+          pk,
+          values: { [identity.email]: address },
+          before: own.person,
+          refine: (query) => query.where(found.db.dynamic.ref(identity.email) as never, 'is', null as never),
+          skipIfNone: true,
+          context: await publicWriteContext(request, ok),
+          announce: async () => {
+            await auditWrite(request, ok, 'public.guardian.login-taken', {}, { connectionId: ok.key.connectionId, table: table.id, pk, label: pkLabel(table, pk) });
+            invalidateWidgetData(app, ok.key.connectionId, table.id);
+          },
+        })
+        .catch((error: unknown) => {
+          // Somebody else's in the same moment: the unique address kept one.
+          if (isUniqueViolation(error)) return null;
+          throw error;
+        });
+      const value = own.person[identity.column];
+      return done === null || done.count === 0 || (typeof value !== 'string' && typeof value !== 'number') ? null : await personByKey({ ...found, identity, value });
     };
 
     /** A session for the person a link opened: verified from the start, pinned to their row. */
@@ -6173,6 +6251,8 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         if (identity === null) return fail(reply, 403, 'PUBLIC_CLAIM_UNAVAILABLE', 'This key does not support claims.');
         const found = await linkFound(reply, ok, identity);
         if (found === null) return reply;
+        const own = await childLoginAt(ok, identity, found, request.body.token, Date.now());
+        if (own !== null) return reply.send({ data: { firstName: firstNameOf(own.person, identity, found.table, await declaredNameColumn(meta, found.view, ok.key, found.table)), newLogin: true as const } });
         const opened = await openLink({ deps: linkDeps, keyId: ok.key.keyId, token: request.body.token, identity, found, now: Date.now() });
         if (opened === null || !(await stillInvited(opened))) return fail(reply, 410, 'LINK_EXPIRED', 'This link has expired. Ask for a new one.');
         // An invitation for someone the shop has no record of yet greets nobody by name.
@@ -6231,6 +6311,13 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
           const live = requestSurfaces.get(request) === undefined ? null : await liveLinkChallenge({ meta, keyId: ok.key.keyId, token: body.token, now });
           const elsewhere = live === null ? null : await elsewhereOf(live);
           if (elsewhere !== null) return sendElsewhere(elsewhere);
+          // A child's own sign-in, accepted: the address becomes theirs, and they are signed in with it.
+          const own = await childLoginAt(ok, identity, found, body.token, now);
+          if (own !== null) {
+            const child = (await challenges.consume(own.challenge.id, now)) ? await takeChildLogin(request, ok, identity, found, own) : null;
+            if (child === null) return fail(reply, 410, 'LINK_EXPIRED', 'This link has expired. Ask for a new one.');
+            return openLinkSession(request, reply, ok, identity, found, child, 'link', own.challenge.surface ?? null, remember);
+          }
           const opened = await openLink({ deps: linkDeps, keyId: ok.key.keyId, token: body.token, identity, found, now });
           // Used once: a second press, or a second tab, finds it used. An invitation only while its address is still on the list.
           if (opened === null || !(await stillInvited(opened)) || !(await challenges.consume(opened.challenge.id, now))) {
@@ -7147,6 +7234,10 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
       /** When an invitation ends, on a link table that keeps one (`guardians.expires`); whether it has. */
       invitationEndsAt: z.string().nullable().optional(),
       invitationEnded: z.boolean().optional(),
+      /** A guardian added this child themself (`guardians.adds`). */
+      added: z.boolean().optional(),
+      /** The child came of age: their own yes is asked for, and without it the link ends then (`guardians.comesOfAge`). */
+      endsUnlessAgreed: z.string().optional(),
     });
     const guardianLinksReply = z.object({ data: z.object({ following: z.array(guardianLinkShape), followedBy: z.array(guardianLinkShape) }) });
     const guardianLinkReply = z.object({ data: guardianLinkShape });
@@ -7158,11 +7249,19 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
       const other = String(row[spec.guardian]) === place.me ? String(row[spec.student]) : String(row[spec.guardian]);
       const has = (column: string) => row[column] !== null && row[column] !== undefined && row[column] !== '';
       const ended = row[spec.state.column] === spec.state.ended || (spec.ended !== undefined && has(spec.ended));
-      const proved = has(spec.proofs.guardian) && (has(spec.proofs.student) || has(spec.proofs.office));
+      const agreed = agreedBy(spec).some(has);
+      const proved = has(spec.proofs.guardian) && agreed;
+      // Where families invite by address, nobody is named who has not acted: a typed address must not answer with a name.
+      const known = spec.adds === undefined || (String(row[spec.guardian]) === place.me ? agreed : has(spec.proofs.guardian) || has(spec.proofs.office));
+      const asked = spec.comesOfAge === undefined ? null : readInstant(row[spec.comesOfAge.asked]);
+      const answered = asked === null ? null : readInstant(row[spec.proofs.student]);
       return {
         id: String(row[place.links.primaryKey[0]!]),
         state: String(row[spec.state.column] ?? ''),
-        person: { key: other, name: names.get(other) ?? null },
+        person: { key: known ? other : '', name: known ? (names.get(other) ?? null) : null },
+        ...(spec.proofs.made === undefined ? {} : { added: has(spec.proofs.made) }),
+        // The child is of age and was asked: without their yes by then, the link ends.
+        ...(asked === null || spec.comesOfAge === undefined || ended || (answered !== null && answered.getTime() >= asked.getTime()) ? {} : { endsUnlessAgreed: new Date(asked.getTime() + spec.comesOfAge.days * 86_400_000).toISOString() }),
         guardianProved: has(spec.proofs.guardian),
         studentAccepted: has(spec.proofs.student),
         officeConfirmed: has(spec.proofs.office),
@@ -7302,9 +7401,12 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
       } else {
         if (verb === 'accept' && (await minorOf(place, row))) return fail(reply, 403, 'PUBLIC_WRITE_REFUSED', 'The school confirms this link.');
         const proof = verb === 'prove' ? spec.proofs.guardian : spec.proofs.student;
-        if (!has(proof)) values[proof] = stamp;
+        // Asked again on coming of age, a yes from before does not count: theirs now does.
+        const asked = verb === 'accept' && spec.comesOfAge !== undefined ? readInstant(row[spec.comesOfAge.asked]) : null;
+        const old = asked === null ? null : readInstant(row[proof]);
+        if (!has(proof) || (asked !== null && old !== null && old.getTime() < asked.getTime())) values[proof] = stamp;
         const after = { ...row, ...values };
-        const complete = (after[spec.proofs.guardian] ?? null) !== null && ((after[spec.proofs.student] ?? null) !== null || has(spec.proofs.office));
+        const complete = (after[spec.proofs.guardian] ?? null) !== null && agreedBy(spec).some((column) => (after[column] ?? null) !== null && after[column] !== '');
         if (complete && row[spec.state.column] !== spec.state.active) values[spec.state.column] = spec.state.active;
         if (Object.keys(values).length === 0) return reply.send({ data: linkView(place, row, await namesOf(place, ok, [String(row[side === 'guardian' ? spec.student : spec.guardian])])) });
       }
@@ -7337,7 +7439,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         const place = await guardianLinksOf(request, reply, ok);
         // A guardian's session acts for itself here: the child is named in the request.
         if (place === null) return null;
-        return { spec: place.spec, links: place.links, me: place.me, row: place.row, keyColumn: place.session.grant.column, found: place.found, connectionId: place.connectionId, timezone: place.timezone };
+        return { spec: place.spec, links: place.links, me: place.me, row: place.row, email: place.claim.email, keyColumn: place.session.grant.column, found: place.found, connectionId: place.connectionId, timezone: place.timezone };
       },
       contextOf: (request, ok) => publicWriteContext(request, ok),
       wrote: async (request, ok, action, table, row) => {
@@ -7347,6 +7449,45 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
       },
       mapError: refuseWrite,
       settingOf: (connectionId, table, column) => switches.value(connectionId, table, column),
+      personFor: async (request, ok, place, address, values) => {
+        const identity = linkIdentityOf(ok.key.scope);
+        if (identity === null) return null;
+        const made = await personAt(request, ok, identity, { ...place.found, timezone: place.timezone }, address, values);
+        return made?.link ?? null;
+      },
+      inviteLogin: async (request, ok, place, login) => {
+        const identity = linkIdentityOf(ok.key.scope);
+        if (identity === null || isPhoneAppKey(ok.key.kind)) return 'no-key';
+        if (!(await isEmailConfigured(meta, null))) return 'no-mail';
+        const surface = requestSurfaces.get(request)?.id;
+        const base = await guestBaseOfKey({ meta, hostFor: hostForOf(app) }, ok.key, surface);
+        if (base === null) return 'no-address';
+        // Somebody signs in with it, or one of this install's own mailboxes: nothing is sent, and nothing said.
+        const taken = await place.found.db
+          .selectFrom(place.found.table.id)
+          .select(sql<number>`1`.as('one'))
+          .where(sql`lower(trim(${sql.ref(identity.email)}))`, '=', login.address as never)
+          .limit(1)
+          .executeTakeFirst();
+        if (taken !== undefined || (await deps.deskLinks?.ownAddress?.(login.address)) === true) return 'held';
+        const name = await greetingColumn(ok.key, place.found.table, identity.email);
+        return sendChildLogin(
+          { meta, manager, crypto: addressCrypto, addressSecret },
+          {
+            keyId: ok.key.keyId,
+            appKey: ok.key.managedBy,
+            ref: identity.ref,
+            connectionId: ok.key.connectionId,
+            tableId: place.found.table.id,
+            login: { ...login, guardian: place.me },
+            by: name === null || place.row === null || typeof place.row[name] !== 'string' ? null : (place.row[name] as string),
+            base,
+            surface: surface ?? null,
+            locale: await linkLocale(request, undefined),
+            now: Date.now(),
+          },
+        );
+      },
       personal: (request) => void personal.add(request),
     });
 

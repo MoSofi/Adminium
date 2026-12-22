@@ -10,7 +10,8 @@
  *     prove itself, but who holds it is somebody nobody has said yes to yet:
  *     the adult student accepts again, or the office checks again;
  *   - the STUDENT's address: the student's accept. The office's check is of
- *     the people, not of the student's mailbox, and stays;
+ *     the people, not of the student's mailbox, and stays, and so does that
+ *     the guardian added the child themself;
  *   - a link that was active and is proved no longer leaves the active state:
  *     to the state an invitation waits in (`guardians.state.invited`), or,
  *     where the app names none, to its end. Nothing that reads only the state
@@ -31,6 +32,7 @@ import { appTablesRepo, type ManifestsRepo, type MetaDb } from '@adminium/meta';
 import type { Kysely } from 'kysely';
 
 import type { SourceDatabase } from '../connections/manager.js';
+import { agreedBy } from '../public-api/guardians.js';
 import type { ResolvedTable } from './identifiers.js';
 import type { Row } from './mask.js';
 import type { WriteContext, WriteTarget } from './write-context.js';
@@ -80,7 +82,7 @@ export async function clearAddressProofs(db: Kysely<SourceDatabase>, links: Pick
   const d = db as unknown as Kysely<Record<string, Record<string, unknown>>>;
   const ref = (column: string) => d.dynamic.ref(column);
   const person = side === 'guardian' ? spec.guardian : spec.student;
-  const cleared = side === 'guardian' ? [spec.proofs.guardian, spec.proofs.student, spec.proofs.office] : [spec.proofs.student];
+  const cleared = side === 'guardian' ? Object.values(spec.proofs).filter((column) => column !== undefined) : [spec.proofs.student];
   await d
     .updateTable(links.id)
     .set(Object.fromEntries(cleared.map((column) => [column, null])) as never)
@@ -94,7 +96,7 @@ export async function clearAddressProofs(db: Kysely<SourceDatabase>, links: Pick
       eb.and([
         eb(ref(person), '=', key as never),
         eb(ref(spec.state.column), '=', spec.state.active as never),
-        eb.or([eb(ref(spec.proofs.guardian), 'is', null), eb.and([eb(ref(spec.proofs.student), 'is', null), eb(ref(spec.proofs.office), 'is', null)])]),
+        eb.or([eb(ref(spec.proofs.guardian), 'is', null), eb.and(agreedBy(spec).map((column) => eb(ref(column), 'is', null)))]),
       ]),
     )
     .execute();

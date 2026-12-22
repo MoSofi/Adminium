@@ -890,6 +890,19 @@ export default {
     "notice": "Si vous ne vous y attendiez pas, vous pouvez ignorer cet e-mail.",
     "footer": "{appName}"
   },
+  "childLogin": {
+    "name": "L’accès personnel d’un enfant",
+    "subject": "Votre propre accès chez {appName}",
+    "preheader": "Le lien fonctionne une seule fois, pendant {days} jours.",
+    "heading": "Votre propre accès chez {appName}",
+    "asked": "{by} souhaite que vous ayez votre propre accès.",
+    "askedNoName": "Votre parent ou responsable légal souhaite que vous ayez votre propre accès.",
+    "how": "Appuyez sur le bouton pour accepter. Vous vous connecterez ensuite avec cette adresse e-mail.",
+    "keeps": "Votre parent ou responsable légal continue de voir ce qui vous concerne et de payer pour vous.",
+    "action": "Oui, me connecter",
+    "notice": "Le lien fonctionne une seule fois, pendant {days} jours. Vous ne savez pas de quoi il s’agit ? Ignorez cet e-mail et rien ne changera.",
+    "footer": "{appName}"
+  },
   "detailsDeleted": {
     "name": "Données supprimées",
     "subject": "Vos données chez {appName} ont été supprimées",

@@ -137,6 +137,7 @@ export const BUILTIN_EMAIL_TEMPLATE_KEYS = [
   'sign-in-link',
   // An address invited to a customer surface's group: a link that signs them in there, making their customer record if need be.
   'surface-invite',
+  'child-login',
   /*
    * A guest who deleted their details: told at the address they had, the
    * last email it receives — sent even when switched off (`always`).
@@ -284,6 +285,7 @@ export const BUILTIN_EMAIL_TEMPLATE_VARS: Readonly<
   'person-link-confirm': ['appName', 'name', 'email', 'confirmUrl', 'expiresInDays'],
   'sign-in-link': ['appName', 'link', 'code', 'minutes'],
   'surface-invite': ['appName', 'surfaceName', 'link', 'days'],
+  'child-login': ['appName', 'link', 'days', 'askedLine', 'keepsLine'],
   // One of `keptLine` and `stoppedLine` holds a sentence (`detailsDeletedLines`), as above.
   'details-deleted': ['appName', 'name', 'heldLine', 'giftsLine', 'keptLine', 'stoppedLine'],
   /*
@@ -468,6 +470,8 @@ const VAR = {
   rightLine: '{{rightLine}}',
   decisionLine: '{{decisionLine}}',
   noteLine: '{{noteLine}}',
+  askedLine: '{{askedLine}}',
+  keepsLine: '{{keepsLine}}',
   keepLine: '{{keepLine}}',
   previous: '{{previous}}',
   offerLine: '{{offerLine}}',
@@ -1041,6 +1045,36 @@ function surfaceInviteTemplate(t: Translate): BuiltinEmailTemplate {
       paragraph('notice', t('email:surfaceInvite.notice', { defaultValue: 'If you weren’t expecting this, you can ignore this email.' })),
     ],
     footer: t('email:surfaceInvite.footer', { appName: VAR.appName, defaultValue: '{appName}' }),
+  };
+}
+
+/** A child's own sign-in: who asked for it, and what stays the guardian's. */
+export function childLoginLines(t: Translate, input: { by: string | null }): { askedLine: string; keepsLine: string } {
+  return {
+    askedLine:
+      input.by === null
+        ? t('email:childLogin.askedNoName', { defaultValue: 'Your parent or guardian would like you to have your own sign-in.' })
+        : t('email:childLogin.asked', { by: input.by, defaultValue: '{by} would like you to have your own sign-in.' }),
+    keepsLine: t('email:childLogin.keeps', { defaultValue: 'Your parent or guardian still sees what is yours there, and pays for it.' }),
+  };
+}
+
+function childLoginTemplate(t: Translate): BuiltinEmailTemplate {
+  return {
+    key: 'child-login',
+    name: t('email:childLogin.name', { defaultValue: 'A child’s own sign-in' }),
+    subject: t('email:childLogin.subject', { appName: VAR.appName, defaultValue: 'Your own sign-in at {appName}' }),
+    preheader: t('email:childLogin.preheader', { days: VAR.days, defaultValue: 'The link works once, for {days} days.' }),
+    category: 'transactional',
+    blocks: [
+      heading(t('email:childLogin.heading', { appName: VAR.appName, defaultValue: 'Your own sign-in at {appName}' })),
+      paragraph('asked', VAR.askedLine),
+      paragraph('how', t('email:childLogin.how', { defaultValue: 'Press the button to say yes. From then on you sign in with this email address.' })),
+      paragraph('keeps', VAR.keepsLine),
+      button(t('email:childLogin.action', { defaultValue: 'Yes, sign me in' }), VAR.link),
+      paragraph('notice', t('email:childLogin.notice', { days: VAR.days, defaultValue: 'The link works once, for {days} days. Don’t know what this is? Ignore this email, and nothing changes.' })),
+    ],
+    footer: t('email:childLogin.footer', { appName: VAR.appName, defaultValue: '{appName}' }),
   };
 }
 
@@ -2035,6 +2069,7 @@ export function builtinEmailTemplates(t: Translate): BuiltinEmailTemplate[] {
     personLinkConfirmTemplate(t),
     signInLinkTemplate(t),
     surfaceInviteTemplate(t),
+    childLoginTemplate(t),
     detailsDeletedTemplate(t),
     paymentLinkTemplate(t),
     paymentReceiptTemplate(t),

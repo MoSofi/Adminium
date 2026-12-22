@@ -211,6 +211,8 @@ export const EMAIL_CHANGE_CONFIRM_TEMPLATE_KEY = 'email-change-confirm';
 export const PERSON_LINK_CONFIRM_TEMPLATE_KEY = 'person-link-confirm';
 /** A client's one-use sign-in link to an app's guest side (`public-api/sign-in-link.ts`). */
 export const SIGN_IN_LINK_TEMPLATE_KEY = 'sign-in-link';
+/** A child's own sign-in, asked for by their guardian (`public-api/child-login.ts`). */
+export const CHILD_LOGIN_TEMPLATE_KEY = 'child-login';
 /** An invitation to a customer surface's group (`public-api/surface-invite.ts`). */
 export const SURFACE_INVITE_TEMPLATE_KEY = 'surface-invite';
 /** The last email to a guest who deleted their details (`DELETE /public/account`). */

@@ -58,6 +58,7 @@ export const INSTANCE_SYSTEM_EMAIL_KEYS = [
   'person-link-confirm',
   'sign-in-link',
   'surface-invite',
+  'child-login',
   'details-deleted',
   'payment-link',
   'payment-receipt',

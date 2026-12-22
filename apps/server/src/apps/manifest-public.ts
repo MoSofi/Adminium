@@ -422,6 +422,7 @@ function definitionOf(
     // Guardians, on the identity: the link table by its real id; a guardian's reach on a person's own rows.
     ...(nested.guardians === undefined ? {} : { guardians: structuredClone(nested.guardians) }),
     ...(entry.guardian === undefined ? {} : { guardian: structuredClone(entry.guardian) }),
+    ...(entry.family === undefined ? {} : { family: true as const }),
     // A number the server measures between saves (time on a lesson).
     ...(entry.measured === undefined ? {} : { measured: { ...entry.measured } }),
     ...(entry.seats === undefined ? {} : { seats: structuredClone(entry.seats) }),

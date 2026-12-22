@@ -260,6 +260,9 @@ function learningNextWords(document: Doc, out: ManifestWord[]): void {
     // A way in by a membership whose plan opens the course (LEARNING_042_FLOOR).
     if (isDoc(entry['enrol']) && entry['enrol']['membership'] !== undefined) out.push({ word: 'publicAccess.enrol.membership', path: `${at}.enrol.membership` });
     // A guardian invitation that ends (plan 92 LA43).
+    if (isDoc(entry['guardians']) && entry['guardians']['adds'] !== undefined) out.push({ word: 'publicAccess.guardians.adds', path: `${at}.guardians.adds` });
+    if (isDoc(entry['guardians']) && entry['guardians']['comesOfAge'] !== undefined) out.push({ word: 'publicAccess.guardians.comesOfAge', path: `${at}.guardians.comesOfAge` });
+    if (entry['family'] !== undefined) out.push({ word: 'publicAccess.family', path: `${at}.family` });
     if (isDoc(entry['guardians']) && isDoc(entry['guardians']['minor'])) out.push({ word: 'publicAccess.guardians.age', path: `${at}.guardians.minor` });
     if (isDoc(entry['guardians']) && entry['guardians']['expires'] !== undefined) out.push({ word: 'publicAccess.guardians.expires', path: `${at}.guardians.expires` });
     // Plan 92's review asks (LEARNING_REVIEW_FLOOR): a write kept for the guardian, the state a link waits in again.
@@ -920,6 +923,10 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'publicAccess.guardians.expires',
   // A minor told by their birth date (FAMILY_FLOOR).
   'publicAccess.guardians.age',
+  // A guardian adds a child, a link asked about when the child comes of age, rows for families alone (FAMILY_FLOOR).
+  'publicAccess.guardians.adds',
+  'publicAccess.guardians.comesOfAge',
+  'publicAccess.family',
   // Plan 92's review asks (LEARNING_REVIEW_FLOOR): a write the guardian alone makes for a student.
   'publicAccess.guardian.only',
   // The state a guardian link waits in again once an address change took its proofs.
@@ -1452,6 +1459,9 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'outbox.staff': LEARNING_MAIL_FLOOR,
   'publicAccess.guardians.expires': LEARNING_MAIL_FLOOR,
   'publicAccess.guardians.age': FAMILY_FLOOR,
+  'publicAccess.guardians.adds': FAMILY_FLOOR,
+  'publicAccess.guardians.comesOfAge': FAMILY_FLOOR,
+  'publicAccess.family': FAMILY_FLOOR,
   'publicAccess.guardian.only': LEARNING_REVIEW_FLOOR,
   'publicAccess.guardians.invited': LEARNING_REVIEW_FLOOR,
   'belongs.throughVia': LEARNING_REVIEW_FLOOR,

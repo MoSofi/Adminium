@@ -1036,6 +1036,11 @@ export const publicAccessSchema = z
      */
     guardian: guardianEntrySchema.optional(),
     /**
+     * Rows for families (children's classes): read by a signed-in person whom a guardian link joins to somebody now, as
+     * guardian or as child, and by nobody else. With `"level": "verified"` and GET alone. From Adminium 0.4.9.
+     */
+    family: z.literal(true).optional(),
+    /**
      * A number of the row the server measures, not the browser (time on a
      * lesson): a create through this entry counts none of it, and a change
      * keeps at most what the row held plus the whole seconds since `at`, a
