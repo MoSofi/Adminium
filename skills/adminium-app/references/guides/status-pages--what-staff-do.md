@@ -9,6 +9,8 @@ page shows:
 - **New link…** makes a new one. The old one stops, also in messages already sent.
 - **End link…** stops it.
 
+Where the page asks for an answer, one person copies at most twenty links a day.
+
 The part says who copied the link that works now, and when. When somebody leaves, **People** offers
 to end all the links that person copied, right after their account is closed. The next message
 about such a row makes a new link.

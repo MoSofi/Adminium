@@ -204,6 +204,9 @@ a mail or a text as `{{status_link}}`:
 }]
 ```
 
+To have an estimate or a cost plan answered line by line on the same page, add `answers`: see
+[Ask for an answer](/guides/apps/status-pages/#ask-for-an-answer).
+
 Guide: [A status page by private link](/guides/apps/status-pages/). Reference:
 [Status pages](/reference/manifest/#status-pages).
 

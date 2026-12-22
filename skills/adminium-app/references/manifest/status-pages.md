@@ -18,6 +18,8 @@ with the links. It needs `"compatibility": { "minAdminiumVersion": "0.4.11" }`.
 | `show` | Up to 16 values: `column`, `label`, `to` (the end of a window that starts in `column`), and `personal: true` for a column that holds personal data |
 | `lines` | Rows of a child table under it: `table`, `via` (its link to the page's table), and `show`, up to five columns. `steps`, spelled as the page's own on columns of that table, says how far each line is. At most 100 rows are drawn |
 | `language` | The column that holds the reader's language |
+| `answers` | Something sent that its reader says yes or no to, line by line. See [below](https://docs.adminium.dev/reference/manifest/#answers) |
+| `pay` | `table`, one of the app's [payable](https://docs.adminium.dev/reference/manifest/#payments) tables, and `via`, its link to the page's table: what is due is shown, with a button to the pay page |
 | `person` | The link to whose row it is. The page's link stops when the row becomes somebody else's |
 | `until` | `after`: a day or moment column that may be empty. The link works until `days` days (1 to 365, 30 when left out) after it is filled, and never for more than a year from when it was made |
 
@@ -29,3 +31,51 @@ refused.
 "repair" }`, up to 96. The kind's template prints `{{status_link}}`, and no other template may. The
 outbox needs a link to the page's table (`outbox.links`); where it has several, `link` names the
 one. A kind sent as a text may carry it when the page has no `personal` entry.
+
+### Answers
+
+`answers` on a status page asks the reader for a yes or a no to each line of something that was sent.
+The guide [explains it with an example](https://docs.adminium.dev/guides/apps/status-pages/#ask-for-an-answer).
+
+| Field | Meaning |
+| --- | --- |
+| `table`, `via` | What was sent, and its link to the page's table or to the table of the page's `lines`. The link is never empty |
+| `title` | The card's heading, one text a language |
+| `state` | `column`, `open` (the states it waits for an answer in) and `to` (the state an answer moves it to). The table's [`states`](https://docs.adminium.dev/reference/manifest/#states) allow the move, lock each of these states and lock the lines. Nothing else in the manifest may lead to `to` |
+| `version` | A number or text column that says which version it is |
+| `seal` | A text column with a `hashOf` [stamp](https://docs.adminium.dev/reference/manifest/#stamps), made as the row enters an `open` state, over every column the page shows of it and of its lines, except the pictures |
+| `validUntil` | A day (it still counts, on the business's clock) or a moment. Empty means no end |
+| `while` | `column` and `in`: the states of the row it hangs from in which it is still answered |
+| `show` | Up to six values above the lines, as in the page's own `show` |
+| `lines` | `table`, `via`, `orderBy`; `title` and `note` (texts), `marks` (up to three choice columns), `pictures` (a file column that takes only pictures); `gross`, and `net` with `tax`; `choose.unless`: the lines that only say something. At most 60 are answered |
+| `before` | An amount on the row it hangs from: what was agreed to earlier |
+| `button` | `orderWork` or `acceptQuote`: which words the button that makes the contract carries |
+| `say` | `call`, `question`, or both |
+| `upTo` | An amount in a settings table: anything over it is not answered on the page |
+| `terms` | A text in a settings table: the `https` address of the business's terms, linked above the button |
+| `record` | `table`, `row` (its link to the row the answer hangs from), `of` (its link to what was answered, may be empty), and `lines` with `table`, `via` and `of` |
+
+The record's two tables have these columns, by these names, and may have worked-out ones beside them.
+No role, public entry, rule, import or seed may write them.
+
+| Record | Type |
+| --- | --- |
+| `kind` | enum: `answered`, `call`, `question` |
+| `channel` | enum: `link`, `counter`, `phone`, `message` |
+| `said_at` | moment |
+| `version`, `seal` | as on what was answered; `seal` is a text of 64. Both may be empty |
+| `net`, `tax`, `gross` | money or decimal, may be empty |
+| `lines_yes`, `lines_no` | int, may be empty |
+| `button` | text of 120 or more, may be empty: the very words that were pressed |
+| `language` | text of 10 or more, may be empty |
+| `question` | text of 500 or more, may be empty |
+| `sent_to` | text of 80 or more, may be empty: the address the link was last sent to, most of it hidden |
+| `copied_at`, `copied_by` | moment, and text of 36 or more, may be empty: who copied the link last before the answer |
+| `noted_by`, `name` | texts of 36 and 120 or more, may be empty: which member of staff noted it, and whose word it was |
+| `once` | text of 64, unique |
+
+| Record line | Type |
+| --- | --- |
+| `chosen` | bool |
+| `title` | text of 200 or more |
+| `net`, `tax`, `gross` | money or decimal, may be empty |

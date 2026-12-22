@@ -5,7 +5,8 @@
 Whoever holds the link reads the page: a mail is forwarded, a phone is borrowed. So only what the
 manifest lists is shown, and some things cannot be listed at all:
 
-- a secret, a code, a member of staff, a file, a place on the map, or a link to another row;
+- a secret, a code, a member of staff, a file, a place on the map, or a link to another row (the
+  pictures of `answers.lines` are the one exception, and only while an answer is wanted);
 - anything of a table that is private, read only by the people it names, read-logged or special;
 - **personal data, unless the entry says `"personal": true`**. A customer's name or address is
   refused without it, also where the column itself says `"personal": false`: that mark is for

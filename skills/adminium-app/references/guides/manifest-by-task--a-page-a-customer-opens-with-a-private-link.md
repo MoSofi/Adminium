@@ -16,5 +16,8 @@ a mail or a text as `{{status_link}}`:
 }]
 ```
 
+To have an estimate or a cost plan answered line by line on the same page, add `answers`: see
+[Ask for an answer](https://docs.adminium.dev/guides/apps/status-pages/#ask-for-an-answer).
+
 Guide: [A status page by private link](https://docs.adminium.dev/guides/apps/status-pages/). Reference:
 [Status pages](https://docs.adminium.dev/reference/manifest/#status-pages).

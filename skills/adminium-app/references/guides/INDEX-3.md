@@ -4,6 +4,7 @@
 
 | File | What it covers | Bytes |
 |---|---|---|
+| `references/guides/public-access--rows-reached-through-their-parent.md` | Rows reached through their parent | 846 |
 | `references/guides/public-access--files-and-documents.md` | Files and documents | 1904 |
 | `references/guides/public-access--the-human-check.md` | The human check | 1611 |
 | `references/guides/public-access--limits-on-a-stranger-s-create.md` | Limits on a stranger's create | 2319 |

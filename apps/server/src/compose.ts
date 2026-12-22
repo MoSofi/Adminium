@@ -1795,8 +1795,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   app.decorate('formsFiles', formsFiles);
   // The status page a private link opens (`status/`): its page, the staff's link, and the links of a deleted row.
   // Read when a page is opened, once payments are composed further down.
-  let statusOwed: StatusReadDeps['owed'];
-  const statusReads: StatusReadDeps = { meta, viewFor: (connectionId, locale) => factsViewFor(meta, connectionId, locale), data: (connectionId) => manager.data(connectionId), owed: async (live, rowKey) => (await statusOwed?.(live, rowKey)) ?? null };
+  const statusMoney: { owed?: StatusReadDeps['owed'] } = {};
+  const statusReads: StatusReadDeps = { meta, viewFor: (connectionId, locale) => factsViewFor(meta, connectionId, locale), data: (connectionId) => manager.data(connectionId), owed: async (live, rowKey) => (await statusMoney.owed?.(live, rowKey)) ?? null };
   app.decorate('statusLinks', {
     endForKey: async (connectionId: string, tableName: string, rowKey: string) => {
       try {
@@ -3110,7 +3110,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   publicPayOf = publicPay;
   // What a status page offers to pay: a row of the app's own payable table, while nothing refuses it.
   const statusPayRef = (live: LiveStatusPage, rowKey: string) => ({ connectionId: live.connectionId, table: live.pay!.id, pk: { [live.pay!.primaryKey[0]!]: rowKey } });
-  statusOwed = async (live, rowKey) => {
+  statusMoney.owed = async (live, rowKey) => {
     if (live.pay === null) return null;
     const profile = await payableProfilesRepo(meta).byTable(live.connectionId, live.pay.id);
     if (profile === null || profile.ownerApp !== live.owner || !profile.enabled) return null;

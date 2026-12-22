@@ -70,8 +70,8 @@
 | `references/manifest/whose-a-row-is-2.md` | Whose a row is (part 2) | 7789 |
 | `references/manifest/whose-a-row-is-3.md` | Whose a row is (part 3) | 6299 |
 | `references/manifest/whose-a-row-is--special-data.md` | Whose a row is — Special data | 3943 |
-| `references/manifest/roles.md` | Roles | 7640 |
-| `references/manifest/roles-2.md` | Roles (part 2) | 5033 |
+| `references/manifest/roles.md` | Roles | 7665 |
+| `references/manifest/roles-2.md` | Roles (part 2) | 5317 |
 | `references/manifest/roles--a-role-that-needs-a-second-factor.md` | Roles — A role that needs a second factor | 1340 |
 | `references/manifest/roles--a-role-on-an-add-on-s-tables.md` | Roles — A role on an add-on's tables | 5423 |
 | `references/manifest/settings.md` | Settings | 1211 |

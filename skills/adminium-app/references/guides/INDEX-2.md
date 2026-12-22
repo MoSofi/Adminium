@@ -73,12 +73,13 @@
 | `references/guides/emails--emails-that-list-rows.md` | Emails that list rows | 7245 |
 | `references/guides/emails--links.md` | Links | 849 |
 | `references/guides/emails--upgrading.md` | Upgrading | 1762 |
-| `references/guides/status-pages--overview.md` | A status page by private link | 516 |
+| `references/guides/status-pages--overview.md` | A status page by private link | 674 |
 | `references/guides/status-pages--what-the-page-shows.md` | What the page shows | 3166 |
-| `references/guides/status-pages--what-it-never-shows.md` | What it never shows | 1012 |
+| `references/guides/status-pages--ask-for-an-answer.md` | Ask for an answer | 4667 |
+| `references/guides/status-pages--what-it-never-shows.md` | What it never shows | 1106 |
 | `references/guides/status-pages--send-the-link.md` | Send the link | 1296 |
 | `references/guides/status-pages--when-a-link-ends.md` | When a link ends | 779 |
-| `references/guides/status-pages--what-staff-do.md` | What staff do | 773 |
+| `references/guides/status-pages--what-staff-do.md` | What staff do | 855 |
 | `references/guides/status-pages--what-keeps-the-link-private.md` | What keeps the link private | 723 |
 | `references/guides/public-access--overview.md` | An app's public access | 539 |
 | `references/guides/public-access--what-the-install-shows-first.md` | What the install shows first | 1590 |
@@ -89,6 +90,5 @@
 | `references/guides/public-access--the-emailed-code.md` | The emailed code | 4418 |
 | `references/guides/public-access--signing-in-with-an-emailed-link.md` | Signing in with an emailed link | 1744 |
 | `references/guides/public-access--a-link-that-opens-one-row.md` | A link that opens one row | 1800 |
-| `references/guides/public-access--rows-reached-through-their-parent.md` | Rows reached through their parent | 846 |
 
 More: `references/guides/INDEX-3.md`

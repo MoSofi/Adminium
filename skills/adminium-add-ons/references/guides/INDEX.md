@@ -55,12 +55,13 @@
 | `references/guides/emails--emails-that-list-rows.md` | Emails that list rows | 7245 |
 | `references/guides/emails--links.md` | Links | 849 |
 | `references/guides/emails--upgrading.md` | Upgrading | 1762 |
-| `references/guides/status-pages--overview.md` | A status page by private link | 516 |
+| `references/guides/status-pages--overview.md` | A status page by private link | 674 |
 | `references/guides/status-pages--what-the-page-shows.md` | What the page shows | 3166 |
-| `references/guides/status-pages--what-it-never-shows.md` | What it never shows | 1012 |
+| `references/guides/status-pages--ask-for-an-answer.md` | Ask for an answer | 4667 |
+| `references/guides/status-pages--what-it-never-shows.md` | What it never shows | 1106 |
 | `references/guides/status-pages--send-the-link.md` | Send the link | 1296 |
 | `references/guides/status-pages--when-a-link-ends.md` | When a link ends | 779 |
-| `references/guides/status-pages--what-staff-do.md` | What staff do | 773 |
+| `references/guides/status-pages--what-staff-do.md` | What staff do | 855 |
 | `references/guides/status-pages--what-keeps-the-link-private.md` | What keeps the link private | 723 |
 | `references/guides/postings--overview.md` | Rows that post into an add-on's ledger | 874 |
 | `references/guides/postings--a-posting.md` | A posting | 1971 |
@@ -85,6 +86,5 @@
 | `references/guides/inventory--the-stock-tab.md` | The Stock tab | 431 |
 | `references/guides/inventory--roles.md` | Roles | 700 |
 | `references/guides/inventory--when-inventory-cannot-answer.md` | When Inventory cannot answer | 581 |
-| `references/guides/inventory--sample-data.md` | Sample data | 567 |
 
 More: `references/guides/INDEX-2.md`
