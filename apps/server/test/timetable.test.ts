@@ -311,7 +311,7 @@ for (const [dialect, available] of LEGS) {
     it('lets what a person does between the look and the write stand', async () => {
       const one = await slot({ starts: '05:00' });
       await s.jobs();
-      const [a, b] = (await s.classes(one['id'])) as [{ id: number }, { id: number }];
+      const [a, b] = (await s.classes(one['id'])).map((row) => ({ id: row.id })) as [{ id: number }, { id: number }];
       const plain = deps.writes;
       const once = new Set<string>();
       const between = async (key: number, act: () => Promise<unknown>) => {

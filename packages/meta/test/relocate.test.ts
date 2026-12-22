@@ -11,7 +11,7 @@
  */
 
 import { sql } from 'kysely';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import {
   MetaStoreNotEmptyError,
@@ -44,7 +44,7 @@ import {
   workspacesRepo,
   type MetaDb,
 } from '../src/index.js';
-import { TEST_DIALECTS, type TestDb } from './helpers/db.js';
+import { TEST_DIALECTS, type PreparedDb, type TestDb } from './helpers/db.js';
 
 /** Repos never see key material; the copy never decrypts. Reversible is enough. */
 const crypto = {
@@ -202,12 +202,21 @@ for (const source of available) {
     describe(`copyMetaStore [${source.name} → ${target.name}]`, () => {
       let from: TestDb;
       let to: TestDb;
+      /** Each side set up once and copied for each test: a seeded store, and one with its tables alone. */
+      let seeded: PreparedDb;
+      let bare: PreparedDb;
 
+      beforeAll(async () => {
+        seeded = await source.prepare(seed);
+        bare = await target.prepare((meta) => applyMigrations(meta.db, { dialect: meta.dialect }));
+      }, 120_000);
+      afterAll(async () => {
+        await seeded?.destroy();
+        await bare?.destroy();
+      });
       beforeEach(async () => {
-        from = await source.make();
-        to = await target.make();
-        await seed(from.meta);
-        await applyMigrations(to.meta.db, { dialect: to.meta.dialect });
+        from = await seeded.copy();
+        to = await bare.copy();
       });
       afterEach(async () => {
         await from.destroy();
@@ -434,10 +443,15 @@ for (const dialect of available) {
   const slow = dialect.name === 'mysql' ? 120_000 : undefined;
   describe(`parkAdminiumTables [${dialect.name}]`, slow === undefined ? {} : { timeout: slow }, () => {
     let db: TestDb;
+    let seeded: PreparedDb;
+    beforeAll(async () => {
+      seeded = await dialect.prepare(seed);
+    }, slow);
+    afterAll(async () => {
+      await seeded?.destroy();
+    });
     beforeEach(async () => {
-      db = await dialect.make();
-      await applyMigrations(db.meta.db, { dialect: db.meta.dialect });
-      await seed(db.meta);
+      db = await seeded.copy();
     }, slow);
     afterEach(async () => {
       await db.destroy();
