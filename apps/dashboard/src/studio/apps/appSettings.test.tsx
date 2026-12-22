@@ -223,7 +223,7 @@ function stubFetch() {
       if (url === '/api/v1/apps/pos/enable') return Promise.resolve(jsonResponse(200, { key: 'pos', status: 'installed' }));
       if (url === '/api/v1/apps/pos/domains') return Promise.resolve(jsonResponse(200, { domains: {} }));
       if (url === '/api/v1/public-api' && method === 'PUT') {
-        if (publicApiReply.enabled === true) settings = { ...settings, publicAccess: { ...settings.publicAccess, apiOn: true, granted: true } };
+        if (publicApiReply.enabled === true) settings = { ...settings, publicAccess: { ...(settings.publicAccess as Record<string, unknown>), apiOn: true, granted: true } };
         return Promise.resolve(jsonResponse(200, publicApiReply));
       }
       if (url.startsWith('/api/v1/connections')) return Promise.resolve(jsonResponse(200, { connections: [] }));
