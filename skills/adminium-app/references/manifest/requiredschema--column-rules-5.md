@@ -2,6 +2,12 @@
 
 # Manifest spec: requiredSchema — Column rules
 
+```json
+{ "ref": "subtotal", "type": "money", "default": 0,
+  "rules": { "rollup": { "from": "ticket_items", "via": "ticket_id", "sum": "unit_price",
+                         "times": "qty", "unlessSet": "voided_at" } } }
+```
+
 #### Links to some rows
 
 `linkable` says that a foreign key names only a row meeting some conditions: a quote line names a
