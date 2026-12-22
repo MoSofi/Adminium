@@ -1289,6 +1289,13 @@ export const SETTINGS_REGISTRY = {
    * over. Instance state: not portable, and never archived.
    */
   'addOns.trustCarriedOver': def<boolean>(z.boolean(), false, 'Whether add-on packages installed before vouching was widened were carried over'),
+  /**
+   * The connections whose times worked out from a followed copy (the evening
+   * before a show, on its tickets) were looked through once, and those left
+   * behind before 0.4.11 put right (`crud/followed-moments-right.ts`).
+   * Instance state: not portable, and never archived.
+   */
+  'apps.followedMomentsRight': def<string[]>(z.array(z.string()), [], 'The connections whose times worked out from a followed column were put right'),
 } as const;
 
 export type SettingsRegistry = typeof SETTINGS_REGISTRY;

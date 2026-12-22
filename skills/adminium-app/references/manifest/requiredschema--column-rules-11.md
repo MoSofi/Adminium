@@ -4,7 +4,7 @@
 
 While they are written, anyone who saves one of those rows waits; reading, and saving any other row,
 does not. On a database next to the server, 50,000 rows that take the same value need one to two
-seconds, and 10,000 with a value each about two and a half. A slower or distant one needs more.
+seconds, and 10,000 with a value each about two. A slower or distant one needs more.
 
 Since Adminium 0.4.12 the rows of a bulk edit or a public batch and what follows them are one save
 too, so both numbers hold for all of its rows together. Past them it is refused, `409`
