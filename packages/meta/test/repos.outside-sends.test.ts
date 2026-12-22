@@ -124,6 +124,99 @@ for (const dialect of TEST_DIALECTS) {
       expect(await repo.fresh(channel.id, 'takings', ['d1'])).toEqual(['d1']);
     });
 
+    it('one a person left out comes back, with what hung on it; one only written down does not', async () => {
+      const base = await made('1', { as: 'prepared', day: '2026-02-01' });
+      const paid = await made('p1', { kind: 'payment', as: 'prepared', needsId: base });
+      expect(await repo.leaveOut(base, 'Booked by hand', 'usr', T0, 'before-start')).toBe(true);
+      expect(await repo.send(base)).toMatchObject({ state: 'left-out', code: 'before-start', reason: 'Booked by hand', settledBy: 'usr' });
+      // What hung on it goes the same way, and nobody is asked.
+      await repo.stopOrphans(channel.id, T0);
+      expect(await repo.send(paid)).toMatchObject({ state: 'left-out', code: 'before-start', reason: null });
+      expect(await repo.untold(channel.id, T0, 10)).toEqual([]);
+      expect(await repo.putBack(base, 'usr2', T0 + 1)).toBe(true);
+      expect(await repo.send(base)).toMatchObject({ state: 'prepared', code: null, reason: null, settledBy: 'usr2' });
+      expect(await repo.send(paid)).toMatchObject({ state: 'prepared', code: null });
+      expect(await repo.putBack(base, 'usr', T0)).toBe(false);
+      const written = await made('w', { as: 'left-out', code: 'opening' });
+      expect(await repo.putBack(written, 'usr', T0)).toBe(false);
+      expect(await state(written)).toBe('left-out');
+    });
+
+    it('one left out with a document outside comes back as what is still to be settled', async () => {
+      const id = await made('1');
+      const held = await claimed();
+      await repo.settle(held.id, 'me', 'looking', { to: 'needs-you', code: 'differs', remoteId: 'doc-1' }, T0);
+      expect(await repo.leaveOut(id, 'Seen to', 'usr', T0)).toBe(true);
+      expect(await repo.putBack(id, 'usr', T0)).toBe(true);
+      expect(await repo.send(id)).toMatchObject({ state: 'needs-you', code: 'differs', remoteId: 'doc-1' });
+      expect(await yes(id)).toBe('moved-on');
+    });
+
+    it('a row taken out waits in a send of its own, or nothing is taken out', async () => {
+      const id = await made('d', { kind: 'takings', as: 'prepared', parts: [part('1', 'sale'), part('1', 'money'), part('2', 'sale')] });
+      const alone = (row: string, source = `d~${row}`): PrepareInput => item(source, { kind: 'takings', mark: `MARK${row}000`, parts: [part(row, 'sale'), part(row, 'money')], bodyHash: 'c'.repeat(64) });
+      expect(await repo.setApart(id, 'z'.repeat(64), [alone('1')], 'Wrong', 'usr', T0)).toBe('moved-on');
+      expect(await repo.setApart(id, figures.bodyHash, [alone('1')], 'Wrong', 'usr', T0)).toBe('done');
+      expect((await repo.partsOf(id)).map((one) => one.rowKey)).toEqual(['2']);
+      const apart = (await repo.bySource(channel.id, 'takings', 'd~1'))!;
+      expect(apart).toMatchObject({ state: 'left-out', code: 'apart', reason: 'Wrong', settledBy: 'usr' });
+      expect((await repo.partsOf(apart.id)).map((one) => [one.rowKey, one.aspect]).sort()).toEqual([['1', 'money'], ['1', 'sale']]);
+      // The second cannot be written, so the first is not either.
+      expect(await repo.setApart(id, figures.bodyHash, [alone('2'), alone('1', 'again')], 'Wrong', 'usr', T0)).toBe('row-taken');
+      expect((await repo.partsOf(id)).map((one) => one.rowKey)).toEqual(['2']);
+      expect(await repo.bySource(channel.id, 'takings', 'd~2')).toBeNull();
+      expect(await repo.putBack(apart.id, 'usr', T0)).toBe(true);
+    });
+
+    it('forgets what was only written down, and nothing a person said', async () => {
+      const written = await made('1', { as: 'left-out', code: 'own-books' });
+      const other = await made('2', { as: 'left-out', code: 'opening' });
+      const byHand = await made('3', { as: 'prepared' });
+      await repo.leaveOut(byHand, 'No', 'usr', T0, 'own-books');
+      expect(await repo.forgetWritten(channel.id, 'own-books')).toBe(1);
+      expect(await repo.send(written)).toBeNull();
+      expect(await state(other)).toBe('left-out');
+      expect(await state(byHand)).toBe('left-out');
+      expect(await repo.fresh(channel.id, 'invoice', ['1', '2', '3'])).toEqual(['1']);
+      expect(await repo.prepare(item('1'), T0)).toMatchObject({ made: true });
+    });
+
+    it('takes another first day only while nothing went and nobody decided', async () => {
+      await made('1', { as: 'prepared' });
+      await made('2', { as: 'left-out', code: 'opening' });
+      await repo.takeLease(channel.id, 'me', T0, T0 + MIN);
+      expect(await repo.restart(channel.id, '2026-04-01', T0)).toBe('busy');
+      expect(await repo.restart(channel.id, '2026-04-01', T0 + 2 * MIN)).toBe('done');
+      expect(await repo.channel(channel.id)).toMatchObject({ startDay: '2026-04-01' });
+      expect(await repo.counts(channel.id)).toEqual({});
+      const id = await made('1', { as: 'prepared' });
+      await made('3', { as: 'prepared' });
+      await repo.leaveOut(id, 'No', 'usr', T0);
+      expect(await repo.restart(channel.id, '2026-05-01', T0 + 2 * MIN)).toBe('too-late');
+      // Too late changes nothing at all.
+      expect(await repo.channel(channel.id)).toMatchObject({ startDay: '2026-04-01' });
+      expect(await repo.counts(channel.id)).toEqual({ prepared: 1, 'left-out': 1 });
+    });
+
+    it('lists by day, the newest first, a page at a time', async () => {
+      for (const [source, day] of [['1', '2026-03-01'], ['2', '2026-03-03'], ['3', '2026-03-02'], ['4', '2026-03-02']] as const) await made(source, { day, as: source === '1' ? 'approved' : 'prepared' });
+      const first = await repo.list(channel.id, { limit: 2 });
+      const rest = await repo.list(channel.id, { after: first.at(-1)!, limit: 5 });
+      expect([...first, ...rest].map((one) => one.day)).toEqual(['2026-03-03', '2026-03-02', '2026-03-02', '2026-03-01']);
+      expect(new Set([...first, ...rest].map((one) => one.id)).size).toBe(4);
+      expect(await repo.list(channel.id, { states: ['approved'], kinds: ['invoice'], limit: 5 })).toHaveLength(1);
+      expect(await repo.list(channel.id, { kinds: ['payment'], limit: 5 })).toEqual([]);
+      const held = await claimed();
+      expect(await repo.lastSent(channel.id)).toBeNull();
+      await repo.settle(held.id, 'me', 'looking', { to: 'sent', how: 'found', remoteId: 'doc-1', remoteVersion: null }, T0);
+      expect(await repo.lastSent(channel.id)).toMatchObject({ id: held.id });
+      expect(await repo.list(channel.id, { drifted: true, limit: 5 })).toEqual([]);
+      await repo.looked(held.id, 'void', T0);
+      expect(await repo.list(channel.id, { drifted: true, limit: 5 })).toHaveLength(1);
+      expect(await repo.drifted(channel.id)).toBe(1);
+      expect((await repo.channelsOf('books')).map((one) => one.id)).toEqual([channel.id]);
+    });
+
     it('one that is written down and never sent stays so', async () => {
       const id = await made('open', { kind: 'opening', as: 'left-out', code: 'opening' });
       expect(await repo.send(id)).toMatchObject({ state: 'left-out', code: 'opening' });
@@ -151,10 +244,10 @@ for (const dialect of TEST_DIALECTS) {
       // Approved: neither stuck nor gone any more by these doors.
       await repo.stick(id, { code: 'no-match' }, T0);
       await repo.stick('ous_none', { code: 'no-match' }, T0);
-      await repo.dropGone(id, T0);
+      await repo.drop(id, 'gone', T0);
       expect(await state(id)).toBe('approved');
       const gone = await made('2', { as: 'prepared' });
-      await repo.dropGone(gone, T0);
+      await repo.drop(gone, 'gone', T0);
       expect(await repo.send(gone)).toMatchObject({ state: 'left-out', code: 'gone' });
     });
 

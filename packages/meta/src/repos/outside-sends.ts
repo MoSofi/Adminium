@@ -235,6 +235,46 @@ const partRow = (channelId: string, sendId: string, part: OutsidePart) => ({ id:
 
 const NO_CODE = { code: null, part: null, ref: null } as const;
 
+/** Left out because it is older than the start: what hangs on it goes the same way, and nobody is asked. */
+export const OUTSIDE_BEFORE_START = 'before-start';
+/** Taken out of another send by a person. */
+export const OUTSIDE_APART = 'apart';
+
+/** The row of a send nobody has seen before. */
+function newRow({ parts: _parts, as, code, needsId, correctsId, ...rest }: PrepareInput, at: number): Selectable<AdminiumOutsideSendsTable> {
+  return {
+    id: newId('ous'),
+    ...rest,
+    asDay: null,
+    state: typeof as === 'object' ? 'needs-you' : as,
+    approvedBy: null,
+    approvedAt: as === 'approved' ? at : null,
+    needsId: needsId ?? null,
+    correctsId: correctsId ?? null,
+    nextAt: at,
+    tries: 0,
+    claim: null,
+    claimUntil: null,
+    putAt: null,
+    puts: 0,
+    ...(typeof as === 'object' ? { code: as.code, part: as.part ?? null, ref: as.ref ?? null } : { ...NO_CODE, code: code ?? null }),
+    remoteId: null,
+    remoteVersion: null,
+    how: null,
+    sentAt: null,
+    drift: null,
+    driftAt: null,
+    lookedAt: null,
+    toldAt: null,
+    reason: null,
+    settledBy: null,
+    createdAt: at,
+    updatedAt: at,
+  };
+}
+
+class RestartRefused extends Error {}
+
 export function outsideSendsRepo(meta: MetaDb) {
   const { db } = meta;
 
@@ -378,8 +418,41 @@ export function outsideSendsRepo(meta: MetaDb) {
       }
     },
 
+    /**
+     * Another first day, while nothing has been asked for outside and no
+     * person has decided about anything: what was written down is forgotten
+     * and collected anew. `busy`: a sender is at work on it now.
+     */
+    async restart(id: string, startDay: string, at: number): Promise<'done' | 'busy' | 'too-late'> {
+      return db.transaction().execute(async (trx) => {
+        const row = trx.updateTable('adminium_outside_channels').where('id', '=', id).where((eb) => eb.or([eb('leaseUntil', 'is', null), eb('leaseUntil', '<=', at)]));
+        if (affected((await row.set({ startDay, updatedAt: at }).executeTakeFirst()).numUpdatedRows) !== 1) return 'busy' as const;
+        await trx
+          .deleteFrom('adminium_outside_sends')
+          .where('channelId', '=', id)
+          .where('state', 'in', ['prepared', 'needs-you', 'left-out', 'closed-month'])
+          .where('remoteId', 'is', null)
+          .where('putAt', 'is', null)
+          .where('puts', '=', 0)
+          .where('reason', 'is', null)
+          .where('settledBy', 'is', null)
+          .execute();
+        const left = await trx.selectFrom('adminium_outside_sends').select('id').where('channelId', '=', id).limit(1).executeTakeFirst();
+        if (left !== undefined) throw new RestartRefused();
+        return 'done' as const;
+      }).catch((error: unknown) => {
+        if (error instanceof RestartRefused) return 'too-late' as const;
+        throw error;
+      });
+    },
+
     async closeChannel(id: string, at: number): Promise<void> {
       await db.updateTable('adminium_outside_channels').set({ state: 'closed', updatedAt: at }).where('id', '=', id).execute();
+    },
+
+    /** Every line of a kind, the closed ones too. */
+    async channelsOf(kind: string): Promise<OutsideChannel[]> {
+      return (await db.selectFrom('adminium_outside_channels').selectAll().where('kind', '=', kind).orderBy('id').execute()).map(channelOf);
     },
 
     async openChannels(): Promise<OutsideChannel[]> {
@@ -477,38 +550,9 @@ export function outsideSendsRepo(meta: MetaDb) {
      * day that could not be written must be seen, not skipped.
      */
     async prepare(input: PrepareInput, at: number): Promise<Prepared> {
-      const { parts, as, code, needsId, correctsId, ...rest } = input;
-      const stuck = typeof as === 'object' ? { code: as.code, part: as.part ?? null, ref: as.ref ?? null } : null;
-      const id = newId('ous');
-      const row: Selectable<AdminiumOutsideSendsTable> = {
-        id,
-        ...rest,
-        asDay: null,
-        state: typeof as === 'object' ? 'needs-you' : as,
-        approvedBy: null,
-        approvedAt: as === 'approved' ? at : null,
-        needsId: needsId ?? null,
-        correctsId: correctsId ?? null,
-        nextAt: at,
-        tries: 0,
-        claim: null,
-        claimUntil: null,
-        putAt: null,
-        puts: 0,
-        ...(stuck ?? { ...NO_CODE, code: code ?? null }),
-        remoteId: null,
-        remoteVersion: null,
-        how: null,
-        sentAt: null,
-        drift: null,
-        driftAt: null,
-        lookedAt: null,
-        toldAt: null,
-        reason: null,
-        settledBy: null,
-        createdAt: at,
-        updatedAt: at,
-      };
+      const { parts } = input;
+      const row = newRow(input, at);
+      const { id } = row;
       const known = async () => (await db.selectFrom('adminium_outside_sends').select('id').where('channelId', '=', input.channelId).where('kind', '=', input.kind).where('source', '=', input.source).executeTakeFirst()) !== undefined;
       if (await known()) return { made: false, why: 'known' };
       try {
@@ -543,11 +587,11 @@ export function outsideSendsRepo(meta: MetaDb) {
       await db.updateTable('adminium_outside_sends').set({ updatedAt: at }).where('id', '=', id).execute();
     },
 
-    /** The rows of one that never went are gone. */
-    async dropGone(id: string, at: number): Promise<void> {
+    /** One that never went is not to go: its rows are gone, or it is older than the start. */
+    async drop(id: string, code: string, at: number): Promise<void> {
       await db
         .updateTable('adminium_outside_sends')
-        .set({ state: 'left-out', ...NO_CODE, code: 'gone', updatedAt: at })
+        .set({ state: 'left-out', ...NO_CODE, code, updatedAt: at })
         .where('id', '=', id)
         .where('state', 'in', ['prepared', 'needs-you'])
         .where('remoteId', 'is', null)
@@ -637,11 +681,11 @@ export function outsideSendsRepo(meta: MetaDb) {
       return affected(done.numUpdatedRows) === 1;
     },
 
-    /** Never goes. Refused while a create has no known end: it may be there. */
-    async leaveOut(id: string, reason: string, by: string, at: number): Promise<boolean> {
+    /** Never goes. Refused while a create has no known end: it may be there. `code`: a reason of the sender's own beside it. */
+    async leaveOut(id: string, reason: string, by: string, at: number, code?: string): Promise<boolean> {
       const done = await db
         .updateTable('adminium_outside_sends')
-        .set({ state: 'left-out', reason: reason.slice(0, 500), settledBy: by, updatedAt: at })
+        .set({ state: 'left-out', reason: reason.slice(0, 500), settledBy: by, updatedAt: at, ...(code === undefined ? {} : { ...NO_CODE, code }) })
         .where('id', '=', id)
         .where('state', 'in', ['prepared', 'approved', 'needs-you', 'closed-month'])
         .where('putAt', 'is', null)
@@ -662,6 +706,73 @@ export function outsideSendsRepo(meta: MetaDb) {
         .where((eb) => eb.or([eb('remoteId', 'is not', null), eb.and([eb('code', '=', 'number-used'), eb('ref', 'is not', null)])]))
         .executeTakeFirst();
       return affected(done.numUpdatedRows) === 1;
+    },
+
+    /**
+     * Takes a person's "leave it out" back: it waits again, and so does what
+     * hung on it. Never for one that was only ever written down: nobody left
+     * that out, and it has no reason.
+     */
+    async putBack(id: string, by: string, at: number): Promise<boolean> {
+      return db.transaction().execute(async (trx) => {
+        const back = trx.updateTable('adminium_outside_sends').where('id', '=', id).where('state', '=', 'left-out').where('reason', 'is not', null);
+        const clean = { reason: null, settledBy: by, toldAt: null, updatedAt: at };
+        const done = await back.set({ ...clean, state: 'prepared', approvedBy: null, approvedAt: null, ...NO_CODE }).where('remoteId', 'is', null).executeTakeFirst();
+        if (affected(done.numUpdatedRows) !== 1) {
+          // There is a document outside that was not as it should be: that is still to be settled.
+          const there = await back.set({ ...clean, state: 'needs-you', code: 'differs' }).where('remoteId', 'is not', null).executeTakeFirst();
+          if (affected(there.numUpdatedRows) !== 1) return false;
+        }
+        await trx
+          .updateTable('adminium_outside_sends')
+          .set({ state: 'prepared', approvedBy: null, approvedAt: null, ...NO_CODE, toldAt: null, updatedAt: at })
+          .where('needsId', '=', id)
+          .where('putAt', 'is', null)
+          .where('remoteId', 'is', null)
+          .where((eb) => eb.or([eb.and([eb('state', '=', 'left-out'), eb('code', '=', OUTSIDE_BEFORE_START), eb('reason', 'is', null)]), eb.and([eb('state', '=', 'needs-you'), eb('code', '=', 'base-left-out')])]))
+          .execute();
+        return true;
+      });
+    },
+
+    /**
+     * Takes rows out of a waiting send. Each becomes a send of its own that is
+     * left out and holds its row, so no other send can book it; the first one
+     * waits to be looked at anew. All of it or nothing.
+     */
+    async setApart(id: string, was: string, apart: readonly PrepareInput[], reason: string, by: string, at: number): Promise<Rewritten> {
+      try {
+        return await db.transaction().execute(async (trx) => {
+          const done = await trx
+            .updateTable('adminium_outside_sends')
+            .set({ state: 'prepared', approvedBy: null, approvedAt: null, ...NO_CODE, toldAt: null, updatedAt: at })
+            .where('id', '=', id)
+            .where('state', 'in', ['prepared', 'needs-you', 'closed-month'])
+            .where('bodyHash', '=', was)
+            .where('remoteId', 'is', null)
+            .where('putAt', 'is', null)
+            .executeTakeFirst();
+          if (affected(done.numUpdatedRows) !== 1) return 'moved-on';
+          for (const input of apart) {
+            for (const part of input.parts) {
+              await trx.deleteFrom('adminium_outside_parts').where('sendId', '=', id).where('connectionId', '=', part.connectionId).where('tableName', '=', part.tableName).where('rowKey', '=', part.rowKey).execute();
+            }
+            const row = newRow({ ...input, as: 'left-out', code: OUTSIDE_APART }, at);
+            await trx.insertInto('adminium_outside_sends').values({ ...row, reason: reason.slice(0, 500), settledBy: by }).execute();
+            for (const part of input.parts) await trx.insertInto('adminium_outside_parts').values(partRow(input.channelId, row.id, part)).execute();
+          }
+          return 'done';
+        });
+      } catch (error) {
+        if (!isDuplicateKeyError(error)) throw error;
+        return 'row-taken';
+      }
+    },
+
+    /** Forgets what was only written down for `code` and by nobody's hand, so it is collected anew under another answer. */
+    async forgetWritten(channelId: string, code: string): Promise<number> {
+      const done = await db.deleteFrom('adminium_outside_sends').where('channelId', '=', channelId).where('state', '=', 'left-out').where('code', '=', code).where('reason', 'is', null).where('remoteId', 'is', null).where('putAt', 'is', null).executeTakeFirst();
+      return affected(done.numDeletedRows);
     },
 
     /** Forgets one that never went anywhere, so its source is collected anew with what is true now. */
@@ -771,22 +882,22 @@ export function outsideSendsRepo(meta: MetaDb) {
       return freed;
     },
 
-    /** Sends whose base will never be sent: each waits for a person instead of for ever. */
+    /** Sends whose base will never be sent: each waits for a person instead of for ever. One older than the start takes them along. */
     async stopOrphans(channelId: string, at: number): Promise<number> {
       const rows = await db
         .selectFrom('adminium_outside_sends as s')
         .leftJoin('adminium_outside_sends as base', 'base.id', 's.needsId')
-        .select('s.id')
+        .select(['s.id', 'base.code'])
         .where('s.channelId', '=', channelId)
         .where('s.state', 'in', ['prepared', 'approved'])
         .where('s.needsId', 'is not', null)
         .where((eb) => eb.or([eb('base.id', 'is', null), eb('base.state', '=', 'left-out')]))
         .execute();
       let stopped = 0;
-      for (const { id } of rows) {
+      for (const { id, code } of rows) {
         const done = await db
           .updateTable('adminium_outside_sends')
-          .set({ state: 'needs-you', ...NO_CODE, code: 'base-left-out', toldAt: null, updatedAt: at })
+          .set({ ...(code === OUTSIDE_BEFORE_START ? { state: 'left-out', ...NO_CODE, code } : { state: 'needs-you', ...NO_CODE, code: 'base-left-out' }), toldAt: null, updatedAt: at })
           .where('id', '=', id)
           .where('state', 'in', ['prepared', 'approved'])
           .executeTakeFirst();
@@ -837,6 +948,29 @@ export function outsideSendsRepo(meta: MetaDb) {
 
     async markTold(ids: readonly string[], at: number): Promise<void> {
       if (ids.length > 0) await db.updateTable('adminium_outside_sends').set({ toldAt: at }).where('id', 'in', [...ids]).execute();
+    },
+
+    /** A page of sends, the newest day first. `after`: the last one of the page before. */
+    async list(channelId: string, of: { states?: readonly OutsideSendState[]; kinds?: readonly string[]; drifted?: boolean; after?: { day: string; id: string } | null; limit: number }): Promise<OutsideSend[]> {
+      let read = sends(channelId);
+      if (of.states !== undefined) read = read.where('state', 'in', [...of.states]);
+      if (of.kinds !== undefined) read = read.where('kind', 'in', [...of.kinds]);
+      if (of.drifted === true) read = read.where('drift', 'is not', null);
+      const after = of.after;
+      if (after != null) read = read.where((eb) => eb.or([eb('day', '<', after.day), eb.and([eb('day', '=', after.day), eb('id', '<', after.id)])]));
+      return (await read.orderBy('day', 'desc').orderBy('id', 'desc').limit(of.limit).execute()).map(sendOf);
+    },
+
+    /** The one that arrived last. */
+    async lastSent(channelId: string): Promise<OutsideSend | null> {
+      const row = await sends(channelId).where('state', '=', 'sent').orderBy('sentAt', 'desc').orderBy('id', 'desc').limit(1).executeTakeFirst();
+      return row === undefined ? null : sendOf(row);
+    },
+
+    /** How many that arrived are no longer as they were. */
+    async drifted(channelId: string): Promise<number> {
+      const row = await db.selectFrom('adminium_outside_sends').select((eb) => eb.fn.countAll().as('n')).where('channelId', '=', channelId).where('state', '=', 'sent').where('drift', 'is not', null).executeTakeFirst();
+      return Number(row?.n ?? 0);
     },
 
     /** How many sends stand where. */
