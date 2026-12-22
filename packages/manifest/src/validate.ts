@@ -19,7 +19,7 @@ import {
   PHONE_SIDE,
   PUBLIC_PICTURE_MAX_BYTES,
 } from './schema.js';
-import { plainTextLengthWarnings, type ChildEntry, type PublicAccess } from './public-access.js';
+import { heldColumns, plainTextLengthWarnings, type ChildEntry, type PublicAccess } from './public-access.js';
 import { ledgerIndexIssues } from './ledger-indexes.js';
 import { tableShapeIssues } from './table-shapes.js';
 
@@ -202,6 +202,8 @@ export function manifestWarnings(manifest: Manifest): ManifestIssue[] {
   out.push(...createEntryWarnings(manifest.publicAccess ?? [], manifest.requiredSchema?.tables ?? []));
   // A plain-text column longer than its plain text takes: the end of what a guest types is refused.
   out.push(...plainTextLengthWarnings(manifest.publicAccess ?? [], manifest.requiredSchema?.tables ?? []));
+  // A create that names a row only holders see, and asks nobody whether its writer holds it.
+  out.push(...gatedReferenceWarnings(manifest.publicAccess ?? [], manifest.requiredSchema?.tables ?? []));
   // A picture visitors see, in a column that takes files larger than one served to them.
   out.push(...pictureSizeWarnings(manifest.publicAccess ?? [], manifest.requiredSchema?.tables ?? []));
   // A capped balance worked out from a formula whose columns stay open while the capped rows exist.
@@ -220,6 +222,60 @@ export function manifestWarnings(manifest: Manifest): ManifestIssue[] {
   });
   return out;
 }
+
+/**
+ * Advice about a create that lets its writer point at rows only holders see. A create seen with a parent, one held by
+ * the row it names, and one that goes the way of an order check that the person may see each row they name; a plain
+ * create does not, so a number that exists is taken and one that does not is refused, and counting up tells them which
+ * rows there are.
+ */
+export function gatedReferenceWarnings(
+  publicAccess: readonly PublicAccess[],
+  tables: readonly { ref: string; columns: readonly { ref: string; type?: string | undefined; references?: string | undefined }[] }[],
+): ManifestIssue[] {
+  const out: ManifestIssue[] = [];
+  const keyOf = (entry: PublicAccess) => entry.key ?? '';
+  publicAccess.forEach((entry, e) => {
+    if (!entry.methods.includes('POST') || entry.visibleWith !== undefined || checksWhatItNames(entry)) return;
+    const judged = entry.holds === undefined ? [] : heldColumns(entry.holds);
+    for (const column of tables.find((table) => table.ref === entry.table)?.columns ?? []) {
+      if (column.references === undefined || judged.includes(column.ref) || entry.writable?.includes(column.ref) !== true) continue;
+      const readers = publicAccess.filter((one) => one.table === column.references && one.methods.includes('GET') && keyOf(one) === keyOf(entry));
+      const gated = readers.some((one) => one.holds !== undefined);
+      // Rows anyone may list tell nobody anything.
+      if (!gated || readers.some(readByAll)) continue;
+      out.push({
+        path: `publicAccess.${String(e)}.writable`,
+        message:
+          `"${entry.table}.${column.ref}" names a row of "${column.references}", which is open only to people who hold something, and this create does not check that its writer does: ` +
+          `they can learn which rows there are by trying numbers. Give the entry "clientKey", which has every row it names checked, or hold it through that row (holds.via)`,
+      });
+    }
+  });
+  return out;
+}
+
+/** Whether a create goes the way of an order, whose every reference is checked against what the person may see. */
+const checksWhatItNames = (entry: PublicAccess): boolean =>
+  Object.keys(entry.children ?? {}).length > 0 ||
+  entry.dryRun === true ||
+  entry.expect !== undefined ||
+  entry.clientKey !== undefined ||
+  entry.identity !== undefined ||
+  entry.shareLink !== undefined ||
+  (entry.agrees?.length ?? 0) > 0 ||
+  entry.pay === true;
+
+/** Whether an entry lists its rows to whoever asks. */
+const readByAll = (entry: PublicAccess): boolean =>
+  entry.holds === undefined &&
+  entry.claim === undefined &&
+  entry.claimedBy === undefined &&
+  entry.heldBy === undefined &&
+  entry.visibleWith === undefined &&
+  entry.unlockBy === undefined &&
+  entry.family === undefined &&
+  entry.ofStaff === undefined;
 
 /** A size in MiB as people read it: `5 MiB`, `7.5 MiB`. */
 const mebibytes = (bytes: number): string => `${String(Math.round((bytes / (1024 * 1024)) * 10) / 10)} MiB`;

@@ -162,7 +162,8 @@ import { readInstant } from '../../crud/moments.js';
 import { askedChildLogin, childLoginOf, childLoginsFor, endChildLoginsFor, keepStandIn, sendChildLogin, sendChildLoginAgain, standInOf, takeBackChildLogin, tellGuardians, type ChildLogin, type WaitingLogin } from '../../public-api/child-login.js';
 import { countFamilyMail, familyMailSubject } from '../../public-api/family-mail.js';
 import { invitationExpired } from '../../crud/guardian-links.js';
-import { firstAccessOf, gatedColumns, holdingOf, holdingRow, type HoldsAnswer, type HoldsTarget } from '../../public-api/holds.js';
+import { gatedReadOf } from '../../public-api/gated-read.js';
+import { firstAccessOf, gatedColumns, holdingOf, holdingRow, type HoldsAnswer } from '../../public-api/holds.js';
 import { addressesOf, hashToken, normaliseToken, stillOpen, tokenClaimOf, tokenSessionOpen, type TokenClaim, type TokenGrant } from '../../public-api/token-claim.js';
 import { addOnSettingsParams, addOnSettingsReply, publicAddOnSettings } from '../../public-api/add-on-settings.js';
 import { createClassroomIndex, seatsFor, type ClassroomIndex } from '../../public-api/classrooms.js';
@@ -197,7 +198,7 @@ import {
   type SignInLinkDeps,
   type SignInLinkJob,
 } from '../../public-api/sign-in-link.js';
-import { gatedOnTheWay, opensWithoutSession, parentOf, readerFor, referencesAllowed, visibilityOf, visibleCondition, type Visibility } from '../../public-api/visible-with.js';
+import { gatedOnTheWay, gatesNamedBy, opensWithoutSession, parentOf, readerFor, referencesAllowed, visibilityOf, visibleCondition, type HoldsOf, type Visibility } from '../../public-api/visible-with.js';
 import {
   CLAIM_SESSION_TTL_MS,
   KIOSK_SESSION_TTL_MS,
@@ -2286,6 +2287,34 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
   };
 
   /**
+   * What the person of this request holds, for any resource of the key open
+   * only to holders: worked out once each, as that resource's own read asks it.
+   */
+  const holdsOfRequest = (
+    request: FastifyRequest,
+    ok: { key: ResolvedKey; session: PublicSessionContext | null },
+    on: { view: SnapshotView; db: Kysely<SourceDatabase>; dialect: Dialect },
+  ): HoldsOf => {
+    const { view, db, dialect } = on;
+    const answers = new Map<string, Promise<HoldsAnswer>>();
+    const ask = async (resource: CompiledResource): Promise<HoldsAnswer> => {
+      if (resource.holds === undefined) return { kind: 'none' };
+      const claimed = ok.session === null || ok.session.kind === 'token' ? null : await claimedRowOf(ok);
+      const identity = ok.session === null ? undefined : ok.key.scope.byRef.get(ok.session.grant.ref);
+      const customerKey = claimed === null || identity === undefined ? null : rowKeyOf(view.table(identity.table), claimed);
+      const rehearsal = (await rehearsingPerson(request, meta, { sameOrigin: isSameOriginRequest, csrfOk: (one) => csrfHeaderMatches(one, csrfKey) })) !== null;
+      const zone = ok.key.scope.timezone;
+      const now = Date.now();
+      return holdingOf(resource.holds, { meta, db: db as never, view, dialect, connectionId: ok.key.connectionId, appKey: ok.key.managedBy, customerKey, rehearsing: rehearsal, now, timezone: zone, target: gatedReadOf(ok.key.scope, view, now) });
+    };
+    return (resource) => {
+      const known = answers.get(resource.ref) ?? ask(resource);
+      answers.set(resource.ref, known);
+      return known;
+    };
+  };
+
+  /**
    * Whether a signed-in person already holds as many open rows as the
    * endpoint's `maxOpen` allows: rows of theirs whose column is one of the
    * values (and, with `upcoming`, still ahead). Not asked without a session.
@@ -2583,30 +2612,12 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
      * and the app's rows, so it answers while payments are off; a row's own
      * link is no person. A read sees only the rows their plans cover.
      */
+    const holdsOf = holdsOfRequest(request, ok, { view, db, dialect });
     let holding: HoldsAnswer | null = null;
     // With `changes`, an update, a replace and a delete are gated as well: only a held row is changed.
     const gatedAction = action === 'read' || action === 'create' || action === 'batch' || (resource.holds?.changes === true && (action === 'update' || action === 'replace' || action === 'delete'));
     if (resource.holds !== undefined && gatedAction && opts.bypassClaimGate !== true) {
-      const claimed = ok.session === null || ok.session.kind === 'token' ? null : await claimedRowOf(ok);
-      const identity = ok.session === null ? undefined : ok.key.scope.byRef.get(ok.session.grant.ref);
-      const customerKey = claimed === null || identity === undefined ? null : rowKeyOf(view.table(identity.table), claimed);
-      const rehearsal = (await rehearsingPerson(request, meta, { sameOrigin: isSameOriginRequest, csrfOk: (one) => csrfHeaderMatches(one, csrfKey) })) !== null;
-      const zone = ok.key.scope.timezone;
-      const now = Date.now();
-      /*
-       * `via`: the key's gated read of the table the row names (its filters as of now): the entry it names by its
-       * ref, else the one entry of that table on the key that reads and holds. The install check keeps it to one.
-       */
-      const target = (tableId: string, ref?: string): HoldsTarget | null => {
-        const named = ref === undefined ? undefined : ok.key.scope.byRef.get(ref);
-        const found = ref === undefined ? [...ok.key.scope.byRef.values()].filter((one) => one.table === tableId && one.holds !== undefined && one.actions.has('read')) : named === undefined ? [] : [named];
-        if (found.length !== 1) return null;
-        const gated = found[0]!;
-        // A named entry reads that table with holds too, or it holds nothing.
-        if (gated.table !== tableId || gated.holds === undefined || !gated.actions.has('read')) return null;
-        return { holds: gated.holds!, where: mandatoryAt(gated.where, view.table(tableId), zone, new Date(now)) };
-      };
-      holding = await holdingOf(resource.holds, { meta, db: db as never, view, dialect, connectionId: ok.key.connectionId, appKey: ok.key.managedBy, customerKey, rehearsing: rehearsal, now, timezone: zone, target });
+      holding = await holdsOf(resource);
       if (holding.kind === 'none') {
         fail(reply, 403, 'PUBLIC_NOT_HOLDING', 'This is open to members only.');
         return null;
@@ -2614,6 +2625,8 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
       // What a person holds is theirs alone: never kept by a browser or a cache.
       personal.add(request);
     }
+    // What a new row may name: asked now, before its write holds the connection.
+    if (action === 'create' || action === 'batch') for (const gated of gatesNamedBy(ok.key.scope, view, resource)) await holdsOf(gated);
     return {
       resource,
       view,
@@ -2622,6 +2635,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
       dialect,
       /** What the person holds, on an entry open only to holders: a create's row must be one of it. */
       holding,
+      holdsOf,
       visibility: (resource.ofStaff === true ? { ...visibility, rows: await staffRowsTest(meta, ok.key.connectionId, view, table.id, request.user!.id) } : visibility) as Visibility & { reachable: true },
       /** Switched off in the app's settings, told only to a caller that deferred it: a retry may still replay. */
       switchedOff,
@@ -4112,7 +4126,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
             if (node.at.length === 0) rootRow = row;
             const unlocked = (reader: CompiledResource) => unlockedByRow(db, view, reader, table, rootRow, new Date(), ok.key.scope.timezone);
             // Every row a guest's value points at is one a read of this key shows them.
-            await judgeReadable({ db, dialect, view, scope: ok.key.scope, session: ok.session, table: of, values: row, columns: new Set([...(sent.get(place(node.at)) ?? [])].filter((c) => writableAt(node.at).has(c))), share: !dry, unlocked });
+            await judgeReadable({ db, dialect, view, scope: ok.key.scope, session: ok.session, holdsOf: found.holdsOf, table: of, values: row, columns: new Set([...(sent.get(place(node.at)) ?? [])].filter((c) => writableAt(node.at).has(c))), share: !dry, unlocked });
             const agrees = node.at.length === 0 ? (resource.agrees ?? []) : (entryAt(node.at)?.agrees ?? []);
             if (agrees.length === 0) return;
             const parentTable = node.at.length === 0 ? null : node.at.length === 2 ? table : tableOf(entryAt(node.at.slice(0, 2))!.table);
@@ -4325,7 +4339,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
            * told to anyone it says who holds a seat in another company's. The
            * write checks the reference again, inside its own transaction.
            */
-          const theirs = await referencesAllowed({ db: found.db as never, dialect: found.dialect, view: found.view, scope: ok.key.scope, session: ok.session, resource: found.resource, table: found.table, values, supplied: new Set(Object.keys(request.body.values)) });
+          const theirs = await referencesAllowed({ db: found.db as never, dialect: found.dialect, view: found.view, scope: ok.key.scope, session: ok.session, holdsOf: found.holdsOf, resource: found.resource, table: found.table, values, supplied: new Set(Object.keys(request.body.values)) });
           if (!theirs) return fail(reply, 400, 'PUBLIC_WRITE_REFUSED', 'That write was refused.');
           const refusal = await inviteRefusal({ db: found.db as never, view: found.view, dialect: found.dialect }, seatPlace, purchase, email, Date.now());
           if (refusal !== null) return fail(reply, 409, 'PUBLIC_SEATS_REFUSED', SEAT_REFUSALS[refusal], { reason: refusal });
@@ -4390,7 +4404,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
                      */
                     const supplied = new Set(Object.keys(request.body.values));
                     const allowed = (db: Kysely<SourceDatabase>, row: Row) =>
-                      referencesAllowed({ db, dialect: found.dialect, view: found.view, scope: ok.key.scope, session: ok.session, resource: found.resource, table: found.table, values: row, supplied });
+                      referencesAllowed({ db, dialect: found.dialect, view: found.view, scope: ok.key.scope, session: ok.session, holdsOf: found.holdsOf, resource: found.resource, table: found.table, values: row, supplied });
                     let child = null as Row | null;
                     /*
                      * A child on a table with a limit (a parking space by the night):
@@ -5398,6 +5412,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
                   view: found.view,
                   scope: ok.key.scope,
                   session: ok.session,
+                  holdsOf: found.holdsOf,
                   resource,
                   table,
                   values: row.values,

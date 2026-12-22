@@ -39,7 +39,7 @@ import { sameValue } from '../crud/write-values.js';
 import { claimPredicateFor, combinePredicates, type PublicSessionContext } from './claim.js';
 import { mandatoryAt } from './relative-filters.js';
 import type { CompiledResource, CompiledScope, ScopeAgree, ScopeChild } from './scope.js';
-import { visibilityOf, visibleCondition } from './visible-with.js';
+import { heldForNaming, type HoldsOf, visibilityOf, visibleCondition } from './visible-with.js';
 import { familyAsk, readersFor } from './readers.js';
 
 type Db = Kysely<SourceDatabase>;
@@ -233,7 +233,7 @@ export async function judgeSumMax(db: Db, name: string, sumMax: NonNullable<Scop
  * Every row a guest's values point at is one a read of the key shows them:
  * each foreign key of `columns` with a value, against the key's read
  * resources on its table — their mandatory filters, their claim for this
- * session (or none), the parents they are visible with. Held for share where
+ * session (or none), what the person holds, the parents they are visible with. Held for share where
  * the engine can: a dish withdrawn meanwhile waits for this write (a quote
  * holds nothing).
  */
@@ -255,6 +255,8 @@ export async function judgeReadable(input: {
    * the code its own order carries. Absent: such a read shows nothing here.
    */
   unlocked?: ((reader: CompiledResource) => Promise<unknown[]>) | undefined;
+  /** What the person holds: a reader open only to holders shows them no other row. Absent: such a reader shows nothing. */
+  holdsOf?: HoldsOf | undefined;
 }): Promise<void> {
   const { db, dialect, view, scope, session } = input;
   const family = familyAsk({ db: db as never, view, dialect }, scope, session);
@@ -279,7 +281,9 @@ export async function judgeReadable(input: {
       if (reader.level === 'verified' && session?.level !== 'verified') continue;
       const claim = claimPredicateFor(reader, session);
       if (!claim.reachable) continue;
-      let predicate = combinePredicates(mandatoryAt(reader.where, target.table, scope.timezone, input.now), claim.predicate);
+      const mine = await heldForNaming(reader, input.holdsOf);
+      if (mine === 'none') continue;
+      let predicate = combinePredicates(combinePredicates(mandatoryAt(reader.where, target.table, scope.timezone, input.now), claim.predicate), mine);
       // Shown only with a code: a row the write's own code unlocks, or none.
       if (reader.unlockBy !== null && reader.unlockBy !== undefined) {
         const keys = input.unlocked === undefined ? [] : await input.unlocked(reader);
