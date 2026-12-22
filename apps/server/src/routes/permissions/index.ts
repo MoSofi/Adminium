@@ -136,6 +136,9 @@ const SYSTEM_PERMISSION_META: Record<
   'reviews.delete': { label: 'Delete reviews for good', category: 'data' },
   // `operations` beside `assistant.use`: a model doing work on request, here on Adminium Studio and its credits.
   'ai.make': { label: 'Make content with AI', category: 'operations' },
+  // `data`: figures of invoices and days, with the customer's name on an invoice, and what went to the bookkeeping service.
+  'books.read': { label: 'See what goes to the books', category: 'data' },
+  'books.manage': { label: 'Match, send and leave out what goes to the books', category: 'data' },
 };
 
 /** `users.manage` → `system:users:manage` (spells the dot as a colon). */

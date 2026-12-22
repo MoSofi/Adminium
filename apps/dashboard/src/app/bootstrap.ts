@@ -487,7 +487,9 @@ export type SystemAction =
   | 'translations.manage'
   | 'translations.ai'
   | 'reviews.delete'
-  | 'ai.make';
+  | 'ai.make'
+  | 'books.read'
+  | 'books.manage';
 
 /**
  * Does this session hold `system:<action>`? What the dashboard asks before it
@@ -503,9 +505,10 @@ export type SystemAction =
  * Nor does `sms.manage`: its key spends the business's money. Nor do the
  * texts keys: a customer's text can say anything, and only the Super Admin
  * holds them unless they are granted on purpose. Nor does `analytics.view`: no
- * built-in role but the Super Admin is seeded with it.
+ * built-in role but the Super Admin is seeded with it. Nor do the books keys:
+ * a server that sends no list has no books.
  */
-const NEVER_GUESSED: ReadonlySet<SystemAction> = new Set<SystemAction>(['payments.manage', 'payments.refund', 'payments.view', 'shipping.manage', 'sms.manage', 'texts.read', 'texts.reply', 'privacy.manage', 'privacy.people', 'privacy.records', 'analytics.view']);
+const NEVER_GUESSED: ReadonlySet<SystemAction> = new Set<SystemAction>(['payments.manage', 'payments.refund', 'payments.view', 'shipping.manage', 'sms.manage', 'texts.read', 'texts.reply', 'privacy.manage', 'privacy.people', 'privacy.records', 'analytics.view', 'books.read', 'books.manage']);
 
 export function holdsSystemAction(bootstrap: BootstrapData, action: SystemAction): boolean {
   if (bootstrap.systemActions === undefined) {
