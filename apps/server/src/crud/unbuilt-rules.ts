@@ -807,6 +807,10 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   // add-on's tables as any other; apps/manifest-role-tables.ts writes the reach, held to the add-on's words).
   'addOn.belongs',
   'roles.tables.own',
+  // A page that says how far a row has come, by its private link (status/, routes/status-door, routes/status-links),
+  // and the mails and texts that carry the link (outbox/status-link.ts).
+  'statusPages',
+  'outbox.statusLinks',
 ];
 
 /**

@@ -206,6 +206,8 @@ const addOnPlanWire = z.object({
   problems: z.array(z.object({ code: z.string(), message: z.string(), table: z.string(), column: z.string().optional() })),
   requiresSchemaChange: z.boolean(),
   warnings: z.array(z.string()).optional(),
+  /** Its status pages that show personal data to whoever holds a link. */
+  personalStatusPages: z.array(z.object({ page: z.string(), title: z.record(z.string(), z.string()), shows: z.array(z.record(z.string(), z.string())) })).optional(),
 });
 
 /**
@@ -623,6 +625,8 @@ export const appInstallPlanDto = z.object({
       }),
     )
     .optional(),
+  /** The status pages that show personal data to whoever holds a private link: each page's name, and what it shows, by its labels in every language. Absent when none does. */
+  personalStatusPages: z.array(z.object({ page: z.string(), title: z.record(z.string(), z.string()), shows: z.array(z.record(z.string(), z.string())) })).optional(),
   /** The roles that would make the accountant's leave report (`leave:@:report`). Absent when none. */
   leaveReportGrants: z
     .array(

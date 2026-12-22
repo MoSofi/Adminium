@@ -85,6 +85,7 @@ import {
   studioRunsRepo,
   translationsRepo,
   type HeldKeys,
+  statusLinksRepo,
   shippingBookingsRepo,
   shippingRepo,
   packageReviewsRepo,
@@ -642,6 +643,9 @@ import { createRowLeftWatch, endLeftPages, registerRowLeftHandler } from './paym
 import { paymentWebhookRoutes } from './routes/payments/webhook.js';
 import { CONNECTED_ACCOUNTS_TICK_CRON, CONNECTED_ACCOUNTS_TICK_NAME, CONNECTED_ACCOUNT_END_JOB, registerConnectedAccountJobs, runConnectedAccountsTick } from './connected-accounts/jobs.js';
 import { createConnectedAccounts } from './connected-accounts/service.js';
+import { statusDoorRoutes } from './routes/status-door/index.js';
+import { statusLinkRoutes } from './routes/status-links/index.js';
+import { STATUS_LINKS_TIDY_CRON, STATUS_LINKS_TIDY_NAME, tidyStatusLinks } from './status/tidy.js';
 import { connectCallbackRoutes, connectDoorRoutes } from './routes/connect-door/index.js';
 import { connectedAccountRoutes } from './routes/connected-accounts/index.js';
 import { calendarDeskRoutes, calendarHookRoutes } from './routes/calendar-sync/index.js';
@@ -1782,6 +1786,17 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   // A guest's file for an app's file column: held for the public write that names it, then that row's own.
   const columnUploads = createColumnUploads({ meta, data: (connectionId) => manager.data(connectionId), viewFor: (connectionId) => publicViews.viewFor(connectionId), log: app.log });
   app.decorate('formsFiles', formsFiles);
+  // The status page a private link opens (`status/`): its page, the staff's link, and the links of a deleted row.
+  const statusReads = { meta, viewFor: (connectionId: string, locale?: string) => factsViewFor(meta, connectionId, locale), data: (connectionId: string) => manager.data(connectionId) };
+  app.decorate('statusLinks', {
+    onRowDeleted: async (connectionId: string, tableName: string, rowKey: string) => {
+      try {
+        await statusLinksRepo(meta).endForRow(connectionId, tableName, rowKey);
+      } catch (error) {
+        app.log.warn({ err: error, connectionId, tableName }, 'a deleted row kept its status link');
+      }
+    },
+  });
   app.decorate('shippingRows', {
     onRowDeleted: async (connectionId: string, tableName: string, rowKey: string) => {
       try {
@@ -2993,6 +3008,11 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     const swept = await sweepLabelFiles({ meta, storage, now: Date.now, log: (message, fields) => app.log.warn(fields, message) });
     if (swept.deleted > 0 || swept.failed > 0 || swept.orphans > 0) app.log.info(swept, 'shipping: label files swept');
   }, { jitterMs: 60_000 });
+  // Status links that ran out, and those of rows that went without a word.
+  jobs.scheduler.registerSchedule(STATUS_LINKS_TIDY_NAME, STATUS_LINKS_TIDY_CRON, async () => {
+    const gone = await tidyStatusLinks(statusReads, (error, connectionId) => app.log.warn({ err: error, connectionId }, 'status links: a database did not answer'));
+    if (gone > 0) app.log.info({ gone }, 'status links tidied');
+  }, { jitterMs: 60_000 });
   // A forms add-on's answers past the time its settings keep them: deleted by the engine, the add-on runs no timer.
   jobs.scheduler.registerSchedule(FORM_ANSWERS_SWEEP_NAME, FORM_ANSWERS_SWEEP_CRON, async () => {
     const swept = await sweepFormAnswers({ meta, manager, answerFiles: formsFiles.removeAnswerFiles, log: app.log });
@@ -3785,6 +3805,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       await api.register(peopleAccountsRoutes(personLinkDeps));
       await api.register(peopleImportRoutes({ ...personLinkDeps, storage, enqueue: (input) => jobs.enqueue(input) }));
       await api.register(calendarFeedRoutes({ meta, secret: env.ADMINIUM_SECRET, manager, viewFor: (connectionId) => factsViewFor(meta, connectionId) }));
+      await api.register(statusLinkRoutes({ ...statusReads, secret: env.ADMINIUM_SECRET }));
       await api.register(leaveRoutes({ meta, manager, writes: recordWrites, secret: env.ADMINIUM_SECRET, viewFor: (connectionId) => factsViewFor(meta, connectionId), feed: leaveFeed }));
       await api.register(deskRoutes({ meta, manager, viewFor: (connectionId) => factsViewFor(meta, connectionId), deskExport }));
       await api.register(deskVerbRoutes({ meta, manager, viewFor: (connectionId) => factsViewFor(meta, connectionId), staff: deskStaff, macros: deskMacros, held: deskHeld, merge: deskMerge, spam: deskSpam, cc: deskCc, confirmAsk: deskConfirmAsk }));
@@ -5764,6 +5785,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   );
   // Where a person connects their own outside account (`/x/connect`), signed in or not.
   await app.register(connectDoorRoutes({ meta, accounts: connectedAccounts }));
+  // How far one row has come, for whoever holds its private link (`/x/status`).
+  await app.register(statusDoorRoutes({ ...statusReads, networkFeatures: env.ADMINIUM_NETWORK_FEATURES, desktop: env.ADMINIUM_RUNTIME === 'desktop', trustProxy: env.ADMINIUM_TRUST_PROXY }));
   // The visitor banner's "Yes" and "Cookie choice" (`/x/consent/visit`).
   await app.register(
     xConsentRoutes({

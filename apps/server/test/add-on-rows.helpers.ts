@@ -131,10 +131,10 @@ export async function addShop(h: Harness, manifest: Doc = shop()): Promise<void>
 
 let signIns = 0;
 
-export async function rowsWorld(dialect: Dialect): Promise<RowsWorld> {
+export async function rowsWorld(dialect: Dialect, manifest?: Doc): Promise<RowsWorld> {
   const h = await addOnHarness(dialect);
   await addShop(h);
-  await addAddOn(h);
+  await addAddOn(h, manifest);
   const hash = await adminPasswordHash();
   const users = usersRepo(h.meta);
   const roles = rolesRepo(h.meta);

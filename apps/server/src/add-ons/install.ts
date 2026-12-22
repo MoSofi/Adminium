@@ -44,6 +44,7 @@ import {
 import { SERVER_SCOPE, appTablesRepo, auditRepo, inIdOrder, manifestsRepo, readJson, type AttachTarget, type InstalledManifest, type MetaDb } from '@adminium/meta';
 
 import { addOnGrantsWider, widerWords, type AddOnGrantWider } from './grants-wider.js';
+import { personalStatusPages } from '../status/personal.js';
 import { refusePublicWider, type PublicWidening } from './public-wider.js';
 import { refuseUnbuiltManifest } from '../crud/unbuilt-rules.js';
 import { AppError, ConflictError, ForbiddenError, NotFoundError, ValidationFailedError } from '../errors.js';
@@ -306,7 +307,8 @@ export function hostsToAttach(manifest: AddOnManifest, attachTo: readonly string
 }
 
 /** The plan as the consent dialog reads it, the attach checks among its problems. */
-function toDto(plan: InstallPlan, extra: readonly HostProblem[], warnings: readonly string[]): InstallPlanDto {
+function toDto(manifest: AddOnManifest, plan: InstallPlan, extra: readonly HostProblem[], warnings: readonly string[]): InstallPlanDto {
+  const personal = personalStatusPages(manifest);
   return {
     addOnKey: plan.addOnKey,
     version: plan.version,
@@ -330,6 +332,8 @@ function toDto(plan: InstallPlan, extra: readonly HostProblem[], warnings: reado
     requiresSchemaChange: plan.create.length > 0 || plan.reuse.some((t) => t.missingColumns.length > 0),
     ...(plan.names === undefined ? {} : { names: plan.names }),
     ...(warnings.length === 0 ? {} : { warnings: [...warnings] }),
+    // The status pages that show personal data to whoever holds a link: said before anyone agrees.
+    ...(personal.length === 0 ? {} : { personalStatusPages: personal }),
   };
 }
 
@@ -384,7 +388,7 @@ export async function planAddOn(
     const planned = await core.planFor(manifest, input.connectionId, input.updating);
     const extra = hostProblems(manifest, input.hosts ?? []);
     const plan: InstallPlan = { ...planned.plan, installable: planned.plan.installable && extra.length === 0 };
-    return { plan, dto: toDto(plan, extra, input.warnings ?? []), connectionId: input.connectionId, checksum: planned.dto.checksum };
+    return { plan, dto: toDto(manifest, plan, extra, input.warnings ?? []), connectionId: input.connectionId, checksum: planned.dto.checksum };
   }
   // An add-on that declares no tables reads no database, and so is never asked which.
   const declares = (manifest.requiredSchema?.tables ?? []).length > 0;
@@ -392,7 +396,7 @@ export async function planAddOn(
   const pure = planInstall(manifest, { tables });
   const extra = hostProblems(manifest, input.hosts ?? []);
   const plan: InstallPlan = { ...pure, installable: pure.installable && extra.length === 0 };
-  return { plan, dto: toDto(plan, extra, input.warnings ?? []) };
+  return { plan, dto: toDto(manifest, plan, extra, input.warnings ?? []) };
 }
 
 /** Reads and re-verifies a staged package, then parses its manifest. */

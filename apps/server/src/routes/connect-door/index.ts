@@ -38,6 +38,7 @@ import { forwardedOf } from '../../forms/reach.js';
 import { tagRoutes } from '../../security/route-audience.js';
 import { framedPageOf, xDoorHeaders } from '../x-door/headers.js';
 import { xPages, type XPageWords } from '../x-door/page.js';
+import { sameSite } from '../x-door/same-site.js';
 import { strangerDoor } from '../x-door/stranger.js';
 
 /** The cookie that ties a sign-in to the browser that started it. */
@@ -76,18 +77,6 @@ function cookieOf(request: FastifyRequest): string | null {
     if (at > 0 && part.slice(0, at).trim() === CONNECT_COOKIE) return part.slice(at + 1).trim() || null;
   }
   return null;
-}
-
-/** A browser's own page calls these. A call from another site is refused before it reads anything. */
-function sameSite(request: FastifyRequest): boolean {
-  if (request.headers['sec-fetch-site'] === 'cross-site') return false;
-  const origin = request.headers.origin;
-  if (origin === undefined) return true;
-  try {
-    return new URL(origin).host === request.host;
-  } catch {
-    return false;
-  }
 }
 
 const unavailable = (reply: FastifyReply) => reply.status(404).send({ error: 'unavailable' });

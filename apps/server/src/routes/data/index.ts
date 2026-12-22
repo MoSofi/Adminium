@@ -130,6 +130,7 @@ import { TreeCheckRefused } from '../../public-api/tree-checks.js';
 import { staffTreeRules } from './tree.js';
 import { declaredColumns, expectColumnOf, priceCheck, staffRetryKey } from './staff-quote.js';
 import { RuleNotBuiltError } from '../../crud/unbuilt-rules.js';
+import { rowKeyOf } from '../../payments/payables.js';
 import { timetableTables, timetableTarget } from '../../timetable/plan.js';
 import { previewTimetable, previewed, type TimetablePreview } from '../../timetable/preview.js';
 import { scrubRefusal, scrubUnreadRefusal } from './refusal-scrub.js';
@@ -925,7 +926,9 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
     async function keepChildRemovals(request: FastifyRequest, ctx: DataContext, events: readonly ChildEvent[]): Promise<void> {
       const by = actorOfRequest(request);
       for (const event of events) {
-        if (event.action !== 'delete' || !keepsRemoved(event.table)) continue;
+        if (event.action !== 'delete') continue;
+        if (event.row !== null && app.hasDecorator('statusLinks')) await app.statusLinks.onRowDeleted(ctx.connectionId, event.table.id, rowKeyOf(event.table, event.row));
+        if (!keepsRemoved(event.table)) continue;
         await keepRemoved(meta, { connectionId: ctx.connectionId, table: event.table, rows: [{ pk: event.pk, before: event.row }], reason: null, actor: by, view: ctx.view }, (error) => request.log.warn({ err: error }, 'removals: a removed child row could not be kept'));
       }
     }
@@ -2172,6 +2175,9 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
         const warnKept = (error: unknown) => request.log.warn({ err: error }, 'removals: an undone row could not be kept');
         if (entry.action === 'delete') await forgetRemoved(meta, entry.connectionId, table, entry.before.map((row) => Object.fromEntries(entry.pkColumns.map((c) => [c, row[c]]))));
         if (entry.action === 'create') await keepRemoved(meta, { connectionId: entry.connectionId, table, rows: changed.filter((row) => row.record !== null).map((row) => ({ pk: row.pk, before: row.record })), reason: null, actor: by, view: undone.view }, warnKept);
+        // The key of a row that is gone may be given to another: its status links end.
+        const gone = [...(entry.action === 'create' ? changed.flatMap((row) => (row.record === null ? [] : [{ of: table, row: row.record }])) : []), ...undoneChildren.flatMap((moved) => (moved.action === 'delete' ? moved.rows.map((row) => ({ of: moved.target.table, row: row.record })) : []))];
+        if (app.hasDecorator('statusLinks')) for (const one of gone) await app.statusLinks.onRowDeleted(entry.connectionId, one.of.id, rowKeyOf(one.of, one.row));
         for (const moved of undoneChildren) {
           const pks = moved.rows.map((row) => Object.fromEntries(moved.target.table.primaryKey.map((c) => [c, row.record[c]])));
           if (moved.action === 'create') await forgetRemoved(meta, entry.connectionId, moved.target.table, pks);

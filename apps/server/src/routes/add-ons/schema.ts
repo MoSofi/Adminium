@@ -311,6 +311,8 @@ export const installPlanDto = z.object({
    * never install).
    */
   warnings: z.array(z.string()).optional(),
+  /** The status pages that show personal data to whoever holds a private link: each page's name, and what it shows, by its labels in every language. Absent when none does. */
+  personalStatusPages: z.array(z.object({ page: z.string(), title: z.record(z.string(), z.string()), shows: z.array(z.record(z.string(), z.string())) })).optional(),
 });
 
 /**

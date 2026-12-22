@@ -298,6 +298,10 @@ export async function emitRecordEvent(app: FastifyInstance, event: RecordWriteEv
   if (event.action === 'delete' && event.before !== null && app.hasDecorator('shippingRows')) {
     await app.shippingRows.onRowDeleted(event.connectionId, event.table.id, rowKeyOf(event.table, event.before));
   }
+  // For the same reason its status links end: the next row of that key is somebody else's. Never throws.
+  if (event.action === 'delete' && event.before !== null && app.hasDecorator('statusLinks')) {
+    await app.statusLinks.onRowDeleted(event.connectionId, event.table.id, rowKeyOf(event.table, event.before));
+  }
   // An app's emails are queued whether or not any rule exists; the producers never throw.
   if (app.hasDecorator('outbox')) await app.outbox.onRecordEvent(event);
   // A person's sign-in address changed by the desk: their sessions and links end. Never throws.

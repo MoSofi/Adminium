@@ -1,0 +1,399 @@
+// SPDX-License-Identifier: MIT
+/**
+ * A ROW'S STATUS PAGE, on SQLite, PostgreSQL and MySQL, through the whole
+ * server: what the page says and what it never says, every way a link ends,
+ * who may hand one out, and the mails and texts that carry one.
+ *
+ * Each case asks as who it is about (a stranger, the desk, a mechanic held to
+ * their own jobs), never as an admin.
+ */
+import { manifestsRepo, overridesRepo } from '@adminium/meta';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+
+import { STATUS_PAGES_FLOOR } from '@adminium/manifest';
+
+import { composeText } from '../src/sms/send/compose.js';
+import { fillText } from '../src/sms/send/template.js';
+import { giveStatusLink, statusTokenHash } from '../src/status/links.js';
+import { statusPagesOn } from '../src/status/pages.js';
+import { tidyStatusLinks } from '../src/status/tidy.js';
+import { factsViewFor } from '../src/routes/pages/column-facts.js';
+import { TEST_SECRET } from './helpers.js';
+import { LEGS } from './invoicing-install.helpers.js';
+import { DAY, PUBLIC, statusWorld, tokenIn, workshopWithStages, type Answer, type StatusWorld } from './status-page.helpers.js';
+
+vi.mock('../src/version.js', async (original) => ({ ...(await original<typeof import('../src/version.js')>()), APP_VERSION: STATUS_PAGES_FLOOR }));
+
+const NOBODY = 'A'.repeat(32);
+
+describe.each(LEGS)('a status page by private link — %s', (dialect, available) => {
+  let w: StatusWorld;
+  const deps = () => ({ meta: w.h.meta, viewFor: (connectionId: string, locale?: string) => factsViewFor(w.h.meta, connectionId, locale), data: (connectionId: string) => w.h.manager.data(connectionId) });
+  /** A job of its own for a case, so that none leans on another. */
+  let next = 100;
+  const job = async (values: Record<string, unknown> = {}): Promise<number> => {
+    next += 1;
+    await w.insert('jobs', { id: next, number: `J-${String(next)}`, customer_id: 1, state: 'ready', mechanic_id: w.people.mike, ...values });
+    return next;
+  };
+  /** What a link that never was answers: every other dead link must answer the same. */
+  const dead = async (token: string): Promise<void> => {
+    const plain = (res: Answer) => ({ status: res.statusCode, body: res.body, headers: Object.fromEntries(Object.entries(res.headers).filter(([name]) => !['date', 'x-request-id'].includes(name) && !name.startsWith('x-ratelimit'))) });
+    expect(plain(await w.open(token))).toEqual(plain(await w.open(NOBODY)));
+  };
+
+  beforeAll(async () => {
+    if (available) w = await statusWorld(dialect);
+  }, 240_000);
+  afterAll(async () => {
+    if (available) await w?.close();
+  });
+
+  it.skipIf(!available)('says how far the row has come, and only what the page lists', async () => {
+    const res = await w.open(await w.copy(1));
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json()).toMatchObject({
+      language: 'en-US',
+      languages: ['en-US', 'de-DE'],
+      status: {
+        title: 'Your repair',
+        steps: [
+          { label: 'Booked in', state: 'done', at: null },
+          { label: 'On the stand', state: 'done', at: null },
+          { label: 'Ready to collect', state: 'now', at: { kind: 'moment', value: '2026-11-04T15:30:00.000Z' } },
+          { label: 'Collected', state: 'next', at: null },
+        ],
+        show: [
+          { label: 'Repair number', value: { kind: 'text', value: 'J-1' } },
+          { label: 'Bike', value: { kind: 'text', value: 'Red tourer' } },
+          { label: 'Price' },
+          { label: 'Pickup window', value: { kind: 'moment', value: '2026-11-05T09:00:00.000Z', to: '2026-11-05T17:00:00.000Z' } },
+          { label: 'Expected', value: { kind: 'day', value: '2026-11-04' } },
+        ],
+        lines: { labels: ['Part', 'Quantity', 'State'], more: false },
+      },
+    });
+    expect(Number(res.json().status.show[2].value.value)).toBe(89.5);
+    for (const kept of ['Ana', 'rider.dev', '+49', 'Secret Lane', '31.07', 'desk-only', 'PICKUP77', w.people.mike, 'mike', 'Saddle', '"id"', 'jobs', 'mechanic']) expect(res.body).not.toContain(kept);
+  });
+
+  it.skipIf(!available)('is written in the customer\'s language, a line\'s state too', async () => {
+    const token = await w.copy(1);
+    const german = { title: 'Ihre Reparatur', lines: { labels: ['Teil', 'Menge', 'Stand'], rows: [[{ value: 'Chain' }, { value: '1' }, { kind: 'text', value: 'Eingetroffen' }], [{ value: 'Brake pads' }, { value: '2' }, { kind: 'text', value: 'Bestellt' }]] } };
+    expect((await w.open(token)).json().status.lines.rows[0][2]).toEqual({ kind: 'text', value: 'Arrived' });
+    // The browser's, then the row's own over it, then the one the reader picks on the page.
+    expect((await w.open(token, { headers: { 'accept-language': 'de-AT,en;q=0.5' } })).json()).toMatchObject({ language: 'de-DE', status: german });
+    await w.set('jobs', 1, { lang: 'de-DE' });
+    expect((await w.open(token, { headers: { 'accept-language': 'en-US' } })).json()).toMatchObject({ language: 'de-DE', status: german });
+    expect((await w.open(token, { language: 'en-US' })).json()).toMatchObject({ language: 'en-US', status: { title: 'Your repair' } });
+    await w.set('jobs', 1, { lang: null });
+  });
+
+  it.skipIf(!available)('draws no step for a state the page does not name, and the stop of one that ended', async () => {
+    const id = await job({ state: 'draft' });
+    const token = await w.copy(id);
+    const drawn = await w.open(token);
+    expect(drawn.json().status.steps).toEqual([]);
+    expect(drawn.body).not.toContain('draft');
+    await w.set('jobs', id, { state: 'cancelled', ready_at: '2026-11-03T10:00:00Z' });
+    expect((await w.open(token)).json().status.steps).toEqual([
+      { label: 'Ready to collect', state: 'done', at: { kind: 'moment', value: '2026-11-03T10:00:00.000Z' } },
+      { label: 'Cancelled', state: 'stopped', at: null },
+    ]);
+  });
+
+  it.skipIf(!available)('keeps the link of a repair that is ready and not collected, for a year and no longer', async () => {
+    const id = await job();
+    const token = await w.copy(id);
+    const age = (days: number) => w.h.meta.db.updateTable('adminium_status_links').set({ createdAt: Date.now() - days * DAY }).where('tokenHash', '=', statusTokenHash(token)).execute();
+    await age(364);
+    expect((await w.open(token)).statusCode).toBe(200);
+    await age(366);
+    await dead(token);
+    // The next one who asks is given a new one: the row is still open.
+    const fresh = await w.copy(id);
+    expect(fresh).not.toBe(token);
+    expect((await w.open(fresh)).statusCode).toBe(200);
+    await dead(token);
+  });
+
+  it.skipIf(!available)('closes so many days after the job ended, and makes no link for one that has', async () => {
+    const id = await job();
+    const token = await w.copy(id);
+    await w.set('jobs', id, { state: 'collected', collected_at: new Date(Date.now() - 29 * DAY).toISOString() });
+    expect((await w.open(token)).statusCode).toBe(200);
+    await w.set('jobs', id, { collected_at: new Date(Date.now() - 31 * DAY).toISOString() });
+    await dead(token);
+    expect((await w.ask('desk', '', id)).statusCode).toBe(409);
+  });
+
+  it.skipIf(!available)('stops when the row is somebody else\'s', async () => {
+    const id = await job();
+    const token = await w.copy(id);
+    await w.set('jobs', id, { customer_id: 2 });
+    await dead(token);
+    const theirs = await w.copy(id);
+    expect(theirs).not.toBe(token);
+    // Handed back, the first person's old link stays dead.
+    await w.set('jobs', id, { customer_id: 1 });
+    await dead(token);
+    await dead(theirs);
+  });
+
+  it.skipIf(!available)('is not inherited by the next row of a deleted row\'s key', async () => {
+    const id = await job();
+    const token = await w.copy(id);
+    const gone = await w.call('owner', 'DELETE', `data/${w.h.connectionId}/${encodeURIComponent(await w.id('jobs'))}/${String(id)}`);
+    expect(gone.statusCode, gone.body).toBeLessThan(300);
+    await w.insert('jobs', { id, number: 'J-new', customer_id: 1, state: 'waiting' });
+    await dead(token);
+    // Deleted where Adminium does not hear of it: the nightly pass ends the link.
+    const other = await job();
+    const second = await w.copy(other);
+    await w.h.rows(`DELETE FROM workshop_jobs WHERE id = ${String(other)}`);
+    await dead(second);
+    await tidyStatusLinks(deps());
+    await w.insert('jobs', { id: other, number: 'J-again', customer_id: 1, state: 'waiting' });
+    await dead(second);
+    // The pass leaves every link of a row that stands.
+    const kept = await w.copy(1);
+    await tidyStatusLinks(deps());
+    expect((await w.open(kept)).statusCode).toBe(200);
+  });
+
+  it.skipIf(!available)('is replaced by staff, and two who press at once leave one that works', async () => {
+    const id = await job();
+    const token = await w.copy(id);
+    expect(await w.copy(id)).toBe(token);
+    const pressed = await Promise.all([w.ask('desk', '/renew', id), w.ask('mike', '/renew', id), w.ask('desk', '/renew', id)]);
+    for (const res of pressed) expect(res.statusCode, res.body).toBe(200);
+    await dead(token);
+    const live = await w.copy(id);
+    expect(pressed.map((res) => tokenIn(res.json().data.link))).toContain(live);
+    expect((await w.open(live)).statusCode).toBe(200);
+    expect((await w.ask('desk', '/end', id)).json()).toEqual({ data: { ended: true } });
+    await dead(live);
+    expect((await w.ask('desk', '/end', id)).json()).toEqual({ data: { ended: false } });
+  });
+
+  it.skipIf(!available)('two who ask for the first link at once are given the same one', async () => {
+    const id = await job();
+    const tokens = await Promise.all([w.copy(id), w.copy(id, 'mike'), w.copy(id)]);
+    expect(new Set(tokens).size).toBe(1);
+  });
+
+  it.skipIf(!available)('a link sealed with a secret that was changed or lost is replaced, with no error', async () => {
+    const id = await job();
+    const old = await w.copy(id);
+    const [live] = await statusPagesOn(deps(), w.h.connectionId, await w.id('jobs'));
+    const row = (await w.h.rows(`SELECT * FROM workshop_jobs WHERE id = ${String(id)}`))[0]!;
+    const given = await giveStatusLink({ meta: w.h.meta, secret: 'another-secret-of-at-least-32-characters', now: Date.now() }, live!, row, { by: null });
+    expect(given).toMatchObject({ made: true });
+    await dead(old);
+    expect((await w.open(given!.token)).statusCode).toBe(200);
+    // And back: staff copy, and get one that works; nothing is refused.
+    const again = await w.copy(id);
+    expect(again).not.toBe(given!.token);
+    expect((await w.open(again)).statusCode).toBe(200);
+    // A seal that is no seal at all.
+    await w.h.meta.db.updateTable('adminium_status_links').set({ sealed: 'broken' }).where('tokenHash', '=', statusTokenHash(again)).execute();
+    expect((await w.open(await w.copy(id))).statusCode).toBe(200);
+  });
+
+  it.skipIf(!available)('is handed out only by who reads the row, all the page shows, and every line', async () => {
+    expect((await w.ask('mike', '', 1)).statusCode).toBe(200);
+    // Nora's reach is her own jobs: Mike's is not there, to copy, to replace or to end.
+    for (const what of ['', '/renew', '/end'] as const) expect((await w.ask('nora', what, 1)).statusCode).toBe(404);
+    expect((await w.served.composed.app.inject({ method: 'POST', url: '/api/v1/status-links', payload: { connection: w.h.connectionId, table: await w.id('jobs'), row: '1' } })).statusCode).toBe(401);
+    const pages = async (who: 'desk' | 'nora') => (await w.call(who, 'GET', `status-links/pages?connection=${w.h.connectionId}&table=${encodeURIComponent(await w.id('jobs'))}`)).json().data;
+    expect(await pages('desk')).toEqual([{ owner: 'workshop', page: 'repair', title: 'Your repair' }]);
+    // A table with no page has none, and a page that is not there is not found.
+    expect((await w.call('desk', 'GET', `status-links/pages?connection=${w.h.connectionId}&table=${encodeURIComponent(await w.id('parts'))}`)).json().data).toEqual([]);
+    expect((await w.ask('desk', '', 1, { page: 'other' })).statusCode).toBe(404);
+    expect((await w.ask('desk', '', 9999)).statusCode).toBe(404);
+  });
+
+  it.skipIf(!available)('knows who was handed a link, and ends all of theirs when they leave', async () => {
+    const [one, two] = [await job(), await job()];
+    const mikes = [await w.copy(one, 'mike'), await w.copy(two, 'mike')];
+    const desks = await w.copy(1);
+    expect(await w.copy(one)).toBe(mikes[0]);
+    const copies = async (who: 'desk' | 'nora') => w.call(who, 'GET', `status-links/copies?connection=${w.h.connectionId}&table=${encodeURIComponent(await w.id('jobs'))}&row=${String(one)}`);
+    expect((await copies('desk')).json().data.map((copy: { name: string }) => copy.name).sort()).toEqual(['desk', 'mike']);
+    expect((await copies('nora')).statusCode).toBe(404);
+    for (const [method, path] of [['GET', ''], ['POST', '/end']] as const) expect((await w.call('desk', method, `status-links/copied-by/${w.people.mike}${path}`)).statusCode).toBe(403);
+    const held = (await w.call('owner', 'GET', `status-links/copied-by/${w.people.mike}`)).json().data.links;
+    expect(held).toBeGreaterThanOrEqual(2);
+    expect((await w.call('owner', 'POST', `status-links/copied-by/${w.people.mike}/end`)).json()).toEqual({ data: { links: held } });
+    for (const token of mikes) await dead(token);
+    // A link only the desk was handed stands, unless Mike was handed that one too.
+    expect((await w.call('owner', 'GET', `status-links/copied-by/${w.people.mike}`)).json()).toEqual({ data: { links: 0 } });
+    expect((await w.open(await w.copy(1))).statusCode).toBe(200);
+    expect(desks).toHaveLength(32);
+  });
+
+  it.skipIf(!available)('leaves off a column the owner has since marked personal or secret, and whoever may not read it hands out no link', async () => {
+    const token = await w.copy(1);
+    const table = await w.id('jobs');
+    const mark = (op: string, columnName: string, value: unknown) => overridesRepo(w.h.meta).create({ connectionId: w.h.connectionId, op, tableName: table, columnName, value, origin: 'user' } as never);
+    const pii = await mark('column.pii', 'bike', { masked: true });
+    const secret = await mark('column.secret', 'number', { secret: true });
+    const drawn = await w.open(token);
+    expect(drawn.statusCode).toBe(200);
+    expect(drawn.json().status.show.map((entry: { label: string }) => entry.label)).toEqual(['Price', 'Pickup window', 'Expected']);
+    expect(drawn.body).not.toContain('Red tourer');
+    expect(drawn.body).not.toContain('J-1');
+    expect((await w.ask('desk', '', 1)).statusCode).toBe(403);
+    for (const row of [pii, secret]) await w.h.meta.db.deleteFrom('adminium_schema_overrides').where('id', '=', row.id).execute();
+    expect((await w.ask('desk', '', 1)).statusCode).toBe(200);
+  });
+
+  it.skipIf(!available)('opens nothing while the app is switched off, and the same link again when it is on', async () => {
+    const token = await w.copy(1);
+    const manifests = manifestsRepo(w.h.meta, { encrypt: (v: string) => v, decrypt: (v: string) => v } as never);
+    const install = (await manifests.listByKey('workshop'))[0]!;
+    await manifests.setStatus(install.row.id, 'disabled');
+    await dead(token);
+    await manifests.setStatus(install.row.id, 'installed');
+    expect((await w.open(token)).statusCode).toBe(200);
+  });
+
+  it.skipIf(!available)('answers every link that opens nothing alike, and takes no call from another site', async () => {
+    for (const wrong of ['', 'short', 'x'.repeat(128), "' OR 1=1 --", '../../etc/passwd', `${NOBODY}=`]) await dead(wrong);
+    const token = await w.copy(1);
+    for (const headers of [{ origin: 'https://evil.example' }, { 'sec-fetch-site': 'cross-site' }] as Record<string, string>[]) expect((await w.open(token, { headers })).statusCode).toBe(404);
+    expect((await w.open(token, { headers: { 'x-forwarded-for': '203.0.113.9' } })).statusCode).toBe(404);
+  });
+
+  it.skipIf(!available)('is kept by no cache and no search engine, stands in no frame, and is written nowhere', async () => {
+    const token = await w.copy(1);
+    const res = await w.open(token);
+    const page = await w.served.composed.app.inject({ method: 'GET', url: '/x/status', headers: { host: 'bikes.example' } });
+    for (const answer of [res, page]) {
+      expect(answer.headers['cache-control']).toBe('no-store');
+      expect(answer.headers['x-robots-tag']).toContain('noindex');
+      expect(answer.headers['referrer-policy']).toBe('no-referrer');
+      expect(String(answer.headers['content-security-policy'])).toContain("frame-ancestors 'none'");
+      expect(answer.headers['set-cookie']).toBeUndefined();
+    }
+    expect(w.log()).not.toContain(token);
+    const audit = JSON.stringify(await w.h.meta.db.selectFrom('adminium_audit_log').selectAll().execute());
+    expect(audit).toContain('status-link.copy');
+    expect(audit).not.toContain(token);
+    expect(JSON.stringify(await w.h.meta.db.selectFrom('adminium_status_links').selectAll().execute())).not.toContain(token);
+  });
+
+  it.skipIf(!available)('goes with the mails the app names, the same link in each, and with no other', async () => {
+    const id = await job();
+    const queue = async (kind: string, values: Record<string, unknown> = {}) => w.insert('messages', { kind, status: 'queued', customer_id: 1, job_id: id, ...values });
+    const last = async () => (await w.h.rows('SELECT status, error FROM workshop_messages ORDER BY id DESC'))[0]!;
+    await queue('job_ready');
+    const sentFirst = await w.send();
+    expect(await last()).toMatchObject({ status: 'sent', error: null });
+    const first = sentFirst.at(-1)!;
+    const link = /https:\/\/bikes\.example\/x\/status#[A-Za-z0-9_-]{32}/.exec(first.text)![0];
+    expect((await w.open(tokenIn(link))).json().status.show[0].value.value).toBe(`J-${String(id)}`);
+    await queue('job_ready');
+    expect((await w.send()).at(-1)!.text).toContain(link);
+    expect(await w.copy(id)).toBe(tokenIn(link));
+    await queue('thanks');
+    expect((await w.send()).at(-1)!.text).not.toContain('/x/status');
+    // Nothing to open: the message is not sent, and says why.
+    await queue('job_ready', { job_id: null });
+    await w.send();
+    expect(await last()).toMatchObject({ status: 'skipped', error: expect.stringContaining('names no row') });
+    await w.set('jobs', id, { state: 'collected', collected_at: new Date(Date.now() - 40 * DAY).toISOString() });
+    await queue('job_ready');
+    await w.send();
+    expect(await last()).toMatchObject({ status: 'skipped', error: expect.stringContaining('has closed') });
+    // A row the app never sealed with this server's secret: replaced, sent, no error.
+    const other = await job();
+    const [live] = await statusPagesOn(deps(), w.h.connectionId, await w.id('jobs'));
+    const row = (await w.h.rows(`SELECT * FROM workshop_jobs WHERE id = ${String(other)}`))[0]!;
+    const old = await giveStatusLink({ meta: w.h.meta, secret: 'the-secret-this-server-had-before-it-was-lost', now: Date.now() }, live!, row, { by: null });
+    await queue('job_ready', { job_id: other });
+    const sent = (await w.send()).at(-1)!;
+    expect(await last()).toMatchObject({ status: 'sent', error: null });
+    expect(sent.text).not.toContain(old!.token);
+    expect((await w.open(tokenIn(/https:\/\/\S+#[A-Za-z0-9_-]{32}/.exec(sent.text)![0]))).statusCode).toBe(200);
+  });
+
+  it.skipIf(!available)('goes with a text the app names, given apart from its values', async () => {
+    const id = await job();
+    await w.insert('messages', { kind: 'job_ready_text', status: 'queued', customer_id: 1, job_id: id });
+    await w.send();
+    const asked = w.texts.at(-1)!;
+    expect(asked.statusLink).toBe(`${PUBLIC}/x/status#${await w.copy(id)}`);
+    expect(asked.values['status_link']).toBeUndefined();
+    const composed = composeText({ template: asked.template, values: { ...asked.values, appName: 'Bikes' }, statusLink: asked.statusLink, codeNames: asked.codeNames, optOut: 'reply-stop' as never, country: 'DE', sender: { kind: 'number', value: '+14155550100' } as never, business: asked.business });
+    expect(composed.ok ? composed.body : composed.reason).toContain(asked.statusLink);
+  });
+
+  it.skipIf(!available)('is not handed out by somebody who may not read one of its columns', async () => {
+    const read = await w.call('gil', 'GET', `data/${w.h.connectionId}/${encodeURIComponent(await w.id('jobs'))}/1`);
+    expect(read.statusCode, read.body).toBe(200);
+    expect(read.body).not.toContain('89.5');
+    for (const what of ['', '/renew', '/end'] as const) expect((await w.ask('gil', what, 1)).statusCode).toBe(403);
+    expect((await w.call('gil', 'GET', `status-links/pages?connection=${w.h.connectionId}&table=${encodeURIComponent(await w.id('jobs'))}`)).json()).toEqual({ data: [] });
+  });
+
+  it.skipIf(!available)('leaves off the lines of a part that is switched off, and keeps the page', async () => {
+    const token = await w.copy(1);
+    const put = (on: boolean) => w.call('owner', 'PUT', 'apps/workshop/parts/parts-list', { on });
+    expect((await w.open(token)).body).toContain('Chain');
+    expect((await put(false)).statusCode).toBe(200);
+    const off = await w.open(token);
+    expect(off.statusCode, off.body).toBe(200);
+    expect(off.json().status.lines).toBeNull();
+    expect((await put(true)).statusCode).toBe(200);
+    expect((await w.open(token)).body).toContain('Chain');
+  });
+
+  it.skipIf(!available)('asks the owner before an update shows more of people, and says it at the install', async () => {
+    const wider = workshopWithStages((doc) => {
+      doc['version'] = '1.1.0';
+      doc['statusPages'][0].show.push({ column: 'pickup_address', personal: true, label: { 'en-US': 'Pickup address' } });
+      // A text links only to a page that shows nothing personal.
+      doc['outbox'].statusLinks = doc['outbox'].statusLinks.filter((one: { kind: string }) => one.kind === 'job_ready');
+      doc['textTemplates'][0].locales['en-US'].body = '{{appName}}: your bike is ready.';
+    });
+    await w.h.stageApp(wider);
+    const plan = await w.h.inject({ method: 'POST', url: '/apps/plan', payload: { key: 'workshop', version: '1.1.0', connectionId: w.h.connectionId } });
+    expect(plan.json().plan).toMatchObject({ personalStatusPages: [{ page: 'repair', title: { 'en-US': 'Your repair' }, shows: [{ 'en-US': 'Pickup address' }] }], publicWider: [{ ref: 'repair', columns: ['jobs.pickup_address'] }] });
+    const token = await w.copy(1);
+    const refused = await w.h.inject({ method: 'POST', url: '/apps/workshop/update', payload: {} });
+    expect(refused.statusCode).toBe(422);
+    expect(refused.body).toContain('repair');
+    const moved = await w.h.inject({ method: 'POST', url: '/apps/workshop/update', payload: { publicWider: true } });
+    expect(moved.statusCode, moved.body).toBe(200);
+    // The update keeps every link; the page shows what was allowed.
+    const drawn = await w.open(token);
+    expect(drawn.statusCode, drawn.body).toBe(200);
+    expect(drawn.body).toContain('1 Secret Lane');
+    // The desk reads no personal data, so it no longer hands this page out; the owner may.
+    expect((await w.ask('desk', '', 1)).statusCode).toBe(403);
+    expect((await w.ask('owner', '', 1)).statusCode).toBe(200);
+  });
+
+  it.skipIf(!available)('ends with the app', async () => {
+    const res = await w.ask('owner', '', 1);
+    const token = tokenIn(res.json().data.link);
+    const install = (await manifestsRepo(w.h.meta, { encrypt: (v: string) => v, decrypt: (v: string) => v } as never).listByKey('workshop'))[0]!;
+    await w.h.meta.db.deleteFrom('adminium_manifests').where('id', '=', install.row.id).execute();
+    await dead(token);
+    expect(await tidyStatusLinks(deps())).toBeGreaterThan(0);
+    expect(await w.links().byHash(statusTokenHash(token))).toBeNull();
+  });
+});
+
+describe('a status link in a text', () => {
+  const LINK = `${PUBLIC}/x/status#${NOBODY}`;
+  it('is the engine\'s own or none: a value of that name never fills it', () => {
+    expect(fillText('See {{status_link}}', {}, LINK)).toEqual({ ok: true, body: `See ${LINK}` });
+    expect(fillText('See {{status_link}}', { status_link: LINK })).toEqual({ ok: false, reason: 'unfilled-placeholder' });
+    expect(fillText('See {{status_link|here}}', {})).toEqual({ ok: false, reason: 'unfilled-placeholder' });
+    for (const wrong of ['http://bikes.example/x/status#' + NOBODY, `${PUBLIC}/x/pay#${NOBODY}`, `${LINK}&x=1`, `https://evil.example/?${LINK}`]) expect(fillText('See {{status_link}}', {}, wrong)).toEqual({ ok: false, reason: 'unfilled-placeholder' });
+    // Every other value stays held to its rule.
+    expect(fillText('See {{note}}', { note: LINK }, LINK)).toEqual({ ok: false, reason: 'value-has-link' });
+  });
+});

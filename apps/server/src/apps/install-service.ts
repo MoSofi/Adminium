@@ -174,6 +174,7 @@ import {
   takeBackPublicAccess,
   type PublicAccessCommit,
 } from './manifest-public.js';
+import { personalStatusPages, statusWidenings } from '../status/personal.js';
 import { refusePublicWider, type PublicWidening } from '../add-ons/public-wider.js';
 import { installOutbox, libraryFiles, mailCarries, plannedAfterInstallOfSenders, templateProblems, type OutboxResult } from './manifest-outbox.js';
 import { installAutomations, plannedAfterInstallOfRules, sampleTablesOf } from './manifest-automations.js';
@@ -1524,6 +1525,8 @@ export function createAppInstallService(deps: AppRoutesDeps) {
         ...(refundGrantsOf(manifest).length === 0 ? {} : { refundGrants: refundGrantsOf(manifest).map((grant) => (refundAdded(grant.role) ? { ...grant, added: true as const } : grant)) }),
         // The roles that would invite and stop the app's staff: said before anyone agrees.
         ...(peopleGrantsOf(manifest).length === 0 ? {} : { peopleGrants: peopleGrantsOf(manifest).map((grant) => (peopleAdded(grant.role) ? { ...grant, added: true as const } : grant)) }),
+        // The status pages that show personal data to whoever holds a link: said before anyone agrees.
+        ...(personalStatusPages(manifest).length === 0 ? {} : { personalStatusPages: personalStatusPages(manifest) }),
         // The roles that would make the accountant's leave report: said before anyone agrees.
         ...(leaveReportGrantsOf(manifest).length === 0 ? {} : { leaveReportGrants: leaveReportGrantsOf(manifest).map((grant) => (leaveReportAdded(grant.role) ? { ...grant, added: true as const } : grant)) }),
         // The roles that would write and publish the install's legal texts: said before anyone agrees.
@@ -1813,12 +1816,18 @@ export function createAppInstallService(deps: AppRoutesDeps) {
     bringing?: readonly AppAddOnRow[] | undefined;
   }): Promise<PublicWidening[]> {
     const { manifest, connectionId, names } = input;
+    // What a status page would newly show of people to whoever holds a link, against the version that runs here.
+    const status = async (next: Manifest): Promise<PublicWidening[]> => {
+      const running = (await manifests.listByKey(next.key)).find((one) => one.row.connectionId === connectionId);
+      return running === undefined ? [] : statusWidenings(running.document, next);
+    };
+    const pages = await status(manifest);
     const access = deps.publicAccess;
-    if (access === undefined) return [];
+    if (access === undefined) return pages;
     const view = await access.viewFor(connectionId);
-    if (view === null) return [];
+    if (view === null) return pages;
     if (manifest.kind !== 'app') {
-      return (manifest.publicAccess ?? []).length === 0 ? [] : publicWideningsOf(access.service, deps.meta, connectionId, planPublicEndpoints(manifest, names, view, { tablesMadeLater: true }));
+      return (manifest.publicAccess ?? []).length === 0 ? pages : [...pages, ...(await publicWideningsOf(access.service, deps.meta, connectionId, planPublicEndpoints(manifest, names, view, { tablesMadeLater: true })))];
     }
     const bringing = input.bringing ?? [];
     const brought = await broughtAddOns(bringing, connectionId);
@@ -1830,7 +1839,8 @@ export function createAppInstallService(deps: AppRoutesDeps) {
     // An add-on this update moves saves every entry of its own, its link key's too.
     const updated = brought.filter((addOn) => bringing.some((row) => row.key === addOn.key && row.action === 'update'));
     const theirs = updated.flatMap((addOn) => planPublicEndpoints(addOn.manifest, addOn.names, view, { tablesMadeLater: true }));
-    return publicWideningsOf(access.service, deps.meta, connectionId, [...planned, ...theirs]);
+    for (const addOn of updated) pages.push(...(await status(addOn.manifest)));
+    return [...pages, ...(await publicWideningsOf(access.service, deps.meta, connectionId, [...planned, ...theirs]))];
   }
 
   async function publicAccessOf(

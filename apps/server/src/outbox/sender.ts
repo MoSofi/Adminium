@@ -145,6 +145,7 @@ import {
   mailClassOf,
   mailPurposeOf,
   printsSurveyLink,
+  STATUS_LINK_VARIABLE,
   SURVEY_LINK_VARIABLE,
   REVIEW_LINK_VARIABLE,
   STOP_LINK_VARIABLE,
@@ -215,6 +216,7 @@ import { columnRecipientOf } from './column-recipient.js';
 import { staffReplyTo } from './staff-reply-to.js';
 import { CALENDAR_GOOGLE_VARIABLE, CALENDAR_OUTLOOK_VARIABLE, calendarPartFor } from './calendar-part.js';
 import { reviewLinkFor } from './review-link.js';
+import { statusLinkFor, statusLinkKind } from './status-link.js';
 import { invitationOf, invitationPerson, keepSurveyToken, SURVEY_LINK_SKIPS, surveyLinkFor, type SurveyLink } from './survey-link.js';
 import { peopleNames } from '../widget-data/people-names.js';
 import type { SignInLinkMinter } from './sign-in-link.js';
@@ -1885,6 +1887,16 @@ export function createOutboxSender(deps: OutboxSenderDeps): OutboxSender {
       if ('skip' in made) return { status: 'skipped', error: sentence(made.skip) };
       vars[REVIEW_LINK_VARIABLE] = made.link;
     }
+    // The status page's link of the row the mail is about (`status-link.ts`); never a column's value of that name.
+    delete vars[STATUS_LINK_VARIABLE];
+    const status = statusLinkKind(manifest, kind);
+    if (status !== undefined && reads.has(STATUS_LINK_VARIABLE)) {
+      const secret = deps.secret ?? emailRuntimeSecret();
+      if (secret === null || secret === undefined || secret === '') return { status: 'failed', error: 'Email is not set up on this server' };
+      const made = await statusLinkFor({ meta: deps.meta, secret, db: ctx.db, view: ctx.view, now: ctx.now }, { installId: box.row.manifestId, manifest, entry: status, message: row, rehearsal: rehearser !== null });
+      if ('skip' in made) return { status: 'skipped', error: sentence(made.skip) };
+      vars[STATUS_LINK_VARIABLE] = made.link;
+    }
     // A reply goes to the person the row's staff column names, when the producer says so and somebody who signs in is there;
     // else to the house's own address, when its settings name one that is an address; else to its sender's reply-to.
     const house = await houseReplyTo(box, ctx.db);
@@ -2410,6 +2422,18 @@ export function createOutboxSender(deps: OutboxSenderDeps): OutboxSender {
     // No holder: a text carries nobody's codes.
     const { vars } = await variables(box, { ...ctx, forms, labels, blankOf: heldElsewhere(box, ctx, '', addressed) }, row, addressed, null, null);
 
+    // The status page's link, the one link a text may carry (`status-link.ts`); never a column's value of that name.
+    delete vars[STATUS_LINK_VARIABLE];
+    const status = statusLinkKind(manifest, kind);
+    let statusLink: string | undefined;
+    if (status !== undefined && reads.has(STATUS_LINK_VARIABLE)) {
+      const secret = deps.secret ?? emailRuntimeSecret();
+      if (secret === null || secret === undefined || secret === '') return { status: 'failed', error: TEXT_NOT_CHECKED };
+      const made = await statusLinkFor({ meta: deps.meta, secret, db: ctx.db, view: ctx.view, now: ctx.now }, { installId: box.row.manifestId, manifest, entry: status, message: row, rehearsal: false });
+      if ('skip' in made) return { status: 'skipped', error: sentence(made.skip) };
+      statusLink = made.link;
+    }
+
     const settings = box.definition.settings;
     const house = settings === undefined ? undefined : await settingsRow(ctx.db, settings.table);
     const line = (column: string | undefined): string | null => {
@@ -2430,6 +2454,7 @@ export function createOutboxSender(deps: OutboxSenderDeps): OutboxSender {
       template: body,
       language: stored.locale,
       values: vars,
+      ...(statusLink === undefined ? {} : { statusLink }),
       codeNames: codeNamesIn(body, codeColumns),
       zone: ctx.clock,
       notAfter: producer !== undefined && 'before' in producer ? (slotInstant(cols.due === undefined ? null : row[cols.due])?.getTime() ?? null) : null,
