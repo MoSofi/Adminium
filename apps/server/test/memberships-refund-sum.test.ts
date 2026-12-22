@@ -22,6 +22,7 @@ import { settleMembership } from '../src/memberships/settle.js';
 import { startMembership } from '../src/memberships/signup.js';
 import { DAY_MS } from '../src/memberships/states.js';
 import { membershipRefund, REFUND_OWED } from '../src/payments/refund-moves.js';
+import { gcNoticeClaims } from '../src/payments/notices.js';
 import { disputeEvent, requestRefund, settleRefund } from '../src/payments/refunds.js';
 import { META_ENGINES } from './meta-dialects.js';
 import { makeWorld, type World } from './memberships-world.helpers.js';
@@ -348,7 +349,6 @@ for (const engine of META_ENGINES) {
       it('is marked for a person when nobody tells how it ended', async () => {
         await open();
         const { id } = await disputed();
-        const run = () => runMembershipsDaily({ ...w.deps(), withdrawnCharge: (attemptId: string) => withdrawnChargePaid(money(), attemptId) }, w.connectionId);
         await run();
         expect(await mark(id)).toBeNull();
         later(DISPUTE_WAIT_MS);
@@ -356,6 +356,63 @@ for (const engine of META_ENGINES) {
         await run();
         expect(await mark(id)).toBe('28.06');
         expect(await told()).toHaveLength(1);
+      });
+
+      const run = () => runMembershipsDaily({ ...w.deps(), withdrawnCharge: (attemptId: string) => withdrawnChargePaid(money(), attemptId) }, w.connectionId);
+
+      it('is not asked for before what the bank gave back is written down, while its event may come again', async () => {
+        for (const again of [true, false]) {
+          await open();
+          const { id } = await disputed();
+          // Stopped halfway through the event: decided, and nothing written of the bank's money.
+          await paymentAttemptsRepo(w.meta).noteDispute(id, 'closed', w.clock.now, false, 'lost', null);
+          later(HOUR);
+          await run();
+          expect(sent).toEqual([]);
+          if (again) await dispute(id, 'lost', '10.00');
+          else later(3 * DAY_MS);
+          await run();
+          await run();
+          expect(sent).toEqual([again ? '18.06' : '28.06']);
+          expect(await mark(id)).toBeNull();
+          expect(await told()).toEqual([]);
+          if (again) await w.close();
+        }
+      });
+
+      it('is looked at by the hourly run when it was decided and nobody heard, once', async () => {
+        /** Weeks of runs, with what the managers were told long forgotten. */
+        const stillQuiet = async (id: string, was: { sent: string[]; mark: string | null; told: number }) => {
+          for (let week = 0; week < 7; week += 1) {
+            later(7 * DAY_MS);
+            await gcNoticeClaims(w.meta, w.clock.now + 400 * DAY_MS);
+            await run();
+          }
+          expect({ sent, mark: await mark(id), told: (await told()).length }).toEqual(was);
+        };
+        for (const [status, amount, asked] of [['won', '30.00', ['28.06']], ['lost', '10.00', ['18.06']], ['lost', '30.00', []]] as const) {
+          await open();
+          const { id } = await disputed();
+          // Decided, and the server stopped before anybody was told: no settle follows.
+          await dispute(id, status, amount);
+          expect(sent).toEqual([]);
+          later(HOUR);
+          await run();
+          await stillQuiet(id, { sent: [...asked], mark: null, told: 0 });
+          await w.close();
+        }
+        // Refused by the service: marked and told once, also when somebody checked it.
+        for (const checked of [false, true]) {
+          await open();
+          const { id } = await disputed();
+          await dispute(id, 'won');
+          answers = [false];
+          later(HOUR);
+          await run();
+          if (checked) await paymentAttemptsRepo(w.meta).check(id, owner, 'paid by transfer', w.clock.now);
+          await stillQuiet(id, { sent: ['28.06'], mark: '28.06', told: 1 });
+          if (!checked) await w.close();
+        }
       });
 
       it('is marked at the withdrawal when it was paid by pay link: nobody tells how that dispute ends', async () => {
