@@ -44,6 +44,8 @@ export interface MemberView {
   paidThrough: string | null;
   renewsOn: string | null;
   cancelAtPeriodEnd: boolean;
+  /** When one that is cancelled ends: sooner than what is paid for, where the member gave notice. */
+  endsAt?: string | null;
   trialEndsAt: string | null;
   /** The day it starts and is first charged, where that is after the day it was joined. */
   startsAt?: string | null;

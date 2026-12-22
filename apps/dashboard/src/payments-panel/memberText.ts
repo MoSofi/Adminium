@@ -28,6 +28,14 @@ export function lastDayOf(iso: string, locale: string): string {
   return dayOf(new Date(at - 1).toISOString(), locale);
 }
 
+/** When a cancelled membership is over: the end of what is paid, or the end of the day its member's notice runs out when that is sooner. */
+export function endOf(membership: Pick<MemberView, 'paidThrough' | 'endsAt'>): string | null {
+  const { paidThrough, endsAt } = membership;
+  if (endsAt == null || paidThrough === null || Date.parse(endsAt) >= Date.parse(paidThrough)) return paidThrough;
+  // The member has the last day whole: it is over a moment after it.
+  return new Date(Date.parse(endsAt) + 1).toISOString();
+}
+
 /** A period's days, first to last: "13 Sep – 12 Oct" (the year only when it changes). */
 export function spanOf(period: Pick<PeriodView, 'startsAt' | 'endsAt'>, locale: string): string {
   const from = new Date(Date.parse(period.startsAt));

@@ -79,7 +79,7 @@ import {
 import { t } from '../i18n/t.js';
 import { useAppToasts } from '../pages/toasts.js';
 import { DESK_ACTIONS, DESK_WAYS, type DeskWay, memberAction, memberPanelKey, previewUpgrade, type MemberActionAnswer, type MemberActionInput, type MemberPanelView, type MemberRecord, type MemberView, type PeriodView, type PlanLine, type StaffAction } from './memberPanelApi.js';
-import { CHIP_TONES, NOTICE_DAYS, chipOf, dayInput, dayOf, dayTimeOf, endOfDay, lastDayOf, oneDayOf, spanOf } from './memberText.js';
+import { CHIP_TONES, NOTICE_DAYS, chipOf, dayInput, dayOf, dayTimeOf, endOf, endOfDay, lastDayOf, oneDayOf, spanOf } from './memberText.js';
 import { actionErrorText, chipWord } from './memberWords.js';
 import MemberTestPanel from './MemberTestPanel.js';
 import { decimalsOf, formatMoney, moreThan, newPaymentKey, typedAmount } from './paymentText.js';
@@ -270,7 +270,8 @@ function headLines(view: MemberPanelView, locale: string): { icon: LucideIcon; t
   }
   if (chip === 'scheduled' && m.startsAt != null) put('starts', Hourglass, 'payments:member.startsOn', 'Starts {date} · first charge {amount} · nothing is charged or open before', { date: dayOf(m.startsAt, locale), amount: money(m.priceAmount) });
   if (chip === 'ending') {
-    if (m.paidThrough !== null) put('ends', CalendarX, 'payments:member.ends', 'Ends {date}: access until {last}.', { date: dayOf(m.paidThrough, locale), last: lastDayOf(m.paidThrough, locale) });
+    const end = endOf(m);
+    if (end !== null) put('ends', CalendarX, 'payments:member.ends', 'Ends {date}: access until {last}.', { date: dayOf(end, locale), last: lastDayOf(end, locale) });
     else put('ends', CalendarX, 'payments:member.endsPlain', 'Ends at the end of its period.', {});
   }
   if (chip === 'pastDue') {

@@ -384,6 +384,12 @@ describe('the member panel', () => {
     expect(new Date(body.receivedAt).getHours()).toBe(0);
   });
 
+  it('says the day a member’s notice ends it, when that is before what is paid for', async () => {
+    await show(viewOf({}, { cancelAtPeriodEnd: true, status: 'cancelling', renewsOn: null, paidThrough: '2027-03-01T10:00:00.000Z', endsAt: new Date(new Date(2026, 5, 11).getTime() - 1).toISOString() }));
+    const head = screen.getByTestId('member-head').textContent ?? '';
+    expect(head).toMatch(/Ends .*(Jun 11|11 Jun).*: access until .*(Jun 10|10 Jun)/);
+  });
+
   it('marks a cancel made on the cancel page, and a price waiting for the member’s yes', async () => {
     await show(
       viewOf(
