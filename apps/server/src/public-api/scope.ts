@@ -515,6 +515,8 @@ const resourceSchema = z
       .min(1)
       .max(4)
       .optional(),
+    /** A plain create and a change name only rows this session may see (`shown-names.ts`). */
+    namesShown: z.literal(true).optional(),
     /** How many rows one signed-in person makes in an hour and in a day (`person-caps.ts`). */
     perPerson: z.object({ hour: z.number().int().min(1).max(1000).optional(), day: z.number().int().min(1).max(5000).optional() }).strict().optional(),
     /** The limits on a create nobody signed in for. */
@@ -862,6 +864,8 @@ export interface CompiledResource {
   book?: BookEntry | undefined;
   /** A create taken only with its session's open code (`session-code.ts`); absent: none. */
   sessionCode?: SessionCodeSpec | undefined;
+  /** A plain create and a change name only rows this session may see; absent: they are not asked. */
+  namesShown?: true | undefined;
   /** The limit on one signed-in person's creates; absent: none. */
   perPerson?: PersonCaps | undefined;
   /** The limits on a create nobody signed in for; null when there are none. */
@@ -1751,6 +1755,7 @@ export function compileScope(
       ...(r.enrol === undefined ? {} : { enrol: structuredClone(r.enrol) }),
       ...(r.book === undefined ? {} : { book: structuredClone(r.book) }),
       ...(r.sessionCode === undefined ? {} : { sessionCode: structuredClone(r.sessionCode) }),
+      ...(r.namesShown === undefined ? {} : { namesShown: true as const }),
       ...(r.perPerson === undefined ? {} : { perPerson: { ...r.perPerson } }),
       anonymous: r.anonymous === undefined ? null : { ...r.anonymous },
       limits: r.limits === undefined ? null : { ...r.limits },

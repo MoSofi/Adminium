@@ -6456,6 +6456,27 @@ matching key is refused as before. Adminium keeps only a keyed hash of the key, 
 the column room for it. No entry shows, filters or orders by a retry-key column. `clientKey` belongs
 to a create, and not to a row visible with a parent.
 
+### A caller names only rows they may see
+
+A row a caller writes often points at another one: the post they report, the course they enrol on.
+In an app whose `minAdminiumVersion` is 0.4.12 or later, every such value is a row that an entry
+with `GET` on the same key shows this caller: its `filters`, whose rows it lists (`claimedBy`,
+`heldBy`), its parent (`visibleWith`) and what it is open for (`holds`) are all asked. This holds for
+a create, a change, a replace and a batch, and there is no word to write for it.
+
+- A row they may not see gets the answer of a row that does not exist: `400`
+  `PUBLIC_WRITE_REFUSED`, with the `column` and the `reason` `not-offered` (a batch says neither).
+- A change is asked about what it names anew. A row may keep what it names already, also when its
+  owner may no longer see it.
+- A column whose table no entry of the key reads takes no value at all from a caller. The manifest
+  check warns of each: add an entry that reads the table, or take the column out of `writable`.
+- The column an entry's own gate judges on a new row (`holds.via`) is judged by the gate.
+
+An app written for an older Adminium is asked this only on a create with rows below it, one with a
+retry key (`clientKey`) or the other order words, and one seen with a parent. A plain create and a
+change take any row that exists, so trying numbers tells a caller which rows there are. The check
+warns where such rows are open only to people who hold something.
+
 ### A person found by address
 
 A guest checking out types their address. `identity` finds the person it belongs to, or makes one,

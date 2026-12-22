@@ -154,7 +154,11 @@ export function visibilityOf(input: {
 }
 
 /** What the person of this request holds for a resource open only to holders, as its own read asks it. */
-export type HoldsOf = (resource: CompiledResource) => Promise<HoldsAnswer>;
+export interface HoldsOf {
+  (resource: CompiledResource): Promise<HoldsAnswer>;
+  /** The rows of a resource read by the address this person proved (`heldBy`), as its own read asks them; `null` with no proved address. Absent: such a reader shows nothing. */
+  byAddress?: ((resource: CompiledResource) => Promise<RecordFilter | null>) | undefined;
+}
 
 /** {@link visibilityOf}, with what the person holds for a parent that is asked for it worked out first. */
 export async function visibilityHeld(input: Omit<Parameters<typeof visibilityOf>[0], 'held'>, holdsOf: HoldsOf | undefined): Promise<Visibility> {
@@ -182,19 +186,22 @@ export function gatedOnTheWay(scope: CompiledScope, resource: CompiledResource):
 }
 
 /**
- * What a reader open only to holders adds when a row of its table is named: the rows this person holds, `null` when it
- * asks nothing or they hold them all, and `'none'` when it shows them nothing. With nobody to ask, it shows nothing.
+ * What a reader open only to holders, or read by a proved address, adds when a row of its table is named: the rows this
+ * person holds, `null` when it asks nothing or they hold them all, and `'none'` when it shows them nothing. With nobody
+ * to ask, it shows nothing.
  */
 export async function heldForNaming(reader: CompiledResource, holdsOf: HoldsOf | undefined): Promise<RecordFilter | null | 'none'> {
-  if (reader.holds === undefined) return null;
+  const addressed = reader.heldBy === undefined ? null : ((await holdsOf?.byAddress?.(reader)) ?? 'none');
+  if (addressed === 'none') return 'none';
+  if (reader.holds === undefined) return addressed;
   const answer = await holdsOf?.(reader);
   if (answer === undefined || answer.kind === 'none') return 'none';
-  return answer.kind === 'only' ? answer.filter : null;
+  return combinePredicates(addressed, answer.kind === 'only' ? answer.filter : null);
 }
 
 /**
- * The readers a new row's references are asked of that are open only to holders, or seen with a parent that is: those of
- * the tables the row, and the rows made with it, point at. Asked before the write opens its transaction, since what a person holds is read outside
+ * The readers a new row's references are asked of that are open only to holders or read by a proved address, or seen with
+ * a parent that is open only to holders: those of the tables the row, and the rows made with it, point at. Asked before the write opens its transaction, since what a person holds is read outside
  * it, and a database of one connection would wait for itself.
  */
 export function gatesNamedBy(scope: CompiledScope, view: SnapshotView, resource: Pick<CompiledResource, 'table' | 'children'>): CompiledResource[] {
@@ -212,7 +219,7 @@ export function gatesNamedBy(scope: CompiledScope, view: SnapshotView, resource:
   const readers = [...scope.byRef.values()].filter((reader) => reader.kind === 'records' && reader.actions.has('read') && named.has(tableIdOf(view, reader.table) ?? ''));
   // And the parent a reader is seen with, where that is open only to holders.
   const gates = readers.flatMap((reader) => [reader, ...(parentOf(reader)?.holds === true ? [scope.byRef.get(parentOf(reader)!.ref)] : [])]);
-  return [...new Set(gates)].filter((one): one is CompiledResource => one?.holds !== undefined);
+  return [...new Set(gates)].filter((one): one is CompiledResource => one?.holds !== undefined || one?.heldBy !== undefined);
 }
 
 /** Whether a child's chain of parents ends on a list anyone reads (LA24), so it is read with no session. */

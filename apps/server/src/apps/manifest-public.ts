@@ -26,7 +26,7 @@
  */
 import type { Remember } from '@adminium/manifest';
 import type { RememberDefinition } from '../public-api/remember.js';
-import { CHAT_KEY, chatKeyReserved, doorKeysOf, SITE_KEY, siteKeyReserved, unservedKeysOf, hasPhoneSide, LOCAL_PUBLISHER_ID, openChild, ownLinksOfPerson, parentEntryIndex, publicReadFits, publicReadParentIndex, viaEntryIndex, SHOPPER_PAGE_MOST, shopperFilterColumn, shopperFilterOps, shopperLists, type Manifest, type PublicRead, type PublicReadEntry, type ShopperFilter, type ShopperOp } from '@adminium/manifest';
+import { CHAT_KEY, chatKeyReserved, doorKeysOf, namesOnlyShown, SITE_KEY, siteKeyReserved, unservedKeysOf, hasPhoneSide, LOCAL_PUBLISHER_ID, openChild, ownLinksOfPerson, parentEntryIndex, publicReadFits, publicReadParentIndex, viaEntryIndex, SHOPPER_PAGE_MOST, shopperFilterColumn, shopperFilterOps, shopperLists, type Manifest, type PublicRead, type PublicReadEntry, type ShopperFilter, type ShopperOp } from '@adminium/manifest';
 import {
   CUSTOMER_KEY_PURPOSE,
   connectionTenantConfig,
@@ -436,6 +436,8 @@ function definitionOf(
     ...(entry.requireSetting === undefined
       ? {}
       : { require_setting: (nested.requireSetting ?? []).map((setting) => ({ ...setting })) }),
+    // From 0.4.12 on, what a plain create or a change names is a row its caller may see.
+    ...(entry.methods.some((method) => method !== 'GET' && method !== 'DELETE') && namesOnlyShown(manifest) ? { names_shown: true as const } : {}),
     ...(entry.perPerson === undefined ? {} : { per_person: { ...entry.perPerson } }),
     ...(entry.anonymous === undefined
       ? {}

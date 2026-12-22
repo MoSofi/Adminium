@@ -161,6 +161,29 @@ for (const [dialect, available] of ENGINES) {
       expectValid(doc);
     });
 
+    it('an entry whose caller names only rows they may see says so by the floor of the file', async () => {
+      const h = await handMadeShop(dialect);
+      open.push(h);
+      await h.meta.db.updateTable('adminium_connections').set({ timezone: 'Europe/London' }).where('id', '=', h.connectionId).execute();
+      const model = (await sourceOf(h)).model;
+      const id = (name: string) => model.tables.find((table) => table.name === name)!.id;
+      const svc = service(h);
+      const defs = definitions(id);
+      const save = (ref: string, definition: Doc) => svc.saveEndpoint({ connectionId: h.connectionId, ref, definition: definition as never, origin: 'custom', actorId: h.owner.id });
+      await save('my_client', defs['my_client'] as Doc);
+      await save('my_orders', { ...(defs['my_orders'] as Doc), names_shown: true });
+      const keyFor = async (methods: ('GET' | 'PATCH')[]) => {
+        const browser = generatePublishableKey('browser');
+        return svc.createKey({ connectionId: h.connectionId, name: 'Shop site', access: [{ ref: 'my_client', methods: ['GET'] }, { ref: 'my_orders', methods }], secret: { prefix: browser.prefix, tokenHash: browser.tokenHash, tokenEncrypted: sealPublishableKey(crypto, browser.token) }, actorId: h.owner.id });
+      };
+      await keyFor(['GET', 'PATCH']);
+
+      const result = await convertToApp(await sourceOf(h), choices());
+      expect((result.manifest as unknown as { publicAccess: Doc[] }).publicAccess.map((entry) => entry['path'])).toEqual(['/my_client', '/my_orders']);
+      expect(result.manifest.compatibility.minAdminiumVersion).toBe('0.4.12');
+      expect(result.check.map((item) => item.code)).not.toContain('PUBLIC_ENDPOINT_LEFT_OUT');
+    });
+
     it('a number the server measures travels with the moment it counts from', async () => {
       const h = await handMadeShop(dialect);
       open.push(h);

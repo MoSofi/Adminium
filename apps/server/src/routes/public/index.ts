@@ -848,6 +848,25 @@ function codedSessionNamed(scope: CompiledScope, table: string, values: Readonly
   return false;
 }
 
+/** The rows of a resource one proved address holds (`heldBy`): a row dated for a later day (a gift card kept for a birthday) is not shown before it. */
+function rowsOfAddress(resource: CompiledResource, table: ResolvedTable, address: string, zone: string): RecordFilter {
+  const held: RecordFilter = { column: resource.heldBy as string, op: 'eq', value: address, exact: true };
+  if (resource.heldFrom === undefined) return held;
+  const day = mandatoryAt({ fixed: null, relative: [{ column: resource.heldFrom, op: 'today' }] }, table, zone);
+  return { and: [held, { or: [{ column: resource.heldFrom, op: 'is_null' }, beforeToday(table, resource.heldFrom, zone), ...(day === null ? [] : [day])] }] };
+}
+
+/**
+ * Of the columns a caller sent, those naming a row that this entry holds to what its caller may see (`namesShown`):
+ * none on an entry that does not ask, or one that goes a way of its own (with a parent, or a create with rows below
+ * it). What the entry's own gate judges of a new row is the gate's.
+ */
+function namesToShow(view: SnapshotView, table: ResolvedTable, resource: CompiledResource, sent: Readonly<Record<string, unknown>>, values: Row, making: boolean): string[] {
+  if (resource.namesShown !== true || parentOf(resource) !== null) return [];
+  const judged = making && resource.holds !== undefined ? gatedColumns(resource.holds) : [];
+  return Object.keys(sent).filter((column) => (values[column] ?? null) !== null && !judged.includes(column) && foreignKeyOf(view, table.id, column) !== null);
+}
+
 /**
  * An entry's agreements (`agrees`), judged on its row as a create or a change
  * leaves it, inside the write: a miss is the guest's own value, told by
@@ -2355,11 +2374,45 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
       const now = Date.now();
       return holdingOf(resource.holds, { meta, db: db as never, view, dialect, connectionId: ok.key.connectionId, appKey: ok.key.managedBy, customerKey, rehearsing: rehearsal, now, timezone: zone, target: gatedReadOf(ok.key.scope, view, now) });
     };
-    return (resource) => {
-      const known = answers.get(resource.ref) ?? ask(resource);
-      answers.set(resource.ref, known);
-      return known;
+    const addresses = new Map<string, Promise<RecordFilter | null>>();
+    const byAddress = async (resource: CompiledResource): Promise<RecordFilter | null> => {
+      const address = provedAddressOf(ok.key.scope, ok.session, ok.session === null ? null : await claimedRowOf(ok), addressSecret);
+      return address === null ? null : rowsOfAddress(resource, view.table(resource.table), address, ok.key.scope.timezone);
     };
+    const once = <T>(known: Map<string, Promise<T>>, resource: CompiledResource, work: (one: CompiledResource) => Promise<T>): Promise<T> => {
+      const answer = known.get(resource.ref) ?? work(resource);
+      known.set(resource.ref, answer);
+      return answer;
+    };
+    return Object.assign((resource: CompiledResource) => once(answers, resource, ask), { byAddress: (resource: CompiledResource) => once(addresses, resource, byAddress) });
+  };
+
+  /**
+   * The refusal of a row that names one its caller may not see, in these columns, or null: hidden and absent answer
+   * alike, so it is asked before the database, or a rule that reads through the reference, would tell them apart. The
+   * code the row itself carries unlocks what it names.
+   */
+  const unseenName = async (
+    ok: { key: ResolvedKey; session: PublicSessionContext | null },
+    found: { db: Kysely<SourceDatabase>; view: SnapshotView; dialect: Dialect; table: ResolvedTable; holdsOf: HoldsOf },
+    row: Row,
+    columns: readonly string[],
+  ): Promise<PublicWriteRefused | null> => {
+    if (columns.length === 0) return null;
+    const { db, view, dialect, table, holdsOf } = found;
+    const zone = ok.key.scope.timezone;
+    // No name of a row at all (a list, an object): never handed to the database.
+    const shapeless = columns.find((column) => !['string', 'number', 'bigint', 'boolean'].includes(typeof row[column]));
+    if (shapeless !== undefined) return new PublicWriteRefused({ column: shapeless, reason: 'not-offered' });
+    try {
+      await judgeReadable({ db, dialect, view, scope: ok.key.scope, session: ok.session, holdsOf, table, values: row, columns: new Set(columns), share: false, unlocked: (reader) => unlockedByRow(db, view, reader, table, row, new Date(), zone) });
+      return null;
+    } catch (error) {
+      if (error instanceof TreeCheckRefused) return new PublicWriteRefused({ ...(error.refused.column === undefined ? {} : { column: error.refused.column }), reason: error.refused.reason });
+      // Postgres will not compare a value that cannot be a key of that table (SQLSTATE class 22): it names no row.
+      if (/^22/.test(String((error as { code?: unknown } | null)?.code ?? ''))) return new PublicWriteRefused();
+      throw error;
+    }
   };
 
   /**
@@ -2553,14 +2606,14 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
      * address (a row's own link, a session that only found them) is the one
      * answer an unknown ref gets, and never every row.
      */
-    let held: RecordFilter | null = null;
+    let provedAddress: string | null = null;
     if (resource.heldBy !== undefined) {
       const address = provedAddressOf(ok.key.scope, ok.session, await claimedRowOf(ok), addressSecret);
       if (address === null) {
         fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such resource.');
         return null;
       }
-      held = { column: resource.heldBy, op: 'eq', value: address, exact: true };
+      provedAddress = address;
     }
 
     const view = await viewFor(ok.key.connectionId);
@@ -2575,12 +2628,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
       fail(reply, 503, 'PUBLIC_UPSTREAM_UNAVAILABLE', 'The resource is unavailable.');
       return null;
     }
-    // A row dated for a later day (a gift card kept for a birthday) is not shown before it.
-    if (held !== null && resource.heldFrom !== undefined) {
-      const zone = ok.key.scope.timezone;
-      const day = mandatoryAt({ fixed: null, relative: [{ column: resource.heldFrom, op: 'today' }] }, table, zone);
-      held = { and: [held, { or: [{ column: resource.heldFrom, op: 'is_null' }, beforeToday(table, resource.heldFrom, zone), ...(day === null ? [] : [day])] }] };
-    }
+    const held = provedAddress === null ? null : rowsOfAddress(resource, table, provedAddress, ok.key.scope.timezone);
     /*
      * Rows visible with a parent: reachable only while every parent up the
      * chain is, for this session — else the one 404, the same answer as an
@@ -2692,8 +2740,13 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
       }
       personal.add(request);
     }
-    // What a new row may name: asked now, before its write holds the connection.
-    if (action === 'create' || action === 'batch') for (const gated of gatesNamedBy(ok.key.scope, view, resource)) await holdsOf(gated);
+    // What a new row may name: asked now, before its write holds the connection, and only where the write itself asks.
+    if ((action === 'create' || action === 'batch') && (treeEntry(resource) || parentOf(resource) !== null || resource.seats !== undefined)) {
+      for (const gated of gatesNamedBy(ok.key.scope, view, resource)) {
+        if (gated.holds !== undefined) await holdsOf(gated);
+        if (gated.heldBy !== undefined) await holdsOf.byAddress?.(gated);
+      }
+    }
     return {
       resource,
       view,
@@ -4438,6 +4491,12 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
           // Adminium's own moment: when the invite went.
           values[seatPlace.spec.invited] = new Date().toISOString();
         }
+        // What the row names is a row its writer may see, asked before anything is read through it.
+        const unseen = await unseenName(ok, found, values, namesToShow(found.view, found.table, found.resource, request.body.values, values, true));
+        if (unseen !== null) {
+          if (guessing) spendMiss(request, ok, unseen);
+          return fail(reply, 400, 'PUBLIC_WRITE_REFUSED', 'That write was refused.', unseen.params);
+        }
         // A signed-in person may hold only so many open rows: a found session
         // cannot fill someone's diary in their name.
         if ((await openRowsFull(found, ok.session)) === true) {
@@ -4776,6 +4835,22 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         // A column a create on this table holds to plain text (a buyer's name) is held to it on every change that writes it.
         const unplain = notPlainOn(await recentPlainTextOn(meta, ok.key.connectionId), found.table.id, values);
         if (unplain !== null) return fail(reply, 400, 'PUBLIC_WRITE_REFUSED', PLAIN_TEXT_REFUSED, { column: unplain });
+        /*
+         * What the change names anew is a row its caller may see: asked before anything is read through it, counted or
+         * written, so a row that does not exist and one they may not see answer alike. What the row names already may
+         * stay, and a row that is not theirs is told as such below.
+         */
+        const naming = namesToShow(found.view, found.table, found.resource, request.body.values, values, false);
+        if (naming.length > 0) {
+          let query = found.db.selectFrom(found.table.id).selectAll();
+          for (const [column, value] of Object.entries(pk)) query = query.where(found.db.dynamic.ref(column), '=', value as never);
+          const stored = ((await inScope(query).executeTakeFirst()) as Row | undefined) ?? null;
+          const unseen = stored === null ? null : await unseenName(ok, found, { ...stored, ...values }, naming.filter((column) => !sameValue(stored[column], values[column])));
+          if (unseen !== null) {
+            if (guessing) spendMiss(request, ok, unseen);
+            return fail(reply, 400, 'PUBLIC_WRITE_REFUSED', 'That write was refused.', unseen.params);
+          }
+        }
         if (limits !== null && quote === 'save') {
           const charge = await chargeChange(challenges, { limits, key: capSecret, keyId: ok.key.keyId, connectionId: ok.key.connectionId, ref: request.params.ref, values, now: Date.now() });
           if (!charge.ok) return fail(reply, 409, 'PUBLIC_LIMIT_REACHED', 'As many of these as can be sent online today have been sent.');
@@ -5454,6 +5529,15 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         };
         let preparedInserts;
         let preparedUpdates;
+        // What each row names is a row its writer may see, as for one row: asked before anything is read through it.
+        for (const { index, values } of inserts) {
+          if ((await unseenName(ok, found, values, namesToShow(found.view, table, resource, rows[index] ?? {}, values, true))) !== null) return fail(reply, 400, 'PUBLIC_WRITE_REFUSED', 'That write was refused.');
+        }
+        for (const { index, pk, values } of updates) {
+          const naming = namesToShow(found.view, table, resource, rows[index] ?? {}, values, false);
+          const stored = naming.length === 0 ? null : await loadInScope(pk);
+          if (stored !== null && (await unseenName(ok, found, { ...stored, ...values }, naming.filter((column) => !sameValue(stored[column], values[column])))) !== null) return fail(reply, 400, 'PUBLIC_WRITE_REFUSED', 'That write was refused.');
+        }
         try {
           preparedInserts = await writes.beforeEach('create', target, context, inserts.map((r) => ({ values: r.values })));
           const planned: PlannedRow[] = [];

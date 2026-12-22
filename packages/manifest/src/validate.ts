@@ -22,6 +22,7 @@ import {
 import { heldColumns, plainTextLengthWarnings, type ChildEntry, type PublicAccess } from './public-access.js';
 import { ledgerIndexIssues } from './ledger-indexes.js';
 import { tableShapeIssues } from './table-shapes.js';
+import { NAMES_SHOWN_FLOOR, namesOnlyShown } from './words.js';
 
 export interface ManifestIssue {
   /** Dotted path to the offending field, e.g. `publisher.id`. */
@@ -226,8 +227,9 @@ export function manifestWarnings(manifest: Manifest): ManifestIssue[] {
   });
   // A plain-text column longer than its plain text takes: the end of what a guest types is refused.
   out.push(...plainTextLengthWarnings(manifest.publicAccess ?? [], manifest.requiredSchema?.tables ?? []));
-  // A create that names a row only holders see, and asks nobody whether its writer holds it.
-  out.push(...gatedReferenceWarnings(manifest.publicAccess ?? [], manifest.requiredSchema?.tables ?? []));
+  // What a caller names: a row only holders see that nobody asks about, or one no entry shows them.
+  const naming = namesOnlyShown(manifest) ? unreadReferenceWarnings : gatedReferenceWarnings;
+  out.push(...naming(manifest.publicAccess ?? [], manifest.requiredSchema?.tables ?? []));
   // A picture visitors see, in a column that takes files larger than one served to them.
   out.push(...pictureSizeWarnings(manifest.publicAccess ?? [], manifest.requiredSchema?.tables ?? []));
   // A capped balance worked out from a formula whose columns stay open while the capped rows exist.
@@ -248,36 +250,73 @@ export function manifestWarnings(manifest: Manifest): ManifestIssue[] {
 }
 
 /**
- * Advice about a create that lets its writer point at rows only holders see. A create seen with a parent, one held by
- * the row it names, and one that goes the way of an order check that the person may see each row they name; a plain
- * create does not, so a number that exists is taken and one that does not is refused, and counting up tells them which
- * rows there are.
+ * Advice about a create or a change that lets its writer point at rows only holders see, in an app written for an
+ * Adminium that does not hold it to them. A create seen with a parent, one held by the row it names, and one that goes
+ * the way of an order check that the person may see each row they name; a plain create and a change do not, so a number
+ * that exists is taken and one that does not is refused, and counting up tells them which rows there are.
  */
-export function gatedReferenceWarnings(
-  publicAccess: readonly PublicAccess[],
-  tables: readonly { ref: string; columns: readonly { ref: string; type?: string | undefined; references?: string | undefined }[] }[],
-): ManifestIssue[] {
+export function gatedReferenceWarnings(publicAccess: readonly PublicAccess[], tables: readonly NamingTable[]): ManifestIssue[] {
   const out: ManifestIssue[] = [];
-  const keyOf = (entry: PublicAccess) => entry.key ?? '';
   publicAccess.forEach((entry, e) => {
-    if (!entry.methods.includes('POST') || entry.visibleWith !== undefined || checksWhatItNames(entry)) return;
+    // A row seen with a parent is checked as it is made, and a change never moves what it names.
+    if (entry.visibleWith !== undefined) return;
+    const makes = entry.methods.includes('POST') && !checksWhatItNames(entry);
+    const changes = entry.methods.includes('PATCH') || entry.methods.includes('PUT');
+    if (!makes && !changes) return;
     const judged = entry.holds === undefined ? [] : heldColumns(entry.holds);
-    for (const column of tables.find((table) => table.ref === entry.table)?.columns ?? []) {
-      if (column.references === undefined || judged.includes(column.ref) || entry.writable?.includes(column.ref) !== true) continue;
-      const readers = publicAccess.filter((one) => one.table === column.references && one.methods.includes('GET') && keyOf(one) === keyOf(entry));
-      const gated = readers.some((one) => one.holds !== undefined);
+    for (const column of namingColumns(entry, tables)) {
+      const byGate = judged.includes(column.ref);
+      const made = makes && !byGate;
+      const changed = changes && !(byGate && entry.holds?.changes === true);
+      const readers = readersOf(publicAccess, entry, column.references);
       // Rows anyone may list tell nobody anything.
-      if (!gated || readers.some(readByAll)) continue;
+      if ((!made && !changed) || !readers.some((one) => one.holds !== undefined) || readers.some(readByAll)) continue;
       out.push({
         path: `publicAccess.${String(e)}.writable`,
         message:
-          `"${entry.table}.${column.ref}" names a row of "${column.references}", which is open only to people who hold something, and this create does not check that its writer does: ` +
-          `they can learn which rows there are by trying numbers. Give the entry "clientKey", which has every row it names checked, or hold it through that row (holds.via)`,
+          `"${entry.table}.${column.ref}" names a row of "${column.references}", which is open only to people who hold something, and this ${made ? (changed ? 'create or change' : 'create') : 'change'} does not check that its writer does: ` +
+          `they can learn which rows there are by trying numbers. From minAdminiumVersion ${NAMES_SHOWN_FLOOR} on, every row an entry's caller names is checked` +
+          (made ? '; before that, give the entry "clientKey", which has every row its create names checked, or hold it through that row (holds.via)' : ''),
       });
     }
   });
   return out;
 }
+
+/**
+ * Advice about a create or a change whose every row named is refused: an app written for an Adminium that holds what
+ * its callers name to what they may see, with no list of those rows on the entry's key.
+ */
+export function unreadReferenceWarnings(publicAccess: readonly PublicAccess[], tables: readonly NamingTable[]): ManifestIssue[] {
+  const out: ManifestIssue[] = [];
+  publicAccess.forEach((entry, e) => {
+    if (entry.visibleWith !== undefined || !entry.methods.some((method) => method === 'POST' || method === 'PATCH' || method === 'PUT')) return;
+    const judged = entry.holds === undefined ? [] : heldColumns(entry.holds);
+    for (const column of namingColumns(entry, tables)) {
+      if (judged.includes(column.ref) || readersOf(publicAccess, entry, column.references).length > 0) continue;
+      out.push({
+        path: `publicAccess.${String(e)}.writable`,
+        message: `"${entry.table}.${column.ref}" names a row of "${column.references}", and no entry of the same key reads that table: a caller names only rows they may see, so every value here is refused. Add an entry that reads it, or take the column out of writable`,
+      });
+    }
+  });
+  return out;
+}
+
+interface NamingTable {
+  ref: string;
+  columns: readonly { ref: string; type?: string | undefined; references?: string | undefined }[];
+}
+
+/** The columns an entry's caller writes that name another row. */
+const namingColumns = (entry: PublicAccess, tables: readonly NamingTable[]): { ref: string; references: string }[] =>
+  (tables.find((table) => table.ref === entry.table)?.columns ?? []).flatMap((column) =>
+    column.references === undefined || entry.writable?.includes(column.ref) !== true ? [] : [{ ref: column.ref, references: column.references }],
+  );
+
+/** The entries of the same key whose rows a caller may name: a staff member's own screen is never one. */
+const readersOf = (publicAccess: readonly PublicAccess[], entry: PublicAccess, table: string): PublicAccess[] =>
+  publicAccess.filter((one) => one.table === table && one.methods.includes('GET') && one.ofStaff === undefined && (one.key ?? '') === (entry.key ?? ''));
 
 /** Whether a create goes the way of an order, whose every reference is checked against what the person may see. */
 const checksWhatItNames = (entry: PublicAccess): boolean =>
@@ -290,7 +329,7 @@ const checksWhatItNames = (entry: PublicAccess): boolean =>
   (entry.agrees?.length ?? 0) > 0 ||
   entry.pay === true;
 
-/** Whether an entry lists its rows to whoever asks. */
+/** Whether an entry lists all its rows to whoever asks. */
 const readByAll = (entry: PublicAccess): boolean =>
   entry.holds === undefined &&
   entry.claim === undefined &&
@@ -299,7 +338,9 @@ const readByAll = (entry: PublicAccess): boolean =>
   entry.visibleWith === undefined &&
   entry.unlockBy === undefined &&
   entry.family === undefined &&
-  entry.ofStaff === undefined;
+  entry.ofStaff === undefined &&
+  // Some of its rows stay hidden: a row it leaves out is one a try by number would find.
+  (entry.filters?.length ?? 0) === 0;
 
 /** A size in MiB as people read it: `5 MiB`, `7.5 MiB`. */
 const mebibytes = (bytes: number): string => `${String(Math.round((bytes / (1024 * 1024)) * 10) / 10)} MiB`;

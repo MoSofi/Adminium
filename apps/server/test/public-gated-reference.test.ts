@@ -18,6 +18,19 @@ import { servePublic, type Served } from './public-lane.helpers.js';
 
 vi.mock('../src/version.js', () => ({ APP_VERSION: '0.4.10' }));
 
+/** How often the server worked out what somebody holds. */
+const holding = vi.hoisted(() => ({ asked: 0 }));
+vi.mock('../src/public-api/holds.js', async (original) => {
+  const real = await original<typeof import('../src/public-api/holds.js')>();
+  return {
+    ...real,
+    holdingOf: (...input: Parameters<typeof real.holdingOf>) => {
+      holding.asked += 1;
+      return real.holdingOf(...input);
+    },
+  };
+});
+
 const DAY = 86_400_000;
 type Doc = Record<string, unknown>;
 
@@ -50,6 +63,7 @@ function manifest(change?: (doc: Doc) => void): Doc {
     { table: 'threads', methods: ['GET'], select: ['id', 'title'], level: 'verified', claimedBy: MINE },
     { table: 'questions', methods: ['GET', 'POST'], select: ['id', 'post_id', 'body'], writable: ['thread_id', 'post_id', 'body'], requires: ['body'], level: 'verified', visibleWith: { table: 'threads', via: 'thread_id' } },
     { table: 'saved_lists', methods: ['GET', 'POST'], select: ['id', 'name'], writable: ['name'], requires: ['name'], level: 'verified', claimedBy: MINE, dryRun: true, children: { saved_posts: { via: 'list_id', writable: ['post_id'], select: ['id'], max: 5 } } },
+    { table: 'flags', name: 'plain', methods: ['POST'], select: ['id'], writable: ['post_id'], level: 'verified', claimedBy: MINE },
   ];
   change?.(doc);
   return doc;
@@ -57,6 +71,7 @@ function manifest(change?: (doc: Doc) => void): Doc {
 
 const warned = (entry: Doc, change?: (doc: Doc) => void): string[] => {
   const out = validateManifest(manifest((doc) => {
+    (doc['publicAccess'] as Doc[]).pop();
     (doc['publicAccess'] as Doc[]).push({ table: 'flags', methods: ['POST'], select: ['id'], writable: ['post_id'], level: 'verified', claimedBy: MINE, ...entry });
     change?.(doc);
   }));
@@ -137,6 +152,15 @@ describe.each(LEGS)('a new row names only a row its writer holds — %s', (diale
     expect((await ask(1, 2, mia)).status).toBe(201);
     // Naming none is asked nothing.
     expect((await ask(3, undefined, ola)).status).toBe(201);
+  });
+
+  it.skipIf(!available)('what somebody holds is worked out only where a create is checked', async () => {
+    holding.asked = 0;
+    const plain = await send('/records/flags_verified', { values: { post_id: 1 } }, noor);
+    expect(plain.status, plain.text).toBe(201);
+    expect(holding.asked).toBe(0);
+    expect((await send('/records/questions_verified', { values: { thread_id: 2, post_id: 1, body: 'Why?' } }, noor)).status).toBe(201);
+    expect(holding.asked).toBe(1);
   });
 
   it.skipIf(!available)('the rows of a batch, all or none', async () => {

@@ -443,6 +443,8 @@ export const publicEndpointDefinitionSchema = z
       })
       .strict()
       .optional(),
+    /** A plain create and a change name only rows their caller may see: what an app written for 0.4.12 or later gets. */
+    names_shown: z.literal(true).optional(),
     /** How many rows one signed-in person makes in an hour and in a day. */
     per_person: z.object({ hour: z.number().int().min(1).max(1000).optional(), day: z.number().int().min(1).max(5000).optional() }).strict().optional(),
     /** The limits on a create nobody signed in for: per value a day, per key an hour, plain-text columns. */
@@ -723,6 +725,7 @@ function ordered(def: PublicEndpointDefinition): Record<string, unknown> {
   if (def.max_open !== undefined) out['max_open'] = { ...def.max_open };
   if (def.rank !== undefined) out['rank'] = { ...def.rank };
   if (def.anonymous !== undefined) out['anonymous'] = { ...def.anonymous };
+  if (def.names_shown !== undefined) out['names_shown'] = true;
   if (def.per_person !== undefined) out['per_person'] = { ...def.per_person };
   if (def.limits !== undefined) {
     out['limits'] = {
@@ -1174,6 +1177,7 @@ export function definitionToResource(
   if (def.max_open !== undefined) resource.maxOpen = { ...def.max_open };
   if (def.rank !== undefined) resource.rank = { orderBy: def.rank.order_by, ...(def.rank.where === undefined ? {} : { where: { ...def.rank.where } }) };
   if (def.require_setting !== undefined) resource.requireSetting = def.require_setting.map((setting) => ({ ...setting }));
+  if (def.names_shown !== undefined) resource.namesShown = true;
   if (def.per_person !== undefined) resource.perPerson = { ...def.per_person };
   if (def.anonymous !== undefined) {
     const caps = def.anonymous;

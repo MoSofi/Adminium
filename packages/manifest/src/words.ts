@@ -19,6 +19,7 @@ import { DESK_MIN } from './desk-shape.js';
 import { MEMBERSHIPS_MIN, MEMBERSHIP_PEOPLE_FLOOR } from './memberships.js';
 import { BEFORE_LEAD_MAX_EARLIER, OUTBOX_PRODUCERS_BEFORE, OUTBOX_PRODUCERS_EARLIER, OUTBOX_PRODUCERS_LATER } from './outbox.js';
 import { placeholdersIn } from './placeholders.js';
+import { compareSemver } from './semver.js';
 import { SPECIAL_FLOOR } from './special.js';
 
 export interface ManifestWord {
@@ -177,6 +178,18 @@ export const MEMBER_LISTS_FLOOR = '0.4.12';
 
 /** The first Adminium that limits how many rows one signed-in person makes in an hour and a day. */
 export const PER_PERSON_FLOOR = '0.4.12';
+
+/**
+ * The first Adminium where a plain create and a change name only rows their caller may see. No word of its own: an
+ * app written for it or later gets it on every entry, and one written before keeps what it sends today.
+ */
+export const NAMES_SHOWN_FLOOR = '0.4.12';
+
+/** Whether an app is written for an Adminium that holds every row its callers name to what they may see. */
+export function namesOnlyShown(manifest: { compatibility?: { minAdminiumVersion?: string | undefined } | undefined }): boolean {
+  const floor = manifest.compatibility?.minAdminiumVersion;
+  return floor !== undefined && compareSemver(floor, NAMES_SHOWN_FLOOR) >= 0;
+}
 
 /** The first Adminium whose child rows are seen only where their parent's `holds` lets the person in too. */
 export const PARENT_HOLDS_FLOOR = '0.4.12';

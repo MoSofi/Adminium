@@ -25,7 +25,7 @@
  * one stored here, field for field, and must have no issue. Anything else is
  * left out and said, so a save never widens what a stranger may do.
  */
-import { CUSTOMER_KEY, publicAccessSchema, publicKeySchema, SHOPPER_DEFAULT_OPS, type Manifest, type PublicAccess, type PublicKey, type ShopperFilter, type ShopperOp } from '@adminium/manifest';
+import { CUSTOMER_KEY, NAMES_SHOWN_FLOOR, publicAccessSchema, publicKeySchema, SHOPPER_DEFAULT_OPS, type Manifest, type PublicAccess, type PublicKey, type ShopperFilter, type ShopperOp } from '@adminium/manifest';
 import { publicEndpointsRepo, publicKeysRepo, publicScopesRepo, rolesRepo, keyEnabledBy, keyStaffBinding, type PublicEndpoint } from '@adminium/meta';
 
 import { loadSnapshotView } from '../../data-io/snapshot-view.js';
@@ -417,7 +417,12 @@ export const convertPublicAccess: ConvertPart = async (ctx) => {
     const view = await loadSnapshotView(meta, connectionId);
     const names = Object.fromEntries(ctx.refs.tables().map((saved) => [saved.ref, saved.model.name]));
     for (let round = 0; round < 8 && kept.length > 0; round += 1) {
-      const draft = { kind: 'app', key: ctx.choices.key, name: ctx.choices.name, publisher: { id: 'local', name: ctx.choices.label }, requiredSchema: { tables: draftTables(ctx) }, publicAccess: kept.map((c) => c.entry), publicKeys } as unknown as Manifest;
+      // An entry that holds what its callers name to what they may see says so by the file's floor, for every entry of it.
+      const writes = (def: Def) => def.methods.some((method) => method !== 'GET' && method !== 'DELETE');
+      const shown = kept.some((candidate) => candidate.def.names_shown === true && writes(candidate.def));
+      if (shown) ctx.floor = NAMES_SHOWN_FLOOR;
+      else delete ctx.floor;
+      const draft = { kind: 'app', key: ctx.choices.key, name: ctx.choices.name, publisher: { id: 'local', name: ctx.choices.label }, requiredSchema: { tables: draftTables(ctx) }, publicAccess: kept.map((c) => c.entry), publicKeys, ...(shown ? { compatibility: { minAdminiumVersion: NAMES_SHOWN_FLOOR } } : {}) } as unknown as Manifest;
       const planned = planPublicEndpoints(draft, names, view);
       const next = kept.filter((candidate, i) => {
         const plan = planned[i];
@@ -425,6 +430,8 @@ export const convertPublicAccess: ConvertPart = async (ctx) => {
         // A shopper's lists are said in a file (they round-trip whole); a designer-made endpoint's lists are not.
         const narrowing = NARROWING_ONLY.filter((field) => stored[field] !== undefined && (stored['shopper'] === undefined || field === 'allow_cascade'));
         for (const field of narrowing) delete stored[field];
+        // The floor's word for the whole file: it only ever asks more of an entry that did not have it.
+        stored['names_shown'] = shown && writes(candidate.def) ? true : undefined;
         const rebuilt = plan === undefined || plan.definition === null ? null : parseDefinition(plan.definition);
         const same = plan !== undefined && plan.issues.length === 0 && rebuilt !== null && rebuilt.ok && canonical(rebuilt.definition) === canonical(stored);
         if (!same) {
