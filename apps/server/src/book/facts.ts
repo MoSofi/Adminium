@@ -26,7 +26,7 @@ import { isCurrent } from '../memberships/states.js';
 import { coversMoment, heldNow, payerOf, scheduledFor } from '../memberships/who.js';
 import { termStart } from '../memberships/terms.js';
 import type { CustomerKeyOf } from '../public-api/customer-key.js';
-import { conditionFilter, holdsAll, rowsOf, type EnrolCondition } from '../public-api/enrol.js';
+import { conditionFilter, everyRow, holdsAll, rowsAmong, rowsOf, type EnrolCondition } from '../public-api/enrol.js';
 import { ageOn, minorNow, type MinorSpec } from '../public-api/minors.js';
 import type { RecordFilter } from '../crud/filters.js';
 import { lineOf, openOffers } from './line.js';
@@ -82,9 +82,6 @@ const whole = (value: unknown): number | null => (empty(value) || !Number.isFini
 const eq = (column: string, value: unknown): RecordFilter => ({ column, op: 'eq', value: value as never });
 const among = (column: string, list: readonly unknown[]): RecordFilter => ({ column, op: 'in', value: [...list] as never });
 
-/** The most rows one list is read to: past it a class or a person is refused by what was read, never let in by what was not. */
-const ROWS_MOST = 2000;
-
 export function wayOf(at: BookAt, row: Row): BookWay | null {
   const found = Object.entries(at.rule.way.values).find(([, value]) => String(value) === String(row[at.rule.way.column]));
   return found === undefined ? null : (found[0] as BookWay);
@@ -99,8 +96,7 @@ async function withTimes(at: BookAt, db: Db, on: { column: string; values: reado
     await sql<Row>`select ${sql.ref(b)}.*, ${sql.ref(`${s}.${session.starts}`)} as book_starts, ${sql.ref(`${s}.${session.ends}`)} as book_ends
       from ${sql.table(at.table.id)} as ${sql.ref(b)} inner join ${sql.table(at.sessions.table.id)} as ${sql.ref(s)} on ${sql.ref(`${b}.${session.column}`)} = ${sql.ref(`${s}.${at.sessions.key}`)}
       where ${sql.ref(`${b}.${on.column}`)} in (${sql.join(on.values)})
-        and ${sql.ref(`${s}.${session.starts}`)} >= ${addDays(days.from, -2)} and ${sql.ref(`${s}.${session.starts}`)} < ${addDays(days.to, 2)}
-      limit ${sql.lit(ROWS_MOST)}`.execute(db)
+        and ${sql.ref(`${s}.${session.starts}`)} >= ${addDays(days.from, -2)} and ${sql.ref(`${s}.${session.starts}`)} < ${addDays(days.to, 2)}`.execute(db)
   ).rows;
   return rows.flatMap((row) => {
     const [startsAt, endsAt] = [ms(row['book_starts']), ms(row['book_ends'])];
@@ -117,7 +113,7 @@ export async function marksOf(at: BookAt, db: Db, person: string, without: strin
   const [most, days, block] = [await reads.number(marks.most), await reads.number(marks.days), await reads.number(marks.block)];
   if (most === null || days === null || block === null) return null;
   const key = table.primaryKey[0] ?? 'id';
-  const rows = await rowsOf({ db: db as never, view: at.view, dialect: at.dialect }, table, [eq(marks.person, person), ...marks.where.map(conditionFilter)], ROWS_MOST);
+  const rows = await everyRow({ db: db as never, view: at.view, dialect: at.dialect }, table, [eq(marks.person, person), ...marks.where.map(conditionFilter)]);
   return {
     rule: { most, days, block },
     marks: rows.flatMap((row) => {
@@ -209,7 +205,7 @@ async function packsFor(at: BookAt, db: Db, knows: BookKnows, who: BookFor, call
   const lines = sold === undefined ? null : at.view.table(sold.table);
   const lineKey = lines?.primaryKey[0] ?? 'id';
   // Bought for this very person, whoever holds it.
-  const theirs = sold === undefined || lines === null ? [] : await rowsOf(store, lines, [eq(sold.for, who.person)], 500);
+  const theirs = sold === undefined || lines === null ? [] : await everyRow(store, lines, [eq(sold.for, who.person)]);
   const own = keyOf(caller);
   const rows = await knows.packs.held(db, { keys: own === null ? [] : [own], ...(sold === undefined || theirs.length === 0 ? {} : { sold: { table: knows.refOf(sold.table), rows: theirs.map((row) => String(row[lineKey])) } }) });
   const today = dayAt(now, at.zone);
@@ -218,13 +214,13 @@ async function packsFor(at: BookAt, db: Db, knows: BookKnows, who: BookFor, call
   // The line each came from, and its order's buyer: who holds a pack bought for somebody.
   const byLine = new Map<string, Row>(theirs.map((row) => [String(row[lineKey]), row]));
   const asked = live.flatMap((row) => (row.sale !== null && sold !== undefined && row.sale.table === knows.refOf(sold.table) && !byLine.has(row.sale.row) ? [row.sale.row] : []));
-  if (lines !== null && asked.length > 0) for (const row of await rowsOf(store, lines, [among(lineKey, asked)], 500)) byLine.set(String(row[lineKey]), row);
+  if (lines !== null && asked.length > 0) for (const row of await rowsAmong(store, lines, lineKey, asked)) byLine.set(String(row[lineKey]), row);
   const ordersTable = sold === undefined ? null : at.view.table(sold.order.table);
   const orderKey = ordersTable?.primaryKey[0] ?? 'id';
   const orderKeys = [...new Set([...byLine.values()].map((row) => row[sold!.order.column]).filter((value) => !empty(value)))];
-  const orders = new Map(ordersTable === null || orderKeys.length === 0 ? [] : (await rowsOf(store, ordersTable, [among(orderKey, orderKeys)], 500)).map((row) => [String(row[orderKey]), row]));
+  const orders = new Map(ordersTable === null || orderKeys.length === 0 ? [] : (await rowsAmong(store, ordersTable, orderKey, orderKeys)).map((row) => [String(row[orderKey]), row]));
   const buyers = [...new Set([...orders.values()].map((row) => row[sold!.order.buyer]).filter((value) => !empty(value)))];
-  const people = new Map((buyers.length === 0 ? [] : await rowsOf(store, at.people.table, [among(at.people.key, buyers)], 500)).map((row) => [String(row[at.people.key]), row]));
+  const people = new Map((buyers.length === 0 ? [] : await rowsAmong(store, at.people.table, at.people.key, buyers)).map((row) => [String(row[at.people.key]), row]));
   const out: HeldPack[] = [];
   const holders = new Map<string, string>();
   for (const row of live) {
@@ -302,7 +298,7 @@ export async function readBook(at: BookAt, db: Db, knows: BookKnows, who: BookFo
   const conditions = (list: readonly EnrolCondition[] | undefined) => holdsAll(session, list);
 
   // ── the class's bookings ──
-  const here = await rowsOf(store, at.table, [eq(rule.session.column, who.session), { or: [among(rule.state.column, [...at.limit.takes]), eq(rule.state.column, rule.state.late), eq(rule.person.column, who.person), eq(rule.by, who.caller)] }], ROWS_MOST);
+  const here = await everyRow(store, at.table, [eq(rule.session.column, who.session), { or: [among(rule.state.column, [...at.limit.takes]), eq(rule.state.column, rule.state.late), eq(rule.person.column, who.person), eq(rule.by, who.caller)] }]);
   if (opts.was !== undefined) {
     const index = here.findIndex((row) => String(row[at.key]) === String(opts.was![at.key]));
     if (index >= 0) here[index] = opts.was;
@@ -329,7 +325,7 @@ export async function readBook(at: BookAt, db: Db, knows: BookKnows, who: BookFo
   if (rule.signed !== undefined) {
     const table = at.view.table(rule.signed.table);
     const texts = linked(at.view, table, rule.signed.of);
-    const asked = texts === null ? [] : await rowsOf(store, texts.table, rule.signed.where.map(conditionFilter), 10);
+    const asked = texts === null ? [] : await everyRow(store, texts.table, rule.signed.where.map(conditionFilter));
     for (const one of asked) if ((await rowsOf(store, table, [eq(rule.signed.person, who.person), eq(rule.signed.of, one[texts!.key])], 1)).length === 0) signed = false;
   }
   const [from, to] = rule.session.ages === undefined ? [null, null] : [whole(session[rule.session.ages.from]), whole(session[rule.session.ages.to])];
@@ -341,7 +337,7 @@ export async function readBook(at: BookAt, db: Db, knows: BookKnows, who: BookFo
   const memberships = await membershipsFor(at, db, knows, who, session, startsAt, now);
   const { packs, holders } = await packsFor(at, db, knows, who, caller, day, now, answers);
   const named_ = [...new Set([who.person, who.caller, ...memberships.map((one) => one.payer), ...packs.map((one) => one.payer)])];
-  const owing = new Set(rule.owes === undefined ? [] : (await rowsOf(store, at.view.table(rule.owes.table), [among(rule.owes.person, named_), ...rule.owes.where.map(conditionFilter)], ROWS_MOST)).map((row) => String(row[rule.owes!.person])));
+  const owing = new Set(rule.owes === undefined ? [] : (await everyRow(store, at.view.table(rule.owes.table), [among(rule.owes.person, named_), ...rule.owes.where.map(conditionFilter)])).map((row) => String(row[rule.owes!.person])));
   const held = rule.single === undefined || rule.state.held === undefined ? 0 : (await rowsOf(store, at.table, [eq(rule.by, who.caller), eq(rule.state.column, rule.state.held), eq(rule.channel.column, rule.channel.online)], 10)).length;
   const lapsed = rule.state.lapsed !== undefined && here.some((row) => String(row[rule.by]) === who.caller && String(row[rule.state.column]) === rule.state.lapsed && String(row[rule.channel.column]) === rule.channel.online);
 
@@ -355,8 +351,8 @@ export async function readBook(at: BookAt, db: Db, knows: BookKnows, who: BookFo
     if (asked !== undefined && booleanOf(asked[spot.asked.column]) === true) {
       const table = at.view.table(spot.table);
       const key = table.primaryKey[0] ?? 'id';
-      const rows = await rowsOf(store, table, [eq(spot.room, room)], ROWS_MOST);
-      const outs = spot.out === undefined || rows.length === 0 ? [] : await rowsOf(store, at.view.table(spot.out.table), [among(spot.out.spot, rows.map((row) => row[key]))], ROWS_MOST);
+      const rows = await everyRow(store, table, [eq(spot.room, room)]);
+      const outs = spot.out === undefined || rows.length === 0 ? [] : await rowsAmong(store, at.view.table(spot.out.table), spot.out.spot, rows.map((row) => row[key]));
       const outOn = (row: Row) =>
         outs.find((one) => {
           const [first, last] = [readDay(one[spot.out!.from]), readDay(one[spot.out!.until])];
@@ -387,7 +383,8 @@ export async function readBook(at: BookAt, db: Db, knows: BookKnows, who: BookFo
       price: rule.single === undefined ? null : text(session[rule.single.price]),
       free: rule.free !== undefined && conditions(rule.free.where),
     },
-    person: { key: who.person, ok: holdsAll(person, rule.person.where) },
+    // Whoever books for somebody else may book themself: one the business has blocked books for nobody.
+    person: { key: who.person, ok: holdsAll(person, rule.person.where) && holdsAll(caller, rule.person.where) },
     caller: { key: who.caller, minor: minorOf(knows.minor, caller, now, at.zone) },
     age,
     own,

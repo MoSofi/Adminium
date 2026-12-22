@@ -62,9 +62,9 @@ export async function openStudio(dialect: Dialect, change: (manifest: ReturnType
   const deps: BookDeps = { writes: w.writes, meta: h.meta };
   const SYSTEM: WriteContext = { origin: 'automation', hops: 0, actor: { id: null, label: 'Bookings', kind: 'system' }, request: null };
   let keys = 0;
-  const book = async (session: Row, who: Row, ask: Partial<BookAsk> = {}, more: { caller?: Row; key?: string; total?: string; reason?: string; paysOnline?: boolean; first?: boolean } = {}) =>
+  const book = async (session: Row, who: Row, ask: Partial<BookAsk> = {}, more: { caller?: Row; key?: string; total?: string; reason?: string; paysOnline?: boolean; first?: boolean; paysLive?: boolean } = {}) =>
     bookPlace(
-      { ...deps, ...(more.first === true ? { first: async (one) => firstInLine(deps, { ...one, home, context: SYSTEM }) } : {}) },
+      { ...deps, ...(more.first === true ? { first: async (one) => firstInLine(deps, { ...one, home, knows: () => knows({ paysOnline: more.paysLive === true }) }) } : {}) },
       {
         at,
         db: w.targetOf('bookings').db,
@@ -92,7 +92,13 @@ export async function openStudio(dialect: Dialect, change: (manifest: ReturnType
   const said = (run: Promise<unknown>): Promise<string> => run.then(() => 'ok', (error: unknown) => (error instanceof BookRefused || error instanceof WaitRefused ? error.reason : ((error as { code?: string }).code ?? String(error))));
   const tally = (list: string[]) => Object.fromEntries([...new Set(list)].sort().map((one) => [one, list.filter((other) => other === one).length]));
   const bookings = (where: string) => h.rows(`SELECT * FROM ${h.real('bookings')} WHERE ${where} ORDER BY id`);
-  const freeUntil = (id: unknown, moment: number) => h.rows(`UPDATE ${h.real('bookings')} SET free_until = '${iso(moment).slice(0, 19).replace('T', ' ')}' WHERE id = ${String(id)}`);
+  /** A booking's own free moment set by hand, with its class's: the later of the two holds. */
+  const freeUntil = async (id: unknown, moment: number) => {
+    const at_ = iso(moment).slice(0, 19).replace('T', ' ');
+    const [booking] = await h.rows(`SELECT session_id FROM ${h.real('bookings')} WHERE id = ${String(id)}`);
+    await h.rows(`UPDATE ${h.real('bookings')} SET free_until = '${at_}' WHERE id = ${String(id)}`);
+    await h.rows(`UPDATE ${h.real('sessions')} SET cancel_until = '${at_}' WHERE id = ${String(booking!['session_id'])}`);
+  };
   const refunds: string[] = [];
   const keep = () =>
     keepBookings({ meta: h.meta, manager: h.manager, writes: w.writes, viewFor: async () => w.view, zoneOf: async () => 'Europe/Berlin', refund: async ({ row }) => void refunds.push(String(row['id'])) }, h.connectionId);

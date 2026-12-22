@@ -136,6 +136,26 @@ export async function rowsOf(store: EnrolStore, table: ResolvedTable, filters: r
   return (await query.limit(most).execute()) as Row[];
 }
 
+/** Every row that answers, however many: read in pages by key, so none is left out without a word. A table with one key. */
+export async function everyRow(store: EnrolStore, table: ResolvedTable, filters: readonly RecordFilter[], page = 500): Promise<Row[]> {
+  const key = table.primaryKey[0]!;
+  const out: Row[] = [];
+  for (;;) {
+    const last = out.at(-1);
+    const rows = await rowsOf(store, table, last === undefined ? filters : [...filters, { column: key, op: 'gt', value: last[key] as never }], page);
+    out.push(...rows);
+    if (rows.length < page) return out;
+  }
+}
+
+/** Every row whose column is one of so many values: asked in lots, as a condition names two hundred at most. */
+export async function rowsAmong(store: EnrolStore, table: ResolvedTable, column: string, values: Iterable<unknown>): Promise<Row[]> {
+  const asked = [...new Map([...values].map((value) => [String(value), value])).values()];
+  const out: Row[] = [];
+  for (let i = 0; i < asked.length; i += 200) out.push(...(await everyRow(store, table, [{ column, op: 'in', value: asked.slice(i, i + 200) as never }])));
+  return out;
+}
+
 /** The month a credit is spent in, on the venue's clock: `YYYY-MM`. */
 export function periodOf(now: number, timezone: string): string {
   return venueClock(new Date(now), timezone).day.slice(0, 7);

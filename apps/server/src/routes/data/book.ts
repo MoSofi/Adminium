@@ -51,7 +51,7 @@ import type { Row } from '../../crud/mask.js';
 import { requestWriteContext, type RecordWriteService, type WriteTarget } from '../../crud/write-service.js';
 import { AppError, NotFoundError, ValidationFailedError } from '../../errors.js';
 import { normaliseAddress, plausibleAddress } from '../../public-api/claim-code.js';
-import { rowsOf } from '../../public-api/enrol.js';
+import { holdsAll, rowsOf } from '../../public-api/enrol.js';
 import { BOOK_REFUSALS, cancelledReply, sheetReply, waitView } from '../public/book.js';
 import { CLIENT_KEY_FORMAT, clientKeyHash } from '../public/tree.js';
 import { dataTableParams } from './schema.js';
@@ -171,9 +171,11 @@ export function bookStaffRoutes<Context extends BookContext>(instance: FastifyIn
   const payersOf = async (ctx: Context, at: BookAt, home: BookHome | null, person: string): Promise<{ id: string; name: string | null }[]> => {
     const rows = await peopleOf(ctx, at, [person, ...(await guardiansOf(at, ctx.db, home, person))]);
     const views = rows.map((row) => namedAs(at, row));
+    // One the business has blocked books for nobody: named last.
+    const blocked = new Set(rows.filter((row) => !holdsAll(row, at.rule.person.where)).map((row) => String(row[at.people.key])));
     const own = rows.find((row) => String(row[at.people.key]) === person);
     const child = own !== undefined && minorOf(home?.minor ?? null, own, Date.now(), at.zone) === true;
-    return views.sort((a, b) => Number(a.id === person ? child : !child) - Number(b.id === person ? child : !child) || a.id.localeCompare(b.id));
+    return views.sort((a, b) => Number(blocked.has(a.id)) - Number(blocked.has(b.id)) || Number(a.id === person ? child : !child) - Number(b.id === person ? child : !child) || a.id.localeCompare(b.id));
   };
   const payerFor = async (ctx: Context, at: BookAt, home: BookHome | null, person: string, asked: string | undefined): Promise<string> => {
     const payers = await payersOf(ctx, at, home, person);

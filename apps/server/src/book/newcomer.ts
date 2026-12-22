@@ -75,7 +75,7 @@ export async function isNewcomer(at: { view: SnapshotView; dialect: Dialect; lin
   const o = (column: string) => sql.ref(`o.${column}`);
   const rows = (
     await sql<Row>`select l.*, ${o(orderKey)} as sale_order from ${sql.table(at.lines.id)} as l inner join ${sql.table(orders.id)} as o on ${l(rule.order.column)} = ${o(orderKey)}
-      where (${l(rule.for)} = ${person} or (${l(rule.for)} is null and ${o(rule.order.buyer)} = ${person})) and ${o(rule.counts.column)} in (${sql.join([...rule.counts.in])}) limit 200`.execute(db)
+      where (${l(rule.for)} = ${person} or (${l(rule.for)} is null and ${o(rule.order.buyer)} = ${person})) and ${o(rule.counts.column)} in (${sql.join([...rule.counts.in])})`.execute(db)
   ).rows;
   // Beside it in the same order an ordinary pack is no earlier one; a second intro offer is one too many.
   if (rows.some((row) => holdsAll(row, rule.lines) && (sale === undefined || String(row['sale_order']) !== String(sale.order) || isIntro(at.lines, row)))) return false;

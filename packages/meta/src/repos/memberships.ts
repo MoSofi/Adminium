@@ -717,6 +717,19 @@ export function membershipsRepo(meta: MetaDb) {
       return rows.map((row) => membershipOf(row as never));
     },
 
+    /** The memberships of many member rows, by member key, newest first: asked in one read of so many. */
+    async forMembers(name: MemberTableName, memberKeys: readonly string[]): Promise<Map<string, Membership[]>> {
+      const out = new Map<string, Membership[]>();
+      for (let i = 0; i < memberKeys.length; i += 200) {
+        const rows = await ofTable(name).where('memberKey', 'in', memberKeys.slice(i, i + 200)).orderBy('createdAt', 'desc').orderBy('id', 'desc').execute();
+        for (const row of rows) {
+          const one = membershipOf(row as never);
+          out.set(one.memberKey!, [...(out.get(one.memberKey!) ?? []), one]);
+        }
+      }
+      return out;
+    },
+
     /**
      * The first access of each membership named, stamped once (wave 0231): never moved again, and never a move (no
      * version, no slot). Answers how many were stamped now.

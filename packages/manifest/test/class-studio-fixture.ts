@@ -151,7 +151,7 @@ export function classStudio(edit: { book?: (book: Doc) => void; table?: (table: 
       starts: ['held'],
       moves: {
         held: ['booked', 'lapsed', 'class_cancelled'],
-        booked: ['attended', 'no_show', { to: 'cancelled', requires: { time: { before: { column: 'free_until', or: [{ column: 'cancel_until', via: 'session_id' }] } } } }, 'late_cancelled', 'class_cancelled'],
+        booked: ['attended', 'no_show', 'cancelled', 'late_cancelled', 'class_cancelled'],
         attended: ['no_show', 'class_cancelled'],
         no_show: ['attended', 'class_cancelled'],
         late_cancelled: ['booked', 'class_cancelled'],

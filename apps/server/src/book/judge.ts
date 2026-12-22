@@ -308,11 +308,11 @@ export function fullFor(facts: Pick<BookFacts, 'session' | 'offered'>, by: BookA
 
 /** The late cancel a new booking takes the place of: the one but for which it would have been turned away; none when the class had room beside it. */
 function filledBy(facts: BookFacts, by: BookAsk['by'], taken: { all: number; online: number }): string | null {
-  if (facts.late.length === 0) return null;
-  // The list only ever moves on because the class was full.
-  if (by === 'list') return facts.late[0]!.key;
-  if (taken.all + facts.offered + facts.late.length >= facts.session.places) return facts.late[0]!.key;
-  const online = facts.late.filter((one) => one.online);
+  // (Their own, taken back, is nobody's place to fill.)
+  const late = facts.late.filter((one) => one.key !== facts.own?.key);
+  if (late.length === 0) return null;
+  if (taken.all + facts.offered + late.length >= facts.session.places) return late[0]!.key;
+  const online = late.filter((one) => one.online);
   if (by !== 'desk' && online.length > 0 && facts.session.online !== null && taken.online + facts.offered + online.length >= facts.session.online) return online[0]!.key;
   return null;
 }
@@ -351,7 +351,7 @@ export function judgeBook(facts: BookFacts, ask: BookAsk): Verdict {
     if (fullFor(facts, ask.by, taken)) return no('full');
     const spot = spotFor(facts, ask, own.spot);
     if (!spot.ok) return spot;
-    return { ok: true, plan: { back: own.key, way: own.way ?? 'free', membership: null, pack: null, payer: facts.caller.key, spot: spot.spot, fills: null, state: 'booked' } };
+    return { ok: true, plan: { back: own.key, way: own.way ?? 'free', membership: null, pack: null, payer: facts.caller.key, spot: spot.spot, fills: filledBy(facts, ask.by, taken), state: 'booked' } };
   }
 
   // ── what pays ──
@@ -399,5 +399,11 @@ export function cancelIs(row: { takes: boolean; held: boolean; booked: boolean; 
   if (!row.takes || (!row.held && !row.booked)) return 'none';
   if (now >= session.startsAt) return row.held ? 'let-go' : 'started';
   if (row.held) return 'let-go';
-  return now < (row.freeUntil ?? session.cancelUntil ?? session.startsAt) ? 'free' : 'late';
+  return now < freeUntilOf(row.freeUntil, session) ? 'free' : 'late';
+}
+
+/** Until when a booking is given back for nothing: the class's own moment, or a later one of the booking's (moved up from the list; a class moved to another day since keeps the class's). */
+export function freeUntilOf(own: number | null, session: Pick<BookFacts['session'], 'startsAt' | 'cancelUntil'>): number {
+  const cancelUntil = session.cancelUntil ?? session.startsAt;
+  return Math.min(session.startsAt, own === null ? cancelUntil : Math.max(own, cancelUntil));
 }

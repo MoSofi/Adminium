@@ -399,8 +399,8 @@ export const adjustOrigin = (context: Pick<WriteContext, 'origin'>): 'staff' | '
 
 /** What the add-on that keeps packs names on each: how many uses are left of how many, its last day, its name, and the app's sale line it came from. */
 const PACK_COLUMNS = { worth: 'worth', left: 'uses_left', total: 'uses_total', until: 'expires_on', name: 'public_name', status: 'status', saleTable: 'sale_table', saleRow: 'sale_row' } as const;
-/** The most packs of one person that are read, the newest first. */
-const PACKS_READ_MOST = 100;
+/** How many packs are read, and how many keys named, at a time: the next lot follows until none is left. */
+const PACKS_READ = 100;
 
 /** A pack somebody holds, as the add-on keeps it. */
 export interface PackRow {
@@ -1582,13 +1582,26 @@ export function createAdjuster(kit: AdjustKit) {
     const bySale = input.sold !== undefined && input.sold.rows.length > 0 && has(PACK_COLUMNS.saleTable) && has(PACK_COLUMNS.saleRow);
     const byId = (input.ids ?? []).filter((id) => /^\d{1,10}$/.test(id));
     if (input.keys.length === 0 && !bySale && byId.length === 0) return [];
-    const rows = (await db
+    // Asked for more than are named at a time: in lots, each pack once.
+    const sales = bySale ? input.sold!.rows : [];
+    if (byId.length > PACKS_READ || sales.length > PACKS_READ) {
+      const out = new Map<string, PackRow>();
+      const add = async (part: Parameters<typeof packsHeld>[2]) => {
+        for (const pack of await packsHeld(db, on, part)) out.set(pack.id, pack);
+      };
+      if (input.keys.length > 0) await add({ keys: input.keys });
+      for (let i = 0; i < byId.length; i += PACKS_READ) await add({ keys: [], ids: byId.slice(i, i + PACKS_READ) });
+      for (let i = 0; i < sales.length; i += PACKS_READ) await add({ keys: [], sold: { table: input.sold!.table, rows: sales.slice(i, i + PACKS_READ) } });
+      return [...out.values()].sort((a, b) => Number(b.id) - Number(a.id));
+    }
+    const lot = async (below: unknown): Promise<Row[]> => (await db
       .selectFrom(table.id as never)
       .selectAll()
       .where((eb) =>
         eb.and([
           eb(sql.ref(declared.held!), 'is not', null),
           ...(has(PACK_COLUMNS.worth) ? [eb(sql.ref(PACK_COLUMNS.worth), '=', 'pack' as never)] : []),
+          ...(below === null ? [] : [eb(sql.ref(key), '<', below as never)]),
           eb.or([
             ...(input.keys.length === 0 ? [] : [eb(sql.ref(declared.held!), 'in', [...input.keys] as never)]),
             ...(byId.length === 0 ? [] : [eb(sql.ref(key), 'in', byId as never)]),
@@ -1597,8 +1610,13 @@ export function createAdjuster(kit: AdjustKit) {
         ]),
       )
       .orderBy(sql.ref(key), 'desc')
-      .limit(PACKS_READ_MOST)
+      .limit(PACKS_READ)
       .execute()) as Row[];
+    const rows: Row[] = [];
+    for (let more = await lot(null); ; more = await lot(more.at(-1)![key])) {
+      rows.push(...more);
+      if (more.length < PACKS_READ) break;
+    }
     const types = adjuster.typesOf(table.id);
     return rows.map((stored) => {
       const row = rowOut(table, stored, types);
