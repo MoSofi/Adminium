@@ -119,7 +119,7 @@ export interface WholeServer {
   cookie: Record<string, string>;
   ids: Record<string, string>;
   get: (who: string, url: string) => Promise<Reply>;
-  send: (who: string, method: 'POST' | 'PUT' | 'PATCH' | 'DELETE', url: string, payload?: unknown) => Promise<Reply>;
+  send: (who: string, method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', url: string, payload?: unknown) => Promise<Reply>;
   /** A row made through the data route, as that person. */
   make: (who: string, ref: string, values: Record<string, unknown>) => Promise<Reply>;
   change: (who: string, ref: string, key: unknown, values: Record<string, unknown>) => Promise<Reply>;
