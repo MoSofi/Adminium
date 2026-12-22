@@ -5383,10 +5383,13 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
           if (row.issues !== null) return refuseRow((updates[i] as { index: number }).index, 'A value was refused.', namedIn(row.issues, { writable: resource.writable, reasons: UPDATE_NAMED }));
         }
 
-        let written: { created: Row[]; updated: { pk: Row; before: Row | null; after: Row | null }[] };
+        interface Written {
+          created: Row[];
+          updated: { pk: Row; before: Row | null; after: Row | null }[];
+        }
+        let written: Written;
         try {
-          // The write service's own transaction, holding every series without gaps the new rows number in first.
-          written = await writes.transaction(target, preparedInserts.map((row) => row.values), async (tdb) => {
+          const writeRows = async (tdb: Kysely<SourceDatabase>): Promise<Written> => {
             const created: Row[] = [];
             for (const [i, row] of preparedInserts.entries()) {
               // A child's rows: every reference each one makes, checked here, on this transaction.
@@ -5419,9 +5422,21 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
               // A window read from moments is judged by the statement, holding the row, as for one change.
               const count = await updateRows(tdb, found.dialect, table, withPublicWindows(row.values, resource.writableWhen, found.view, table, ok.key.scope.timezone), pk, inScope);
               if (count !== 1) throw new PublicWriteRefused();
-              updated.push({ pk, before, after: null });
+              updated.push({ pk, before, after: (await fetchByPk(tdb, table, pk)) ?? null });
             }
             return { created, updated };
+          };
+          // The write service's own transaction, holding every series without gaps the new rows number in first; the
+          // totals the rows feed (what an order costs) and the rows that follow them are brought into step in it.
+          written = await writes.inBatch(target, {
+            rows: [...preparedInserts.map((row) => ({ values: row.values })), ...preparedUpdates.map((row, i) => ({ pk: (updates[i] as { pk: Row }).pk, values: row.values }))],
+            context,
+            series: true,
+            run: writeRows,
+            written: ({ created, updated }) => [
+              { action: 'create', rows: created.map((record) => ({ record, before: null })) },
+              { action: 'update', rows: updated.flatMap((u) => (u.after === null ? [] : [{ record: u.after, before: u.before }])) },
+            ],
           });
         } catch (error) {
           // Two writers at once, the engine giving this one up: the same batch a moment later goes through.
@@ -5471,12 +5486,13 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         // The rows the batch's moves moved too (a stay's room), as changes of their own.
         // …and the parents its new rows moved (`moveOnCreate`).
         await announceEffects(app, { connectionId: ok.key.connectionId, view: found.view, effects: [...preparedInserts.flatMap((row) => effectsOf(row.values)), ...preparedUpdates.flatMap((row) => effectsOf(row.values))], origin: 'public', actor: { id: null, label: 'Public', kind: 'system' } });
-        await writes.afterEach('create', target, context, written.created.map((record) => ({ record, before: null })));
+        await writes.afterEach('create', target, context, written.created.map((record) => ({ record, before: null })), { settled: true });
         await writes.afterEach(
           'update',
           target,
           context,
           written.updated.filter((u) => u.after !== null).map((u) => ({ record: u.after as Row, before: u.before })),
+          { settled: true },
         );
         return reply.send({
           data: { count: rows.length, created: written.created.length, updated: written.updated.length },
