@@ -1771,6 +1771,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   };
   app.decorate('proofRows', proofRows);
   const sweepSpecial = async (): Promise<void> => {
+    // A public demo's own rows are everybody's starting point, and no request asks for this: nothing here is written.
+    if (opts.demo !== undefined) return;
     // Nearly every server keeps no special table: one small question, and nothing more is read.
     if (!(await anySpecial(meta))) return;
     const answers = await sweepHealth({ ...specialRows, contact: (connectionId, appKey) => appContact(meta, manager, appKey, connectionId) });
@@ -6163,6 +6165,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     await app.register(
       async (api) => {
         await api.register(publicRoutes({
+      ...(opts.demo === undefined ? {} : { demo: true }),
         env,
         meta,
         video,
