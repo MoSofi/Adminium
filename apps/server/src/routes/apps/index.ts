@@ -125,7 +125,7 @@ import { normalizeHost } from '../../security/csrf.js';
 import { settingValueIssues, settingValuesWithDefaults } from '../../apps/settings-values.js';
 import {
   createSampleDataService,
-  enqueueSampleAdd,
+  enqueueSampleAdd, removeSampleOrLater,
   sampleAddUnderway,
   findSampleApp,
 } from '../../apps/sample-data.js';
@@ -1647,8 +1647,8 @@ export function appRoutes(deps: AppRoutesDeps): FastifyPluginAsyncZod {
       },
       async (request) => {
         const target = await sampleAppOf(request, request.params.key);
-        if (samples === null) return { removed: 0, kept: 0, byTable: {} };
-        return samples.remove(target, {
+        if (deps.sampleData === undefined) return { removed: 0, kept: 0, byTable: {}, later: false };
+        return removeSampleOrLater(deps.sampleData, target, {
           keepChanged: request.body.keepChanged,
           userId: request.user?.id ?? null,
           userLabel: request.user?.email ?? 'unknown',

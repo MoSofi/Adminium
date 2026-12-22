@@ -348,7 +348,7 @@ import { createFileStore } from './files/store.js';
 import { FOLDER_SOURCE, createAppInstallService, type AppRoutesDeps } from './apps/install-service.js';
 import type { InstallCore } from './add-ons/install-core.js';
 import type { AddOnInstallerDeps } from './add-ons/install.js';
-import { createSampleDataService, findSampleApp, registerSampleDataHandler, type SampleDataDeps } from './apps/sample-data.js';
+import { createSampleDataService, findSampleApp, registerSampleDataHandler, registerSampleRemoveHandler, type SampleDataDeps } from './apps/sample-data.js';
 import { ledgersListing, sampleKeyOf, sampleKeysOf } from './apps/sample-ledger.js';
 import { enqueueLeaveDaily, LEAVE_DAILY_CRON, LEAVE_DAILY_SCHEDULE, registerLeaveDailyJob, type LeaveDailyDeps } from './leave/daily.js';
 import { enqueueLeaveWeekly, LEAVE_WEEKLY_CRON, LEAVE_WEEKLY_SCHEDULE, registerLeaveWeeklyJob } from './leave/weekly.js';
@@ -941,6 +941,8 @@ export interface ComposeServerOptions {
   designerSeam?: ((step: 'held' | 'write', detail?: string) => void | Promise<void>) | undefined;
   /** For tests: how long such a piece of work may hold the project folder before it is told to stop. */
   designerHoldCapMs?: number | undefined;
+  /** For tests: how long a removal of sample data waits for Adminium's own writes to hold still. */
+  sampleRemovalWaits?: SampleDataDeps['removalWaits'];
   /**
    * Where a remix reads a site template the catalog lists (`templates/remix.ts`): the templates catalog, asked at that
    * moment, by key and version; null when it no longer lists it. Absent, the server's own templates list
@@ -1508,6 +1510,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   let recordSampleMembersOnRows: NonNullable<SampleDataDeps['onRowsAdded']> | null = null;
   const sampleDataDeps: SampleDataDeps = {
     meta,
+    removalWaits: opts.sampleRemovalWaits,
     manager,
     // Off the request: a removal answers at once, and a failure here is logged, never undoing it.
     onRowsRemoved: async (connectionId, rows) => {
@@ -6316,6 +6319,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   }
   // An app's sample data is added by a job (its rows and images in one go).
   registerSampleDataHandler(jobs.registry, sampleDataDeps);
+  // …and what is left of a removal pressed while Adminium was still writing.
+  registerSampleRemoveHandler(jobs.registry, sampleDataDeps);
   jobs.scheduler.registerSchedule(
     APP_CATALOG_REFRESH_SCHEDULE_NAME,
     APP_CATALOG_REFRESH_CRON,

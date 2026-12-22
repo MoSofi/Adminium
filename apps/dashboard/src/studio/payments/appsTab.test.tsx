@@ -99,6 +99,9 @@ describe('AppsTab', () => {
     expect(calls.filter((call) => call.url === '/api/v1/payments/rehearsal' && call.method === 'PUT').map((call) => call.body)).toEqual([{ on: true }]);
     const band = await screen.findByTestId('payments-rehearsal-band');
     expect(band.textContent).toContain('Rehearsal on until');
+    // A removal keeps what somebody typed and never paid for: the band does not promise that everything goes.
+    expect(band.textContent).toContain('keeps those you typed on a staff screen and did not pay for');
+    expect(band.textContent).not.toContain('takes them all away');
     await user.click(screen.getByTestId('payments-rehearsal-stop'));
     await waitFor(() => expect(screen.queryByTestId('payments-rehearsal-band')).toBeNull());
   });

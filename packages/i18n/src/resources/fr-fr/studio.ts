@@ -4552,6 +4552,8 @@ export default {
     "changedList": "{count, plural, one {# enregistrement d’exemple que vous avez modifié : {names}.} other {# enregistrements d’exemple que vous avez modifiés : {names}.}}",
     "removeFailed": "Les données d’exemple n’ont pas été retirées",
     "removeConfirm": "Retirer",
+    "laterTitle": "Le reste part tout seul",
+    "laterBody": "Adminium écrit encore des enregistrements de ces données d’exemple. Il retire ce qui reste dès qu’il a terminé, en général en quelques minutes.",
     "banner": "Les données d’exemple sont chargées",
     "bannerRemove": "Les retirer",
     "addOnAddBody": "Quelques exemples d’enregistrements dans les tables du module. Rien d’autre n’est modifié.",

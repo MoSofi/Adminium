@@ -4542,6 +4542,8 @@
     "changedList": "{count, plural, other {你編輯過的 # 筆範例記錄：{names}。}}",
     "removeFailed": "範例資料未移除",
     "removeConfirm": "移除",
+    "laterTitle": "其餘部分會自動移除",
+    "laterBody": "Adminium 仍在寫入這份範例資料的記錄。寫完後會自動移除剩餘部分，通常只需幾分鐘。",
     "banner": "範例資料已載入",
     "bannerRemove": "移除",
     "addOnAddBody": "在此擴充功能自己的資料表中加入幾筆範例記錄。不會更動其他任何內容。",

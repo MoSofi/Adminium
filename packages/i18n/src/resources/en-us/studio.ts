@@ -4552,6 +4552,8 @@ export default {
     "changedList": "{count, plural, one {# sample record you edited: {names}.} other {# sample records you edited: {names}.}}",
     "removeFailed": "The sample data was not removed",
     "removeConfirm": "Remove",
+    "laterTitle": "The rest goes by itself",
+    "laterBody": "Adminium is still writing records of this sample data. It removes what is left as soon as it has finished, usually within a few minutes.",
     "banner": "Sample data is loaded",
     "bannerRemove": "Remove it",
     "addOnAddBody": "A few example records in the add-on’s own tables. Nothing else is touched.",

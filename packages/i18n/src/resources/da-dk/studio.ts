@@ -4552,6 +4552,8 @@ export default {
     "changedList": "{count, plural, one {# eksempelpost, du har redigeret: {names}.} other {# eksempelposter, du har redigeret: {names}.}}",
     "removeFailed": "Eksempeldataene blev ikke fjernet",
     "removeConfirm": "Fjern",
+    "laterTitle": "Resten forsvinder af sig selv",
+    "laterBody": "Adminium skriver stadig poster i disse eksempeldata. Det, der er tilbage, fjernes, så snart det er færdigt, som regel inden for få minutter.",
     "banner": "Eksempeldata er indlæst",
     "bannerRemove": "Fjern dem",
     "addOnAddBody": "Nogle få eksempelposter i tilføjelsens egne tabeller. Intet andet berøres.",

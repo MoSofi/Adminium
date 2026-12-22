@@ -32,6 +32,11 @@ sample's. A slot that stays goes on making classes: switch it off when you do no
 **Remove** then deletes the rest in one transaction. If the database refuses a delete because
 something still points at a sample record, **nothing** is removed and the message names the table.
 
+You can press it while Adminium is still at work on the sample, a timetable being made or a round of
+memberships: the removal waits until that has finished and takes those rows too. When it takes longer
+than half a minute, the dialog says so and what is left goes by itself soon after. Until then it is still
+sample data, never records of yours, and **Add sample data** waits for it.
+
 When it is done:
 
 - **Kept records are yours.** They leave Adminium's list and are never treated as sample data

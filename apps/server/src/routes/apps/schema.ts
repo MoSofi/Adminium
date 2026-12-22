@@ -1620,6 +1620,8 @@ export const sampleRemoveReply = z.object({
   removed: z.number(),
   kept: z.number(),
   byTable: z.record(z.string(), z.number()),
+  /** Adminium was still writing rows of this sample: what is left goes by itself, once it has finished. */
+  later: z.boolean(),
 });
 
 /** An update's receipt (48 G8-D6). */

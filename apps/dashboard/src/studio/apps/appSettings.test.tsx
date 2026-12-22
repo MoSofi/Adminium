@@ -38,6 +38,8 @@ let settings: Record<string, unknown>;
 let sample: Record<string, unknown>;
 let sectionStaff: AppSection['staff'] | undefined;
 let removePlan: Record<string, unknown>;
+/** Adminium is still writing when the removal is asked for. */
+let removesLater = false;
 /** The app runs from the project folder. */
 let fromFolder: boolean;
 /** The system actions the session holds; undefined guesses them from the role. */
@@ -48,6 +50,7 @@ let publicApiReply: Record<string, unknown>;
 beforeEach(async () => {
   await installTestI18n();
   calls = [];
+  removesLater = false;
   status = 'installed';
   fromFolder = false;
   systemActions = undefined;
@@ -198,7 +201,7 @@ function stubFetch() {
       if (url === '/api/v1/apps/pos/sample-data/remove-plan') return Promise.resolve(jsonResponse(200, removePlan));
       if (url === '/api/v1/apps/pos/sample-data/remove') {
         sample = { ...sample, total: 2 };
-        return Promise.resolve(jsonResponse(200, { removed: 29, kept: 2, byTable: { menu_items: 23, tickets: 6 } }));
+        return Promise.resolve(jsonResponse(200, { removed: 29, kept: 2, byTable: { menu_items: 23, tickets: 6 }, later: removesLater }));
       }
       if (url === '/api/v1/project/apps/pos/public-access') {
         return Promise.resolve(
@@ -451,6 +454,22 @@ describe('the app’s sample data', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Remove' }));
     await waitFor(() => expect(sent('POST', '/api/v1/apps/pos/sample-data/remove')[0]?.body).toEqual({ keepChanged: false }));
     expect(await within(card).findByText(/2 sample records stay/)).toBeTruthy();
+  });
+
+  it('says that the rest goes by itself when Adminium is still writing rows of it', async () => {
+    removesLater = true;
+    sample = { ...sample, loaded: true, total: 31, addedAt: Date.UTC(2026, 8, 22), tables: [], available: null };
+    await renderPage();
+    const card = await screen.findByTestId('app-sample-data');
+    await userEvent.click(await within(card).findByRole('button', { name: 'Remove sample data' }));
+    const dialog = await screen.findByRole('dialog');
+    await within(dialog).findByTestId('sample-remove-tables');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Remove' }));
+    expect((await within(dialog).findByRole('status')).textContent).toContain('Adminium is still writing records of this sample data.');
+    expect(within(dialog).queryByRole('button', { name: 'Remove' })).toBeNull();
+    await userEvent.click(within(dialog).getAllByRole('button', { name: 'Close' }).at(-1)!);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(within(card).queryByText(/sample records stay/)).toBeNull();
   });
 
   it('is not drawn for an app that ships none', async () => {

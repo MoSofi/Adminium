@@ -4552,6 +4552,8 @@ export default {
     "changedList": "{count, plural, one {# ukázkový záznam, který jste upravili: {names}.} few {# ukázkové záznamy, které jste upravili: {names}.} many {# ukázkového záznamu, které jste upravili: {names}.} other {# ukázkových záznamů, které jste upravili: {names}.}}",
     "removeFailed": "Ukázková data nebyla odstraněna",
     "removeConfirm": "Odstranit",
+    "laterTitle": "Zbytek zmizí sám",
+    "laterBody": "Adminium ještě zapisuje záznamy těchto ukázkových dat. Jakmile skončí, odstraní i zbytek, obvykle během několika minut.",
     "banner": "Ukázková data jsou načtena",
     "bannerRemove": "Odstranit je",
     "addOnAddBody": "Několik ukázkových záznamů ve vlastních tabulkách doplňku. Ničeho jiného se to nedotkne.",

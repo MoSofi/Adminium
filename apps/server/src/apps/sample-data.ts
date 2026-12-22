@@ -107,6 +107,7 @@ import { SnapshotView, type ResolvedTable } from '../crud/identifiers.js';
 import { settingsRow } from '../crud/settings-row.js';
 import { literalDefault, tableRulesFor } from '../crud/column-rules.js';
 import { bindWriteValue } from '../crud/write-values.js';
+import { isWriteConflict } from '../crud/db-errors.js';
 import { countersPastTheTable, isUniqueViolation, ruleDecidedColumns } from '../crud/decided-columns.js';
 import { RECEIPT_LINK } from '../crud/ledger-write.js';
 import { labelColumnFor } from '../crud/labels.js';
@@ -165,9 +166,72 @@ export interface SampleDataDeps {
    * own test memberships). A failure here is logged, never undoing the add.
    */
   onRowsAdded?: ((connectionId: string, manifest: SampleApp['manifest'], rows: readonly { table: ResolvedTable; key: Row }[]) => Promise<void>) | undefined;
+  /** For tests: how long a removal waits for Adminium's own writes to hold still, asked for by a person and as a job. */
+  removalWaits?: { request?: number | undefined; job?: number | undefined } | undefined;
   /** The server's log, for what an add lets pass but someone should hear of (a `@rule` naming no rule here). */
   warn?: ((fields: Record<string, unknown>, message: string) => void) | undefined;
 }
+
+/** How long a removal somebody waits for goes on looking while the list moves under it, and one that runs as a job. */
+const REQUEST_WAIT_MS = 30_000;
+const JOB_WAIT_MS = 300_000;
+/** What the dialog that comes before it waits, at most: then it says what it saw last. */
+const PREVIEW_WAIT_MS = 15_000;
+/** A row a job has written is entered in the list a moment later: how long a removal gives it. */
+const LIST_SETTLES_MS = 250;
+
+/** What a removal is told. */
+export interface RemoveOptions {
+  keepChanged: boolean;
+  userId: string | null;
+  userLabel: string;
+  /** How long it may go on looking while Adminium is still writing. */
+  waitMs?: number | undefined;
+  /** By list, the entries an earlier go of the same removal kept: what has become part of those rows since stays with them. */
+  held?: Readonly<Record<string, readonly number[]>> | undefined;
+}
+
+export interface RemoveResult {
+  removed: number;
+  kept: number;
+  byTable: Record<string, number>;
+  /** Adminium was still writing rows of this sample when the time was up: what is left is still on the list, to be taken by another go. */
+  later: boolean;
+  held: Record<string, number[]>;
+}
+
+/** One look of a removal at a list and at every row on it. */
+interface RemovalLook {
+  all: LedgerRow[];
+  names: Readonly<Record<string, string>>;
+  /** Entries whose table is gone, which another app's list has too, and the rest: what this removal is about. */
+  ghosts: number[];
+  shared: ReadonlySet<number>;
+  rows: LedgerRow[];
+  analysis: Awaited<ReturnType<typeof analyse>>;
+  /** The list as it was read (`listPrint`). */
+  print: string;
+  /** The list never held still for as long as it took to look. */
+  moving: boolean;
+}
+
+/** What one go of a removal did: the entries it kept, and the rows it deleted, for whoever must hear of it. */
+interface RemovedRows {
+  byTable: Record<string, number>;
+  kept: number[];
+  gone: { table: ResolvedTable; pk: Row }[];
+  goneForms: { addOn: string; table: ResolvedTable; pk: Row }[];
+}
+
+/** The list moved between a removal's look and its own transaction: nothing was removed, and it looks again. */
+class ListMovedError extends Error {}
+
+/** A list as one text: an entry more, one less, or one recorded again makes another. */
+function listPrint(rows: readonly LedgerRow[]): string {
+  return rows.map((row) => `${String(row.seq)}\u0000${row.table_ref}\u0000${row.pk}\u0000${row.col_hashes}`).join('\u0001');
+}
+
+const pause = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** What an add is told. */
 export interface AddOptions {
@@ -2604,6 +2668,7 @@ export function createSampleDataService(deps: SampleDataDeps) {
     async add(app: SampleApp, opts: AddOptions): Promise<{ counts: Record<string, number>; files: number }> {
       const connectionId = await connectionOf(app);
       const bundle = await loadBundle(app);
+      await refuseWhileRemoving(deps.meta, app);
       const status = await this.status(app);
       if (status.loaded) {
         throw new ConflictError(`"${app.key}" already has its sample data. Remove it first to add it again.`, 'CONFLICT');
@@ -2635,14 +2700,11 @@ export function createSampleDataService(deps: SampleDataDeps) {
       await runIntrospection({ manager: deps.manager, meta: deps.meta, connectionId });
       const handle = await deps.manager.data(connectionId);
       const view = await viewFor(connectionId);
-      const listed = await ledgerRows(handle, ledger.tableName);
-      const names = await sampleNames(connectionId, app.key, [...sectionKeysOf(app), ...prefixesIn(listed)]);
-      // An entry whose table no longer resolves is not a sample row any more: listed nowhere.
-      const every = listed.filter((row) => isSampleRow(row) && safeTable(view, names[row.table_ref] ?? row.table_ref) !== null);
       // A row another installed app's sample lists too stays where it is, as that app's: not removed, not "kept".
-      const shared = await alsoAnothers(app, connectionId, handle, view, names, every);
-      const rows = every.filter((row) => !shared.has(row.seq));
-      const analysis = await analyse(handle, view, names, rows, true, await deps.storedRefs?.(connectionId), typedAmong(connectionId));
+      const { names, rows, analysis } = await settledLook(app, connectionId, handle, view, ledger.tableName, {
+        keepChanged: true,
+        until: Date.now() + Math.min(PREVIEW_WAIT_MS, deps.removalWaits?.request ?? PREVIEW_WAIT_MS),
+      });
       const counts = new Map<string, number>();
       for (const row of rows) counts.set(row.table_ref, (counts.get(row.table_ref) ?? 0) + 1);
       // What the record is called now, as the rest of the console names it:
@@ -2676,16 +2738,23 @@ export function createSampleDataService(deps: SampleDataDeps) {
      * sample leave first, so nothing of the add-on's is kept as "in use" by
      * rows that were only ever sample rows themselves.
      */
-    async remove(
-      app: SampleApp,
-      opts: { keepChanged: boolean; userId: string | null; userLabel: string },
-    ): Promise<{ removed: number; kept: number; byTable: Record<string, number> }> {
+    async remove(app: SampleApp, opts: RemoveOptions): Promise<RemoveResult> {
+      const held: Record<string, number[]> = Object.fromEntries(Object.entries(opts.held ?? {}).map(([list, seqs]) => [list, [...seqs]]));
       if (app.manifest.kind === 'add-on' && app.connectionId !== null) {
         // The whole section goes: the add-on's rows it added, and the app's own rows that link to them.
-        for (const held of await sectionsNaming(app, app.connectionId)) await removeRows(held.app, opts, ofSection(app.key, held.ownTables));
+        for (const section of await sectionsNaming(app, app.connectionId)) {
+          const done = await removeRows(section.app, { ...opts, held }, ofSection(app.key, section.ownTables));
+          Object.assign(held, done.held);
+          // Its rows still name the add-on's: taken now, those would be kept as in use by nothing of the owner's.
+          if (done.later) return { removed: 0, kept: 0, byTable: {}, later: true, held };
+        }
       }
-      return removeRows(app, opts);
+      const done = await removeRows(app, { ...opts, held });
+      return { ...done, held: { ...held, ...done.held } };
     },
+
+    /** How long a removal that runs as a job goes on looking. */
+    jobWaitMs: deps.removalWaits?.job ?? JOB_WAIT_MS,
   };
 
   /** Asked by `analyse`: which of an owner's listed rows somebody typed while they rehearsed. */
@@ -2693,36 +2762,152 @@ export function createSampleDataService(deps: SampleDataDeps) {
     return (rows: readonly ListedRow[]) => typedWhileRehearsing(deps.meta, connectionId, rows);
   }
 
-  /** The removal itself; `only` narrows it to some of the ledger's rows and files (one section), leaving the rest as they are. */
-  async function removeRows(
+  /**
+   * A list and every row on it, looked at while nothing moved. Reading a big
+   * sample takes seconds, and a job of Adminium's may be writing rows of it
+   * all the while: a row made and entered after the list was read would pass
+   * for a record of the owner's, and keep every row it names; one moved and
+   * recorded again, for one they changed. So the list is read again at the
+   * end, and a list that moved is looked at once more. Where something would
+   * be kept, a moment is left first: a job enters its row just after it
+   * wrote it.
+   */
+  async function settledLook(
     app: SampleApp,
-    opts: { keepChanged: boolean; userId: string | null; userLabel: string },
-    only?: (row: LedgerRow) => boolean,
-  ): Promise<{ removed: number; kept: number; byTable: Record<string, number> }> {
-    {
-      const connectionId = await connectionOf(app);
-      const ledger = await ledgerRecord(app, connectionId);
-      if (ledger === undefined) return { removed: 0, kept: 0, byTable: {} };
-      await runIntrospection({ manager: deps.manager, meta: deps.meta, connectionId });
-      const handle = await deps.manager.data(connectionId);
-      const view = await viewFor(connectionId);
-      const all = await ledgerRows(handle, ledger.tableName);
-      const names = await sampleNames(connectionId, app.key, [...sectionKeysOf(app), ...prefixesIn(all)]);
+    connectionId: string,
+    handle: DataHandle,
+    view: SnapshotView,
+    list: string,
+    opts: { keepChanged: boolean; until: number; only?: ((row: LedgerRow) => boolean) | undefined; held?: ReadonlySet<number> | undefined },
+  ): Promise<RemovalLook> {
+    for (;;) {
+      const read = await ledgerRows(handle, list);
+      const names = await sampleNames(connectionId, app.key, [...sectionKeysOf(app), ...prefixesIn(read)]);
+      const { only, held } = opts;
+      // What this removal has kept already is looked at with the rest, so that its parts stay with it.
+      const all = read.map((row) => (held?.has(row.seq) === true && row.table_ref.startsWith(KEPT_PREFIX) ? { ...row, table_ref: row.table_ref.slice(KEPT_PREFIX.length) } : row));
+      const missing = (row: LedgerRow) => safeTable(view, names[row.table_ref] ?? row.table_ref) === null;
       // An entry whose table no longer resolves (an add-on removed with its tables): out of the ledger, counted nowhere.
-      const ghosts = all.filter((row) => isSampleRow(row) && safeTable(view, names[row.table_ref] ?? row.table_ref) === null).map((row) => row.seq);
-      const resolved = all.filter((row) => isSampleRow(row) && !ghosts.includes(row.seq) && (only === undefined || only(row)));
+      const ghosts = all.filter((row) => isSampleRow(row) && missing(row)).map((row) => row.seq);
+      const gone = new Set(ghosts);
+      const resolved = all.filter((row) => isSampleRow(row) && !gone.has(row.seq) && (only === undefined || only(row)));
       // A row another installed app's sample lists too is not this app's alone to delete: it leaves this ledger and stays.
       const shared = await alsoAnothers(app, connectionId, handle, view, names, resolved);
       const rows = resolved.filter((row) => !shared.has(row.seq));
-      const analysis = await analyse(handle, view, names, rows, opts.keepChanged, await deps.storedRefs?.(connectionId), typedAmong(connectionId));
+      const analysis = await analyse(handle, view, names, rows, opts.keepChanged, await deps.storedRefs?.(connectionId), typedAmong(connectionId), held);
+      if (analysis.used.size > 0 || analysis.changed.size > 0) await pause(LIST_SETTLES_MS);
+      const print = listPrint(read);
+      const moving = listPrint(await ledgerRows(handle, list)) !== print;
+      if (!moving || Date.now() >= opts.until) return { all, names, ghosts, shared, rows, analysis, print, moving };
+      await pause(LIST_SETTLES_MS);
+    }
+  }
+
+  /**
+   * The removal itself; `only` narrows it to some of the ledger's rows and
+   * files (one section), leaving the rest as they are. Every go deletes what
+   * one settled look found, whole or not at all; a row Adminium made while it
+   * deleted is found by the next. When the time is up and the list still
+   * moves, what is left stays the sample's, and the answer says so.
+   */
+  async function removeRows(app: SampleApp, opts: RemoveOptions, only?: (row: LedgerRow) => boolean): Promise<RemoveResult> {
+    const connectionId = await connectionOf(app);
+    const ledger = await ledgerRecord(app, connectionId);
+    if (ledger === undefined) return { removed: 0, kept: 0, byTable: {}, later: false, held: {} };
+    await runIntrospection({ manager: deps.manager, meta: deps.meta, connectionId });
+    const handle = await deps.manager.data(connectionId);
+    const view = await viewFor(connectionId);
+    const until = Date.now() + (opts.waitMs ?? deps.removalWaits?.request ?? REQUEST_WAIT_MS);
+    const held = new Set(opts.held?.[ledger.tableName] ?? []);
+    const byTable: Record<string, number> = {};
+    const gone: RemovedRows['gone'] = [];
+    const goneForms: RemovedRows['goneForms'] = [];
+    let rounds = 0;
+    let refusals = 0;
+    let later = false;
+    let failure: { error: unknown } | null = null;
+    for (;;) {
+      const look = await settledLook(app, connectionId, handle, view, ledger.tableName, { keepChanged: opts.keepChanged, until, only, held });
+      if (look.moving) {
+        later = true;
+        break;
+      }
+      let round: RemovedRows;
+      try {
+        round = await takeAway(app, connectionId, handle, view, ledger.tableName, look, only);
+      } catch (error) {
+        const raced = error instanceof ListMovedError || isWriteConflict(error);
+        // A row somebody or a job wrote after the look still names one that was to go: the next look sees it.
+        const named = error instanceof ConflictError && error.code === 'CONFLICT';
+        if (raced || named) {
+          await pause(LIST_SETTLES_MS);
+          const moved = raced || listPrint(await ledgerRows(handle, ledger.tableName)) !== look.print;
+          if (!moved) refusals += 1;
+          if (Date.now() < until && refusals < 3) continue;
+          if (moved) {
+            later = true;
+            break;
+          }
+        }
+        failure = { error };
+        break;
+      }
+      rounds += 1;
+      for (const [ref, count] of Object.entries(round.byTable)) byTable[ref] = (byTable[ref] ?? 0) + count;
+      gone.push(...round.gone);
+      goneForms.push(...round.goneForms);
+      for (const seq of round.kept) held.add(seq);
+      if (!(await ledgerRows(handle, ledger.tableName)).some((row) => isSampleRow(row) && (only === undefined || only(row)))) break;
+      if (Date.now() >= until) {
+        later = true;
+        break;
+      }
+    }
+    const result: RemoveResult = {
+      removed: Object.values(byTable).reduce((sum, n) => sum + n, 0),
+      kept: held.size,
+      byTable,
+      later,
+      held: { [ledger.tableName]: [...held] },
+    };
+    if (rounds > 0) {
+      await auditRepo(deps.meta).append({
+        actorKind: 'user',
+        actorId: opts.userId,
+        actorLabel: opts.userLabel,
+        category: 'app',
+        action: 'app.sample-data.remove',
+        connectionId,
+        changes: { after: { key: app.key, removed: byTable, kept: result.kept, keepChanged: opts.keepChanged } },
+      });
+      await deps.publish?.(connectionId);
+      if (goneForms.length > 0) await dropSampleQuizKeys(deps.meta, connectionId, goneForms).catch((err: unknown) => deps.warn?.({ app: app.key, err }, 'sample quiz keys: not removed'));
+      if (gone.length > 0) await deps.onRowsRemoved?.(connectionId, gone).catch(() => undefined);
+    }
+    if (failure !== null) throw failure.error;
+    return result;
+  }
+
+  /** One go of a removal: what a look found, in one transaction, and then the files and people that went with it. */
+  async function takeAway(
+    app: SampleApp,
+    connectionId: string,
+    handle: DataHandle,
+    view: SnapshotView,
+    list: string,
+    look: RemovalLook,
+    only: ((row: LedgerRow) => boolean) | undefined,
+  ): Promise<RemovedRows> {
+    {
+      const { all, names, ghosts, shared, rows, analysis } = look;
       const byTable: Record<string, number> = {};
       const removedSeqs: number[] = [];
       const kept: LedgerRow[] = [];
       /** Rows of a section that fed a total kept elsewhere, as they read before they went. */
       const fed: { table: ResolvedTable; record: Row }[] = [];
       /** The rows this removal deleted, for whoever must hear of it once it is done. */
-      const gone: { table: ResolvedTable; pk: Row }[] = [];
-      const goneForms: { addOn: string; table: ResolvedTable; pk: Row }[] = [];
+      const gone: RemovedRows['gone'] = [];
+      const goneForms: RemovedRows['goneForms'] = [];
       /** The rows this removal takes, as `<table id>\u0000<key>`. */
       const leaves = new Set(
         rows.flatMap((row) => {
@@ -2733,6 +2918,7 @@ export function createSampleDataService(deps: SampleDataDeps) {
 
       await handle.db.transaction().execute(async (trx) => {
         const db = asDb(trx);
+        if (listPrint(await ledgerRows({ ...handle, db: trx } as DataHandle, list)) !== look.print) throw new ListMovedError();
         for (const row of childrenFirst(view, names, rows, analysis.current)) {
           // Kept: the operator's now, remembered below so the next add takes it back.
           if (analysis.keep.has(row.seq)) {
@@ -2749,7 +2935,7 @@ export function createSampleDataService(deps: SampleDataDeps) {
               await deleteRows(db, table, pk);
             } catch (error) {
               const code = (error as { code?: unknown }).code;
-              if (code === 'DELETE_REFUSED' || code === 'RECORD_LOCKED') throw error;
+              if (code === 'DELETE_REFUSED' || code === 'RECORD_LOCKED' || isWriteConflict(error)) throw error;
               throw new ConflictError(
                 `A record of yours still uses a sample row in "${row.table_ref}", so nothing was removed.`,
                 'CONFLICT',
@@ -2815,14 +3001,14 @@ export function createSampleDataService(deps: SampleDataDeps) {
             continue;
           }
           await db
-            .updateTable(ledger.tableName as never)
+            .updateTable(list as never)
             .set({ table_ref: marked } as never)
             .where('seq' as never, '=', row.seq as never)
             .execute();
         }
         for (let i = 0; i < removedSeqs.length; i += 500) {
           await db
-            .deleteFrom(ledger.tableName as never)
+            .deleteFrom(list as never)
             .where('seq' as never, 'in', removedSeqs.slice(i, i + 500) as never)
             .execute();
         }
@@ -2854,22 +3040,9 @@ export function createSampleDataService(deps: SampleDataDeps) {
           await teamsRepo(deps.meta).delete(idOf(entry));
           forgotten.push(entry.seq);
         }
-        if (forgotten.length > 0) await asDb(handle.db).deleteFrom(ledger.tableName as never).where('seq' as never, 'in', forgotten as never).execute();
+        if (forgotten.length > 0) await asDb(handle.db).deleteFrom(list as never).where('seq' as never, 'in', forgotten as never).execute();
       }
-      const removed = Object.values(byTable).reduce((sum, n) => sum + n, 0);
-      await auditRepo(deps.meta).append({
-        actorKind: 'user',
-        actorId: opts.userId,
-        actorLabel: opts.userLabel,
-        category: 'app',
-        action: 'app.sample-data.remove',
-        connectionId,
-        changes: { after: { key: app.key, removed: byTable, kept: analysis.keep.size, keepChanged: opts.keepChanged } },
-      });
-      await deps.publish?.(connectionId);
-      if (goneForms.length > 0) await dropSampleQuizKeys(deps.meta, connectionId, goneForms).catch((err: unknown) => deps.warn?.({ app: app.key, err }, 'sample quiz keys: not removed'));
-      if (gone.length > 0) await deps.onRowsRemoved?.(connectionId, gone).catch(() => undefined);
-      return { removed, kept: analysis.keep.size, byTable };
+      return { byTable, kept: kept.map((row) => row.seq), gone, goneForms };
     }
   }
 }
@@ -2888,6 +3061,8 @@ async function analyse(
   keepChanged = true,
   storedRef?: (tableId: string) => string,
   typedAmong?: (rows: readonly ListedRow[]) => Promise<ReadonlySet<number>>,
+  /** What an earlier go of the same removal kept: it stays, and so do its parts. */
+  held?: ReadonlySet<number>,
 ): Promise<{
   used: Map<number, number>;
   changed: Map<number, string[]>;
@@ -3095,6 +3270,7 @@ async function analyse(
   // Kept: used ones, changed ones when asked, then what those point at and their parts.
   const keep = new Set<number>(used.keys());
   if (keepChanged) for (const seq of changed.keys()) keep.add(seq);
+  for (const row of rows) if (held?.has(row.seq) === true && !gone.has(row.seq)) keep.add(row.seq);
   const queue = [...keep];
   const bySeq = new Map(rows.map((row) => [row.seq, row]));
   const keepToo = (seq: number) => {
@@ -3255,6 +3431,19 @@ const sampleAddPayloadSchema = z.object({
 });
 export type SampleAddPayload = z.infer<typeof sampleAddPayloadSchema>;
 
+export const SAMPLE_REMOVE_KIND = 'app-sample-remove';
+
+const sampleRemovePayloadSchema = z.object({
+  key: z.string().min(1),
+  kind: z.enum(['app', 'add-on']),
+  installId: z.string().max(36),
+  keepChanged: z.boolean(),
+  userId: z.string().nullable(),
+  userLabel: z.string(),
+  /** What the part of it that is done has kept (`RemoveOptions.held`). */
+  held: z.record(z.string(), z.array(z.number())),
+});
+
 /** The installed app a key names, read straight off its row; null when not installed. */
 export async function findSampleApp(meta: MetaDb, key: string, where: { installId?: string | null | undefined; connectionId?: string | null | undefined } = {}): Promise<SampleApp | null> {
   return findSampleOwner(meta, key, 'app', where);
@@ -3355,6 +3544,71 @@ export function registerSampleDataHandler(registry: JobRegistry, deps: SampleDat
   );
 }
 
+/** How often the job starts over before it is told as failed: each go waits its own while. */
+const REMOVE_JOB_GOES = 6;
+
+/**
+ * The rest of a removal that found Adminium still at work: it waits for the
+ * writing to end, and takes what is left as the person asked for it.
+ */
+export function registerSampleRemoveHandler(registry: JobRegistry, deps: SampleDataDeps): void {
+  const service = createSampleDataService(deps);
+  registry.registerJobHandler(
+    SAMPLE_REMOVE_KIND,
+    sampleRemovePayloadSchema,
+    async (payload: z.infer<typeof sampleRemovePayloadSchema>, ctx: JobHandlerContext) => {
+      let held: RemoveOptions['held'] = payload.held;
+      for (let go = 0; go < REMOVE_JOB_GOES && !ctx.signal.aborted; go += 1) {
+        const app = await findSampleOwner(deps.meta, payload.key, payload.kind, { installId: payload.installId });
+        // Uninstalled since: its list went with it.
+        if (app === null) return { removed: 0 };
+        const done = await service.remove(app, { keepChanged: payload.keepChanged, userId: payload.userId, userLabel: payload.userLabel, waitMs: service.jobWaitMs, held });
+        if (!done.later) return { removed: done.removed, kept: done.kept };
+        held = done.held;
+      }
+      throw new ConflictError(`Adminium was still writing records of the sample data of "${payload.key}", so what is left of it was not removed. Remove it again.`, 'CONFLICT');
+    },
+    { internal: true },
+  );
+}
+
+const removeKeyOf = (install: Pick<SampleApp, 'manifestId'>): string => `${SAMPLE_REMOVE_KIND}:${install.manifestId}`;
+
+/** An add waits for a removal that is not finished: its job would take the new rows for the old ones. */
+async function refuseWhileRemoving(meta: MetaDb, install: Pick<SampleApp, 'key' | 'manifestId'>): Promise<void> {
+  if ((await jobsRepo(meta).active(removeKeyOf(install))) === null) return;
+  throw new ConflictError(`The sample data of "${install.key}" is still being removed. Add it again in a few minutes.`, 'CONFLICT');
+}
+
+/**
+ * A removal somebody asked for: done while they wait, and what Adminium was
+ * still writing by a job after it (`later`). Asked for again before that job
+ * has begun, this one takes its place, with what is ticked now.
+ */
+export async function removeSampleOrLater(
+  deps: SampleDataDeps,
+  app: SampleApp,
+  opts: Pick<RemoveOptions, 'keepChanged' | 'userId' | 'userLabel'>,
+): Promise<Omit<RemoveResult, 'held'>> {
+  const jobs = jobsRepo(deps.meta);
+  const waiting = await jobs.active(removeKeyOf(app));
+  let held: RemoveOptions['held'];
+  if (waiting !== null) {
+    if (!(await jobs.cancel(waiting.id))) return { removed: 0, kept: 0, byTable: {}, later: true };
+    held = sampleRemovePayloadSchema.safeParse(waiting.payload).data?.held;
+  }
+  const { held: kept, ...done } = await createSampleDataService(deps).remove(app, { ...opts, held });
+  if (done.later) {
+    await jobs.enqueue({
+      kind: SAMPLE_REMOVE_KIND,
+      payload: { key: app.key, kind: app.manifest.kind === 'add-on' ? 'add-on' : 'app', installId: app.manifestId, ...opts, held: kept },
+      dedupeKey: removeKeyOf(app),
+      maxAttempts: 1,
+    });
+  }
+  return done;
+}
+
 /**
  * Whether an add of this install's sample is queued or running. While it is, the
  * sample is not loaded yet, whatever rows are already in: an app's job writes
@@ -3368,6 +3622,7 @@ export async function sampleAddUnderway(meta: MetaDb, install: Pick<SampleApp, '
 }
 
 export async function enqueueSampleAdd(meta: MetaDb, payload: SampleAddPayload): Promise<Job> {
+  if (payload.installId !== undefined) await refuseWhileRemoving(meta, { key: payload.key, manifestId: payload.installId });
   return jobsRepo(meta).enqueue({
     kind: SAMPLE_ADD_KIND,
     payload,

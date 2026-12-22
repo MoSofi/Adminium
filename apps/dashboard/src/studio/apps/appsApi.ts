@@ -711,7 +711,7 @@ export function removeSampleData(
   keepChanged: boolean,
   kind: SampleOwnerKind = 'app',
   install: string | null = null,
-): Promise<{ removed: number; kept: number; byTable: Record<string, number> }> {
+): Promise<{ removed: number; kept: number; byTable: Record<string, number>; later: boolean }> {
   return api.post(`${sampleDataUrl(key, kind)}/remove`, { keepChanged }, installOptions(install));
 }
 

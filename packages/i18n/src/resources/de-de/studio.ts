@@ -4552,6 +4552,8 @@ export default {
     "changedList": "{count, plural, one {# Beispieldatensatz, den Sie bearbeitet haben: {names}.} other {# Beispieldatensätze, die Sie bearbeitet haben: {names}.}}",
     "removeFailed": "Die Beispieldaten wurden nicht entfernt",
     "removeConfirm": "Entfernen",
+    "laterTitle": "Der Rest verschwindet von selbst",
+    "laterBody": "Adminium schreibt noch Datensätze dieser Beispieldaten. Was übrig ist, wird entfernt, sobald das fertig ist, meist in wenigen Minuten.",
     "banner": "Beispieldaten sind geladen",
     "bannerRemove": "Entfernen",
     "addOnAddBody": "Einige Beispieldatensätze in den eigenen Tabellen des Add-ons. Sonst wird nichts verändert.",
