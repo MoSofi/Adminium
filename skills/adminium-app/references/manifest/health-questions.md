@@ -17,7 +17,10 @@
     "by": [
       { "table": "memberships", "person": "person_id",
         "open": { "column": "status", "in": ["active", "paused"] }, "ended": "ended_at" },
-      { "table": "order_lines", "person": "person_id", "until": "valid_until" } ],
+      { "table": "order_lines", "person": "person_id",
+        "until": { "via": "order_id", "from": "paid_at", "days": "valid_days" } },
+      { "table": "bookings", "person": "person_id", "until": "starts_at",
+        "open": { "column": "state", "in": ["booked", "attended"] } } ],
     "days": 30, "months": 12 }
 }
 ```
@@ -29,7 +32,7 @@
 | `age.born` | A `date` column of the people. |
 | `age.own` | From which age a person has a say: 0–18, or an int column of the app's settings row. An empty setting counts as `alone`. |
 | `age.alone` | From which age they decide alone: 13–21. |
-| `kept.by` | 1–8 sources that hold somebody's answers. A row holds them while `open` says so and stopped at `ended` (`timestamptz`), or up to and including the day `until` (`date`). |
+| `kept.by` | 1–8 sources that hold somebody's answers. A row holds them while `open` says so, and stopped at `ended` (`timestamptz`). Or it holds them up to and including `until`: a `date`, the day of a `timestamptz`, or `{ "via", "from", "days" }`, so many days (a number, or an int column of the row) on from a moment of the row, or of the row its link `via` points at; an empty moment holds nothing. `open` beside `until` counts only the rows in those states. |
 | `kept.days` | Days (1–90) after the last of them ended that the answers are deleted; with none, after they were given or last confirmed. Also how long answers wait for a second yes. |
 | `kept.months` | Months (1–12) after they were last confirmed that the answers are deleted. |
 

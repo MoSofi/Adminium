@@ -27,6 +27,7 @@ import { checkAnswer, type Form } from '@adminium/add-on-contracts/forms';
 import { sql, type Kysely } from 'kysely';
 
 import type { SourceDatabase } from '../connections/manager.js';
+import type { ResolvedTable } from '../crud/identifiers.js';
 import type { Row } from '../crud/mask.js';
 import { readInstant } from '../crud/moments.js';
 import { bindWriteValue } from '../crud/write-values.js';
@@ -284,6 +285,27 @@ export type HealthDue = 'ended' | 'unconfirmed' | 'waited';
 
 const dayAfter = (day: string, days: number): string => new Date(Date.parse(`${day}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
 
+/** A stored day, or the day of a stored moment on the business's calendar; null when empty. */
+function dayIn(value: unknown, timezone: string, table: ResolvedTable, column: string): string | null {
+  if (table.columns.get(column)?.logicalType === 'date') return dayOf(value);
+  const at = msOf(value);
+  return at === null ? null : localDate(at, timezone);
+}
+
+/** The day so many days on from a moment of the row, or of the row it links to; null while there is no such moment (an order not paid yet). */
+async function countedDay(db: Db, setup: HealthSetup, table: ResolvedTable, rule: { via?: string | undefined; from: string; days: string | number }, row: Row, clock: HealthClock): Promise<string | null> {
+  let from: string | null;
+  if (rule.via === undefined) from = dayIn(row[rule.from], clock.timezone, table, rule.from);
+  else {
+    const target = setup.linked(table, rule.via);
+    if (target === null || !target.columns.has(rule.from) || row[rule.via] === null || row[rule.via] === undefined) return null;
+    const parent = (await db.selectFrom(target.id as never).select(sql.ref(rule.from).as('at') as never).where(sql.ref(target.primaryKey[0]!), '=', row[rule.via] as never).executeTakeFirst()) as { at?: unknown } | undefined;
+    from = dayIn(parent?.at, clock.timezone, target, rule.from);
+  }
+  const days = typeof rule.days === 'number' ? rule.days : Number(row[rule.days]);
+  return from === null || !Number.isInteger(days) || (typeof rule.days === 'string' && (row[rule.days] === null || row[rule.days] === undefined)) ? null : dayAfter(from, days);
+}
+
 /**
  * Whether something of the app still holds a person's answers, and if not,
  * the day the last of it ended (null: nothing ever held them).
@@ -296,10 +318,11 @@ export async function heldUntil(db: Db, setup: HealthSetup, personKey: string, c
   };
   for (const source of setup.word.kept.by) {
     const table = setup.table(source.table);
-    // A table that is not there says nothing: neither that it holds them nor that it ended.
-    if (table === null || !table.columns.has(source.person)) continue;
-    const columns = [source.open?.column, source.ended, source.until].filter((name): name is string => name !== undefined && table.columns.has(name));
-    if (columns.length === 0) continue;
+    // One that cannot be read as written (a column renamed since) is no reason to delete: the months still end it.
+    if (table === null || !table.columns.has(source.person)) return { held: true };
+    const counted = typeof source.until === 'object' ? source.until : undefined;
+    const columns = [...new Set([source.open?.column, source.ended, typeof source.until === 'string' ? source.until : undefined, counted?.via ?? counted?.from, typeof counted?.days === 'string' ? counted.days : undefined])].filter((name): name is string => name !== undefined);
+    if (columns.some((name) => !table.columns.has(name))) return { held: true };
     const rows = (await db
       .selectFrom(table.id as never)
       .select(columns.map((name) => sql.ref(name).as(name)) as never)
@@ -307,7 +330,9 @@ export async function heldUntil(db: Db, setup: HealthSetup, personKey: string, c
       .execute()) as Row[];
     for (const row of rows) {
       if (source.until !== undefined) {
-        const until = dayOf(row[source.until]);
+        // With `open`, a row in another state holds nothing: a class that was called off, a pack that was given back.
+        if (source.open !== undefined && !source.open.in.includes(String(row[source.open.column]))) continue;
+        const until = typeof source.until === 'string' ? dayIn(row[source.until], clock.timezone, table, source.until) : await countedDay(db, setup, table, source.until, row, clock);
         if (until === null) continue;
         if (until >= today) return { held: true };
         seen(until);

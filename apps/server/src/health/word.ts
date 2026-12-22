@@ -53,6 +53,8 @@ export interface HealthSetup {
   peopleRef: string;
   /** A table of the app, by its ref; null when it is not here. */
   table: (ref: string) => ResolvedTable | null;
+  /** The table a link of one of them points at; null when it links nowhere. */
+  linked: (table: ResolvedTable, column: string) => ResolvedTable | null;
   /** Whether questions are asked now. */
   asks: boolean;
 }
@@ -106,6 +108,10 @@ export async function healthOf(meta: MetaDb, installs: AddOnInstalls, view: Snap
       forms: forms.forms,
       peopleRef: installs.refOf(connectionId, people.id),
       table,
+      linked: (from, column) => {
+        const relation = view.model.relations.find((one) => one.through === null && one.from.tableId === from.id && one.from.columns.length === 1 && one.from.columns[0] === column);
+        return relation === undefined ? null : view.linkTable(relation.to.tableId);
+      },
       asks: on && (vouched === undefined || (await vouched({ key: word.addOn, version: installed.version }))),
     },
   };

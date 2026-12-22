@@ -18,7 +18,8 @@
  *   "kept": {
  *     "by": [
  *       { "table": "memberships", "person": "person_id", "open": { "column": "status", "in": ["active", "paused"] }, "ended": "ended_at" },
- *       { "table": "order_lines", "person": "person_id", "until": "valid_until" }
+ *       { "table": "order_lines", "person": "person_id", "until": { "via": "order_id", "from": "paid_at", "days": "valid_days" } },
+ *       { "table": "bookings", "person": "person_id", "until": "starts_at", "open": { "column": "state", "in": ["booked", "attended"] } }
  *     ],
  *     "days": 30, "months": 12
  *   }
@@ -58,16 +59,16 @@ const keptBySchema = z
     table: refSchema,
     /** Its link to the person. */
     person: refSchema,
-    /** The row holds the answers while its column is one of these… */
+    /** The row holds the answers while its column is one of these (with `until`: only such a row does, up to its day)… */
     open: z.object({ column: refSchema, in: z.array(z.string().min(1).max(64)).min(1).max(16) }).strict().optional(),
     /** …and ended at this moment, once it is not. */
     ended: refSchema.optional(),
-    /** Or: the row holds them up to and including this day. */
-    until: refSchema.optional(),
+    /** Or: the row holds them up to and including this day, or the day of this moment; or so many days on from a moment of its own or of the row `via` links to. */
+    until: z.union([refSchema, z.object({ via: refSchema.optional(), from: refSchema, days: z.union([refSchema, z.number().int().min(0).max(3650)]) }).strict()]).optional(),
   })
   .strict()
-  .refine((one) => (one.until === undefined) !== (one.open === undefined), { message: 'a row holds the answers while a column says so ("open", with "ended"), or up to a day ("until")' })
-  .refine((one) => (one.open === undefined) === (one.ended === undefined), { message: '"open" and "ended" go together: while it holds, and when it stopped' });
+  .refine((one) => (one.until === undefined) !== (one.ended === undefined), { message: 'a row holds the answers while a column says so ("open", with "ended"), or up to a day ("until")' })
+  .refine((one) => one.ended === undefined || one.open !== undefined, { message: '"ended" is when a row stopped holding them: say while it does ("open")' });
 
 export const healthSchema = z
   .object({
@@ -79,6 +80,9 @@ export const healthSchema = z
   })
   .strict();
 export type Health = z.infer<typeof healthSchema>;
+
+/** What a day is read from. */
+const DAYS: readonly string[] = ['date', 'timestamptz'];
 
 interface HealthManifest {
   kind?: string | undefined;
@@ -151,7 +155,15 @@ export function healthIssues(m: HealthManifest, index: TableIndex): ReferenceIss
       else for (const value of one.open.in) if (!(open.enum ?? []).includes(value)) out.push({ path: here('open', 'in'), message: `"${value}" is not a value of "${one.table}.${one.open.column}"` });
     }
     if (one.ended !== undefined && index.column(one.table, one.ended)?.type !== 'timestamptz') out.push({ path: here('ended'), message: `"${one.table}.${one.ended}" is when it ended: a timestamptz column` });
-    if (one.until !== undefined && index.column(one.table, one.until)?.type !== 'date') out.push({ path: here('until'), message: `"${one.table}.${one.until}" is the last day it holds: a date column` });
+    if (typeof one.until === 'string') {
+      if (!DAYS.includes(index.column(one.table, one.until)?.type ?? '')) out.push({ path: here('until'), message: `"${one.table}.${one.until}" is the last day it holds: a date or timestamptz column` });
+    } else if (one.until !== undefined) {
+      const { via, from, days } = one.until;
+      const at = via === undefined ? one.table : index.column(one.table, via)?.type === 'fk' ? index.column(one.table, via)?.references : undefined;
+      if (at === undefined || index.table(at) === undefined) out.push({ path: here('until', 'via'), message: `"${one.table}.${String(via)}" is not a link to one of the app's tables` });
+      else if (!DAYS.includes(index.column(at, from)?.type ?? '')) out.push({ path: here('until', 'from'), message: `"${at}.${from}" is not a date or timestamptz column` });
+      if (typeof days === 'string' && index.column(one.table, days)?.type !== 'int') out.push({ path: here('until', 'days'), message: `"${one.table}.${days}" is not a whole number of days` });
+    }
   });
   return out;
 }

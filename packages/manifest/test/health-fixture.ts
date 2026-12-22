@@ -108,7 +108,8 @@ export function studioManifest(over: Doc = {}): Doc {
           ref: 'memberships',
           columns: [pk, fk('person_id', 'people'), fk('payer_id', 'people', empty), { ref: 'status', type: 'enum', enum: ['active', 'paused', 'ended'], default: 'active' }, moment('ended_at')],
         },
-        { ref: 'packs', columns: [pk, fk('person_id', 'people'), { ref: 'valid_until', type: 'date' }] },
+        { ref: 'orders', columns: [pk, moment('paid_at')] },
+        { ref: 'packs', columns: [pk, fk('order_id', 'orders'), fk('person_id', 'people'), { ref: 'valid_days', type: 'int' }] },
         {
           ref: 'health_consents',
           special: { subject: 'person_id' },
@@ -157,7 +158,8 @@ export function studioManifest(over: Doc = {}): Doc {
       kept: {
         by: [
           { table: 'memberships', person: 'person_id', open: { column: 'status', in: ['active', 'paused'] }, ended: 'ended_at' },
-          { table: 'packs', person: 'person_id', until: 'valid_until' },
+          { table: 'packs', person: 'person_id', until: { via: 'order_id', from: 'paid_at', days: 'valid_days' } },
+          { table: 'bookings', person: 'person_id', until: 'starts_at', open: { column: 'state', in: ['booked', 'attended'] } },
         ],
         days: 30,
         months: 12,

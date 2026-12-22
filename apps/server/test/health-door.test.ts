@@ -256,9 +256,18 @@ describe.each(LEGS)('health answers — %s', (dialect, available) => {
     // It ended yesterday, a pack holds them ten days more: from its last day.
     await w.set('memberships', 1, { status: 'ended', ended_at: w.stamp(now - DAY) });
     const until = new Date(now + 10 * DAY).toISOString().slice(0, 10);
-    await w.put('packs', [{ id: 1, person_id: 1, valid_until: until }]);
+    // Ten days from when it was paid; one that was never paid holds nothing, nor does a class that was cancelled.
+    await w.set('bookings', 1, { state: 'cancelled' });
+    await w.put('orders', [{ id: 1, paid_at: w.stamp(now) }, { id: 2 }]);
+    await w.put('packs', [{ id: 1, order_id: 1, person_id: 1, valid_days: 10 }, { id: 2, order_id: 2, person_id: 1, valid_days: 900 }]);
     await w.sweep(Date.parse(`${until}T12:00:00Z`) + 29 * DAY);
     expect(await answerOf(1)).toBeDefined();
+    // A class they are booked into holds them past the pack.
+    await w.put('sessions', [{ id: 9, title: 'Later', location: 'Ottensen', instructor_id: 1, starts_at: w.stamp(now + 20 * DAY) }]);
+    await w.put('bookings', [{ id: 9, session_id: 9, person_id: 1, state: 'booked', instructor_id: 1, starts_at: w.stamp(now + 20 * DAY) }]);
+    await w.sweep(Date.parse(`${until}T12:00:00Z`) + 30 * DAY);
+    expect(await answerOf(1)).toBeDefined();
+    await w.set('bookings', 9, { state: 'class_cancelled' });
     expect(await w.sweep(Date.parse(`${until}T12:00:00Z`) + 30 * DAY)).toEqual({ ended: 1 });
     expect(await answerOf(1)).toBeUndefined();
     expect(await consentOf(1)).toBeUndefined();
