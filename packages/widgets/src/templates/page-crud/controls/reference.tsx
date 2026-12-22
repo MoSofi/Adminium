@@ -35,7 +35,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CrudApi, CrudLookupFields, CrudLookupOption } from '../crud-api.js';
 import type { CrudFormColumnField } from '../../../page-config/index.js';
 import type { GridColumnSpec } from '../../../families/tables/column-spec.js';
-import { usePeopleSource, usePersonName, usePersonNames, type PeopleSource, type PersonNames } from '../../../families/forms/people-source.js';
+import { usePeopleSource, type PeopleSource } from '../../../families/forms/people-source.js';
+import { usePersonName, usePersonNames, type PersonNames } from '../../../families/forms/person-names.js';
 import type { ControlProps } from './types.js';
 
 /** The debounce on the server-side search, unchanged from the old field. */

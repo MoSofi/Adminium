@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 import { mentionText } from '../forms/mentions.js';
-import { usePersonName } from '../forms/people-source.js';
+import { usePersonName } from '../forms/person-names.js';
 import { pointCount } from '../geo/map-shapes.js';
 import { areaValueOf, coordinateText, placeValueOf } from '../geo/place-value.js';
 import { useMaybeT } from '../../lib/i18n.js';

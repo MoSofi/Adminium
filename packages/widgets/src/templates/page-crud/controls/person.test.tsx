@@ -12,7 +12,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { CellValue } from '../../../families/tables/cells.js';
 import { gridColumnSpecSchema } from '../../../families/tables/column-spec.js';
-import { PeopleSourceProvider, PersonNamesProvider, createPersonNames } from '../../../families/forms/people-source.js';
+import { PeopleSourceProvider } from '../../../families/forms/people-source.js';
 import { controlFor, legalControls } from '../../../page-config/index.js';
 import { ReferenceControl } from './reference.js';
 
@@ -25,17 +25,15 @@ const ANNA = { id: 'usr_anna', name: 'Anna Petersen' };
 function mount(value: string | null) {
   const search = vi.fn(async (query: string) => [ANNA, MIA].filter((person) => person.name.toLowerCase().includes(query.toLowerCase())));
   const load = vi.fn(async (ids: string[]) => [ANNA, MIA, { id: 'usr_gone', name: 'Gone Away' }].filter((person) => ids.includes(person.id)));
-  const names = createPersonNames(load);
+  const source = (query: string, ids?: readonly string[]) => (ids === undefined ? search(query) : load([...ids]));
   const onChange = vi.fn();
   function Field() {
     const [now, setNow] = useState<unknown>(value);
     return <ReferenceControl column={STAFF} value={now} onChange={(next) => (onChange(next), setNow(next))} options={[]} mode="edit" aria-label="Staff member" />;
   }
   render(
-    <PeopleSourceProvider value={search}>
-      <PersonNamesProvider value={names}>
-        <Field />
-      </PersonNamesProvider>
+    <PeopleSourceProvider value={source}>
+      <Field />
     </PeopleSourceProvider>,
   );
   return { search, load, onChange, box: () => screen.getByRole('combobox') as HTMLInputElement, user: userEvent.setup() };
@@ -79,13 +77,13 @@ describe('a person, in a form', () => {
 describe('a person, in a list', () => {
   it('is shown by name, a whole page asked for once, and an id nobody has stays as it is', async () => {
     const load = vi.fn(async (ids: string[]) => [ANNA, MIA].filter((person) => ids.includes(person.id)));
-    const names = createPersonNames(load);
+    const source = (_query: string, ids: readonly string[] = []) => load([...ids]);
     render(
-      <PersonNamesProvider value={names}>
+      <PeopleSourceProvider value={source}>
         {['usr_mia', 'usr_anna', 'usr_mia', 'usr_nobody', null].map((id, n) => (
           <CellValue key={String(n)} column={STAFF} row={{ user_id: id }} />
         ))}
-      </PersonNamesProvider>,
+      </PeopleSourceProvider>,
     );
     expect(await screen.findAllByText('Mia Schulz')).toHaveLength(2);
     expect(screen.getByText('Anna Petersen')).toBeTruthy();
@@ -96,11 +94,11 @@ describe('a person, in a list', () => {
 
   it('keeps the id on screen when the names could not be read, and asks again for the next list', async () => {
     const load = vi.fn<(ids: string[]) => Promise<{ id: string; name: string }[]>>().mockRejectedValueOnce(new Error('offline')).mockResolvedValue([MIA]);
-    const names = createPersonNames(load);
+    const source = (_query: string, ids: readonly string[] = []) => load([...ids]);
     const cell = (
-      <PersonNamesProvider value={names}>
+      <PeopleSourceProvider value={source}>
         <CellValue column={STAFF} row={{ user_id: 'usr_mia' }} />
-      </PersonNamesProvider>
+      </PeopleSourceProvider>
     );
     render(cell);
     await act(async () => undefined);
@@ -113,9 +111,9 @@ describe('a person, in a list', () => {
   it('is masked like any other value the reader may not see', () => {
     const load = vi.fn(async () => [MIA]);
     render(
-      <PersonNamesProvider value={createPersonNames(load)}>
+      <PeopleSourceProvider value={load}>
         <CellValue column={{ ...STAFF, pii: true }} row={{ user_id: 'usr_mia' }} />
-      </PersonNamesProvider>,
+      </PeopleSourceProvider>,
     );
     expect(screen.queryByText('Mia Schulz')).toBeNull();
     expect(load).not.toHaveBeenCalled();
