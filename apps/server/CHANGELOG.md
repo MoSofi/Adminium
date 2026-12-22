@@ -1,5 +1,29 @@
 # @adminium/server
 
+## 0.4.10
+
+### Patch Changes
+
+- 1c27f3f: A person's own calendar feed shows no more than the app shows them. Where a list of the feed's table is open only to people who hold something (a membership, a class with its fee paid), the feed now asks the same on every fetch, so sessions leave the calendar when the list closes. Before, their titles, times and places stayed there for as long as the link did.
+- 3c39193: A row given to a colleague who has no account yet is theirs. For a role held to "their own rows and the ones nobody owns yet", such a row (a shift, a ticket) read as nobody's: others saw it and could take it. A person held to some rows can no longer hand one to a colleague without an account to be rid of it. And where a role reaches the rows nobody owns only while they are in some state, a row is given back only in that state.
+- b459887: "Delete my details" is refused while the person still pays for a membership, their own or a child's. It used to empty their details and sign them out while the subscription went on charging, with no page left to cancel it on. The answer is `409 PUBLIC_MEMBERSHIP_RUNNING` and says why: cancel it first, wait for the day it ends, or finish the payment left open. An erasure by staff works as before and cancels the membership for them.
+- 0fcf556: People who deleted their own details while they paid for a membership, and are still charged, are found once after the update and marked "needs a look" in Payments > Memberships; the payment managers are told how many. Only where it is certain: the activity log holds the person's own delete, their row is still empty, they are the one who pays, and the payment service says the subscription runs with no end. Nothing is cancelled or refunded by itself.
+- Updated dependencies [d74188f]
+- Updated dependencies [0fcf556]
+  - @adminium/meta@0.4.10
+  - @adminium/i18n@0.4.10
+  - @adminium/engine@0.4.10
+  - @adminium/llm@0.4.10
+  - @adminium/adapter-mysql@0.4.10
+  - @adminium/adapter-postgres@0.4.10
+  - @adminium/adapter-sqlite@0.4.10
+  - @adminium/schema-import@0.4.10
+  - @adminium/add-on-contracts@0.4.10
+  - @adminium/legal-kit@0.4.10
+  - @adminium/manifest@0.4.10
+  - @adminium/site@0.4.10
+  - @adminium/skin-kit@0.4.10
+
 ## 0.4.9
 
 ### Patch Changes
