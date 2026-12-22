@@ -80,7 +80,7 @@ const warned = (entry: Doc, change?: (doc: Doc) => void): string[] => {
 };
 
 describe('what the check warns of', () => {
-  it('a plain create that names a row only holders see, and none that has it checked', () => {
+  it('a create that names a row only holders see, until it has it checked', () => {
     expect(warned({})).toEqual([expect.stringContaining('"flags.post_id" names a row of "posts"')]);
     // Checked: by its retry key's way, or held through the row itself.
     expect(warned({ clientKey: 'retry', writable: ['post_id', 'retry'] })).toEqual([]);

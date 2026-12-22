@@ -6473,10 +6473,9 @@ a create, a change, a replace and a batch, and there is no word to write for it.
   table people sign in by shows each person their own row alone, so it is no way to name others.
 - The column an entry's own gate judges on a new row (`holds.via`) is judged by the gate.
 
-An app written for an older Adminium is asked this only on a create with rows below it, one with a
-retry key (`clientKey`) or the other order words, and one seen with a parent. A plain create and a
-change take any row that exists, so trying numbers tells a caller which rows there are. The check
-warns where such rows are open only to people who hold something.
+An app written for an older Adminium is asked this on a create with rows below it, one with a retry
+key (`clientKey`) or the other order words, and one seen with a parent. Where an entry names rows open
+only to people who hold something, the check says how to have it asked.
 
 ### A person found by address
 

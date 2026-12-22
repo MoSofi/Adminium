@@ -64,8 +64,8 @@ const flags = (entries: Doc[]) => entries.find((one) => one['table'] === 'flags'
 
 describe('what the check says', () => {
   it('before the floor: a create or a change that names a row only holders see', () => {
-    expect(warnings('0.4.11')).toEqual([expect.stringMatching(/^"flags\.post_id" names a row of "posts".*this create or change does not check/)]);
-    expect(warnings('0.4.11', (entries) => { flags(entries)['methods'] = ['PATCH']; })).toEqual([expect.stringContaining('this change does not check')]);
+    expect(warnings('0.4.11')).toEqual([expect.stringMatching(/^"flags\.post_id" names a row of "posts", which is open only to people who hold something.*before that, give the entry "clientKey"/)]);
+    expect(warnings('0.4.11', (entries) => { flags(entries)['methods'] = ['PATCH']; })).toEqual([expect.stringMatching(/^"flags\.post_id" names a row of "posts".*caller names is checked$/)]);
     // A list of some of the rows leaves the others to be found by number.
     expect(warnings('0.4.11', (entries) => entries.push({ table: 'posts', name: 'open', methods: ['GET'], select: ['id'], filters: [{ column: 'title', op: 'eq', value: 'Welcome' }] }))).toHaveLength(1);
     expect(warnings('0.4.11', (entries) => entries.push({ table: 'posts', name: 'open', methods: ['GET'], select: ['id'] }))).toEqual([]);

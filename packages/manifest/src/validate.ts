@@ -251,9 +251,8 @@ export function manifestWarnings(manifest: Manifest): ManifestIssue[] {
 
 /**
  * Advice about a create or a change that lets its writer point at rows only holders see, in an app written for an
- * Adminium that does not hold it to them. A create seen with a parent, one held by the row it names, and one that goes
- * the way of an order check that the person may see each row they name; a plain create and a change do not, so a number
- * that exists is taken and one that does not is refused, and counting up tells them which rows there are.
+ * older Adminium. A create seen with a parent, one held by the row it names, and one that goes the way of an order
+ * check that the person may see each row they name; any other create or change is told how to have it checked.
  */
 export function gatedReferenceWarnings(publicAccess: readonly PublicAccess[], tables: readonly NamingTable[]): ManifestIssue[] {
   const out: ManifestIssue[] = [];
@@ -274,8 +273,8 @@ export function gatedReferenceWarnings(publicAccess: readonly PublicAccess[], ta
       out.push({
         path: `publicAccess.${String(e)}.writable`,
         message:
-          `"${entry.table}.${column.ref}" names a row of "${column.references}", which is open only to people who hold something, and this ${made ? (changed ? 'create or change' : 'create') : 'change'} does not check that its writer does: ` +
-          `they can learn which rows there are by trying numbers. From minAdminiumVersion ${NAMES_SHOWN_FLOOR} on, every row an entry's caller names is checked` +
+          `"${entry.table}.${column.ref}" names a row of "${column.references}", which is open only to people who hold something. ` +
+          `From minAdminiumVersion ${NAMES_SHOWN_FLOOR} on, every row an entry's caller names is checked` +
           (made ? '; before that, give the entry "clientKey", which has every row its create names checked, or hold it through that row (holds.via)' : ''),
       });
     }
