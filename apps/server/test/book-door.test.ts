@@ -14,7 +14,7 @@ import { classStudio } from '../../../packages/manifest/test/class-studio-fixtur
 import { cancelPlace } from '../src/book/cancel.js';
 import { bookAt, type BookAt } from '../src/book/facts.js';
 import { bookHome, guardiansOf, isGuardian, knowsOf, type BookHome } from '../src/book/home.js';
-import { keepBookings } from '../src/book/keep.js';
+import { createBookKeepWatch, keepBookings } from '../src/book/keep.js';
 import type { BookAsk } from '../src/book/judge.js';
 import { bookPlace, BookRefused, lookAt } from '../src/book/place.js';
 import { sheetOf } from '../src/book/sheet.js';
@@ -47,15 +47,15 @@ describe.each(LEGS)('a place in a class — %s', (dialect, available) => {
   /** A class at an hour of its own, weeks ahead. */
   const klass = async (more: Row = {}, starts = Math.floor(Date.now() / HOUR) * HOUR + 14 * DAY + (hour += 2) * HOUR) =>
     w.create('sessions', { kind_id: kind['id'], room_id: room['id'], places: 9, starts_at: iso(starts), ends_at: iso(starts + HOUR), cancel_until: iso(starts - 12 * HOUR), ...more });
-  const member = async (who: Row, of: Row, more: Row = {}) => {
+  const member = async (who: Row, of: Row, more: Row = {}, start: Row = {}) => {
     const table = w.targetOf('memberships').table.id;
     const last = async () => Number((await h.rows(`SELECT MAX(id) AS id FROM ${h.real('memberships')}`))[0]!['id']);
     await h.rows(`INSERT INTO ${h.real('memberships')} (person_id, plan_id, email, status) VALUES (${String(who['id'])}, ${String(of['id'])}, 'x@x.test', 'active')`);
     const key = String(await last());
     const repo = membershipsRepo(h.meta);
-    const made = await repo.start({ connectionId: h.connectionId, appKey: home.appKey, membersTable: table, customerKey: String(who['id']), way: 'link', provider: null, mode: 'live', planKey: String(of['id']), priceAmount: '89.00', currency: 'EUR', quantity: 1, status: 'active', memberKey: key, slotPerPlan: true });
+    const made = await repo.start({ connectionId: h.connectionId, appKey: home.appKey, membersTable: table, customerKey: String(who['id']), way: 'link', provider: null, mode: 'live', planKey: String(of['id']), priceAmount: '89.00', currency: 'EUR', quantity: 1, status: 'active', memberKey: key, slotPerPlan: true, ...start } as never);
     if (!made.ok) throw new Error('that slot is taken');
-    await repo.move(made.membership.id, made.membership.version, { status: 'active', paidThrough: Date.now() + 90 * DAY, ...more } as never);
+    if (start['status'] === undefined) await repo.move(made.membership.id, made.membership.version, { status: 'active', paidThrough: Date.now() + 90 * DAY, ...more } as never);
     return made.membership.id;
   };
   const knows = (more: { paysOnline?: boolean } = {}) => knowsOf({ meta: h.meta, writes: w.writes }, at, w.targetOf('bookings').db, home, w.desk, more);
@@ -316,6 +316,36 @@ describe.each(LEGS)('a place in a class — %s', (dialect, available) => {
     expect((await bookings(`person_id = ${String(ends['id'])}`)).map((row) => row['state'])).toEqual(['booked', 'cancelled']);
     expect((await bookings(`person_id = ${String(owes['id'])}`)).map((row) => row['state'])).toEqual(['booked', 'booked']);
   }, 60_000);
+
+  it.skipIf(!available)('says when a membership begins, cancels what falls into its pause and keeps what comes after', async () => {
+    const [later, rests] = [await person(), await person()];
+    const now = Date.now();
+    await member(later, plan, {}, { status: 'scheduled', startsAt: now + 10 * DAY });
+    await expect(book(await klass(), later)).rejects.toMatchObject({ reason: 'starts', params: { at: new Date(now + 10 * DAY).toISOString() } });
+    const id = await member(rests, plan);
+    const [before, within, after] = [await klass({}, now + 5 * DAY), await klass({}, now + 15 * DAY), await klass({}, now + 35 * DAY)];
+    for (const session of [before, within, after]) await book(session, rests);
+    const repo = membershipsRepo(h.meta);
+    const move = async (values: Row) => repo.move(id, (await repo.get(id))!.version, values as never);
+    await move({ pauseFrom: now + 10 * DAY, pauseUntil: now + 30 * DAY });
+    expect((await keep()).ended).toBe(1);
+    const states = async () => (await bookings(`person_id = ${String(rests['id'])}`)).map((row) => row['state']);
+    expect(await states()).toEqual(['booked', 'cancelled', 'booked']);
+    // Told twice, or looked at again while it rests: nothing more goes.
+    await move({ status: 'paused', paidThrough: now - DAY });
+    expect((await keep()).ended).toBe(0);
+    expect(await said(book(await klass({}, now + 16 * DAY), rests))).not.toBe('ok');
+    await move({ status: 'ended' });
+    expect((await keep()).ended).toBe(2);
+    expect(await states()).toEqual(['cancelled', 'cancelled', 'cancelled']);
+  }, 60_000);
+
+  it.skipIf(!available)('looks at the bookings as soon as a membership is told to have ended', async () => {
+    const asked: unknown[] = [];
+    const watch = createBookKeepWatch({ viewFor: async () => w.view, enqueue: async (input) => void asked.push(input) });
+    await watch.onMembershipChange({ connectionId: h.connectionId });
+    expect(asked).toMatchObject([{ kind: 'app.bookings', payload: { connectionId: h.connectionId } }]);
+  });
 
   it.skipIf(!available)('says on the person until when their marks stop them, and takes it off again', async () => {
     const who = await person();
