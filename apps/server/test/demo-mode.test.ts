@@ -28,6 +28,7 @@ import { makeEnv, TEST_SECRET } from './helpers.js';
 const URL_ = process.env['TEST_POSTGRES_URL'] || undefined;
 const PASSWORD = 'a-long-enough-test-password-1!';
 const OWNER = { email: 'owner@example.com', password: PASSWORD };
+const ORIGIN = 'https://shop.demo.example.com';
 const ACCOUNTS = [{ label: 'Owner', ...OWNER }];
 
 interface Answer {
@@ -47,6 +48,8 @@ describe.skipIf(URL_ === undefined)('a public demo', () => {
   let runtime: CliRuntime;
   let composed: ComposedServer;
   let connection: string;
+  /** The publishable key the shop's own pages carry. */
+  let pageKey: string;
 
   async function start(from: Env): Promise<void> {
     runtime = await openRuntime(from);
@@ -75,12 +78,12 @@ describe.skipIf(URL_ === undefined)('a public demo', () => {
     readonly jar = new Map<string, string>();
     csrf = '';
     constructor(readonly ip: string) {}
-    async send(method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE', url: string, payload?: object): Promise<Answer> {
+    async send(method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE', url: string, payload?: object, headers: Record<string, string> = {}): Promise<Answer> {
       const response = await composed.app.inject({
         method,
         url,
         remoteAddress: this.ip,
-        headers: { host: 'shop.demo.example.com', cookie: [...this.jar].map(([name, value]) => `${name}=${value}`).join('; '), ...(this.csrf === '' ? {} : { 'x-csrf-token': this.csrf }) },
+        headers: { host: 'shop.demo.example.com', cookie: [...this.jar].map(([name, value]) => `${name}=${value}`).join('; '), ...(this.csrf === '' ? {} : { 'x-csrf-token': this.csrf }), ...headers },
         ...(payload === undefined ? {} : { payload }),
       });
       for (const cookie of response.cookies) this.jar.set(cookie.name, cookie.value);
@@ -117,7 +120,7 @@ describe.skipIf(URL_ === undefined)('a public demo', () => {
     await seed.end();
 
     const host = `${new URL(URL_ as string).hostname}:${new URL(URL_ as string).port || '5432'}`;
-    const base = { ADMINIUM_META_URL: at(shop), ADMINIUM_DATA_DIR: dir, ADMINIUM_DATABASE_HOSTS: host, HOST: '127.0.0.1' };
+    const base = { ADMINIUM_META_URL: at(shop), ADMINIUM_DATA_DIR: dir, ADMINIUM_DATABASE_HOSTS: host, HOST: '127.0.0.1', ADMINIUM_PUBLIC_API_ORIGINS: ORIGIN };
     // The template is made as an operator makes it: an ordinary server set up on it, then stopped.
     await start(makeEnv(base));
     const set = await composed.app.inject({ method: 'POST', url: '/api/v1/setup/super-admin', payload: { ...OWNER, name: 'Owner' } });
@@ -129,6 +132,10 @@ describe.skipIf(URL_ === undefined)('a public demo', () => {
     connection = String(made.body['id'] ?? (made.body['data'] as { id?: string } | undefined)?.id);
     await runIntrospection({ manager: runtime.manager, meta: runtime.metaStore.meta, connectionId: connection });
     await maker.things();
+    await settingsRepo(runtime.metaStore.meta).set('publicApi.enabled', true);
+    const key = await maker.send('POST', '/api/v1/public-keys', { name: 'Pages', connectionId: connection, access: [{ ref: 'things', methods: ['GET', 'POST'] }] });
+    expect(key.status, JSON.stringify(key.body)).toBe(201);
+    pageKey = String(key.body['token']);
     // A template made on a server with mail and a model set up: neither is reached from a demo.
     const mail = await maker.send('PUT', '/api/v1/settings/email', { smtp: { host: 'smtp.example.com', port: 587, user: '', from: 'Shop <shop@example.com>', secure: false } });
     expect(mail.status, JSON.stringify(mail.body)).toBe(200);
@@ -162,6 +169,12 @@ describe.skipIf(URL_ === undefined)('a public demo', () => {
     const guest = new Browser('192.0.2.10');
     expect((await guest.send('GET', '/api/v1/system/info')).body).toMatchObject({ demo: { accounts: ACCOUNTS }, smtpConfigured: false, networkFeaturesAllowed: false });
     expect((await guest.send('GET', '/api/v1/bootstrap')).cookies.map((cookie) => cookie.name)).not.toContain('adminium_demo');
+    // The shop's own pages, read before anybody has a copy: nothing is noted down on the way, a key's last use included.
+    for (let i = 0; i < 2; i += 1) {
+      const list = await guest.send('GET', '/api/v1/public/records/things', undefined, { authorization: `Bearer ${pageKey}`, origin: ORIGIN });
+      expect(list.status, JSON.stringify(list.body)).toBe(200);
+      expect((list.body['data'] as unknown[]).length).toBe(2);
+    }
     expect(await databases()).toEqual(before);
   });
 
