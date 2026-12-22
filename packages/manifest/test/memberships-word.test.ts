@@ -8,7 +8,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { installFloorWords, membershipEngineColumns, membershipEntrySchema, MEMBERSHIPS_MIN, outboxProducerSchema, validateManifest, WORD_FLOORS } from '../src/index.js';
+import { installFloorWords, membershipEngineColumns, membershipEntrySchema, MEMBERSHIPS_MIN, MEMBERSHIP_PEOPLE_FLOOR, outboxProducerSchema, validateManifest, WORD_FLOORS } from '../src/index.js';
 import { app, entry, withRenewalReminder, periodPayable, type Doc } from './memberships-fixture.js';
 
 const issues = (doc: Doc): string[] => {
@@ -118,6 +118,121 @@ describe('the memberships word', () => {
     const early = selling(['recorded']);
     (early['compatibility'] as Doc)['minAdminiumVersion'] = '0.4.0-rc.14';
     expect(found(early)).toContain('"memberships.content" is read by Adminium');
+  });
+
+  it('may start after the withdrawal period: a column of its own, a status of its own, and what the member asked', () => {
+    const values = (entry()['member'] as { status: { values: Doc } }).status.values;
+    const later = (member: Doc = {}, over: Doc = {}) => {
+      const doc = app([entry({ member: { ...(entry()['member'] as Doc), startsAt: 'starts_at', status: { column: 'status', values: { ...values, scheduled: 'scheduled' } }, ...member }, ...over })], { compatibility: { minAdminiumVersion: MEMBERSHIP_PEOPLE_FLOOR } });
+      columnsOf(doc, 'memberships').push({ ref: 'starts_at', type: 'timestamptz', nullable: true });
+      (columnOf(doc, 'memberships', 'status')['enum'] as string[]).push('scheduled');
+      return doc;
+    };
+    expect(issues(later())).toEqual([]);
+    expect(membershipEngineColumns(membershipEntrySchema.parse((later()['memberships'] as Doc[])[0])).members).toContain('starts_at');
+    expect(installFloorWords(later()).find((one) => one.word === 'memberships.startsAt')).toEqual({ word: 'memberships.startsAt', path: 'memberships.0.member.startsAt' });
+    const early = later();
+    (early['compatibility'] as Doc)['minAdminiumVersion'] = '0.4.5';
+    expect(found(early)).toContain(`"memberships.startsAt" is read by Adminium ${MEMBERSHIP_PEOPLE_FLOOR} and later`);
+    // Each half names the other.
+    expect(found(later({ status: { column: 'status', values } }))).toContain('is "scheduled" until then: name its value');
+    expect(found(later({ startsAt: undefined }))).toContain('name the column that holds it');
+    expect(found(later({ legal: undefined }))).toContain('keep what they asked in "member.legal"');
+    // Never the trial's own end, never a day, never a value another status has.
+    expect(found(later({ startsAt: 'trial_ends_at' }))).toContain('are two columns');
+    expect(found(later({ startsAt: 'paid_through' }))).toContain('"memberships.paid_through" must be a timestamptz column');
+    expect(found(later({ status: { column: 'status', values: { ...values, scheduled: 'pending' } } }))).toContain('each status of a membership is a value of its own');
+    const filled = later();
+    delete columnOf(filled, 'memberships', 'starts_at')['nullable'];
+    expect(found(filled)).toContain('it must be nullable');
+  });
+
+  it('may name who pays, a person as the member is, where people have guardians', () => {
+    const identity: Doc = { table: 'customers', methods: ['GET'], select: ['name', 'email'], claim: { verify: 'email-link', email: 'email' }, humanCheck: true };
+    const guardians = { table: 'guardian_links', guardian: 'guardian_id', student: 'child_id', state: { column: 'state', active: 'active', ended: 'ended' }, proofs: { guardian: 'guardian_proved_at', student: 'child_accepted_at', office: 'office_confirmed_at' } };
+    const moment = (ref: string) => ({ ref, type: 'timestamptz', nullable: true });
+    const paidFor = (member: Doc = {}, over: { guardians?: boolean; references?: string; nullable?: boolean } = {}) => {
+      const doc = app([entry({ member: { ...(entry()['member'] as Doc), payer: 'payer_id', ...member } })], { compatibility: { minAdminiumVersion: MEMBERSHIP_PEOPLE_FLOOR } });
+      columnsOf(doc, 'memberships').push({ ref: 'payer_id', type: 'fk', references: over.references ?? 'customers', ...(over.nullable === false ? {} : { nullable: true }) });
+      tables(doc).push({ ref: 'guardian_links', columns: [{ ref: 'id', type: 'int', role: 'pk' }, { ref: 'guardian_id', type: 'fk', references: 'customers' }, { ref: 'child_id', type: 'fk', references: 'customers' }, { ref: 'state', type: 'enum', enum: ['active', 'ended'], default: 'ended' }, moment('guardian_proved_at'), moment('child_accepted_at'), moment('office_confirmed_at')] });
+      doc['publicAccess'] = [{ ...identity, ...(over.guardians === false ? {} : { guardians }) }];
+      doc['frontends'] = [{ side: 'staff', kind: 'spa', entry: 'index.html' }, { side: 'customer', kind: 'spa', entry: 'index.html' }];
+      return doc;
+    };
+    expect(issues(paidFor())).toEqual([]);
+    expect(membershipEngineColumns(membershipEntrySchema.parse((paidFor()['memberships'] as Doc[])[0])).members).toContain('payer_id');
+    expect(installFloorWords(paidFor()).find((one) => one.word === 'memberships.payer')).toEqual({ word: 'memberships.payer', path: 'memberships.0.member.payer' });
+    expect(found(paidFor({}, { guardians: false }))).toContain('name "guardians" on the entry "customers" sign in through');
+    expect(found(paidFor({}, { references: 'membership_plans' }))).toContain('"memberships.payer_id" must link to "customers", as the member does');
+    expect(found(paidFor({}, { nullable: false }))).toContain('it must be nullable');
+    expect(found(paidFor({ payer: 'customer_id' }))).toContain('the member and who pays are two columns');
+  });
+
+  it('may let a member pause by the rules of their plan: the rules, the table and the fee’s payable, each needing the others', () => {
+    const word = { allowed: 'pause_on', longest: 'pause_max', aYear: 'pauses_a_year', fee: 'pause_fee', movesTerm: 'pause_moves' };
+    const kept = { table: 'pauses', membership: 'membership_id', from: 'from_on', until: 'until_on', fee: 'fee', state: { column: 'state', unpaid: 'unpaid', booked: 'booked', running: 'running', over: 'over', dropped: 'dropped' } };
+    const paying = periodPayable({ table: 'pauses', amount: { column: 'fee' }, status: { column: 'state', paid: 'booked', from: ['unpaid'] }, payableWhen: [{ column: 'state', eq: 'unpaid' }] });
+    const pausing = (over: { rules?: Doc | null; pauses?: Doc | null; plans?: Doc; payable?: Doc | null } = {}) => {
+      const plans = { ...(entry()['plans'] as Doc), ...(over.rules === null ? {} : { memberPause: over.rules ?? word }), ...over.plans };
+      const doc = app([entry({ plans, ...(over.pauses === null ? {} : { pauses: over.pauses ?? kept }) })], { compatibility: { minAdminiumVersion: MEMBERSHIP_PEOPLE_FLOOR } });
+      columnsOf(doc, 'membership_plans').push({ ref: 'pause_on', type: 'bool', default: false }, { ref: 'pause_max', type: 'int', nullable: true }, { ref: 'pauses_a_year', type: 'int', nullable: true }, { ref: 'pause_fee', type: 'decimal', scale: 2, nullable: true }, { ref: 'pause_moves', type: 'bool', default: false });
+      columnsOf(doc, 'payments').push({ ref: 'pause_id', type: 'fk', references: 'pauses', nullable: true });
+      tables(doc).push({
+        ref: 'pauses',
+        columns: [
+          { ref: 'id', type: 'int', role: 'pk' },
+          { ref: 'membership_id', type: 'fk', references: 'memberships' },
+          { ref: 'from_on', type: 'date' },
+          { ref: 'until_on', type: 'date' },
+          { ref: 'fee', type: 'decimal', scale: 2, default: 0 },
+          { ref: 'paid', type: 'decimal', scale: 2, default: 0, rules: { rollup: { from: 'payments', via: 'pause_id', sum: 'amount' } } },
+          { ref: 'due', type: 'decimal', scale: 2, default: 0, rules: { formula: { max: [0, { sub: ['fee', 'paid'] }] } } },
+          { ref: 'state', type: 'enum', enum: ['unpaid', 'booked', 'running', 'over', 'dropped'], default: 'booked' },
+        ],
+      });
+      if (over.payable !== null) (doc['payments'] as { payables: Doc[] }).payables.push({ ...(over.payable ?? paying), payments: { ...(paying['payments'] as Doc), link: 'pause_id' } });
+      return doc;
+    };
+    expect(issues(pausing())).toEqual([]);
+    expect(membershipEngineColumns(membershipEntrySchema.parse((pausing()['memberships'] as Doc[])[0])).pauses).toEqual(['membership_id', 'from_on', 'until_on', 'fee', 'state']);
+    expect(installFloorWords(pausing()).find((one) => one.word === 'memberships.memberPause')).toEqual({ word: 'memberships.memberPause', path: 'memberships.0.plans.memberPause' });
+    expect(found(pausing({ pauses: null }))).toContain('keeps each pause in a table of the app');
+    expect(found(pausing({ rules: null }))).toContain('say by which columns of a plan they may');
+    // The fee: the plan's, the pause's, the state it waits in and what it is paid through.
+    const { fee: _fee, ...free } = word;
+    expect(found(pausing({ rules: free }))).toContain('both or neither');
+    const { unpaid: _unpaid, ...never } = kept.state;
+    expect(found(pausing({ pauses: { ...kept, state: never } }))).toContain('waits for it in a state of its own');
+    expect(found(pausing({ payable: null }))).toContain('a pause\'s fee is paid through it');
+    expect(found(pausing({ payable: { ...paying, status: { column: 'state', paid: 'over', from: ['unpaid'] } } }))).toContain('moves "state" from "unpaid" to "booked"');
+    expect(found(pausing({ payable: { ...paying, payableWhen: [{ column: 'state', eq: 'booked' }] } }))).toContain('may be paid only while "state" is "unpaid"');
+    const flat = pausing();
+    delete columnOf(flat, 'pauses', 'due')['rules'];
+    expect(found(flat)).toContain('a formula of "fee" and its payments');
+    // Without a fee none of it is asked.
+    const { fee: _kept, ...plain } = kept;
+    expect(issues(pausing({ rules: free, pauses: { ...plain, state: never }, payable: null }))).toEqual([]);
+    expect(found(pausing({ plans: { minimumPeriods: null } }))).toContain('map "plans.minimumPeriods"');
+    expect(found(pausing({ rules: { ...word, longest: 'pause_on' } }))).toContain('"membership_plans.pause_on" must be a whole-number column');
+    expect(found(pausing({ pauses: { ...kept, table: 'membership_periods' } }))).toContain('is a table of another membership already');
+  });
+
+  it('may be told of a serious-reason cancel by its ref, in a table only the engine writes', () => {
+    const told = { table: 'proofs', ref: 'ref', membership: 'membership_id', state: { column: 'state', open: 'open', decided: 'decided' } };
+    const telling = (requests: Doc = told, ref: Doc = {}) => {
+      const doc = app([entry({ requests })], { compatibility: { minAdminiumVersion: MEMBERSHIP_PEOPLE_FLOOR } });
+      tables(doc).push({ ref: 'proofs', columns: [{ ref: 'id', type: 'int', role: 'pk' }, { ref: 'ref', type: 'text', maxLength: 64, unique: true, ...ref }, { ref: 'membership_id', type: 'fk', references: 'memberships' }, { ref: 'state', type: 'enum', enum: ['open', 'decided'], default: 'open' }, { ref: 'note', type: 'text', maxLength: 80, nullable: true }] });
+      return doc;
+    };
+    expect(issues(telling())).toEqual([]);
+    expect(membershipEngineColumns(membershipEntrySchema.parse((telling()['memberships'] as Doc[])[0])).requests).toEqual(['ref', 'membership_id', 'state']);
+    expect(installFloorWords(telling()).find((one) => one.word === 'memberships.requests')).toEqual({ word: 'memberships.requests', path: 'memberships.0.requests' });
+    expect(found(telling(told, { unique: undefined }))).toContain('it must be unique');
+    expect(found(telling(told, { maxLength: 12 }))).toContain('must take 40 characters');
+    expect(found(telling({ ...told, state: { column: 'state', open: 'open', decided: 'open' } }))).toContain('are two states');
+    // There is no place in the word for a reason or a decision.
+    expect(found(telling({ ...told, reason: 'note' }))).toContain('memberships.0.requests');
+    expect(found(telling({ ...told, membership: 'id' }))).toContain('must be a link (fk)');
   });
 
   it("may take a no-card trial's credits as a trial period, whose kind the column must take", () => {

@@ -227,7 +227,7 @@ import { recordActionsFor } from './leads/record-actions.js';
 import { createWebsiteReaderState, readerCallsOut } from './net/website-reader.js';
 import { FOUND_PEOPLE_SWEEP_CRON, FOUND_PEOPLE_SWEEP_NAME, sweepFoundPeople, type SweepDone } from './leads/sweep.js';
 import { createTellMail } from './leads/tell.js';
-import { erasePerson, type EraseScope, type MembershipErasure } from './privacy/erase.js';
+import { erasePerson, type EraseScope, type MembershipErasure, type SpecialErasure } from './privacy/erase.js';
 import { registerEraseAgainJob } from './privacy/erase-again.js';
 import { privacyScopeOf } from './privacy/scope.js';
 import { erasedNameOf, removedAtRequestOf } from './privacy/sources.js';
@@ -384,6 +384,7 @@ import { createPayableSources } from './payments/payables.js';
 import { consentTableSource, createConsentService } from './consent/index.js';
 import { createIssueWatch, registerIssueHandler } from './issues/watch.js';
 import { createLinkFillWatch, registerLinkFillHandler } from './link-fill/watch.js';
+import { TIMETABLE_JITTER_MS, TIMETABLE_SCHEDULE_NAME, createTimetableWatch, enqueueTimetables, registerTimetableHandler } from './timetable/run.js';
 import { createPeopleConsent, type PeopleConsent } from './people/consent-writes.js';
 import { createTickConfirm } from './people/confirm-tick.js';
 import { publishPublicWrite } from './public-api/publish.js';
@@ -582,6 +583,12 @@ import { sweepRecordClasses } from './retention/record-classes.js';
 import { moveHeldToAddress, sweepKeptHolders } from './privacy/held-values.js';
 import { installedCustomerKey } from './public-api/customer-key.js';
 import { sweepFormAnswers } from './forms/answers.js';
+import { sweepHealth } from './health/sweep.js';
+import { eraseSpecialOf, specialHeldOf } from './special/person.js';
+import { createProofRows } from './special/proofs.js';
+import { anySpecial, emptyAbandoned, forgetOlderCopies } from './special/older.js';
+import { createSpecialRemover } from './special/remove.js';
+import { privacyNoticeReady } from './privacy/business.js';
 import { retireDeletedRow, retireDroppedTables, SHIPPING_LABELS_SWEEP_CRON, SHIPPING_LABELS_SWEEP_NAME, sweepLabelFiles } from './shipping/labels.js';
 import { ADD_ON_EXPIRE_SWEEP_CRON, ADD_ON_EXPIRE_SWEEP_NAME, sweepExpiredRows } from './add-ons/expire.js';
 import { mailNoticeRoutes } from './routes/mail-door/notices.js';
@@ -608,6 +615,7 @@ import { pickUpRefunds, registerPaymentsRefundHandler } from './payments/refunds
 import { paymentRefundRoutes } from './routes/payments/refunds.js';
 import { anyLiveOn, paymentAddOnKeys, readerOnlyAddOnKeys, readyInMode } from './payments/ready.js';
 import { CARD_TERMINAL_CONTRACT, CARD_TERMINAL_VERSION, DEMO_PAYMENT_ORIGIN, PAYMENT_MODES, SUBSCRIPTION_PROVIDER_CONTRACT, SUBSCRIPTION_PROVIDER_VERSION, createDemoPaymentBackend, createDemoSubscriptionBackend, createDemoTerminalBackend, type PaymentMode } from '@adminium/add-on-contracts';
+import { createMembershipChanges } from './memberships/changes.js';
 import { endRemovedTestMembers, recordSampleMembers } from './memberships/sample.js';
 import { claimMembershipEvent } from './memberships/events.js';
 import { periodMoneyMoved } from './memberships/money.js';
@@ -617,6 +625,8 @@ import { registerMembershipsSettleHandler } from './memberships/settle.js';
 import { registerMembershipsStrayHandler } from './memberships/stray.js';
 import { enqueueMembershipsDaily, MEMBERSHIPS_DAILY_CRON, MEMBERSHIPS_DAILY_SCHEDULE, registerMembershipsDailyJob } from './memberships/daily.js';
 import { periodPaidJob, registerPeriodPaidJob } from './memberships/link.js';
+import { withdrawnChargePaid } from './memberships/give-back.js';
+import { pauseFeePaid } from './memberships/pauses.js';
 import { membershipStaffRoutes } from './routes/payments/memberships.js';
 import { plansInDatabase } from './memberships/staff.js';
 import { registerEndEveryJob } from './memberships/end-every.js';
@@ -815,6 +825,11 @@ export const PRIVACY_EXPORTS_SWEEP_CRON = '30 3 * * *';
 /** Daily: a forms add-on's answers older than its keeping time are deleted with their files (`forms/answers.ts`). */
 export const FORM_ANSWERS_SWEEP_NAME = 'form-answers-sweep';
 export const FORM_ANSWERS_SWEEP_CRON = '45 3 * * *';
+/** Health answers and proofs past their time: every hour, so that nothing is kept a day longer than was said. */
+export const SPECIAL_SWEEP_NAME = 'special.sweep';
+export const SPECIAL_SWEEP_CRON = '20 * * * *';
+/** How long a start waits for the first of them. */
+const SPECIAL_SWEEP_AT_START_MS = 8_000;
 
 /** Daily: a chat add-on's conversations whose last message is older than its keeping time, with their messages and choices (`chat/transcripts.ts`). */
 export const CHAT_TRANSCRIPTS_SWEEP_NAME = 'chat-transcripts-sweep';
@@ -1478,6 +1493,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     },
     onRowsAdded: async (connectionId, manifest, rows) => {
       if (recordSampleMembersOnRows !== null) await recordSampleMembersOnRows(connectionId, manifest, rows);
+      // …and the classes of a sample's weekly timetable are made from its slots (`timetable/run.ts`).
+      if (app.hasDecorator('timetableRows')) await app.timetableRows.ask(connectionId);
     },
     store: appStore,
     appFiles,
@@ -1711,6 +1728,35 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     secret: env.ADMINIUM_SECRET,
     tell: (trip, values, at) => tellUploadsRefused({ meta, hub: { publish: (channel, event, payload) => app.realtime.publish(channel, event, payload as never) } }, trip, values, at),
     log: app.log,
+  });
+  /*
+   * What the law protects most: health answers and proofs. Swept before the
+   * first request is answered (a restored backup may hold what was due since
+   * it was made), and every hour.
+   */
+  const specialRows = { meta, manager, storage, installs: () => addOnInstalls.fresh(), log: app.log };
+  const proofRows = createProofRows(specialRows);
+  /** What is kept apart about a person, by their rows: counted for a preview and a download, taken by an erasure. */
+  const specialErasure: SpecialErasure = {
+    count: async (rows) => (await specialHeldOf(specialRows, rows)).reduce((sum, one) => sum + one.count, 0),
+    erase: async (rows) => Object.values(await eraseSpecialOf(specialRows, rows)).reduce((sum, n) => sum + n, 0),
+  };
+  app.decorate('proofRows', proofRows);
+  const sweepSpecial = async (): Promise<void> => {
+    // Nearly every server keeps no special table: one small question, and nothing more is read.
+    if (!(await anySpecial(meta))) return;
+    const answers = await sweepHealth(specialRows);
+    const proofs = await proofRows.sweep();
+    await forgetOlderCopies(specialRows);
+    const abandoned = await emptyAbandoned(specialRows);
+    if (Object.keys(answers).length > 0 || proofs > 0 || abandoned > 0) app.log.info({ answers, proofs, abandoned }, 'special rows sweep');
+  };
+  app.addHook('onReady', async () => {
+    const pass = sweepSpecial().catch((error: unknown) => app.log.error({ err: error }, 'special rows: the pass at start failed; it runs again within the hour'));
+    // A database that does not answer holds nobody's answers out either: the server starts, and the pass goes on beside it.
+    let timer: NodeJS.Timeout | undefined;
+    await Promise.race([pass, new Promise<void>((resolve) => (timer = setTimeout(resolve, SPECIAL_SWEEP_AT_START_MS)))]);
+    clearTimeout(timer);
   });
   const formsFiles = createFormsFiles({ uploads: publicUploads, installs: () => addOnInstalls.fresh(), data: (connectionId) => manager.data(connectionId), log: app.log });
   // A guest's file for an app's file column: held for the public write that names it, then that row's own.
@@ -2236,7 +2282,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     resolveUser: (req) => req.user ?? null,
     // Registers the export-run / import-run / report-run handlers on the shared
     // registry — the same instances the exports/imports routes receive below.
-    dataIo: { manager, storage, storageCrypto, writes: recordWrites, widgetCache: widgetDataCache, outbox: outboxProducers },
+    dataIo: { manager, storage, storageCrypto, writes: recordWrites, widgetCache: widgetDataCache, outbox: outboxProducers, imported: async (connectionId: string) => app.hasDecorator('timetableRows') ? app.timetableRows.ask(connectionId) : undefined },
     // The realtime hub authorizes a SUBSCRIBED USER, not a request, so it cannot
     // reuse `request.can()` (which caches per request and needs a principal on
     // one). It goes through the same resolver + the same decision function the
@@ -2422,6 +2468,18 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       await enqueueTimedMoves({ ...timedMoves, enqueue: (input: EnqueueJobInput) => jobs.enqueue(input) });
     },
     { jitterMs: TIMED_MOVES_JITTER_MS },
+  );
+  // The dated rows of a weekly timetable: asked for by what is written, and looked for once a minute, one job per connection at a time.
+  const timetables = { meta, manager, app, writes: recordWrites, log: app.log, viewFor: (connectionId: string) => publicViews.viewFor(connectionId) };
+  registerTimetableHandler(jobs.registry, timetables);
+  app.decorate('timetableRows', createTimetableWatch({ meta, viewFor: timetables.viewFor, enqueue: (input) => jobs.enqueue(input), warn: (fields, message) => app.log.warn(fields, message) }));
+  jobs.scheduler.registerSchedule(
+    TIMETABLE_SCHEDULE_NAME,
+    AUTOMATION_POLL_CRON,
+    async () => {
+      await enqueueTimetables({ ...timetables, enqueue: (input: EnqueueJobInput) => jobs.enqueue(input) });
+    },
+    { jitterMs: TIMETABLE_JITTER_MS },
   );
   // Payments: the job that records a payment exactly once, and the
   // pickup that queues it again for any attempt a dead job left behind.
@@ -2861,12 +2919,12 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     secret: env.ADMINIUM_SECRET,
     erase: (address, scope) =>
       erasePerson(
-        { meta, manager, consent, storage, secret: env.ADMINIUM_SECRET, signIns: (event) => app.publicIdentities.onRecordEvent(event), answerFiles: formsFiles.removeAnswerFiles, chatForget: (place, id) => chatStore.forget(place, id), reviewInstalls: () => addOnInstalls.fresh(), calendars: calendarSync, deskLinks: deskEraseLinks, desk: deskErasure, texts: sms.erasure, mailIn: mailInErasure, memberships: membershipErasure },
+        { meta, manager, consent, storage, secret: env.ADMINIUM_SECRET, signIns: (event) => app.publicIdentities.onRecordEvent(event), answerFiles: formsFiles.removeAnswerFiles, chatForget: (place, id) => chatStore.forget(place, id), reviewInstalls: () => addOnInstalls.fresh(), calendars: calendarSync, deskLinks: deskEraseLinks, desk: deskErasure, texts: sms.erasure, mailIn: mailInErasure, memberships: membershipErasure, special: specialErasure },
         address,
         scope,
       ),
   });
-  registerPrivacyExportHandler(jobs.registry, { meta, manager, consent, storage, secret: env.ADMINIUM_SECRET, reviewInstalls: () => addOnInstalls.fresh(), texts: sms.textExport, desk: deskExport, memberships: { exportOf: (address, apps) => exportMemberships(membershipPrivacy, address, apps) } });
+  registerPrivacyExportHandler(jobs.registry, { meta, manager, consent, storage, secret: env.ADMINIUM_SECRET, reviewInstalls: () => addOnInstalls.fresh(), texts: sms.textExport, desk: deskExport, memberships: { exportOf: (address, apps, rows) => exportMemberships(membershipPrivacy, address, apps, rows) }, special: specialErasure });
   // Files strangers sent that no write took: gone once their time is up. First, a guest's file a write held and did
   // not adopt (the process stopped between): made its row's own where the row names it, let go where none does.
   jobs.scheduler.registerSchedule(PUBLIC_UPLOADS_SWEEP_NAME, PUBLIC_UPLOADS_SWEEP_CRON, async () => {
@@ -2900,6 +2958,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     const swept = await sweepPrivacyExports(meta, storage, Date.now(), held.size === 0 ? undefined : (row) => held.has(row.address.hash));
     if (swept > 0) app.log.info({ swept }, 'privacy downloads sweep');
   });
+  // Health answers and proofs past their time (`health/sweep.ts`, `special/proofs.ts`).
+  jobs.scheduler.registerSchedule(SPECIAL_SWEEP_NAME, SPECIAL_SWEEP_CRON, sweepSpecial);
   // A label's file, 90 days after its last state. The booking and tracking number stay.
   jobs.scheduler.registerSchedule(SHIPPING_LABELS_SWEEP_NAME, SHIPPING_LABELS_SWEEP_CRON, async () => {
     const swept = await sweepLabelFiles({ meta, storage, now: Date.now, log: (message, fields) => app.log.warn(fields, message) });
@@ -3036,7 +3096,16 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   // What a webhook queues (settle), and the sweep that stands in for a webhook that never came.
   registerPaymentsSettleHandler(jobs.registry, { meta, checkout: paymentCheckout });
   // A membership's settle: what its service says, written into meta and the app's mirror.
+  // What ended or will pause, told to whatever was built on it (`memberships/changes.ts`): register with `.on` here.
+  const membershipChanges = createMembershipChanges({ meta, enqueue: (input) => jobs.enqueue(input), registry: jobs.registry });
+  // The member's own refund, whenever its charge arrives (`memberships/give-back.ts`).
+  const withdrawalMoney = {
+    refund: async (attemptId: string, amount: string, key: string) => await membershipRefund(paymentRefundDeps, { attemptId, amount, key, note: 'Withdrawn within the legal period.', requestedBy: null, byMember: true }),
+    appName: async (connectionId: string, appKey: string) => (await appContact(meta, manager, appKey, connectionId).catch(() => null))?.name ?? appKey,
+  };
   const membershipDeps = {
+    changes: membershipChanges,
+    withdrawnCharge: async (attemptId: string): Promise<unknown> => await withdrawnChargePaid({ meta, sources: paymentSources, writes: recordWrites, app, ...withdrawalMoney }, attemptId),
     meta,
     sources: paymentSources,
     writes: recordWrites,
@@ -3051,8 +3120,10 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   const membershipErasure: MembershipErasure = {
     preview: (address, apps) => liveMembershipsOf(membershipPrivacy, address, apps),
     keepRows: (address, apps) => liveMemberRowsOf(membershipPrivacy, address, apps),
-    forget: (address, apps) => forgetMemberships(membershipPrivacy, address, apps),
+    forget: (address, apps, rows) => forgetMemberships(membershipPrivacy, address, apps, rows),
   };
+  // The fee of a pause that never began.
+  const refundPauseFee = async (attemptId: string, amount: string, key: string) => await membershipRefund(paymentRefundDeps, { attemptId, amount, key, note: 'The fee of a pause that did not begin.', requestedBy: null, byMember: false });
   registerMembershipsSettleHandler(jobs.registry, membershipDeps);
   registerMembershipsStrayHandler(jobs.registry, membershipDeps);
   // The moves time makes: trials and cancellings ending, pay links falling due, stale sign-ups (`memberships/daily.ts`).
@@ -3062,7 +3133,11 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     refund: async (attemptId: string, amount: string, key: string) =>
       await membershipRefund(paymentRefundDeps, { attemptId, amount, key, note: 'A serious reason accepted: the unused part of a membership ended on the day asked.', requestedBy: null, byMember: false }),
   });
-  registerPeriodPaidJob(jobs.registry, membershipDeps);
+  registerPeriodPaidJob(jobs.registry, membershipDeps, async (attemptId, outcome) => {
+    if (outcome === 'not-ours') return pauseFeePaid({ ...membershipDeps, refund: refundPauseFee }, attemptId);
+    const back = await withdrawnChargePaid({ ...membershipDeps, ...withdrawalMoney }, attemptId);
+    return back === 'not-ours' || back === 'nothing' ? outcome : back;
+  });
   registerEndEveryJob(jobs.registry, membershipDeps);
   jobs.scheduler.registerSchedule(MEMBERSHIPS_DAILY_SCHEDULE, MEMBERSHIPS_DAILY_CRON, async () => {
     await enqueueMembershipsDaily(membershipDeps, (input) => jobs.enqueue(input), Date.now());
@@ -3160,7 +3235,9 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   };
   registerBookKeepHandler(jobs.registry, bookKeep);
   jobs.scheduler.registerSchedule(BOOK_KEEP_SCHEDULE_NAME, AUTOMATION_POLL_CRON, async () => void (await enqueueBookKeep(bookKeep)), { jitterMs: BOOK_KEEP_JITTER_MS });
-  app.decorate('bookKeep', createBookKeepWatch(bookKeep));
+  const bookWatch = createBookKeepWatch(bookKeep);
+  app.decorate('bookKeep', bookWatch);
+  membershipChanges.on((change) => bookWatch.onMembershipChange(change));
   // A row an app's `issues` owes when a watched column moves (a certificate on completion): heard at the move, made by a job.
   const issueDeps = { meta, sources: paymentSources, app, enqueue: (input: Parameters<typeof jobs.enqueue>[0]) => jobs.enqueue(input), warn: (fields: Record<string, unknown>, message: string) => app.log.warn(fields, message) };
   registerIssueHandler(jobs.registry, issueDeps);
@@ -3796,7 +3873,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       await api.register(
         schemaDdlRoutes({ manager, meta, crypto: dsnCryptoFromSecret(env.ADMINIUM_SECRET) }),
       );
-      await api.register(dataRoutes({ manager, meta, undoStore, files: fileReconciler, writes: recordWrites, secret: env.ADMINIUM_SECRET, hub: jobs.hub }));
+      await api.register(dataRoutes({ manager, meta, undoStore, files: fileReconciler, writes: recordWrites, removeSpecial: createSpecialRemover(specialRows), secret: env.ADMINIUM_SECRET, hub: jobs.hub }));
       // M7 data-io + reports/notifications: exports and imports share
       // the jobs pipeline wired above; scheduled reports ride the same registry
       // via the poll schedule below.
@@ -4215,7 +4292,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           // …and the mail a person sent in, by their address.
           mailIn: mailInErasure,
           // …and their memberships: a live one cancelled at its period's end, its member row kept until then.
-          memberships: membershipErasure,
+          memberships: membershipErasure, special: specialErasure,
           mailConnected: async () => (await mailIn.hasSource?.()) ?? false,
           // A new counting level is used by this process's counter at once.
           counting: counting.counter,
@@ -5533,7 +5610,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         desk: deskErasure,
         texts: sms.erasure,
         mailIn: mailInErasure,
-        memberships: membershipErasure,
+        memberships: membershipErasure, special: specialErasure,
       },
       address,
       scope,
@@ -6018,15 +6095,17 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         // A customer's review of a row: the app's word and the add-on that keeps it, as installed now (`reviews/`).
         reviews: { installs: () => addOnInstalls.fresh(), readInstalls: () => addOnInstalls.recent() },
         quizzes: { installs: () => addOnInstalls.fresh() },
+        special: { installs: () => addOnInstalls.fresh(), vouched: doorVouched, noticeReady: (installId) => privacyNoticeReady(meta, installId), forget: async (rows) => { const gone = await specialErasure.erase(rows); if ((await specialErasure.count(rows)) > 0) throw new Error('some of what is kept apart is still there'); return gone; }, storage, uploads: publicUploads, columns: columnUploads, log: app.log },
         calendars: calendarSync,
         pay: publicPay,
         cardTesting,
         // Memberships from an app's page: joining, what a member holds, and what they do themselves.
         memberships: {
-          signup: { meta, sources: paymentSources, writes: recordWrites, app, subscriptionFor: subscriptionLookup, enqueue: (input) => jobs.enqueue(input), secret: env.ADMINIUM_SECRET },
+          signup: { meta, sources: paymentSources, writes: recordWrites, app, changes: membershipChanges, subscriptionFor: subscriptionLookup, enqueue: (input) => jobs.enqueue(input), secret: env.ADMINIUM_SECRET },
           service: { meta, manifests: appManifests, runtime: () => addOnRuntime, subscriptionFor: subscriptionLookup, demo: true, policy: policyOf(app) },
           // The member's own refund, never a person on the staff's.
           refund: async (attemptId, amount, key) => await membershipRefund(paymentRefundDeps, { attemptId, amount, key, note: 'Withdrawn within the legal period.', requestedBy: null, byMember: true }),
+          refundPause: refundPauseFee,
           currencyOf: (connectionId) => paymentSources.connectionCurrency(connectionId),
           settingOf: async (connectionId, table, column) => (await paymentSources.setting?.(connectionId, table, column)) ?? null,
           // A cancel form that matched no membership by itself: the payment managers look it up.

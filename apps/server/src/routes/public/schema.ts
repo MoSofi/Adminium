@@ -646,8 +646,11 @@ export const PUBLIC_ERROR_CODES = [
    * A membership could not be started or changed (409; 503 for
    * `service-away`): `params.reason` is `way-off`, `quantity`, `trial-used`,
    * `already-a-member`, `service-away`, `not-now`, `not-supported`,
-   * `same-plan`, `not-an-upgrade` or `right-ended` (a recorded plan's right of
-   * withdrawal ended at first access, from 0.4.0-rc.17). Never more.
+   * `same-plan`, `not-an-upgrade`, `pauses-used` (no pause left this year, from
+   * 0.4.6) or `right-ended` (a recorded plan's right of
+   * withdrawal ended at first access, from 0.4.0-rc.17), or, with 403,
+   * `not-payer` (somebody else pays for it, a guardian: only they change it,
+   * from 0.4.6). Never more.
    */
   'PUBLIC_MEMBERSHIP_REFUSED',
   /**
@@ -747,6 +750,11 @@ export const PUBLIC_ERROR_CODES = [
    * `no-tries`, `unavailable`, `time-up`, `sign-in-again` (the session ends before the go would), `not-open-attempt`.
    */
   'PUBLIC_QUIZ_REFUSED',
+  /**
+   * The health door did not keep, confirm or show something: `params.reason` says why — `age-unknown`, `guardian-only`,
+   * `self-only` (403), `consent` (400), `version`, `nothing`, `both`, `not-asked`, `changed` (409).
+   */
+  'PUBLIC_HEALTH_REFUSED',
   /**
    * The legal texts version an order sent is not one this install takes now
    * (409, `params.latest` the newest number): the page reads the texts again

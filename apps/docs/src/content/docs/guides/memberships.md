@@ -115,9 +115,10 @@ sentence naming the column when one is missing or of the wrong type.
 | `active` | yes/no | Only an active plan can be joined. |
 | `quantity` | whole number, optional | How many places one membership may take. `null`: always one. |
 | `joiningFee` | money, optional | A one-off fee charged with the first period. |
-| `maxPeriods` | whole number, optional | "3 monthly payments": the membership ends after this many paid periods. Empty: until cancelled. |
+| `maxPeriods` | whole number, optional | "3 monthly payments": the membership ends after this many paid periods of this plan, refunded ones included. Map `periods.plan` too, so that a member who changes plans is counted right. Empty: until cancelled. |
 | `minimumPeriods` | whole number, optional | A cancel takes effect at the later of the end of the paid period and the end of this many periods. |
 | `content` | optional | `{ "column", "recorded": [values] }`: what a plan sells. A plan whose column holds one of `recorded` sells recorded content only, and is withdrawn from by its own rule ([Withdrawal](#withdrawal)). Needs `member.legal`, and Adminium 0.4.0-rc.17 (the word `memberships.content`). |
+| `memberPause` | optional | A pause the member makes themself, by columns of the plan: see [A pause the member makes](#a-pause-the-member-makes). Adminium 0.4.6. |
 
 Adminium reads the plan again at every sign-up and every change: the browser names a plan, never
 an amount. A row that does not read whole (no name, an amount with more decimals than its currency,
@@ -137,12 +138,14 @@ forms above.
 |---|---|---|
 | `customer` | link to the app's customer table | The person who holds it: the customer your app's public access signs in. |
 | `email` | text | The address the member proved at sign-up. Emptied once the person is erased and the membership has ended. |
+| `payer` | link to the same table as `customer`, nullable, optional | Who pays, when that is not the member: a child's guardian. See [A guardian pays](#a-guardian-pays-for-a-child). Adminium 0.4.6. |
 | `plan` | link to the plans table | The plan in force. |
 | `nextPlan` | link to the plans table, nullable, optional | A plan booked for the next renewal, or an upgrade waiting for its difference to be paid. Empty otherwise. |
-| `status` | enum | `{ "column", "values" }`: your column's value for each of Adminium's eight statuses (below), each a different value. |
+| `status` | enum | `{ "column", "values" }`: your column's value for each of Adminium's eight statuses (below), each a different value; `scheduled` too, with `startsAt`. |
 | `paidThrough` | date or timestamptz | The last day paid for, on the business's calendar. |
 | `renewsAt` | timestamptz | The next renewal. Empty when it will not renew. |
 | `trialEndsAt` | timestamptz, optional | When a trial ends. |
+| `startsAt` | timestamptz, nullable, optional | The day a membership starts, when that is after the day it was joined. Naming it turns the [later start](#starting-after-the-withdrawal-period) on. Adminium 0.4.6. |
 | `pausesAt` | timestamptz, optional | When a pause booked by staff starts, so your mail can say it. |
 | `priceMovesAt` | timestamptz, optional | When the plan's new price is first charged, so your mail can say it. |
 | `way` | enum or text | How the member pays: `provider`, `link` or `trial`. An enum must hold those three values. |
@@ -155,11 +158,12 @@ The statuses:
 | Adminium's word | The membership | Current? |
 |---|---|---|
 | `pending` | A sign-up is open on the service's page. | No |
+| `scheduled` | Joined, and starting on a later day (only with `startsAt`). Nothing is charged before. | No |
 | `trialing` | A free trial. | Until the trial ends |
 | `active` | Paid. | Until the end of the paid period, and three days more while a renewal is on its way (a bank debit: 14 more) |
 | `pastDue` | A renewal failed and the service is trying again. | As the business's [failed-renewal rule](/guides/run-memberships/#when-a-renewal-fails) says |
 | `lapsed` | The service gave up. The member comes back by paying. | No |
-| `paused` | Staff paused it. | Until the end of the paid period |
+| `paused` | Staff paused it, or the member did. | Until the end of the paid period |
 | `cancelling` | Ends at the end of the paid period. | Until then |
 | `ended` | Over. | No |
 
@@ -184,6 +188,113 @@ A period paid by the service is written when the service reports it, at what the
 pay-link period is written `due` a number of days before the end of the paid period, at the
 member's kept price; the business sets the days. A period is `void` when it can no longer be paid
 (a membership ended, a later upgrade replaced an earlier one's difference).
+
+### Starting after the withdrawal period
+
+Adminium 0.4.6 (the word `memberships.startsAt`). A member who joins online may withdraw for 14 days. One who does
+not ask to start at once should not be given, or charged for, anything before those days are over. Map
+`member.startsAt`, a `scheduled` value of the status, and `member.legal`:
+
+```json
+"member": {
+  "status": { "column": "status", "values": { "scheduled": "scheduled", "…": "…" } },
+  "startsAt": "starts_at",
+  "legal": { "version": "legal_version", "acceptedAt": "terms_accepted_at", "earlyStart": "early_start" }
+}
+```
+
+Then a `start` with `legal.earlyStart: false` makes a membership that is `scheduled` until the fifteenth day after
+the day it was joined, on the business's calendar:
+
+- It gives nothing: `current` is `false`, a members-only entry stays shut, no period is paid.
+- A card is first charged on that day. A pay-link member has nothing to pay until then; on the day, the joining fee
+  (a period of kind `fee`) and the first period are due, each on its own.
+- The minimum term is counted from the start; the 14 days to withdraw from the day it was joined.
+- It can be cancelled, withdrawn from, and ended by staff before it starts. Cancelled with no minimum term, it ends on
+  the day it would have started and nothing is charged. With one, it starts, and ends with the term.
+
+A free trial runs from the day it is joined, as ever: nothing is paid in it. At Stripe the wait is kept as a delayed
+first charge; the payment add-on says the start on its page where it can. Stripe and PayPal add-ons before the release
+that knows a later start take a joining fee at sign-up.
+
+### A guardian pays for a child
+
+Adminium 0.4.6 (the word `memberships.payer`). Map `member.payer`, a nullable link to the same table as `customer`, in
+an app whose sign-in entry names [`guardians`](/reference/manifest/#publicaccess). A guardian signed in then joins for a
+child they follow: `start({ …, for: childKey })`. The child is the member (`customer`), the guardian the payer, and the
+row's `email` is the guardian's.
+
+- The link must reach when they join: active, with both proofs. Otherwise `PUBLIC_NOT_GUARDIAN`.
+- One membership per child and plan, so two children on one plan hold one each. Each child has a free trial of their own.
+- What the membership gives is the child's: members-only entries open for the child.
+- Every action is the guardian's alone. The child's own `mine()` says `paidByOther: true` with no `actions`, and an
+  action they try is refused `not-payer` (403). The guardian's `mine()` lists it with `for`, the child's key.
+- The guardian keeps their actions when the link ends, since the contract is theirs, and can start nothing new for the child.
+
+### A pause the member makes
+
+Adminium 0.4.6 (the word `memberships.memberPause`). Without it only staff pause. It takes the plan's rules and a table
+to keep each pause in:
+
+```json
+"plans": {
+  "memberPause": {
+    "allowed": "pause_on",
+    "longest": "pause_max_periods",
+    "shortest": "pause_min_periods",
+    "aYear": "pauses_a_year",
+    "notice": "pause_notice_days",
+    "fee": "pause_fee",
+    "movesTerm": "pause_moves_term"
+  }
+},
+"pauses": {
+  "table": "pauses",
+  "membership": "membership_id",
+  "from": "from_on",
+  "until": "until_on",
+  "fee": "fee",
+  "state": { "column": "state", "unpaid": "unpaid", "booked": "booked", "running": "running", "over": "over", "dropped": "dropped" }
+}
+```
+
+`allowed` and `movesTerm` are yes/no columns; `longest`, `shortest`, `aYear` and `notice` whole numbers (lengths in the
+plan's periods, the notice in days); `fee` money. `shortest`, `notice`, `fee` and `movesTerm` are optional. A plan
+whose row says no, or gives no length or no number a year, cannot be paused by its members.
+
+- A pause begins at the first renewal its notice allows, lasts whole periods and ends by itself: a card is charged that
+  day, a pay-link member has the period due.
+- "So many a year" is counted over the twelve months before the new pause begins.
+- With a fee, the pause waits `unpaid` until the fee is paid through the app's payable on the pauses table. Not paid by
+  the day it would begin, it is dropped. The payable's `amount` is the pause's `fee`, its `status` moves the state from
+  `unpaid` to `booked`, it is payable while `unpaid`, and its `due` column is a formula of the fee and its payments.
+- With `movesTerm`, the paused days are added to the minimum term, while one still runs when the pause begins.
+- It is refused while a payment has failed, once cancelled, and while another pause is open. It is offered only by a
+  service whose add-on says it can bring a pause back (`resumesAtOnce`), and for pay links: not for PayPal.
+- A card declined on the day it ends makes the membership `pastDue` under the business's rule. It is tried again after
+  1, 3, 7 and 14 days, then lapses.
+
+Say the dates, the fee and the minimum term before the member confirms, from `previewPause`. Do not offer a pause on
+the way to a cancel.
+
+### Told of a serious-reason cancel
+
+Adminium 0.4.6 (the word `memberships.requests`). A cancellation for a serious reason waits for the owner's decision.
+An app that takes a proof for it (a file) needs to know when one opened and when it was decided:
+
+```json
+"requests": {
+  "table": "cancel_proofs",
+  "ref": "ref",
+  "membership": "membership_id",
+  "state": { "column": "state", "open": "open", "decided": "decided" }
+}
+```
+
+Adminium makes one row when a request opens and moves it to `decided` when the owner decided, either way. `ref` is a
+unique text of at least 40 characters. The row never says the reason or the decision, and a cancel that matched no
+membership has none. Mail the way to send a proof from the row (an outbox producer on its creation) to the membership's
+address, never to one typed on the cancel page, and delete the file when the row reads `decided`.
 
 ### `returnTo`
 
@@ -372,14 +483,17 @@ The public client's `memberships` (Adminium 0.4.0-rc.14) makes the calls under t
 | Call | Sign-in | What it does |
 |---|---|---|
 | `available({ members? })` | none | The active plans and which ways of joining are open: `{ plans, ways: { provider, trial, trialWithCard, link } }`. Every way is `false` while memberships are off, the app's payments are off, or no live payment service can take them: show no Join button then. |
-| `start({ plan, way, quantity?, legal?, locale? })` | proved | Joins. Answers `{ id, next, url }`: `next: 'page'` with the service's page (or the pay page for a pay link) to send the person to, or `next: 'trialing'` when a no-card trial began at once. A human-check proof is owed; the client solves it. |
-| `mine({ members? })` | proved | `{ member, memberships }`: whether the person is current now, and each membership (running, or ended in the last 90 days) with its `status`, `current`, `plan`, `nextPlan`, `way`, `paidThrough`, `renewsAt`, `trialEndsAt`, `endsAt` and the `actions` open to them now. |
+| `start({ plan, way, for?, quantity?, legal?, locale? })` | proved | Joins; with `for`, a child the guardian follows. Answers `{ id, next, url, startsAt }`: `next: 'page'` with the service's page (or the pay page for a pay link) to send the person to, `next: 'trialing'` when a no-card trial began at once, or `next: 'scheduled'` when it starts on `startsAt` with nothing to pay before. A human-check proof is owed; the client solves it. |
+| `mine({ members? })` | proved | `{ member, memberships }`: whether the person is current now, and each membership (running, or ended in the last 90 days) with its `status`, `current`, `plan`, `nextPlan`, `way`, `paidThrough`, `renewsAt`, `trialEndsAt`, `endsAt` and the `actions` open to them now. From Adminium 0.4.6 also `startsAt` (a later start), `for` and `paidByOther` (a guardian pays), and `pause` (the member's own). |
 | `pay(id)` | proved | A pay-link member's period due: the pay page. |
 | `cancel(id, { locale? })` | proved | At the end of the paid period, or of the minimum term when that is later. |
 | `undoCancel(id)` | proved | Takes a cancel back while the paid time runs, where the service can. |
 | `manage(id, { locale? })` | proved | The service's own card page for this member (Stripe). PayPal has none: the member changes how they pay in their PayPal account. |
 | `change(id, plan, 'renewal' \| 'now')` | proved | Another plan from the next renewal (up or down), or at once: an upgrade only, to a dearer plan of the same period and currency, while the business allows upgrades at once. |
 | `preview(id, plan)` | proved | What an upgrade at once would charge now: `{ amount, currency, until, then }`. Show it before the member confirms. |
+| `previewPause(id, periods?)` | proved | What a pause would be: its days, its fee, the end of the minimum term before and after, and a `quote`. Changes nothing. |
+| `pause(id, { periods, quote })` | proved | The pause as it was previewed. With a fee, `url` is its pay page. `payPause(id)` answers that page again. |
+| `resume(id)` | proved | Takes a pause back before it begins, ends one running (charged now), or tries a declined card again. |
 | `join(id, { locale? })` | proved | A no-card trial into a paid membership: the service's page, with the first charge at the trial's end (now, when the trial ends in under two days). |
 | `withdraw(id)` | proved | Withdrawal within 14 days of joining: ended now, and refunded (below). |
 | `cancelForm({ kind?, reason?, name, email, plan?, endsOn?, members?, locale? })` | none | The cancel page anyone may use (below). Answers `{ sentTo, receivedAt, kind, endsOn, plan }`, the address masked, the same for every address. A proof is owed. |
@@ -444,11 +558,15 @@ Draw a button for each entry of `actions`, and nothing else:
 | `upgrade` | The same, while the business allows upgrades at once. Call `preview`, then `change(id, plan, 'now')`. |
 | `join` | A no-card trial, while the business takes payments through a service. |
 | `withdraw` | Within 14 days of joining, or of a UK renewal cooling-off (`coolingOffUntil`). |
+| `pause` | The plan lets its member pause, and nothing stands in the way now. Call `previewPause`, then `pause`. Adminium 0.4.6. |
+| `pay-pause` | A pause waits for its fee: `payPause(id)`. |
+| `resume` | The member's own pause is waiting, booked or running, or its card was declined on the day it ended (`pause.state` is `declined`). |
 | `accept-price` | A dearer price is offered and needs the member's yes (`priceOffer`, below). Adminium 0.4.4. |
 
-A member who pays through PayPal can be shown `upgrade`, but PayPal changes what a member pays only
-from the next period: `change(id, plan, 'now')` is then refused `not-an-upgrade`. Offer the change
-at the renewal when it is.
+PayPal changes what a member pays only from the next period, so a member who pays through it is not
+shown `upgrade` (from Adminium 0.4.7; before, `change(id, plan, 'now')` was refused
+`not-an-upgrade`). PayPal also ends a membership only at once: once such a member cancels, there is
+no `undo-cancel`, and the paid days still run.
 
 **A new price that needs a yes** (Adminium 0.4.4). Where a dearer price needs the member's consent
 (the Memberships setting, by default on for a shop in Germany: German courts do not read silence
@@ -465,7 +583,9 @@ moved again since, `acceptPrice` is refused `not-now`: the business offers it ag
 Within 14 days of joining, `withdraw` ends the membership now, at the service and in Adminium, and
 refunds through the refund flow: each paid period in full when the member did not ask to start
 early, otherwise its unused part, pro rata to the day. A joining fee is refunded in full; an
-upgrade's difference is not refunded. Staff see
+upgrade's difference is refunded as its period is. A bank debit still on its way is refunded once it
+is confirmed. When the payment service gives nothing back, the payment is marked "Refund owed" in
+Payments › Activity and the payment managers are told how much, by when. Staff see
 the refund as "Withdrawal by the member". Your app shows the withdrawal information and records the
 member's early-start request at sign-up (`legal.earlyStart`).
 
@@ -512,7 +632,8 @@ and the payment managers are told whom to look up. An address gets at most three
 A membership cancelled on the cancel page is marked so on the member panel ("cancelled through the
 cancel page, without signing in", with the moment it arrived). Three days before it ends, the
 member is mailed at the address on file that it ends then, because of a cancellation received
-then, and that signing in keeps it: anyone who knows an address and a first name can use the page.
+then, and that signing in keeps it (or, paid through PayPal, that it cannot be taken back): anyone
+who knows an address and a first name can use the page.
 
 **A serious reason** (extraordinary cancellation). Adminium never decides it: the membership is
 cancelled at its earliest end all the same, as the member's fallback, and a request waits in
@@ -573,7 +694,9 @@ app's own mail on `priceMovesAt` stays the first notice.
 
 | Code | Status | When |
 |---|---|---|
-| `PUBLIC_MEMBERSHIP_REFUSED` | 409, or 503 for `service-away` | `params.reason`: `way-off` (the plan cannot be joined that way now), `quantity`, `trial-used`, `already-a-member`, `service-away` (no payment service can take it now: try again later), `not-now`, `not-supported`, `same-plan` or `not-an-upgrade` (the change waits for the renewal). |
+| `PUBLIC_MEMBERSHIP_REFUSED` | 409, or 503 for `service-away` | `params.reason`: `way-off` (the plan cannot be joined that way now), `quantity`, `trial-used`, `already-a-member`, `service-away` (no payment service can take it now: try again later), `not-now`, `not-supported`, `same-plan`, `not-an-upgrade` (the change waits for the renewal) or `pauses-used` (no pause left this year). |
+| `PUBLIC_MEMBERSHIP_REFUSED` | 403 | `params.reason` `not-payer`: somebody else, a guardian, pays for this membership, and only they change it. |
+| `PUBLIC_NOT_GUARDIAN` | 403 | `start` with `for`: no link that reaches joins this person to that child. |
 | `PUBLIC_CLAIM_LEVEL` | 403 | The session has not proved the mailbox. |
 | `PUBLIC_NOT_HOLDING` | 403 | A members-only entry, and the person holds nothing it accepts. |
 | `PUBLIC_REF_NOT_FOUND` | 404 | No such membership of this person, no such plan, or no such member table. |
@@ -645,6 +768,7 @@ manifest uses:
 | An outbox `before` whose lead is `{ "memberships": "renewal" }`, or whose `max` is over 336 hours | 0.4.0-rc.13 |
 | `periods.plan` | 0.4.0-rc.14 |
 | A screen that uses `client.memberships` | 0.4.0-rc.14 (and the public client of that release) |
+| `member.startsAt`, `member.payer`, `plans.memberPause` with `pauses`, `requests` | 0.4.6 |
 | Member prices: Offers' `group-member` (Offers declares `adjuster.person.groups.active` and more than 16 ledger actions) | 0.4.0-rc.14 |
 
 Bookings needs 0.4.0-rc.14. A server below the floor tells the operator to upgrade instead of

@@ -126,7 +126,7 @@ Forty-eight namespaces. Counts are operations, not paths.
 | `/api/v1/connected-accounts/*` | 4 | A person’s own outside account on a row of an app (a team member’s calendar): its state, connecting it, a one-time link sent to the address on the row or copied, and ending the connection. Each route asks the person’s reach on that row and the app’s named action, and an API key acts for nobody here |
 | `/api/v1/connections/*` | 30 | Databases Adminium is pointed at — CRUD, connection test, introspection, schema snapshots, diffs, overrides, and generation |
 | `/api/v1/consent/*` | 7 | Consent and the do-not-email list — the list itself (search, add, remove), and a record's consent: its standing per purpose, its history, recording a yes, "Replied" and "They said no" |
-| `/api/v1/data/*` | 30 | Rows in your database — list, read, create, update, delete, bulk write, undo, and inbound references |
+| `/api/v1/data/*` | 26 | Rows in your database — list, read, create, update, delete, bulk write, undo, and inbound references |
 | `/api/v1/designer/*` | 2 | Adminium Designer on a server people reach — whether it is allowed and switched on, and the switch itself (a Super Admin, with their password). The Designer’s own routes exist only while the server runs it |
 | `/api/v1/desk/*` | 34 | A support desk’s reads on an app’s ticket table: the open tickets you reach, banded and ordered by the server’s clock with each view’s count, and the desk’s figures over a period for a holder of its reports right. A table that is not a desk, or one you may not read, is not there. `requests` is the desk’s trusted door: another service opens a request there with a key whose role holds the desk’s `intake` right alone, for a person it signed in or for a guest who confirms by email |
 | `/api/v1/documents/*` | 14 | Documents drawn from your own records — the register of what was issued, the bytes behind each one, and the mappings that say which columns make which document. A document keeps a frozen copy of what it was drawn from, so editing or deleting the source row never changes an invoice somebody already has. Reading one needs read access to every table its mapping uses; a caller without all of them is told the document exists and not what is in it. |
@@ -165,7 +165,7 @@ Forty-eight namespaces. Counts are operations, not paths.
 | `/api/v1/presence` | 1 | Someone is using this dashboard: an empty answer the dashboard asks for once a minute while its person is active, only where the operator set ADMINIUM_PRESENCE=on, for a proxy that counts any request as use |
 | `/api/v1/privacy/*` | 41 | A person’s data by their e-mail address — finding everything kept about them, downloading it as a .zip of JSON and CSV, erasing them in place (with a preview of what goes and what stays), and how long things are kept — plus the privacy notice (business name, notice address), the sender’s postal address and visitor counting (Off, Counts only or Per visitor, and the visitor banner’s words). Needs privacy.manage (only the Super Admin holds it unless granted) and a signed-in person; the postal address needs settings.manage. |
 | `/api/v1/project/*` | 13 | A project folder on the server that runs one — which pages and schema customizations differ from the deployed files, settling a page changed on both sides, the changed copies `adminium pull --from` writes into the project, running the project’s actions, the built files of its own pages and widgets, and what Admin shows about the project |
-| `/api/v1/public/*` | 106 | The scoped public API for customer- and staff-facing pages (off by default) |
+| `/api/v1/public/*` | 113 | The scoped public API for customer- and staff-facing pages (off by default) |
 | `/api/v1/public-api/*` | 3 | Turn the public API on or off, and see whether this instance opted in |
 | `/api/v1/public-endpoints/*` | 5 | Build the endpoints a key can be granted — source, columns, filters, methods and limits |
 | `/api/v1/public-keys/*` | 6 | Issue, reveal, rotate and revoke the browser-safe keys your pages use |
@@ -640,10 +640,6 @@ GET /api/v1/data/{connectionId}/{table}/{recordId}/links/{relationId}
 POST /api/v1/data/{connectionId}/{table}/dry-run
 POST /api/v1/data/{connectionId}/{table}/{recordId}/dry-run
 POST /api/v1/data/{connectionId}/{table}/try
-GET /api/v1/data/{connectionId}/{table}/book
-POST /api/v1/data/{connectionId}/{table}/book
-POST /api/v1/data/{connectionId}/{table}/book/cancel
-POST /api/v1/data/{connectionId}/{table}/book/spot
 POST /api/v1/data/{connectionId}/{table}/{recordId}/actions/{actionId}
 ```
 
@@ -1374,6 +1370,15 @@ GET /api/v1/public/records/{ref}/{id}/quiz/attempts/{n}
 PUT /api/v1/public/records/{ref}/{id}/quiz/attempts/{n}/answers
 POST /api/v1/public/records/{ref}/{id}/quiz/attempts/{n}/hand-in
 GET /api/v1/public/records/{ref}/{id}/quiz/attempts/{n}/result
+GET /api/v1/public/health
+PUT /api/v1/public/health
+DELETE /api/v1/public/health
+POST /api/v1/public/health/agree
+POST /api/v1/public/health/confirm
+POST /api/v1/public/desk/files
+GET /api/v1/public/proofs/{table}/{id}
+POST /api/v1/public/proofs/{table}/{id}
+DELETE /api/v1/public/proofs/{table}/{id}
 GET /api/v1/public/guardians
 POST /api/v1/public/guardians/{id}/prove
 POST /api/v1/public/guardians/{id}/accept
@@ -1381,10 +1386,6 @@ POST /api/v1/public/guardians/{id}/end
 POST /api/v1/public/seats/{ref}/{id}/remove
 POST /api/v1/public/seats/{ref}/{id}/take
 POST /api/v1/public/enrol/{ref}/{id}
-GET /api/v1/public/book/{ref}/mine
-GET /api/v1/public/book/{ref}/{session}
-POST /api/v1/public/book/{ref}/{session}
-POST /api/v1/public/book/{ref}/{session}/cancel
 GET /api/v1/public/calendar-feed
 DELETE /api/v1/public/calendar-feed
 POST /api/v1/public/calendar-feed/renew
@@ -1399,6 +1400,9 @@ POST /api/v1/public/memberships/manage
 POST /api/v1/public/memberships/change
 POST /api/v1/public/memberships/preview
 POST /api/v1/public/memberships/join
+POST /api/v1/public/memberships/pause-preview
+POST /api/v1/public/memberships/pause
+POST /api/v1/public/memberships/resume
 POST /api/v1/public/memberships/withdraw
 POST /api/v1/public/memberships/accept-price
 GET /api/v1/public/texts/standing
@@ -1421,7 +1425,6 @@ GET /api/v1/public/session
 DELETE /api/v1/public/session
 GET /api/v1/public/legal
 GET /api/v1/public/legal/versions/{number}
-POST /api/v1/public/desk/files
 ```
 
 ### `/public-api`

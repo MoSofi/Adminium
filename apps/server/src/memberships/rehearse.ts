@@ -24,7 +24,7 @@ import { membershipsRepo, paymentAttemptsRepo, type Membership, type MembershipS
 import { disputeEvent } from '../payments/refunds.js';
 import type { ActionAnswer, ActionDeps } from './actions.js';
 import { noTally, stepOne } from './daily.js';
-import { renewLink } from './link.js';
+import { renewLink, startLink } from './link.js';
 import { mirrorMember } from './mirror.js';
 import { settleMembership } from './settle.js';
 import { DAY_MS } from './states.js';
@@ -42,7 +42,7 @@ export function rehearseStepsOf(membership: Pick<Membership, 'mode' | 'way' | 'p
     // The service gives up only on a renewal that failed.
     return REHEARSE_STEPS.filter((step) => step !== 'service-gives-up' || membership.status === 'past_due');
   }
-  if (membership.way === 'link') return membership.status === 'active' ? ['next-renewal'] : [];
+  if (membership.way === 'link') return membership.status === 'active' || membership.status === 'scheduled' ? ['next-renewal'] : [];
   return membership.status === 'trialing' ? ['next-renewal'] : [];
 }
 
@@ -71,6 +71,12 @@ export async function rehearse(deps: ActionDeps & { demo: DemoSubscriptionBacken
       await disputeEvent({ meta: deps.meta, enqueue: deps.enqueue, now: () => at }, attempt, { type: 'charge.dispute.created', occurredAt: at, dispute: { status: 'open', amount: charged.amount, currency: charged.currency, openedAt: at } });
     }
     await settleMembership(deps, membership.id);
+    return { ok: true };
+  }
+  if (membership.way === 'link' && membership.status === 'scheduled') {
+    // Its first day comes now: the joining fee and the first period are due.
+    const starting = await membershipsRepo(deps.meta).move(membership.id, membership.version, { startsAt: at }, at);
+    if (starting === null || !(await startLink(deps, entry, starting, at))) return refused('NOT_NOW', 'This membership changed meanwhile. Look again.');
     return { ok: true };
   }
   if (membership.way === 'link') {

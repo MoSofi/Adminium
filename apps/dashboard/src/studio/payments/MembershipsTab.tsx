@@ -78,6 +78,8 @@ function chipWord(chip: MemberChip): string {
       return t('studio:payments.memberships.status.signupClosed', 'Sign-up closed');
     case 'firstPayment':
       return t('studio:payments.memberships.status.firstPayment', 'Waiting for the first payment');
+    case 'scheduled':
+      return t('studio:payments.memberships.status.scheduled', 'Starts later');
   }
 }
 

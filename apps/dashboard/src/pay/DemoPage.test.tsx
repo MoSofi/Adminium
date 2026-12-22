@@ -45,6 +45,15 @@ describe('the demo sign-up page', () => {
     expect(screen.getByText('Charged today: €10.00')).toBeTruthy();
   });
 
+  it('says the day a membership starts, and never the word trial, when that is what the first charge waits for', async () => {
+    const starts = Date.UTC(2099, 0, 25, 12);
+    body = { label: 'Unlimited', amount: '49.00', currency: 'EUR', status: 'open', name: 'Unlimited', interval: 'month', intervalCount: 1, firstChargeAt: starts, firstChargeFor: 'start', joiningFee: null, dueToday: '0.00' };
+    await show(true);
+    const date = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium' }).format(starts);
+    expect(await screen.findByText(`Starts on ${date}: the first €49.00 is charged then, and the same each period after.`)).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/trial/i);
+  });
+
   it('says no trial when the first period is charged now, and nothing of the kind for a payment', async () => {
     body = { label: 'Off-peak', amount: '29.00', currency: 'EUR', status: 'open', name: 'Off-peak', interval: 'month', intervalCount: 1, firstChargeAt: null, joiningFee: null, dueToday: '29.00' };
     await show(true);

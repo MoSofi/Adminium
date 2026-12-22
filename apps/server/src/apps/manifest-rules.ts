@@ -56,7 +56,7 @@
 import { createHash } from 'node:crypto';
 
 import { parseDatabaseModel, parseEnumCheck, type ColumnModel, type DatabaseModel } from '@adminium/engine';
-import { CHAT_COLUMNS, CHAT_PARTS, CHAT_SETTINGS_COLUMNS, chatOf, formsOf, membershipEngineColumns, quizDoorColumns, shareCodeColumns, type AppManifest, type BookingRule, type ColumnRules, type Manifest, type RequiredColumn, type States } from '@adminium/manifest';
+import { CHAT_COLUMNS, CHAT_PARTS, CHAT_SETTINGS_COLUMNS, chatOf, formsOf, membershipEngineColumns, proofPersons, quizDoorColumns, shareCodeColumns, type AppManifest, type BookingRule, type ColumnRules, type Manifest, type RequiredColumn, type Special, type States } from '@adminium/manifest';
 import {
   MetaValidationError,
   appTablesRepo,
@@ -78,7 +78,7 @@ import { canonicalJson } from './sample-data.js';
 import { FROM_TEMPLATE_TABLE_KEYS, deskValue, leaveValue, mapTableRefs } from './real-refs.js';
 import { fromTemplateRuleIssue } from '../crud/from-template.js';
 import { expiryNoticeRuleIssue } from '../privacy/records-expiring.js';
-import { adjustRuleIssue, belongsRuleIssue, checkRuleIssue, bookRuleIssue, bookingRuleIssue, deskRuleIssue, leaveRuleIssue, membershipRuleIssue, occupiesRuleIssue, quizRuleIssue, formsPartRuleIssue, capacityRuleIssue, columnRuleIssue, keptColumnIssue, postingsRuleIssue, statesRuleIssue } from '../connections/column-rules-validation.js';
+import { adjustRuleIssue, belongsRuleIssue, checkRuleIssue, bookingRuleIssue, deskRuleIssue, leaveRuleIssue, membershipRuleIssue, occupiesRuleIssue, timetableRuleIssue, quizRuleIssue, formsPartRuleIssue, capacityRuleIssue, columnRuleIssue, keptColumnIssue, postingsRuleIssue, statesRuleIssue, bookRuleIssue } from '../connections/column-rules-validation.js';
 import { applyOverrides, columnsShown } from '../connections/effective-schema.js';
 import { ValidationFailedError } from '../errors.js';
 import { shareCodesOn, type ShareCodes } from '../public-api/share-codes.js';
@@ -133,12 +133,14 @@ export type RuleOp =
   | 'table.private'
   | 'table.access'
   | 'table.readLog'
+  | 'table.special'
   | 'table.fromTemplate'
   | 'table.expiryNotice'
   | 'table.capacity'
   | 'table.booking'
   | 'table.occupies'
   | 'table.book'
+  | 'table.timetable'
   | 'table.leave'
   | 'table.desk'
   | 'table.membership'
@@ -178,6 +180,7 @@ const TABLE_OPS: ReadonlySet<RuleOp> = new Set([
   'table.booking',
   'table.occupies',
   'table.book',
+  'table.timetable',
   'table.leave',
   'table.desk',
   'table.membership',
@@ -191,6 +194,7 @@ const TABLE_OPS: ReadonlySet<RuleOp> = new Set([
   'table.private',
   'table.access',
   'table.readLog',
+  'table.special',
   'table.fromTemplate',
   'table.expiryNotice',
   'table.label',
@@ -392,11 +396,20 @@ export function opsForRules(appKey: string, rules: ColumnRules): { op: RuleOp; v
  * booking rule, its states and its postings. The one list the install writes
  * from, so a rule a table may declare is either here or never stored.
  */
+/** A `special` word as it is stored: the row a proof is for by its table (made real with the rest), who gives it as a list. */
+function specialValue(special: Special, columns: readonly { ref: string; references?: string | undefined }[]): Record<string, unknown> {
+  const { subject, proof } = special;
+  if (proof === undefined) return { subject };
+  const target = columns.find((column) => column.ref === proof.for)?.references ?? '';
+  return { subject, proof: { ...proof, table: target, person: [...proofPersons(proof)] } };
+}
+
 export function tableOpsFor(table: {
   capacity?: unknown;
   booking?: unknown;
   occupies?: unknown;
   book?: unknown;
+  timetable?: unknown;
   leave?: object | undefined;
   desk?: object | undefined;
   states?: unknown;
@@ -407,16 +420,20 @@ export function tableOpsFor(table: {
   private?: true | undefined;
   access?: 'named' | undefined;
   readLog?: { subject: string } | undefined;
+  special?: Special | undefined;
+  columns?: readonly { ref: string; references?: string | undefined }[] | undefined;
   fromTemplate?: object | undefined;
   expiryNotice?: { column: string; days: number } | undefined;
   removal?: object | undefined;
-}): { op: 'table.capacity' | 'table.booking' | 'table.occupies' | 'table.book' | 'table.leave' | 'table.desk' | 'table.states' | 'table.postings' | 'table.adjust' | 'table.check' | 'table.belongs' | 'table.private' | 'table.access' | 'table.readLog' | 'table.fromTemplate' | 'table.expiryNotice' | 'table.removal'; value: Record<string, unknown> }[] {
+}): { op: 'table.capacity' | 'table.booking' | 'table.occupies' | 'table.book' | 'table.timetable' | 'table.leave' | 'table.desk' | 'table.states' | 'table.postings' | 'table.adjust' | 'table.check' | 'table.belongs' | 'table.private' | 'table.access' | 'table.readLog' | 'table.special' | 'table.fromTemplate' | 'table.expiryNotice' | 'table.removal'; value: Record<string, unknown> }[] {
   const out: ReturnType<typeof tableOpsFor> = [];
   for (const [op, value] of [
     ['table.capacity', table.capacity],
     ['table.booking', table.booking],
     ['table.occupies', table.occupies],
     ['table.book', table.book],
+    // Every table a timetable names sits under a key called `table`: made real with the rest.
+    ['table.timetable', table.timetable],
     ['table.leave', table.leave],
     ['table.desk', table.desk],
     ['table.states', table.states],
@@ -428,8 +445,10 @@ export function tableOpsFor(table: {
     // Whose a row is: the ways are one rule, `{ways}`; a listing's table is named by its short ref and made real with the rest.
     ['table.belongs', table.belongs === undefined ? undefined : { ways: table.belongs.map((way) => structuredClone(way)) }],
     ['table.private', table.private === true ? { private: true } : undefined],
-    ['table.access', table.access === 'named' ? { access: 'named' } : undefined],
-    ['table.readLog', table.readLog === undefined ? undefined : { subject: table.readLog.subject }],
+    // A special table is a read-logged one with a thicker wall: both marks of that are written with its own.
+    ['table.access', table.access === 'named' || table.special !== undefined ? { access: 'named' } : undefined],
+    ['table.readLog', table.special !== undefined ? { subject: table.special.subject } : table.readLog === undefined ? undefined : { subject: table.readLog.subject }],
+    ['table.special', table.special === undefined ? undefined : specialValue(table.special, table.columns ?? [])],
     // A row made from a template: its two tables are named under `tasks` and `children`, made real with the rest.
     ['table.fromTemplate', table.fromTemplate],
     // A count of the table told to its holders each morning: names a column of its own table only.
@@ -450,12 +469,15 @@ export function tableOpsFor(table: {
  * them. Null for a table the word does not name. Column names only, so
  * nothing in it needs making real.
  */
-export function membershipRuleFor(manifest: Pick<AppManifest, 'memberships'>, ref: string): { role: 'members' | 'periods'; columns: string[]; paymentMoves?: string[] } | null {
+export function membershipRuleFor(manifest: Pick<AppManifest, 'memberships'>, ref: string): { role: 'members' | 'periods' | 'pauses' | 'requests'; columns: string[]; paymentMoves?: string[] } | null {
   for (const entry of manifest.memberships ?? []) {
     const engine = membershipEngineColumns(entry);
     if (entry.members === ref) return { role: 'members', columns: [...engine.members] };
     // A period is paid and refunded through its payable: the record and refund jobs move its state.
     if (entry.periods.table === ref) return { role: 'periods', columns: [...engine.periods], paymentMoves: [entry.periods.state.column] };
+    // A pause is booked by its fee's payment, through its own payable.
+    if (entry.pauses?.table === ref) return { role: 'pauses', columns: [...engine.pauses], ...(entry.pauses.fee === undefined ? {} : { paymentMoves: [entry.pauses.state.column] }) };
+    if (entry.requests?.table === ref) return { role: 'requests', columns: [...engine.requests] };
   }
   return null;
 }
@@ -466,11 +488,12 @@ export function membershipRuleFor(manifest: Pick<AppManifest, 'memberships'>, re
  * states staff may move an attempt to. Null for a table with no quiz word.
  */
 /** Which part of a forms add-on a table of its manifest is, for the rule that holds a quiz to an app's rows (LA18); null for any other. */
-export function formsPartFor(manifest: Manifest, ref: string, realId: (ref: string) => string): { part: 'forms' } | { part: 'answers'; forms: string; link: string } | null {
+export function formsPartFor(manifest: Manifest, ref: string, realId: (ref: string) => string): { part: 'forms' } | { part: 'health' } | { part: 'answers'; forms: string; link: string } | null {
   if (manifest.kind !== 'add-on') return null;
   const block = formsOf(manifest);
   if (block === null) return null;
   if (ref === block.forms) return { part: 'forms' };
+  if (ref === block.health) return { part: 'health' };
   if (ref === block.answers) {
     const forms = realId(block.forms);
     return forms === '' ? null : { part: 'answers', forms, link: 'form_id' };
@@ -514,7 +537,8 @@ export function realRuleRefs(
   /** The app's key: a move kept for some of its roles names their role slugs, as the people who hold them do. */
   appKey?: string,
 ): { value: Record<string, unknown>; missing: string[] } {
-  if (NAMING_OPS.has(op)) return { value, missing: [] };
+  // An enum's words are keyed by its values, and a value may be called anything ("children", "table"): none of them is a table.
+  if (NAMING_OPS.has(op) || op === 'column.enumLabels') return { value, missing: [] };
   if (op === 'table.leave') return leaveValue(value, realId);
   if (op === 'table.desk') return deskValue(value, realId);
   // What a button sets is columns and their values, never a table: it is kept out of the mapping (a column may be called "table").
@@ -1131,11 +1155,11 @@ export async function writeManifestRules(input: {
       judged(`"${table.name}" has no column "${String(rule.value['column'])}".`);
       return;
     }
-    if (rule.op === 'table.readLog' && !table.columns.some((c) => c.name === rule.value['subject'])) {
+    if ((rule.op === 'table.readLog' || rule.op === 'table.special') && !table.columns.some((c) => c.name === rule.value['subject'])) {
       judged(`"${table.name}" has no column "${String(rule.value['subject'])}".`);
       return;
     }
-    if (rule.op === 'table.private' || rule.op === 'table.access' || rule.op === 'table.readLog' || rule.op === 'table.removal') {
+    if (rule.op === 'table.private' || rule.op === 'table.access' || rule.op === 'table.readLog' || rule.op === 'table.special' || rule.op === 'table.removal') {
       // Says nothing a table could contradict: whose its rows are is `table.belongs`, written beside it.
       // A removal's rule reads the table's links when a row goes; the manifest's check has judged it.
     } else if (rule.op === 'table.expiryNotice') {
@@ -1156,7 +1180,7 @@ export async function writeManifestRules(input: {
         judged(issue);
         return;
       }
-    } else if (rule.op === 'table.capacity' || rule.op === 'table.booking' || rule.op === 'table.occupies' || rule.op === 'table.book' || rule.op === 'table.leave' || rule.op === 'table.desk' || rule.op === 'table.membership' || rule.op === 'table.quiz' || rule.op === 'table.formsPart' || rule.op === 'table.states' || rule.op === 'table.postings' || rule.op === 'table.adjust' || rule.op === 'table.check') {
+    } else if (rule.op === 'table.capacity' || rule.op === 'table.booking' || rule.op === 'table.occupies' || rule.op === 'table.book' || rule.op === 'table.timetable' || rule.op === 'table.leave' || rule.op === 'table.desk' || rule.op === 'table.membership' || rule.op === 'table.quiz' || rule.op === 'table.formsPart' || rule.op === 'table.states' || rule.op === 'table.postings' || rule.op === 'table.adjust' || rule.op === 'table.check') {
       const check =
         rule.op === 'table.capacity'
           ? capacityRuleIssue
@@ -1166,6 +1190,8 @@ export async function writeManifestRules(input: {
               ? occupiesRuleIssue
             : rule.op === 'table.book'
               ? bookRuleIssue
+            : rule.op === 'table.timetable'
+              ? timetableRuleIssue
             : rule.op === 'table.leave'
               ? leaveRuleIssue
             : rule.op === 'table.desk'
@@ -1190,7 +1216,7 @@ export async function writeManifestRules(input: {
       }
     } else if (!NAMING_OPS.has(rule.op) && rule.op !== 'column.enumLabels' && rule.op !== 'column.pii' && rule.op !== 'column.secret' && column !== undefined) {
       const issue = columnRuleIssue(
-        rule.op as Exclude<RuleOp, 'column.enumLabels' | 'column.pii' | 'column.secret' | 'column.label' | 'column.yesNo' | 'column.semanticType' | 'table.capacity' | 'table.booking' | 'table.occupies' | 'table.book' | 'table.leave' | 'table.desk' | 'table.membership' | 'table.quiz' | 'table.formsPart' | 'table.states' | 'table.postings' | 'table.adjust' | 'table.check' | 'table.belongs' | 'table.private' | 'table.access' | 'table.readLog' | 'table.fromTemplate' | 'table.expiryNotice' | 'table.label' | 'table.keyField' | 'table.removal' | 'column.hidden' | 'table.exclude' | 'table.switchedOff' | 'relation.add' | 'relation.remove' | 'relation.label'>,
+        rule.op as Exclude<RuleOp, 'column.enumLabels' | 'column.pii' | 'column.secret' | 'column.label' | 'column.yesNo' | 'column.semanticType' | 'table.capacity' | 'table.booking' | 'table.occupies' | 'table.book' | 'table.timetable' | 'table.leave' | 'table.desk' | 'table.membership' | 'table.quiz' | 'table.formsPart' | 'table.states' | 'table.postings' | 'table.adjust' | 'table.check' | 'table.belongs' | 'table.private' | 'table.access' | 'table.readLog' | 'table.special' | 'table.fromTemplate' | 'table.expiryNotice' | 'table.label' | 'table.keyField' | 'table.removal' | 'column.hidden' | 'table.exclude' | 'table.switchedOff' | 'relation.add' | 'relation.remove' | 'relation.label'>,
         rule.value,
         column,
         model,
@@ -1382,7 +1408,7 @@ export async function ownRules(meta: MetaDb, records: readonly AppTableRecord[],
 /** The rules that say whose a table's rows are: kept on a private table that outlives its app. */
 const WHOSE_ROWS_OPS: ReadonlySet<string> = new Set(['table.private', 'table.belongs', 'column.staff']);
 /** Kept on every table that outlives its app: taking them off would open it to every wildcard role, and end its log. */
-const STAYS_NAMED_OPS: ReadonlySet<string> = new Set(['table.access', 'table.readLog']);
+const STAYS_NAMED_OPS: ReadonlySet<string> = new Set(['table.access', 'table.readLog', 'table.special']);
 
 export async function removeManifestRules(meta: MetaDb, records: readonly AppTableRecord[], connectionId: string): Promise<number> {
   const all = await overridesRepo(meta).listForConnection(connectionId);

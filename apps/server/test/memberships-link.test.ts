@@ -176,7 +176,8 @@ for (const engine of META_ENGINES) {
 
       const fixed = await repo().start({ ...name(), customerKey: '2', way: 'link', provider: null, mode: 'live', planKey: '9', priceAmount: '20.00', currency: 'EUR', quantity: 1, status: 'active' });
       if (!fixed.ok) throw new Error('slot');
-      for (const month of [0, 1]) await repo().addPeriod({ membershipId: fixed.membership.id, kind: 'period', attemptId: null, providerRef: null, periodKey: null, amount: '20.00', currency: 'EUR', startsAt: addInterval(T0, 'month', month), endsAt: addInterval(T0, 'month', month + 1), state: 'paid' }, clock);
+      for (const month of [0, 1]) periodRows().push({ id: 900 + month, plan_id: '9' });
+      for (const month of [0, 1]) await repo().addPeriod({ membershipId: fixed.membership.id, kind: 'period', attemptId: null, providerRef: null, periodKey: String(900 + month), amount: '20.00', currency: 'EUR', startsAt: addInterval(T0, 'month', month), endsAt: addInterval(T0, 'month', month + 1), state: 'paid' }, clock);
       const twice = (await repo().move(fixed.membership.id, fixed.membership.version, { paidThrough: addInterval(T0, 'month', 2) }, clock))!;
       expect(await renewLink(deps(), mapping, twice, null, twice.paidThrough! - DAY_MS)).toBe('last');
       expect(await repo().get(twice.id)).toMatchObject({ status: 'cancelling', cancelAtPeriodEnd: true });

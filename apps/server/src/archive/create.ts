@@ -71,6 +71,7 @@ import {
 } from './format.js';
 import { secretCheck, signManifest, type ArchiveSigningKey } from './mac.js';
 import { readJsonCell, rowsOf, sanitizeDump, type SanitizeReport } from './policy.js';
+import { emptySpecialTables, specialTablesOf, withoutSpecialFiles } from '../special/archive.js';
 
 /** Fixed entry time (the zip epoch, local time), so identical contents make identical members. */
 const ZIP_EPOCH = new Date(1980, 0, 1, 12, 0, 0);
@@ -220,6 +221,11 @@ export async function createArchive(opts: CreateArchiveOptions): Promise<CreateA
   const blanked = blankConnectionStrings(tables, opts.withoutConnectionStrings ?? []);
   if (blanked.length > 0) warnings.push(`Left out the connection string of ${blanked.map((name) => `“${name}”`).join(', ')}: a restore asks for it again.`);
 
+  // Made to be carried away: what the law protects most is taken out of it, rows and files (`special/archive.ts`).
+  const special = exporting ? specialTablesOf(tables) : new Map<string, Set<string>>();
+  const heldBack = withoutSpecialFiles(tables, special);
+  if (special.size > 0) warnings.push(`Left out the rows of ${String([...special.values()].reduce((sum, ids) => sum + ids.size, 0))} tables of special data${heldBack === 0 ? '' : `, and ${String(heldBack)} of their files`}: a file made to be carried away holds none.`);
+
   const members: Member[] = [];
   const metaEntries: ArchiveManifest['meta'] = [];
   for (const dump of tables.values()) {
@@ -275,6 +281,8 @@ export async function createArchive(opts: CreateArchiveOptions): Promise<CreateA
       const snapshot = join(scratch, `${source.slug}.sqlite`);
       try {
         await snapshotSqliteFile(source.path, snapshot);
+        const held = special.get(source.connectionId);
+        if (held !== undefined) emptySpecialTables(snapshot, held);
       } catch (error) {
         warnings.push(`Left out the SQLite file of connection ${source.connectionId}: ${(error as Error).message}`);
         sources.external.push({ connectionId: source.connectionId, slug: source.slug, engine: 'sqlite' });

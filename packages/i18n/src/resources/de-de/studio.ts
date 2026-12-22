@@ -5580,8 +5580,8 @@ export default {
         "stateUntil": "Jede Mitgliedschaft endet am Ende ihres Zeitraums, beauftragt am {date}: bisher {count, plural, one {# Mitgliedschaft} other {# Mitgliedschaften}}. Rücknahme möglich bis {until}.",
         "tooLate": "Der Tag für die Rücknahme ist vorbei.",
         "nothingToUndo": "Es gibt nichts zurückzunehmen.",
-        "pausedAtOnce": "Eine pausierte Mitgliedschaft mit Kartenzahlung endet sofort beim Zahlungsdienst. Die bezahlten Tage laufen weiter, aber für sie kann dies nicht rückgängig gemacht werden.",
-        "undoneExcept": "Zurückgenommen, außer {count, plural, one {# pausierter Mitgliedschaft: Sie wurde beim Zahlungsdienst beendet und endet} other {# pausierten Mitgliedschaften: Sie wurden beim Zahlungsdienst beendet und enden}}, wenn die bezahlten Tage ablaufen."
+        "pausedAtOnce": "Eine über PayPal bezahlte Mitgliedschaft endet sofort bei PayPal, eine pausierte mit Kartenzahlung sofort beim Zahlungsdienst. Die bezahlten Tage laufen weiter, aber für diese Mitgliedschaften kann dies nicht rückgängig gemacht werden.",
+        "undoneExcept": "Zurückgenommen, außer {count, plural, one {# Mitgliedschaft: Sie wurde beim Zahlungsdienst beendet und endet} other {# Mitgliedschaften: Sie wurden beim Zahlungsdienst beendet und enden}}, wenn die bezahlten Tage ablaufen."
       },
       "fail": "Wenn eine Verlängerung fehlschlägt",
       "failHelp": "Es gibt keine Voreinstellung. Wählen Sie, was zu Ihrem Geschäft passt.",
@@ -5645,6 +5645,7 @@ export default {
         "ended": "Beendet",
         "ending": "Endet",
         "firstPayment": "Wartet auf die erste Zahlung",
+        "scheduled": "Beginnt später",
         "lapsed": "Verfallen",
         "pastDue": "Überfällig",
         "paused": "Pausiert",
@@ -5874,7 +5875,8 @@ export default {
         "foundPeople": "{count, plural, one {# Eintrag} other {# Einträge}} darüber, wo die Person gefunden wurde, in {label}, mit den E-Mails, die es ihr sagten",
         "reviews": "{count, plural, one {# Bewertung} other {# Bewertungen}} in {label}, behalten ohne ihren Namen",
         "shippingLabels": "{count, plural, one {# Versandetikett-Datei} other {# Versandetikett-Dateien}}",
-        "surfaceInvites": "{count, plural, one {# Einladung zu einer Kundenseite} other {# Einladungen zu Kundenseiten}}"
+        "surfaceInvites": "{count, plural, one {# Einladung zu einer Kundenseite} other {# Einladungen zu Kundenseiten}}",
+        "special": "{count, plural, one {# getrennt aufbewahrter Eintrag samt Datei} other {# getrennt aufbewahrte Einträge samt Dateien}}: Gesundheitsangaben, Nachweise"
       },
       "stays": {
         "forGood": "Dauerhaft aufbewahrt.",

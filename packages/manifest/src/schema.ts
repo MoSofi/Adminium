@@ -35,6 +35,7 @@ import { DESK_DECIDED } from './desk-shape.js';
 import { DESK_GRANT, deskIssues, deskSchema, type DeskContext } from './desk-word.js';
 import { occupiesIssues, occupiesSchema } from './occupies.js';
 import { bookDecidedColumns, bookIssues, bookSchema } from './book.js';
+import { timetableDecidedColumns, timetableIssues, timetableSchema, type Timetable } from './timetable.js';
 import { columnHistorySchema, removalIssues, removalSchema } from './removal.js';
 import { capacityIssues, capacitySchema, isLegacyCapacity, kindOf, rulesOf, viaIndexIssues, type Capacity } from './capacity.js';
 import { appDocumentIssues, appDocumentSchema, mappingIssues, type AppDocument } from './documents.js';
@@ -77,7 +78,9 @@ import { stepsIssues, type StepTableShape } from './steps.js';
 import { outboxTextIssues, publicTextConsentIssues, textTemplateIssues, textTemplateSchema, TEXT_REPLIES, TEXT_TEMPLATES_MAX } from './text-messages.js';
 import { WORD_FLOORS, installFloorWords } from './words.js';
 import { savedPartsIssues, savedPartsShape } from './saved-parts.js';
+import { healthIssues, healthSchema } from './health.js';
 import { membershipsIssues, membershipsSchema } from './memberships.js';
+import { specialIssues, specialSchema, type Special } from './special.js';
 import { tableNameIssue, tableSchemaIssue } from './table-names.js';
 import { mailClassFloorIssues } from './mail-class.js';
 import { keepSchema, peopleIssues, peopleSchema, publicConsentIssues, textConsentBoxes, type PublicTextConsent } from './people.js';
@@ -1404,6 +1407,8 @@ export const requiredTableSchema = z
     occupies: occupiesSchema.optional(),
     /** A place in a class booked by what a person holds, through Adminium's door alone (see `book.ts`). */
     book: bookSchema.optional(),
+    /** Dated rows Adminium makes from a weekly timetable, and keeps in step with it (see `timetable.ts`). */
+    timetable: timetableSchema.optional(),
     /** The table of leave requests: counted days, dated lots and the kept tables only Adminium writes (see `leave-word.ts`). */
     leave: leaveSchema.optional(),
     /** The table of tickets: the desk's settings and lists, and the kept tables only the desk door writes (see `desk-word.ts`). */
@@ -1466,6 +1471,8 @@ export const requiredTableSchema = z
     access: z.literal('named').optional(),
     /** Every open of a row is logged first, and `subject` is the column naming whose record it is (see `roles.ts`). */
     readLog: z.object({ subject: refSchema }).strict().optional(),
+    /** What the law protects most: one narrow, logged read, in nothing that is made from rows, and deleted for good (see `special.ts`). */
+    special: specialSchema.optional(),
     /** A row made with a template gets the template's tasks as its own rows, in the same write (see `from-template.ts`). */
     fromTemplate: fromTemplateSchema.optional(),
     /** Each morning its holders are told how many rows run out within `days`, and the first date: a read-logged table only (see `expiry-notice.ts`). */
@@ -3561,6 +3568,13 @@ export function appReferenceIssues(
       if (table.booking !== undefined) out.push({ path: at('occupies'), message: 'a table carries "booking" or "occupies", not both' });
       if (table.capacity !== undefined) out.push({ path: at('occupies'), message: 'a table carries "capacity" or "occupies", not both' });
     }
+    if (table.timetable !== undefined) {
+      out.push(...timetableIssues(table, table.timetable, index, m.kind ?? 'app', oneRowOf(m as OneRowManifest), at));
+      // When booking opens and until when a cancel is free is Adminium's to work out, never a writer's to say.
+      for (const column of timetableDecidedColumns(table.timetable)) decide(table.ref, column);
+      const first = m.requiredSchema.tables.findIndex((other) => other.timetable?.slots.table === table.timetable!.slots.table);
+      if (first !== t) out.push({ path: at('timetable', 'slots', 'table'), message: `the slots of "${table.timetable.slots.table}" already make the rows of "${m.requiredSchema.tables[first]!.ref}"` });
+    }
     out.push(...tableFormulaIssues(table.columns, (c, ...rest) => at('columns', c, ...rest)));
     if (table.states !== undefined) {
       out.push(
@@ -3622,6 +3636,7 @@ export function appReferenceIssues(
     }
     if (table.booking?.cancel?.flag !== undefined) filled.add(table.booking.cancel.flag);
     if (table.booking?.anyone?.flag !== undefined) filled.add(table.booking.anyone.flag);
+    if (table.timetable !== undefined) for (const column of timetableDecidedColumns(table.timetable)) filled.add(column);
     for (const late of table.states?.late ?? []) if (late.flag !== undefined) filled.add(late.flag);
     // A price rule's own columns on the table it is written on, and how long a posting of the row holds.
     if (table.adjust !== undefined) for (const column of adjustDecidedColumns(table.ref, table.adjust).get(table.ref) ?? []) filled.add(column);
@@ -3666,6 +3681,7 @@ export function appReferenceIssues(
   out.push(...namedAccessIssues(m.requiredSchema.tables));
   out.push(...privateTableIssues(m as unknown as Record<string, unknown>, m.requiredSchema.tables.filter((table) => table.readLog !== undefined).map((table) => table.ref), 'read-logged: every open of it is logged'));
   out.push(...removalIssues(m.requiredSchema.tables));
+  out.push(...specialIssues(m as unknown as Record<string, unknown>, m.requiredSchema.tables as never, (m.roles ?? []) as never, index));
   // A count of a read-logged table told to its holders: judged against the whole manifest, never an add-on's shape.
   if (shapeOf === undefined) out.push(...expiryNoticeIssues({ ...m, staffAccounts: (m as { staffAccounts?: { table: string } }).staffAccounts }));
   // Whose a row is, is an app's to say for now: an add-on's tables are shared by every app that names it.
@@ -3754,7 +3770,7 @@ export function appReferenceIssues(
  */
 const SETTING_KEYS: ReadonlySet<string> = new Set([
   'time', 'minutes', 'hours', 'days', 'perSlot', 'slotMinutes', 'windowDays', 'noticeMinutes', 'cancelHours', 'opens', 'closes',
-  'size', 'min', 'max', 'aheadDays', 'grid', 'from', 'startSetting', 'prefixSetting', 'enabledBy', 'fallback', 'setting',
+  'size', 'min', 'max', 'aheadDays', 'grid', 'from', 'startSetting', 'prefixSetting', 'enabledBy', 'fallback', 'setting', 'ahead',
 ]);
 const SETTING_LISTS: ReadonlySet<string> = new Set(['setting', 'requireSetting']);
 
@@ -3822,7 +3838,7 @@ function oneRowOf(m: OneRowManifest): (ref: string) => boolean {
     if (ref === settingsTable || ref === m.addOn?.settingsTable) return true;
     const table = tables.find((t) => t.ref === ref);
     if (table === undefined) return true; // a table the manifest lacks is refused where the rule is checked
-    if (table.states !== undefined || table.capacity !== undefined || table.booking !== undefined || table.occupies !== undefined || table.leave !== undefined || table.desk !== undefined) return false;
+    if (table.states !== undefined || table.capacity !== undefined || table.booking !== undefined || table.occupies !== undefined || table.timetable !== undefined || table.leave !== undefined || table.desk !== undefined) return false;
     if (table.columns.some((column) => column.type === 'fk')) return false;
     return !tables.some((other) => other.columns.some((column) => column.type === 'fk' && column.references === ref));
   };
@@ -4357,6 +4373,7 @@ export interface RequiredTableShape {
   booking?: z.infer<typeof bookingSchema> | undefined;
   occupies?: z.infer<typeof occupiesSchema> | undefined;
   book?: z.infer<typeof bookSchema> | undefined;
+  timetable?: Timetable | undefined;
   leave?: z.infer<typeof leaveSchema> | undefined;
   desk?: z.infer<typeof deskSchema> | undefined;
   connectedAccounts?: ConnectedAccountsRule | undefined;
@@ -4371,6 +4388,7 @@ export interface RequiredTableShape {
   private?: true | undefined;
   access?: 'named' | undefined;
   readLog?: { subject: string } | undefined;
+  special?: Special | undefined;
   fromTemplate?: FromTemplate | undefined;
   expiryNotice?: ExpiryNotice | undefined;
   module?: string | undefined;
@@ -4484,6 +4502,8 @@ export const appManifestSchema = z
     ...savedPartsShape,
     /** The memberships the app sells: its plans, members and periods, mapped (see `memberships.ts`). */
     memberships: membershipsSchema.optional(),
+    /** Health questions people may answer about themselves: whose the answers are, who may give them, and when they go (see `health.ts`). */
+    health: healthSchema.optional(),
     widgets: z.array(manifestWidgetSchema).optional(),
     capabilities: z.array(capabilitySchema).optional(),
     /**
@@ -4580,6 +4600,7 @@ export const appManifestSchema = z
     for (const issue of leftOutIssues(m)) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
     for (const issue of savedPartsIssues(m, tableIndex(m.requiredSchema.tables))) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
     for (const issue of membershipsIssues(m, tableIndex(m.requiredSchema.tables))) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
+    for (const issue of healthIssues(m, tableIndex(m.requiredSchema.tables))) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
     // A calendar page's named columns, against the app's own tables.
     for (const issue of pageCalendarIssues(m.pages, tableIndex(m.requiredSchema.tables))) {
       ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });

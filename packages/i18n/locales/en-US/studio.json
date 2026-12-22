@@ -5570,8 +5570,8 @@
         "stateUntil": "Every membership ends at the end of its period, asked {date}: {count, plural, one {# membership} other {# memberships}} so far. It can be taken back until {until}.",
         "tooLate": "The day to take this back has passed.",
         "nothingToUndo": "There is nothing to take back.",
-        "pausedAtOnce": "A paused membership paid by card ends at once at the payment service. Its paid days still run, but this cannot be taken back for it.",
-        "undoneExcept": "Taken back, except {count, plural, one {# paused membership: it ended at the payment service and still ends} other {# paused memberships: they ended at the payment service and still end}} when the paid days run out."
+        "pausedAtOnce": "A membership paid through PayPal ends at once at PayPal, and a paused one paid by card at its payment service. The paid days still run, but this cannot be taken back for them.",
+        "undoneExcept": "Taken back, except {count, plural, one {# membership: it ended at the payment service and still ends} other {# memberships: they ended at the payment service and still end}} when the paid days run out."
       },
       "fail": "When a renewal fails",
       "failHelp": "There is no preset. Choose what fits your business.",
@@ -5635,6 +5635,7 @@
         "ended": "Ended",
         "ending": "Ending",
         "firstPayment": "Waiting for the first payment",
+        "scheduled": "Starts later",
         "lapsed": "Lapsed",
         "pastDue": "Past due",
         "paused": "Paused",
@@ -5864,7 +5865,8 @@
         "foundPeople": "{count, plural, one {# record} other {# records}} of where they were found in {label}, with the mails that told them",
         "reviews": "{count, plural, one {# review} other {# reviews}} in {label}, kept without their name",
         "shippingLabels": "{count, plural, one {# shipping label file} other {# shipping label files}}",
-        "surfaceInvites": "{count, plural, one {# invitation to a customer surface} other {# invitations to customer surfaces}}"
+        "surfaceInvites": "{count, plural, one {# invitation to a customer surface} other {# invitations to customer surfaces}}",
+        "special": "{count, plural, one {# record kept apart, with its file} other {# records kept apart, with their files}}: health answers, proofs"
       },
       "stays": {
         "forGood": "Kept for good.",

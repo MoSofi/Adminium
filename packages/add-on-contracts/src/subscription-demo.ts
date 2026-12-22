@@ -76,6 +76,7 @@ import {
   type ChangePreview,
   type CustomerEnsured,
   type CustomerInput,
+  type FirstChargeReason,
   type ManageLink,
   type ManageLinkInput,
   type PendingChange,
@@ -158,6 +159,7 @@ interface DemoSignup {
   quantity: number;
   customerRef: string | null;
   firstChargeAt: number | null;
+  firstChargeFor: FirstChargeReason;
   joiningFee: string | null;
   successUrl: string;
   status: SignupStatus;
@@ -284,8 +286,9 @@ export interface DemoSubscriptionBackend {
    * The sign-up made for a membership, for the hosted page: `back` is where
    * the page sends the member after. `amount` is one period's price; `name`
    * the plan's name, or null when none was sent; `firstChargeAt` the end of
-   * a free trial, or null; `dueToday` what the page takes now (the joining
-   * fee alone while a trial runs, else the first period and the fee).
+   * a free trial or the day it starts (`firstChargeFor`), or null; `dueToday`
+   * what the page takes now (the joining fee alone while a trial runs, nothing
+   * on `card` before a start, else the first period and the fee).
    */
   signupForMembership(membershipId: string): DemoSignupView | null;
   /** A card page session, for the demo card page: the member's running subscription and its test card. */
@@ -301,6 +304,8 @@ export interface DemoSignupView {
   interval: SubscriptionInterval;
   intervalCount: number;
   firstChargeAt: number | null;
+  /** What the wait is for: a free trial, or a membership that starts then. */
+  firstChargeFor: FirstChargeReason;
   joiningFee: string | null;
   dueToday: string;
   stepPending: boolean;
@@ -596,6 +601,11 @@ export function createDemoSubscriptionBackend(options: DemoSubscriptionBackendOp
       }
       if (sub.status === 'delayed' && sub.firstChargeAt !== null && at >= sub.firstChargeAt) {
         const start = sub.firstChargeAt;
+        // Cancelled while it waited: it ends then, and nothing is charged.
+        if (sub.cancelAtPeriodEnd) {
+          ended(sub, start);
+          return;
+        }
         sub.firstChargeAt = null;
         billPeriod(sub, start);
         continue;
@@ -915,6 +925,7 @@ export function createDemoSubscriptionBackend(options: DemoSubscriptionBackendOp
         quantity: body['quantity'] as number,
         customerRef: style === 'wallet' ? null : customerRef,
         firstChargeAt,
+        firstChargeFor: body['firstChargeFor'] === 'start' ? 'start' : 'trial',
         joiningFee,
         successUrl: String(body['successUrl']),
         status: 'open',
@@ -1132,8 +1143,9 @@ export function createDemoSubscriptionBackend(options: DemoSubscriptionBackendOp
     if (signup.firstChargeAt !== null) {
       sub.status = 'delayed';
       emit('subscription.created', 'subscription', subEvent(sub));
-      // A joining fee is charged at sign-up, on its own, even when the first period waits.
-      if (sub.joiningFee !== null) {
+      // A joining fee is charged at sign-up, on its own, even when the first period waits. Before a start it goes
+      // with the first charge where the service can hold it back: a wallet takes it with the approval (PayPal's setup fee).
+      if (sub.joiningFee !== null && (signup.firstChargeFor === 'trial' || style === 'wallet')) {
         const fee = invoice(sub, 'fee', now(), now(), sub.joiningFee, sub.joiningFee);
         charge(sub, fee, card);
         sub.joiningFee = null;
@@ -1295,8 +1307,9 @@ export function createDemoSubscriptionBackend(options: DemoSubscriptionBackendOp
       const amount = unitTotal(price, signup.quantity);
       const exponent = isoExponent(price.currency) ?? 2;
       const fee = signup.joiningFee;
-      // A trial takes the joining fee alone today; otherwise the first period is taken now, with the fee added.
-      const dueToday = signup.firstChargeAt !== null ? (fee ?? majorOf(0n, price.currency)) : fee === null ? amount : (addAmounts(amount, fee, exponent) ?? amount);
+      // A trial takes the joining fee alone today, a later start nothing (a wallet takes the fee); otherwise the first period is taken now, with the fee added.
+      const feeNow = signup.firstChargeFor === 'trial' || style === 'wallet' ? fee : null;
+      const dueToday = signup.firstChargeAt !== null ? (feeNow ?? majorOf(0n, price.currency)) : fee === null ? amount : (addAmounts(amount, fee, exponent) ?? amount);
       return {
         id: signup.id,
         status: signup.status,
@@ -1306,6 +1319,7 @@ export function createDemoSubscriptionBackend(options: DemoSubscriptionBackendOp
         interval: price.interval,
         intervalCount: price.intervalCount,
         firstChargeAt: signup.firstChargeAt,
+        firstChargeFor: signup.firstChargeFor,
         joiningFee: fee,
         dueToday,
         stepPending: signup.stepPending,
@@ -1505,6 +1519,7 @@ export function createDemoSubscriptionProvider(context: PaymentProviderContext):
   return {
     key: DEMO_PAYMENT_KEY,
     mode: context.mode,
+    resumesAtOnce: true,
     async checkCredentials(): Promise<CredentialCheck | ProviderError> {
       const body = await call(context, 'GET', '/account');
       if (isError(body)) return body;

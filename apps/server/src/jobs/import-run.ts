@@ -85,6 +85,8 @@ export interface ImportRunDeps {
    * each of them their invitation. Absent: no message is queued for an imported row.
    */
   outbox?: Pick<OutboxProducers, 'onRecordEvent' | 'hearsCreates'> | undefined;
+  /** Told once a file's rows are in: they are announced one by one to nobody (a timetable's slots brought in from a file, `timetable/run.ts`). Never throws. */
+  imported?: ((connectionId: string) => Promise<void>) | undefined;
   now?: (() => number) | undefined;
 }
 
@@ -429,6 +431,7 @@ async function runImport(
     },
     at,
   );
+  await deps.imported?.(row.connectionId);
   // Before the fan-out, so the refetch it triggers is not served stale.
   deps.widgetCache?.invalidateTable(row.connectionId, table.id);
   if (deps.hub !== undefined) {

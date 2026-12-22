@@ -5570,8 +5570,8 @@
         "stateUntil": "每個會員資格都將在其週期結束時終止，於 {date} 發起：目前共 {count, plural, other {# 個會員資格}}。可復原至 {until}。",
         "tooLate": "可復原的日期已過。",
         "nothingToUndo": "沒有可復原的內容。",
-        "pausedAtOnce": "以信用卡付款的已暫停會員資格會在支付服務處立即結束。已付費的天數仍然有效，但對它無法撤銷此操作。",
-        "undoneExcept": "已撤銷，但 {count, plural, other {# 個已暫停的會員資格}}除外：它們已在支付服務處結束，並會在已付費天數用完時結束。"
+        "pausedAtOnce": "透過 PayPal 付款的會員資格會在 PayPal 立即結束；以信用卡付款的已暫停會員資格會在其付款服務處立即結束。已付費的天數仍然有效，但對它們無法撤銷此操作。",
+        "undoneExcept": "已撤銷，但 {count, plural, other {# 個會員資格}}除外：它們已在付款服務處結束，並會在已付費天數用完時結束。"
       },
       "fail": "續訂失敗時",
       "failHelp": "沒有預設選項。請選擇適合您業務的方式。",
@@ -5635,6 +5635,7 @@
         "ended": "已結束",
         "ending": "即將結束",
         "firstPayment": "等待首次付款",
+        "scheduled": "稍後開始",
         "lapsed": "已失效",
         "pastDue": "逾期",
         "paused": "已暫停",
@@ -5864,7 +5865,8 @@
         "foundPeople": "{label} 中關於其被找到之處的 {count, plural, other {# 筆紀錄}}，以及告知其本人的電子郵件",
         "reviews": "{label} 中的 {count, plural, other {# 則評價}}，保留但不含姓名",
         "shippingLabels": "{count, plural, other {# 個託運標籤檔案}}",
-        "surfaceInvites": "{count, plural, other {# 個客戶介面邀請}}"
+        "surfaceInvites": "{count, plural, other {# 個客戶介面邀請}}",
+        "special": "{count, plural, other {# 筆單獨保存的記錄及其檔案}}：健康回答、證明"
       },
       "stays": {
         "forGood": "永久保留。",

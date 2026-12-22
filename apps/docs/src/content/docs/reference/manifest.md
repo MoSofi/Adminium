@@ -252,7 +252,8 @@ the database.
 | `booking` | no | Rows that book a person's time, never overlapping; see [Booking](#booking). A table has `capacity` or `booking`, not both. |
 | `connectedAccounts` | no | Each row may connect its own outside account (a team member's calendar) through the add-ons it names: `{ "from", "address"?, "name"?, "active"? }`. `from` lists add-ons the app requires or suggests, `address` is the column a connect link is sent to, `name` the column naming the person, and `active` a bool whose row, switched off, has its connection ended. A role's `accounts:@:connect`, `send-link` and `disconnect` grants name who may act. Needs Adminium 0.3.71. |
 | `occupies` | no | Rows that take a resource for a time (a room for an hour, a van for a day), never overlapping; see [A resource and a time](#a-resource-and-a-time). A table has one of `capacity`, `booking` and `occupies`. Needs Adminium 0.3.28. |
-| `book` | no | Places in a class (a course, a tour), booked by what a person holds: a membership, a pack, a price of its own, or nothing; see [A place booked by what a person holds](#a-place-booked-by-what-a-person-holds). Needs Adminium 0.4.6. |
+| `timetable` | no | Dated rows Adminium makes from a weekly timetable and keeps in step with it (the classes of a studio); see [A weekly timetable](#a-weekly-timetable). |
+| `book` | no | Places in a class (a course, a tour), booked by what a person holds: a membership, a pack, a price of its own, or nothing; see [A place booked by what a person holds](#a-place-booked-by-what-a-person-holds). Needs Adminium 0.4.9. |
 | `states` | no | The states a row moves through, what is locked in each, and the child tables tied to them; see [States](#states). |
 | `unique` | no | 1–8 sets of 2–4 columns no two rows may hold the same values in together; see [Columns unique together](#columns-unique-together). |
 | `module` | no | The [part](#parts) of the app the table belongs to. Needs Adminium 0.3.28. |
@@ -1827,7 +1828,7 @@ else that can be taken twice by mistake. Needs Adminium 0.3.28.
 
 | Field | Required | Rule |
 |---|---|---|
-| `resource` | yes | What is taken: a column of the table, usually a foreign key. |
+| `resource` | yes | What is taken: a column of the table, usually a foreign key. Or two of them, `["teacher_id", "room_id"]`, for a row that takes both at once (needs Adminium 0.4.6); see below. |
 | `start` | one of `start`, `day` | A `timestamptz` column: when the row starts, read in the venue's time zone. Comes with `minutes` or `end`, one of the two. |
 | `minutes` | with `start` | An `int` column: how long the row lasts. |
 | `end` | with `start` | A `timestamptz` column: when the row ends. It must be after the start. |
@@ -1856,6 +1857,22 @@ before its `day` is refused with `BOOKING_OUT_OF_RANGE`. A span can be as long a
 "occupies": { "resource": "owner_id", "day": "starts_on", "until": "ends_on" }
 ```
 
+A row can take two resources for the same time: a class takes its teacher and its room. Name both
+columns. Each is judged on its own, under its own lock, so a row that names no room still takes its
+teacher, and a change that only puts another teacher on the class asks for that teacher's time and
+not again for the room's. Two resources are judged for overlap alone: `hours` and `shared` go with
+one `resource`.
+
+```json
+"occupies": {
+  "resource": ["teacher_id", "room_id"], "start": "starts_at", "end": "ends_at",
+  "countWhere": { "column": "state", "values": ["planned", "taught"] }
+}
+```
+
+The refusal of such a row says which of the two is taken: `details.resource` is `teacher_id` or
+`room_id`.
+
 The refusal names the column and nothing of the row in the way: not its key and not its days,
 because the person writing may not be allowed to read that row.
 
@@ -1879,6 +1896,104 @@ whole write (`BOOKING_TAKEN`, with `details.relation` and `details.row` naming t
 nothing is written. The row must carry its resource and its time as sent: one that only a fill or
 a copy gives them, a quote of such a write, and a guest's are refused `CAPACITY_ONE_AT_A_TIME`.
 Needs Adminium 0.3.44.
+
+### A weekly timetable
+
+`timetable` sits on a table of dated rows (the classes of a studio) and makes them from a table of
+weekly slots: one row a slot a week, so many weeks ahead, on the venue's clock. It keeps the rows to
+come in step with their slot, leaves alone what somebody changed by hand, and writes down each row it
+could not make. Needs Adminium 0.4.6. An app's word only, never an add-on's.
+
+```json
+"timetable": {
+  "slots": { "table": "weekly_classes", "link": "slot_id", "day": "slot_on",
+             "weekday": "weekday", "starts": "starts", "minutes": "minutes",
+             "from": "from_on", "until": "until_on", "active": "active", "place": "location_id" },
+  "time": { "start": "starts_at", "end": "ends_at", "byHand": "time_by_hand" },
+  "carries": [
+    { "byHand": "room_by_hand", "columns": [{ "column": "room_id", "from": "room_id" }] },
+    { "byHand": "places_by_hand", "columns": [{ "column": "places", "from": "places" }] },
+    { "byHand": "kind_by_hand", "columns": [{ "column": "class_type_id", "from": "class_type_id" }], "kept": true }
+  ],
+  "person": { "column": "teacher_id", "from": "teacher_id", "usual": "usual_teacher_id" },
+  "ahead": { "table": "settings", "column": "weeks_ahead" },
+  "state": { "column": "state", "open": "planned", "cancelled": "cancelled" },
+  "held": ["booked", "waiting"],
+  "place": "location_id",
+  "closures": { "table": "closures", "from": "from_on", "to": "to_on", "active": "active", "place": "location_id" },
+  "refusals": { "table": "classes_not_made", "link": "slot_id", "day": "slot_on", "reason": "reason",
+                "reasons": [{ "resource": "teacher_id", "value": "teacher" }, { "resource": "room_id", "value": "room" }],
+                "other": "other", "detail": "detail", "seen": "seen" },
+  "refresh": ["teacher_id"],
+  "rules": [
+    { "column": "cancel_until", "neverEarlier": true,
+      "hoursBefore": [{ "via": "class_type_id", "column": "cancel_hours" },
+                      { "via": "location_id", "column": "cancel_hours" },
+                      { "table": "settings", "column": "cancel_hours" }] }
+  ]
+}
+```
+
+| Field | Required | Rule |
+|---|---|---|
+| `slots` | yes | The table of weekly slots, and in it: `weekday` (an enum of exactly `mon` to `sun`, in that order), `starts` (a `text` column holding `HH:MM`), `minutes`, and if the app has them `from` and `until` (dates, an empty one is no bound), `active`, `since` (a change of the slot holds from this day; rows of earlier days are left as they are) and `place`. `link` and `day` are columns of this table: the slot a row came from, and the day of the slot it stands for. Both are nullable and unique together. |
+| `time` | yes | The row's `start` and `end` (`timestamptz`), and the yes or no that says somebody changed its time (`byHand`). |
+| `carries` | no | What else a slot gives its rows, in groups of columns, each with its own `byHand` mark. `kept: true` also leaves a group alone while somebody is in the row. |
+| `person` | no | Who is there (`column`, taken from the slot's `from`), and who usually is (`usual`, nullable). |
+| `ahead` | yes | How many weeks ahead rows are made: 1 to 52, or a setting. |
+| `state` | yes | The row's state column, the state it is made and changed in (`open`), and `cancelled`. |
+| `held` | yes | One to four `int` columns that count people in the row (booked, waiting). Somebody is in it while one is above none. |
+| `closures` | no | Days with no rows: `from` and `to`, both counted, and if the app has them `active` and `place`. A closure with no place closes every place. With `place`, name the row's `place` and `slots.place` too. |
+| `refusals` | yes | Where a row that could not be made or moved is written down, once a slot and day (unique together): the `reason` for each resource the rows take ([`occupies`](#a-resource-and-a-time)), or `other`; in `detail` the name and time of what is in the way, when it is at the same place. |
+| `refresh` | no | Links whose copies (`copy` with `mode: "always"`) are read again on every row to come, with the copies through what those fill: a teacher's pay rule, and its figures. |
+| `rules` | no | Columns worked out on every row; see below. |
+
+**A run compares, it does not remember.** On a new day, and whenever something the word reads is
+written, one job per connection compares the slots with the rows and writes what differs, one row a
+write, through the same rules as any save: the teacher and the room under their locks, places,
+states, the rows that follow. The audit log says "Timetable". A run that finds nothing to do writes
+nothing.
+
+**What it does with a slot that changes.**
+
+- Another time: every row to come moves, with or without people in it. One whose time was changed by
+  hand stays.
+- Another weekday: an empty row moves to the new day of its week. One somebody is in stays on its day.
+- Switched off, ended, or a day that is closed: an empty row is deleted, or cancelled while other rows
+  still name it. One somebody is in stays until a person cancels it. If the slot or the day opens again,
+  the empty ones are made again.
+- A slot has one row a week. A week that has one already, a cancelled one too, gets no second: a
+  cancelled class never comes back.
+- A row that has started is never touched, and none is made or moved into the past.
+- A stand-in (`column` differs from `usual`) stays when the slot gets another person; only `usual` changes.
+
+**What was changed by hand.** Anybody's change of a column a slot carries sets the mark of its group, in
+the same save. Clear the mark, and the slot has the group back. The mark guards the columns, not the
+row: an empty row of an ended slot goes all the same.
+
+**What cannot be made** (the teacher or the room is taken) is written down and tried again at every run;
+a row that could not move stays where it was. The note goes once the row is made.
+
+**A clock change** leaves a class at six in the evening at six. A time the clocks skip is the hour after,
+one they pass twice is the first. The length is counted in real minutes.
+
+`rules` are worked out in every save of a row, one made by hand too, and again on the rows to come when a
+rule changes. Nobody else writes these columns. Each reads *levels*, most specific first, and takes the
+first that is filled in: `{ "via", "column" }` is a column of the row a link names, `{ "table", "column" }`
+a setting.
+
+| Rule | What it works out |
+|---|---|
+| `{ "column", "hoursBefore": [levels], "of"?, "neverEarlier"? }` | A moment so many hours before the start, or before another worked-out moment (`of`, listed earlier). With `neverEarlier` it does not move earlier on a row somebody is in, unless the row itself moves; a moved row that would then be past it keeps the start instead. |
+| `{ "column", "opens": { "days": [levels], "weekly"? } }` | When booking opens: so many days ahead at the row's own time of day. With `weekly` (`when` a setting that `is` a value, `weekday`, `time`) a whole week opens at that moment of the week before it, unless a linked row has days of its own. |
+| `{ "column", "takes": [levels] }` | The value itself. |
+| `{ "column", "less": [levels], "of" }` | A number of the row less so many, never under none: places bookable online. A number somebody typed, or the slot gives, stands. |
+
+**See it before it is saved.** A dry run of a slot's or a closure's save
+(`POST /api/v1/data/{connectionId}/{table}/dry-run`, or with the row's key for a change) answers with
+`timetable`: the rows it would make, move, change, remove, keep (and `because` of what) or have refused
+(and by which `resource`), with how many people are in each. For a closure it lists the rows made by hand
+in those days too. Only rows the caller may read are listed; `elsewhere` counts the rest.
 
 ### States
 
@@ -2438,7 +2553,7 @@ Checked against the manifest:
 `book` is written on the table of bookings: a person's place in a class. It says which column is
 what and what may pay for a place, and Adminium keeps the rest: who may book, whose membership or
 pack pays, how many places there are, what a cancel gives back. A place is booked in one save with
-what pays for it, or not at all. Needs Adminium 0.4.6 (the words `table.book` and
+what pays for it, or not at all. Needs Adminium 0.4.9 (the words `table.book` and
 `publicAccess.book`).
 
 ```json
@@ -2555,7 +2670,7 @@ they behave, with every way of writing a row, is in
 | `needs` | no | An app's [`addOns.features`](#add-ons) id: the posting runs only while that feature is on. |
 | `via` | no | A foreign key of this table: its rows are **lines** of the row the key names, and every point but a create is judged on that parent row. |
 | `reserve`, `post`, `reverse` | one of the first two | `{ "on": <point> }`. `reverse` is required for an action that holds, and for an action that decides an amount when the row is created. |
-| `reverse.map` | no | Inputs of the give-back alone, read from the row as it is given back and written like `map` (`{ "called_off": "called_off" }`). They are never frozen, so the save that calls something off can say so. An input in `map` is not said here again. Needs Adminium 0.4.6. |
+| `reverse.map` | no | Inputs of the give-back alone, read from the row as it is given back and written like `map` (`{ "called_off": "called_off" }`). They are never frozen, so the save that calls something off can say so. An input in `map` is not said here again. Needs Adminium 0.4.9. |
 | `map` | yes | An input of the action → where it is read: a column, `{ "row": true }` (the row itself), `{ "parent": "<column>" }` (under `via`), `{ "setting": "<column>" }` (the add-on's settings row), `{ "value": … }`. Every input the action needs is mapped, and nothing else. |
 | `multipliers` | no | The same, for `night`, `guest` and `guest_night` (which is `night × guest` when not mapped). |
 | `heldUntil` | with a `reserve` of an action that holds | A date-and-time column of the row, or `{ "parent": "<column>" }`. Nothing else: a hold ends at a moment a row keeps. |
@@ -3545,7 +3660,7 @@ a person is read from:
 | Way | Fields |
 |---|---|
 | a column | `column`: a staff column of this table. `set` says whom a writer limited on the table may put there: `self` (the default: only themselves), `team` (somebody in a team they lead) or `anyone`. With `person`, `column` is instead a link to a row of the app, and `person` names the staff column on that row (a ticket's `assignee_id` to an agent's `user_id`). |
-| a listing | `through`: `table` lists people against rows; `link` is the listing's column that equals this row's key, or this row's `on` column when it is not the key; `user` is the listing's staff column (or, with `person`, a link to a row that holds one). `from` and `to` are date columns of the listing: the listing counts from the first to the second, by the business's day, and either may be empty. `while` makes a listing row count only while another column of it holds one of some values (`{ "column": "kind", "in": ["helper"] }`) or is empty, or not (`{ "column": "ended_on", "isNull": true }`, for a nullable column): a member row whose end is set lists nobody, from that moment, on every read. Not the `user` or the `link` column. `while` needs Adminium 0.3.28. In place of `user`, `via`: a link of the listing, and the people of the row it points at are this row's people while the listing counts (a person is a teacher's while they hold a place in a class of the teacher's, or an active enrolment on a course of theirs). The row it points at is judged by its own ways; a listing's link takes none of the two links below, and a path crosses one at most. A rule's step to "the people listed" does not read such a listing. Needs Adminium 0.4.0-rc.19. |
+| a listing | `through`: `table` lists people against rows; `link` is the listing's column that equals this row's key, or this row's `on` column when it is not the key; `user` is the listing's staff column (or, with `person`, a link to a row that holds one). `from` and `to` are date columns of the listing: the listing counts from the first to the second, by the business's day, and either may be empty. `while` makes a listing row count only while another column of it holds one of some values (`{ "column": "kind", "in": ["helper"] }`) or is empty, or not (`{ "column": "ended_on", "isNull": true }`, for a nullable column): a member row whose end is set lists nobody, from that moment, on every read. Not the `user` or the `link` column. `while` needs Adminium 0.3.28. In place of `user`, `via`: a link of the listing, and the people of the row it points at are this row's people while the listing counts (a person is a teacher's while they hold a place in a class of the teacher's, or an active enrolment on a course of theirs). The row it points at is judged by its own ways; a listing's link takes none of the two links below, and a path crosses one at most. A rule's step to "the people listed" does not read such a listing. Needs Adminium 0.4.0-rc.19. `near` counts the listing around the day of a moment it holds: `{ "column": "starts_at", "daysBefore": 1, "daysAfter": 0 }` is from the day before a class to the end of its day, by the business's calendar (0 to 31 days either side; a `timestamptz` column). Needs Adminium 0.4.6. |
 | a parent | `via`: a link of this table. Whoever reaches the row it points at reaches this one. |
 
 A row is reached through at most two links (`via` of a table that is itself reached `via`
@@ -3560,6 +3675,8 @@ reached through a private table but by those same people (below), nothing is cop
 no total of its rows is kept elsewhere, and it is not exported, imported, reported on a schedule,
 drawn into a document, read by a rule or handed to an owner's code. An update of the app is the
 only thing that sets or removes the mark.
+
+For what the law protects most, see [Special data](#special-data).
 
 **A row hung on a private row, reached by its own people.** Another table may say its rows are
 reached through a link to a private table, with `person` naming one of that private table's own
@@ -3784,6 +3901,72 @@ each carried row placed as a single change places it, under its day's lock: a vi
 is already busy for refuses the hand-over (`409 BOOKING_TAKEN`). One refusal refuses
 the whole hand-over. A hand-over that carried rows offers no Undo. Needs Adminium 0.3.35
 (`states.carries`).
+
+### Special data
+
+**`special`**, on a table, is for what the law protects most: health, belief, a doctor's letter. Its rows
+are opened one at a time through one logged door, and are in nothing that is made from rows. See
+[Health questions and other special data](/guides/apps/health-questions/). Needs Adminium 0.4.6.
+
+```json
+{ "ref": "health_consents",
+  "special": { "subject": "person_id" },
+  "belongs": [ ... ],
+  "columns": [ ... ] }
+```
+
+| Field | Required | Rule |
+|---|---|---|
+| `subject` | yes | The column naming whose record a row is. The read log says it beside who opened the row. |
+| `proof` | no | One file for one row of another table. See [below](#a-proof-for-one-row). |
+
+The mark brings the read log and named access with it, so a table carries neither beside it, nor
+`private`. It is set and removed by an update of the app or the add-on alone.
+
+A special table takes only `ref`, `label`, `labelPlural`, `columns`, `unique`, `indexes`, `module`,
+`belongs`, `appGrants` and `special`, and its columns only the rules `addOnLink`, `personal`, `file` and
+`staff`: nobody writes it by hand, so nothing is worked out in it. Every other word is refused on it, and
+so is every other place in the manifest that names it: another table's link, copy, lookup, total, formula or
+`belongs`, a page, a widget, a public entry, a rule, a document, a mail, a seed or a sample row.
+
+- **`belongs`** names its people outright: a staff column, or a listing's staff column (`through` with
+  `user`). Not `via`: whoever another table's row is given to later would read these rows too.
+- **A role** may be given `read`, `read_pii` and `delete`, each only as its own rows:
+  `"limits": { "health_consents": { "rows": { "read": { "reach": "own" } } } }`. The owner needs no role. A
+  role an admin makes by hand with every row of the table reaches none.
+- **On an add-on's table**, `appGrants` gives an app's role `read` and no more; the role reaches the
+  rows through the app's own (`host`), again as its own.
+
+A list of a special table is asked for by its key and its `subject` alone, never by what a row says.
+
+#### A proof for one row
+
+```json
+{ "ref": "proof_files",
+  "special": {
+    "subject": "person_id",
+    "proof": {
+      "file": "file", "for": "request_id", "person": ["payer_id", "person_id"],
+      "open": { "column": "state", "in": ["open"] }, "from": "created_at", "days": 30 } },
+  "columns": [
+    { "ref": "id", "type": "id", "role": "pk" },
+    { "ref": "request_id", "type": "fk", "references": "requests", "unique": true },
+    { "ref": "person_id", "type": "fk", "references": "people" },
+    { "ref": "file", "type": "text", "maxLength": 64, "nullable": true,
+      "rules": { "file": { "accept": ["pdf", "jpeg", "png"], "maxBytes": 5242880,
+        "upload": { "kinds": ["pdf", "jpg", "png"], "maxBytes": 5242880 } } } } ] }
+```
+
+| Field | Rule |
+|---|---|
+| `file` | The table's file column: one file, with an `upload` rule. |
+| `for` | The table's link to the row the file is for. Unique: one file a row. |
+| `person` | A column of that row naming who may give the file, or up to three: the first that is filled. Each links to the people who sign in, the same table as `subject`. |
+| `open` | A choice column of that row, and the values while a file is taken and kept. Not every value of it. |
+| `from`, `days` | A moment of that row, and for how many days from it (1–90) a file is taken. |
+
+The person hands the file in through their own session (`client.proofs`). It is deleted, bytes first, the
+moment the row holds another value or is gone.
 
 ## Roles
 
@@ -5245,6 +5428,62 @@ class neither bundles (`then: "bundle"` is a person's year) nor names a `law`.
 Needs Adminium 0.4.0-rc.17 (the word `recordClasses.noPerson`); an earlier Adminium refuses a class
 with no `person`.
 
+## Health questions
+
+`health` lets an app ask its people about their health, through a forms add-on that keeps the answers in a
+[special](#special-data) table of its own. See
+[Health questions and other special data](/guides/apps/health-questions/). Needs Adminium 0.4.6.
+
+```json
+"health": {
+  "addOn": "forms",
+  "consents": {
+    "table": "health_consents", "person": "person_id", "answer": "answer_id",
+    "version": "consent_version", "givenBy": "given_by_id", "confirmedAt": "confirmed_at" },
+  "age": { "born": "born_on", "own": { "table": "settings", "column": "consent_age" }, "alone": 18 },
+  "kept": {
+    "by": [
+      { "table": "memberships", "person": "person_id",
+        "open": { "column": "status", "in": ["active", "paused"] }, "ended": "ended_at" },
+      { "table": "order_lines", "person": "person_id",
+        "until": { "via": "order_id", "from": "paid_at", "days": "valid_days" } },
+      { "table": "bookings", "person": "person_id", "until": "starts_at",
+        "open": { "column": "state", "in": ["booked", "attended"] } } ],
+    "days": 30, "months": 12 }
+}
+```
+
+| Field | Rule |
+|---|---|
+| `addOn` | The forms add-on, named in `addOns.requires` or `addOns.suggests`. |
+| `consents` | One of the app's tables, `special` with `subject` the same as `person`. `person`: a unique link to the people who sign in. `answer`: a nullable text column with `rules.addOnLink` to the add-on's table of answers, which roles reach the answers through (`host`). `version`: int. `givenBy`: a nullable link to the same people, the guardian who answered. `confirmedAt`: `timestamptz`. Any other column is nullable or has a default: Adminium alone makes and removes the rows. |
+| `age.born` | A `date` column of the people. |
+| `age.own` | From which age a person has a say: 0–18, or an int column of the app's settings row. An empty setting counts as `alone`. |
+| `age.alone` | From which age they decide alone: 13–21. |
+| `kept.by` | 1–8 sources that hold somebody's answers. A row holds them while `open` says so, and stopped at `ended` (`timestamptz`). Or it holds them up to and including `until`: a `date`, the day of a `timestamptz`, or `{ "via", "from", "days" }`, so many days (a number, or an int column of the row) on from a moment of the row, or of the row its link `via` points at; an empty moment holds nothing. `open` beside `until` counts only the rows in those states. |
+| `kept.days` | Days (1–90) after the last of them ended that the answers are deleted; with none, after they were given or last confirmed. Also how long answers wait for a second yes. |
+| `kept.months` | Months (1–12) after they were last confirmed that the answers are deleted. |
+
+A guardian answers through the links the key's [`guardians`](/guides/apps/school-people/) names. An app whose
+key names none takes no answers for anybody under `alone`.
+
+**The add-on's side.** A forms add-on names the table in its block, `"addOn": { "forms": { …, "health":
+"health_answers" } }`, and lets its forms table's `kind` hold `health`. The table is
+`"special": { "subject": "person_key" }`, with `"unique": [["app", "person_table", "person_key"]]` and
+these columns, which Adminium alone writes:
+
+| Column | Type |
+|---|---|
+| `form_id` | link to the forms |
+| `app` | text, 80 |
+| `person_table`, `person_key` | text, 64 and 200 |
+| `given_by` | text, 200, nullable: the guardian's key |
+| `language` | text, 10 |
+| `asked`, `values` | json: the questions as they were asked, and the answers |
+| `consent_wording`, `consent_version` | text, 2000, and int |
+| `given_at` | timestamptz |
+| `agreed_at`, `confirmed_at` | timestamptz, nullable |
+
 ## A row issued when another moves
 
 `issues` makes one row of a table for each row of another that moves into some values: a
@@ -5542,7 +5781,7 @@ the update's check, which sends `"publicAccess": true` to `POST /api/v1/apps/{ke
 | `visibleWith` | no | `{ "table", "via", "entry"? }`. The entry reaches a row only where the entry on `table` (on the same key) reaches the row it belongs to: an invoice's lines are exactly as visible as the invoice. `entry` names the parent by its `name` when two entries read `table`. See [Rows visible with their parent](#rows-visible-with-their-parent). |
 | `name` | no | The entry's own name, a lower-case letter then up to 39 lower-case letters, digits and `_`, unique on its key: what a child's `visibleWith.entry` and a held row's `holds.via.entry` name when two entries of the key read one table (the catalogue anyone reads, and the courses a person holds). A handle only: the endpoint keeps the address Adminium gives it. Needs Adminium 0.4.0-rc.19. |
 | `enrol` | no | A person enrols themself free, by a credit of their own membership, or by a membership whose plan opens the course, through Adminium's door on their own read of their enrolments: `{ "target", "person"?, "values"?, "at"?, "free"?, "credit"?, "membership"? }`. See [The enrol door](#the-enrol-door). Needs Adminium 0.4.0-rc.19. |
-| `book` | no | `{ "guardian"?: true }`: a person books, cancels and sees what they hold through Adminium's door on their own read of their bookings, and with `guardian` for a child they follow. See [A place booked by what a person holds](#a-place-booked-by-what-a-person-holds). Needs Adminium 0.4.6. |
+| `book` | no | `{ "guardian"?: true }`: a person books, cancels and sees what they hold through Adminium's door on their own read of their bookings, and with `guardian` for a child they follow. See [A place booked by what a person holds](#a-place-booked-by-what-a-person-holds). Needs Adminium 0.4.9. |
 | `level` | no | `lookup` (the default) or `verified`: the session the entry needs. Only with `claimedBy` or `visibleWith`. |
 | `files` | no | 1–8 `text` columns holding a file, which a signed-in person may download: the file the row names, never one by its id. From Adminium 0.4.0-rc.20 (`publicAccess.files.list`) also a `json` column holding a list of files (a learner's on a hand-in): `GET /public/files/<entry>/<row>/<column>?file=<id>` serves the one asked for, among those the row holds, and nothing else. Each is in `select`. Needs a `claim`, `claimedBy` or `visibleWith`. |
 | `uploads` | no | 1–8 `writable` file columns a guest may upload into, each with a `file.upload` rule ([Guests' uploads](#guests-uploads)). Also on each level of `children`. A column in both `uploads` and `files` may be written and read back. Needs Adminium 0.3.43. |

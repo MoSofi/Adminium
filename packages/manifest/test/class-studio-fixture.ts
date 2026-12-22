@@ -142,7 +142,7 @@ export function classStudio(edit: { book?: (book: Doc) => void; table?: (table: 
     license: 'MIT',
     description: { key: 'class-studio.about', fallback: 'Classes booked by what a person holds.' },
     categories: ['operations'],
-    compatibility: { minAdminiumVersion: '0.4.6' },
+    compatibility: { minAdminiumVersion: '0.4.9' },
     capabilities: [],
     frontends: ['staff', 'customer'].map((side) => ({ kind: 'spa', entry: `${side}/index.html`, side })),
     pages: [{ ref: 'studio-classes', template: 'page-crud', title: { key: 's.classes', fallback: 'Classes' }, nav: { group: 'manifest:class-studio', icon: 'list', order: 1 }, bindings: { main: 'sessions' } }],

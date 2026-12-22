@@ -234,6 +234,12 @@ export const PUBLIC_ERROR_CODES = [
    */
   'PUBLIC_QUIZ_REFUSED',
   /**
+   * The health door did not keep, confirm or show something. `error.params.reason`: `age-unknown` (ask for the date of
+   * birth), `guardian-only`, `self-only`, `consent` (the box was not ticked), `version` (the consent was reworded: read
+   * it again), `both` (answer again, so both agree), `nothing`, `not-asked`, `changed` (look again).
+   */
+  'PUBLIC_HEALTH_REFUSED',
+  /**
    * The legal texts version an order sent is not one this install takes now
    * (409): someone published new texts while the page was open.
    * `error.legalVersionMoved.latest` is the newest number: read the texts
@@ -661,13 +667,21 @@ export interface PublicMembershipWays {
   trialCredits: boolean;
 }
 
-export type PublicMembershipStatus = 'pending' | 'trialing' | 'active' | 'past_due' | 'lapsed' | 'paused' | 'cancelling' | 'ended';
+/** `scheduled` (Adminium 0.4.6): joined, and starting on a later day (`startsAt`): it gives nothing and nothing is charged before. */
+export type PublicMembershipStatus = 'pending' | 'scheduled' | 'trialing' | 'active' | 'past_due' | 'lapsed' | 'paused' | 'cancelling' | 'ended';
 /** What a person may do with one membership now. `upgrade`: change plan at once (see `memberships.preview`). */
-export type PublicMembershipAction = 'pay' | 'cancel' | 'undo-cancel' | 'manage' | 'change' | 'upgrade' | 'join' | 'withdraw' | 'accept-price';
+export type PublicMembershipAction = 'pay' | 'cancel' | 'undo-cancel' | 'manage' | 'change' | 'upgrade' | 'join' | 'withdraw' | 'accept-price' | 'pause' | 'pay-pause' | 'resume';
 
 /** One membership the signed-in person holds, as `memberships.mine` answers it. Moments are ISO instants. */
 export interface PublicMembership {
   id: string;
+  /**
+   * Whom it is for, by their key, where the signed-in person pays for somebody else (a guardian for a child); null for
+   * their own. Absent before Adminium 0.4.6.
+   */
+  for?: string | null;
+  /** Somebody else pays for it (a guardian): the signed-in person is its member, and `actions` is empty. Absent before Adminium 0.4.6. */
+  paidByOther?: boolean;
   status: PublicMembershipStatus;
   /** Whether it gives access now (what members-only entries go by). */
   current: boolean;
@@ -684,6 +698,11 @@ export interface PublicMembership {
   endsAt: string | null;
   /** When it was taken out. */
   startedAt: string;
+  /**
+   * The day it starts and is first charged, where that is after the day it was taken out (Adminium 0.4.6): a person
+   * who did not ask to start inside the withdrawal period, in an app that keeps a start. Null otherwise.
+   */
+  startsAt?: string | null;
   /** The payment service that charges it (an add-on's key), or null when it is paid by link or is a no-card trial. */
   service: string | null;
   /** When a past-due membership's grace ends under the business's rule; null outside a grace. */
@@ -700,7 +719,35 @@ export interface PublicMembership {
   priceOffer?: { amount: string; previous: string; currency: string; from: string } | null;
   /** Until when `withdraw` stands for a UK renewal cooling-off (14 days after a yearly renewal or a trial's first charge); null outside one. Absent before 0.4.4. */
   coolingOffUntil?: string | null;
+  /**
+   * The member's own pause (Adminium 0.4.6): `unpaid` waits for its fee (`payPause`), `booked` has not begun, `running`
+   * ends by itself on `until`, `declined` is over with the card declined (change the card, then `resume`). Null for
+   * none, and for a pause the business made, which only `pausesAt` tells.
+   */
+  pause?: { state: 'unpaid' | 'booked' | 'running' | 'declined'; from: string; until: string; fee: string | null; movesTerm: boolean } | null;
   actions: PublicMembershipAction[];
+}
+
+/** What a pause would be, before the member confirms it (Adminium 0.4.6). Moments are ISO instants. */
+export interface PublicMembershipPauseTerms {
+  /** The renewal it begins at, and the day it resumes and is charged again. */
+  from: string;
+  until: string;
+  /** Its length in the plan's periods, and the lengths the plan allows. */
+  periods: number;
+  shortest: number;
+  longest: number;
+  /** Pauses left in the twelve months this one falls in, itself counted. */
+  left: number;
+  /** Paid before it is booked; null for nothing. */
+  fee: string | null;
+  currency: string;
+  /** Whether the end of the minimum term moves, and that end before and after. Say it before the member confirms. */
+  movesTerm: boolean;
+  termEndsAt: string | null;
+  termEndsAfter: string | null;
+  /** Send it with `pause`: the pause is booked only as it was read. */
+  quote: string;
 }
 
 /** What an upgrade at once would charge now, before the member confirms it. */
@@ -724,7 +771,9 @@ export interface PublicMembershipPreview {
  *   that only found them by their details is refused `PUBLIC_CLAIM_LEVEL`.
  * - `start` owes a proof (solved here). It answers `next: 'page'` with the
  *   payment service's page (or the pay page) to send the person to, or
- *   `next: 'trialing'` when a no-card trial began at once.
+ *   `next: 'trialing'` when a no-card trial began at once. `next: 'scheduled'`
+ *   (Adminium 0.4.6): joined, nothing to pay before `startsAt`; a `page` may
+ *   carry a `startsAt` too, the day the service first charges.
  * - Coming back from the service's page, read `mine` again: a sign-up still
  *   open is asked how it stands before it answers.
  * - The actions answer `url`, a page to send the person to (the service's
@@ -744,7 +793,8 @@ export interface PublicMemberships {
    * reminder goes `reminderDays` before each renewal the rules name.
    */
   available(options?: { members?: string; signal?: AbortSignal }): Promise<{ plans: PublicMembershipPlan[]; ways: PublicMembershipWays; ukRules: boolean }>;
-  start(input: { members?: string; plan: string; way: 'provider' | 'trial' | 'link'; quantity?: number; legal?: { version: string; earlyStart: boolean }; locale?: string }): Promise<{ id: string; next: 'page' | 'trialing'; url: string | null }>;
+  /** `for` (Adminium 0.4.6): the key of a child the signed-in guardian follows. The child is the member, the guardian pays; refused `PUBLIC_NOT_GUARDIAN` without a link that reaches. */
+  start(input: { members?: string; plan: string; way: 'provider' | 'trial' | 'link'; for?: string; quantity?: number; legal?: { version: string; earlyStart: boolean }; locale?: string }): Promise<{ id: string; next: 'page' | 'trialing' | 'scheduled'; url: string | null; startsAt?: string | null }>;
   mine(options?: { members?: string; signal?: AbortSignal }): Promise<{ member: boolean; memberships: PublicMembership[] }>;
   pay(id: string): Promise<{ url: string | null }>;
   cancel(id: string, options?: { locale?: string }): Promise<{ url: string | null }>;
@@ -754,9 +804,97 @@ export interface PublicMemberships {
   preview(id: string, plan: string): Promise<PublicMembershipPreview>;
   join(id: string, options?: { locale?: string }): Promise<{ url: string | null }>;
   withdraw(id: string): Promise<{ url: string | null }>;
+  /** What a pause of so many periods would be (the shortest when left out). Changes nothing. */
+  previewPause(id: string, periods?: number): Promise<PublicMembershipPauseTerms>;
+  /** The pause as `previewPause` told it. With a fee, `url` is its pay page, and the pause is booked once it is paid. Refused `not-now` when its dates have changed: preview it again. */
+  pause(id: string, terms: Pick<PublicMembershipPauseTerms, 'periods' | 'quote'>): Promise<{ url: string | null }>;
+  /** The pay page of a pause still waiting for its fee. */
+  payPause(id: string): Promise<{ url: string | null }>;
+  /** Takes a pause back before it begins, ends one running (a fresh period is charged now), or tries a declined card again. */
+  resume(id: string): Promise<{ url: string | null }>;
   /** A dearer price offered, accepted (Adminium 0.4.4): it is charged from the renewal `priceOffer.from` names, or the next one after now. */
   acceptPrice(id: string): Promise<{ url: string | null }>;
   cancelForm(input: PublicCancelFormInput): Promise<PublicCancelFormReceipt>;
+}
+
+/** The health questions of an app as they stand: a form's own vocabulary (`@adminium/add-on-contracts/forms`). */
+export interface PublicHealthForm {
+  title: Record<string, string>;
+  intro?: Record<string, string>;
+  sections: unknown[];
+  questions: unknown[];
+  languages: string[];
+  defaultLanguage: string;
+  /** Its own box, drawn alone and unticked under the questions, and the version that is sent with a yes. */
+  consent: { words: Record<string, string>; version: number };
+}
+
+export interface PublicHealthKept {
+  /** `waiting`: for a second yes, and read by no one on the staff until it comes. */
+  state: 'waiting' | 'kept';
+  /** The questions as they were asked, and what was said. */
+  asked: unknown[];
+  values: Record<string, unknown>;
+  language: string;
+  consentVersion: number;
+  givenBy: 'self' | 'guardian';
+  givenAt: string | null;
+  confirmedAt: string | null;
+  /** Without a word from anybody they are deleted then; sooner where nothing holds them any more. */
+  confirmBy: string | null;
+  /** The yes that is waited for is this reader's. */
+  yours: boolean;
+}
+
+export interface PublicHealthState {
+  form: PublicHealthForm | null;
+  kept: PublicHealthKept | null;
+  may: { answer: boolean; why: string | null; both: boolean };
+}
+
+/**
+ * Health questions a signed-in person may answer about themself, or a guardian
+ * for a child they follow (`for`: the child's key). From Adminium 0.4.6.
+ *
+ * Never a condition of anything: draw them apart from joining and booking, and
+ * let a person go on without them. Nothing is kept without `consent: true`,
+ * from a box nobody ticked for them. `withdraw` has deleted the answers when
+ * it answers. A refusal is `PUBLIC_HEALTH_REFUSED` with `params.reason`; an
+ * answer a question does not take is `PUBLIC_WRITE_REJECTED` with
+ * `params.questions`, a code by question id. An app that asks nothing answers
+ * `PUBLIC_REF_NOT_FOUND`.
+ */
+export interface PublicHealth {
+  mine(options?: { for?: string; signal?: AbortSignal }): Promise<PublicHealthState>;
+  /** In place of whatever was there. `waiting` where a second person's yes is needed. */
+  answer(input: { for?: string; language: string; values: Record<string, unknown>; consent: boolean; version: number }): Promise<{ state: 'waiting' | 'kept'; version: number }>;
+  /** The second yes, by the one who did not answer. */
+  agree(input: { for?: string; consent: boolean; version: number }): Promise<{ state: 'waiting' | 'kept'; version: number }>;
+  /** "Still right": kept another year. */
+  confirm(input: { for?: string; consent: boolean; version: number }): Promise<{ state: 'waiting' | 'kept'; version: number }>;
+  withdraw(options?: { for?: string }): Promise<{ withdrawn: boolean }>;
+}
+
+/** Whether a proof is taken for a row now: until when, of which kinds and how large, and whether one is there. */
+export interface PublicProofState {
+  open: boolean;
+  until: string | null;
+  given: boolean;
+  kinds: string[];
+  maxBytes: number;
+}
+
+/**
+ * One file for one row of the app's, by the person that row names (a letter
+ * for a request that waits for a decision). `table` is the app's short name
+ * for the row's table. The file is opened by the business's owner alone, never
+ * handed back here, and deleted with the decision. From Adminium 0.4.6.
+ */
+export interface PublicProofs {
+  state(table: string, id: string | number, signal?: AbortSignal): Promise<PublicProofState>;
+  /** The file, in place of an earlier one. Refused `PUBLIC_UPLOAD_REFUSED` with `params.reason` (`closed`, `too-big`, `kind`, `found`, `cap`, `quota`, `changed`). */
+  give(table: string, id: string | number, file: Blob, signal?: AbortSignal): Promise<PublicProofState>;
+  takeBack(table: string, id: string | number): Promise<PublicProofState>;
 }
 
 /** What a support desk's customer sees of one request (`client.desk`). `state` is the customer's state, never the staff's. */
@@ -2039,7 +2177,7 @@ export interface PublicClient {
   enrol: (ref: string, id: string | number, input: EnrolInput) => Promise<EnrolResult>;
   /**
    * Places in a class, booked by what the person holds, through the entry that reads their bookings (its `book` door).
-   * Refused as `PUBLIC_BOOK_REFUSED` with a `reason` ({@link BookRefusal}). Needs Adminium 0.4.6.
+   * Refused as `PUBLIC_BOOK_REFUSED` with a `reason` ({@link BookRefusal}). Needs Adminium 0.4.9.
    */
   book: BookDoor;
   /**
@@ -2153,6 +2291,10 @@ export interface PublicClient {
   payments: PublicPayments;
   /** Texts: whether they can come, and where the signed-in person stands (see {@link PublicTexts}). */
   texts: PublicTexts;
+  /** Health questions a person may answer about themself, or for their child (see {@link PublicHealth}). */
+  health: PublicHealth;
+  /** One file for one row, by the person it is about (see {@link PublicProofs}). */
+  proofs: PublicProofs;
   /** A support desk's customer side (see {@link PublicDesk}). */
   desk: PublicDesk;
   /** Memberships: the plans, joining, and what the signed-in person holds (see {@link PublicMemberships}). */
@@ -3230,7 +3372,7 @@ export function createPublicClient(
         // Joining always owes a visitor's key a proof: solved first, never tried without.
         async start(input) {
           const proof = humanCheck === false ? {} : { [PROOF_HEADER]: await prove('pay-start') };
-          return (await request<{ data: { id: string; next: 'page' | 'trialing'; url: string | null } }>(`${base}/start`, post(input), proof)).data;
+          return (await request<{ data: { id: string; next: 'page' | 'trialing' | 'scheduled'; url: string | null; startsAt?: string | null } }>(`${base}/start`, post(input), proof)).data;
         },
         async mine(options) {
           return (await request<{ data: { member: boolean; memberships: PublicMembership[] } }>(`${base}/mine${tableQuery(options?.members)}`, signalled(options?.signal))).data;
@@ -3246,12 +3388,52 @@ export function createPublicClient(
         join: (id, options) => act('join', { id, ...(options?.locale === undefined ? {} : { locale: options.locale }) }),
         withdraw: (id) => act('withdraw', { id }),
         acceptPrice: (id) => act('accept-price', { id }),
+        async previewPause(id, periods) {
+          return (await request<{ data: PublicMembershipPauseTerms }>(`${base}/pause-preview`, post({ id, ...(periods === undefined ? {} : { periods }) }))).data;
+        },
+        pause: (id, terms) => act('pause', { id, periods: terms.periods, quote: terms.quote }),
+        payPause: (id) => act('pause', { id }),
+        resume: (id) => act('resume', { id }),
         async cancelForm(input) {
           return (await withProof('claim', null, (proof) => request<{ data: PublicCancelFormReceipt }>(`${base}/cancel-form`, post(input), proof))).data;
         },
       };
       return memberships;
     })(),
+
+    health: {
+      async mine(options) {
+        const query = options?.for === undefined ? '' : `?${new URLSearchParams({ for: options.for }).toString()}`;
+        return (await request<{ data: PublicHealthState }>(`/api/v1/public/health${query}`, options?.signal === undefined ? {} : { signal: options.signal })).data;
+      },
+      async answer(input) {
+        return (await request<{ data: { state: 'waiting' | 'kept'; version: number } }>('/api/v1/public/health', { method: 'PUT', body: JSON.stringify(input) })).data;
+      },
+      async agree(input) {
+        return (await request<{ data: { state: 'waiting' | 'kept'; version: number } }>('/api/v1/public/health/agree', { method: 'POST', body: JSON.stringify(input) })).data;
+      },
+      async confirm(input) {
+        return (await request<{ data: { state: 'waiting' | 'kept'; version: number } }>('/api/v1/public/health/confirm', { method: 'POST', body: JSON.stringify(input) })).data;
+      },
+      async withdraw(options) {
+        const query = options?.for === undefined ? '' : `?${new URLSearchParams({ for: options.for }).toString()}`;
+        return (await request<{ data: { withdrawn: boolean } }>(`/api/v1/public/health${query}`, { method: 'DELETE' })).data;
+      },
+    } satisfies PublicHealth,
+
+    proofs: {
+      async state(table, id, signal) {
+        return (await request<{ data: PublicProofState }>(`/api/v1/public/proofs/${encodeURIComponent(table)}/${encodeURIComponent(String(id))}`, signal === undefined ? {} : { signal })).data;
+      },
+      async give(table, id, file, signal) {
+        // Their session is the check: no human proof is owed.
+        const init: RequestInit = { method: 'POST', body: file, ...(signal === undefined ? {} : { signal }) };
+        return (await request<{ data: PublicProofState }>(`/api/v1/public/proofs/${encodeURIComponent(table)}/${encodeURIComponent(String(id))}`, init, { 'content-type': file.type === '' ? 'application/octet-stream' : file.type })).data;
+      },
+      async takeBack(table, id) {
+        return (await request<{ data: PublicProofState }>(`/api/v1/public/proofs/${encodeURIComponent(table)}/${encodeURIComponent(String(id))}`, { method: 'DELETE' })).data;
+      },
+    } satisfies PublicProofs,
 
     desk: (() => {
       const base = '/api/v1/public/desk';

@@ -67,6 +67,31 @@ export type Release = z.infer<typeof releaseSchema>;
 /** Newest first — the page renders in array order. */
 const RAW: unknown = [
   {
+    version: '0.4.7',
+    date: '2026-12-22',
+    title: 'A cancelled PayPal membership stops being charged',
+    summary:
+      'A member who cancelled a PayPal membership was told it had ended, and PayPal went on charging. Cancelling now reaches PayPal at once, and earlier cancellations PayPal never heard of are made good within the hour. Look at Admin › Payments › Memberships after the update: nothing is refunded by itself.',
+    changes: [
+      { tag: 'Fixed', text: 'Cancelling a PayPal membership ends it at PayPal straight away, and the days already paid for still run.' },
+      { tag: 'Fixed', text: 'Members who had cancelled and went on being charged are cancelled for good. Those charged after the end they asked for are marked "needs a look", and payment managers are told how many there are.' },
+      { tag: 'Fixed', text: 'A plan with a fixed number of payments now stops after the last one at Stripe too, and counts only the payments made on that plan.' },
+      { tag: 'Fixed', text: 'PayPal members are offered another plan from their next payment, not an upgrade at once that PayPal always refused.' },
+      { tag: 'Fixed', text: 'The mails about a cancellation say that PayPal cannot take one back, instead of "sign in to keep it".' },
+    ],
+  },
+  {
+    version: '0.4.6',
+    date: '2026-12-21',
+    title: 'A staff list shows a second factor as soon as it is set up',
+    summary:
+      'In an app that shows who has a second factor, such as Learning Platform, a staff row now changes by itself when its person sets one up or takes it off.',
+    changes: [
+      { tag: 'Fixed', text: 'A staff row says yes as soon as its person sets up a second factor, and no when they take it off. Before, the row kept its old answer until someone saved it again.' },
+      { tag: 'Fixed', text: 'A crafted text in a web page or an e-mail can no longer stop the HTML reader (a published weakness in the parse5 library, now at 8.1.1).' },
+    ],
+  },
+  {
     version: '0.4.5',
     date: '2026-12-21',
     title: 'A chat that knows who is there, a trusted desk door, and the console called Admin',

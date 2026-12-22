@@ -26,6 +26,7 @@ import type { BookedPacks } from '../crud/write-service.js';
 import { booleanOf } from '../crud/write-values.js';
 import { isCurrent } from '../memberships/states.js';
 import { coversMoment, heldNow, payerOf, scheduledFor } from '../memberships/who.js';
+import { termStart } from '../memberships/terms.js';
 import type { CustomerKeyOf } from '../public-api/customer-key.js';
 import { conditionFilter, holdsAll, rowsOf, type EnrolCondition } from '../public-api/enrol.js';
 import { ageOn, minorNow, type MinorSpec } from '../public-api/minors.js';
@@ -181,7 +182,7 @@ export function minorOf(spec: MinorSpec | null, row: Row, now: number, zone: str
 }
 
 /** The day a membership's own months are counted from. */
-const beganOn = (membership: Membership, zone: string): string => dayAt((membership as { startsAt?: number | null }).startsAt ?? membership.createdAt, zone);
+const beganOn = (membership: Membership, zone: string): string => dayAt(termStart(membership), zone);
 
 async function membershipsFor(at: BookAt, db: Db, knows: BookKnows, who: BookFor, session: Row, startsAt: number, now: number): Promise<HeldMembership[]> {
   const rule = at.rule.membership;
@@ -226,14 +227,13 @@ async function membershipsFor(at: BookAt, db: Db, knows: BookKnows, who: BookFor
       return of === null ? null : { of: Math.max(0, of), used: count(one, days), resets: days.to };
     };
     const ahead = rule.plan.aheadDays === undefined ? null : whole(plan[rule.plan.aheadDays]);
-    const begins = (one as { startsAt?: number | null }).startsAt ?? null;
     const known = one.endsOn ?? (one.status === 'cancelling' || one.cancelAtPeriodEnd || one.status === 'paused' ? (one.paidThrough ?? one.trialEndsAt) : null);
     out.push({
       id: one.memberKey!,
       name: text(plan[rule.plan.name]) ?? '',
       payer: payerOf(one),
       current: isCurrent(one, now),
-      startsAt: begins,
+      startsAt: one.startsAt,
       lasts: coversMoment(one, now, startsAt),
       missing,
       week: limit(rule.plan.perWeek, week),

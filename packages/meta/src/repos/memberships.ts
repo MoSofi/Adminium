@@ -22,8 +22,8 @@ export const MEMBERSHIP_WAYS = ['provider', 'link', 'trial'] as const;
 /** The UK subscription rules set by hand; null on the settings is "as the business's country says". */
 export const MEMBERSHIP_UK_RULES = ['on', 'off'] as const;
 export type MembershipUkRules = (typeof MEMBERSHIP_UK_RULES)[number];
-/** The notices the law asks for, each sent once per membership and moment (wave 0232). */
-export const MEMBERSHIP_NOTICE_KINDS = ['ending', 'reminder', 'cooling-off', 'early-reminder', 'form-ending', 'us-price', 'price-offer'] as const;
+/** The notices the law asks for, and the changes told to the rest of the server (`told-…`), each once per membership and moment (wave 0232). */
+export const MEMBERSHIP_NOTICE_KINDS = ['ending', 'reminder', 'cooling-off', 'early-reminder', 'form-ending', 'us-price', 'price-offer', 'told-ended', 'told-pause'] as const;
 /** How a cancel that stands arrived (wave 0235): the public cancel page, or a letter or an e-mail staff recorded. */
 export const MEMBERSHIP_CANCELLED_BY = ['form', 'letter'] as const;
 export type MembershipCancelledBy = (typeof MEMBERSHIP_CANCELLED_BY)[number];
@@ -32,7 +32,8 @@ export type MembershipRequestState = (typeof MEMBERSHIP_REQUEST_STATES)[number];
 export type MembershipNoticeKind = (typeof MEMBERSHIP_NOTICE_KINDS)[number];
 export type MembershipWay = (typeof MEMBERSHIP_WAYS)[number];
 
-export const MEMBERSHIP_STATUSES = ['pending', 'trialing', 'active', 'past_due', 'lapsed', 'paused', 'cancelling', 'ended'] as const;
+/** `scheduled`: made, and starting on a later day (`startsAt`): held, not current, nothing charged yet. */
+export const MEMBERSHIP_STATUSES = ['pending', 'scheduled', 'trialing', 'active', 'past_due', 'lapsed', 'paused', 'cancelling', 'ended'] as const;
 export type MembershipStatus = (typeof MEMBERSHIP_STATUSES)[number];
 
 export const MEMBERSHIP_RULES = ['lock', 'grace', 'provider'] as const;
@@ -98,6 +99,18 @@ export interface Membership extends MemberTableName {
   cancelledBy: MembershipCancelledBy | null;
   /** When that cancel arrived (wave 0235). */
   cancelReceivedAt: number | null;
+  /** When it starts (wave 0260), where that is not when it was made; null otherwise. Read it through the server's `termStart`. */
+  startsAt: number | null;
+  /** The joining fee agreed, for a pay-link membership that starts later (wave 0260); null otherwise. */
+  joiningFee: string | null;
+  /** That it ended by a withdrawal (wave 0263): from the contract, or from a renewal in its cooling-off; null for any other end. */
+  withdrawal: 'contract' | 'renewal' | null;
+  /** The day a member's own pause ends, when it resumes by itself (wave 0261); null for a pause staff made, or none. */
+  pauseUntil: number | null;
+  /** What its pauses added to the minimum term, in milliseconds (wave 0261). Read it through the server's `minimumTermEnd`. */
+  termMovedBy: number;
+  /** The row key of who pays (wave 0260), in the member's own table; null when the member does. */
+  payerKey: string | null;
   needsLook: boolean;
   needsLookReason: string | null;
   /** Whether it holds its customer's live slot: every membership but an ended one. */
@@ -129,6 +142,12 @@ export interface MembershipStart extends MemberTableName {
   legalVersion?: string | null;
   legalAcceptedAt?: number | null;
   earlyStart?: boolean;
+  /** When it starts, where that is later than now. */
+  startsAt?: number | null;
+  /** The joining fee to charge on that day, for a pay-link membership. */
+  joiningFee?: string | null;
+  /** Who pays, where that is not the customer. */
+  payerKey?: string | null;
   /** A keyed hash of the address a live sign-up starts from. */
   startAddress?: string | null;
 }
@@ -167,6 +186,10 @@ export type MembershipMove = Partial<
     | 'endsOn'
     | 'cancelledBy'
     | 'cancelReceivedAt'
+    | 'startsAt'
+    | 'pauseUntil'
+    | 'termMovedBy'
+    | 'withdrawal'
     | 'needsLook'
     | 'needsLookReason'
   >
@@ -278,6 +301,10 @@ export interface MembershipCancelRequest extends MemberTableName {
   note: string | null;
   decidedBy: string | null;
   decidedAt: number | null;
+  /** The app's row that tells it of the request (wave 0262); null where it keeps none, or until it is made. */
+  rowKey: string | null;
+  /** What that row says; null while there is none. */
+  rowState: 'open' | 'decided' | null;
   doneAt: number | null;
   version: number;
   createdAt: number;
@@ -296,6 +323,35 @@ export interface MembershipPriceOffer {
   offeredAt: number;
   acceptedAt: number | null;
   closedAt: number | null;
+}
+
+export const MEMBERSHIP_PAUSE_STATES = ['unpaid', 'booked', 'running', 'over', 'dropped'] as const;
+export type MembershipPauseState = (typeof MEMBERSHIP_PAUSE_STATES)[number];
+
+/** A pause a member asked for (wave 0261). */
+export interface MembershipPause {
+  id: string;
+  membershipId: string;
+  connectionId: string;
+  /** The app's row that shows it. */
+  pauseKey: string | null;
+  periods: number;
+  fromAt: number;
+  untilAt: number;
+  /** Whether its days are added to the minimum term. */
+  movesTerm: boolean;
+  fee: string | null;
+  currency: string;
+  attemptId: string | null;
+  state: MembershipPauseState;
+  /** When the payment service was told to pause. */
+  toldAt: number | null;
+  tries: number;
+  /** A declined resume is tried again then; null when none waits. */
+  nextTryAt: number | null;
+  createdAt: number;
+  updatedAt: number;
+  endedAt: number | null;
 }
 
 /** A start refused: the customer holds a live membership of this table already. */
@@ -368,6 +424,12 @@ function membershipOf(row: Record<string, unknown>): Membership {
     endsOn: numOrNull(row['endsOn']),
     cancelledBy: row['cancelledBy'] === null || row['cancelledBy'] === undefined ? null : oneOf(MEMBERSHIP_CANCELLED_BY, row['cancelledBy'], 'form'),
     cancelReceivedAt: numOrNull(row['cancelReceivedAt']),
+    startsAt: numOrNull(row['startsAt']),
+    joiningFee: (row['joiningFee'] as string | null) ?? null,
+    withdrawal: row['withdrawal'] === 'contract' || row['withdrawal'] === 'renewal' ? row['withdrawal'] : null,
+    pauseUntil: numOrNull(row['pauseUntil']),
+    termMovedBy: Number(row['termMovedBy'] ?? 0),
+    payerKey: (row['payerKey'] as string | null) ?? null,
     needsLook: readBool(row['needsLook']),
     needsLookReason: (row['needsLookReason'] as string | null) ?? null,
     live: row['liveSlot'] !== null && row['liveSlot'] !== undefined,
@@ -488,9 +550,34 @@ function requestOf(row: Record<string, unknown>): MembershipCancelRequest {
     decidedBy: (row['decidedBy'] as string | null) ?? null,
     decidedAt: numOrNull(row['decidedAt']),
     doneAt: numOrNull(row['doneAt']),
+    rowKey: (row['rowKey'] as string | null) ?? null,
+    rowState: row['rowState'] === 'open' || row['rowState'] === 'decided' ? row['rowState'] : null,
     version: Number(row['version']),
     createdAt: Number(row['createdAt']),
     updatedAt: Number(row['updatedAt']),
+  };
+}
+
+function pauseOf(row: Record<string, unknown>): MembershipPause {
+  return {
+    id: String(row['id']),
+    membershipId: String(row['membershipId']),
+    connectionId: String(row['connectionId']),
+    pauseKey: (row['pauseKey'] as string | null) ?? null,
+    periods: Number(row['periods']),
+    fromAt: Number(row['fromAt']),
+    untilAt: Number(row['untilAt']),
+    movesTerm: readBool(row['movesTerm']),
+    fee: (row['fee'] as string | null) ?? null,
+    currency: String(row['currency']),
+    attemptId: (row['attemptId'] as string | null) ?? null,
+    state: oneOf(MEMBERSHIP_PAUSE_STATES, row['state'], 'over'),
+    toldAt: numOrNull(row['toldAt']),
+    tries: Number(row['tries']),
+    nextTryAt: numOrNull(row['nextTryAt']),
+    createdAt: Number(row['createdAt']),
+    updatedAt: Number(row['updatedAt']),
+    endedAt: numOrNull(row['endedAt']),
   };
 }
 
@@ -526,7 +613,7 @@ export function membershipsRepo(meta: MetaDb) {
   const repo = {
     /** A membership made, its customer's live slot taken in the same insert. Refused while the customer holds one already. */
     async start(input: MembershipStart, at: number = Date.now()): Promise<{ ok: true; membership: Membership } | SlotTaken> {
-      fits(input, [input.customerKey, input.planKey, input.memberKey], [input.priceRef]);
+      fits(input, [input.customerKey, input.planKey, input.memberKey, input.payerKey], [input.priceRef]);
       const slot = membershipSlot(input, input.customerKey, input.slotPerPlan === true ? input.planKey : null);
       const id = newId('mbr');
       try {
@@ -569,6 +656,9 @@ export function membershipsRepo(meta: MetaDb) {
             legalVersion: input.legalVersion ?? null,
             legalAcceptedAt: input.legalAcceptedAt ?? null,
             earlyStart: writeBool(meta, input.earlyStart === true),
+            startsAt: input.startsAt ?? null,
+            joiningFee: input.joiningFee ?? null,
+            payerKey: input.payerKey ?? null,
             needsLook: writeBool(meta, false),
             needsLookReason: null,
             liveSlot: slot,
@@ -640,6 +730,12 @@ export function membershipsRepo(meta: MetaDb) {
     /** Every membership of a customer in a member table, newest first. */
     async forCustomer(name: MemberTableName, customerKey: string): Promise<Membership[]> {
       const rows = await ofTable(name).where('customerKey', '=', customerKey).orderBy('createdAt', 'desc').orderBy('id', 'desc').execute();
+      return rows.map((row) => membershipOf(row as never));
+    },
+
+    /** Every membership a person pays for whose member is somebody else, newest first. */
+    async forPayer(name: MemberTableName, payerKey: string): Promise<Membership[]> {
+      const rows = await ofTable(name).where('payerKey', '=', payerKey).orderBy('createdAt', 'desc').orderBy('id', 'desc').execute();
       return rows.map((row) => membershipOf(row as never));
     },
 
@@ -1264,6 +1360,26 @@ export function membershipsRepo(meta: MetaDb) {
       return rows.map((row) => requestOf(row as never));
     },
 
+    /** Requests whose app row does not say yet what they are: open ones with no row, decided ones whose row still reads open. */
+    async requestsToTell(connectionId: string, limit = 200): Promise<MembershipCancelRequest[]> {
+      const rows = await db
+        .selectFrom('adminium_membership_cancel_requests')
+        .selectAll()
+        .where('connectionId', '=', connectionId)
+        .where((eb) => eb.or([eb.and([eb('state', '=', 'open'), eb('rowState', 'is', null)]), eb.and([eb('state', '<>', 'open'), eb('rowState', '=', 'open')])]))
+        .orderBy('receivedAt', 'desc')
+        .orderBy('id', 'desc')
+        .limit(limit)
+        .execute();
+      return rows.map((row) => requestOf(row as never));
+    },
+
+    /** The app's row of a request, and what it now says. Never the request's own version: its decision is not touched. */
+    async requestTold(id: string, rowKey: string, rowState: 'open' | 'decided'): Promise<boolean> {
+      const result = await db.updateTable('adminium_membership_cancel_requests').set({ rowKey, rowState }).where('id', '=', id).executeTakeFirst();
+      return affected(result.numUpdatedRows) > 0;
+    },
+
     /** An accepted end carried out: once. */
     async requestDone(id: string, at: number = Date.now()): Promise<boolean> {
       const result = await db.updateTable('adminium_membership_cancel_requests').set({ doneAt: at, updatedAt: at }).where('id', '=', id).where('doneAt', 'is', null).executeTakeFirst();
@@ -1301,6 +1417,73 @@ export function membershipsRepo(meta: MetaDb) {
     async closeOffers(membershipId: string, at: number = Date.now()): Promise<number> {
       const result = await db.updateTable('adminium_membership_price_offers').set({ closedAt: at }).where('membershipId', '=', membershipId).where('closedAt', 'is', null).where('acceptedAt', 'is', null).executeTakeFirst();
       return affected(result.numUpdatedRows);
+    },
+
+    // ─── Pauses a member makes (wave 0261) ──────────────────────────────────
+
+    /** A pause asked for. Null while the membership has one open already: two asked at once are never both kept. */
+    async addPause(input: Pick<MembershipPause, 'membershipId' | 'connectionId' | 'periods' | 'fromAt' | 'untilAt' | 'movesTerm' | 'fee' | 'currency'> & { state: 'unpaid' | 'booked' }, at: number = Date.now()): Promise<MembershipPause | null> {
+      const id = newId('mps');
+      try {
+        await db
+          .insertInto('adminium_membership_pauses')
+          .values({ id, ...input, movesTerm: writeBool(meta, input.movesTerm), pauseKey: null, attemptId: null, openSlot: input.membershipId, toldAt: null, tries: 0, nextTryAt: null, createdAt: at, updatedAt: at, endedAt: null })
+          .execute();
+      } catch (error) {
+        if (!isDuplicateKeyError(error)) throw error;
+        return null;
+      }
+      return repo.pause(id);
+    },
+
+    async pause(id: string): Promise<MembershipPause | null> {
+      const row = await db.selectFrom('adminium_membership_pauses').selectAll().where('id', '=', id).executeTakeFirst();
+      return row === undefined ? null : pauseOf(row as never);
+    },
+
+    /** A membership's pauses, newest first. */
+    async pausesOf(membershipId: string): Promise<MembershipPause[]> {
+      const rows = await db.selectFrom('adminium_membership_pauses').selectAll().where('membershipId', '=', membershipId).orderBy('fromAt', 'desc').orderBy('id', 'desc').execute();
+      return rows.map((row) => pauseOf(row as never));
+    },
+
+    /** The pause shown by an app's row of this key (in any app's table: the caller picks its own). */
+    async pausesByKey(connectionId: string, pauseKey: string): Promise<MembershipPause[]> {
+      const rows = await db.selectFrom('adminium_membership_pauses').selectAll().where('connectionId', '=', connectionId).where('pauseKey', '=', pauseKey).limit(50).execute();
+      return rows.map((row) => pauseOf(row as never));
+    },
+
+    /** What the hourly run looks at on a connection: every open pause, and every declined resume to try again. */
+    async pausesToStep(connectionId: string, limit = 1000): Promise<MembershipPause[]> {
+      const rows = await db
+        .selectFrom('adminium_membership_pauses')
+        .selectAll()
+        .where('connectionId', '=', connectionId)
+        .where((eb) => eb.or([eb('state', 'in', ['unpaid', 'booked', 'running']), eb('nextTryAt', 'is not', null)]))
+        .orderBy('updatedAt', 'asc')
+        .orderBy('id', 'asc')
+        .limit(limit)
+        .execute();
+      return rows.map((row) => pauseOf(row as never));
+    },
+
+    /** A pause moved, if it still stands in one of `from`: false when it moved already. Over or dropped, its slot is let go. */
+    async movePause(id: string, from: readonly MembershipPauseState[], move: Partial<Pick<MembershipPause, 'state' | 'pauseKey' | 'fromAt' | 'untilAt' | 'attemptId' | 'toldAt' | 'tries' | 'nextTryAt' | 'endedAt'>>, at: number = Date.now()): Promise<boolean> {
+      if (from.length === 0) return false;
+      const closed = move.state === 'over' || move.state === 'dropped';
+      const result = await db
+        .updateTable('adminium_membership_pauses')
+        .set({ ...move, ...(closed ? { openSlot: null, endedAt: move.endedAt ?? at } : {}), updatedAt: at } as never)
+        .where('id', '=', id)
+        .where('state', 'in', [...from])
+        .executeTakeFirst();
+      return affected(result.numUpdatedRows) > 0;
+    },
+
+    /** The memberships withdrawn from since `since` on a connection. */
+    async withdrawnSince(connectionId: string, since: number, limit = 200): Promise<Membership[]> {
+      const rows = await db.selectFrom('adminium_memberships').selectAll().where('connectionId', '=', connectionId).where('withdrawal', 'is not', null).where('endedAt', '>=', since).orderBy('endedAt', 'desc').limit(limit).execute();
+      return rows.map((row) => membershipOf(row as never));
     },
 
     /** The memberships that ended since `since` on a connection: the run's look at endings it did not make itself. */

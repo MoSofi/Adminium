@@ -48,6 +48,7 @@ import { privateFileHeaders } from '../../public-api/private-file.js';
 import type { ResolvedKey } from '../../public-api/resolve.js';
 import type { CompiledResource } from '../../public-api/scope.js';
 import { readByAnyone } from '../../public-api/visible-with.js';
+import { staysHere } from '../../special/outside.js';
 import { publicErrorReply, type PublicErrorCode } from './schema.js';
 
 /** How long a presigned address to a store lasts: minutes, and handed out again on every request. */
@@ -261,6 +262,8 @@ export function registerMedia(app: FastifyInstance, deps: MediaRouteDeps): void 
       ) {
         return none(reply);
       }
+      // Its table marked special since the link was signed: it plays no further.
+      if (await staysHere(deps.meta, [{ connectionId: file.entityConnectionId, table: file.entityTable }])) return none(reply);
       const mail = file.kind === MAIL_FILE_KIND ? ((await deps.mailFileServed?.(file.id)) ?? null) : undefined;
       if (mail === null) return none(reply);
       const headers = privateFileHeaders(file, { download: mail === 'download' });

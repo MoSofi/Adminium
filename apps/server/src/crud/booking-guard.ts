@@ -43,13 +43,15 @@
  * day, since one may run for days, and blocks new times only: a booking that
  * keeps its start and person is held only to what it newly takes.
  */
+import { occupiedColumns } from '@adminium/manifest';
 import { sql, type Kysely } from 'kysely';
 
 import type { BookingBusySource, TableBookingRule, TableOccupiesRule, BookingHoursTable } from '../connections/effective-schema.js';
 import type { PlainBooking } from './column-rules.js';
 import type { SourceDatabase } from '../connections/manager.js';
 import { ConflictError, ValidationFailedError } from '../errors.js';
-import { minutesOf, numberOf, slotInstant, withNamedLock, type GuardTarget } from './capacity-guard.js';
+import { minutesOf, numberOf, slotInstant, type GuardTarget } from './capacity-guard.js';
+import { withNamedLocks, type NamedLock } from './capacity/locks.js';
 import type { Row } from './mask.js';
 import { venueClock, wallTimeToInstant } from './venue-time.js';
 
@@ -83,15 +85,17 @@ export const isPlain = (rule: TableBookingRule | PlainRule): rule is PlainRule =
 
 /** The columns that place a row: where it sits and whose time it takes. */
 const placing = (rule: TableBookingRule | PlainRule): string[] =>
-  isPlain(rule) ? [rule.plain.start, rule.plain.minutes, rule.plain.end, rule.plain.day, rule.plain.until, rule.plain.resource].filter((column): column is string => column !== undefined) : [rule.start, rule.minutes, ...(rule.buffer === undefined ? [] : [rule.buffer]), rule.resource, rule.kind];
+  isPlain(rule) ? [rule.plain.start, rule.plain.minutes, rule.plain.end, rule.plain.day, rule.plain.until, ...occupiedColumns(rule.plain)].filter((column): column is string => column !== undefined) : [rule.start, rule.minutes, ...(rule.buffer === undefined ? [] : [rule.buffer]), rule.resource, rule.kind];
 
 /** The column a refusal about the row's time is told against. */
-export const bookingColumn = (rule: TableBookingRule | PlainRule): string => (isPlain(rule) ? (rule.plain.start ?? rule.plain.day ?? rule.plain.resource) : rule.start);
+export const bookingColumn = (rule: TableBookingRule | PlainRule): string => (isPlain(rule) ? (rule.plain.start ?? rule.plain.day ?? occupiedColumns(rule.plain)[0]!) : rule.start);
 
 /** What a write asks of the guard: the placement checks, the overlap, or nothing. */
 export interface BookingNeed {
   /** Where the row sits moved (or it is new): hours, closures, window, overlap. */
   placement: boolean;
+  /** The plain rule: which of the row's resources are judged — all it names, or the one a change gave it. */
+  resources?: readonly string[];
 }
 
 /** Whether a column's new value differs from the stored one (a start compared as an instant). */
@@ -112,15 +116,34 @@ export function bookingNeed(rule: TableBookingRule | PlainRule, values: Row, bef
   const row = before === null ? values : { ...before, ...values };
   if (!bookingCounts(rule, row)) return null;
   // A plain row with no resource, or no time yet, takes nothing: a visit waiting for its day.
-  if (isPlain(rule) && (empty(row[rule.plain.resource]) || empty(row[rule.plain.start ?? rule.plain.day ?? '']))) return null;
+  if (isPlain(rule)) return plainNeed(rule, values, row, before);
   if (before === null) return { placement: true };
   const placement = placing(rule).some((column) => moved(rule, column, values, before));
   if (placement) return { placement: true };
   if (bookingCounts(rule, before)) return null;
   // Moved in from a state the rule places from (an offer taken): judged as a new booking.
-  if (!isPlain(rule) && (rule.placedFrom ?? []).includes(String(before[rule.countWhere.column]))) return { placement: true };
+  if ((rule.placedFrom ?? []).includes(String(before[rule.countWhere.column]))) return { placement: true };
   // Counted again (a cancelled visit re-booked): only the overlap is asked.
   return { placement: false };
+}
+
+/**
+ * What a write asks of the plain rule: every resource the row names when its
+ * time moves, or when it starts to count; else only the one it was just
+ * given — a stand-in put on a class is asked for the stand-in's time, never
+ * again for the room the class was in all along.
+ */
+function plainNeed(rule: PlainRule, values: Row, row: Row, before: Row | null): BookingNeed | null {
+  if (empty(row[rule.plain.start ?? rule.plain.day ?? ''])) return null;
+  const named = occupiedColumns(rule.plain).filter((column) => !empty(row[column]));
+  if (named.length === 0) return null;
+  if (before === null) return { placement: true, resources: named };
+  const time = [rule.plain.start, rule.plain.minutes, rule.plain.end, rule.plain.day, rule.plain.until].filter((column): column is string => column !== undefined);
+  const counted = bookingCounts(rule, before);
+  if (time.some((column) => moved(rule, column, values, before))) return { placement: true, resources: named };
+  const given = named.filter((column) => moved(rule, column, values, before));
+  if (given.length > 0) return { placement: true, resources: counted ? given : named };
+  return counted ? null : { placement: false, resources: named };
 }
 
 /** Whether a write could need the guard at all, before the stored row is read. */
@@ -129,24 +152,37 @@ export function touchesBooking(rule: TableBookingRule | PlainRule, values: Row):
   return [...placing(rule), ...(counted === undefined ? [] : [counted])].some((column) => has(values, column));
 }
 
-/** The venue day a row will hold, or null when its start is not a time. */
-export function bookingDay(rule: TableBookingRule | PlainRule, row: Row, zone: string): string | null {
-  // A plain rule's rows may run past midnight, so its lock is the resource's, not a day's: every writer of that resource takes turns.
-  if (isPlain(rule)) return empty(row[rule.plain.resource]) ? null : `of|${keyOf(row[rule.plain.resource])}`;
+/**
+ * What a row is locked by: the venue day it will hold, or — for the plain
+ * rule, whose rows may run past midnight — each resource it takes, so every
+ * writer of that resource takes turns. Empty when the row's start is not a
+ * time, or it takes nothing.
+ */
+export function lockDays(rule: TableBookingRule | PlainRule, row: Row, zone: string): string[] {
+  if (isPlain(rule)) {
+    // The first resource keeps the name a rule of one has always had; the second says its column, so teacher 5 and room 5 never wait for each other.
+    return occupiedColumns(rule.plain).flatMap((column, n) => (empty(row[column]) ? [] : [n === 0 ? `of|${keyOf(row[column])}` : `of|${column}|${keyOf(row[column])}`]));
+  }
   const instant = slotInstant(row[rule.start]);
-  return instant === null ? null : venueClock(instant, zone).day;
+  return instant === null ? [] : [venueClock(instant, zone).day];
 }
 
-/** Run `write` holding the venue day, inside one transaction. */
+/** Whether two looks at a row name the same locks. */
+export const sameDays = (a: readonly string[], b: readonly string[]): boolean => a.length === b.length && a.every((day, n) => day === b[n]);
+
+/** The locks of a row's days: taken with a write's others, in one call and one order. */
+export const bookingLocks = (target: { connectionId: string; table: { id: string } }, days: readonly string[]): NamedLock[] => days.map((day) => ({ name: bookingLockName(target, day), busy: 'BOOKING_BUSY' as const }));
+
+/** Run `write` holding the row's days, all taken in one call, inside one transaction. */
 export function withBookingLock<T>(
   target: GuardTarget,
-  day: string,
+  days: readonly string[],
   write: (db: Db) => Promise<T>,
 ): Promise<T> {
-  return withNamedLock(target, bookingLockName(target, day), 'BOOKING_BUSY', write);
+  return withNamedLocks(target, bookingLocks(target, days), write);
 }
 
-/** The name of a table's lock for one day's bookings: one writer at a time places a row on that day. */
+/** The name of a table's lock for one day's bookings, or one resource's: one writer at a time places a row there. */
 export function bookingLockName(target: { connectionId: string; table: { id: string } }, day: string): string {
   return `${target.connectionId}|${target.table.id}|booking|${day}`;
 }
@@ -177,9 +213,13 @@ const FIELD_CODES: Record<Refusal, string> = {
  * `days`: the row is a span of whole days, and the sentence says so. Nothing of the row in the way is told —
  * not its key, not its days: the caller may not be able to read it. `by`, for
  * staff only: whether a booking, its buffer or a busy time is in the way.
+ * `resource`: which of a row's two resources is taken, by its column.
  */
-export function bookingRefusal(reason: Refusal, column: string, days = false, by?: TakenBy): Error {
-  if (reason === 'BOOKING_TAKEN') return new ConflictError(days ? 'Those days overlap another entry.' : 'That time has just gone.', 'BOOKING_TAKEN', { column, ...by });
+export function bookingRefusal(reason: Refusal, column: string, days = false, by?: TakenBy, resource?: string): Error {
+  if (reason === 'BOOKING_TAKEN') {
+    const said = days ? 'Those days overlap another entry.' : 'That time has just gone.';
+    return new ConflictError(resource === undefined ? said : `${said.slice(0, -1)}: "${resource}" is taken then.`, 'BOOKING_TAKEN', { column, ...(resource === undefined ? {} : { resource }), ...by });
+  }
   if (reason === 'BOOKING_CLOSED') return new ConflictError('That day is closed.', 'BOOKING_CLOSED', { column });
   const message =
     reason === 'BOOKING_NOT_OFFERED'
@@ -779,7 +819,11 @@ export async function checkBooking(
   input: Omit<BookingCheck, 'isPublic'>,
 ): Promise<Row> {
   if (isPlain(rule)) {
-    await checkPlain(rule.plain, target, input);
+    const { hours: _hours, shared: _shared, ...rest } = rule.plain;
+    const columns = occupiedColumns(rule.plain);
+    // Two resources are judged one after the other, each named by its refusal; one is judged as it always was.
+    if (columns.length === 1) await checkPlain({ ...rule.plain, resource: columns[0]! }, target, input);
+    else for (const resource of input.need.resources ?? columns) await checkPlain({ ...rest, resource, named: true }, target, input);
     return {};
   }
   const zone = target.timezone ?? 'UTC';
@@ -863,13 +907,14 @@ const PLAIN_REACH_DAYS = PLAIN_LONGEST_DAYS + 1;
  * rule says rows share the time. Neighbours are read a little wide and
  * compared here, as a booking's are: text times do not sort on every engine.
  */
-async function checkPlain(rule: TableOccupiesRule, target: GuardTarget, input: Omit<BookingCheck, 'isPublic'>): Promise<void> {
+async function checkPlain(rule: Omit<TableOccupiesRule, 'resource'> & { resource: string; named?: true }, target: GuardTarget, input: Omit<BookingCheck, 'isPublic'>): Promise<void> {
   const { db } = target;
   const zone = target.timezone ?? 'UTC';
   const row = input.row;
   const resource = row[rule.resource];
   if (empty(resource)) return;
   const column = rule.start ?? rule.day ?? rule.resource;
+  const taken = (days = false) => bookingRefusal('BOOKING_TAKEN', column, days, undefined, rule.named === true ? rule.resource : undefined);
   let day: string;
   let span: { start: number; end: number } | null = null;
   // A span of whole days: its last day, or null while it has no end.
@@ -938,14 +983,14 @@ async function checkPlain(rule: TableOccupiesRule, target: GuardTarget, input: O
       // Compared again here, as the days the driver hands back: both ends are counted, and no end is open for good.
       const from = dateOf(other[rule.day as string]);
       const to = empty(other[until]) ? null : dateOf(other[until]);
-      if ((last === null || from <= last) && (to === null || to >= day)) throw bookingRefusal('BOOKING_TAKEN', column, true);
+      if ((last === null || from <= last) && (to === null || to >= day)) throw taken(true);
       continue;
     }
-    if (span === null) throw bookingRefusal('BOOKING_TAKEN', column);
+    if (span === null) throw taken();
     const theirs = slotInstant(other[rule.start as string]);
     if (theirs === null) continue;
     const ends = rule.end !== undefined ? (slotInstant(other[rule.end])?.getTime() ?? theirs.getTime()) : theirs.getTime() + Math.max(0, Number(other[rule.minutes as string] ?? 0)) * 60_000;
-    if (theirs.getTime() < span.end && ends > span.start) throw bookingRefusal('BOOKING_TAKEN', column);
+    if (theirs.getTime() < span.end && ends > span.start) throw taken();
   }
 }
 

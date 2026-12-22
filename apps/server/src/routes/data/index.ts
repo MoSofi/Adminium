@@ -12,6 +12,8 @@
  */
 
 import { refuseDeskWrite } from '../../desk/gate.js';
+import type { SpecialRemover } from '../../special/remove.js';
+import { assertSpecialRoute } from '../../special/wall.js';
 import { onceFor } from './once.js';
 import type { FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
@@ -128,6 +130,8 @@ import { TreeCheckRefused } from '../../public-api/tree-checks.js';
 import { staffTreeRules } from './tree.js';
 import { declaredColumns, expectColumnOf, priceCheck, staffRetryKey } from './staff-quote.js';
 import { RuleNotBuiltError } from '../../crud/unbuilt-rules.js';
+import { timetableTables, timetableTarget } from '../../timetable/plan.js';
+import { previewTimetable, previewed, type TimetablePreview } from '../../timetable/preview.js';
 import { scrubRefusal, scrubUnreadRefusal } from './refusal-scrub.js';
 import { refusalTableOf } from '../../crud/refusal-table.js';
 import { clientKeySecret } from '../public/tree.js';
@@ -276,6 +280,8 @@ export interface DataRoutesDeps {
    * address as the public side keys it. Absent: only locks kept by the row.
    */
   secret?: string | undefined;
+  /** Removes one row of a special table, with its files and what belongs to it (`special/remove.ts`). Absent: none is removed here. */
+  removeSpecial?: SpecialRemover | undefined;
 }
 
 /** What the PATCH's body carries; a record's action sends a part of it. */
@@ -585,8 +591,10 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
       if (typeof row !== 'object' || row === null || Array.isArray(row)) return row;
       return { ...Object.fromEntries(table.primaryKey.map((column) => [column, (row as Row)[column]])), _handedOver: true };
     };
-    app.addHook('preSerialization', async (request, _reply, payload) => {
+    app.addHook('preSerialization', async (request, reply, payload) => {
       const ctx = limitedOf.get(request);
+      // A special row is kept by no browser and no proxy: each look at it asks, and is written down.
+      if (ctx?.table.table?.special !== undefined) void reply.header('cache-control', 'no-store');
       // Only the logged doors show a logged row, and a write is not one of them.
       if (ctx !== undefined && request.method !== 'GET' && ctx.table.table.readLog !== undefined && typeof payload === 'object' && payload !== null) {
         const reply = payload as { data?: unknown; children?: unknown };
@@ -673,6 +681,8 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
       // Identifier resolution FIRST, then RBAC on the resolved name.
       const table = view.table(tableParam);
       const permission = `table:${connectionId}:${table.id}:${action}`;
+      // A special table takes three of these routes, asked in one way: refused here for every other (`special/wall.ts`).
+      assertSpecialRoute(request, table);
       if (!(await request.can(permission))) {
         await app.rbac.audit(request, {
           category: 'rbac',
@@ -4093,9 +4103,27 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
         // The desk's booking summary: the nights a price by the night is made of.
         const nights = await quoteNights(ctx.db, tableRulesFor({ view: ctx.view, table: ctx.table }), tree.outcome.root, async () => (await connectionTenantConfig(meta, ctx.connectionId))?.currency ?? null, (column) => ctx.readTable.columns.get(column)?.secret === false && (ctx.readTable.columns.get(column)?.masked !== true || ctx.unmasked) && !readsHidden(ctx.readView, tableRulesFor({ view: ctx.view, table: ctx.table })?.perNight));
         const told = await answersFor((permission) => request.can(permission), tree.outcome.postings);
-        return { data: staffRow(ctx.dialect, tree.outcome.root, ctx.readTable, ctx.unmasked), children: shown, ...(nights === undefined ? {} : { nights }), ...(told === undefined ? {} : { postings: told }), ...(await pricedAs(request, ctx, tree.outcome.adjusted, tree.outcome.rows)), ...(await paidAs(request, ctx, treeRows(tree.outcome), tree.outcome.postings, true)) };
+        return { data: staffRow(ctx.dialect, tree.outcome.root, ctx.readTable, ctx.unmasked), children: shown, ...(nights === undefined ? {} : { nights }), ...(told === undefined ? {} : { postings: told }), ...(await pricedAs(request, ctx, tree.outcome.adjusted, tree.outcome.rows)), ...(await paidAs(request, ctx, treeRows(tree.outcome), tree.outcome.postings, true)), ...(await timetableOf(request, ctx, tree.outcome.root, true)) };
       },
     );
+
+    /**
+     * What the save of a weekly slot or a closure would do to the rows of its
+     * timetable, for a caller who may read those rows: their own places' rows,
+     * the rest as a count. Nothing for any other table.
+     */
+    async function timetableOf(request: FastifyRequest, ctx: DataContext, saved: Row, isNew: boolean): Promise<{ timetable?: TimetablePreview }> {
+      const found = timetableTables(ctx.view).flatMap((one) => {
+        const kind = previewed(one, ctx.table.id);
+        return kind === null ? [] : [{ ...one, kind }];
+      })[0];
+      if (found === undefined || !(await request.can(`table:${ctx.connectionId}:${found.table.id}:read`))) return {};
+      const zone = (await connectionTenantConfig(meta, ctx.connectionId))?.timezone ?? 'UTC';
+      const target = timetableTarget({ connectionId: ctx.connectionId, view: ctx.view, table: found.table, rule: found.rule, db: ctx.db, dialect: ctx.dialect, zone });
+      // A quote of a new row holds a key the save will not have: no stored row is taken for it.
+      const row = isNew ? { ...saved, ...Object.fromEntries(ctx.table.primaryKey.map((column) => [column, null])) } : saved;
+      return { timetable: await previewTimetable(target, found.kind, row, new Date(), (keys) => reachedKeys(ctx.rows, ctx.db, found.table.id, found.table.primaryKey[0]!, keys)) };
+    }
 
     /**
      * A STAFF FORM'S CHANGE TRIED FIRST — the desk's Edit of a booking: the
@@ -4190,7 +4218,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
           ctx.readTable.columns.get(column)?.secret === false && (ctx.readTable.columns.get(column)?.masked !== true || ctx.unmasked) && !readsHidden(ctx.readView, tableRulesFor({ view: ctx.view, table: ctx.table })?.perNight);
         const nights = await quoteNights(ctx.db, tableRulesFor({ view: ctx.view, table: ctx.table }), outcome.after, async () => (await connectionTenantConfig(meta, ctx.connectionId))?.currency ?? null, readable);
         const told = await answersFor((permission) => request.can(permission), outcome.postings);
-        return { data: staffRow(ctx.dialect, after, ctx.readTable, ctx.unmasked), children: shown, ...(nights === undefined ? {} : { nights }), ...(told === undefined ? {} : { postings: told }), ...(await pricedAs(request, ctx, outcome.adjusted)), ...(outcome.after === null || outcome.after === undefined ? {} : await paidAs(request, ctx, [{ table: ctx.table, row: outcome.after }], outcome.postings, true)) };
+        return { data: staffRow(ctx.dialect, after, ctx.readTable, ctx.unmasked), children: shown, ...(nights === undefined ? {} : { nights }), ...(told === undefined ? {} : { postings: told }), ...(await pricedAs(request, ctx, outcome.adjusted)), ...(outcome.after === null || outcome.after === undefined ? {} : await paidAs(request, ctx, [{ table: ctx.table, row: outcome.after }], outcome.postings, true)), ...(await timetableOf(request, ctx, outcome.after, false)) };
       },
     );
 
@@ -4554,6 +4582,13 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
         const pk = parseRecordId(ctx.table, request.params.recordId);
         const before = await startRow(ctx, pk, 'delete');
         if (before === undefined) throw new NotFoundError('Record not found.', { pk });
+        // A special row goes for good, with its files: no undo, no kept copy, and one line that says it went (`special/remove.ts`).
+        if (ctx.table.table.special !== undefined) {
+          if (request.query.dryRun === true) return { references: [], requiresConfirm: false };
+          if (deps.removeSpecial === undefined || !(await deps.removeSpecial(ctx.connectionId, ctx.table, before))) throw new NotFoundError('Record not found.', { pk });
+          await app.rbac.audit(request, { category: 'data', action: 'record.delete', connectionId: ctx.connectionId, entity: recordRef(ctx, pk) });
+          return { data: pk, undoToken: null };
+        }
         const context = requestWriteContext(request, 'dashboard');
         /*
          * A delete the table's states refuse — a numbered invoice, an accepted

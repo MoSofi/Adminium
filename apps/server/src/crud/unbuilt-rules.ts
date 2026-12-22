@@ -253,6 +253,10 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'table.occupies',
   // A place booked by what a person holds: the judge and the one save (book/), and every other writer kept out (book/gate.ts).
   'table.book',
+  // …or two resources at once, each under its own lock (crud/booking-guard.ts plainNeed).
+  'table.occupies.two',
+  // Dated rows made from weekly slots by a job (timetable/run.ts), their moments worked out in every save (timetable/fill.ts).
+  'table.timetable',
   // A table of leave requests: held to its one door, which answers 501 for a person's write until the leave save is built (crud/write-service.ts, leave/gate.ts).
   'table.leave',
   // The setting behind HR's absence-by-team report and the Overview's figure by team (leave/figures.ts absenceByTeamOn).
@@ -346,8 +350,14 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   // Reached only by a role that names the table (rbac/permissions.ts grantApplies); every open logged first (crud/read-log-door.ts).
   'table.access',
   'table.readLog',
+  // The logged door made narrower, and every other way out shut (special/wall.ts); its rows written and deleted by the health and proof doors alone.
+  'table.special',
+  'health',
+  'addOn.forms.health',
   // A row hung on a private row, read and written by the people that private row names (crud/row-limit.ts someone()).
   'belongs.throughPrivate',
+  // A listing counted around the day of a moment, on the business's calendar: in the row test (crud/row-limit.ts listed()).
+  'belongs.near',
   // A shape-built table's create held to a condition on a column the app added (shapes.ts createDifferences).
   'shape.create',
   // A removal's reason, taken by every person's door and written into its audit entry; a removed row read through a row it linked
@@ -701,6 +711,14 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'roles.secondFactor',
   // A membership's withdrawal by what its plan sells (memberships/actions.ts withdrawalEnded; public-api/holds.ts firstAccessOf).
   'memberships.content',
+  // A membership that starts after the withdrawal period (memberships/terms.ts startAfterWithdrawal; memberships/signup.ts).
+  'memberships.startsAt',
+  // A payer who is not the member (routes/public/memberships.ts start `for`; memberships/who.ts payerOf).
+  'memberships.payer',
+  // A pause the member makes themself, resumed by the hourly run (memberships/pauses.ts).
+  'memberships.memberPause',
+  // A serious-reason cancel told to the app (memberships/request-rows.ts).
+  'memberships.requests',
   // A signed-in person's own data downloaded (routes/public/index.ts GET /public/account/data).
   'publicAccess.download',
   // A child of a list anyone reads (public-api/visible-with.ts visibilityOf, an open chain).

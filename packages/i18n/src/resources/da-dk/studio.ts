@@ -5580,8 +5580,8 @@ export default {
         "stateUntil": "Hvert medlemskab slutter ved udgangen af sin periode, bestilt {date}: {count, plural, one {# medlemskab} other {# medlemskaber}} indtil videre. Kan fortrydes indtil {until}.",
         "tooLate": "Dagen for at fortryde er gået.",
         "nothingToUndo": "Der er intet at fortryde.",
-        "pausedAtOnce": "Et sat-på-pause medlemskab betalt med kort ophører straks hos betalingstjenesten. De betalte dage løber stadig, men det kan ikke fortrydes for det.",
-        "undoneExcept": "Fortrudt, undtagen {count, plural, one {# medlemskab på pause: det} other {# medlemskaber på pause: de}} blev afsluttet hos betalingstjenesten og ophører stadig, når de betalte dage løber ud."
+        "pausedAtOnce": "Et medlemskab betalt via PayPal ophører straks hos PayPal, og et sat-på-pause medlemskab betalt med kort hos dets betalingstjeneste. De betalte dage løber stadig, men det kan ikke fortrydes for dem.",
+        "undoneExcept": "Fortrudt, undtagen {count, plural, one {# medlemskab: det} other {# medlemskaber: de}} blev afsluttet hos betalingstjenesten og ophører stadig, når de betalte dage løber ud."
       },
       "fail": "Når en fornyelse mislykkes",
       "failHelp": "Der er ingen forvalg. Vælg det, der passer til din forretning.",
@@ -5645,6 +5645,7 @@ export default {
         "ended": "Afsluttet",
         "ending": "Slutter",
         "firstPayment": "Venter på første betaling",
+        "scheduled": "Starter senere",
         "lapsed": "Bortfaldet",
         "pastDue": "Forfalden",
         "paused": "På pause",
@@ -5874,7 +5875,8 @@ export default {
         "foundPeople": "{count, plural, one {# post} other {# poster}} om, hvor de blev fundet, i {label}, med de e-mails, der fortalte dem det",
         "reviews": "{count, plural, one {# anmeldelse} other {# anmeldelser}} i {label}, beholdt uden navn",
         "shippingLabels": "{count, plural, one {# fil med forsendelseslabel} other {# filer med forsendelseslabels}}",
-        "surfaceInvites": "{count, plural, one {# invitation til en kundeflade} other {# invitationer til kundeflader}}"
+        "surfaceInvites": "{count, plural, one {# invitation til en kundeflade} other {# invitationer til kundeflader}}",
+        "special": "{count, plural, one {# post opbevaret for sig, med sin fil} other {# poster opbevaret for sig, med deres filer}}: helbredssvar, dokumentation"
       },
       "stays": {
         "forGood": "Gemmes for altid.",

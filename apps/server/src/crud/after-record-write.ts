@@ -83,6 +83,8 @@ export interface RecordWriteEvent {
   origin: AutomationOrigin;
   /** The rule whose own write caused this — the loop guard's first test. */
   ruleId?: string | null | undefined;
+  /** Written by a timetable itself (`timetable/run.ts`): heard by everybody but the timetable. */
+  timetable?: true | undefined;
   /** Automation hops so far; the matcher refuses past 3. */
   hops?: number | undefined;
   occurredAt?: number | undefined;
@@ -167,6 +169,10 @@ declare module 'fastify' {
     linkFills: { onRecordEvent(event: RecordWriteEvent): Promise<void> };
     /** A class, a booking, a mark or a sale written: what Adminium keeps of the bookings is looked at, by a job (`book/keep.ts`). Never throws. */
     bookKeep: { onRecordEvent(event: RecordWriteEvent): Promise<void> };
+    /** Something a weekly timetable reads was written: its dated rows are brought into step, by a job (`timetable/run.ts`). Never throws. */
+    timetableRows: { onRecordEvent(event: RecordWriteEvent): Promise<void>; ask(connectionId: string): Promise<void> };
+    /** A row a proof was handed in for was written: the file goes when the row is no longer open (`special/proofs.ts`). Never throws. */
+    proofRows: { onRecordEvent(event: RecordWriteEvent): Promise<void> };
     /** A written row whose calendar event may be out of date is marked for the sync (`calendar-sync/`); decorated by compose. Never throws. */
     calendarRows: { onRecordEvent(event: RecordWriteEvent): Promise<void> };
     /** A person set up a second factor or took it off: the staff rows naming them say so (`crud/second-factor.ts`). Never throws. */
@@ -311,6 +317,9 @@ export async function emitRecordEvent(app: FastifyInstance, event: RecordWriteEv
   if (event.action !== 'delete' && app.hasDecorator('issueRows')) await app.issueRows.onRecordEvent(event);
   if (event.action !== 'delete' && app.hasDecorator('linkFills')) await app.linkFills.onRecordEvent(event);
   if (event.action !== 'delete' && app.hasDecorator('bookKeep')) await app.bookKeep.onRecordEvent(event);
+  if (app.hasDecorator('timetableRows')) await app.timetableRows.onRecordEvent(event);
+  // A row somebody handed in a proof for (`special.proof`), no longer open: the file goes with the decision. Never throws.
+  if (event.action !== 'create' && app.hasDecorator('proofRows')) await app.proofRows.onRecordEvent(event);
   // A booking written, or a row a booking's calendar title reads: marked, and a job makes the event right. Never throws.
   if (app.hasDecorator('calendarRows')) await app.calendarRows.onRecordEvent(event);
   // A desk's hours, closed days or targets written: its running clocks count on them from then, by a job. Never throws.

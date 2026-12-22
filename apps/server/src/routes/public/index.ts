@@ -138,6 +138,8 @@ import { createPublicRow } from '../../public-api/create-row.js';
 import { customerHostIn, guestBaseOfKey, guestBaseOn } from '../../public-api/guest-base.js';
 import { registerMembershipsPublic, type MembershipsPublicDeps } from './memberships.js';
 import { registerQuizPublic } from './quiz.js';
+import { registerHealthPublic, type HealthPublicDeps } from './health.js';
+import { registerProofsPublic, type ProofPublicDeps } from './proofs.js';
 import { CANCEL_FORM_JOB_KIND, cancelFormPayload, registerCancelFormJob, runCancelForm, type CancelFormDeps } from '../../memberships/cancel-form.js';
 import type { NotificationPublisher } from '../../notifications/notify.js';
 import { customerFeedNonces, customerFeedOf, makeCustomerFeedToken } from '../../calendar/customer-feed.js';
@@ -453,6 +455,8 @@ export interface PublicRoutesDeps {
   reviews?: { installs: () => Promise<AddOnInstalls>; readInstalls?: (() => Promise<AddOnInstalls>) | undefined } | undefined;
   /** The quiz door (plan 92, LA4): what is installed, for a host's quiz word. Absent = no quiz door. */
   quizzes?: { installs: () => Promise<AddOnInstalls> } | undefined;
+  /** Health questions, and proofs handed in for a row (`health.ts`, `proofs.ts`). Absent = neither door. */
+  special?: (Pick<HealthPublicDeps, 'installs' | 'vouched' | 'noticeReady'> & Pick<ProofPublicDeps, 'storage' | 'uploads' | 'columns' | 'log'> & { /** Takes what is kept apart about a person who deletes their details (`special/person.ts`). */ forget: (rows: readonly { connectionId: string; table: string; key: string }[]) => Promise<number> }) | undefined;
   /** The calendar sync: rows a forgetting blanked put a name in staff calendars, and are written again without it. */
   calendars?: { onErased(input: { address: string; rows: readonly { connectionId: string; table: string; key: string }[] }): Promise<unknown> } | undefined;
   /** Paying from an app's own screens (`payments/public-pay.ts`). Absent = this server takes no payments from the public API. */
@@ -461,7 +465,7 @@ export interface PublicRoutesDeps {
   cardTesting?: Pick<CardTesting, 'countStart' | 'pausedUntil'> | undefined;
   /** Memberships from an app's page (`routes/public/memberships.ts`). Absent = no memberships here. */
   memberships?:
-    | (Pick<MembershipsPublicDeps, 'signup' | 'service' | 'refund' | 'currencyOf' | 'settingOf'> & {
+    | (Pick<MembershipsPublicDeps, 'signup' | 'service' | 'refund' | 'refundPause' | 'currencyOf' | 'settingOf'> & {
         /** Who hears of a cancel form that matched no membership by itself, and the app's name they know. */
         staff?: { hub?: NotificationPublisher | undefined; appName?: (connectionId: string, appKey: string) => Promise<string> } | undefined;
       })
@@ -7000,6 +7004,27 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
       };
     };
 
+    /** The key of a child the person of this session follows now, as their guardian; null once it has replied. */
+    const followedChild = async (reply: FastifyReply, ok: { key: ResolvedKey; session: PublicSessionContext | null }, child: string): Promise<string | null> => {
+      // The guardian's own proved session (`person` has checked it), and a link of theirs that reaches the child now.
+      const session = ok.session;
+      const identity = session === null || session.guardian !== undefined || session.level !== 'verified' ? undefined : ok.key.scope.byRef.get(session.grant.ref);
+      const view = await viewFor(ok.key.connectionId);
+      if (session === null || identity?.guardians === undefined || view === null) {
+        fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such resource.');
+        return null;
+      }
+      const { db, dialect } = await manager.data(ok.key.connectionId);
+      const value = await linkedStudent({ db: db as never, view, dialect }, identity.guardians, String(session.grant.value), child.trim());
+      const table = view.table(identity.table);
+      const rows = value === null ? [] : ((await db.selectFrom(table.id).selectAll().where((eb) => eb(db.dynamic.ref(session.grant.column), '=', value as never)).limit(2).execute()) as Row[]);
+      if (rows.length !== 1) {
+        fail(reply, 403, 'PUBLIC_NOT_GUARDIAN', 'You do not follow this person.');
+        return null;
+      }
+      return rowKeyOf(table, rows[0]!);
+    };
+
     /* ---------------------------------------------------------------- quizzes */
 
     // A student's goes at the quiz a host row holds, through their own signed-in session (plan 92, LA4; `quiz.ts`).
@@ -7068,6 +7093,24 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
           return { table: account.found.table, row: account.row, sessionEnds };
         },
       });
+    }
+
+    /* ------------------------------------------------ health questions, and proofs */
+
+    if (deps.special !== undefined) {
+      /** The signed-in person, as the people's table holds them; null once it has replied. */
+      const person: HealthPublicDeps['person'] = async (request, reply, ok) => {
+        const account = await accountOf(request, reply, ok);
+        if (account === null) return null;
+        if (account.row !== null && account.found.table.primaryKey.length === 1) return { table: account.found.table, row: account.row };
+        fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such resource.');
+        return null;
+      };
+      const about: HealthPublicDeps['audit'] = (request, ok, action, changes, at) =>
+        auditWrite(request, ok, action, changes, { connectionId: ok.key.connectionId, table: at.table, pk: { person: at.personKey }, label: at.personKey });
+      const shared = { ...deps.special, meta, manager, gate: (request: FastifyRequest, reply: FastifyReply, limit: PublicLimit) => gate(request, reply, limit), fail, preflight, person, audit: about };
+      registerHealthPublic(app as unknown as FastifyInstance, { ...shared, childOf: (_request, reply, ok, child) => followedChild(reply, ok, child) });
+      await registerProofsPublic(app as unknown as FastifyInstance, shared);
     }
 
     /* -------------------------------------------------------------- guardians */
@@ -7879,6 +7922,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
           }
           return { customerKey: rowKeyOf(account.found.table, account.row), email };
         },
+        childOf: (_request, reply, ok, child) => followedChild(reply, ok, child),
         readTable: async (request, ok, table) => {
           const resource = [...ok.key.scope.byRef.values()].find((one) => one.table === table && one.actions.has('read') && one.kind === 'records');
           const found = resource === undefined ? null : await resolveResource(request, unread, ok, resource.ref, 'read');
@@ -8310,6 +8354,15 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
           } catch (error) {
             request.log.warn({ err: error }, 'a forgotten person\'s own links could not all be stopped');
             if (lostRace(error)) return busy(reply);
+            return fail(reply, 409, 'PUBLIC_WRITE_REFUSED', 'That write was refused.');
+          }
+        }
+        // What the law protects most goes before anything else, its files with it: refused as a whole while one will not go.
+        if (deps.special !== undefined && found.table.primaryKey.length === 1) {
+          try {
+            await deps.special.forget([{ connectionId: ok.key.connectionId, table: found.table.id, key: String(row[found.table.primaryKey[0]!]) }]);
+          } catch {
+            request.log.warn({ table: found.table.id }, 'a forgotten person\'s special rows could not all be removed');
             return fail(reply, 409, 'PUBLIC_WRITE_REFUSED', 'That write was refused.');
           }
         }

@@ -2,6 +2,15 @@
 
 # Manifest spec: Whose a row is
 
+It judges the person alone, never the people they lead, and `all` takes it in place of a `while`.
+It holds on every door the reach holds on (a change on a page, a bulk edit, a file brought in, a
+record's button): a row it leaves out is a row that is not there to them (`404`, and a file's line
+is not matched). It also judges the row as a write leaves it: a target made for herself, or a
+colleague's moved onto her, is refused (`403` `COLUMN_FORBIDDEN`, reason `not-by`, naming the
+column). A record page does not show her the buttons of a row whose own staff column names her,
+where every reach of hers says so. Never on a read, a private table, or a grant on an add-on's
+table. Needs Adminium 0.3.35 (`rows.notBy`).
+
 **`via`** beside `by` judges a row of a table that hangs off a parent (its `belongs` has
 `{ "via": "<link>" }`) by a staff column of THAT parent, and by nothing else: `by` then names a
 column of the row the link points at. A sales manager reaches the visits of the deals somebody
@@ -97,9 +106,3 @@ not enough: the account manager above reads every won deal and comments only on 
 its maker, say) is theirs whatever its parent, unless every reach of theirs on the table leaves a
 listing out (`notThrough`, above); a table that also lists people `through`, or reads a person
 from a linked row, is not judged this way.
-
-Apart from any limit, **the columns that decide whose a row is** (the staff columns the table's
-own `belongs` names) are changed only by somebody the stored row names in one of them, or who
-leads that person where the role's reach is `team`. Somebody who reaches the row another way (a
-helper listed on it, a cover, the owner of its parent) works on the row and cannot give it away
-or take it. A record's `handOver` button frees whom the row may go to, not who may hand it over.

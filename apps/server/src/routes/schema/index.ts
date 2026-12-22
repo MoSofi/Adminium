@@ -37,7 +37,7 @@ import {
 import { ForbiddenError, NotFoundError, ValidationFailedError } from '../../errors.js';
 import { outboxWrittenColumns } from '../../outbox/moves.js';
 import { shareCodesOn } from '../../public-api/share-codes.js';
-import { bookRuleIssue, bookingRuleIssue, capacityRuleIssue, deskRuleIssue, leaveRuleIssue, membershipRuleIssue, occupiesRuleIssue, quizRuleIssue, formsPartRuleIssue, columnRuleIssue, keptColumnIssue, statesRuleIssue } from '../../connections/column-rules-validation.js';
+import { bookingRuleIssue, capacityRuleIssue, deskRuleIssue, leaveRuleIssue, membershipRuleIssue, occupiesRuleIssue, timetableRuleIssue, quizRuleIssue, formsPartRuleIssue, columnRuleIssue, keptColumnIssue, statesRuleIssue, bookRuleIssue } from '../../connections/column-rules-validation.js';
 import { LEDGER_RULE_OPS } from '../../ledgers/rules.js';
 import { applyOverrides, columnPolicyFor } from '../../connections/effective-schema.js';
 import type { ConnectionManager } from '../../connections/manager.js';
@@ -421,6 +421,10 @@ export function schemaRoutes(deps: SchemaRoutesDeps): FastifyPluginAsyncZod {
           const issue = bookRuleIssue(item.value, table, model);
           if (issue !== null) throw new ValidationFailedError(issue, { table: item.tableName, op: item.op });
         }
+        if (item.op === 'table.timetable') {
+          const issue = timetableRuleIssue(item.value, table, model);
+          if (issue !== null) throw new ValidationFailedError(issue, { table: item.tableName, op: item.op });
+        }
         if (item.op === 'table.leave') {
           const issue = leaveRuleIssue(item.value, table, model);
           if (issue !== null) throw new ValidationFailedError(issue, { table: item.tableName, op: item.op });
@@ -592,14 +596,18 @@ export function schemaRoutes(deps: SchemaRoutesDeps): FastifyPluginAsyncZod {
         new Map(
           applyOverrides(model, rows.filter((row) => row.status === 'active')).tables.map((table) => [
             table.id,
-            { private: table.private === true, belongs: table.belongs ?? null, staff: table.columns.filter((column) => column.staff === true).map((column) => column.name).sort() },
+            { private: table.private === true, special: table.special ?? null, logged: table.readLog !== undefined && table.access === 'named', belongs: table.belongs ?? null, staff: table.columns.filter((column) => column.staff === true).map((column) => column.name).sort() },
           ]),
         );
       const whoseAfter = whoseRows(proposed);
       for (const [tableId, was] of whoseRows(before)) {
-        if (!was.private) continue;
+        if (!was.private && was.special === null) continue;
         const now = whoseAfter.get(tableId);
         if (now === undefined) continue;
+        if (was.special !== null && (!isDeepStrictEqual(now.special, was.special) || !isDeepStrictEqual(now.belongs, was.belongs) || !isDeepStrictEqual(now.staff, was.staff) || !now.logged)) {
+          throw new ForbiddenError(`${tableId} is special: its mark, its log, and whose its rows are, are not changed here.`, 'TABLE_FORBIDDEN', { table: tableId, reason: 'special' });
+        }
+        if (was.special !== null) continue;
         if (!now.private || !isDeepStrictEqual(now.belongs, was.belongs) || !isDeepStrictEqual(now.staff, was.staff)) {
           throw new ForbiddenError(`${tableId} is private: its mark, and whose its rows are, are not changed here.`, 'TABLE_FORBIDDEN', { table: tableId, reason: 'private' });
         }

@@ -736,7 +736,7 @@ for (const [dialect, available] of legs) {
       const held = new Promise<void>((resolve) => { release = resolve; });
       let entered: () => void = () => undefined;
       const inside = new Promise<void>((resolve) => { entered = resolve; });
-      const writing = withBookingLock(target, WED, async () => {
+      const writing = withBookingLock(target, [WED], async () => {
         entered();
         await held;
       });

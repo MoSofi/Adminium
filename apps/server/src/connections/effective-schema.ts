@@ -19,7 +19,7 @@ import type {
   SemanticTag,
   TableModel,
 } from '@adminium/engine';
-import { isLegacyCapacity, type Book, type BookingCalendar, type CapacityKind, type CapacityRule, type DeskTableKey, type FormulaExpr, type LeaveTableKey } from '@adminium/manifest';
+import { isLegacyCapacity, type BookingCalendar, type CapacityKind, type CapacityRule, type DeskTableKey, type FormulaExpr, type LeaveTableKey, type Timetable, type Book } from '@adminium/manifest';
 import { isChangeEffect, type CreateRequires, type LateMove, type Moment, type StateEffect, type TimedMove, type LinkedCondition, type SettingCondition, type StateCondition, type TimeCondition } from '@adminium/manifest';
 import type { SchemaOverride, StoredAdjust, StoredCheck, StoredPosting } from '@adminium/meta';
 
@@ -587,13 +587,14 @@ export interface TableDeskRule {
 }
 
 /**
- * `table.membership`: this table is an app's member table or its periods,
+ * `table.membership`: this table is an app's member table, its periods, its
+ * pauses or what it is told of serious-reason cancels,
  * as its `memberships` word maps them. The columns named are written by the
  * membership door alone, and a row of either is made and removed by it; the
  * app's other columns stay its own.
  */
 export interface TableMembershipRule {
-  role: 'members' | 'periods';
+  role: 'members' | 'periods' | 'pauses' | 'requests';
   columns: string[];
   /**
    * Of those, the ones a payment's own writes move (a period's state, to
@@ -603,12 +604,21 @@ export interface TableMembershipRule {
 }
 
 /**
+ * `table.special`: whose a row is, and for a table of proofs the row a file is
+ * for (`table`, by its id), who gives it and while what.
+ */
+export interface TableSpecialRule {
+  subject: string;
+  proof?: { table: string; file: string; for: string; person: string[]; open: { column: string; in: string[] }; from: string; days: number };
+}
+
+/**
  * `table.formsPart` (plan 92, LA18): a forms add-on's forms table, or its
  * answers table (with the forms table's id and the link to it). A quiz among
  * its rows (`kind` quiz), or an answer to one, is reached only through an
  * app's rows that link to it (a reach's `host`), or by the Super Admin.
  */
-export type TableFormsPartRule = { part: 'forms' } | { part: 'answers'; forms: string; link: string };
+export type TableFormsPartRule = { part: 'forms' } | { part: 'health' } | { part: 'answers'; forms: string; link: string };
 
 /**
  * Who made a row of a forms add-on's forms table (plan 92, LA34): the column
@@ -642,10 +652,11 @@ export interface TableQuizRule {
  * `shared` it; with `hours`, the resource has a row for the weekday and a
  * timed row lies inside it. `hours.table` is an id in the snapshot. A `day`
  * with `until` is a span of whole days, both counted; an empty `until` has
- * no end.
+ * no end. Two resources (a class's teacher and its room) are each judged on
+ * their own, for overlap alone.
  */
 export interface TableOccupiesRule {
-  resource: string;
+  resource: string | [string, string];
   start?: string;
   minutes?: string;
   end?: string;
@@ -655,6 +666,13 @@ export interface TableOccupiesRule {
   shared?: true;
   hours?: { table: string; resource: string; weekday: string; opens?: string; closes?: string };
 }
+
+/**
+ * `table.timetable`: dated rows made from weekly slots, as the manifest
+ * spells it (`packages/manifest/src/timetable.ts`), every table by its id in
+ * the snapshot.
+ */
+export type TableTimetableRule = Timetable;
 
 /** One table of times a person is away (`table.booking.busy`); `table` is an id in the snapshot. */
 export interface BookingBusySource {
@@ -907,6 +925,8 @@ export interface EffectiveTable extends Omit<TableModel, 'columns'> {
   occupies?: TableOccupiesRule;
   /** A place booked by what a person holds, through the booking door alone (`table.book`); its tables are ids in the snapshot. */
   book?: Book;
+  /** Dated rows made from a weekly timetable (`table.timetable`). */
+  timetable?: TableTimetableRule;
   /** The table of leave requests (`table.leave`). */
   leave?: TableLeaveRule;
   /** The table of tickets (`table.desk`). */
@@ -958,6 +978,8 @@ export interface EffectiveTable extends Omit<TableModel, 'columns'> {
   access?: 'named';
   /** Every open of a row is logged first; `subject` is the column naming whose record it is (`table.readLog`). */
   readLog?: { subject: string };
+  /** What the law protects most (`table.special`): read-logged too, written by Adminium's own doors alone, and in nothing made from rows. */
+  special?: TableSpecialRule;
   /** `table.removal`: a removal's reason is asked (or required), and the removed row's history kept (`crud/removals.ts`). */
   removal?: { reason?: true | 'required'; history?: true };
 }
@@ -975,7 +997,7 @@ export interface EffectiveTable extends Omit<TableModel, 'columns'> {
  */
 export type BelongsWay =
   | { column: string; person?: string; set?: 'self' | 'team' | 'anyone'; identity?: true }
-  | { through: { table: string; link: string; on?: string; user?: string; person?: string; via?: string; from?: string; to?: string; while?: ListingWhile } }
+  | { through: { table: string; link: string; on?: string; user?: string; person?: string; via?: string; from?: string; to?: string; near?: { column: string; daysBefore: number; daysAfter: number }; while?: ListingWhile } }
   | { via: string };
 
 /** What a listing row must hold to count: one of some values in a column of it, or that column empty (or not). */
@@ -1702,10 +1724,13 @@ function settleSecrets(
  * that acts for anyone else; taken out here, no door of that kind can name
  * one, whatever it was configured with before the table was marked. A
  * read-logged table goes too, but for the privacy action (`keepLogged`), which
- * must find a person's records and writes the log for what it hands over.
+ * must find a person's records and writes the log for what it hands over. A
+ * special table goes for that one too: a download names what is kept there
+ * and holds none of it, and an erasure takes it by its own path
+ * (`special/person.ts`).
  */
 export function withoutPrivateTables<M extends Pick<EffectiveModel, 'tables' | 'relations'>>(model: M, opts: { keepLogged?: boolean } = {}): M {
-  const held = new Set(model.tables.filter((table) => (opts.keepLogged === true ? table.private === true : closedToOthers(table))).map((table) => table.id));
+  const held = new Set(model.tables.filter((table) => (opts.keepLogged === true ? table.private === true || table.special !== undefined : closedToOthers(table))).map((table) => table.id));
   if (held.size === 0) return model;
   return {
     ...model,
@@ -1809,6 +1834,10 @@ export function applyOverrides(
       }
       case 'table.book': {
         if (table !== undefined) table.book = value as unknown as Book;
+        break;
+      }
+      case 'table.timetable': {
+        if (table !== undefined) table.timetable = value as unknown as TableTimetableRule;
         break;
       }
       case 'table.leave': {
@@ -1942,6 +1971,10 @@ export function applyOverrides(
       }
       case 'table.access': {
         if (table !== undefined) table.access = 'named';
+        break;
+      }
+      case 'table.special': {
+        if (table !== undefined) table.special = value as unknown as TableSpecialRule;
         break;
       }
       case 'table.readLog': {

@@ -137,6 +137,21 @@ export function auditRepo(meta: MetaDb) {
       return rows.map(mapEntry);
     },
 
+    /** Every entry of some actions, oldest first, read a page at a time: `categories` are the ones they are logged under. */
+    async *actsNamed(actions: readonly string[], categories: readonly AuditCategory[], page = 500): AsyncGenerator<AuditEntry> {
+      let last: { createdAt: number; id: string } | null = null;
+      for (;;) {
+        const after: { createdAt: number; id: string } | null = last;
+        let q = db.selectFrom('adminium_audit_log').selectAll().where('category', 'in', [...categories]).where('action', 'in', [...actions]);
+        if (after !== null) q = q.where((eb) => eb.or([eb('createdAt', '>', after.createdAt), eb.and([eb('createdAt', '=', after.createdAt), eb('id', '>', after.id)])]));
+        const rows = await q.orderBy('createdAt', 'asc').orderBy('id', 'asc').limit(page).execute();
+        for (const row of rows) yield mapEntry(row);
+        if (rows.length < page) return;
+        const end = rows[rows.length - 1]!;
+        last = { createdAt: Number(end.createdAt), id: String(end.id) };
+      }
+    },
+
     /** Retention `audit-log` policy (archive handling lives in the server GC
      * job). */
     /**

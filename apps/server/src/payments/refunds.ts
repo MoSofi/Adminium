@@ -559,8 +559,8 @@ export async function followRecord(deps: FollowDeps, attemptId: string): Promise
     outcome = written ? 'written' : 'gone';
   } else if (!writesShop(attempt)) outcome = 'kept-only';
   else outcome = await writeTableRefund(deps, attempt, key, total, elsewhere);
-  // A payment owed a refund (a move nobody who may refund made) that is now refunded in full owes nothing more.
-  if (attempt.problem?.code === 'REFUND_OWED' && attempt.takenAmount !== null && compareAmounts(sumAmounts(rows.filter((row) => row.state !== 'failed' && row.state !== 'cancelled').map((row) => row.amount)), attempt.takenAmount) !== -1) {
+  // A payment owed a refund (a move nobody who may refund made) that is now refunded for what it owes owes nothing more.
+  if (attempt.problem?.code === 'REFUND_OWED' && attempt.takenAmount !== null && compareAmounts(sumAmounts(rows.filter((row) => row.state !== 'failed' && row.state !== 'cancelled').map((row) => row.amount)), attempt.problem.amount ?? attempt.takenAmount) !== -1) {
     await attempts.flagRecorded(attempt.id, null, at, 'REFUND_OWED');
   }
   if (outcome === 'written' || outcome === 'kept-only') {

@@ -747,6 +747,8 @@ function rowIssues(
       for (const row of table.rows) if (typeof row['@label'] === 'string') seen.add(row['@label']);
       continue;
     }
+    // What somebody said of their health, a doctor's letter: never made up, not even for a demo.
+    if (shape.special !== undefined) issues.push({ path: `tables.${String(t)}.ref`, message: `"${table.ref}" is special: a sample holds no row of it.` });
     const columns = new Set(shape.columns.map((column) => column.ref));
     // A row priced by the night is priced as it is written, from its rate and adjustment rows: those come first.
     for (const column of shape.columns) {

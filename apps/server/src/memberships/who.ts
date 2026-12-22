@@ -13,9 +13,7 @@
 import { membershipsRepo, type Membership, type MemberTableName, type MetaDb } from '@adminium/meta';
 
 import { isCurrent } from './states.js';
-
-/** The payer and the later start of a membership, where the record keeps them. */
-type Kept = Membership & { payerKey?: string | null; startsAt?: number | null };
+import { beforeStart } from './terms.js';
 
 /** The row key of the person it is for. */
 export function memberOf(membership: Pick<Membership, 'customerKey'>): string {
@@ -23,8 +21,8 @@ export function memberOf(membership: Pick<Membership, 'customerKey'>): string {
 }
 
 /** The row key of the person who pays: the member, unless somebody else does. */
-export function payerOf(membership: Pick<Membership, 'customerKey'>): string {
-  return (membership as Kept).payerKey ?? membership.customerKey;
+export function payerOf(membership: Pick<Membership, 'customerKey'> & Partial<Pick<Membership, 'payerKey'>>): string {
+  return membership.payerKey ?? membership.customerKey;
 }
 
 /** The memberships this person is the member of that are current now: never a scheduled or a paused one. A test one only while they rehearse. */
@@ -37,20 +35,20 @@ export async function heldNow(meta: MetaDb, input: { table: MemberTableName; per
 export async function scheduledFor(meta: MetaDb, input: { table: MemberTableName; personKey: string; rehearsing?: boolean; now: number }): Promise<(Membership & { startsAt: number })[]> {
   const held = await membershipsRepo(meta).forCustomer(input.table, input.personKey);
   return held
-    .filter((one): one is Membership & { startsAt: number } => (one.mode === 'live' || input.rehearsing === true) && ((one as Kept).startsAt ?? 0) > input.now && ((one.status as string) === 'scheduled' || (one.status === 'cancelling' && one.endsOn !== null)))
+    .filter((one): one is Membership & { startsAt: number } => (one.mode === 'live' || input.rehearsing === true) && beforeStart(one, input.now) && (one.status === 'scheduled' || (one.status === 'cancelling' && one.endsOn !== null)))
     .sort((a, b) => a.startsAt - b.startsAt);
 }
 
 /**
  * Whether a membership that is current now still gives what it gives at a
- * later `moment` (a class next week), as far as is known now: not once a
- * booked pause has begun, and not past the end of one that is ending. One that
+ * later `moment` (a class next week), as far as is known now: not within a
+ * booked pause, and not past the end of one that is ending. One that
  * renews is taken to renew.
  */
 export function coversMoment(membership: Membership, now: number, moment: number): boolean {
   if (!isCurrent(membership, now)) return false;
   if (moment <= now) return true;
-  if (membership.pauseFrom !== null && moment >= membership.pauseFrom) return false;
+  if (membership.pauseFrom !== null && moment >= membership.pauseFrom && (membership.pauseUntil === null || moment < membership.pauseUntil)) return false;
   // A later end asked for on the cancel page: it renews until then.
   if (membership.endsOn !== null) return moment < membership.endsOn;
   if (membership.status === 'cancelling' || membership.cancelAtPeriodEnd || membership.status === 'paused') {

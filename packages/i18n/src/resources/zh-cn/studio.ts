@@ -5580,8 +5580,8 @@ export default {
         "stateUntil": "每个会员资格都将在其周期结束时终止，于 {date} 发起：目前共 {count, plural, other {# 个会员资格}}。可撤销至 {until}。",
         "tooLate": "可撤销的日期已过。",
         "nothingToUndo": "没有可撤销的内容。",
-        "pausedAtOnce": "以银行卡付款的已暂停会员资格会在支付服务处立即结束。已付费的天数仍然有效，但对它无法撤销此操作。",
-        "undoneExcept": "已撤销，但 {count, plural, other {# 个已暂停的会员资格}}除外：它们已在支付服务处结束，并会在已付费天数用完时结束。"
+        "pausedAtOnce": "通过 PayPal 付款的会员资格会在 PayPal 立即结束；以银行卡付款的已暂停会员资格会在其支付服务处立即结束。已付费的天数仍然有效，但对它们无法撤销此操作。",
+        "undoneExcept": "已撤销，但 {count, plural, other {# 个会员资格}}除外：它们已在支付服务处结束，并会在已付费天数用完时结束。"
       },
       "fail": "续订失败时",
       "failHelp": "没有默认选项。请选择适合您业务的方式。",
@@ -5645,6 +5645,7 @@ export default {
         "ended": "已结束",
         "ending": "即将结束",
         "firstPayment": "等待首次付款",
+        "scheduled": "稍后开始",
         "lapsed": "已失效",
         "pastDue": "逾期",
         "paused": "已暂停",
@@ -5874,7 +5875,8 @@ export default {
         "foundPeople": "{label} 中关于其被找到之处的 {count, plural, other {# 条记录}}，以及告知其本人的邮件",
         "reviews": "{label} 中的 {count, plural, other {# 条评价}}，保留但不含姓名",
         "shippingLabels": "{count, plural, other {# 个运单面单文件}}",
-        "surfaceInvites": "{count, plural, other {# 个客户界面邀请}}"
+        "surfaceInvites": "{count, plural, other {# 个客户界面邀请}}",
+        "special": "{count, plural, other {# 条单独保存的记录及其文件}}：健康回答、证明"
       },
       "stays": {
         "forGood": "永久保留。",

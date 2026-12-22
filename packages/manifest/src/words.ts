@@ -16,9 +16,10 @@
 import { LEGAL_EDIT_GRANT, LEGAL_FLOOR } from './legal.js';
 import { LEAVE_MIN, LEAVE_TEAM_MIN } from './leave-shape.js';
 import { DESK_MIN } from './desk-shape.js';
-import { MEMBERSHIPS_MIN } from './memberships.js';
+import { MEMBERSHIPS_MIN, MEMBERSHIP_PEOPLE_FLOOR } from './memberships.js';
 import { BEFORE_LEAD_MAX_EARLIER, OUTBOX_PRODUCERS_BEFORE, OUTBOX_PRODUCERS_EARLIER } from './outbox.js';
 import { placeholdersIn } from './placeholders.js';
+import { SPECIAL_FLOOR } from './special.js';
 
 export interface ManifestWord {
   /** The word as a refusal names it: `pages`, `requiredSchema.prefixed`, `column.addOnLink`. */
@@ -120,7 +121,7 @@ export const LEARNING_044_FLOOR = '0.4.4';
  * The first Adminium that books a place by what a person holds: the table's rule (`table.book`) and the person's own
  * door to it (`publicAccess.book`). The release round sets the real version here, in this one edit.
  */
-export const BOOK_FLOOR = '0.4.6';
+export const BOOK_FLOOR = '0.4.9';
 
 /** Whether a formula compares two of its row's columns (`same`). */
 function comparesColumns(formula: unknown): boolean {
@@ -168,6 +169,9 @@ function learning043Words(document: Doc, out: ManifestWord[]): void {
  */
 export const DESK_INTAKE_FLOOR = '0.4.5';
 
+/** The first Adminium that makes dated sessions from a weekly timetable, and lets a row take two resources at once. */
+export const TIMETABLE_FLOOR = '0.4.6';
+
 /** Whether an entry's chain of `visibleWith` parents ends on an entry that asks nothing of its reader (`openChild`, raw). */
 function openParent(entries: readonly unknown[], index: number, seen: ReadonlySet<number> = new Set()): boolean {
   const entry = entries[index];
@@ -187,6 +191,7 @@ function openParent(entries: readonly unknown[], index: number, seen: ReadonlySe
 /** The words of plan 92's smaller asks: what an Adminium before {@link LEARNING_ASKS_FLOOR} does not read. */
 function learningAsksWords(document: Doc, out: ManifestWord[]): void {
   if (document['issues'] !== undefined) out.push({ word: 'issues', path: 'issues' });
+  if (document['health'] !== undefined) out.push({ word: 'health', path: 'health' });
   // One row per distinct key, and a month's first day (plan 92 LA56, 0.4.1).
   list(document['issues']).forEach((entry, i) => {
     if (!isDoc(entry)) return;
@@ -207,6 +212,10 @@ function learningAsksWords(document: Doc, out: ManifestWord[]): void {
   });
   list(document['memberships']).forEach((entry, m) => {
     if (isDoc(entry) && isDoc(entry['plans']) && entry['plans']['content'] !== undefined) out.push({ word: 'memberships.content', path: `memberships.${String(m)}.plans.content` });
+    if (isDoc(entry) && isDoc(entry['member']) && entry['member']['startsAt'] !== undefined) out.push({ word: 'memberships.startsAt', path: `memberships.${String(m)}.member.startsAt` });
+    if (isDoc(entry) && isDoc(entry['member']) && entry['member']['payer'] !== undefined) out.push({ word: 'memberships.payer', path: `memberships.${String(m)}.member.payer` });
+    if (isDoc(entry) && (entry['pauses'] !== undefined || (isDoc(entry['plans']) && entry['plans']['memberPause'] !== undefined))) out.push({ word: 'memberships.memberPause', path: `memberships.${String(m)}.plans.memberPause` });
+    if (isDoc(entry) && entry['requests'] !== undefined) out.push({ word: 'memberships.requests', path: `memberships.${String(m)}.requests` });
   });
 }
 
@@ -410,6 +419,16 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   // A place in a class booked by what a person holds (`table.book`), and the person's own door to it.
   'table.book',
   'publicAccess.book',
+  // A row that takes two resources for the same time, each judged on its own (a class: its teacher and its room).
+  'table.occupies.two',
+  // Dated rows made from a weekly timetable, kept in step with it, with the moments booking opens and closes worked out on each.
+  'table.timetable',
+  // What the law protects most: one narrow, logged read, in nothing made from rows, and deleted for good; with one file a row, given by the person.
+  'table.special',
+  // Health questions people may answer about themselves, and when their answers go.
+  'health',
+  // The table of a forms add-on that keeps health answers apart.
+  'addOn.forms.health',
   'sequence.sample',
   'email.onlyWith',
   'email.onlyWithout',
@@ -432,6 +451,8 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'table.fromTemplate',
   'table.expiryNotice',
   'belongs.throughPrivate',
+  // A listing counted around the day of a moment it holds.
+  'belongs.near',
   'belongs.identity',
   'table.leave',
   'table.leave.absenceByTeam',
@@ -880,6 +901,14 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'roles.secondFactor',
   // A membership's withdrawal by what its plan sells: recorded content ends the right at first access.
   'memberships.content',
+  // A membership that starts after the withdrawal period (MEMBERSHIP_PEOPLE_FLOOR).
+  'memberships.startsAt',
+  // A payer who is not the member: a guardian joining for a child (MEMBERSHIP_PEOPLE_FLOOR).
+  'memberships.payer',
+  // A pause the member makes themself, by the plan's own rules (MEMBERSHIP_PEOPLE_FLOOR).
+  'memberships.memberPause',
+  // A serious-reason cancel told to the app, by its ref alone (MEMBERSHIP_PEOPLE_FLOOR).
+  'memberships.requests',
   // A signed-in person downloads their own data from the customer side.
   'publicAccess.download',
   // A child of a list anyone reads (a published course's outline).
@@ -975,6 +1004,7 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'table.readLog': '0.3.80',
   // A row hung on a private row, reached by a person that private row's own `belongs` names.
   'belongs.throughPrivate': '0.3.35',
+  'belongs.near': SPECIAL_FLOOR,
   // A table built on a shape holding its create to a condition on a column the app added.
   'shape.create': '0.3.35',
   // What an app's role may be given of an add-on's table: the add-on's ceiling, cut to at every grant.
@@ -996,6 +1026,14 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'table.occupies': '0.3.28',
   'table.book': BOOK_FLOOR,
   'publicAccess.book': BOOK_FLOOR,
+  // Two resources in one rule, each under its own lock; the refusal names the one that is taken.
+  'table.occupies.two': TIMETABLE_FLOOR,
+  // Rows made from weekly slots so many weeks ahead: moved with their slot, left alone where changed by hand, refusals written down.
+  'table.timetable': TIMETABLE_FLOOR,
+  // Rows no export, search, widget, rule, mail or assistant reads, and one door that writes down who opened whose.
+  'table.special': SPECIAL_FLOOR,
+  health: SPECIAL_FLOOR,
+  'addOn.forms.health': SPECIAL_FLOOR,
   // A running number the app's sample rows may take: the next real row follows them.
   'sequence.sample': '0.3.28',
   // The parts of an app its owner switches on and off, and everything that names one.
@@ -1420,6 +1458,10 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'recordClasses.noPerson': LEARNING_ASKS_FLOOR,
   'roles.secondFactor': LEARNING_ASKS_FLOOR,
   'memberships.content': LEARNING_ASKS_FLOOR,
+  'memberships.startsAt': MEMBERSHIP_PEOPLE_FLOOR,
+  'memberships.payer': MEMBERSHIP_PEOPLE_FLOOR,
+  'memberships.memberPause': MEMBERSHIP_PEOPLE_FLOOR,
+  'memberships.requests': MEMBERSHIP_PEOPLE_FLOOR,
   'publicAccess.download': LEARNING_ASKS_FLOOR,
   'publicAccess.visibleWith.open': LEARNING_ASKS_FLOOR,
   issues: LEARNING_ASKS_FLOOR,
@@ -1510,6 +1552,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
     if (block['steps'] !== undefined) out.push({ word: 'addOn.steps', path: 'addOn.steps' });
     if (block['assistant'] !== undefined) out.push({ word: 'addOn.assistant', path: 'addOn.assistant' });
     if (block['forms'] !== undefined) out.push({ word: 'addOn.forms', path: 'addOn.forms' });
+    if (isDoc(block['forms']) && block['forms']['health'] !== undefined) out.push({ word: 'addOn.forms.health', path: 'addOn.forms.health' });
     if (block['chat'] !== undefined) out.push({ word: 'addOn.chat', path: 'addOn.chat' });
     if (block['landing'] !== undefined) out.push({ word: 'addOn.landing', path: 'addOn.landing' });
     if (isDoc(block['landing']) && block['landing']['format'] !== undefined) out.push({ word: 'addOn.landing.format', path: 'addOn.landing.format' });
@@ -1741,6 +1784,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
     if (table['belongs'] !== undefined) out.push({ word: 'table.belongs', path: `${at}.belongs` });
     list(table['belongs']).forEach((way, w) => {
       if (isDoc(way) && isDoc(way['through']) && way['through']['while'] !== undefined) out.push({ word: 'listing.while', path: `${at}.belongs.${String(w)}.through.while` });
+      if (isDoc(way) && isDoc(way['through']) && way['through']['near'] !== undefined) out.push({ word: 'belongs.near', path: `${at}.belongs.${String(w)}.through.near` });
       if (isDoc(way) && way['identity'] !== undefined) out.push({ word: 'belongs.identity', path: `${at}.belongs.${String(w)}.identity` });
     });
     if (table['private'] !== undefined) out.push({ word: 'table.private', path: `${at}.private` });
@@ -1767,6 +1811,9 @@ export function installFloorWords(document: unknown): ManifestWord[] {
     }
     if (table['book'] !== undefined) out.push({ word: 'table.book', path: `${at}.book` });
     if (table['occupies'] !== undefined) out.push({ word: 'table.occupies', path: `${at}.occupies` });
+    if (isDoc(table['occupies']) && Array.isArray(table['occupies']['resource'])) out.push({ word: 'table.occupies.two', path: `${at}.occupies.resource` });
+    if (table['timetable'] !== undefined) out.push({ word: 'table.timetable', path: `${at}.timetable` });
+    if (table['special'] !== undefined) out.push({ word: 'table.special', path: `${at}.special` });
     if (table['leave'] !== undefined) out.push({ word: 'table.leave', path: `${at}.leave` });
     if (isDoc(table['leave']) && table['leave']['absenceByTeam'] !== undefined) out.push({ word: 'table.leave.absenceByTeam', path: `${at}.leave.absenceByTeam` });
     if (table['desk'] !== undefined) out.push({ word: 'table.desk', path: `${at}.desk` });

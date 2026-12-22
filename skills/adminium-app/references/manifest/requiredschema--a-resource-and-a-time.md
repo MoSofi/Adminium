@@ -21,7 +21,7 @@ else that can be taken twice by mistake. Needs Adminium 0.3.28.
 
 | Field | Required | Rule |
 |---|---|---|
-| `resource` | yes | What is taken: a column of the table, usually a foreign key. |
+| `resource` | yes | What is taken: a column of the table, usually a foreign key. Or two of them, `["teacher_id", "room_id"]`, for a row that takes both at once (needs Adminium 0.4.6); see below. |
 | `start` | one of `start`, `day` | A `timestamptz` column: when the row starts, read in the venue's time zone. Comes with `minutes` or `end`, one of the two. |
 | `minutes` | with `start` | An `int` column: how long the row lasts. |
 | `end` | with `start` | A `timestamptz` column: when the row ends. It must be after the start. |
@@ -49,6 +49,22 @@ before its `day` is refused with `BOOKING_OUT_OF_RANGE`. A span can be as long a
 ```json
 "occupies": { "resource": "owner_id", "day": "starts_on", "until": "ends_on" }
 ```
+
+A row can take two resources for the same time: a class takes its teacher and its room. Name both
+columns. Each is judged on its own, under its own lock, so a row that names no room still takes its
+teacher, and a change that only puts another teacher on the class asks for that teacher's time and
+not again for the room's. Two resources are judged for overlap alone: `hours` and `shared` go with
+one `resource`.
+
+```json
+"occupies": {
+  "resource": ["teacher_id", "room_id"], "start": "starts_at", "end": "ends_at",
+  "countWhere": { "column": "state", "values": ["planned", "taught"] }
+}
+```
+
+The refusal of such a row says which of the two is taken: `details.resource` is `teacher_id` or
+`room_id`.
 
 The refusal names the column and nothing of the row in the way: not its key and not its days,
 because the person writing may not be allowed to read that row.

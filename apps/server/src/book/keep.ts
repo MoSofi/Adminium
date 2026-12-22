@@ -36,7 +36,6 @@ import { PaymentInFlight } from '../crud/states.js';
 import type { RecordWriteService, WriteContext, WriteTarget } from '../crud/write-service.js';
 import { AppError, isConnectionWideError } from '../errors.js';
 import type { JobRegistry } from '../jobs/registry.js';
-import { coversMoment } from '../memberships/who.js';
 import { rowsOf } from '../public-api/enrol.js';
 import { blockOf, DAY_MS } from './calendar.js';
 import { cancelNow } from './cancel.js';
@@ -240,7 +239,7 @@ class Look {
       const key = String(member);
       if (!known.has(key)) known.set(key, await repo.forMember({ connectionId: this.at.connectionId, appKey: home.appKey, membersTable: members.table.id }, key));
       const held = known.get(key)!;
-      if (held.length > 0 && held.every((one) => goneBy(one, this.now, startsAt))) await this.cancelFor('membership', row, session);
+      if (held.length > 0 && held.every((one) => goneBy(one, startsAt))) await this.cancelFor('membership', row, session);
     }
   }
 
@@ -417,14 +416,20 @@ class Look {
 /** The longest a mark can matter: so many days counted, and so many stopped, at most. */
 const MARK_DAYS = 400;
 
-/** Whether a membership will not be there at a class booked with it. One behind with a payment still may be: that is for the person to settle. */
-export function goneBy(membership: Membership, now: number, moment: number): boolean {
+/**
+ * Whether a membership is known to give nothing at a class booked with it: it
+ * ended, its end is set before then, or the class is in its pause. One behind
+ * with a payment, or in doubt, is not: that is for the person to settle. What
+ * comes after a pause stands.
+ */
+export function goneBy(membership: Membership, moment: number): boolean {
   if (membership.status === 'ended') return true;
-  // Paid and asked to be ended, a trial with no card, a pause: known now.
-  return ['cancelling', 'paused', 'active', 'trialing'].includes(membership.status) && !coversMoment(membership, now, moment) && known(membership);
+  if (membership.pauseFrom !== null && moment >= membership.pauseFrom && (membership.pauseUntil === null || moment < membership.pauseUntil)) return true;
+  const runsOut = membership.status === 'cancelling' || membership.cancelAtPeriodEnd || (membership.status === 'trialing' && membership.way === 'trial');
+  // (A later end asked for: it renews until then.)
+  const end = membership.endsOn ?? (runsOut ? (membership.paidThrough ?? membership.trialEndsAt) : null);
+  return end !== null && moment >= end;
 }
-/** Its end or its pause is set: not merely a renewal that has not come in yet, or a doubt somebody has to look at. */
-const known = (one: Membership): boolean => one.status === 'cancelling' || one.status === 'paused' || one.cancelAtPeriodEnd || one.endsOn !== null || one.pauseFrom !== null || (one.status === 'trialing' && one.way === 'trial');
 
 const payloadSchema = z.object({ connectionId: z.string().min(1).max(64) }).strict();
 
@@ -450,6 +455,11 @@ export async function enqueueBookKeep(deps: Pick<KeepDeps, 'manager' | 'viewFor'
 /** Hears a class, a booking, a mark or a sale change, and looks at once instead of within the minute. Never throws. */
 export function createBookKeepWatch(deps: Pick<KeepDeps, 'viewFor'> & { enqueue: (input: EnqueueJobInput) => Promise<unknown> }) {
   return {
+    /** A membership ended, or a pause was booked (`memberships/changes.ts`): what was booked with it past then is looked at. Heard twice, it finds nothing the second time. */
+    async onMembershipChange(change: { connectionId: string }): Promise<void> {
+      const view = await deps.viewFor(change.connectionId);
+      if (view?.model.tables.some((table) => table.book?.membership !== undefined) === true) await deps.enqueue(ask(change.connectionId));
+    },
     async onRecordEvent(event: RecordWriteEvent): Promise<void> {
       try {
         const view = await deps.viewFor(event.connectionId);

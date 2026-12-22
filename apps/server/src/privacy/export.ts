@@ -205,8 +205,10 @@ export interface PrivacyExportDeps extends PrivacyFindDeps {
   texts?: TextExport | undefined;
   /** A person's support requests on a desk (`desk/export.ts`); none are written without it. */
   desk?: Pick<DeskExport, 'filesFor'> | undefined;
+  /** How many rows are kept apart about them (`special/person.ts`): said, never handed over. */
+  special?: { count(rows: readonly { connectionId: string; table: string; key: string }[]): Promise<number> } | undefined;
   /** A person's memberships, by their address (`memberships/privacy.ts`): without service refs or page addresses. */
-  memberships?: { exportOf(address: string, apps: AppScope): Promise<Record<string, unknown>[]> } | undefined;
+  memberships?: { exportOf(address: string, apps: AppScope, rows: readonly { connectionId: string; table: string; key: string }[]): Promise<Record<string, unknown>[]> } | undefined;
   now?: () => number;
 }
 
@@ -263,8 +265,15 @@ export async function runPrivacyExport(payload: PrivacyExportPayload, deps: Priv
       attachments.push(...desk.attachments);
     }
     if (deps.memberships !== undefined && staffId === null && phone === null) {
-      const memberships = await deps.memberships.exportOf(searchAddress(subject), scope.apps);
+      rows ??= await findPersonRows({ meta, manager: deps.manager, erasedName: await erasedNameOf(meta), now }, searchAddress(subject), scope.apps);
+      const memberships = await deps.memberships.exportOf(searchAddress(subject), scope.apps, foundRowsOf(rows));
       if (memberships.length > 0) extra.push({ id: 'memberships', rows: memberships });
+    }
+    if (deps.special !== undefined) {
+      rows ??= await findPersonRows({ meta, manager: deps.manager, erasedName: await erasedNameOf(meta), now }, searchAddress(subject), scope.apps);
+      // Never in the file: it says that there is some, and where the person reads it (`special/person.ts`).
+      const apart = await deps.special.count(foundRowsOf(rows));
+      if (apart > 0) extra.push({ id: 'kept-apart', rows: [{ records: apart, where: 'Not in this file. The person reads them in their own account; the owner opens them one at a time.' }] });
     }
     if (deps.texts !== undefined) {
       rows ??= await findPersonRows({ meta, manager: deps.manager, erasedName: await erasedNameOf(meta), now }, searchAddress(subject), scope.apps);

@@ -5580,8 +5580,8 @@ export default {
         "stateUntil": "Chaque adhésion se termine à la fin de sa période, demandé le {date} : {count, plural, one {# adhésion} other {# adhésions}} jusqu’ici. Annulable jusqu’au {until}.",
         "tooLate": "Le jour pour l’annuler est passé.",
         "nothingToUndo": "Il n’y a rien à annuler.",
-        "pausedAtOnce": "Une adhésion en pause payée par carte prend fin immédiatement auprès du service de paiement. Ses jours payés restent acquis, mais cette action ne peut pas être annulée pour elle.",
-        "undoneExcept": "Annulé, sauf pour {count, plural, one {# adhésion en pause : elle a pris fin auprès du service de paiement et se termine} other {# adhésions en pause : elles ont pris fin auprès du service de paiement et se terminent}} à la fin des jours payés."
+        "pausedAtOnce": "Une adhésion payée par PayPal prend fin immédiatement auprès de PayPal, et une adhésion en pause payée par carte auprès de son service de paiement. Les jours payés restent acquis, mais cette action ne peut pas être annulée pour elles.",
+        "undoneExcept": "Annulé, sauf pour {count, plural, one {# adhésion : elle a pris fin auprès du service de paiement et se termine} other {# adhésions : elles ont pris fin auprès du service de paiement et se terminent}} à la fin des jours payés."
       },
       "fail": "Quand un renouvellement échoue",
       "failHelp": "Il n’y a pas de choix par défaut. Choisissez ce qui convient à votre activité.",
@@ -5645,6 +5645,7 @@ export default {
         "ended": "Terminée",
         "ending": "Se termine",
         "firstPayment": "En attente du premier paiement",
+        "scheduled": "Commence plus tard",
         "lapsed": "Expirée",
         "pastDue": "En retard",
         "paused": "En pause",
@@ -5874,7 +5875,8 @@ export default {
         "foundPeople": "{count, plural, one {# fiche} other {# fiches}} indiquant où la personne a été trouvée dans {label}, avec les e-mails qui l’en ont informée",
         "reviews": "{count, plural, one {# avis} other {# avis}} dans {label}, conservés sans leur nom",
         "shippingLabels": "{count, plural, one {# fichier d’étiquette d’expédition} other {# fichiers d’étiquette d’expédition}}",
-        "surfaceInvites": "{count, plural, one {# invitation à un espace client} other {# invitations à des espaces clients}}"
+        "surfaceInvites": "{count, plural, one {# invitation à un espace client} other {# invitations à des espaces clients}}",
+        "special": "{count, plural, one {# enregistrement conservé à part, avec son fichier} other {# enregistrements conservés à part, avec leurs fichiers}} : réponses de santé, justificatifs"
       },
       "stays": {
         "forGood": "Conservé pour toujours.",

@@ -37,7 +37,7 @@
  */
 import { randomInt } from 'node:crypto';
 
-import { LEAVE_DECIDED } from '@adminium/manifest';
+import { LEAVE_DECIDED, timetableDecidedColumns } from '@adminium/manifest';
 import { sql, type Kysely } from 'kysely';
 
 import type { EffectiveModel, EffectiveTable } from '../connections/effective-schema.js';
@@ -73,7 +73,7 @@ export type DecidedInputs = (into: { addOn: string; ledger: string; action: stri
  * the definition an operator edits.
  */
 export function ruleDecidedColumns(
-  table: Pick<EffectiveTable, 'id' | 'postings' | 'adjust'> & { booking?: EffectiveTable['booking']; leave?: EffectiveTable['leave']; membership?: EffectiveTable['membership']; quiz?: EffectiveTable['quiz']; columns?: readonly { name: string; customerKey?: unknown }[] | undefined },
+  table: Pick<EffectiveTable, 'id' | 'postings' | 'adjust'> & { booking?: EffectiveTable['booking']; timetable?: EffectiveTable['timetable']; leave?: EffectiveTable['leave']; membership?: EffectiveTable['membership']; quiz?: EffectiveTable['quiz']; columns?: readonly { name: string; customerKey?: unknown }[] | undefined },
   model: Pick<EffectiveModel, 'tables' | 'relations'>,
   decides?: DecidedInputs,
 ): Set<string> {
@@ -82,6 +82,8 @@ export function ruleDecidedColumns(
   for (const column of table.columns ?? []) if (column.customerKey !== undefined) out.add(column.name);
   // Whether "anyone" picked the person: the booking guard's to say.
   if (table.booking?.anyone?.flag !== undefined) out.add(table.booking.anyone.flag);
+  // When booking of a timetable's row opens and until when a cancel is free: worked out in every save (`timetable/fill.ts`).
+  if (table.timetable !== undefined) for (const column of timetableDecidedColumns(table.timetable)) out.add(column);
   // A leave request's state, count and person: the leave rules'.
   if (table.leave !== undefined) for (const column of LEAVE_DECIDED) out.add(column);
   // A membership's mirrored columns, on its member row and its periods: the membership door's.
@@ -224,6 +226,8 @@ export type ResolveOptions = LookupOptions & {
   defaultOf?: (column: string) => Promise<unknown>;
   /** The fill job's own write (`link-fill/watch.ts`): the matched link it carries is Adminium's pick, kept. */
   linkFill?: boolean | undefined;
+  /** The timetable's own write: a copy that always wins is read again though its link is the one the row has (a teacher given a pay rule since). */
+  again?: boolean | undefined;
 };
 
 /** Whether two values of a link name the same row: a key reads as a number from one door and as text from another. */
@@ -287,13 +291,14 @@ export async function resolveRow(
      */
     if (action === 'update' && lookups?.stored !== undefined) {
       const before = await storedRow();
-      if (before !== null && sameLink(before[copy.via], current[copy.via])) continue;
+      if (before !== null && sameLink(before[copy.via], current[copy.via]) && !(lookups.again === true && copy.mode === 'always')) continue;
     }
     if (copy.mode === 'default' && has(current, copy.column)) continue;
     const link = current[copy.via];
     // `clearsWithLink`, and only with it: an update that empties the link empties the copy. Left, a copy that names a person
     // would go on naming whoever that row named (a report's old manager, who would keep reaching them).
-    const emptiedWithLink = action === 'update' && copy.clearsWithLink === true;
+    // The timetable's own write reads every such copy anew: a teacher with no pay rule leaves no figures of the one before.
+    const emptiedWithLink = action === 'update' && (copy.clearsWithLink === true || (lookups?.again === true && copy.mode === 'always'));
     if ((link === null || link === undefined) && (cleared.has(copy.via) || emptiedWithLink)) {
       out ??= { ...looked };
       out[copy.column] = null;

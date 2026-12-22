@@ -1091,6 +1091,8 @@ const storedBelongsWay = z.union([
           via: ruleColumn.optional(),
           from: ruleColumn.optional(),
           to: ruleColumn.optional(),
+          // Counts around the day of a moment it holds, on the business's calendar.
+          near: z.object({ column: ruleColumn, daysBefore: z.number().int().min(0).max(31), daysAfter: z.number().int().min(0).max(31) }).strict().optional(),
           // Counts only while a column of the listing holds one of some values, or is empty (or not).
           while: z
             .union([
@@ -1640,7 +1642,8 @@ export const overridePatchSchema = z.discriminatedUnion('op', [
     op: z.literal('table.occupies'),
     value: z
       .object({
-        resource: bookingName,
+        /** One resource, or the two a row takes at once. */
+        resource: z.union([bookingName, z.tuple([bookingName, bookingName])]),
         start: bookingName.optional(),
         minutes: bookingName.optional(),
         end: bookingName.optional(),
@@ -1680,6 +1683,41 @@ export const overridePatchSchema = z.discriminatedUnion('op', [
       .strict(),
   }),
   /*
+   * Dated rows made from a weekly timetable (`table.timetable`): the app's
+   * word as its manifest checked it, every table it names by its id in the
+   * snapshot. The manifest package holds the shape; here only its bounds.
+   */
+  z.object({
+    op: z.literal('table.timetable'),
+    value: z
+      .object({
+        slots: z.record(z.string().min(1).max(32), z.string().min(1).max(256)),
+        time: z.object({ start: bookingName, end: bookingName, byHand: bookingName }).strict(),
+        carries: z.array(z.object({ byHand: bookingName, columns: z.array(z.object({ column: bookingName, from: bookingName }).strict()).min(1).max(8), kept: z.literal(true).optional() }).strict()).max(8).optional(),
+        person: z.object({ column: bookingName, from: bookingName, usual: bookingName }).strict().optional(),
+        ahead: z.union([z.number().int().min(1).max(52), z.object({ table: bookingTable, column: bookingName }).strict()]),
+        state: z.object({ column: bookingName, open: z.string().min(1), cancelled: z.string().min(1) }).strict(),
+        held: z.array(bookingName).min(1).max(4),
+        place: bookingName.optional(),
+        closures: z.object({ table: bookingTable, from: bookingName, to: bookingName, active: bookingName.optional(), place: bookingName.optional() }).strict().optional(),
+        refusals: z
+          .object({
+            table: bookingTable,
+            link: bookingName,
+            day: bookingName,
+            reason: bookingName,
+            reasons: z.array(z.object({ resource: bookingName, value: z.string().min(1) }).strict()).max(2),
+            other: z.string().min(1),
+            detail: bookingName.optional(),
+            seen: bookingName.optional(),
+          })
+          .strict(),
+        refresh: z.array(bookingName).min(1).max(4).optional(),
+        rules: z.array(z.record(z.string().min(1).max(32), z.unknown())).min(1).max(16).optional(),
+      })
+      .strict(),
+  }),
+  /*
    * The table of leave requests (`table.leave`): the app's leave tables, each
    * by its id in the snapshot. Their columns are fixed by the manifest package.
    */
@@ -1712,7 +1750,7 @@ export const overridePatchSchema = z.discriminatedUnion('op', [
     op: z.literal('table.membership'),
     value: z
       .object({
-        role: z.enum(['members', 'periods']),
+        role: z.enum(['members', 'periods', 'pauses', 'requests']),
         columns: z.array(z.string().min(1).max(128)).max(40),
         paymentMoves: z.array(z.string().min(1).max(128)).max(4).optional(),
       })
@@ -1733,6 +1771,8 @@ export const overridePatchSchema = z.discriminatedUnion('op', [
     op: z.literal('table.formsPart'),
     value: z.union([
       z.object({ part: z.literal('forms') }).strict(),
+      // The answers to health questions, apart from every other: read one at a time, through an app's rows.
+      z.object({ part: z.literal('health') }).strict(),
       z.object({ part: z.literal('answers'), forms: z.string().min(1).max(300), link: z.string().min(1).max(128) }).strict(),
     ]),
   }),
@@ -2065,6 +2105,32 @@ export const overridePatchSchema = z.discriminatedUnion('op', [
   z.object({ op: z.literal('table.access'), value: z.object({ access: z.literal('named') }).strict() }),
   /* Every open of a row is logged first; `subject` is the column naming whose record it is. */
   z.object({ op: z.literal('table.readLog'), value: z.object({ subject: z.string().min(1).max(128) }).strict() }),
+  /*
+   * What the law protects most: the logged door is the only way to a row, and
+   * nobody writes one by hand. `proof`: one file for one row of `table`,
+   * which the row's `for` links to, given by the person that row names in the
+   * first of `person` that is filled, while `open` holds and for `days`.
+   */
+  z.object({
+    op: z.literal('table.special'),
+    value: z
+      .object({
+        subject: z.string().min(1).max(128),
+        proof: z
+          .object({
+            table: z.string().min(1).max(300),
+            file: z.string().min(1).max(128),
+            for: z.string().min(1).max(128),
+            person: z.array(z.string().min(1).max(128)).min(1).max(3),
+            open: z.object({ column: z.string().min(1).max(128), in: z.array(z.string().min(1).max(64)).min(1).max(8) }).strict(),
+            from: z.string().min(1).max(128),
+            days: z.number().int().min(1).max(90),
+          })
+          .strict()
+          .optional(),
+      })
+      .strict(),
+  }),
   /* A row made with `column` filled gets one `children` row per `tasks` row of that template, with the `copy` columns: tables by their ids. */
   z.object({
     op: z.literal('table.fromTemplate'),

@@ -1,5 +1,52 @@
 # @adminium/server
 
+## 0.4.7
+
+### Patch Changes
+
+- 0a81909: Members who cancelled a PayPal membership and went on being charged are cancelled for good after the update. Within the hour Adminium finds each membership that was cancelled (on the cancel page, by a letter you recorded, signed in, by your staff, with "End every membership", or by erasing the member) and that PayPal was never told of. It ends it at PayPal and keeps the days already paid for. A membership somebody did something to after the cancellation is left as it is, because the member may have stayed. Nothing is refunded by itself: if a member was charged after the end they had asked for, the payment managers are told how many there are, and each one is marked "needs a look" in Admin › Payments › Memberships.
+- 3f5e995: A membership plan with a fixed number of payments now stops after the last one at Stripe too. Stripe was never told to stop, so a member on, say, a plan of 12 monthly payments went on being charged. Within an hour of the update Adminium tells Stripe to end each such membership with the period already paid for. Payments taken past the last one are not refunded by themselves: look at members on such a plan in Admin › Payments › Memberships.
+- 6bb14f4: A plan with a fixed number of payments now counts only the payments made on that plan. Before, a member who paid by pay link and changed to a plan of 12 payments after a year on another plan was ended at once, because the first year was counted too. A payment you refunded still counts as one of the 12, so no thirteenth is charged. If the app does not note which plan each payment was for, and Adminium cannot be certain, it ends nobody: the membership is marked "needs a look", and you count the payments and cancel it after the last one. If you sell such plans by pay link, check Admin › Payments › Memberships for members who changed plans and were ended too early.
+- a1e0be0: The mails about a cancellation no longer promise what PayPal cannot do. PayPal ends a membership for good as soon as it is cancelled. The receipt and the mail three days before the end now say so, and tell the member to write to you or join again, instead of "sign in to keep it". "End every membership" says beforehand which memberships cannot be taken back, and counts the ones paid through PayPal among them.
+- 4137035: Members who pay through PayPal are no longer offered an upgrade at once. PayPal changes what a member pays only from the next payment, so the offer was always refused when they took it. They are offered the change at their next renewal instead.
+- d19656c: Cancelling a membership paid through PayPal now stops the charges. PayPal ends a subscription only at once, and a member who cancelled at the end of their period was told it was cancelled while PayPal kept charging. PayPal is now told straight away and the days paid for still run; a member bound by a minimum term is charged to its end and PayPal is told then.
+- Updated dependencies [0a81909]
+- Updated dependencies [6bb14f4]
+- Updated dependencies [a1e0be0]
+  - @adminium/meta@0.4.7
+  - @adminium/i18n@0.4.7
+  - @adminium/engine@0.4.7
+  - @adminium/llm@0.4.7
+  - @adminium/adapter-mysql@0.4.7
+  - @adminium/adapter-postgres@0.4.7
+  - @adminium/adapter-sqlite@0.4.7
+  - @adminium/schema-import@0.4.7
+  - @adminium/add-on-contracts@0.4.7
+  - @adminium/legal-kit@0.4.7
+  - @adminium/manifest@0.4.7
+  - @adminium/site@0.4.7
+  - @adminium/skin-kit@0.4.7
+
+## 0.4.6
+
+### Patch Changes
+
+- e980c83: A staff row's second-factor column (`rules.secondFactor`) now changes when its person sets a second factor up or takes it off after the row was made. Before, the step stopped at the first table of the connection a request cannot name (the sample data ledger, or a table hidden in Studio), so on a real install no row moved until it was saved again. Each table and each connection is now read on its own, and one that cannot be read is logged and passed over.
+- The HTML reader (parse5) moves to 8.1.1, which closes GHSA-wp8c-jm64-5g84: two low surrogates in a row made it throw, so a crafted web page or e-mail could stop the read it was part of.
+- @adminium/adapter-mysql@0.4.6
+  - @adminium/adapter-postgres@0.4.6
+  - @adminium/adapter-sqlite@0.4.6
+  - @adminium/add-on-contracts@0.4.6
+  - @adminium/engine@0.4.6
+  - @adminium/i18n@0.4.6
+  - @adminium/legal-kit@0.4.6
+  - @adminium/llm@0.4.6
+  - @adminium/manifest@0.4.6
+  - @adminium/meta@0.4.6
+  - @adminium/schema-import@0.4.6
+  - @adminium/site@0.4.6
+  - @adminium/skin-kit@0.4.6
+
 ## 0.4.5
 
 ### Patch Changes

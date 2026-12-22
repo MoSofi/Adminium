@@ -131,6 +131,8 @@ export interface WriteContext {
   book?: { by: 'door' | 'desk' | 'list' | 'job' } | undefined;
   /** Adminium's pick of a matched link (`link-fill/watch.ts`): the one writer whose value for such a link is kept. */
   linkFill?: true | undefined;
+  /** The timetable's own write of its rows (`timetable/run.ts`): it marks nothing as changed by hand, and reads the copies of the links it names again. */
+  timetable?: true | undefined;
   /** The desk door's act (`origin: 'desk'`). */
   desk?: DeskAct | undefined;
   /**

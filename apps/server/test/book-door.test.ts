@@ -22,7 +22,7 @@ import type { Row } from '../src/crud/mask.js';
 import { installInvoicing, LEGS, writerFor, type InvoicingHarness } from './invoicing-install.helpers.js';
 
 // The release that reads the rule.
-vi.mock('../src/version.js', async (load) => ({ ...(await load<typeof import('../src/version.js')>()), APP_VERSION: '0.4.6' }));
+vi.mock('../src/version.js', async (load) => ({ ...(await load<typeof import('../src/version.js')>()), APP_VERSION: '0.4.9' }));
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;

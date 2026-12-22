@@ -200,7 +200,7 @@ export function rowReachRoutes(deps: { meta: MetaDb; manager: ConnectionManager 
                   kind: 'listing' as const,
                   table: way.through.table,
                   label: labelOf(way.through.table),
-                  dated: way.through.from !== undefined || way.through.to !== undefined,
+                  dated: way.through.from !== undefined || way.through.to !== undefined || way.through.near !== undefined,
                   ...(when === undefined ? {} : { when: { column: when.column, label: columnLabel(when.column), ...('in' in when ? { in: when.in.map(String) } : { isNull: when.isNull }) } }),
                 },
               ];

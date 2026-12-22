@@ -1,6 +1,6 @@
 {
   "name": "@adminium/server",
-  "version": "0.4.5",
+  "version": "0.4.7",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -115,7 +115,7 @@
     "kysely": "^0.29.9",
     "nodemailer": "^10.6.3",
     "otpauth": "^9.6.0",
-    "parse5": "7.3.0",
+    "parse5": "8.1.1",
     "pino": "^10.4.0",
     "pino-pretty": "^13.2.0",
     "pngjs": "7.0.0",

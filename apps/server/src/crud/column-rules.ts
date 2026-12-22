@@ -68,6 +68,7 @@ import type {
   TableBookingRule,
   TableLeaveRule,
   TableOccupiesRule,
+  TableTimetableRule,
   TableCapacityRule,
   EffectiveCapacityRule,
   TablePosting,
@@ -599,6 +600,8 @@ export interface TableRules {
   numbered?: string[];
   /** Formula columns, in the order they are worked out (each after what it reads). */
   formulas?: ColumnFormula[];
+  /** What the database fills in where a new row leaves a column out, for a table with formulas: they read the row as it will stand. */
+  literalDefaults?: Row;
   /** Every decimal with a scale rule: rounded to it on every write. */
   scales?: { column: string; scale: Scale }[];
   /** The table's own `currency` column, which a `currency` scale reads first. */
@@ -630,6 +633,8 @@ export interface TableRules {
   capacityOwners?: OwnedRule[];
   /** Booking people on this table: no overlap per resource. */
   booking?: TableBookingRule | PlainBooking;
+  /** Its rows are made from a weekly timetable: what a save adds to one (`timetable/fill.ts`). */
+  timetable?: TableTimetableRule;
   /** The table holds leave requests: what a client sends for its decided columns is dropped. */
   leave?: TableLeaveRule;
   /** Columns whose zone-less wall times are read on the venue's clock. */
@@ -1097,6 +1102,7 @@ export function tableRulesFor(target: { view: SnapshotView; table: ResolvedTable
   const occupies = target.table.table?.occupies;
   const booking: TableBookingRule | PlainBooking | undefined = target.table.table?.booking ?? (occupies === undefined ? undefined : { plain: occupies });
   const leave = target.table.table?.leave;
+  const timetable = target.table.table?.timetable;
   const bands = self === undefined ? [] : bandsOf(self, target.view?.model);
   const linkBys = self === undefined ? [] : linkBysOf(self, target.view?.model);
   // A copy through a link another copy fills runs after that copy; one through a band, after what the band reads.
@@ -1128,6 +1134,7 @@ export function tableRulesFor(target: { view: SnapshotView; table: ResolvedTable
     capacityOwners.length === 0 &&
     booking === undefined &&
     leave === undefined &&
+    timetable === undefined &&
     venueLocal.length === 0 &&
     perNight === undefined &&
     follows.length === 0 &&
@@ -1163,7 +1170,7 @@ export function tableRulesFor(target: { view: SnapshotView; table: ResolvedTable
           ...(secondFactors.length === 0 ? {} : { secondFactors }),
           ...(addOnLinks.length === 0 ? {} : { addOnLinks }),
           ...(balances.length === 0 ? {} : { balances }),
-          ...(formulas.length === 0 ? {} : { formulas }),
+          ...(formulas.length === 0 ? {} : { formulas, literalDefaults: literalDefaultsOf(columns) }),
           ...(scales.length === 0 ? {} : { scales }),
           ...(currencyColumn === undefined ? {} : { currencyColumn }),
           ...(defaultsFrom.length === 0 ? {} : { defaultsFrom }),
@@ -1183,6 +1190,7 @@ export function tableRulesFor(target: { view: SnapshotView; table: ResolvedTable
           ...(capacityOwners.length === 0 ? {} : { capacityOwners }),
           ...(booking === undefined ? {} : { booking }),
           ...(leave === undefined ? {} : { leave }),
+          ...(timetable === undefined ? {} : { timetable }),
           ...(venueLocal.length === 0 ? {} : { venueLocal }),
           ...(perNight === undefined ? {} : { perNight }),
           ...(follows.length === 0 ? {} : { follows, followReads }),
@@ -1720,6 +1728,18 @@ export function literalDefault(
   if (/^null$/i.test(bare)) return null;
   if (/^(true|false)$/i.test(bare)) return bare.toLowerCase() === 'true';
   return bare;
+}
+
+/** The literal defaults of a table's columns, each as a stored row would hand it back: an unticked box is `false`, a count is a number. */
+function literalDefaultsOf(columns: readonly EffectiveColumn[]): Row {
+  const out: Row = {};
+  for (const column of columns) {
+    const value = literalDefault(column.default, column.logicalType);
+    if (value === undefined || value === null) continue;
+    if (column.logicalType === 'boolean') out[column.name] = booleanOf(value) ?? value;
+    else out[column.name] = typeof value === 'string' && SCALAR_DEFAULT_TYPES.has(column.logicalType) && value.trim() !== '' && Number.isFinite(Number(value)) ? Number(value) : value;
+  }
+  return out;
 }
 
 /** Types whose bare default is a number, a boolean or a typed NULL, not text. */
