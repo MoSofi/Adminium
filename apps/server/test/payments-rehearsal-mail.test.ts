@@ -329,5 +329,34 @@ for (const [dialect, available] of LEGS) {
       expect(mail.map((one) => [one.to, one.subject])).toEqual([['ruth@okafor-studio.de', 'Order C-1']]);
       expect(mail[0]!.text).not.toContain('/pay/');
     });
+
+    it("takes a rehearsal's mail with its order when the sample rows are removed, and leaves a real customer's", async () => {
+      await rehearse(true);
+      onTestFinished(() => rehearse(false));
+      // An order rehearsed for a real customer: its mail names it, and went to the person rehearsing.
+      const order = await made('owner', 'orders', { number: 'R-9', email: 'ruth@okafor-studio.de', customer_id: 1, total: '5.00', balance: '5.00' });
+      await sent();
+      await made('owner', 'order_notes', { order_id: order, body: 'Packed.' });
+      await sent();
+      expect(await messages(order)).toHaveLength(4);
+      const realOrder = Number((await s.rows(`SELECT id FROM ${real('orders')} WHERE number = 'C-1'`))[0]!['id']);
+      await made('owner', 'order_notes', { order_id: realOrder, body: 'Called again.' });
+      await sent();
+      // What Adminium queued about the real order (the rows typed by hand while rehearsing are the rehearsal's).
+      const noted = async () => (await messages(realOrder)).filter((one) => one.kind === 'order-noted');
+      const before = await noted();
+      expect(before.length).toBeGreaterThan(0);
+      expect(before.every((one) => one.to === 'ruth@okafor-studio.de')).toBe(true);
+
+      const plan = (await s.send('owner', 'POST', '/api/v1/apps/counter/sample-data/remove-plan')).json() as { kept: { title: string | null }[]; changed: { title: string | null }[] };
+      expect([...plan.kept, ...plan.changed].filter((row) => row.title === 'R-9')).toEqual([]);
+      const reply = await s.send('owner', 'POST', '/api/v1/apps/counter/sample-data/remove', { keepChanged: true });
+      expect(reply.statusCode, reply.body).toBe(200);
+      expect(await s.rows(`SELECT id FROM ${real('orders')} WHERE id = ${String(order)}`)).toEqual([]);
+      expect(await messages(order)).toEqual([]);
+      expect(await noted()).toEqual(before);
+      expect(await s.rows(`SELECT id FROM ${real('orders')} WHERE id = ${String(realOrder)}`)).toHaveLength(1);
+      expect(await s.rows(`SELECT name FROM ${real('customers')} WHERE id = 1`)).toHaveLength(1);
+    });
   });
 }

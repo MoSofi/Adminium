@@ -266,7 +266,7 @@ import { dsnCryptoFromSecret } from '../../connections/crypto.js';
 import { checkProof, issueChallenge, proofKey, type ProofPurpose } from '../../public-api/proof.js';
 import type { PublicPay } from '../../payments/public-pay.js';
 import { startAddressOf, type CardTesting } from '../../payments/card-testing.js';
-import { isSampleRow, rehearsingPerson, stampRehearsalRow } from '../../payments/rehearsal.js';
+import { isSampleRow, rehearsingPerson, stampRehearsalRow, type RehearsalTarget } from '../../payments/rehearsal.js';
 import { detailsDeletedLines, emailChangedLines, translatorForLocale } from '../../email/builtins.js';
 import { DETAILS_DELETED_TEMPLATE_KEY, EMAIL_CHANGED_TEMPLATE_KEY, SIGN_IN_CODE_TEMPLATE_KEY, enqueueEmail, isEmailConfigured } from '../../email/send.js';
 import { recipientLocale } from '../../i18n/server-i18n.js';
@@ -1339,10 +1339,12 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
     // A session that proved the person (a mailed link, or a mailed code that raised it to verified): their own boxes for texts may replace their own earlier no.
     const proved = ok.session !== null && ok.session.kind !== 'token' && (ok.session.level === 'verified' || ok.session.kind === 'link');
     const textConsentTicks = view === null ? undefined : (await consentTicks.textTicksFor({ request, key: ok.key, view }))?.map((tick) => ({ ...tick, verified: proved && claimed !== null }));
+    const rehearsedBy = ok.key.managedBy === null ? null : await rehearsingPerson(request, meta, { sameOrigin: isSameOriginRequest, csrfOk: (one) => csrfHeaderMatches(one, csrfKey) });
     return {
     origin: 'public',
     hops: 0,
     actor: { kind: 'public', id: null, label: `public:${ok.key.keyId}` },
+    ...(rehearsedBy === null ? {} : { rehearsedBy }),
     // Through a key: the stranger's own write, never Adminium's (a table only Adminium writes refuses it).
     publicKey: ok.key.keyId,
     request,
@@ -3540,6 +3542,18 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
     const framedStart = (request: FastifyRequest): boolean => request.headers['x-adminium-framed'] === '1';
 
     /**
+     * A row a rehearsal made through a public door, entered as sample data from the start: "Remove sample data" takes it
+     * with the rest, and being a sample row it is entered before anything hears of it. Whether it could be.
+     */
+    const enterRehearsed = async (request: FastifyRequest, ok: { key: ResolvedKey }, target: RehearsalTarget, pk: Row, rehearsedBy: string | null): Promise<boolean> => {
+      if (rehearsedBy === null || deps.rehearsal === undefined || ok.key.managedBy === null) return false;
+      return stampRehearsalRow({ meta, ledgerFor: deps.rehearsal.ledgerFor }, target, pk, ok.key.managedBy, Date.now(), rehearsedBy).catch((error: unknown) => {
+        request.log.warn({ err: error }, 'rehearsal: a row could not be entered as sample data');
+        return false;
+      });
+    };
+
+    /**
      * The new row's pay link, on an entry that says `pay`, when its app takes
      * payments online now (`payments/public-pay.ts`); null otherwise, and the
      * app shows its other ways. Never fails the create: the row is made.
@@ -3937,12 +3951,9 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         const of = row.node.target.table;
         const pk = Object.fromEntries(of.primaryKey.map((c) => [c, row.record[c]]));
         const entity: RecordRef = { connectionId: ok.key.connectionId, table: of.id, pk, label: pkLabel(of, pk) };
-        if (rehearsedBy !== null && deps.rehearsal !== undefined && ok.key.managedBy !== null) {
+        if (rehearsedBy !== null) {
           // On the connection itself: the write's own transaction is over (rows are announced after the commit).
-          const stamped = await stampRehearsalRow({ meta, ledgerFor: deps.rehearsal.ledgerFor }, { connectionId: row.node.target.connectionId, db: found.db, dialect: found.dialect, table: of }, pk, ok.key.managedBy, Date.now(), rehearsedBy).catch((error: unknown) => {
-            request.log.warn({ err: error }, 'rehearsal: a row could not be entered as sample data');
-            return false;
-          });
+          const stamped = await enterRehearsed(request, ok, { connectionId: row.node.target.connectionId, db: found.db, dialect: found.dialect, table: of }, pk, rehearsedBy);
           if (row.node.at.length === 0) rootRehearsed = stamped;
         }
         if (row.node.at.length === 0) {
@@ -4359,6 +4370,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
             charge: found.resource.anonymous !== null && (ok.session === null || found.resource.claim === null) ? { keyId: ok.key.keyId, ref: request.params.ref, ip: request.ip } : null,
             mapError: refuseWriteThrough(found.resource, 'create', found.table),
             recorded: async (_row, createdRef) => {
+              await enterRehearsed(request, ok, target, createdRef.pk, context.rehearsedBy ?? null);
               await auditWrite(request, ok, 'public.record.create', { ref: request.params.ref, table: found.resource.table }, createdRef);
               await touchKey(ok.key.keyId);
             },
@@ -5433,8 +5445,10 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         await touchKey(ok.key.keyId);
         invalidateWidgetData(app, ok.key.connectionId, table.id);
         const hub = app.hasDecorator('realtime') ? app.realtime : null;
+        const rehearsedBy = written.created.length === 0 ? null : await rehearsing(request);
         for (const row of written.created) {
           const pk = pkOf(row);
+          await enterRehearsed(request, ok, { connectionId: ok.key.connectionId, db: found.db, dialect: found.dialect, table }, pk, rehearsedBy);
           publishPublicWrite(hub, { connectionId: ok.key.connectionId, table, action: 'create', pk, row });
           await emitRecordEvent(app, {
             connectionId: ok.key.connectionId,
@@ -8153,8 +8167,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         const sampleAt = (table: ResolvedTable) => ({ connectionId: ok.key.connectionId, db: found.db, dialect: found.dialect, table });
         const keyOf = (table: ResolvedTable, row: Row): Row => Object.fromEntries(table.primaryKey.map((column) => [column, row[column]]));
         const rehearsed = async (table: ResolvedTable, row: Row): Promise<void> => {
-          if (rehearsedBy === null || deps.rehearsal === undefined) return;
-          await stampRehearsalRow({ meta, ledgerFor: deps.rehearsal.ledgerFor }, sampleAt(table), keyOf(table, row), appKey, Date.now(), rehearsedBy).catch((error: unknown) => request.log.warn({ err: error }, 'rehearsal: a booking could not be entered as sample data'));
+          await enterRehearsed(request, ok, sampleAt(table), keyOf(table, row), rehearsedBy);
         };
         return {
           found,

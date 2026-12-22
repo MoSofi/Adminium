@@ -97,7 +97,7 @@ import { tableIdIn } from '../installs/table-id.js';
 import { sql, type Kysely } from 'kysely';
 
 import type { ConnectionManager, SourceDatabase } from '../connections/manager.js';
-import { ledgersListing } from '../apps/sample-ledger.js';
+import { ledgersListing, listRuleMadeRow, sampleListsNaming } from '../apps/sample-ledger.js';
 import type { RecordWriteEvent } from '../crud/after-record-write.js';
 import { slotInstant, withNamedLock } from '../crud/capacity-guard.js';
 import { withNamedLocks } from '../crud/capacity/locks.js';
@@ -719,7 +719,19 @@ export function createOutboxProducers(deps: OutboxDeps): OutboxProducers {
     });
     if (written === null) return false;
     if (opts.dry === true) return true;
-    if (rehearser !== null) await noteRehearsalRow(deps.meta, box.connectionId, outbox.id, Object.fromEntries(outbox.primaryKey.map((c) => [c, written[c]])), rehearser);
+    if (rehearser !== null) {
+      const messageKey = Object.fromEntries(outbox.primaryKey.map((c) => [c, written[c]]));
+      await noteRehearsalRow(deps.meta, box.connectionId, outbox.id, messageKey, rehearser);
+      // A rehearsal's row goes with the sample, and so does what was said of it, though it names the real person it was
+      // rehearsed for: left behind, it would keep the row, and the plan or the class it is of. A message written inside
+      // its caller's transaction is not entered: nothing that is rehearsed writes one there.
+      if (opts.db === undefined) {
+        const lists = await sampleListsNaming(deps.meta, handle.db, box.connectionId, about.table, { [aboutKey]: about.row[aboutKey] }).catch(() => []);
+        await listRuleMadeRow(deps.meta, { connectionId: box.connectionId, db: handle.db, dialect: handle.dialect, table: outbox }, messageKey, lists, now).catch((error: unknown) => {
+          deps.logger?.warn({ err: error, kind: producer.kind }, 'a rehearsal’s message could not be entered as sample data');
+        });
+      }
+    }
     if (opts.db !== undefined) {
       opts.written?.(written);
       return written[cols.status] === 'queued' || written[cols.status] === 'held';

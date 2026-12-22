@@ -20,8 +20,9 @@ import type { Kysely } from 'kysely';
 import type { SourceDatabase } from '../connections/manager.js';
 import type { ResolvedTable } from '../crud/identifiers.js';
 import type { Row } from '../crud/mask.js';
+import { loadSnapshotView } from '../data-io/snapshot-view.js';
 import { findSampleApp } from '../apps/sample-data.js';
-import { listRuleMadeRow, sampleListsNaming } from '../apps/sample-ledger.js';
+import { listReceiptsOf, listRuleMadeRow, sampleListsNaming } from '../apps/sample-ledger.js';
 import { noteRehearsalRow, rehearsalUntil } from './rehearsal-state.js';
 
 export { REHEARSAL_MS, rehearsalConfig, rehearsalUntil, setRehearsal } from './rehearsal-state.js';
@@ -71,7 +72,10 @@ export async function stampRehearsalRow(
 ): Promise<boolean> {
   const ledger = await deps.ledgerFor(appKey, target.connectionId);
   if (ledger === null) return false;
-  const listed = (await listRuleMadeRow(deps.meta, target, pk, [{ ledger, owner: appKey }], at)) > 0;
+  const lists = [{ ledger, owner: appKey }];
+  const listed = (await listRuleMadeRow(deps.meta, target, pk, lists, at)) > 0;
+  // What the write handed to a ledger was written before the row was on the list.
+  if (listed) await listReceiptsOf(deps.meta, target, await loadSnapshotView(deps.meta, target.connectionId), pk, lists, at).catch(() => undefined);
   // (Listed before too: a turn on a waiting list taken again in a new rehearsal is one of its own row.)
   if (userId !== undefined && (listed || (await isSampleRow(deps.meta, target, pk)))) await noteRehearsalRow(deps.meta, target.connectionId, target.table.id, pk, userId, at);
   return listed;

@@ -97,7 +97,7 @@ import {
 import { createAppFiles, type AppFiles } from './app-files.js';
 import { roleSlugFor } from './manifest-roles.js';
 import { tableOfReal } from '../installs/table-id.js';
-import { asDb, canonicalJson, entryKey, hashRow, keyIdOf, LEDGER_DATES_AS_DAYS, normaliseValue, REF_WIDTH, rehashSampleRow, safeJson, type LedgerRow } from './sample-ledger.js';
+import { asDb, canonicalJson, entryKey, hashRow, isReceipts, keyIdOf, LEDGER_DATES_AS_DAYS, normaliseValue, REF_WIDTH, rehashSampleRow, safeJson, type LedgerRow } from './sample-ledger.js';
 import type { AppStore } from './store.js';
 import { applyOverrides, type EffectiveModel } from '../connections/effective-schema.js';
 import { runIntrospection } from '../connections/introspect.js';
@@ -3083,12 +3083,6 @@ async function analyse(
     for (const value of Object.values(current.get(seq) ?? {})) if (typeof value === 'string') keptValues.push(value);
   }
   return { used, changed, gone, keep, keptValues, current };
-}
-
-/** Whether a table holds a ledger's receipts: a source and a line, each by the table's stored name and the row's key. */
-function isReceipts(table: ResolvedTable): boolean {
-  const named = (name: string) => table.table.columns.find((column) => column.name === name);
-  return named('source_table')?.tableRef === true && named('line_table')?.tableRef === true && named('source_row') !== undefined && named('source_line') !== undefined;
 }
 
 /**
