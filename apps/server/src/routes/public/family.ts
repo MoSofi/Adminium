@@ -7,6 +7,7 @@
  *   POST /public/age                             a birth date, given once
  *   POST /public/guardians/children              a child of mine, added by name and birth date (`guardians.adds`)
  *   POST /public/guardians/children/:key/login   an address for a child's own sign-in, which it accepts by the mail it gets
+ *   DELETE /public/guardians/children/:key/login that sign-in taken back, while nobody has used it
  *   POST /public/guardians/invites               somebody asked to follow my child with me, or a child who has an account
  *
  * ── A BIRTH DATE IS GIVEN ONCE ─────────────────────────────────────────────
@@ -17,12 +18,19 @@
  * does, or the office. Staff change it afterwards. The change is one
  * conditional statement, so two at once keep one.
  *
+ * ── A MAILBOX PROVED JUST NOW ──────────────────────────────────────────────
+ * Adding a child, a child's own sign-in and an invitation each give something
+ * away for good, so each asks for the mailbox proved in the last minutes, as
+ * ending a link does: a session left open on a shared computer does none of
+ * them. Taking a sign-in back gives nothing away and asks for no code.
+ *
  * ── A CHILD ADDED BY A GUARDIAN ────────────────────────────────────────────
  * The child is a person with no address, so nobody signs in as them, and the
  * link reaches at once: proved by the guardian's session and by `made`, which
  * this door alone writes. Only an adult adds one, only somebody under age is
- * added, and so many at most. The same name and day sent again is the same
- * child.
+ * added, and so many at most, those whose link has ended included. The same
+ * name and day sent again is the same child, two at once as well: the look and
+ * the write are one guardian's turn.
  *
  * ── SOMEBODY ELSE, BY THEIR ADDRESS ────────────────────────────────────────
  * An invitation reaches nothing: the other person proves their own mailbox and
@@ -40,6 +48,7 @@ import { auditExempt, audited } from '../../audit/coverage.js';
 import type { SourceDatabase } from '../../connections/manager.js';
 import type { ResolvedTable, SnapshotView } from '../../crud/identifiers.js';
 import type { Row } from '../../crud/mask.js';
+import { withNamedLocks } from '../../crud/capacity/locks.js';
 import { compileFilter, type RecordFilter } from '../../crud/filters.js';
 import { readDay } from '../../crud/moments.js';
 import { isUniqueViolation } from '../../crud/decided-columns.js';
@@ -73,6 +82,7 @@ export interface FamilyPlace {
   found: { view: SnapshotView; table: ResolvedTable; db: Kysely<SourceDatabase>; dialect: Dialect };
   connectionId: string;
   timezone: string;
+  session: PublicSessionContext;
 }
 
 export interface FamilyDeps {
@@ -92,7 +102,13 @@ export interface FamilyDeps {
   settingOf(connectionId: string, table: string, column: string): Promise<unknown>;
   /** The people's row with this address, found or made; its key as links hold it, or null when neither could be. */
   personFor(request: FastifyRequest, ok: Ok, place: FamilyPlace, address: string, values: Readonly<Row>): Promise<unknown>;
-  /** Mails the address a link that makes it the child's own sign-in. */
+  /** Whether the session proved its mailbox within the last minutes; false once it has replied that a new code is needed. */
+  fresh(reply: FastifyReply, ok: Ok): Promise<boolean>;
+  /** Counts one mail to somebody else against who asks; false when they have had their share. */
+  countMail(ok: Ok, place: FamilyPlace): Promise<boolean>;
+  /** Takes back the sign-in asked for a child. */
+  takeBackLogin(place: FamilyPlace, child: string): Promise<void>;
+  /** Mails the address a link that makes it the child's own sign-in, and tells every guardian of the child. */
   inviteLogin(request: FastifyRequest, ok: Ok, place: FamilyPlace, login: { child: string; address: string }): Promise<'sent' | 'held' | 'no-mail' | 'no-key' | 'no-address'>;
   /** What a person reads here is theirs alone: never kept by a browser or a cache. */
   personal(request: FastifyRequest): void;
@@ -133,11 +149,14 @@ const familyLoginBody = z.object({ email: z.string().trim().min(3).max(254) }).s
 const familyInviteBody = z.discriminatedUnion('as', [z.object({ as: z.literal('guardian'), for: key, email: z.string().trim().min(3).max(254) }).strict(), z.object({ as: z.literal('child'), email: z.string().trim().min(3).max(254) }).strict()]);
 /** `created`: false when this child was added before. */
 export const familyChildReply = z.object({ data: z.object({ key: z.string(), name: z.string(), link: z.string(), created: z.boolean() }) });
+export const familyTakenBackReply = z.object({ data: z.object({ takenBack: z.literal(true) }) });
 export const familySentReply = z.object({ data: z.object({ sentTo: z.string() }) });
 
 /** How many children one guardian may add, where the app says no number; and how many invitations of theirs wait at once. */
 const MOST_CHILDREN = 8;
 const MOST_INVITED = 5;
+
+const LIMIT_WORDS = 'As many as can be asked for by one person have been asked for. Please get in touch.';
 
 /** The day a stored birth date is, or null. */
 const dayText = (value: unknown): string | null => readDay(value) ?? null;
@@ -263,6 +282,10 @@ export function registerFamilyPublic(app: FastifyInstance, deps: FamilyDeps): vo
       .execute()) as Row[];
   }
 
+  /** One person's turn at their family: the look and the write that hangs on it, in one transaction that no second request of theirs shares. */
+  const inTurn = <T>(place: FamilyPlace, whose: string, run: (place: FamilyPlace) => Promise<T>): Promise<T> =>
+    withNamedLocks(place.found, [{ name: `family|${place.connectionId}|${place.links.id}|${whose}`, busy: 'CAPACITY_BUSY' }], (db) => run({ ...place, found: { ...place.found, db } }));
+
   const targetOf = (place: FamilyPlace, table: ResolvedTable) => ({ connectionId: place.connectionId, view: place.found.view, table, db: place.found.db, dialect: place.found.dialect, timezone: place.timezone });
 
   for (const path of ['/public/guardians/children', '/public/guardians/children/:key/login', '/public/guardians/invites']) app.options(path, { schema: { hide: true } }, deps.preflight);
@@ -283,41 +306,50 @@ export function registerFamilyPublic(app: FastifyInstance, deps: FamilyDeps): vo
       // Somebody of age adds themself: a person with no address and no way in is made of a child alone.
       if ((await answerOf(deps, place, aged, { [aged.born]: born })) !== 'minor') return fail(reply, 400, 'PUBLIC_WRITE_REFUSED', 'Only somebody under age is added here.', { reason: 'of-age' });
 
-      const linkKey = links.primaryKey[0]!;
-      const mine = await linksWhere(place, { and: [{ column: spec.guardian, op: 'eq', value: place.row![place.keyColumn] }, reachingFilter(spec)] });
-      for (const link of mine) {
-        const child = await personOf(place, link[spec.student]);
-        if (child !== null && sameName(child[adds.name]) === sameName(name) && dayText(child[aged.born]) === born) return reply.send({ data: { key: String(link[spec.student]), name: String(child[adds.name]), link: String(link[linkKey]), created: false } });
-      }
-      if (mine.filter((link) => filled(link[spec.proofs.made!])).length >= (adds.most ?? MOST_CHILDREN)) return fail(reply, 409, 'PUBLIC_LIMIT_REACHED', 'You have added as many children as can be added here. Please get in touch.');
+      if (!(await deps.fresh(reply, ok))) return reply;
 
-      const moment = new Date(now()).toISOString();
+      const linkKey = links.primaryKey[0]!;
+      const me = place.row![place.keyColumn];
       const written: { table: ResolvedTable; row: Row }[] = [];
-      const outcome = await deps.writes.createTree({
-        root: {
-          name: found.table.name,
-          target: targetOf(place, found.table),
-          values: { ...values(adds.person), [adds.name]: name, [aged.born]: born },
-          at: [],
-          children: [
-            {
-              name: links.name,
-              target: targetOf(place, links),
-              values: { ...values(adds.link), [spec.guardian]: place.row![place.keyColumn], [spec.state.column]: spec.state.active, [spec.proofs.guardian]: moment, [spec.proofs.made!]: moment },
-              via: { column: spec.student, parentKey: place.keyColumn },
-              at: [links.name, 0],
-              children: [],
-            },
-          ],
-        },
-        context: { ...(await deps.contextOf(request, ok)), guardianDoor: true },
-        mode: 'save',
-        announce: async (one) => void written.push({ table: one.node.target.table, row: one.record }),
-        mapError: (error) => deps.mapError(error),
+      const context = { ...(await deps.contextOf(request, ok)), guardianDoor: true as const };
+      const made = await inTurn(at.place, String(me), async (place) => {
+        const mine = await linksWhere(place, { and: [{ column: spec.guardian, op: 'eq', value: me }, reachingFilter(spec)] });
+        for (const link of mine) {
+          const child = await personOf(place, link[spec.student]);
+          if (child !== null && sameName(child[adds.name]) === sameName(name) && dayText(child[aged.born]) === born) return { key: String(link[spec.student]), name: String(child[adds.name]), link: String(link[linkKey]), created: false };
+        }
+        // Every child they ever added: ending a link frees no place, or adding and ending would have no end.
+        const added = await linksWhere(place, { and: [{ column: spec.guardian, op: 'eq', value: me }, { column: spec.proofs.made!, op: 'not_null' }] });
+        if (added.length >= (adds.most ?? MOST_CHILDREN)) return null;
+
+        const moment = new Date(now()).toISOString();
+        const outcome = await deps.writes.createTree({
+          root: {
+            name: found.table.name,
+            target: targetOf(place, found.table),
+            values: { ...values(adds.person), [adds.name]: name, [aged.born]: born },
+            at: [],
+            children: [
+              {
+                name: links.name,
+                target: targetOf(place, links),
+                values: { ...values(adds.link), [spec.guardian]: me, [spec.state.column]: spec.state.active, [spec.proofs.guardian]: moment, [spec.proofs.made!]: moment },
+                via: { column: spec.student, parentKey: place.keyColumn },
+                at: [links.name, 0],
+                children: [],
+              },
+            ],
+          },
+          context,
+          mode: 'save',
+          announce: async (one) => void written.push({ table: one.node.target.table, row: one.record }),
+          mapError: (error) => deps.mapError(error),
+        });
+        return { key: String(outcome.root[place.keyColumn]), name, link: String(written.find((one) => one.table.id === links.id)!.row[linkKey]), created: true };
       });
+      if (made === null) return fail(reply, 409, 'PUBLIC_LIMIT_REACHED', 'You have added as many children as can be added here. Please get in touch.');
       for (const one of written) await deps.wrote(request, ok, one.table.id === links.id ? 'public.guardian.child-linked' : 'public.guardian.child-added', one.table, one.row);
-      const link = written.find((one) => one.table.id === links.id)!.row;
-      return reply.code(201).send({ data: { key: String(outcome.root[place.keyColumn]), name, link: String(link[linkKey]), created: true } });
+      return reply.code(made.created ? 201 : 200).send({ data: made });
     },
   );
 
@@ -340,10 +372,34 @@ export function registerFamilyPublic(app: FastifyInstance, deps: FamilyDeps): vo
       if (filled(child[place.email])) return fail(reply, 409, 'PUBLIC_WRITE_REFUSED', 'They sign in with an address of their own already.', { reason: 'has-login' });
       const old = await answerOf(deps, place, { ...adds.login, born: aged.born }, child);
       if (old !== 'of-age') return fail(reply, 403, 'PUBLIC_WRITE_REFUSED', 'They are too young for a sign-in of their own.', { reason: old === 'unknown' ? 'age-unknown' : 'too-young' });
+      if (!(await deps.fresh(reply, ok))) return reply;
+      if (!(await deps.countMail(ok, place))) return fail(reply, 409, 'PUBLIC_LIMIT_REACHED', LIMIT_WORDS);
       const sent = await deps.inviteLogin(request, ok, place, { child: String(value), address });
       if (sent === 'no-key' || sent === 'no-address' || sent === 'no-mail') return fail(reply, 503, 'PUBLIC_CODE_UNAVAILABLE', 'An invitation cannot be sent right now. Get in touch instead.');
       await deps.wrote(request, ok, 'public.guardian.login-invited', place.found.table, child);
       return reply.code(202).send({ data: { sentTo: maskAddress(address) } });
+    },
+  );
+
+  app.delete<{ Params: z.infer<typeof familyChildParams> }>(
+    '/public/guardians/children/:key/login',
+    { config: { rateLimitBucket: 'public', audit: audited('rbac') }, schema: { params: familyChildParams, response: { 200: familyTakenBackReply, ...errors } } },
+    async (request, reply) => {
+      const ok = await deps.gate(request, reply, 'public-write');
+      if (ok === null) return reply;
+      const place = await deps.placeOf(request, reply, ok);
+      if (place === null) return reply;
+      if (place.spec.adds?.login === undefined) return fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such resource.');
+      deps.personal(request);
+      const store = { db: place.found.db as never, view: place.found.view, dialect: place.found.dialect };
+      const value = await linkedStudent(store, place.spec, place.me, request.params.key.trim());
+      if (value === null) return fail(reply, 403, 'PUBLIC_NOT_GUARDIAN', 'You do not follow this person.');
+      // Taken back first, then looked at: one used in the same moment is told as used.
+      await deps.takeBackLogin(place, String(value));
+      const child = await personOf(place, value);
+      if (child === null || filled(child[place.email])) return fail(reply, 409, 'PUBLIC_WRITE_REFUSED', 'They sign in with it already. Get in touch, and we will put it right.', { reason: 'has-login' });
+      await deps.wrote(request, ok, 'public.guardian.login-taken-back', place.found.table, child);
+      return reply.send({ data: { takenBack: true as const } });
     },
   );
 
@@ -368,25 +424,31 @@ export function registerFamilyPublic(app: FastifyInstance, deps: FamilyDeps): vo
       const address = normaliseAddress(body.email);
       if (!plausibleAddress(address)) return fail(reply, 400, 'PUBLIC_WRITE_REFUSED', 'That address cannot be used.', { reason: 'address' });
       if (address === normaliseAddress(String(at.row[place.email] ?? ''))) return fail(reply, 400, 'PUBLIC_WRITE_REFUSED', 'That is your own address.', { reason: 'own-address' });
-      // What waits already, of mine or for this child: counted before anything about the address is looked up.
-      const waiting = await linksWhere(place, { and: [body.as === 'guardian' ? { column: spec.student, op: 'eq', value: child } : { column: spec.guardian, op: 'eq', value: me }, { column: spec.state.column, op: 'eq', value: spec.state.invited }] });
-      if (waiting.filter((link) => !invitationExpired(spec, link, now())).length >= MOST_INVITED) return fail(reply, 409, 'PUBLIC_LIMIT_REACHED', 'As many invitations as can wait are waiting. Please get in touch.');
+      if (!(await deps.fresh(reply, ok))) return reply;
+      // What waits already, of mine or for this child: counted before anything about the address is looked up, and again when it is written.
+      const full = async (at: FamilyPlace): Promise<boolean> => {
+        const waiting = await linksWhere(at, { and: [body.as === 'guardian' ? { column: spec.student, op: 'eq', value: child } : { column: spec.guardian, op: 'eq', value: me }, { column: spec.state.column, op: 'eq', value: spec.state.invited }] });
+        return waiting.filter((link) => !invitationExpired(spec, link, now())).length >= MOST_INVITED;
+      };
+      const tooMany = () => fail(reply, 409, 'PUBLIC_LIMIT_REACHED', 'As many invitations as can wait are waiting. Please get in touch.');
+      if (await full(place)) return tooMany();
+      if (!(await deps.countMail(ok, place))) return fail(reply, 409, 'PUBLIC_LIMIT_REACHED', LIMIT_WORDS);
 
       const answer = { data: { sentTo: maskAddress(address) } };
       const other = await deps.personFor(request, ok, place, address, values(adds.invites.person));
       if (other === null || other === undefined) return reply.code(202).send(answer);
       const pair: Row = body.as === 'guardian' ? { [spec.guardian]: other, [spec.student]: child } : { [spec.guardian]: me, [spec.student]: other };
       // The child themself is nobody's guardian here, and one link joins a pair: whatever became of an earlier one is not told.
-      const known = String(pair[spec.guardian]) === String(pair[spec.student]) || (await linksWhere(place, { and: [spec.guardian, spec.student].map((column) => ({ column, op: 'eq', value: pair[column] }) as RecordFilter) })).length > 0;
-      if (known) return reply.code(202).send(answer);
+      if (String(pair[spec.guardian]) === String(pair[spec.student])) return reply.code(202).send(answer);
+      const context = await deps.contextOf(request, ok);
       try {
-        const made = await deps.writes.create({
-          target: targetOf(place, links),
-          values: { ...values(adds.link), ...pair, [spec.state.column]: spec.state.invited },
-          context: await deps.contextOf(request, ok),
-          announce: async () => undefined,
+        const made = await inTurn(place, String(body.as === 'guardian' ? child : me), async (at) => {
+          if ((await linksWhere(at, { and: [spec.guardian, spec.student].map((column) => ({ column, op: 'eq', value: pair[column] }) as RecordFilter) })).length > 0) return 'known' as const;
+          if (await full(at)) return 'full' as const;
+          return await deps.writes.create({ target: targetOf(at, links), values: { ...values(adds.link), ...pair, [spec.state.column]: spec.state.invited }, context, announce: async () => undefined });
         });
-        await deps.wrote(request, ok, 'public.guardian.invited', links, made);
+        if (made === 'full') return tooMany();
+        if (made !== 'known') await deps.wrote(request, ok, 'public.guardian.invited', links, made);
       } catch (error) {
         // Two at once: the unique pair kept one.
         if (!isUniqueViolation(error)) deps.mapError(error);

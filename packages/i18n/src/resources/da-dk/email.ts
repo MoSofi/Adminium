@@ -1595,5 +1595,18 @@ export default {
     "action": "Åbn min side",
     "notice": "Log ind og fortæl os, at det stadig passer, hvis vi skal beholde det. Du kan også ændre det dér eller slette det med det samme. Af hensyn til dit privatliv står der ikke i denne e-mail, hvad det handler om.",
     "footer": "{appName}"
+  },
+  "childLoginAsked": {
+    "name": "Login ønsket til et barn, til værgerne",
+    "subject": "Der er bedt om et login til dit barn hos {appName}",
+    "preheader": "Du kan tage det tilbage, indtil det bliver brugt.",
+    "heading": "Der er bedt om et login til dit barn",
+    "what": "En, der var logget ind som forælder eller værge, bad om et login til {child} med adressen {address}.",
+    "whatNoName": "En, der var logget ind som forælder eller værge, bad om et login til dit barn med adressen {address}.",
+    "means": "Den, der læser mail dér, kan logge ind som dit barn og se barnets oplysninger. Kender du til det, skal du ikke gøre noget.",
+    "back": "Hvis ikke, så log ind og tag det tilbage på din familieside. Det kan du, indtil det bliver brugt, højst i {days} dage.",
+    "action": "Åbn {appName}",
+    "used": "Er det allerede brugt? Så kontakt os, og vi retter det.",
+    "footer": "{appName}"
   }
 } as const;

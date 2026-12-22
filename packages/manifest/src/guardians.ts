@@ -153,7 +153,8 @@ interface GuardianEntryShape {
   key?: string | undefined;
   claim?: unknown;
   claimedBy?: { table: string; column: string; optional?: true | undefined } | undefined;
-  visibleWith?: { table: string; via: string } | undefined;
+  visibleWith?: { table: string; via: string; entry?: string | undefined } | undefined;
+  name?: string | undefined;
   writable?: readonly string[] | undefined;
   defaults?: Readonly<Record<string, unknown>> | undefined;
   writableValues?: Readonly<Record<string, unknown>> | undefined;
@@ -288,6 +289,12 @@ export function guardianIssues(entries: readonly GuardianEntryShape[], index: Ta
       if (entry.level !== 'verified' || entry.claim !== undefined || entry.claimedBy !== undefined || entry.visibleWith !== undefined || entry.guardian !== undefined) {
         out.push({ path: at('family'), message: 'rows shown to families belong to nobody: the entry says `"level": "verified"`, and no claim, claimedBy, visibleWith or guardian' });
       }
+    }
+    // A child's rows are read through a parent anybody reads, or one that is theirs: a family is asked about at the entry itself alone.
+    const above = entry.visibleWith;
+    if (above !== undefined) {
+      const parents = entries.filter((other) => keyOf(other) === keyOf(entry) && other.table === above.table && (above.entry === undefined || other.name === above.entry));
+      if (parents.length === 1 && parents[0]!.family === true) out.push({ path: at('visibleWith'), message: `"${above.table}" is read here as rows for families, and nothing is seen with them: give "${entry.table}" its own \`family\`` });
     }
     // A link row is made by staff and moved only by Adminium's doors: no browser writes one.
     for (const [key, held] of byKey) {

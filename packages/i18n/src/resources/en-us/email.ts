@@ -1595,5 +1595,18 @@ export default {
     "action": "Open my page",
     "notice": "To keep it, sign in and tell us that it is still right. You can also change it there, or delete it now. To protect your privacy, this e-mail does not say what it is about.",
     "footer": "{appName}"
+  },
+  "childLoginAsked": {
+    "name": "A sign-in asked for a child, to the guardians",
+    "subject": "A sign-in was asked for your child at {appName}",
+    "preheader": "You can take it back until it is used.",
+    "heading": "A sign-in was asked for your child",
+    "what": "Somebody signed in as a parent or guardian asked for a sign-in for {child}, with the address {address}.",
+    "whatNoName": "Somebody signed in as a parent or guardian asked for a sign-in for your child, with the address {address}.",
+    "means": "Whoever reads mail there can sign in as your child, and sees what is theirs. If you know about it, there is nothing to do.",
+    "back": "If not, sign in and take it back on your family page. You can until it is used, for {days} days at most.",
+    "action": "Open {appName}",
+    "used": "Used already? Then get in touch with us, and we will put it right.",
+    "footer": "{appName}"
   }
 } as const;

@@ -213,6 +213,8 @@ export const PERSON_LINK_CONFIRM_TEMPLATE_KEY = 'person-link-confirm';
 export const SIGN_IN_LINK_TEMPLATE_KEY = 'sign-in-link';
 /** A child's own sign-in, asked for by their guardian (`public-api/child-login.ts`). */
 export const CHILD_LOGIN_TEMPLATE_KEY = 'child-login';
+/** The same, told to every guardian of the child (`public-api/child-login.ts`). */
+export const CHILD_LOGIN_ASKED_TEMPLATE_KEY = 'child-login-asked';
 /** An invitation to a customer surface's group (`public-api/surface-invite.ts`). */
 export const SURFACE_INVITE_TEMPLATE_KEY = 'surface-invite';
 /** The last email to a guest who deleted their details (`DELETE /public/account`). */

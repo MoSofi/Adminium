@@ -204,9 +204,9 @@ export function registerPassesPublic(app: FastifyInstance, deps: PassPublicDeps)
       if (!judged.ok && judged.why === 'rules' && judged.row !== null) {
         const row = judged.row;
         const text = await textNow(setup);
-        // A child agrees to nothing here: the person who may is not known by a pass, so it is the desk's.
-        const minor = setup.minor === null ? 'of-age' : minorNow(await agedBy(setup.minor, setup.setting), await personOf(setup, row), { now: now(), timezone: setup.timezone });
-        const may = screen.signs !== undefined && setup.signed !== null && setup.word.signed !== undefined && text !== null && minor !== 'minor';
+        // A child agrees to nothing here, nor somebody whose age nobody knows: who may is not known by a pass, so it is the desk's.
+        const age = setup.minor === null ? 'of-age' : minorNow(await agedBy(setup.minor, setup.setting), await personOf(setup, row), { now: now(), timezone: setup.timezone });
+        const may = screen.signs !== undefined && setup.signed !== null && setup.word.signed !== undefined && text !== null && age === 'of-age';
         const asked = may ? { text: String(text) } : null;
         const { sign } = request.body;
         // Another text came into force while this one was being read: that one is shown.

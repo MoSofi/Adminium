@@ -40,6 +40,7 @@ import { claimPredicateFor, combinePredicates, type PublicSessionContext } from 
 import { mandatoryAt } from './relative-filters.js';
 import type { CompiledResource, CompiledScope, ScopeAgree, ScopeChild } from './scope.js';
 import { visibilityOf, visibleCondition } from './visible-with.js';
+import { familyAsk, readersFor } from './readers.js';
 
 type Db = Kysely<SourceDatabase>;
 
@@ -256,12 +257,13 @@ export async function judgeReadable(input: {
   unlocked?: ((reader: CompiledResource) => Promise<unknown[]>) | undefined;
 }): Promise<void> {
   const { db, dialect, view, scope, session } = input;
+  const family = familyAsk({ db: db as never, view, dialect }, scope, session);
   for (const column of [...input.columns].sort()) {
     const value = input.values[column];
     if (value === null || value === undefined) continue;
     const target = foreignKeyOf(view, input.table.id, column);
     if (target === null) continue;
-    const readers = [...scope.byRef.values()].filter((reader) => {
+    const candidates = [...scope.byRef.values()].filter((reader) => {
       if (reader.kind !== 'records' || !reader.actions.has('read')) return false;
       try {
         return view.table(reader.table).id === target.table.id;
@@ -269,6 +271,7 @@ export async function judgeReadable(input: {
         return false;
       }
     });
+    const readers = await readersFor(candidates, family);
     let reached = false;
     for (const reader of readers) {
       const visibility = visibilityOf({ scope, resource: reader, session, view, ...(input.now === undefined ? {} : { now: input.now }) });

@@ -60,6 +60,7 @@ import type { RowTest } from '../crud/row-limit.js';
 import { claimPredicateFor, combinePredicates, type PublicSessionContext } from './claim.js';
 import { mandatoryAt } from './relative-filters.js';
 import { VISIBLE_WITH_MAX_STEPS, type CompiledResource, type CompiledScope, type VisibleWith } from './scope.js';
+import { familyAsk, readersFor } from './readers.js';
 
 /** The parent a resource's rows are visible with, or null — absent reads as none. */
 export function parentOf(resource: Pick<CompiledResource, 'visibleWith'>): VisibleWith | null {
@@ -104,8 +105,8 @@ export function visibilityOf(input: {
     const parent = scope.byRef.get(link.ref);
     if (parent === undefined || seen.has(parent.ref) || !parent.actions.has('read') || parent.kind !== 'records') return UNREACHABLE;
     seen.add(parent.ref);
-    // A screen's rows are held to its staff member by the read of that table itself: nothing is seen through them.
-    if (parent.ofStaff === true) return UNREACHABLE;
+    // A screen's rows, and rows for families, are held by the read of that table itself: nothing is seen through them.
+    if (parent.ofStaff === true || parent.family === true) return UNREACHABLE;
     if (parent.level === 'verified' && session?.level !== 'verified') return UNREACHABLE;
     // A parent's own `claim` (a person's rows), or none when it is a child in turn.
     const claim = claimPredicateFor(parent, session);
@@ -160,8 +161,8 @@ export function opensWithoutSession(scope: CompiledScope, resource: CompiledReso
 }
 
 /** A resource anyone reads (LA24): no claim, no session asked, no holding, no code, and no parent of its own. */
-export function readByAnyone(resource: Pick<CompiledResource, 'claim' | 'ofStaff' | 'sessionOnly' | 'holds' | 'unlockBy' | 'visibleWith'>): boolean {
-  return resource.claim === null && resource.ofStaff !== true && resource.sessionOnly !== true && (resource.holds ?? null) === null && (resource.unlockBy ?? null) === null && (resource.visibleWith ?? null) === null;
+export function readByAnyone(resource: Pick<CompiledResource, 'claim' | 'ofStaff' | 'family' | 'sessionOnly' | 'holds' | 'unlockBy' | 'visibleWith'>): boolean {
+  return resource.claim === null && resource.ofStaff !== true && resource.family !== true && resource.sessionOnly !== true && (resource.holds ?? null) === null && (resource.unlockBy ?? null) === null && (resource.visibleWith ?? null) === null;
 }
 
 interface BuildContext {
@@ -307,6 +308,7 @@ export async function referencesAllowed(input: {
     if ((await held.executeTakeFirst()) === undefined) return false;
   }
 
+  const family = familyAsk({ db: db as never, view, dialect }, scope, session);
   const identity = scope.claim?.ref === undefined ? undefined : scope.byRef.get(scope.claim.ref);
   const identityTable = identity === undefined ? null : tableIdOf(view, identity.table);
   // The link itself is checked above, against its own parent only.
@@ -333,9 +335,10 @@ export async function referencesAllowed(input: {
     if (identityTable !== null && relation.to.tableId === identityTable && columns.some((column) => input.supplied.has(column))) return false;
     const target = view.linkTable(relation.to.tableId);
     if (target === null) return false;
-    const readers = [...scope.byRef.values()].filter(
+    const readers = await readersFor(
       // A read that shows its rows only with a typed code is no reader here: none was typed.
-      (candidate) => candidate.kind === 'records' && candidate.actions.has('read') && tableIdOf(view, candidate.table) === target.id && (candidate.unlockBy ?? null) === null,
+      [...scope.byRef.values()].filter((candidate) => candidate.kind === 'records' && candidate.actions.has('read') && tableIdOf(view, candidate.table) === target.id && (candidate.unlockBy ?? null) === null),
+      family,
     );
     if (readers.length === 0) return false;
 

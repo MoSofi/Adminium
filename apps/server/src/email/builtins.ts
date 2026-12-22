@@ -138,6 +138,8 @@ export const BUILTIN_EMAIL_TEMPLATE_KEYS = [
   // An address invited to a customer surface's group: a link that signs them in there, making their customer record if need be.
   'surface-invite',
   'child-login',
+  // The guardians of a child a sign-in was asked for: to which address, and how to take it back.
+  'child-login-asked',
   /*
    * A guest who deleted their details: told at the address they had, the
    * last email it receives — sent even when switched off (`always`).
@@ -293,6 +295,7 @@ export const BUILTIN_EMAIL_TEMPLATE_VARS: Readonly<
   'sign-in-link': ['appName', 'link', 'code', 'minutes'],
   'surface-invite': ['appName', 'surfaceName', 'link', 'days'],
   'child-login': ['appName', 'link', 'days', 'askedLine', 'keepsLine'],
+  'child-login-asked': ['appName', 'link', 'days', 'whatLine'],
   // One of `keptLine` and `stoppedLine` holds a sentence (`detailsDeletedLines`), as above.
   'details-deleted': ['appName', 'name', 'heldLine', 'giftsLine', 'keptLine', 'stoppedLine'],
   /*
@@ -480,6 +483,7 @@ const VAR = {
   decisionLine: '{{decisionLine}}',
   noteLine: '{{noteLine}}',
   askedLine: '{{askedLine}}',
+  whatLine: '{{whatLine}}',
   keepsLine: '{{keepsLine}}',
   keepLine: '{{keepLine}}',
   previous: '{{previous}}',
@@ -1065,6 +1069,35 @@ export function childLoginLines(t: Translate, input: { by: string | null }): { a
         ? t('email:childLogin.askedNoName', { defaultValue: 'Your parent or guardian would like you to have your own sign-in.' })
         : t('email:childLogin.asked', { by: input.by, defaultValue: '{by} would like you to have your own sign-in.' }),
     keepsLine: t('email:childLogin.keeps', { defaultValue: 'Your parent or guardian still sees what is yours there, and pays for it.' }),
+  };
+}
+
+/** What the guardians of a child are told of a sign-in asked for: whose, and which address, half hidden. */
+export function childLoginAskedLines(t: Translate, input: { child: string | null; address: string }): { whatLine: string } {
+  return {
+    whatLine:
+      input.child === null
+        ? t('email:childLoginAsked.whatNoName', { address: input.address, defaultValue: 'Somebody signed in as a parent or guardian asked for a sign-in for your child, with the address {address}.' })
+        : t('email:childLoginAsked.what', { child: input.child, address: input.address, defaultValue: 'Somebody signed in as a parent or guardian asked for a sign-in for {child}, with the address {address}.' }),
+  };
+}
+
+function childLoginAskedTemplate(t: Translate): BuiltinEmailTemplate {
+  return {
+    key: 'child-login-asked',
+    name: t('email:childLoginAsked.name', { defaultValue: 'A sign-in asked for a child, to the guardians' }),
+    subject: t('email:childLoginAsked.subject', { appName: VAR.appName, defaultValue: 'A sign-in was asked for your child at {appName}' }),
+    preheader: t('email:childLoginAsked.preheader', { defaultValue: 'You can take it back until it is used.' }),
+    category: 'transactional',
+    blocks: [
+      heading(t('email:childLoginAsked.heading', { defaultValue: 'A sign-in was asked for your child' })),
+      paragraph('what', VAR.whatLine),
+      paragraph('means', t('email:childLoginAsked.means', { defaultValue: 'Whoever reads mail there can sign in as your child, and sees what is theirs. If you know about it, there is nothing to do.' })),
+      paragraph('back', t('email:childLoginAsked.back', { days: VAR.days, defaultValue: 'If not, sign in and take it back on your family page. You can until it is used, for {days} days at most.' })),
+      button(t('email:childLoginAsked.action', { appName: VAR.appName, defaultValue: 'Open {appName}' }), VAR.link),
+      paragraph('used', t('email:childLoginAsked.used', { defaultValue: 'Used already? Then get in touch with us, and we will put it right.' })),
+    ],
+    footer: t('email:childLoginAsked.footer', { appName: VAR.appName, defaultValue: '{appName}' }),
   };
 }
 
@@ -2097,6 +2130,7 @@ export function builtinEmailTemplates(t: Translate): BuiltinEmailTemplate[] {
     signInLinkTemplate(t),
     surfaceInviteTemplate(t),
     childLoginTemplate(t),
+    childLoginAskedTemplate(t),
     detailsDeletedTemplate(t),
     paymentLinkTemplate(t),
     paymentReceiptTemplate(t),

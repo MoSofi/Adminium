@@ -839,6 +839,8 @@ export interface PublicGuardianLink {
   invitationEnded?: boolean;
   /** The guardian added this child themself. */
   added?: boolean;
+  /** A sign-in asked for this child and not used yet: the address, half hidden, and until when it may be. `takeBackLogin` stops it. */
+  loginAsked?: { to: string; until: string };
   /** The child is of age: without their `accept`, the link ends then. */
   endsUnlessAgreed?: string;
 }
@@ -848,7 +850,7 @@ export interface PublicGuardianLink {
  *
  * - `age`: `unknown` with `asks: true` means ask for the date of birth and send it with `giveBirthDate`. It is taken
  *   once; staff change it afterwards. Anything to pay for is refused `PUBLIC_BUYER_REFUSED` until then, and to a minor.
- * - `prove`, `accept` and `end` need the mailbox proved within ten minutes: on `PUBLIC_CODE_STEP_UP`, send a code
+ * - `addChild`, `inviteLogin`, `invite`, `prove`, `accept` and `end` need the mailbox proved within ten minutes: on `PUBLIC_CODE_STEP_UP`, send a code
  *   (`requestCode`, then `verifyCode`) and call them again.
  */
 export interface PublicFamily {
@@ -867,6 +869,8 @@ export interface PublicFamily {
   addChild(input: { name: string; born: string }): Promise<{ key: string; name: string; link: string; created: boolean }>;
   /** Mails the child a link that makes this address their own sign-in, once they accept it. Refused with `reason` `too-young`, `age-unknown`, `has-login` or `own-address`. */
   inviteLogin(child: string, email: string): Promise<{ sentTo: string }>;
+  /** Takes that back while nobody has used it. Every guardian of the child is mailed when one is asked for, and any of them may. Refused with `reason` `has-login` once it was used: then the office puts it right. */
+  takeBackLogin(child: string): Promise<{ takenBack: true }>;
   /** Asks somebody to follow a child with me (`as: 'guardian'`), or a child who has an account (`as: 'child'`). The answer is the same whoever the address belongs to. */
   invite(input: { as: 'guardian'; for: string; email: string } | { as: 'child'; email: string }): Promise<{ sentTo: string }>;
 }
@@ -3392,6 +3396,7 @@ export function createPublicClient(
         end: (link) => move(link, 'end'),
         addChild: (input) => send('/guardians/children', { name: input.name, born: input.born }),
         inviteLogin: (child, email) => send(`/guardians/children/${encodeURIComponent(child)}/login`, { email }),
+        takeBackLogin: async (child) => (await request<{ data: { takenBack: true } }>(`${base}/guardians/children/${encodeURIComponent(child)}/login`, { method: 'DELETE' })).data,
         invite: (input) => send('/guardians/invites', { ...input }),
       };
     })(),

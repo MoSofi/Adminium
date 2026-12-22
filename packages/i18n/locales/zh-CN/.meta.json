@@ -23335,6 +23335,50 @@
     "status": "mt",
     "srcHash": "026676090ebc"
   },
+  "email.childLoginAsked.action": {
+    "status": "mt",
+    "srcHash": "bb1f60338925"
+  },
+  "email.childLoginAsked.back": {
+    "status": "mt",
+    "srcHash": "047153faab70"
+  },
+  "email.childLoginAsked.footer": {
+    "status": "src",
+    "srcHash": "401110dbbabf"
+  },
+  "email.childLoginAsked.heading": {
+    "status": "mt",
+    "srcHash": "92ac3b3726b0"
+  },
+  "email.childLoginAsked.means": {
+    "status": "mt",
+    "srcHash": "7a58ceaca3b8"
+  },
+  "email.childLoginAsked.name": {
+    "status": "mt",
+    "srcHash": "8637b77bf7c6"
+  },
+  "email.childLoginAsked.preheader": {
+    "status": "mt",
+    "srcHash": "de61a1cc2b91"
+  },
+  "email.childLoginAsked.subject": {
+    "status": "mt",
+    "srcHash": "db123a54dbe4"
+  },
+  "email.childLoginAsked.used": {
+    "status": "mt",
+    "srcHash": "47f7119d2bb5"
+  },
+  "email.childLoginAsked.what": {
+    "status": "mt",
+    "srcHash": "e18953eeba63"
+  },
+  "email.childLoginAsked.whatNoName": {
+    "status": "mt",
+    "srcHash": "de8929c60615"
+  },
   "email.connectLink.action": {
     "status": "mt",
     "srcHash": "6e549e0320e1"
@@ -30386,6 +30430,14 @@
   "payments.notice.memberships.pastDue": {
     "status": "mt",
     "srcHash": "94671b98775d"
+  },
+  "payments.notice.memberships.pauseFeeByHand": {
+    "status": "mt",
+    "srcHash": "6d03c2d3e034"
+  },
+  "payments.notice.memberships.pauseFeeOwed": {
+    "status": "mt",
+    "srcHash": "bf76ab15ab9b"
   },
   "payments.notice.memberships.prices": {
     "status": "mt",

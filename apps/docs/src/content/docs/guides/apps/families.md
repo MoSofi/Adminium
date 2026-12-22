@@ -85,7 +85,12 @@ It is what the person says. Adminium does not check an identity document.
 - answers the child's `key`, which works as `for` right away;
 - refuses somebody who is of age, a name that is not plain text, and more than `most` children.
 
-The same name and date sent again answers the same child.
+The same name and date sent again answers the same child, two presses at once as well. `most` counts
+every child they ever added: ending a link frees no place.
+
+This door, and the two below, ask for a mailbox proved in the last ten minutes. On
+`PUBLIC_CODE_STEP_UP`, send a code and call them again. A session left open on a shared computer gives
+no child away.
 
 The office can still add a child as before. That link waits until the guardian proves their mailbox:
 the app's page calls `POST /api/v1/public/guardians/:id/prove`, and with the office's check already
@@ -101,6 +106,10 @@ From `login.age` (or its setting), the guardian may give the child a sign-in:
   The page's own sign-in page does it (`peekLink` greets them).
 - Another address takes the first link back.
 - An address somebody signs in with already is sent nothing, and the answer is the same.
+- **Every guardian of the child is mailed** that a sign-in was asked for, with the address half hidden.
+  Until it is used, any of them takes it back: `DELETE` on the same address (`takeBackLogin`). The link
+  in `GET /public/guardians` carries `loginAsked` while one waits, so the page can show it with a
+  button. After it is used the answer is `has-login`, and the office puts it right.
 
 ### Somebody who has an account
 
@@ -114,6 +123,9 @@ the child says yes, if they are of age, or the office checks. The answer is the 
 address, and a list of links names nobody who has not acted, so typing an address tells nothing about
 whose it is. Two guardians of one child never read each other's address. The app sends the mail about
 it: a producer on the link's creation.
+
+One person has at most **5 sign-ins and invitations a day** sent to others, and 20 in thirty days,
+together. Ending or taking back frees none. After that the answer is `PUBLIC_LIMIT_REACHED`.
 
 ## Coming of age
 
@@ -149,3 +161,7 @@ their own is found by it. The app needs its `people` block and a `state.ended` f
 
 Read by a signed-in person whom a link joins to somebody now, as guardian or as child, and by nobody
 else (`403 PUBLIC_NOT_GUARDIAN`). It may be read with `x-adminium-public-for` or without.
+
+Every door asks the same: the places left in a children's class, and a row that names one, are told and
+taken as if the class were not there for anybody else. Any adult becomes a family by adding a child, so
+do not keep a secret behind `family`. Rows of another entry are never `visibleWith` one for families.

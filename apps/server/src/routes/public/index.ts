@@ -148,7 +148,8 @@ import { customerFeedNonces, customerFeedOf, makeCustomerFeedToken } from '../..
 import { feedUrl } from '../../calendar/feed.js';
 import { storedPublicOrigin } from '../../email/door-reach.js';
 import { staffRowsTest } from '../../passes/staff-rows.js';
-import { agreedBy, inAFamily, keptForGuardian, linkedStudent } from '../../public-api/guardians.js';
+import { familyAsk, readersFor } from '../../public-api/readers.js';
+import { agreedBy, guardiansOf, keptForGuardian, linkedStudent } from '../../public-api/guardians.js';
 import { agedBy, buyerRefusal, minorNow, type BuyerRefusal } from '../../public-api/minors.js';
 import { measureChange } from '../../public-api/measured.js';
 import { sessionCodeAnswer } from '../../public-api/session-code.js';
@@ -156,7 +157,8 @@ import { inviteRefusal, moveRefusal, openPurchase, overfull, type SeatPlace, typ
 import { conditionFilter, currentMemberships, ENROL_REFUSALS, holdsAll, MEMBERSHIP_REFUSALS, periodOf, rowsOf } from '../../public-api/enrol.js';
 import { isUniqueViolation } from '../../crud/decided-columns.js';
 import { readInstant } from '../../crud/moments.js';
-import { childLoginOf, sendChildLogin, type ChildLogin } from '../../public-api/child-login.js';
+import { askedChildLogin, childLoginOf, sendChildLogin, takeBackChildLogin, tellGuardians, type ChildLogin } from '../../public-api/child-login.js';
+import { countFamilyMail, familyMailSubject } from '../../public-api/family-mail.js';
 import { invitationExpired } from '../../crud/guardian-links.js';
 import { firstAccessOf, gatedColumns, holdingOf, holdingRow, type HoldsAnswer, type HoldsTarget } from '../../public-api/holds.js';
 import { addressesOf, hashToken, normaliseToken, stillOpen, tokenClaimOf, tokenSessionOpen, type TokenClaim, type TokenGrant } from '../../public-api/token-claim.js';
@@ -470,9 +472,10 @@ export interface PublicRoutesDeps {
   cardTesting?: Pick<CardTesting, 'countStart' | 'pausedUntil'> | undefined;
   /** Memberships from an app's page (`routes/public/memberships.ts`). Absent = no memberships here. */
   memberships?:
-    | (Pick<MembershipsPublicDeps, 'signup' | 'service' | 'refund' | 'refundPause' | 'currencyOf' | 'settingOf'> & {
-        /** Who hears of a cancel form that matched no membership by itself, and the app's name they know. */
-        staff?: { hub?: NotificationPublisher | undefined; appName?: (connectionId: string, appKey: string) => Promise<string> } | undefined;
+    | (Pick<MembershipsPublicDeps, 'signup' | 'service' | 'refund' | 'refundPause' | 'staff' | 'currencyOf' | 'settingOf'> & {
+        /* `staff` hears of a cancel form that matched no membership by itself, too. */
+        /** Ends, with what was paid, the memberships somebody else pays for a person who deletes their details (`memberships/privacy.ts`). */
+        endPaidByOthers?: ((rows: readonly { connectionId: string; table: string; key: string }[]) => Promise<{ away: number }>) | undefined;
       })
     | undefined;
   /** A rehearsal's rows, entered in their app's list of sample rows (`payments/rehearsal.ts`). */
@@ -1413,8 +1416,8 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
    * rule is not live), and never an id, a reason or a whole code.
    */
   /** Whether an entry's rows are read only by somebody who showed they are theirs: a claim, a code that opens them, or a row above them that does. */
-  const ownedRead = (resource: { claim?: unknown; unlockBy?: unknown; visibleWith?: unknown; claimedBy?: unknown; ofStaff?: unknown }): boolean =>
-    [resource.claim, resource.unlockBy, resource.visibleWith, resource.claimedBy, resource.ofStaff].some((one) => one !== undefined && one !== null);
+  const ownedRead = (resource: { claim?: unknown; unlockBy?: unknown; visibleWith?: unknown; claimedBy?: unknown; ofStaff?: unknown; family?: unknown }): boolean =>
+    [resource.claim, resource.unlockBy, resource.visibleWith, resource.claimedBy, resource.ofStaff, resource.family].some((one) => one !== undefined && one !== null);
   const storedAs = async (
     request: FastifyRequest,
     found: { view: SnapshotView; table: ResolvedTable; db: Kysely<SourceDatabase>; dialect: Dialect; resource?: { claim?: unknown; unlockBy?: unknown; visibleWith?: unknown; claimedBy?: unknown; expose: readonly string[] } },
@@ -2509,9 +2512,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
     }
     // Rows for families: a person a link joins to somebody now, as guardian or as child. A guardian naming the child has been asked already.
     if (resource.family === true) {
-      const identity = ok.session === null || ok.session.kind === 'token' ? undefined : ok.key.scope.byRef.get(ok.session.grant.ref);
-      const joined = ok.session?.guardian !== undefined || (identity?.guardians !== undefined && (await inAFamily({ db: handle.db as never, view, dialect: handle.dialect }, identity.guardians, ok.session?.grant.value)));
-      if (!joined) {
+      if ((await readersFor([resource], familyAsk({ db: handle.db as never, view, dialect: handle.dialect }, ok.key.scope, ok.session))).length === 0) {
         fail(reply, 403, 'PUBLIC_NOT_GUARDIAN', 'This is shown to parents and their children.');
         return null;
       }
@@ -3092,6 +3093,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
             words: found.resource.words,
             app: ok.key.managedBy,
             signedIn: ok.session !== null,
+            family: familyAsk({ db: found.db as never, view: found.view, dialect: found.dialect }, ok.key.scope, ok.session),
             byRef: ok.key.scope.byRef,
             timezone: ok.key.scope.timezone,
             view: found.view,
@@ -3162,6 +3164,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
             own: (table, id) => claimedRowKey(ok, found.db, table, id),
             now: new Date(),
             signedIn: ok.session !== null,
+            family: familyAsk({ db: found.db as never, view: found.view, dialect: found.dialect }, ok.key.scope, ok.session),
           });
           const answer = await asked.catch((error: unknown) => {
             if (error instanceof GuessesSpent) return null;
@@ -7307,6 +7310,8 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
       /** When an invitation ends, on a link table that keeps one (`guardians.expires`); whether it has. */
       invitationEndsAt: z.string().nullable().optional(),
       invitationEnded: z.boolean().optional(),
+      /** A sign-in asked for the child and not used yet: the address, half hidden, and until when. Any guardian takes it back. */
+      loginAsked: z.object({ to: z.string(), until: z.string() }).optional(),
       /** A guardian added this child themself (`guardians.adds`). */
       added: z.boolean().optional(),
       /** The child came of age: their own yes is asked for, and without it the link ends then (`guardians.comesOfAge`). */
@@ -7439,7 +7444,12 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         personal.add(request);
         return reply.send({
           data: {
-            following: rows.filter((row) => String(row[spec.guardian]) === place.me).map((row) => linkView(place, row, names)),
+            following: await Promise.all(rows.filter((row) => String(row[spec.guardian]) === place.me).map(async (row) => {
+              const line = linkView(place, row, names);
+              // A sign-in asked for the child, by any guardian: shown until it is used, so any of them can take it back.
+              const asked = !line.reaches || spec.adds?.login === undefined ? null : await askedChildLogin({ meta, crypto: addressCrypto, addressSecret }, { connectionId: place.connectionId, tableId: place.found.table.id, child: String(row[spec.student]) }, Date.now());
+              return asked === null ? line : { ...line, loginAsked: { to: asked.to, until: new Date(asked.until).toISOString() } };
+            })),
             followedBy: rows.filter((row) => String(row[spec.student]) === place.me).map((row) => linkView(place, row, names)),
           },
         });
@@ -7512,7 +7522,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         const place = await guardianLinksOf(request, reply, ok);
         // A guardian's session acts for itself here: the child is named in the request.
         if (place === null) return null;
-        return { spec: place.spec, links: place.links, me: place.me, row: place.row, email: place.claim.email, keyColumn: place.session.grant.column, found: place.found, connectionId: place.connectionId, timezone: place.timezone };
+        return { spec: place.spec, links: place.links, me: place.me, row: place.row, email: place.claim.email, keyColumn: place.session.grant.column, found: place.found, connectionId: place.connectionId, timezone: place.timezone, session: place.session };
       },
       contextOf: (request, ok) => publicWriteContext(request, ok),
       wrote: async (request, ok, action, table, row) => {
@@ -7526,8 +7536,25 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         const identity = linkIdentityOf(ok.key.scope);
         if (identity === null) return null;
         const made = await personAt(request, ok, identity, { ...place.found, timezone: place.timezone }, address, values);
-        return made?.link ?? null;
+        if (made === null || (made.link !== null && made.link !== undefined)) return made?.link ?? null;
+        // On file in other letters (`Cap.Case@…`): the same mailbox, as signing in finds it, so its line waits like any
+        // other's and the list never tells it apart. A database's own look-alike (`adà@` for `ada@`) is somebody else.
+        const alike = (await place.found.db
+          .selectFrom(place.found.table.id)
+          .selectAll()
+          .where(sql`lower(trim(${sql.ref(identity.email)}))`, '=', address as never)
+          .orderBy(place.found.db.dynamic.ref(place.session.grant.column) as never)
+          .limit(20)
+          .execute()) as Row[];
+        return alike.find((one) => normaliseAddress(String(one[identity.email])) === address)?.[place.session.grant.column] ?? null;
       },
+      fresh: async (reply, ok) => {
+        if (ok.session !== null && (await freshlyProved(ok.session, Date.now()))) return true;
+        fail(reply, 403, 'PUBLIC_CODE_STEP_UP', 'Confirm a new code first.');
+        return false;
+      },
+      countMail: (ok, place) => countFamilyMail(challenges, ok.key.keyId, familyMailSubject(ok.key.connectionId, place.found.table.id, place.me), Date.now()),
+      takeBackLogin: (place, child) => takeBackChildLogin(meta, { connectionId: place.connectionId, tableId: place.found.table.id, child }, Date.now()),
       inviteLogin: async (request, ok, place, login) => {
         const identity = linkIdentityOf(ok.key.scope);
         if (identity === null || isPhoneAppKey(ok.key.kind)) return 'no-key';
@@ -7542,9 +7569,10 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
           .where(sql`lower(trim(${sql.ref(identity.email)}))`, '=', login.address as never)
           .limit(1)
           .executeTakeFirst();
-        if (taken !== undefined || (await deps.deskLinks?.ownAddress?.(login.address)) === true) return 'held';
+        const silent = taken !== undefined || (await deps.deskLinks?.ownAddress?.(login.address)) === true;
         const name = await greetingColumn(ok.key, place.found.table, identity.email);
-        return sendChildLogin(
+        const locale = await linkLocale(request, undefined);
+        const sent = await sendChildLogin(
           { meta, manager, crypto: addressCrypto, addressSecret },
           {
             keyId: ok.key.keyId,
@@ -7556,10 +7584,24 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
             by: name === null || place.row === null || typeof place.row[name] !== 'string' ? null : (place.row[name] as string),
             base,
             surface: surface ?? null,
-            locale: await linkLocale(request, undefined),
+            locale,
             now: Date.now(),
+            silent,
           },
         );
+        // Every guardian of the child hears of it, the same whether anything was sent: the address alone decides that, and is told to nobody.
+        const store = { db: place.found.db as never, view: place.found.view, dialect: place.found.dialect };
+        const keyColumn = place.session.grant.column;
+        const people = async (keys: readonly unknown[]): Promise<Row[]> =>
+          keys.length === 0 ? [] : ((await place.found.db.selectFrom(place.found.table.id).selectAll().where((eb) => eb(place.found.db.dynamic.ref(keyColumn), 'in', keys as never)).execute()) as Row[]);
+        const [child] = await people([login.child]);
+        const others = await recipientLocale(meta, null);
+        const guardians = (await people(await guardiansOf(store, place.spec, login.child))).map((one) => ({ address: String(one[identity.email] ?? ''), locale: String(one[keyColumn]) === place.me ? locale : others }));
+        await tellGuardians(
+          { meta, manager, crypto: addressCrypto, addressSecret },
+          { appKey: ok.key.managedBy, connectionId: ok.key.connectionId, guardians, child: name === null || typeof child?.[name] !== 'string' ? null : (child[name] as string), address: login.address, page: base },
+        );
+        return sent;
       },
       personal: (request) => void personal.add(request),
     });
@@ -8496,6 +8538,15 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         const now = Date.now();
         if (!(await freshlyProved(session, now))) return fail(reply, 403, 'PUBLIC_CODE_STEP_UP', 'Confirm a new code first.');
         if (row === null) return fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such resource.');
+        /*
+         * What somebody else pays for them ends with what was paid, as when the
+         * owner erases them: nobody goes on paying for a person with no name.
+         * First of all, so a payment service that cannot be told leaves them as they were.
+         */
+        if (deps.memberships?.endPaidByOthers !== undefined && found.table.primaryKey.length === 1) {
+          const ended = await deps.memberships.endPaidByOthers([{ connectionId: ok.key.connectionId, table: found.table.id, key: rowKeyOf(found.table, row) }]);
+          if (ended.away > 0) return fail(reply, 503, 'PUBLIC_UPSTREAM_UNAVAILABLE', 'This cannot be done right now. Try again later.');
+        }
         const oldAddress = row[person.claim.email];
         const values: Row = {};
         for (const column of forget.columns) {

@@ -55,7 +55,8 @@ and the second person is told `in`.
 `POST /api/v1/apps/{key}/look-up` with `{ "value": code }`, as the signed-in staff member. The answer
 holds the row's key, the person and the columns in `show`, as far as their role reads them. A pass of a
 place they do not reach is told as `elsewhere`, with the place's name and nothing more. Typing the
-person's address works too, for a role that reads it.
+person's address works too, for a role that reads it. An address finds only bookings within their reach:
+anything else is `none`, and never says that somebody is booked at another place.
 
 It lets nobody in. The desk then changes the row's state as it changes any row, with its own right to.
 
@@ -80,7 +81,8 @@ tablet and no key of a row to send, so trying numbers on it opens nothing. A goo
 first name. A refusal names nobody.
 
 With `rules` and a `sign.text`, show that text and send the same code with the name typed under it:
-`enter(scanned, { name, text })`. A child is sent to the desk instead: `sign` is `null`.
+`enter(scanned, { name, text })`. A child, or somebody whose age is not known, is sent
+to the desk instead: `sign` is `null`.
 
 With `address: true` a person may type their address. Anybody can type anybody's, so use it only where
 somebody can see the tablet. Whatever is wrong, the answer is then `none`, and five misses in a minute

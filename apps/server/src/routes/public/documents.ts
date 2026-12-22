@@ -72,6 +72,7 @@ import { mandatoryAt } from '../../public-api/relative-filters.js';
 import type { ResolvedKey } from '../../public-api/resolve.js';
 import type { CompiledResource } from '../../public-api/scope.js';
 import { cursorText } from '../../security/nul-bytes.js';
+import { familyAsk, readersFor } from '../../public-api/readers.js';
 
 /**
  * A render's own limits, apart from the writes a key's visitors make: per
@@ -370,9 +371,14 @@ export function createDocumentAccess(deps: {
     }
 
     const filters = new Map<string, ReadFilter>();
+    const source = await deps.manager.data(ok.key.connectionId);
+    const family = familyAsk({ db: source.db as never, view, dialect: source.dialect }, ok.key.scope, ok.session);
     for (const [tableId, why] of needed) {
       // A read that shows its rows only with a typed code serves no document: a document carries no code.
-      const serving = [...ok.key.scope.byRef.values()].filter((r) => r.table === tableId && r.kind === 'records' && r.actions.has('read') && (r.unlockBy ?? null) === null);
+      const named = [...ok.key.scope.byRef.values()].filter((r) => r.table === tableId && r.kind === 'records' && r.actions.has('read') && (r.unlockBy ?? null) === null);
+      const serving = await readersFor(named, family);
+      // Served by the key, and to nobody like this one: not a table the key says nothing of.
+      if (named.length > 0 && serving.length === 0) return { state: 'none' };
       if (serving.length === 0) {
         if (why === 'statement') return { state: 'none' };
         continue;

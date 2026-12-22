@@ -9,6 +9,7 @@
  * says so and one still runs, by the days really paused. A plan that says
  * nothing, a service that cannot bring one back, a failed payment: none.
  */
+import { paymentAttemptsRepo, rolesRepo, usersRepo } from '@adminium/meta';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { cancelAtEnd, cancelTakesAt } from '../src/memberships/actions.js';
@@ -235,6 +236,44 @@ for (const engine of META_ENGINES) {
       w.rows.get('pauses')![0]!['state'] = 'booked';
       await w.run();
       expect(await w.get(one.id)).toMatchObject({ pauseFrom: month(1), pauseUntil: month(2) });
+    });
+
+    it('a fee the service does not give back, or that was taken by hand, is owed: marked, and told to who manages payments', async () => {
+      await open({ pause_fee: '5.00' });
+      const mara = await usersRepo(w.meta).create({ email: `mara-${w.connectionId.toLowerCase()}@adminium.test`, name: 'Mara', status: 'active' });
+      await rolesRepo(w.meta).assignToUser(mara.id, (await rolesRepo(w.meta).findBySlug('super-admin'))!.id);
+      const told = async () => (await w.meta.db.selectFrom('adminium_notifications').selectAll().where('userId', '=', mara.id).execute()).map((note) => `${note.title} ${note.body ?? ''}`);
+      const refusing = { ...w.deps(), refund: async () => false };
+      const one = await joined();
+      await pause(one.id);
+      const paid = await w.attempt('pauses', String(w.rows.get('pauses')![0]!['id']), '5.00');
+      await w.meta.db.updateTable('adminium_payment_attempts').set({ state: 'recorded', takenAmount: '5.00', takenCurrency: 'EUR' }).where('id', '=', paid).execute();
+      expect(await pauseFeePaid(refusing, paid)).toBe('booked');
+      expect(await endPause(refusing, w.mapping, w.settings(), await w.get(one.id), plan())).toEqual({ ok: true });
+      expect((await paymentAttemptsRepo(w.meta).byId(paid))!.problem).toMatchObject({ code: 'REFUND_OWED', amount: '5.00' });
+      const [first, ...none] = await told();
+      expect(none).toEqual([]);
+      expect(first).toMatch(/refund is owed.*pause.*5\.00.*another way/i);
+      // The same fee, told late once more: not told twice.
+      expect(await pauseFeePaid(refusing, paid)).toBe('given-back');
+      expect(await told()).toHaveLength(1);
+      // Another, its fee taken at the desk: no payment to refund, so they are told to give it back by hand.
+      await pause(one.id);
+      w.rows.get('pauses')![1]!['state'] = 'booked';
+      await w.run();
+      expect(await end(one.id)).toEqual({ ok: true });
+      expect(await told()).toHaveLength(2);
+      expect((await told()).join('\n')).toMatch(/taken by hand/i);
+      // One the service gives back is told to nobody.
+      refunds.length = 0;
+      await w.meta.db.updateTable('adminium_membership_pauses').set({ createdAt: 0 }).where('membershipId', '=', one.id).execute();
+      const two = await w.joined({ legal: AT_ONCE, plan: plan(), customerKey: '2' });
+      await pause(two.id);
+      const back = await w.attempt('pauses', String(w.rows.get('pauses')![2]!['id']), '5.00');
+      expect(await pauseFeePaid(withRefund(), back)).toBe('booked');
+      expect(await end(two.id)).toEqual({ ok: true });
+      expect(refunds).toEqual(['5.00']);
+      expect(await told()).toHaveLength(2);
     });
 
     it('counts twelve months back, not a calendar year', async () => {

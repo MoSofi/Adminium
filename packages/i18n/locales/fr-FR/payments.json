@@ -197,6 +197,8 @@
       "chargedAfter": "Abonnements de {app} que PayPal a continué à prélever après la résiliation : {n}. Ils sont maintenant résiliés pour de bon et rien n’a été remboursé. Voyez Paiements → Abonnements et remboursez ce qui a été prélevé après chaque résiliation.",
       "refundOwedTitle": "Un remboursement est dû",
       "refundOwed": "Un membre de {app} s’est rétracté et le service de paiement n’a pas rendu {amount}. Remboursez ce montant autrement, par virement par exemple, d’ici le {date}.",
+      "pauseFeeOwed": "Une pause chez {app} a été annulée avant son début et le service de paiement n’a pas rendu ses frais de {amount}. Remboursez-les autrement, par virement par exemple.",
+      "pauseFeeByHand": "Une pause chez {app} a été annulée avant son début. Ses frais de {amount} ont été encaissés à la main : rendez-les de la même façon.",
       "endedTalking": "Une adhésion a pris fin ici, mais son abonnement chez {provider} envoie encore des nouvelles. Vérifiez que {provider} ne le facture plus.",
       "silent": "Des adhésions ont été renouvelées chez {provider} sans qu’aucune nouvelle n’arrive. Les renouvellements sont retrouvés en interrogeant le service, plus lentement.",
       "putRight": "Lignes de membres de {app} qui ne correspondaient plus à leurs adhésions, désormais corrigées : {n}.",

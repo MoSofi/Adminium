@@ -1916,7 +1916,7 @@ function visibleWithIssues(doc: PublicScopeDocument, columnsOf: TableColumnLooku
       at = up;
     }
     // A child of a list anyone reads (LA24) only reads: its rows are anyone's where the list keeps the parent row.
-    const openRoot = at !== undefined && at.claim === undefined && at.sessionOnly !== true && at.holds === undefined && at.unlockBy === undefined && r.actions.every((action) => action === 'read');
+    const openRoot = at !== undefined && at.claim === undefined && at.sessionOnly !== true && at.family !== true && at.ofStaff !== true && at.holds === undefined && at.unlockBy === undefined && r.actions.every((action) => action === 'read');
     if (problem === null && !openRoot && (at?.claim === undefined || at.claim.optional === true)) problem = 'unclaimed';
     if (problem === 'deep') push('SCOPE_VISIBLE_WITH_TOO_DEEP', `ref "${r.ref}" is more than ${String(VISIBLE_WITH_MAX_STEPS)} steps from the resource its person claims`);
     if (problem === 'unreadable') push('SCOPE_VISIBLE_WITH_PARENT_UNREADABLE', `ref "${r.ref}" is visible with a parent this scope does not read rows of`);

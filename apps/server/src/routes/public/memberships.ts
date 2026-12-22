@@ -54,6 +54,7 @@ import { joinFromTrial, startMembership, type SignupDeps, type StartAnswer } fro
 import { isCurrent, LIVE_STATUSES, RENEW_DAYS_DEFAULT } from '../../memberships/states.js';
 import { withdrawUntil } from '../../memberships/terms.js';
 import type { CancelFormInput } from '../../memberships/cancel-form.js';
+import type { NotificationPublisher } from '../../notifications/notify.js';
 import type { PublicSessionContext } from '../../public-api/claim.js';
 import { maskAddress, plausibleAddress } from '../../public-api/claim-code.js';
 import type { PublicLimit } from '../../public-api/limiter.js';
@@ -111,6 +112,8 @@ export interface MembershipsPublicDeps {
   refund(attemptId: string, amount: string, key: string): Promise<boolean>;
   /** The fee of a pause taken back before it began, given back; `refund` where none is said. */
   refundPause?(attemptId: string, amount: string, key: string): Promise<boolean>;
+  /** How the staff are told of a fee nobody could give back. */
+  staff?: { hub?: NotificationPublisher | undefined; appName?: ((connectionId: string, appKey: string) => Promise<string>) | undefined } | undefined;
   signup: SignupDeps & ActionDeps;
   service: MembershipServiceDeps;
   now?: () => number;
@@ -787,7 +790,7 @@ export function registerMembershipsPublic(app: FastifyInstance, deps: Membership
   action('/public/memberships/pause', membershipPauseBody, async ({ request, ok, membership, entry, body }) =>
     body.periods === undefined || body.quote === undefined ? payPause(deps.signup, entry, membership) : askPause(deps.signup, entry, membership, await planFor(request, ok, entry, membership.planKey), { periods: body.periods, quote: body.quote }),
   );
-  action('/public/memberships/resume', membershipActionBody, async ({ request, ok, membership, settings, entry }) => endPause({ ...deps.signup, refund: deps.refundPause ?? deps.refund }, entry, settings, membership, await planFor(request, ok, entry, membership.planKey)));
+  action('/public/memberships/resume', membershipActionBody, async ({ request, ok, membership, settings, entry }) => endPause({ ...deps.signup, ...deps.staff, refund: deps.refundPause ?? deps.refund }, entry, settings, membership, await planFor(request, ok, entry, membership.planKey)));
   action('/public/memberships/withdraw', membershipActionBody, async ({ membership, entry }) => withdraw({ ...deps.signup, refund: deps.refund }, entry, membership));
   action('/public/memberships/accept-price', membershipActionBody, async ({ membership, entry }) => acceptPrice(deps.signup, entry, membership));
 }

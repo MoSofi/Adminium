@@ -45,6 +45,27 @@ describe.each(LEGS)('a membership a guardian pays for — %s', (dialect, availab
     if (available) await f.close();
   });
 
+  it.skipIf(!available)('one payer takes so many free trials for others, whatever became of the children', async () => {
+    const yes = dialect === 'postgres' ? 'true' : '1';
+    await f.h.rows(`insert into customers (id, name, email, minor) values (60, 'Nan Oak', 'nan@example.com', ${dialect === 'postgres' ? 'false' : '0'})`);
+    const nan = await f.g.signIn('nan@example.com');
+    const said: unknown[] = [];
+    for (let i = 1; i <= 7; i += 1) {
+      await f.h.rows(`insert into customers (id, name, email, minor) values (${String(60 + i)}, 'Kid ${String(i)}', null, ${yes})`);
+      await f.h.rows(`insert into guardian_links (id, guardian_id, child_id, state, guardian_proved_at, office_confirmed_at) values (${String(60 + i)}, 60, ${String(60 + i)}, 'active', '2026-12-01 10:00:00', '2026-12-01 10:00:00')`);
+      // The last two at once.
+      if (i === 5) continue;
+      const res = i === 6 ? await Promise.all([join(nan, { for: '65' }), join(nan, { for: '66' })]) : [await join(nan, { for: String(60 + i) })];
+      for (const one of res) said.push(one.statusCode === 200 ? 'trial' : (one.json() as { error: { params?: { reason?: string } } }).error.params?.reason);
+      await f.h.rows(`update guardian_links set state = 'ended' where guardian_id = 60`);
+    }
+    expect(said.slice(0, 4)).toEqual(['trial', 'trial', 'trial', 'trial']);
+    expect(said.slice(4, 6).sort()).toEqual(['trial', 'trial-used']);
+    expect(said[6]).toBe('trial-used');
+    // Nan's own trial is her own.
+    expect((await join(nan)).statusCode).toBe(200);
+  });
+
   it.skipIf(!available)('is joined for each child they follow, two on one plan, and never by anybody else', async () => {
     // An invitation is not a link; a stranger, oneself, a key that is none: the same refusal.
     for (const child of ['2', '1', '5', '99', '2 or 1=1']) {

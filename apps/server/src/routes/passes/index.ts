@@ -23,6 +23,7 @@ import { auditExempt } from '../../audit/coverage.js';
 import type { ConnectionManager } from '../../connections/manager.js';
 import { readInstant } from '../../crud/moments.js';
 import { readViewFor } from '../../crud/read-view.js';
+import { fetchVisible } from '../../crud/row-limit.js';
 import { rowsForRequest } from '../../crud/row-reach-request.js';
 import { loadSnapshotView } from '../../data-io/snapshot-view.js';
 import { ForbiddenError, NotFoundError } from '../../errors.js';
@@ -94,7 +95,7 @@ export function passRoutes(deps: PassRoutesDeps): FastifyPluginAsyncZod {
         if (!(await request.can(`table:${connectionId}:${setup.table.id}:read`))) throw new ForbiddenError('Your role does not read these rows.');
         const rows = await rowsForRequest(meta, request, connectionId, view.model);
         const readView = await readViewFor(request, view);
-        const reads = (await request.can(`table:${connectionId}:${setup.people.id}:read`)) && (rows === null ? true : 'some');
+        const reads = await request.can(`table:${connectionId}:${setup.people.id}:read`);
         const now = (deps.now ?? Date.now)();
 
         const typed = request.body.value.trim();
@@ -103,7 +104,7 @@ export function passRoutes(deps: PassRoutesDeps): FastifyPluginAsyncZod {
           // A column the caller does not read is not theirs to search by either.
           const { email } = setup.word.person;
           const column = email === undefined ? undefined : readView.table(setup.people.id).columns.get(email);
-          const found = reads === false || column === undefined || column.unreadable === true ? null : await judgeAddress(setup, typed, rows, now);
+          const found = !reads || column === undefined || column.unreadable === true ? null : await judgeAddress(setup, typed, rows, now);
           judged = found ?? { ok: false, why: 'none', row: null };
         } else {
           const row = await rowOfCode(setup, typed);
@@ -112,7 +113,9 @@ export function passRoutes(deps: PassRoutesDeps): FastifyPluginAsyncZod {
 
         const reader = { readView, request, connectionId, dialect };
         const say = async (row: NonNullable<PassJudged['row']>) => {
-          const person = reads === false ? null : await personOf(setup, row);
+          const found = !reads ? null : await personOf(setup, row);
+          // Their booking is within the caller's reach; they are named only where they are too.
+          const person = found === null || rows === null || (await fetchVisible(rows, setup.db as never, setup.people, Object.fromEntries(setup.people.primaryKey.map((column) => [column, found[column]])), 'read')) !== undefined ? found : null;
           const name = setup.word.person.name;
           const read = person === null || name === undefined ? null : (await shown(reader, setup.people, person, [name]))[name];
           return {

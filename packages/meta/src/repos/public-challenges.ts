@@ -63,12 +63,52 @@ function dailyId(subject: string, day: number): string {
   return out;
 }
 
+/** The row a stretch of time is counted on: one for each subject, purpose, length and stretch. */
+const windowId = (subject: string, window: { purpose: string; windowMs: number }, at: number): string => dailyId(JSON.stringify([subject, window.purpose, window.windowMs]), Math.floor(at / window.windowMs));
+
 export function publicChallengesRepo(meta: MetaDb) {
   const { db } = meta;
 
   async function findById(id: string): Promise<PublicChallenge | null> {
     const row = await db.selectFrom('adminium_public_challenges').selectAll().where('id', '=', id).executeTakeFirst();
     return row ?? null;
+  }
+
+  /** One step of a count kept on a row of its own, made with the first. */
+  async function charged(id: string, input: { subject: string; keyId: string; purpose: string; windowMs: number; max: number }, at: number): Promise<boolean> {
+    const start = Math.floor(at / input.windowMs) * input.windowMs;
+    try {
+      await db
+        .insertInto('adminium_public_challenges')
+        .values({
+          id,
+          keyId: input.keyId,
+          ref: '',
+          destinationHash: '',
+          codeHash: '',
+          attempts: 0,
+          consumedAt: start,
+          expiresAt: start + input.windowMs,
+          createdAt: start,
+          sessionId: null,
+          purpose: input.purpose,
+          newDestinationEnc: null,
+          subject: input.subject,
+          clearedAt: null,
+          tokenHash: null,
+        })
+        .execute();
+    } catch (error) {
+      // Made by another a moment before this one: counted on that row.
+      if ((await findById(id)) === null) throw error;
+    }
+    const res = await db
+      .updateTable('adminium_public_challenges')
+      .set({ attempts: sql<number>`attempts + 1` })
+      .where('id', '=', id)
+      .where('attempts', '<', input.max)
+      .executeTakeFirst();
+    return Number(res.numUpdatedRows) === 1;
   }
 
   return {
@@ -158,40 +198,27 @@ export function publicChallengesRepo(meta: MetaDb) {
      * ten between them — never thirty that each read nine.
      */
     async chargeDailyTry(subject: string, keyId: string, max: number, at: number = Date.now()): Promise<boolean> {
-      const day = Math.floor(at / DAY_MS);
-      const id = dailyId(subject, day);
-      try {
-        await db
-          .insertInto('adminium_public_challenges')
-          .values({
-            id,
-            keyId,
-            ref: '',
-            destinationHash: '',
-            codeHash: '',
-            attempts: 0,
-            consumedAt: day * DAY_MS,
-            expiresAt: (day + 1) * DAY_MS,
-            createdAt: day * DAY_MS,
-            sessionId: null,
-            purpose: DAILY_TRIES_PURPOSE,
-            newDestinationEnc: null,
-            subject,
-            clearedAt: null,
-            tokenHash: null,
-          })
-          .execute();
-      } catch (error) {
-        // Made by a guess a moment before this one: counted on that row.
-        if ((await findById(id)) === null) throw error;
-      }
-      const res = await db
+      return charged(dailyId(subject, Math.floor(at / DAY_MS)), { subject, keyId, purpose: DAILY_TRIES_PURPOSE, windowMs: DAY_MS, max }, at);
+    },
+
+    /**
+     * One of something counted for a subject in a stretch of time (a day, thirty
+     * days, each beginning when the last one ends), and only while fewer than
+     * `max` have been: true when it was counted. Safe for many at once, as
+     * {@link chargeDailyTry} is.
+     */
+    async chargeWindow(subject: string, keyId: string, window: { purpose: string; windowMs: number; max: number }, at: number = Date.now()): Promise<boolean> {
+      return charged(windowId(subject, window, at), { subject, keyId, ...window }, at);
+    },
+
+    /** One counted by {@link chargeWindow} given back: it did not happen after all. */
+    async refundWindow(subject: string, window: { purpose: string; windowMs: number }, at: number = Date.now()): Promise<void> {
+      await db
         .updateTable('adminium_public_challenges')
-        .set({ attempts: sql<number>`attempts + 1` })
-        .where('id', '=', id)
-        .where('attempts', '<', max)
-        .executeTakeFirst();
-      return Number(res.numUpdatedRows) === 1;
+        .set({ attempts: sql<number>`attempts - 1` })
+        .where('id', '=', windowId(subject, window, at))
+        .where('attempts', '>', 0)
+        .execute();
     },
 
     /** A counted try given back: the code was right. */
@@ -253,6 +280,22 @@ export function publicChallengesRepo(meta: MetaDb) {
         .where('consumedAt', 'is', null)
         .executeTakeFirst();
       return Number(res.numUpdatedRows);
+    },
+
+    /** The newest open challenge of a purpose for a subject: not used, not expired, not taken back. */
+    async openFor(subject: string, purpose: string, at: number = Date.now()): Promise<PublicChallenge | null> {
+      const row = await db
+        .selectFrom('adminium_public_challenges')
+        .selectAll()
+        .where('subject', '=', subject)
+        .where('purpose', '=', purpose)
+        .where('consumedAt', 'is', null)
+        .where('expiresAt', '>', at)
+        .orderBy('createdAt', 'desc')
+        .orderBy('id', 'desc')
+        .limit(1)
+        .executeTakeFirst();
+      return row ?? null;
     },
 
     /** The session's open code for a purpose: not used, not expired. */
@@ -428,9 +471,9 @@ export function publicChallengesRepo(meta: MetaDb) {
       return Number(res.numUpdatedRows) + Number(counts.numDeletedRows);
     },
 
-    /** Housekeeping: rows older than the longest window any cap reads. */
+    /** Housekeeping: rows older than the longest window any cap reads, once they have run out too. A link that works for a week, and a count of thirty days, stay until then. */
     async purgeBefore(before: number): Promise<number> {
-      const res = await db.deleteFrom('adminium_public_challenges').where('createdAt', '<', before).executeTakeFirst();
+      const res = await db.deleteFrom('adminium_public_challenges').where('createdAt', '<', before).where('expiresAt', '<', before).executeTakeFirst();
       return Number(res.numDeletedRows);
     },
   };

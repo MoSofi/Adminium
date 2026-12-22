@@ -1595,5 +1595,18 @@ export default {
     "action": "Otevřít mou stránku",
     "notice": "Chcete-li to ponechat, přihlaste se a potvrďte, že to stále platí. Můžete to tam také změnit nebo hned smazat. Kvůli ochraně vašeho soukromí v tomto e-mailu není uvedeno, čeho se týká.",
     "footer": "{appName}"
+  },
+  "childLoginAsked": {
+    "name": "Žádost o přihlášení pro dítě, zákonným zástupcům",
+    "subject": "Pro vaše dítě bylo požádáno o přihlášení v {appName}",
+    "preheader": "Můžete ho zrušit, dokud nebude použito.",
+    "heading": "Pro vaše dítě bylo požádáno o přihlášení",
+    "what": "Někdo přihlášený jako rodič nebo zákonný zástupce požádal o přihlášení pro {child} s adresou {address}.",
+    "whatNoName": "Někdo přihlášený jako rodič nebo zákonný zástupce požádal o přihlášení pro vaše dítě s adresou {address}.",
+    "means": "Kdo tam čte poštu, může se přihlásit jako vaše dítě a vidí, co k němu patří. Pokud o tom víte, nemusíte nic dělat.",
+    "back": "Pokud ne, přihlaste se a zrušte ho na stránce své rodiny. Jde to, dokud nebude použito, nejdéle {days} dní.",
+    "action": "Otevřít {appName}",
+    "used": "Už bylo použito? Ozvěte se nám a dáme to do pořádku.",
+    "footer": "{appName}"
   }
 } as const;
