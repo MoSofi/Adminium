@@ -149,6 +149,17 @@ describe.each(LEGS)('a waiting list moves on — %s', (dialect, available) => {
     expect((await s.line(session))[0]).toMatchObject({ state: 'waiting', booking_id: null });
   }, 60_000);
 
+  it.skipIf(!available)('finds who may have the place behind a dozen who hold nothing', async () => {
+    const { session, holder } = await full({}, at('2027-01-27T18:00:00Z'));
+    for (let i = 0; i < 12; i += 1) await s.wait(session, await s.person());
+    clock(NOW + 1000);
+    const lena = await holds();
+    await s.wait(session, lena);
+    await s.cancel(session, holder, 'free');
+    expect(await s.said(s.book(session, await holds(), {}, { first: true }))).toBe('full');
+    expect((await s.line(session)).at(-1)).toMatchObject({ state: 'booked' });
+  }, 60_000);
+
   it.skipIf(!available)('at night books nobody for the early class and leaves the place open; for the evening it does', async () => {
     const early = await full({ list_until: iso(at('2027-01-15T04:00:00Z')) }, at('2027-01-15T06:00:00Z'));
     const evening = await full();

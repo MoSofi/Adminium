@@ -31,7 +31,8 @@ import { z } from 'zod';
 
 import { audited, auditExempt } from '../../audit/coverage.js';
 import { cancelPlace } from '../../book/cancel.js';
-import { bookAt, minorOf, standsNow, takesPlace, wayOf, type BookAt, type BookKnows } from '../../book/facts.js';
+import { bookAt, standsNow, takesPlace, type BookAt } from '../../book/at.js';
+import { minorOf, wayOf, type BookKnows } from '../../book/facts.js';
 import { bookHome, isGuardian, knowsOf, type BookHome } from '../../book/home.js';
 import { bookPlace, BookRefused, lookAt, type DoorReason } from '../../book/place.js';
 import { bookingView, namesOf, newcomerOf, sheetOf } from '../../book/sheet.js';

@@ -19,7 +19,8 @@ import { linkedStudent, reachingFilter, type GuardiansSpec } from '../public-api
 import { rowsOf } from '../public-api/enrol.js';
 import type { MinorSpec } from '../public-api/minors.js';
 import { targetOf } from './place.js';
-import type { BookAt, BookKnows } from './facts.js';
+import type { BookAt } from './at.js';
+import type { BookKnows } from './facts.js';
 
 export interface BookHome {
   /** The key its memberships are kept under. */

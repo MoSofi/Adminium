@@ -10,11 +10,11 @@ import { membershipsRepo } from '@adminium/meta';
 
 import { classStudio } from '../../../packages/manifest/test/class-studio-fixture.js';
 import { cancelPlace } from '../src/book/cancel.js';
-import { bookAt } from '../src/book/facts.js';
+import { bookAt } from '../src/book/at.js';
 import { bookHome, isGuardian, knowsOf } from '../src/book/home.js';
 import type { BookAsk } from '../src/book/judge.js';
 import { keepBookings } from '../src/book/keep.js';
-import { joinList, leaveList, lineView, moveOn, WaitRefused, type ListInput } from '../src/book/list.js';
+import { firstInLine, joinList, leaveList, lineView, moveOn, WaitRefused, type ListInput } from '../src/book/list.js';
 import { bookPlace, BookRefused, type BookDeps } from '../src/book/place.js';
 import type { Row } from '../src/crud/mask.js';
 import type { WriteContext } from '../src/crud/write-context.js';
@@ -62,7 +62,7 @@ export async function openStudio(dialect: Dialect) {
   let keys = 0;
   const book = async (session: Row, who: Row, ask: Partial<BookAsk> = {}, more: { caller?: Row; key?: string; total?: string; reason?: string; paysOnline?: boolean; first?: boolean } = {}) =>
     bookPlace(
-      { ...deps, ...(more.first === true ? { first: async (one) => void (await moveOn(deps, { ...one, home, context: SYSTEM }, one.session, { except: one.except })) } : {}) },
+      { ...deps, ...(more.first === true ? { first: async (one) => firstInLine(deps, { ...one, home, context: SYSTEM }) } : {}) },
       {
         at,
         db: w.targetOf('bookings').db,

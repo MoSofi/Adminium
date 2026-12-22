@@ -13,7 +13,7 @@
 | `references/manifest/requiredschema.md` | requiredSchema | 720 |
 | `references/manifest/requiredschema--table-names-and-prefixed.md` | requiredSchema — Table names and `prefixed` | 1246 |
 | `references/manifest/requiredschema--what-the-plan-does-with-each-table.md` | requiredSchema — What the plan does with each table | 3104 |
-| `references/manifest/requiredschema--tables.md` | requiredSchema — Tables | 6010 |
+| `references/manifest/requiredschema--tables.md` | requiredSchema — Tables | 6303 |
 | `references/manifest/requiredschema--columns.md` | requiredSchema — Columns | 7388 |
 | `references/manifest/requiredschema--columns-2.md` | requiredSchema — Columns (part 2) | 3978 |
 | `references/manifest/requiredschema--column-rules.md` | requiredSchema — Column rules | 7635 |
@@ -44,7 +44,9 @@
 | `references/manifest/requiredschema--states-4.md` | requiredSchema — States (part 4) | 7411 |
 | `references/manifest/requiredschema--states-5.md` | requiredSchema — States (part 5) | 5796 |
 | `references/manifest/requiredschema--buttons-on-a-record.md` | requiredSchema — Buttons on a record | 3020 |
-| `references/manifest/requiredschema--postings.md` | requiredSchema — Postings | 4425 |
+| `references/manifest/requiredschema--a-place-booked-by-what-a-person-holds.md` | requiredSchema — A place booked by what a person holds | 7323 |
+| `references/manifest/requiredschema--a-place-booked-by-what-a-person-holds-2.md` | requiredSchema — A place booked by what a person holds (part 2) | 6378 |
+| `references/manifest/requiredschema--postings.md` | requiredSchema — Postings | 4714 |
 | `references/manifest/requiredschema--a-price-an-add-on-lowers.md` | requiredSchema — A price an add-on lowers | 3110 |
 | `references/manifest/requiredschema--a-design-an-add-on-checks.md` | requiredSchema — A design an add-on checks | 3227 |
 | `references/manifest/requiredschema--removed-rows.md` | requiredSchema — Removed rows | 3442 |
@@ -86,8 +88,5 @@
 | `references/manifest/emails--outbox-3.md` | Emails — outbox (part 3) | 7764 |
 | `references/manifest/emails--outbox-4.md` | Emails — outbox (part 4) | 3248 |
 | `references/manifest/emails--a-reply-to-the-rep.md` | Emails — A reply to the rep | 1672 |
-| `references/manifest/emails--marketing-or-service.md` | Emails — Marketing or service | 1710 |
-| `references/manifest/emails--a-kind-s-purpose.md` | Emails — A kind's purpose | 1036 |
-| `references/manifest/emails--a-survey-s-link.md` | Emails — A survey's link | 4389 |
 
 More: `references/manifest/INDEX-2.md`

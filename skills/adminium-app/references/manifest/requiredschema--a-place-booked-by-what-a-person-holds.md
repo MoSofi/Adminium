@@ -7,7 +7,7 @@
 `book` is written on the table of bookings: a person's place in a class. It says which column is
 what and what may pay for a place, and Adminium keeps the rest: who may book, whose membership or
 pack pays, how many places there are, what a cancel gives back. A place is booked in one save with
-what pays for it, or not at all. Needs Adminium 0.4.6 (the words `table.book` and
+what pays for it, or not at all. Needs Adminium 0.4.9 (the words `table.book` and
 `publicAccess.book`).
 
 ```json
@@ -57,6 +57,8 @@ what pays for it, or not at all. Needs Adminium 0.4.6 (the words `table.book` an
 | `signed`, `owes` | A text everybody signs once, and what somebody owes: online booking waits for both. |
 | `marks` | `{ "table", "person", "booking", "at", "where", "most", "days", "block", "until" }`: so many marks in so many days stop booking for so many days. Adminium keeps `until`, a column of the person. |
 | `desk` | `{ "reason", "may" }`: what staff may set aside (`block`, `owes`, `age`, `free`), and the column the reason is kept in. |
+| `list` | The waiting list of a full class, below. Needs `freeUntil`. |
+| `newcomer` | An offer sold once, to somebody new, below. |
 
 With the rule, nothing else puts a booking in a place: a create, or a change of who, which class or
 what pays, answers `403 BOOK_DOOR_ONLY` from a form, a bulk edit, a file, a rule, a key or a hook.
@@ -71,5 +73,4 @@ somebody else takes that place for good (paid, and past their own free moment), 
 cancelled late or missed; cancels what is booked past the end or into the pause of a membership, or
 with a pack given back; writes `refilled`, the person's `until` and the sale's `used`.
 
-**The person's door** is `book` on a public entry: their own read of the table (`claimedBy` the
-person, level `verified`, `GET`), with `"guardian": true` for a child's too.
+**The waiting list** (`list`) is a table of its own, one row a class and person:

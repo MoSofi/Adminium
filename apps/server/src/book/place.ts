@@ -34,7 +34,8 @@ import { AppError } from '../errors.js';
 import type { Kysely } from 'kysely';
 import { rowsOf } from '../public-api/enrol.js';
 import { lineOf, waitedFor } from './line.js';
-import { askPacks, readBook, type BookAt, type BookFor, type BookKnows, type BookRead, type PackAnswers } from './facts.js';
+import type { BookAt } from './at.js';
+import { askPacks, readBook, type BookFor, type BookKnows, type BookRead, type PackAnswers } from './facts.js';
 import { judgeBook, type BookAsk, type BookPlan, type BookReason } from './judge.js';
 import { tellBooked, type BookTeller, type TellDeps } from './tell.js';
 

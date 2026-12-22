@@ -17,7 +17,7 @@ import { quietAt, quietHours, toldAt, type QuietHours } from '../crud/quiet-hour
 import { booleanOf } from '../crud/write-values.js';
 import { rowsOf } from '../public-api/enrol.js';
 import { blockOf, DAY_MS } from './calendar.js';
-import type { BookAt } from './facts.js';
+import type { BookAt } from './at.js';
 
 type Db = Kysely<SourceDatabase>;
 export type ListRule = NonNullable<Book['list']>;

@@ -4,6 +4,9 @@
 
 | File | What it covers | Bytes |
 |---|---|---|
+| `references/manifest/emails--marketing-or-service.md` | Emails — Marketing or service | 1710 |
+| `references/manifest/emails--a-kind-s-purpose.md` | Emails — A kind's purpose | 1036 |
+| `references/manifest/emails--a-survey-s-link.md` | Emails — A survey's link | 4389 |
 | `references/manifest/emails--held-messages.md` | Emails — Held messages | 4100 |
 | `references/manifest/emails--emailtemplates.md` | Emails — emailTemplates | 7452 |
 | `references/manifest/emails--emailtemplates-2.md` | Emails — emailTemplates (part 2) | 7601 |
@@ -22,7 +25,7 @@
 | `references/manifest/legal-texts.md` | Legal texts | 7712 |
 | `references/manifest/shipping.md` | Shipping | 5707 |
 | `references/manifest/public-access.md` | Public access | 2048 |
-| `references/manifest/public-access-2.md` | Public access (part 2) | 7355 |
+| `references/manifest/public-access-2.md` | Public access (part 2) | 7704 |
 | `references/manifest/public-access-3.md` | Public access (part 3) | 7748 |
 | `references/manifest/public-access-4.md` | Public access (part 4) | 5411 |
 | `references/manifest/public-access--filters.md` | Public access — Filters | 1201 |
@@ -79,7 +82,5 @@
 | `references/manifest/a-self-made-app--remix.md` | A self-made app — `remix` | 1088 |
 | `references/manifest/a-self-made-app--a-page-s-envelope-and-its-views.md` | A self-made app — A page's envelope and its views | 1336 |
 | `references/manifest/a-self-made-app--a-table-s-real-name-and-schema.md` | A self-made app — A table's real name and schema | 1029 |
-| `references/manifest/a-self-made-app--columns-under-their-own-names.md` | A self-made app — Columns under their own names | 932 |
-| `references/manifest/a-self-made-app--apps-requires.md` | A self-made app — `apps.requires` | 1407 |
 
 More: `references/manifest/INDEX-3.md`

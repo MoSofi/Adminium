@@ -22,7 +22,8 @@ import { rowsOf } from '../public-api/enrol.js';
 import { cancelNow, type Loss } from './cancel.js';
 import { lineView, wouldPay, type LineView } from './list.js';
 import { isNewcomer } from './newcomer.js';
-import { standsNow, takesPlace, wayOf, type BookAt, type BookKnows, type BookRead } from './facts.js';
+import { standsNow, takesPlace, type BookAt } from './at.js';
+import { wayOf, type BookKnows, type BookRead } from './facts.js';
 import { fullFor, stoppedBy, waysOf, type BookAsk, type BookReason, type WayOf } from './judge.js';
 
 type Db = Kysely<SourceDatabase>;

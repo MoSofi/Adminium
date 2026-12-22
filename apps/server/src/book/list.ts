@@ -29,7 +29,8 @@ import { readInstant } from '../crud/moments.js';
 import { PaymentInFlight, StateMoveRefused } from '../crud/states.js';
 import type { RecordWriteService, WriteContext } from '../crud/write-service.js';
 import { holdsAll, rowsOf } from '../public-api/enrol.js';
-import { readBook, takesPlace, type BookAt, type BookFor, type BookKnows, type BookRead } from './facts.js';
+import { takesPlace, type BookAt } from './at.js';
+import { readBook, type BookFor, type BookKnows, type BookRead } from './facts.js';
 import { isGuardian, type BookHome } from './home.js';
 import { fullFor, spotFor, stoppedBy, waysOf, type BookReason } from './judge.js';
 import { lineOf, lineOn, lineRows, lineSettings, lineTimes, movesNow, movesUntil, offersNow, openOffers, type Line, type LineSettings, type LineTimes } from './line.js';
@@ -312,7 +313,9 @@ async function offer(deps: BookDeps, input: ListInput, line: Line, row: Row, who
 export async function firstInLine(deps: BookDeps, input: ListInput & { session: string; except: string }, log?: { warn(data: Record<string, unknown>, message: string): void }): Promise<void> {
   const { session, except, ...rest } = input;
   try {
-    await moveOn(deps, rest, session, { except, tries: TRIES_IN_LINE });
+    const pass = await moveOn(deps, rest, session, { except, tries: TRIES_IN_LINE });
+    // So many who hold nothing before them: those nobody asked yet are not left out for it.
+    if (pass.passed >= TRIES_IN_LINE) await moveOn(deps, rest, session, { except, tries: TRIES_IN_LINE, fresh: true });
   } catch (error) {
     log?.warn({ err: error, session }, 'bookings: the waiting list could not move on before a booking');
   }

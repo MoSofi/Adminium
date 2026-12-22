@@ -14,7 +14,7 @@ import type { Row } from '../crud/mask.js';
 import { pkLabel } from '../crud/records.js';
 import type { ResolvedTable } from '../crud/identifiers.js';
 import { tellPostings } from '../ledgers/announce.js';
-import type { BookAt } from './facts.js';
+import type { BookAt } from './at.js';
 
 /** Who a booking is told to be made by. */
 export type BookTeller =
