@@ -49,8 +49,8 @@ export interface PayPage {
   payable: { label: string; currency: string; due: string; total: string; alreadyPaid: string | null; dueDate: string | null; lines: PayLine[] | null } | null;
   ways: PayWay[];
   processing: { method: string | null; startedAt: number } | null;
-  /** On the way back: the service the customer paid with, and what it took. */
-  attempt: { provider: string; amount: string; at: number; receiptSent: boolean } | null;
+  /** On the way back: the service the customer paid with, what it took, and whether a receipt goes out by email (null: not known yet). */
+  attempt: { provider: string; amount: string; at: number; receiptSent: boolean | null } | null;
   /** Back to the app the record is paid in, when it names where. Absent from a server one step behind. */
   back?: { url: string; app: string } | null;
   /** The tab was opened beside a frame on the owner's website: it ends with "you can close this tab". */

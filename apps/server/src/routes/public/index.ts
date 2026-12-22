@@ -162,7 +162,8 @@ import { readInstant } from '../../crud/moments.js';
 import { askedChildLogin, childLoginOf, childLoginsFor, endChildLoginsFor, keepStandIn, sendChildLogin, sendChildLoginAgain, standInOf, takeBackChildLogin, tellGuardians, type ChildLogin, type WaitingLogin } from '../../public-api/child-login.js';
 import { countFamilyMail, familyMailSubject } from '../../public-api/family-mail.js';
 import { invitationExpired } from '../../crud/guardian-links.js';
-import { firstAccessOf, gatedColumns, holdingOf, holdingRow, type HoldsAnswer, type HoldsTarget } from '../../public-api/holds.js';
+import { gatedReadOf } from '../../public-api/gated-read.js';
+import { firstAccessOf, gatedColumns, holdingOf, holdingRow, type HoldsAnswer } from '../../public-api/holds.js';
 import { addressesOf, hashToken, normaliseToken, stillOpen, tokenClaimOf, tokenSessionOpen, type TokenClaim, type TokenGrant } from '../../public-api/token-claim.js';
 import { addOnSettingsParams, addOnSettingsReply, publicAddOnSettings } from '../../public-api/add-on-settings.js';
 import { createClassroomIndex, seatsFor, type ClassroomIndex } from '../../public-api/classrooms.js';
@@ -197,7 +198,7 @@ import {
   type SignInLinkDeps,
   type SignInLinkJob,
 } from '../../public-api/sign-in-link.js';
-import { gatedOnTheWay, opensWithoutSession, parentOf, readerFor, referencesAllowed, visibilityOf, visibleCondition, type Visibility } from '../../public-api/visible-with.js';
+import { gatedOnTheWay, gatesNamedBy, opensWithoutSession, parentOf, readerFor, referencesAllowed, visibilityOf, visibleCondition, type HoldsOf, type Visibility } from '../../public-api/visible-with.js';
 import {
   CLAIM_SESSION_TTL_MS,
   KIOSK_SESSION_TTL_MS,
@@ -265,7 +266,7 @@ import { dsnCryptoFromSecret } from '../../connections/crypto.js';
 import { checkProof, issueChallenge, proofKey, type ProofPurpose } from '../../public-api/proof.js';
 import type { PublicPay } from '../../payments/public-pay.js';
 import { startAddressOf, type CardTesting } from '../../payments/card-testing.js';
-import { isSampleRow, rehearsingPerson, stampRehearsalRow } from '../../payments/rehearsal.js';
+import { isSampleRow, rehearsingPerson, stampRehearsalRow, type RehearsalTarget } from '../../payments/rehearsal.js';
 import { detailsDeletedLines, emailChangedLines, translatorForLocale } from '../../email/builtins.js';
 import { DETAILS_DELETED_TEMPLATE_KEY, EMAIL_CHANGED_TEMPLATE_KEY, SIGN_IN_CODE_TEMPLATE_KEY, enqueueEmail, isEmailConfigured } from '../../email/send.js';
 import { recipientLocale } from '../../i18n/server-i18n.js';
@@ -1071,32 +1072,7 @@ export function isPublicNamespacePath(url: string): boolean {
   return url.startsWith(PUBLIC_NAMESPACE_PREFIX);
 }
 
-export function isLoopbackHost(host: string): boolean {
-  const h = host.trim().toLowerCase().replace(/^\[|\]$/g, '');
-  return h === '127.0.0.1' || h === '::1' || h === 'localhost';
-}
-
-/**
- * Why registration is refused, or `null` when it may proceed.
- *
- * Returns a SENTENCE rather than a boolean because this is the one failure an
- * operator meets before anything works, and "the public API did not start" with
- * no reason is the shape of bug that gets filed as "it is broken".
- */
-export function publicApiRegistrationBlocked(env: Env): string | null {
-  if (env.ADMINIUM_PUBLIC_API_ORIGINS === undefined) {
-    return 'ADMINIUM_PUBLIC_API_ORIGINS is unset';
-  }
-  if (!env.ADMINIUM_TRUST_PROXY && !isLoopbackHost(env.HOST)) {
-    return (
-      `the public API needs ADMINIUM_TRUST_PROXY=1 when HOST is ${env.HOST}. ` +
-      'Without it every anonymous caller behind a reverse proxy shares one rate-limit bucket, ' +
-      'so one scraper starves every customer while the limiter appears to work. ' +
-      'Set ADMINIUM_TRUST_PROXY=1 (you are behind a proxy), or bind to 127.0.0.1 for local use.'
-    );
-  }
-  return null;
-}
+export { isLoopbackHost, publicApiRegistrationBlocked } from '../../public-api/serving.js';
 
 /** `days` after a `YYYY-MM-DD` day. */
 function addCalendarDays(day: string, days: number): string {
@@ -1366,10 +1342,12 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
     // A session that proved the person (a mailed link, or a mailed code that raised it to verified): their own boxes for texts may replace their own earlier no.
     const proved = ok.session !== null && ok.session.kind !== 'token' && (ok.session.level === 'verified' || ok.session.kind === 'link');
     const textConsentTicks = view === null ? undefined : (await consentTicks.textTicksFor({ request, key: ok.key, view }))?.map((tick) => ({ ...tick, verified: proved && claimed !== null }));
+    const rehearsedBy = ok.key.managedBy === null ? null : await rehearsingPerson(request, meta, { sameOrigin: isSameOriginRequest, csrfOk: (one) => csrfHeaderMatches(one, csrfKey) });
     return {
     origin: 'public',
     hops: 0,
     actor: { kind: 'public', id: null, label: `public:${ok.key.keyId}` },
+    ...(rehearsedBy === null ? {} : { rehearsedBy }),
     // Through a key: the stranger's own write, never Adminium's (a table only Adminium writes refuses it).
     publicKey: ok.key.keyId,
     request,
@@ -2289,6 +2267,34 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
   };
 
   /**
+   * What the person of this request holds, for any resource of the key open
+   * only to holders: worked out once each, as that resource's own read asks it.
+   */
+  const holdsOfRequest = (
+    request: FastifyRequest,
+    ok: { key: ResolvedKey; session: PublicSessionContext | null },
+    on: { view: SnapshotView; db: Kysely<SourceDatabase>; dialect: Dialect },
+  ): HoldsOf => {
+    const { view, db, dialect } = on;
+    const answers = new Map<string, Promise<HoldsAnswer>>();
+    const ask = async (resource: CompiledResource): Promise<HoldsAnswer> => {
+      if (resource.holds === undefined) return { kind: 'none' };
+      const claimed = ok.session === null || ok.session.kind === 'token' ? null : await claimedRowOf(ok);
+      const identity = ok.session === null ? undefined : ok.key.scope.byRef.get(ok.session.grant.ref);
+      const customerKey = claimed === null || identity === undefined ? null : rowKeyOf(view.table(identity.table), claimed);
+      const rehearsal = (await rehearsingPerson(request, meta, { sameOrigin: isSameOriginRequest, csrfOk: (one) => csrfHeaderMatches(one, csrfKey) })) !== null;
+      const zone = ok.key.scope.timezone;
+      const now = Date.now();
+      return holdingOf(resource.holds, { meta, db: db as never, view, dialect, connectionId: ok.key.connectionId, appKey: ok.key.managedBy, customerKey, rehearsing: rehearsal, now, timezone: zone, target: gatedReadOf(ok.key.scope, view, now) });
+    };
+    return (resource) => {
+      const known = answers.get(resource.ref) ?? ask(resource);
+      answers.set(resource.ref, known);
+      return known;
+    };
+  };
+
+  /**
    * Whether a signed-in person already holds as many open rows as the
    * endpoint's `maxOpen` allows: rows of theirs whose column is one of the
    * values (and, with `upcoming`, still ahead). Not asked without a session.
@@ -2586,30 +2592,12 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
      * and the app's rows, so it answers while payments are off; a row's own
      * link is no person. A read sees only the rows their plans cover.
      */
+    const holdsOf = holdsOfRequest(request, ok, { view, db, dialect });
     let holding: HoldsAnswer | null = null;
     // With `changes`, an update, a replace and a delete are gated as well: only a held row is changed.
     const gatedAction = action === 'read' || action === 'create' || action === 'batch' || (resource.holds?.changes === true && (action === 'update' || action === 'replace' || action === 'delete'));
     if (resource.holds !== undefined && gatedAction && opts.bypassClaimGate !== true) {
-      const claimed = ok.session === null || ok.session.kind === 'token' ? null : await claimedRowOf(ok);
-      const identity = ok.session === null ? undefined : ok.key.scope.byRef.get(ok.session.grant.ref);
-      const customerKey = claimed === null || identity === undefined ? null : rowKeyOf(view.table(identity.table), claimed);
-      const rehearsal = (await rehearsingPerson(request, meta, { sameOrigin: isSameOriginRequest, csrfOk: (one) => csrfHeaderMatches(one, csrfKey) })) !== null;
-      const zone = ok.key.scope.timezone;
-      const now = Date.now();
-      /*
-       * `via`: the key's gated read of the table the row names (its filters as of now): the entry it names by its
-       * ref, else the one entry of that table on the key that reads and holds. The install check keeps it to one.
-       */
-      const target = (tableId: string, ref?: string): HoldsTarget | null => {
-        const named = ref === undefined ? undefined : ok.key.scope.byRef.get(ref);
-        const found = ref === undefined ? [...ok.key.scope.byRef.values()].filter((one) => one.table === tableId && one.holds !== undefined && one.actions.has('read')) : named === undefined ? [] : [named];
-        if (found.length !== 1) return null;
-        const gated = found[0]!;
-        // A named entry reads that table with holds too, or it holds nothing.
-        if (gated.table !== tableId || gated.holds === undefined || !gated.actions.has('read')) return null;
-        return { holds: gated.holds!, where: mandatoryAt(gated.where, view.table(tableId), zone, new Date(now)) };
-      };
-      holding = await holdingOf(resource.holds, { meta, db: db as never, view, dialect, connectionId: ok.key.connectionId, appKey: ok.key.managedBy, customerKey, rehearsing: rehearsal, now, timezone: zone, target });
+      holding = await holdsOf(resource);
       if (holding.kind === 'none') {
         fail(reply, 403, 'PUBLIC_NOT_HOLDING', 'This is open to members only.');
         return null;
@@ -2617,6 +2605,8 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
       // What a person holds is theirs alone: never kept by a browser or a cache.
       personal.add(request);
     }
+    // What a new row may name, where its references are checked: asked now, before its write holds the connection.
+    if ((action === 'create' || action === 'batch') && (treeEntry(resource) || parentOf(resource) !== null || resource.seats !== undefined)) for (const gated of gatesNamedBy(ok.key.scope, view, resource)) await holdsOf(gated);
     return {
       resource,
       view,
@@ -2625,6 +2615,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
       dialect,
       /** What the person holds, on an entry open only to holders: a create's row must be one of it. */
       holding,
+      holdsOf,
       visibility: (resource.ofStaff === true ? { ...visibility, rows: await staffRowsTest(meta, ok.key.connectionId, view, table.id, request.user!.id) } : visibility) as Visibility & { reachable: true },
       /** Switched off in the app's settings, told only to a caller that deferred it: a retry may still replay. */
       switchedOff,
@@ -3554,6 +3545,18 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
     const framedStart = (request: FastifyRequest): boolean => request.headers['x-adminium-framed'] === '1';
 
     /**
+     * A row a rehearsal made through a public door, entered as sample data from the start: "Remove sample data" takes it
+     * with the rest, and being a sample row it is entered before anything hears of it. Whether it could be.
+     */
+    const enterRehearsed = async (request: FastifyRequest, ok: { key: ResolvedKey }, target: RehearsalTarget, pk: Row, rehearsedBy: string | null): Promise<boolean> => {
+      if (rehearsedBy === null || deps.rehearsal === undefined || ok.key.managedBy === null) return false;
+      return stampRehearsalRow({ meta, ledgerFor: deps.rehearsal.ledgerFor }, target, pk, ok.key.managedBy, Date.now(), rehearsedBy).catch((error: unknown) => {
+        request.log.warn({ err: error }, 'rehearsal: a row could not be entered as sample data');
+        return false;
+      });
+    };
+
+    /**
      * The new row's pay link, on an entry that says `pay`, when its app takes
      * payments online now (`payments/public-pay.ts`); null otherwise, and the
      * app shows its other ways. Never fails the create: the row is made.
@@ -3952,12 +3955,9 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         const of = row.node.target.table;
         const pk = Object.fromEntries(of.primaryKey.map((c) => [c, row.record[c]]));
         const entity: RecordRef = { connectionId: ok.key.connectionId, table: of.id, pk, label: pkLabel(of, pk) };
-        if (rehearsedBy !== null && deps.rehearsal !== undefined && ok.key.managedBy !== null) {
+        if (rehearsedBy !== null) {
           // On the connection itself: the write's own transaction is over (rows are announced after the commit).
-          const stamped = await stampRehearsalRow({ meta, ledgerFor: deps.rehearsal.ledgerFor }, { connectionId: row.node.target.connectionId, db: found.db, dialect: found.dialect, table: of }, pk, ok.key.managedBy, Date.now(), rehearsedBy).catch((error: unknown) => {
-            request.log.warn({ err: error }, 'rehearsal: a row could not be entered as sample data');
-            return false;
-          });
+          const stamped = await enterRehearsed(request, ok, { connectionId: row.node.target.connectionId, db: found.db, dialect: found.dialect, table: of }, pk, rehearsedBy);
           if (row.node.at.length === 0) rootRehearsed = stamped;
         }
         if (row.node.at.length === 0) {
@@ -4116,7 +4116,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
             if (node.at.length === 0) rootRow = row;
             const unlocked = (reader: CompiledResource) => unlockedByRow(db, view, reader, table, rootRow, new Date(), ok.key.scope.timezone);
             // Every row a guest's value points at is one a read of this key shows them.
-            await judgeReadable({ db, dialect, view, scope: ok.key.scope, session: ok.session, table: of, values: row, columns: new Set([...(sent.get(place(node.at)) ?? [])].filter((c) => writableAt(node.at).has(c))), share: !dry, unlocked });
+            await judgeReadable({ db, dialect, view, scope: ok.key.scope, session: ok.session, holdsOf: found.holdsOf, table: of, values: row, columns: new Set([...(sent.get(place(node.at)) ?? [])].filter((c) => writableAt(node.at).has(c))), share: !dry, unlocked });
             const agrees = node.at.length === 0 ? (resource.agrees ?? []) : (entryAt(node.at)?.agrees ?? []);
             if (agrees.length === 0) return;
             const parentTable = node.at.length === 0 ? null : node.at.length === 2 ? table : tableOf(entryAt(node.at.slice(0, 2))!.table);
@@ -4329,7 +4329,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
            * told to anyone it says who holds a seat in another company's. The
            * write checks the reference again, inside its own transaction.
            */
-          const theirs = await referencesAllowed({ db: found.db as never, dialect: found.dialect, view: found.view, scope: ok.key.scope, session: ok.session, resource: found.resource, table: found.table, values, supplied: new Set(Object.keys(request.body.values)) });
+          const theirs = await referencesAllowed({ db: found.db as never, dialect: found.dialect, view: found.view, scope: ok.key.scope, session: ok.session, holdsOf: found.holdsOf, resource: found.resource, table: found.table, values, supplied: new Set(Object.keys(request.body.values)) });
           if (!theirs) return fail(reply, 400, 'PUBLIC_WRITE_REFUSED', 'That write was refused.');
           const refusal = await inviteRefusal({ db: found.db as never, view: found.view, dialect: found.dialect }, seatPlace, purchase, email, Date.now());
           if (refusal !== null) return fail(reply, 409, 'PUBLIC_SEATS_REFUSED', SEAT_REFUSALS[refusal], { reason: refusal });
@@ -4374,6 +4374,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
             charge: found.resource.anonymous !== null && (ok.session === null || found.resource.claim === null) ? { keyId: ok.key.keyId, ref: request.params.ref, ip: request.ip } : null,
             mapError: refuseWriteThrough(found.resource, 'create', found.table),
             recorded: async (_row, createdRef) => {
+              await enterRehearsed(request, ok, target, createdRef.pk, context.rehearsedBy ?? null);
               await auditWrite(request, ok, 'public.record.create', { ref: request.params.ref, table: found.resource.table }, createdRef);
               await touchKey(ok.key.keyId);
             },
@@ -4394,7 +4395,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
                      */
                     const supplied = new Set(Object.keys(request.body.values));
                     const allowed = (db: Kysely<SourceDatabase>, row: Row) =>
-                      referencesAllowed({ db, dialect: found.dialect, view: found.view, scope: ok.key.scope, session: ok.session, resource: found.resource, table: found.table, values: row, supplied });
+                      referencesAllowed({ db, dialect: found.dialect, view: found.view, scope: ok.key.scope, session: ok.session, holdsOf: found.holdsOf, resource: found.resource, table: found.table, values: row, supplied });
                     let child = null as Row | null;
                     /*
                      * A child on a table with a limit (a parking space by the night):
@@ -5406,6 +5407,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
                   view: found.view,
                   scope: ok.key.scope,
                   session: ok.session,
+                  holdsOf: found.holdsOf,
                   resource,
                   table,
                   values: row.values,
@@ -5463,8 +5465,10 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         await touchKey(ok.key.keyId);
         invalidateWidgetData(app, ok.key.connectionId, table.id);
         const hub = app.hasDecorator('realtime') ? app.realtime : null;
+        const rehearsedBy = written.created.length === 0 ? null : await rehearsing(request);
         for (const row of written.created) {
           const pk = pkOf(row);
+          await enterRehearsed(request, ok, { connectionId: ok.key.connectionId, db: found.db, dialect: found.dialect, table }, pk, rehearsedBy);
           publishPublicWrite(hub, { connectionId: ok.key.connectionId, table, action: 'create', pk, row });
           await emitRecordEvent(app, {
             connectionId: ok.key.connectionId,
@@ -8183,6 +8187,9 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         const rehearsedBy = deps.rehearsal === undefined ? null : await rehearsing(request);
         const sampleAt = (table: ResolvedTable) => ({ connectionId: ok.key.connectionId, db: found.db, dialect: found.dialect, table });
         const keyOf = (table: ResolvedTable, row: Row): Row => Object.fromEntries(table.primaryKey.map((column) => [column, row[column]]));
+        const rehearsed = async (table: ResolvedTable, row: Row): Promise<void> => {
+          await enterRehearsed(request, ok, sampleAt(table), keyOf(table, row), rehearsedBy);
+        };
         return {
           found,
           person: String(acting.session.grant.value),
@@ -8214,11 +8221,9 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
           entered: async (rows) => {
             await stampRowSurface(request, ok.key.connectionId, found.table, rows[0]!.row);
             await touchKey(ok.key.keyId);
-            if (rehearsedBy === null || deps.rehearsal === undefined) return;
-            for (const { table, row } of rows) {
-              await stampRehearsalRow({ meta, ledgerFor: deps.rehearsal.ledgerFor }, sampleAt(table), keyOf(table, row), appKey, Date.now(), rehearsedBy).catch((error: unknown) => request.log.warn({ err: error }, 'rehearsal: a booking could not be entered as sample data'));
-            }
+            for (const { table, row } of rows) await rehearsed(table, row);
           },
+          rehearsed,
           shown: (row) => {
             const projected: Record<string, unknown> = {};
             for (const column of found.resource.expose) projected[column] = row[column];

@@ -1609,7 +1609,7 @@
     "apiOffBody": "商店的頁面透過公開 API 讀取商品、價格和購物車。請在管理後台的「公開 API」頁面開啟「提供公開 API」，然後重新載入預覽。",
     "apiOffOpen": "開啟「公開 API」頁面",
     "apiUnservedTitle": "商店無法在這裡讀取商品：此伺服器不提供它的公開 API。",
-    "apiUnservedBody": "請設定 ADMINIUM_PUBLIC_API_ORIGINS（例如設為 self）並重新啟動伺服器，然後重新載入預覽。",
+    "apiUnservedBody": "Studio › API 金鑰會說明此伺服器需要什麼。設定後重新啟動伺服器，然後重新載入預覽。",
     "copyReading": "正在從商店讀取 {name}：它的顏色和字型…",
     "copyNotWorn": "商店始終沒有表明它套用了 {name}：這個版本可能還不能從設定中取用外觀。沒有寫入任何內容。",
     "copyUnread": "無法讀取這個外觀：{message}",

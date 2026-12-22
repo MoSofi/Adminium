@@ -16,7 +16,8 @@
  * `/people` is for anybody signed in: a rep picks a colleague to hand a deal
  * to. It answers a name and an id and nothing else — no address, no role, no
  * team — and leaves out people who cannot be named (suspended, or invited
- * and not yet here).
+ * and not yet here). `?ids=` instead answers who the given ids are, those
+ * people included: a row that names somebody who has left still says who.
  */
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { LEAD_REACH_MAX, teamsRepo, usersRepo, type Team, type User } from '@adminium/meta';
@@ -135,14 +136,15 @@ export const teamsRoutes: FastifyPluginAsyncZod = async (app) => {
     // A person asks who their colleagues are; an API key is nobody and names nobody.
     const keyed = request.apiKeyPrincipal !== null && request.apiKeyPrincipal !== undefined;
     if (keyed || (request as unknown as { user?: { id?: string } }).user?.id === undefined) throw new UnauthorizedError('UNAUTHENTICATED', 'The list of people needs a user session.');
+    const reply = (list: readonly User[]) => ({
+      people: [...list].sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id)).map((user) => ({ id: user.id, name: user.name, sample: user.status === 'sample' })),
+    });
+    if (request.query.ids !== undefined) return reply(await users.byIds(request.query.ids));
     const limit = request.query.limit ?? 50;
     const q = request.query.q;
     // Somebody who can be given a row: here already (active), or the sample's. By name only: an address is not this
     // route's to confirm. Found, ordered and cut by one query, so the first matches by name are the ones answered.
     const found = await users.named({ statuses: ['active', 'sample'], q, limit });
-    const people = found
-      .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id))
-      .map((user) => ({ id: user.id, name: user.name, sample: user.status === 'sample' }));
-    return { people };
+    return reply(found);
   });
 };

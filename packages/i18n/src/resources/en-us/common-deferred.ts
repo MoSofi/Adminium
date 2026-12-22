@@ -790,7 +790,9 @@ export default {
         "title": "Save your recovery codes"
       },
       "reveal": "Show setup key",
-      "secretHelper": "Paste the setup link into your authenticator, or type the key in by hand.",
+      "secretHelper": "Cannot scan? Paste the setup link into your authenticator, or type the key in by hand.",
+      "qr": "QR code to scan with your authenticator app",
+      "scan": "Scan this code with an authenticator app on your phone, then type the code it shows. It is shown only now.",
       "secret": "Setup key",
       "title": "Two-factor authentication"
     },

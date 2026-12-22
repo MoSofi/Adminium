@@ -11,6 +11,7 @@
  * `ADMINIUM_DATABASE_HOSTS` ({@link DatabaseHost}).
  */
 
+import { existsSync } from 'node:fs';
 import { isIP } from 'node:net';
 
 import { databaseEndpointFromDsn, type DatabaseEndpoint } from '@adminium/engine/adapter';
@@ -633,6 +634,13 @@ export async function checkDsn(dsn: string, opts: DsnResolveOptions = {}): Promi
     case 'unresolved':
       throw new HostLookupFailedError(check.host);
   }
+}
+
+/** The file a SQLite address names, when nothing is at that path; null for any other address, and for a file that is there. */
+export function missingSqliteFile(dsn: string): string | null {
+  const parsed = parseDsn(dsn);
+  if (parsed.scheme !== 'sqlite' || parsed.file === null || parsed.file === ':memory:') return null;
+  return existsSync(parsed.file) ? null : parsed.file;
 }
 
 /** `postgres://ava:secret@db.acme.io:5432/prod` → `postgres://ava@db.acme.io:5432/prod`. */

@@ -183,7 +183,7 @@ describe('a skin session’s work area', () => {
 
   it('says how to serve the public API on a server that doesn’t', async () => {
     draw(STATE({ publicApi: 'unserved' }));
-    expect(await screen.findByText(/Set ADMINIUM_PUBLIC_API_ORIGINS/)).toBeTruthy();
+    expect(await screen.findByText(/API keys says what this server needs/)).toBeTruthy();
     expect(screen.queryByRole('link', { name: 'Open the Public API page' })).toBeNull();
   });
 

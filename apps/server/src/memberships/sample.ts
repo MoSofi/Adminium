@@ -5,13 +5,19 @@
  * at no row. A live membership is never touched: only test memberships are
  * written as sample rows. Sample rows added: with `sampleData.memberships`,
  * the sample's member rows are recorded as test memberships (LA28).
+ *
+ * In the currency the app sells its plans in, as its sign-up reads it: most
+ * apps keep it in their own settings row, which the sample brings. An app
+ * that sells in the database's own currency has none until somebody sets it:
+ * its members wait, and are recorded then ({@link recordWaitingSampleMembers}).
  */
 import type { Manifest, MembershipEntry } from '@adminium/manifest';
 import { connectionTenantConfig, MEMBERSHIP_PERIOD_KINDS, membershipsRepo, type MembershipPeriodKind, type MembershipPeriodState, type MembershipStatus } from '@adminium/meta';
 
 import { wallTimeToInstant } from '../crud/venue-time.js';
+import { asDb, sampleKeysOf } from '../apps/sample-ledger.js';
 import type { ActionDeps } from './actions.js';
-import { readPlan } from './link.js';
+import { planCurrency, planOf, type CurrencySources } from './plans.js';
 import { entryOf } from './settle.js';
 import { cancelNow } from './staff.js';
 
@@ -79,8 +85,28 @@ const dayStart = (day: string, zone: string, after = false): number | null => {
   return wallTimeToInstant(`${next} 00:00`, zone)?.getTime() ?? null;
 };
 
+/**
+ * When a sample member joined, as the row tells it: the moment its terms were
+ * accepted, else its start, else the first day of its first period. The 14
+ * days to withdraw and a minimum term are counted from here: taken as the day
+ * the sample was added, somebody who joined in April could still withdraw. A
+ * sign-up still open was made now, and no row joined later than now.
+ */
+function joinedAt(entry: MembershipEntry, row: Record<string, unknown>, status: MembershipStatus, periods: readonly { line: Record<string, unknown> }[], zone: string, now: number): number {
+  if (status === 'pending') return now;
+  const { legal, startsAt } = entry.member;
+  const first = periods.map(({ line }) => dayText(line[entry.periods.start])).filter((day) => day !== null).sort()[0];
+  const told = (legal === undefined ? null : momentOf(row[legal.acceptedAt])) ?? (startsAt === undefined ? null : momentOf(row[startsAt])) ?? (first === undefined ? null : dayStart(first, zone));
+  return told === null ? now : Math.min(told, now);
+}
+
 /** Let what else waits for this thread run between two rows. */
 const giveWay = (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
+
+export type SampleMemberDeps = ActionDeps & {
+  sources: ActionDeps['sources'] & CurrencySources;
+  warn?: ((fields: Record<string, unknown>, message: string) => void) | undefined;
+};
 
 /**
  * A sample's member rows recorded as Adminium's own memberships (plan 92 LA28, `sampleData.memberships`): each member
@@ -91,7 +117,7 @@ const giveWay = (): Promise<void> => new Promise((resolve) => setImmediate(resol
  * Answers how many it recorded.
  */
 export async function recordSampleMembers(
-  deps: ActionDeps & { currencyOf: (connectionId: string) => Promise<string | null>; warn?: ((fields: Record<string, unknown>, message: string) => void) | undefined },
+  deps: SampleMemberDeps,
   connectionId: string,
   manifest: Manifest,
   rows: AddedRows,
@@ -106,6 +132,12 @@ export async function recordSampleMembers(
     if (entry === null) continue;
     const name = { connectionId, appKey: kept.appKey, membersTable: kept.membersTable };
     const memberRows = rows.filter((one) => one.table.id === kept.membersTable && one.table.primaryKey.length === 1);
+    if (memberRows.length === 0) continue;
+    const currency = await planCurrency(entry, connectionId, deps.sources);
+    if (currency === null && !('column' in entry.plans.currency)) {
+      deps.warn?.({ connectionId, table: kept.membersTable, rows: memberRows.length }, 'memberships: the sample members wait to be recorded: no currency is set');
+      continue;
+    }
     const periodRows = rows.filter((one) => one.table.primaryKey.length === 1 && (one.table.id === entry.periods.table || one.table.id.endsWith(`.${entry.periods.table}`)));
     /** Each period row read once, by the member row it names: read again for every member, a sample of a hundred and thirty members took minutes. */
     const periodsOf = new Map<string, { periodKey: string; line: Record<string, unknown> }[]>();
@@ -131,12 +163,13 @@ export async function recordSampleMembers(
         told('its status, plan or customer does not read');
         continue;
       }
-      const currency = 'fixed' in entry.plans.currency ? entry.plans.currency.fixed : await deps.currencyOf(connectionId);
-      const plan = currency === null ? null : await readPlan(deps, entry, { connectionId, currency }, planKey);
+      const planRow = await deps.sources.readRow(connectionId, entry.plans.table, planKey);
+      const plan = planRow === null ? null : planOf(entry, planKey, planRow, currency);
       if (plan === null) {
         told('its plan does not read whole');
         continue;
       }
+      const joined = joinedAt(entry, row, status, periodsOf.get(memberKey) ?? [], zone, Date.now());
       const started = await repo.start({
         ...name,
         customerKey,
@@ -155,7 +188,7 @@ export async function recordSampleMembers(
         ...(member.legal === undefined
           ? {}
           : { legalVersion: row[member.legal.version] == null ? null : String(row[member.legal.version]), legalAcceptedAt: momentOf(row[member.legal.acceptedAt]), earlyStart: row[member.legal.earlyStart] === true || row[member.legal.earlyStart] === 1 }),
-      });
+      }, joined);
       if (!started.ok) {
         told('the customer holds a membership there already');
         continue;
@@ -178,6 +211,43 @@ export async function recordSampleMembers(
       }
       recorded += 1;
     }
+  }
+  return recorded;
+}
+
+/**
+ * The sample members of a database that Adminium holds no membership for yet,
+ * recorded now: they were added before the app had a currency to sell in, or
+ * by an Adminium that looked for it in the wrong place. A row is a sample's
+ * by the app's own list alone, and one that was ever recorded (ended since,
+ * too) is left as it is. Safe to run again. Answers how many it recorded.
+ */
+export async function recordWaitingSampleMembers(
+  deps: SampleMemberDeps & { manifestOf: (appKey: string, connectionId: string) => Promise<Manifest | null> },
+  connectionId: string,
+): Promise<number> {
+  const repo = membershipsRepo(deps.meta);
+  let recorded = 0;
+  for (const appKey of new Set((await repo.settingsOfConnection(connectionId)).map((one) => one.appKey))) {
+    const manifest = await deps.manifestOf(appKey, connectionId);
+    if (manifest === null || manifest.kind !== 'app' || manifest.sampleData?.memberships !== true) continue;
+    const rows: AddedRows[number][] = [];
+    for (const kept of await repo.settingsOfApp(connectionId, appKey)) {
+      const entry = await entryOf(kept);
+      if (entry === null) continue;
+      const listed = async (tableName: string): Promise<AddedRows[number][]> => {
+        const found = await deps.sources.table(connectionId, tableName);
+        if (found === null || found.table.primaryKey.length !== 1) return [];
+        const keys = await sampleKeysOf(deps.meta, asDb(found.target.db), connectionId, found.table);
+        return [...keys].map((key) => ({ table: found.table, key: JSON.parse(key) as Record<string, unknown> }));
+      };
+      const members = await listed(kept.membersTable);
+      const keyOf = (row: AddedRows[number]): string => String(row.key[row.table.primaryKey[0]!]);
+      const known = await repo.forMembers({ connectionId, appKey, membersTable: kept.membersTable }, members.map(keyOf));
+      const waiting = members.filter((row) => !known.has(keyOf(row)));
+      if (waiting.length > 0) rows.push(...waiting, ...(await listed(entry.periods.table)));
+    }
+    if (rows.length > 0) recorded += await recordSampleMembers(deps, connectionId, manifest, rows);
   }
   return recorded;
 }

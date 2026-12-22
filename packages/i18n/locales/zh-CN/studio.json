@@ -2308,7 +2308,7 @@
       "title": "密钥"
     },
     "notRegistered": {
-      "body": "请将 ADMINIUM_PUBLIC_API_ORIGINS 设为允许调用它的确切来源，然后重启。在此之前，这些路由完全不会对外提供。",
+      "body": "在服务器带着所需设置启动之前，它的路由完全不会对外提供。ADMINIUM_PUBLIC_API_ORIGINS 列出谁可以调用它：self 表示此服务器的页面，其他网站则填写确切地址。",
       "title": "此服务器未启用"
     },
     "origins": {
@@ -2345,6 +2345,12 @@
     "toggle": {
       "hint": "关闭后，所有公开请求会立即停止。不会删除任何内容——密钥、作用域和数据都会保留。",
       "label": "提供公开 API"
+    },
+    "needs": {
+      "where": "在服务器的环境变量中设置以下内容（在项目中即其文件夹里的 .env 文件），然后重启 Adminium：",
+      "copy": "复制",
+      "self": "在 ADMINIUM_PUBLIC_API_ORIGINS 的列表中用逗号隔开添加 self。这样只有此服务器自己提供的页面可以调用 API，其他网站不行。",
+      "proxy": "此服务器也接受其他计算机的连接。如果它位于反向代理之后，请设置第一项；如果只有这台计算机使用它，请设置第二项："
     }
   },
   "remap": {
@@ -2828,7 +2834,7 @@
       "failed": "开关未能切换，请重试。",
       "heading": "公开 API",
       "notRegistered": {
-        "body": "请设置 ADMINIUM_PUBLIC_API_ORIGINS 并重启。在此之前，这些开关不会产生任何效果。",
+        "body": "在服务器带着公共 API 所需的设置启动之前，这些开关不会产生任何效果。",
         "title": "此服务器未启用"
       }
     },
@@ -4209,7 +4215,7 @@
       }
     },
     "note": {
-      "notRegistered": "此服务器未启用公开 API。请设置 ADMINIUM_PUBLIC_API_ORIGINS 并重启——此后在这里创建的密钥即可使用。",
+      "notRegistered": "此服务器启动时缺少公共 API 所需的设置，因此还没有密钥可用。设置之后，在这里创建的密钥即可使用。",
       "off": "公开 API 已关闭，因此目前所有密钥都无法使用。",
       "offLink": "打开服务器设置"
     },
@@ -4456,6 +4462,7 @@
     "crumb": "应用",
     "sampleLedger": "Adminium 的示例记录清单",
     "customerApiOff": "这些页面可以打开，但无法读取或保存任何内容：公共 API 已关闭。请在管理后台 › API 密钥中开启。",
+    "customerNotServed": "这些页面可以打开，但无法读取或保存任何内容：公共 API 已开启，但此服务器启动时缺少提供它所需的设置。",
     "customerNoAccess": "这些页面可以打开，但无法读取或保存任何内容：安装应用时未启用其公共访问。请更新应用并允许它。",
     "phone": "手机应用",
     "phoneLine": "此应用带有面向顾客的手机应用。Adminium 不向任何人提供它：它在手机上运行，并用专属密钥访问访客可以访问的内容。关闭顾客界面也会让它停止。",
@@ -4465,12 +4472,12 @@
     "customerConfigDecides": "这些页面可以打开，但无法读取或保存任何内容：此服务器的 adminium.config.ts 不允许该应用的公开访问。请在其中将 apps.{key}.publicAccess 设为 true，然后重启。",
     "customerTrouble": {
       "title": "顾客暂时还不能使用此应用",
+      "alsoNeeds": "仅打开开关还不够：此服务器启动时缺少公共 API 所需的设置。",
       "at": "打开 {addresses} 的顾客会看到错误。",
       "switchOn": "开启公共 API",
       "switching": "正在开启…",
       "openApiKeys": "打开 API 密钥",
       "askAdmin": "请让此服务器上管理 API 密钥的人开启它。",
-      "notRegistered": "开关已开启，但此服务器启动时没有公共 API，因此尚未提供任何内容。打开 API 密钥查看它需要什么。",
       "switchedOn": "公共 API 已开启。顾客现在可以使用此应用了。"
     }
   },

@@ -8,6 +8,7 @@
  */
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { listRuleMadeRow, sampleListsNaming } from '../src/apps/sample-ledger.js';
 import { fetchByPk } from '../src/crud/records.js';
 import { createWriteService } from '../src/crud/write-service.js';
 import { writeStores } from '../src/crud/write-stores.js';
@@ -230,5 +231,28 @@ describe.each(LEGS)('a sample left in for a while — %s', (dialect, available) 
     expect((await all('marks'))[0]!['booking_id']).toEqual(real);
     expect((await all('people'))[0]).toMatchObject({ name: 'Zoe' });
     expect([Number((await all('classes'))[0]!['booked']), Number((await all('people'))[0]!['missed'])]).toEqual([1, 1]);
+  }, 120_000);
+
+  it.runIf(available)('takes what follows from a rehearsed booking of a real person with it, and never what follows from a sample booking somebody gave to one', async () => {
+    const zoes = async () => (await all('people')).find((row) => row['name'] === 'Zoe')!['id'];
+    await timePasses(async () => {
+      expect(said(await s!.make('owner', 'people', { name: 'Zoe' }))).toBe('ok');
+      // Rehearsed for Zoe: on the sample's list from the start, naming her.
+      const made = (await s!.make('owner', 'bookings', { class_id: await idOf('classes', 'title', 'Yoga'), person_id: await zoes(), until: past(5) })).json() as { data: { id: unknown } };
+      const { db, dialect: engine } = await s!.manager.data(s!.connectionId);
+      const view = await loadSnapshotView(s!.meta, s!.connectionId);
+      const lists = await sampleListsNaming(s!.meta, db, s!.connectionId, view.table(s!.t('classes')), { id: await idOf('classes', 'title', 'Yoga') });
+      expect(await listRuleMadeRow(s!.meta, { connectionId: s!.connectionId, db, dialect: engine, table: view.table(s!.t('bookings')) }, { id: made.data.id }, lists, Date.now())).toBe(1);
+      // A sample booking the owner gave to Zoe since: hers.
+      const barre = await idOf('classes', 'title', 'Barre');
+      const eva = (await all('bookings')).find((row) => String(row['class_id']) === String(barre))!['id'];
+      expect(said(await s!.change('owner', 'bookings', eva, { person_id: await zoes() }))).toBe('ok');
+    });
+    expect((await all('marks')).filter((row) => row['person_id'] !== null)).toHaveLength(4);
+    expect(await plan()).toMatchObject({ kept: ['bookings:missed'] });
+    await remove(false);
+    expect((await all('people')).map((row) => row['name'])).toEqual(['Zoe']);
+    expect((await all('classes')).map((row) => row['title'])).toEqual(['Barre']);
+    expect(await left()).toMatchObject({ bookings: 1, marks: 1 });
   }, 120_000);
 });

@@ -2318,7 +2318,7 @@ export default {
       "title": "Keys"
     },
     "notRegistered": {
-      "body": "Set ADMINIUM_PUBLIC_API_ORIGINS to the exact origins allowed to call it, then restart. Until then these routes are not served at all.",
+      "body": "Its routes are not served at all until the server is started with what they need. ADMINIUM_PUBLIC_API_ORIGINS lists who may call it: self for the pages of this server, and the exact address of any other site.",
       "title": "Not enabled on this server"
     },
     "origins": {
@@ -2355,6 +2355,12 @@ export default {
     "toggle": {
       "hint": "Turning this off stops every public request immediately. Nothing is deleted — keys, scopes and data all survive.",
       "label": "Serve the public API"
+    },
+    "needs": {
+      "where": "Set this in the server’s environment (in a project, the .env file in its folder), then restart Adminium:",
+      "copy": "Copy",
+      "self": "Add self to the list in ADMINIUM_PUBLIC_API_ORIGINS, after a comma. It lets the pages this server serves itself call the API, and no other site.",
+      "proxy": "This server also accepts connections from other computers. If it is behind a reverse proxy, set the first of these; if only this computer uses it, set the second:"
     }
   },
   "remap": {
@@ -2838,7 +2844,7 @@ export default {
       "failed": "The switch did not change. Try again.",
       "heading": "Public API",
       "notRegistered": {
-        "body": "Set ADMINIUM_PUBLIC_API_ORIGINS and restart. Until then these switches change nothing.",
+        "body": "These switches change nothing until the server is started with what the public API needs.",
         "title": "Not enabled on this server"
       }
     },
@@ -4219,7 +4225,7 @@ export default {
       }
     },
     "note": {
-      "notRegistered": "The public API is not enabled on this server. Set ADMINIUM_PUBLIC_API_ORIGINS and restart — keys made here will work from then on.",
+      "notRegistered": "This server was started without what the public API needs, so no key works yet. Keys made here will work once it is set.",
       "off": "The public API is switched off, so no key works right now.",
       "offLink": "Open Server settings"
     },
@@ -4466,6 +4472,7 @@ export default {
     "crumb": "Apps",
     "sampleLedger": "Adminium’s list of sample records",
     "customerApiOff": "These pages open, but they cannot read or save anything: the public API is switched off. Switch it on under Admin › API keys.",
+    "customerNotServed": "These pages open, but they cannot read or save anything: the public API is switched on, and this server was started without what it needs to serve it.",
     "customerNoAccess": "These pages open, but they cannot read or save anything: the app was installed without its public access. Update the app and allow it.",
     "phone": "Phone app",
     "phoneLine": "This app has a phone app for customers. Adminium serves it to nobody: it runs on a phone, and reaches what guests may reach with a key of its own. Switching the customer screens off stops it too.",
@@ -4475,12 +4482,12 @@ export default {
     "customerConfigDecides": "These pages open, but they cannot read or save anything: this server’s adminium.config.ts does not allow the app’s public access. Set apps.{key}.publicAccess to true there, and restart.",
     "customerTrouble": {
       "title": "Customers cannot use this app yet",
+      "alsoNeeds": "The switch alone is not enough: this server was started without what the public API needs.",
       "at": "Customers who open {addresses} see an error.",
       "switchOn": "Switch on the public API",
       "switching": "Switching on…",
       "openApiKeys": "Open API keys",
       "askAdmin": "Ask someone who manages API keys on this server to switch it on.",
-      "notRegistered": "The switch is on, but this server was started without a public API, so nothing is served yet. Open API keys to see what it needs.",
       "switchedOn": "The public API is on. Customers can use this app now."
     }
   },

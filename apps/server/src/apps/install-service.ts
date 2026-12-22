@@ -19,6 +19,7 @@
 
 import { createHash } from 'node:crypto';
 
+import type { PublicApiMissing } from '../public-api/serving.js';
 import { storedPageKey as pageKey, storedPhoneKey as phoneKey, storedVisitorKey as visitorKey } from '../public-api/keys.js';
 import {
   compareSemver,
@@ -291,6 +292,8 @@ export interface AppRoutesDeps {
         invalidateKey?: (keyId: string) => void;
       }
     | undefined;
+  /** What this server's environment lacks for its own pages to call the public API. Absent: nothing. */
+  publicApiMissing?: readonly PublicApiMissing[] | undefined;
   /**
    * The project folder's apps: who says one may have the public access it
    * declares, and the queue its own applies run in. Absent on a server that

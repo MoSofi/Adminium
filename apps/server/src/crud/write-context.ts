@@ -108,6 +108,8 @@ export interface WriteContext {
    * writes nothing.
    */
   claimed?: Row | null | undefined;
+  /** On a public write: the person rehearsing the app's checkout who made it (`payments/rehearsal.ts`). Never set from anything a writer sent. */
+  rehearsedBy?: string | undefined;
   /**
    * A file a person brings in (`data-io/import-judge.ts`): each line is their
    * create or their change, so a stamp is written into a column the line

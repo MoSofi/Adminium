@@ -708,7 +708,8 @@ before.
 From Adminium 0.4.0-rc.16 `accept` also takes `m4a`, a phone's recording (`file.mediaKinds`), and
 `vtt`, a film's captions (WebVTT, known by its first word), and an MP4 is known by every brand a
 web encoder writes. A column whose `accept` names only `mp4`, `webm`, `mp3`, `m4a`, `wav` and
-`ogg` may say a `maxBytes` up to 2 GiB (2147483648, `file.mediaLarge`); every other column stays at
+`ogg` may say a `maxBytes` up to 2 GiB (2147483648) from Adminium 0.4.11 (`file.mediaLarge`: the
+releases before took such a manifest and could not finish its install); every other column stays at
 100 MiB. The install's `files.allowedTypes` takes `m4a` and `vtt` by default, and an owner's saved
 list takes them where it took `mp3` and `text`. See [Media](#media). The install's own `files.maxBytes` still holds every upload, and the owner may set it
 lower. A column may also say what a guest may upload into it (`upload`, below).
@@ -2626,7 +2627,7 @@ what pays for it, or not at all. Needs Adminium 0.4.9 (the words `table.book` an
 | `pack` | Packs of the add-on the table's [`adjust`](#a-price-an-add-on-lowers) names, typed as a code and spent by its `uses` posting; `adjust.order.customer.link` is `payer`. `sold` reads for whom alone a pack was bought. `gone`: what was booked ahead with it is cancelled. `used`: Adminium writes how many classes it was used for: those that have begun, and those the person was let in to before. While somebody withdraws from the sale, its packs are out of use: what is booked ahead with them is cancelled, then what is used is counted, and only then is the refund read. |
 | `single` | `where`, `price` (the class's), `total` (the booking's), `toGiveBack?`. Online, the place is held until it is paid; at the desk it is booked with something to pay. Never chosen for a person: they press it. |
 | `free` | `where`: the class is said to be free. An empty price never is. |
-| `spot` | `{ "column", "table", "room", "number", "where"?, "session", "asked": { "table", "column" }, "out"?: { "table", "spot", "from", "until" } }`: a spot of the class's room, where the room asks for one. |
+| `spot` | `{ "column", "table", "room", "number", "where"?, "session", "asked": { "table", "column" }, "out"?: { "table", "spot", "from", "until" }, "usable"? }`: a spot of the class's room, where the room asks for one. A spot out of order on the class's day (`out`) is no free place: a class has no more places than spots to stand on. `usable` (from 0.4.11): a whole-number column of the class where Adminium writes how many there are that day, empty where no spot is picked. A page that counts free places from the class's own row takes the smaller of the two. |
 | `signed`, `owes` | A text everybody signs once, and what somebody owes: online booking waits for both. |
 | `marks` | `{ "table", "person", "booking", "at", "where", "most", "days", "block", "until" }`: so many marks in so many days stop booking for so many days. Adminium keeps `until`, a column of the person. |
 | `desk` | `{ "reason", "may" }`: what staff may set aside (`block`, `owes`, `age`, `free`), and the column the reason is kept in. |
@@ -2645,7 +2646,7 @@ somebody else takes that place for good (paid, and past their own free moment), 
 
 **By itself**, within a minute, Adminium closes every booking of a class called off, also those
 cancelled late or missed; cancels what is booked past the end or into the pause of a membership, or
-with a pack given back (past its free moment too, everything comes back); writes `refilled`, the person's `until` and the sale's `used`.
+with a pack given back (past its free moment too, everything comes back); writes `refilled`, the person's `until`, the sale's `used` and the class's `usable`.
 
 **The waiting list** (`list`) is a table of its own, one row a class and person:
 
@@ -2671,7 +2672,9 @@ with a pack given back (past its free moment too, everything comes back); writes
   for at the last moment has five minutes more. `lapse.most` offers let go by in `lapse.days` days put
   somebody last on every list for `lapse.back` days.
 - Somebody who cannot be booked is **passed over**: `passed` says when and why, once. They go on
-  waiting and are asked again when a place next frees.
+  waiting and are asked again when a place next frees, a spot back in order included.
+- A **test** membership books here as at the door: for whoever joined the list while they rehearsed
+  the checkout, however long ago, with the row and the booking entered as sample rows. For nobody else.
 - The list closes at `cutoff` (a moment of the class; absent: its start) and with a class called off.
   `on` is a yes/no of the class. `most` is how many classes ahead one person waits for.
 - Somebody booked from the list gives the place back for nothing until `promoted.minutes` before the
@@ -4244,7 +4247,8 @@ money) grants nothing but its app's staff screens (`app:@:staff`) to a person wh
 a second factor: every read and write it would allow answers `403` until they have, and it holds
 no kiosk key and no add-on's settings. They can still sign in and set one up
 (`POST /api/v1/auth/2fa/enroll` with their `password`, then `/activate`), and the next call is
-granted. The sign-in reply and `GET /api/v1/auth/session` say `twoFactorSetupRequired: true`,
+granted. The enrol reply holds the `secret`, the `otpauthUrl`, and `qrSvg`: that address drawn as an
+SVG by this server, for a phone to scan (null when the address is too long to draw). The sign-in reply and `GET /api/v1/auth/session` say `twoFactorSetupRequired: true`,
 and the staff screens' config says `secondFactorNeeded: true`, so the app's screens can send them
 there first. Once set up, they may not turn it off while they hold such a role. The flag follows
 the manifest on every update; the owner (Super Admin) and roles without it are never asked.
@@ -7531,6 +7535,11 @@ its `@ref`).
 "sampleData": { "file": "seeds/school.sample.json", "memberships": true }
 ```
 
+Each is made on the day its row says the person joined (Adminium 0.4.11): the moment the terms were
+accepted (`legal.acceptedAt`), else its start, else the first day of its first period. The 14 days
+to withdraw and a minimum term count from there. A sign-up still `pending`, or a row that names no
+such day, is made when the sample is added.
+
 A test membership is never renewed, charged or mailed by the daily run, and opens a members-only
 entry only to a person rehearsing. A row that does not read (no plan, a status the map does not
 name, a customer who holds one there already) is left as a row and said in the server's log.
@@ -8049,8 +8058,10 @@ a person made payable:
 | `GET /api/v1/public/payments/state?ref=…&id=…` (`client.payments.state(ref, id)`) | `{ "state", "test"? }`: how the record's newest online payment stands, for the customer who comes back from the pay page. Read through the entry `ref` as a start is, with the same `404`. `none` (no payment was started online), `open` (a checkout is open at the service, which has not said yet: show "Checking your payment…" and ask again), `confirming` (the bank is confirming it, which some ways take days for: say so, and not to pay again), `paid` (the money arrived; read the record again for what it now says), `failed` (it did not finish; nothing was taken) or `expired` (the time to pay on the service's page ran out; nothing was taken). `test: true` for a rehearsal's test payment. One word and nothing else: no amount, no service, no id, nothing of the customer. Never kept by a browser or a cache. Adminium 0.3.61 and later. |
 
 All three are limited as every public call is (`429 PUBLIC_RATE_LIMITED`). A payable's `returnTo`
-is where the pay page's **Back to …** sends the customer; it carries no token, so the screen there
-finds the record by the customer's own session or claim, then asks `state`.
+is where the pay page's **Back to …** sends the customer, whether the payment went through or not; it
+carries no token, so the screen there finds the record by the customer's own session or claim, then
+asks `state`. It is a path on the app's own customer address. A test payment goes back on the host
+the signed-in person is on, so a rehearsal keeps going.
 
 ## Add-on manifests
 

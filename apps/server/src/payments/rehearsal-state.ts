@@ -57,7 +57,9 @@ export async function rehearsalConfig(
 
 /** How long a rehearsal row stays its rehearsing person's, for the mail it makes: as long as a rehearsal lasts, and a day more. */
 const REHEARSAL_ROW_MS = 28 * 3_600_000;
-const rowSchema = z.object({ userId: z.string().min(1), at: z.number() }).strict();
+const rowSchema = z.object({ userId: z.string().min(1), at: z.number(), made: z.enum(['door', 'staff']).optional() }).strict();
+/** Who wrote a rehearsal's row: a door a rehearsal goes through, or the person themselves, on a staff screen. */
+export type RehearsalMaker = 'door' | 'staff';
 const rowDocOf = (connectionId: string, table: string, pk: Record<string, unknown>): string =>
   `rehearsal-row:${createHash('sha256').update(JSON.stringify([connectionId, table, Object.keys(pk).sort().map((key) => [key, String(pk[key])])]), 'utf8').digest('base64url')}`;
 
@@ -66,12 +68,37 @@ const rowDocOf = (connectionId: string, table: string, pk: Record<string, unknow
  * app queued about one): its mail goes to them, marked TEST, never to the
  * address the row carries.
  */
-export async function noteRehearsalRow(meta: MetaDb, connectionId: string, table: string, pk: Record<string, unknown>, userId: string, at: number = Date.now()): Promise<void> {
-  await paymentSettingsRepo(meta).set(rowDocOf(connectionId, table, pk), rowSchema, { userId, at }, at);
+export async function noteRehearsalRow(meta: MetaDb, connectionId: string, table: string, pk: Record<string, unknown>, userId: string, at: number = Date.now(), made: RehearsalMaker = 'door'): Promise<void> {
+  await paymentSettingsRepo(meta).set(rowDocOf(connectionId, table, pk), rowSchema, { userId, at, made }, at);
 }
 
-/** The person whose rehearsal made this row, or null. */
+const noteOf = (meta: MetaDb, connectionId: string, table: string, pk: Record<string, unknown>) => paymentSettingsRepo(meta).get(rowDocOf(connectionId, table, pk), rowSchema).catch(() => null);
+
+/** The person whose rehearsal made this row, or null: for the mail it makes, so not for ever. */
 export async function rehearsalRowOwner(meta: MetaDb, connectionId: string, table: string, pk: Record<string, unknown>, at: number = Date.now()): Promise<string | null> {
-  const noted = await paymentSettingsRepo(meta).get(rowDocOf(connectionId, table, pk), rowSchema).catch(() => null);
+  const noted = await noteOf(meta, connectionId, table, pk);
   return noted !== null && at - noted.at < REHEARSAL_ROW_MS ? noted.userId : null;
+}
+
+/** The person whose rehearsal made this row, however long ago: a turn on a waiting list may come weeks after. */
+export async function rehearsalRowMaker(meta: MetaDb, connectionId: string, table: string, pk: Record<string, unknown>): Promise<string | null> {
+  return (await noteOf(meta, connectionId, table, pk))?.userId ?? null;
+}
+
+/** The row is written anew outside a rehearsal: it is nobody's rehearsal any more. */
+export async function forgetRehearsalRow(meta: MetaDb, connectionId: string, table: string, pk: Record<string, unknown>): Promise<void> {
+  await paymentSettingsRepo(meta).remove(rowDocOf(connectionId, table, pk));
+}
+
+/**
+ * Of many rows, those a rehearsal made, however long ago, by their place in
+ * the list asked: who wrote each, null for one noted before that was kept.
+ */
+export async function rehearsalRowsAmong(meta: MetaDb, connectionId: string, rows: readonly { table: string; pk: Record<string, unknown> }[]): Promise<Map<number, RehearsalMaker | null>> {
+  const docs = paymentSettingsRepo(meta);
+  const names = rows.map((row) => rowDocOf(connectionId, row.table, row.pk));
+  const there = await docs.existing(names);
+  const out = new Map<number, RehearsalMaker | null>();
+  for (const [index, name] of names.entries()) if (there.has(name)) out.set(index, (await docs.get(name, rowSchema))?.made ?? null);
+  return out;
 }

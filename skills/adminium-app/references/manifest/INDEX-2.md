@@ -70,7 +70,7 @@
 | `references/manifest/automations--a-summary-for-each-person-2.md` | Automations — A summary for each person (part 2) | 1837 |
 | `references/manifest/automations--a-row-a-step-makes.md` | Automations — A row a step makes | 3179 |
 | `references/manifest/sample-data.md` | Sample data | 975 |
-| `references/manifest/sample-data--sample-members.md` | Sample data — Sample members | 1430 |
+| `references/manifest/sample-data--sample-members.md` | Sample data — Sample members | 1773 |
 | `references/manifest/sample-data--sample-people.md` | Sample data — Sample people | 5060 |
 | `references/manifest/sample-data--sample-people-2.md` | Sample data — Sample people (part 2) | 7569 |
 | `references/manifest/sample-data--sample-people-3.md` | Sample data — Sample people (part 3) | 1094 |
