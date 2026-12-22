@@ -6,11 +6,15 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
+import { bootstrapQuery } from '../app/bootstrap.js';
 import { designerKeys, type FigmaStatus } from '../designer/api.js';
+import { makeBootstrap } from '../test/fixtures.js';
 import { FigmaCard } from './FigmaCard.js';
 
 function Card({ status }: { status: FigmaStatus }): ReactNode {
   const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } });
+  client.setQueryData(bootstrapQuery().queryKey, makeBootstrap());
+  client.setQueryData(['system', 'info'], { designer: { mode: 'local', link: false } });
   client.setQueryData(designerKeys.figma, status);
   return (
     <QueryClientProvider client={client}>
