@@ -34,6 +34,10 @@
       "types": "./dist/testing/calendar-provider.d.ts",
       "default": "./dist/testing/calendar-provider.js"
     },
+    "./testing/accounting-provider": {
+      "types": "./dist/testing/accounting-provider.d.ts",
+      "default": "./dist/testing/accounting-provider.js"
+    },
     "./forms": {
       "types": "./dist/forms/index.d.ts",
       "default": "./dist/forms/index.js"

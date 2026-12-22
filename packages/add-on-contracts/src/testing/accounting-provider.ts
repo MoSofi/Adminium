@@ -1,0 +1,284 @@
+// SPDX-License-Identifier: MIT
+/**
+ * The `accounting-provider@1` conformance suite.
+ *
+ * Every provider runs it against itself: the demo books in this package, and
+ * each real one in its own add-on (against recorded answers, and once against
+ * its service's test company). A DRIVER plays the person at their books,
+ * because only they can void a document or close a month there. A driver that
+ * cannot do something leaves it out, and the cases that need it are skipped by
+ * name.
+ *
+ * What it holds a provider to:
+ *   - every answer parses with the contract's schema, and a refusal is data;
+ *   - what was created is found by its number, with its mark and its figures;
+ *   - a number finds everything under it: the void ones and the doubles too;
+ *   - creating never changes a document that is there;
+ *   - the same repeat key makes no second document;
+ *   - after every refusal but `UNAVAILABLE`, nothing was created.
+ */
+import { describe, expect, it } from 'vitest';
+
+import {
+  ACCOUNTING_ANSWER_SCHEMAS,
+  accountingErrorSchema,
+  documentProblems,
+  isAccountingError,
+  type AccountingAnswer,
+  type AccountingCall,
+  type AccountingDocument,
+  type AccountingErrorCode,
+  type AccountingProvider,
+  type HeldDocument,
+} from '../accounting-provider.js';
+
+export interface AccountingConformanceDriver {
+  /** The person voids a document in their books. */
+  voidOutside?(id: string): Promise<void>;
+  /** The person deletes a document, as far as their books allow it. */
+  removeOutside?(id: string): Promise<void>;
+  /** The person types in an invoice by hand, under this number. */
+  typeOutside?(input: { number: string; day: string; total: number }): Promise<void>;
+  /** The person closes the books up to and with this day; null opens them. */
+  closeUntil?(day: string | null): Promise<void>;
+}
+
+export interface AccountingConformanceOptions {
+  name: string;
+  /** Builds a provider for one operation, as the engine does. */
+  make: () => AccountingProvider;
+  driver: AccountingConformanceDriver;
+  company: string;
+  /** Matches of that company: where a sale goes, its tax, and where money goes. `rateBp` in hundredths of a percent. */
+  match: { sales: string; tax: { code: string; rateBp: number }; money: string };
+  currency: string;
+  /** A day in an open month, and one in the month before it. */
+  openDay: string;
+  earlierDay: string;
+  /** Makes the numbers of this run new to the company. At most 8 characters. */
+  run: string;
+  /** `false`: a refund or a payment cannot be tried here (a recorded run without one). */
+  payments?: boolean;
+}
+
+function answered<T>(call: AccountingCall, answer: AccountingAnswer<T>): T {
+  if (isAccountingError(answer)) throw new Error(`${call} refused: ${answer.accountingError}`);
+  const parsed = ACCOUNTING_ANSWER_SCHEMAS[call].safeParse(answer);
+  if (!parsed.success) throw new Error(`${call} answered outside its schema: ${parsed.error.message}`);
+  return answer;
+}
+
+function refusedWith(answer: unknown, code: AccountingErrorCode): void {
+  expect(isAccountingError(answer)).toBe(true);
+  expect(accountingErrorSchema.safeParse(answer).success).toBe(true);
+  expect((answer as { accountingError: string }).accountingError).toBe(code);
+}
+
+export interface AccountingConformanceCase {
+  name: string;
+  /** Skipped: the driver, or the options, cannot play it. */
+  skip: boolean;
+  run: () => Promise<void>;
+}
+
+/** Runs the suite as the caller's own tests. */
+export function accountingProviderConformance(options: AccountingConformanceOptions): void {
+  describe(`accounting-provider@1 — ${options.name}`, () => {
+    for (const one of accountingConformanceCases(options)) (one.skip ? it.skip : it)(one.name, one.run);
+  });
+}
+
+/** The suite's cases one by one, so a test can show which of them a broken provider fails. */
+export function accountingConformanceCases(options: AccountingConformanceOptions): AccountingConformanceCase[] {
+  const { make, driver, company, match, openDay } = options;
+  const cases: AccountingConformanceCase[] = [];
+  const when = (ready: unknown) => (name: string, run: () => Promise<void>) => void cases.push({ name, skip: ready === undefined || ready === false, run });
+  const always = when(true);
+  let serial = 0;
+  const numbered = () => `${options.run}-${String(++serial)}`;
+  const markOf = (number: string) => `CONF${number.toUpperCase().replace(/[^A-Z0-9]/g, '')}`.padEnd(8, '0').slice(0, 32);
+
+  const invoice = (number: string, change: Partial<AccountingDocument> = {}): AccountingDocument => {
+    const net = change.net ?? 10_000;
+    const tax = change.tax ?? Math.round((net * match.tax.rateBp) / 10_000);
+    return {
+      kind: 'invoice',
+      number,
+      day: openDay,
+      due: openDay,
+      currency: options.currency,
+      decimals: 2,
+      party: { name: 'Conformance Customer', email: null, taxNumber: null, address: ['1 Test Street'], country: null },
+      on: null,
+      lines: [{ text: 'Conformance work', account: match.sales, taxCode: match.tax.code, net, tax }],
+      money: [],
+      net,
+      tax,
+      total: net + tax,
+      ...change,
+    };
+  };
+  const moved = (kind: 'payment' | 'refund', number: string, on: string, amount: number): AccountingDocument => ({
+    ...invoice(number),
+    kind,
+    on,
+    lines: [],
+    money: [{ account: match.money, amount }],
+    net: amount,
+    tax: 0,
+    total: amount,
+  });
+  const put = (document: AccountingDocument, repeatKey = `${document.kind}-${document.number}`) => make().put({ company, mark: markOf(document.number), repeatKey, document });
+  const saved = async (document: AccountingDocument): Promise<HeldDocument> => answered('put', await put(document)).saved;
+  const found = async (document: Pick<AccountingDocument, 'kind' | 'number'>): Promise<HeldDocument[]> => answered('find', await make().find({ company, kind: document.kind, numbers: [document.number] })).found;
+
+  always('names the company, its accounts and its tax codes', async () => {
+    expect(answered('companies', await make().companies()).companies.map((one) => one.id)).toContain(company);
+    const accounts = answered('accounts', await make().accounts({ company })).accounts;
+    expect(accounts.map((one) => one.id)).toEqual(expect.arrayContaining([match.sales, match.money]));
+    const codes = answered('taxCodes', await make().taxCodes({ company })).taxCodes;
+    expect(codes.find((one) => one.id === match.tax.code)?.rateBp ?? match.tax.rateBp).toBe(match.tax.rateBp);
+  });
+
+  always('says up to when the books are closed, or that it cannot', async () => {
+    const provider = make();
+    const answer = answered('closedUntil', await provider.closedUntil({ company }));
+    expect(answer.known).toBe(provider.traits.readsClosed);
+    if (!answer.known) expect(answer.day).toBeNull();
+  });
+
+  always('a company this sign-in cannot reach is COMPANY_MISSING, and nothing is made', async () => {
+    refusedWith(await make().find({ company: 'conformance-no-such-company', kind: 'invoice', numbers: ['1'] }), 'COMPANY_MISSING');
+    const document = invoice(numbered());
+    refusedWith(await make().put({ company: 'conformance-no-such-company', mark: markOf(document.number), repeatKey: 'x', document }), 'COMPANY_MISSING');
+    expect(await found(document)).toEqual([]);
+  });
+
+  always('finds nothing under a number nobody used', async () => {
+    expect(await found({ kind: 'invoice', number: numbered() })).toEqual([]);
+  });
+
+  always('creates an invoice and finds it by number, with its mark and its figures', async () => {
+    const document = invoice(numbered());
+    const made = await saved(document);
+    const as = { id: made.id, kind: 'invoice', number: document.number, day: document.day, currency: document.currency, total: document.total, state: 'live', mark: markOf(document.number) };
+    expect(made).toMatchObject(as);
+    expect(await found(document)).toMatchObject([as]);
+    expect(answered('read', await make().read({ company, documents: [{ kind: 'invoice', id: made.id }] })).documents).toMatchObject([as]);
+  });
+
+  always('takes a number with a quote in it as a number', async () => {
+    const document = invoice(`${numbered()}' or '1`);
+    await saved(document);
+    expect(await found(document)).toHaveLength(1);
+    expect(await found({ kind: 'invoice', number: `${options.run}-0' or '1'='1` })).toEqual([]);
+  });
+
+  always('several numbers are found in one look', async () => {
+    const both = [invoice(numbered()), invoice(numbered())];
+    for (const document of both) await saved(document);
+    const provider = make();
+    if (provider.traits.batch < 2) return;
+    const answer = answered('find', await provider.find({ company, kind: 'invoice', numbers: both.map((one) => one.number) }));
+    expect(answer.found.map((one) => one.number).sort()).toEqual(both.map((one) => one.number).sort());
+  });
+
+  always('the same repeat key makes no second document', async () => {
+    const document = invoice(numbered());
+    const first = await saved(document);
+    const again = await put(document);
+    // Either the first answer again, or a word that promises nothing was made.
+    if (isAccountingError(again)) expect(again.accountingError).not.toBe('UNAVAILABLE');
+    else expect(again.saved.id).toBe(first.id);
+    expect(await found(document)).toHaveLength(1);
+  });
+
+  always('creating never changes a document that has the number already', async () => {
+    const document = invoice(numbered());
+    const first = await saved(document);
+    const answer = await put(invoice(document.number, { net: 77_700 }), 'another-key');
+    const now = await found(document);
+    expect(now.find((one) => one.id === first.id)).toMatchObject({ total: document.total, state: 'live' });
+    if (isAccountingError(answer)) expect(now).toHaveLength(1);
+    else expect(answer.saved.id).not.toBe(first.id);
+  });
+
+  always('an account or a tax code the company does not have is NOT_MATCHED, and nothing is made', async () => {
+    for (const [part, change] of [['account', { account: 'conformance-none' }], ['tax', { taxCode: 'conformance-none' }]] as const) {
+      const document = invoice(numbered());
+      const answer = await put({ ...document, lines: [{ ...document.lines[0]!, ...change }] });
+      refusedWith(answer, 'NOT_MATCHED');
+      expect(answer).toMatchObject({ part });
+      expect(await found(document)).toEqual([]);
+    }
+  });
+
+  always('a day\'s takings go in one document, and name nobody', async () => {
+    const total = 10_000 + Math.round((10_000 * match.tax.rateBp) / 10_000);
+    const document: AccountingDocument = { ...invoice(numbered()), kind: 'takings', due: null, party: null, money: [{ account: match.money, amount: total }] };
+    expect(documentProblems(document)).toEqual([]);
+    await saved(document);
+    expect(await found(document)).toMatchObject([{ kind: 'takings', total, state: 'live' }]);
+    // A number is looked for among its own kind.
+    expect(await found({ kind: 'invoice', number: document.number })).toEqual([]);
+  });
+
+  when(options.payments !== false)('a payment, a credit note and money back hang on what they belong to', async () => {
+    const document = invoice(numbered());
+    const made = await saved(document);
+    const payment = moved('payment', numbered(), made.id, document.total);
+    await saved(payment);
+    expect(await found(payment)).toMatchObject([{ kind: 'payment', total: document.total, mark: markOf(payment.number) }]);
+    const credited = await saved(invoice(numbered()));
+    const credit: AccountingDocument = { ...invoice(numbered()), kind: 'credit', on: credited.id };
+    const note = await saved(credit);
+    expect(await found(credit)).toMatchObject([{ kind: 'credit', total: credit.total }]);
+    const refund = moved('refund', numbered(), note.id, credit.total);
+    await saved(refund);
+    expect(await found(refund)).toMatchObject([{ kind: 'refund', total: credit.total }]);
+  });
+
+  when(options.payments !== false)('a payment on nothing is TARGET_MISSING', async () => {
+    const payment = moved('payment', numbered(), 'conformance-none', 100);
+    refusedWith(await put(payment), 'TARGET_MISSING');
+    expect(await found(payment)).toEqual([]);
+  });
+
+  when(driver.voidOutside)('a void document is still found, and says so', async () => {
+    const document = invoice(numbered());
+    const made = await saved(document);
+    await driver.voidOutside!(made.id);
+    expect(await found(document)).toMatchObject([{ id: made.id, state: 'void' }]);
+    expect(answered('read', await make().read({ company, documents: [{ kind: 'invoice', id: made.id }] })).documents).toMatchObject([{ state: 'void' }]);
+  });
+
+  when(driver.removeOutside)('a deleted document is left out of a read', async () => {
+    const made = await saved(invoice(numbered()));
+    await driver.removeOutside!(made.id);
+    expect(answered('read', await make().read({ company, documents: [{ kind: 'invoice', id: made.id }] })).documents.filter((one) => one.state === 'live')).toEqual([]);
+  });
+
+  when(driver.typeOutside)('one typed in by hand is found, and carries no mark of ours', async () => {
+    const number = numbered();
+    await driver.typeOutside!({ number, day: openDay, total: 5_000 });
+    const there = await found({ kind: 'invoice', number });
+    expect(there).toMatchObject([{ total: 5_000 }]);
+    expect(there[0]!.mark).not.toBe(markOf(number));
+  });
+
+  when(driver.closeUntil)('a closed month is CLOSED, and nothing is made', async () => {
+    await driver.closeUntil!(options.earlierDay);
+    try {
+      const provider = make();
+      if (provider.traits.readsClosed) expect(answered('closedUntil', await provider.closedUntil({ company })).day).toBe(options.earlierDay);
+      const document = invoice(numbered(), { day: options.earlierDay, due: options.earlierDay });
+      refusedWith(await put(document), 'CLOSED');
+      expect(await found(document)).toEqual([]);
+      await saved(invoice(numbered()));
+    } finally {
+      await driver.closeUntil!(null);
+    }
+  });
+
+  return cases;
+}
