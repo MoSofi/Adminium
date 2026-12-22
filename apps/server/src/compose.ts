@@ -2011,6 +2011,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   });
   let textSendPath: TextSendPath | null = null;
   const outboxSender = createOutboxSender({
+    keepsMail: opts.demo !== undefined,
     meta,
     manager,
     userMail: () => app.trialPolicy.allows('userMail').allowed,

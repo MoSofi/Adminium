@@ -20,7 +20,6 @@ import type { Visitor } from './context.js';
 
 /** The store's tables that hold setup alone. A table that also holds what people do is not one. */
 export const SETUP_TABLES: ReadonlySet<string> = new Set([
-  'adminium_app_outboxes',
   'adminium_app_tables',
   'adminium_connections',
   'adminium_manifest_attachments',

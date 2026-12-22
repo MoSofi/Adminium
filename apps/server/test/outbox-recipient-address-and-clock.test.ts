@@ -87,6 +87,7 @@ function suite(label: string, ready: boolean, setUp: () => Promise<Engine>, tear
     let run: (statement: string) => Promise<void>;
     let rows: (statement: string) => Promise<Record<string, unknown>[]>;
     let send: () => Promise<number>;
+    let demoSend: () => Promise<number>;
 
     beforeAll(async () => {
       e = await setUp();
@@ -128,15 +129,17 @@ function suite(label: string, ready: boolean, setUp: () => Promise<Engine>, tear
         const active = await overridesRepo(t.meta).listForConnection(connId, { status: 'active' });
         return new SnapshotView(connId, applyOverrides(snapshot?.schema as DatabaseModel, active), new Map());
       };
-      const sender = createOutboxSender({
+      const deps = {
         meta: t.meta,
         manager: t.manager,
         viewFor,
         writes: createWriteService(),
         live: async () => [{ appKey: 'clinic', connectionId: connId, definition, row: {} as never }],
         secret: TEST_SECRET,
-      });
+      };
+      const sender = createOutboxSender(deps);
       send = () => sender.sendApp('clinic', NOW);
+      demoSend = () => createOutboxSender({ ...deps, keepsMail: true }).sendApp('clinic', NOW);
     });
 
     afterAll(async () => {
@@ -207,6 +210,17 @@ function suite(label: string, ready: boolean, setUp: () => Promise<Engine>, tear
       expect(sent[1]!.subject).toBe('See you at 09:30');
       // Dan's in German, looked up with his address.
       expect(sent[2]!.subject).toBe('Bis 09:30');
+    });
+
+    it('writes to an address for examples in a public demo, which sends nothing, and never to an erased one', async () => {
+      await run(`INSERT INTO patients (name, email) VALUES ('Mei', 'mei.l@example.com'), ('Gone', 'erased-0123456789ab@erased.invalid')`);
+      await run(`INSERT INTO appointments (starts_at) VALUES (${e.instant(VISIT)})`);
+      const visit = await idOf(`SELECT max(id) AS id FROM appointments`);
+      const mei = await queue({ patient: await idOf(`SELECT id FROM patients WHERE name = 'Mei'`), visit });
+      const gone = await queue({ patient: await idOf(`SELECT id FROM patients WHERE name = 'Gone'`), visit });
+      await demoSend();
+      expect(await message(mei)).toMatchObject({ status: 'sent', to: 'mei.l@example.com', error: null });
+      expect(await message(gone)).toMatchObject({ status: 'skipped', sent: false });
     });
 
     it('reads an American recipient’s time the American way, from the same template', async () => {

@@ -223,6 +223,7 @@ import { PAYMENT_HOLD_RETRY_MS, createPaymentHolds, paymentHoldSentence } from '
 import { createMemoryHolds } from './memory-holds.js';
 import { OBJECT_LINK_VARIABLE } from '../leads/object-token.js';
 import { isDemoPersonAddress } from '../lead-sources/demo-seam.js';
+import { ERASED_DOMAIN } from '../privacy/erase-values.js';
 import { UNTOLD_UNJUDGED_SENTENCE, UntoldUnjudgedError, untoldSentence } from '../leads/people.js';
 import type { TellMail } from '../leads/tell.js';
 import { yesNo } from '../automations/yes-no.js';
@@ -257,6 +258,8 @@ interface AppFacts {
 const ERROR_MAX = 120;
 
 export interface OutboxSenderDeps {
+  /** A public demo keeps every mail instead of sending it, so one to an address for examples is written too: its people have no other. */
+  keepsMail?: boolean | undefined;
   meta: MetaDb;
   manager: ConnectionManager;
   viewFor: (connectionId: string) => Promise<SnapshotView | null>;
@@ -1724,7 +1727,8 @@ export function createOutboxSender(deps: OutboxSenderDeps): OutboxSender {
     // A person who deleted their details since the message was queued: read as they are now, and written to no more.
     if (await toForgotten(ctx, box.definition, row, addressed, columnRecipientOf(producer)?.column)) return { status: 'skipped', error: 'No email on file' };
     // A test server's demo people are the one exception (`lead-sources/demo-seam.ts`, never in production).
-    if (reservedAddress(found) && !(await isDemoPersonAddress(found))) return { status: 'skipped', error: 'A reserved address (for examples and tests)' };
+    const held = deps.keepsMail === true && !found.trim().toLowerCase().endsWith(`@${ERASED_DOMAIN}`);
+    if (reservedAddress(found) && !held && !(await isDemoPersonAddress(found))) return { status: 'skipped', error: 'A reserved address (for examples and tests)' };
     const templateKey = box.definition.kinds[kind];
     if (templateKey === undefined) return { status: 'failed', error: sentence(`No email is set for "${kind}"`) };
     // A found person's tell mail: its template made with the engine's sentences and its Object link (`leads/tell.ts`).
