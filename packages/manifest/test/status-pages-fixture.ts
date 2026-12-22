@@ -168,6 +168,50 @@ export const estimateAnswers = (): Doc => ({
   record: { table: 'answers', row: 'job_id', of: 'estimate_id', lines: { table: 'answer_lines', via: 'answer_id', of: 'line_id' } },
 });
 
+/** The record of an answer and its lines, as Adminium wants them, hanging from any table. */
+export const answerRecordTables = (row: string, of: string): Doc[] => [
+  {
+    ref: 'answers',
+    columns: [
+      id,
+      { ref: row, type: 'fk', references: of },
+      { ref: 'estimate_id', type: 'fk', references: 'estimates', nullable: true },
+      { ref: 'kind', type: 'enum', enum: ['answered', 'call', 'question'] },
+      { ref: 'channel', type: 'enum', enum: ['link', 'counter', 'phone', 'message'] },
+      { ref: 'said_at', type: 'timestamptz' },
+      { ref: 'version', type: 'int', nullable: true },
+      { ref: 'seal', type: 'text', maxLength: 64, nullable: true },
+      money('net'),
+      money('tax'),
+      money('gross'),
+      { ref: 'lines_yes', type: 'int', nullable: true },
+      { ref: 'lines_no', type: 'int', nullable: true },
+      { ref: 'button', type: 'text', maxLength: 160, nullable: true },
+      { ref: 'language', type: 'text', maxLength: 10, nullable: true },
+      { ref: 'question', type: 'text', maxLength: 500, nullable: true },
+      { ref: 'sent_to', type: 'text', maxLength: 80, nullable: true },
+      { ref: 'copied_at', type: 'timestamptz', nullable: true },
+      { ref: 'copied_by', type: 'text', maxLength: 36, nullable: true },
+      { ref: 'noted_by', type: 'text', maxLength: 36, nullable: true },
+      { ref: 'name', type: 'text', maxLength: 120, nullable: true },
+      { ref: 'once', type: 'text', maxLength: 64, unique: true },
+    ],
+  },
+  {
+    ref: 'answer_lines',
+    columns: [
+      id,
+      { ref: 'answer_id', type: 'fk', references: 'answers' },
+      { ref: 'line_id', type: 'fk', references: 'estimate_lines' },
+      { ref: 'chosen', type: 'bool' },
+      { ref: 'title', type: 'text', maxLength: 200 },
+      money('net'),
+      money('tax'),
+      money('gross'),
+    ],
+  },
+];
+
 /**
  * The workshop that sends an estimate and has it answered on the page: the
  * estimate and its lines, the record of an answer and its lines, a part
@@ -226,46 +270,7 @@ export function workshopWithAnswers(change: (doc: Doc) => void = () => undefined
         money('gross'),
       ],
     },
-    {
-      ref: 'answers',
-      columns: [
-        id,
-        { ref: 'job_id', type: 'fk', references: 'jobs' },
-        { ref: 'estimate_id', type: 'fk', references: 'estimates', nullable: true },
-        { ref: 'kind', type: 'enum', enum: ['answered', 'call', 'question'] },
-        { ref: 'channel', type: 'enum', enum: ['link', 'counter', 'phone', 'message'] },
-        { ref: 'said_at', type: 'timestamptz' },
-        { ref: 'version', type: 'int', nullable: true },
-        { ref: 'seal', type: 'text', maxLength: 64, nullable: true },
-        money('net'),
-        money('tax'),
-        money('gross'),
-        { ref: 'lines_yes', type: 'int', nullable: true },
-        { ref: 'lines_no', type: 'int', nullable: true },
-        { ref: 'button', type: 'text', maxLength: 160, nullable: true },
-        { ref: 'language', type: 'text', maxLength: 10, nullable: true },
-        { ref: 'question', type: 'text', maxLength: 500, nullable: true },
-        { ref: 'sent_to', type: 'text', maxLength: 80, nullable: true },
-        { ref: 'copied_at', type: 'timestamptz', nullable: true },
-        { ref: 'copied_by', type: 'text', maxLength: 36, nullable: true },
-        { ref: 'noted_by', type: 'text', maxLength: 36, nullable: true },
-        { ref: 'name', type: 'text', maxLength: 120, nullable: true },
-        { ref: 'once', type: 'text', maxLength: 64, unique: true },
-      ],
-    },
-    {
-      ref: 'answer_lines',
-      columns: [
-        id,
-        { ref: 'answer_id', type: 'fk', references: 'answers' },
-        { ref: 'line_id', type: 'fk', references: 'estimate_lines' },
-        { ref: 'chosen', type: 'bool' },
-        { ref: 'title', type: 'text', maxLength: 200 },
-        money('net'),
-        money('tax'),
-        money('gross'),
-      ],
-    },
+    ...answerRecordTables('job_id', 'jobs'),
     { ref: 'orders', columns: [id, { ref: 'answer_line_id', type: 'fk', references: 'answer_lines' }, { ref: 'title', type: 'text', maxLength: 200, nullable: true }] },
     {
       ref: 'invoices',

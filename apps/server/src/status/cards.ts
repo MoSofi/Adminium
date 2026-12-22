@@ -255,7 +255,7 @@ export function drawOpen(live: LiveStatusPage, rows: CardRows, facts: CardFacts,
   const card: OpenCard = {
     state: 'open',
     proof: '',
-    same: mac(reader.key, ['same', reader.scope, ref, String(rows.asked[word.version]), String(rows.asked[word.seal] ?? '')]),
+    same: '',
     title: say(word.title, facts.language),
     about: aboutOf(live, rows.parent, facts),
     version: value(table, rows.asked, word.version),
@@ -297,6 +297,7 @@ export function drawOpen(live: LiveStatusPage, rows: CardRows, facts: CardFacts,
   const ref = refOf(reader.key, reader.scope, table, rows.asked);
   // The pictures by their files, not by handles that change at every look.
   const seen = { ...card, lines: card.lines.map((line, i) => ({ ...line, pictures: files[i] })) };
+  card.same = mac(reader.key, ['same', reader.scope, ref, String(rows.asked[word.version]), String(rows.asked[word.seal] ?? '')]);
   card.proof = `${ref}.${mac(reader.key, ['card', reader.scope, ref, facts.language, String(rows.asked[word.version]), String(rows.asked[word.seal] ?? ''), rows.lines.map((line) => rowKeyOf(lines, line)), seen])}`;
   return card;
 }
