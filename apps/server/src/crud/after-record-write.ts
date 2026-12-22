@@ -60,6 +60,7 @@ import { keptImages, type Row } from './mask.js';
 import { actorOfRequest, keepRemoved, reasonEntry, type RemovalActor } from './removals.js';
 import { occurredAtOf } from './occurred-at.js';
 import { pkLabel } from './records.js';
+import type { HeldSale } from '../book/keep.js';
 import type { WriteOrigin } from './write-context.js';
 import { ruledBlocksOf } from '../files/column-blocks.js';
 import type { FileReconciler } from '../files/reconcile.js';
@@ -173,8 +174,8 @@ declare module 'fastify' {
     /** A class, a booking, a mark or a sale written: what Adminium keeps of the bookings is looked at, by a job (`book/keep.ts`). Never throws. */
     bookKeep: {
       onRecordEvent(event: RecordWriteEvent): Promise<void>;
-      /** How much of a sale is used, worked out now: before what is given back for it is read. */
-      settleSale(input: { connectionId: string; view: SnapshotView; db: Kysely<SourceDatabase>; dialect: Dialect; zone: string; table: ResolvedTable; key: string }): Promise<void>;
+      /** A withdrawal from a sale, from its first look to its last save: its packs are out of use meanwhile (`book/keep.ts`). */
+      holdSale<T>(input: { connectionId: string; view: SnapshotView; db: Kysely<SourceDatabase>; dialect: Dialect; zone: string; table: ResolvedTable; key: string }, run: (sale: HeldSale | null) => Promise<T>): Promise<T>;
     };
     /** Something a weekly timetable reads was written: its dated rows are brought into step, by a job (`timetable/run.ts`). Never throws. */
     timetableRows: { onRecordEvent(event: RecordWriteEvent): Promise<void>; ask(connectionId: string): Promise<void> };

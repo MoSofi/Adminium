@@ -49,7 +49,7 @@ describe('what stops a booking', () => {
     ['…which the desk still books', facts({ now: START }), desk, 'ok'],
     ['…until it is over', facts({ now: START + HOUR }), desk, 'started'],
     ['a person set aside', facts({ person: { key: 'ada', ok: false } }), door, 'person'],
-    ['a place held already', facts({ own: { key: 'b', takes: true, late: false, way: 'pack', spot: null } }), door, 'booked'],
+    ['a place held already', facts({ own: { key: 'b', takes: true, late: false, way: 'pack', spot: null, lost: null, order: null } }), door, 'booked'],
     ['the house rules unsigned', facts({ signed: false }), door, 'rules'],
     ['…only said at the desk', facts({ signed: false }), desk, 'ok'],
     ['marks', facts({ blockedUntil: NOW + 1 }), door, 'blocked'],
@@ -151,13 +151,18 @@ describe('the plan', () => {
     expect(fills(facts({ taken: places(7), late: late.slice(0, 1) }, { online: 8 }), desk)).toBeNull();
   });
 
+  it('takes no late cancel back whose pack was withdrawn from, or whose membership ended', () => {
+    const late = { key: 'b', takes: false, late: true, way: 'pack' as const, spot: null, order: null };
+    for (const lost of ['pack', 'ends'] as const) for (const by of ['door', 'desk', 'list'] as const) expect(judgeBook(facts({ own: { ...late, lost } }), { by, want: { way: 'best' } })).toMatchObject({ ok: false, reason: lost });
+  });
+
   it('takes a late cancel back with what was kept, even where nothing else pays', () => {
-    const own = { key: 'b1', takes: false, late: true, way: 'pack' as const, spot: 'r8' };
+    const own = { key: 'b1', takes: false, late: true, way: 'pack' as const, spot: 'r8', lost: null, order: null };
     const spots = [{ key: 'r8', number: 8, usable: true, outUntil: null }];
     const f = facts({ own, memberships: [], spots });
     expect(judgeBook(f, door)).toMatchObject({ ok: true, plan: { back: 'b1', way: 'pack', pack: null, spot: 'r8', fills: null } });
     expect(says({ ...f, taken: places(9) })).toBe('full');
-    expect(says({ ...f, taken: [{ key: 'x', online: true, spot: 'r8' }] })).toBe('spot-needed');
+    expect(says({ ...f, taken: [{ key: 'x', online: true, spot: 'r8', lost: null, order: null }] })).toBe('spot-needed');
   });
 
   it('wants a free spot of the room where one is picked, and none where not', () => {
