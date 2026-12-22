@@ -11,6 +11,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { dayPlus } from '../src/crud/moments.js';
 import { venueClock, wallTimeToInstant } from '../src/crud/venue-time.js';
+import { ANSWERS, DAY as ONE_DAY, studioWorld, type StudioWorld } from './special-world.helpers.js';
 import { studio, type Studio } from './timetable-world.helpers.js';
 import { LEGS, type Reply } from './whole-server.helpers.js';
 
@@ -136,6 +137,62 @@ for (const [dialect, available] of LEGS) {
       const made = await s.add('classes', { kind_id: 1, room_id: 1, teacher_id: ANNA, starts_at: at('08:00'), ends_at: at('08:50'), places: 5 });
       expect(why(await s.change('des', 'classes', made['id'], { teacher_id: OLE }))).toBe('403 staff-column');
       expect(why(await s.change('owner', 'classes', made['id'], { teacher_id: OLE }))).toBe('ok');
+    });
+  });
+
+  /*
+   * WHO READS HEALTH ANSWERS follows a class's instructor. So to put somebody
+   * on a class is to open its members' answers to them, a manager who teaches
+   * there putting themself on it too: allowed, and never without a line that
+   * says who did it, beside the line of who read.
+   */
+  describe.skipIf(!available)(`a stand-in and the health answers of a class [${dialect}]`, () => {
+    let w: StudioWorld;
+    beforeAll(async () => {
+      w = await studioWorld(dialect, {
+        change: (manifest) => {
+          const doc = manifest as { compatibility: Record<string, unknown>; requiredSchema: { tables: Record<string, unknown>[] }; roles: Record<string, unknown>[] };
+          doc.compatibility['minAdminiumVersion'] = '0.4.9';
+          const at = doc.requiredSchema.tables.findIndex((table) => table['ref'] === 'sessions');
+          doc.requiredSchema.tables[at]!['belongs'] = [
+            { through: { table: 'location_staff', link: 'location', on: 'location', user: 'user_id' } },
+            { column: 'instructor_id', person: 'user_id', standIn: { roles: ['manager'], place: 'location', among: { table: 'instructor_places', link: 'instructor_id', place: 'location' } } },
+          ];
+          doc.requiredSchema.tables.splice(at, 0, { ref: 'instructor_places', columns: [{ ref: 'id', type: 'int', role: 'pk' }, { ref: 'instructor_id', type: 'fk', references: 'instructors' }, { ref: 'location', type: 'text', maxLength: 40 }] });
+          doc.roles.find((role) => role['key'] === 'manager')!['limits'] = { sessions: { rows: { read: { reach: 'own' }, update: { reach: 'own' } } } };
+          const instructor = doc.roles.find((role) => role['key'] === 'instructor') as { permissions: string[]; limits: Record<string, unknown> };
+          instructor.permissions.push('table:@sessions:update');
+          instructor.limits['sessions'] = { rows: { read: { reach: 'own' }, update: { reach: 'own' } } };
+        },
+      });
+      // Anna and Max teach at Ottensen, Ivo elsewhere.
+      await w.put('instructor_places', [{ id: 1, instructor_id: 1, location: 'Ottensen' }, { id: 2, instructor_id: 3, location: 'Ottensen' }, { id: 3, instructor_id: 2, location: 'Altona' }]);
+      const soon = w.stamp(Date.now() + ONE_DAY / 24);
+      await w.put('sessions', [{ id: 1, title: 'Class', location: 'Ottensen', instructor_id: 1, starts_at: soon }]);
+      await w.put('bookings', [{ id: 1, session_id: 1, person_id: 1, state: 'booked', instructor_id: 1, starts_at: soon }]);
+      const kept = await w.me('PUT', '/health', 'lena', ANSWERS);
+      expect(kept.statusCode, kept.body).toBeLessThan(300);
+    }, 240_000);
+    afterAll(async () => {
+      await w?.close();
+    });
+
+    const teach = (who: string, instructor: number) => w.as(who, 'PATCH', w.data('sessions', '/1'), { values: { instructor_id: instructor } });
+    const opens = async (who: string) => (await w.as(who, 'GET', w.data('health_answers', `/${String((await w.rows('health_answers'))[0]!['id'])}`))).statusCode;
+
+    it('opens to whoever is put there, and the log says who put them', async () => {
+      expect([await opens('anna'), await opens('max'), await opens('ivo')]).toEqual([200, 404, 404]);
+      // An instructor puts nobody there, themself neither; a manager nobody who does not teach at the place.
+      expect((await teach('ivo', 2)).statusCode).toBeGreaterThanOrEqual(403);
+      expect(why((await teach('anna', 3)) as Reply)).toBe('403 staff-column');
+      expect(why((await teach('mia', 2)) as Reply)).toBe('403 not-there');
+      expect([await opens('anna'), await opens('max'), await opens('ivo')]).toEqual([200, 404, 404]);
+      // Max runs the place and teaches there: he may take the class, and is on record for it.
+      expect(why((await teach('max', 3)) as Reply)).toBe('ok');
+      expect([await opens('anna'), await opens('max')]).toEqual([404, 200]);
+      const line = await w.h.meta.db.selectFrom('adminium_audit_log').select(['actorId', 'changes']).where('action', '=', 'record.update').where('entityTable', '=', w.id['sessions']!).orderBy('createdAt', 'desc').orderBy('id', 'desc').executeTakeFirstOrThrow();
+      const changes = (typeof line.changes === 'string' ? JSON.parse(line.changes) : line.changes) as { before: Record<string, unknown>; after: Record<string, unknown> };
+      expect([line.actorId, Number(changes.before['instructor_id']), Number(changes.after['instructor_id'])]).toEqual([w.staff['max']!.id, 1, 3]);
     });
   });
 }

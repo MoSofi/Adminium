@@ -76,9 +76,11 @@ export interface StudioWorld {
   close(): Promise<void>;
 }
 
-export async function studioWorld(dialect: Dialect, opts: { logger?: Logger } = {}): Promise<StudioWorld> {
+export async function studioWorld(dialect: Dialect, opts: { logger?: Logger; change?: (manifest: Doc) => void } = {}): Promise<StudioWorld> {
   const h = await addOnHarness(dialect, { unbuiltWords: {} });
-  await h.stageApp(studioManifest());
+  const manifest = studioManifest();
+  opts.change?.(manifest);
+  await h.stageApp(manifest);
   const installed = await h.install('studio', '1.0.0', { publicAccess: true });
   expect(installed.statusCode, installed.body).toBe(200);
   const keyId = (installed.json() as { publicAccess: { keyId: string } }).publicAccess.keyId;
