@@ -5491,6 +5491,11 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
           if (row.issues !== null) return refuseRow((updates[i] as { index: number }).index, 'A value was refused.', namedIn(row.issues, { writable: resource.writable, reasons: UPDATE_NAMED }));
         }
 
+        // Each row a batch makes is counted for who makes it, where another entry limits what one person makes of the table.
+        const mine = inserts.length === 0 ? [] : personChargesOf(ok, found, request.params.ref, [{ table: table.id, rows: inserts.length - 1 }]);
+        const counted = mine.length === 0 ? null : await chargePeople(challenges, mine, Date.now());
+        if (counted !== null && !counted.ok) return personLimit(reply, counted.per);
+
         let written: { created: Row[]; updated: { pk: Row; before: Row | null; after: Row | null }[] };
         try {
           // The write service's own transaction, holding every series without gaps the new rows number in first.
@@ -5533,6 +5538,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
             return { created, updated };
           });
         } catch (error) {
+          await counted?.release();
           // Two writers at once, the engine giving this one up: the same batch a moment later goes through.
           if (lostRace(error)) return busy(reply);
           // A keyed row that matched nothing, or a constraint the database

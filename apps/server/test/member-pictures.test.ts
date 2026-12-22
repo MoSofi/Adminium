@@ -378,37 +378,6 @@ describe.each(LEGS)('pictures and films only members see — %s', (dialect, avai
     expect((await show(second.small)).headers['content-type']).toBe('image/gif');
   });
 
-  it.skipIf(!available)('a small one that could not be made at once is shown whole, and made another time', async () => {
-    const type = async (url: string) => String((await show(url)).headers['content-type']);
-    const cover = async () => (await links(FEED, 'pictures', [1], noor)).data[0]!.small;
-    const talk = async () => (await links(TALK, 'photo', [1], noor)).data[0]!.small;
-    const real = Date.now;
-    let ahead = 0;
-    const clock = vi.spyOn(Date, 'now').mockImplementation(() => real() + ahead);
-    try {
-      // Too many at once: whole now, small the next time it is asked for.
-      next.answers = ['busy'];
-      expect(await type(await cover())).toBe('image/png');
-      // Too slow: not tried again at once, only later.
-      next.answers = ['slow'];
-      expect(await type(await cover())).toBe('image/png');
-      expect(await type(await cover())).toBe('image/png');
-      expect(next.answers).toEqual([]);
-      ahead = SLOW_WAIT_MS + 1_000;
-      expect(await type(await cover())).toBe('image/webp');
-      // Too slow every time: given up.
-      next.answers = ['slow', 'slow', 'slow'];
-      for (let i = 0; i < 5; i += 1) {
-        expect(await type(await talk())).toBe('image/png');
-        ahead += 3 * SLOW_WAIT_MS;
-      }
-      expect(next.answers).toEqual([]);
-    } finally {
-      clock.mockRestore();
-      next.answers = [];
-    }
-  });
-
   it.skipIf(!available)('a picture or a film asked for is what was paid for opened: it is noted, once', async () => {
     const of = () => h.meta.db.selectFrom('adminium_memberships').select(['id', 'firstAccessAt']).where('customerKey', '=', '2').where('status', '=', 'active').executeTakeFirstOrThrow();
     const never = async () => h.meta.db.updateTable('adminium_memberships').set({ firstAccessAt: null }).where('id', '=', (await of()).id).execute();
@@ -456,7 +425,8 @@ describe.each(LEGS)('pictures and films only members see — %s', (dialect, avai
       { expiresAt: Date.now() - 1 },
     ];
     for (const change of others) expect(await status(forged(change)), JSON.stringify(change)).toBe(404);
-    expect(await status(url.replace(/.$/, (last) => (last === 'A' ? 'B' : 'A')))).toBe(404);
+    // Not the last character: some of its bits stand for nothing.
+    expect(await status(url.replace(/.(?=.{4}$)/, (one) => (one === 'A' ? 'B' : 'A')))).toBe(404);
   });
 
   it.skipIf(!available)('a post hidden, moved to a shut room, or given another picture takes the old link with it', async () => {
@@ -532,4 +502,37 @@ describe.each(LEGS)('pictures and films only members see — %s', (dialect, avai
     expect([asked[119], asked[120]]).toEqual([200, 429]);
     expect((await g.request('GET', `/records/${FEED}`, { session })).statusCode).toBe(200);
   }, 60_000);
+
+  // Last: it moves the clock on, and signs in at a later hour.
+  it.skipIf(!available)('a small one that could not be made at once is shown whole, and made another time', async () => {
+    const type = async (url: string) => String((await show(url)).headers['content-type']);
+    const cover = async () => (await links(FEED, 'pictures', [1], noor)).data[0]!.small;
+    // Signed in anew: hours pass here, and a session does not last them.
+    const talk = async () => (await links(TALK, 'photo', [1], await g.signIn('noor@example.com'))).data[0]!.small;
+    const real = Date.now;
+    let ahead = 0;
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => real() + ahead);
+    try {
+      // Too many at once: whole now, small the next time it is asked for.
+      next.answers = ['busy'];
+      expect(await type(await cover())).toBe('image/png');
+      // Too slow: not tried again at once, only later.
+      next.answers = ['slow'];
+      expect(await type(await cover())).toBe('image/png');
+      expect(await type(await cover())).toBe('image/png');
+      expect(next.answers).toEqual([]);
+      ahead = SLOW_WAIT_MS + 1_000;
+      expect(await type(await cover())).toBe('image/webp');
+      // Too slow every time: given up.
+      next.answers = ['slow', 'slow', 'slow'];
+      for (let i = 0; i < 5; i += 1) {
+        expect(await type(await talk())).toBe('image/png');
+        ahead += 3 * SLOW_WAIT_MS;
+      }
+      expect(next.answers).toEqual([]);
+    } finally {
+      clock.mockRestore();
+      next.answers = [];
+    }
+  });
 });

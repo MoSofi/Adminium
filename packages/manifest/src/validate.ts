@@ -212,8 +212,8 @@ export function manifestWarnings(manifest: Manifest): ManifestIssue[] {
   });
   // A table one person makes so many rows of, which somebody not signed in makes as many of as they like: signing out goes round the number.
   (manifest.publicAccess ?? []).forEach((entry, e) => {
-    const signedIn = entry.level !== undefined || (entry.claimedBy !== undefined && entry.claimedBy.optional !== true) || entry.visibleWith !== undefined || entry.holds !== undefined || entry.claim !== undefined;
-    if (signedIn || entry.claimedBy?.optional !== true && entry.claimedBy !== undefined || !entry.methods.includes('POST')) return;
+    const signedIn = entry.claimedBy === undefined ? entry.level !== undefined || entry.visibleWith !== undefined || entry.holds !== undefined || entry.claim !== undefined : entry.claimedBy.optional !== true;
+    if (signedIn || !entry.methods.includes('POST')) return;
     const { perValue, perKeyHour, perIpHour } = entry.anonymous ?? {};
     if (perValue !== undefined || perKeyHour !== undefined || perIpHour !== undefined) return;
     const made = [entry.table, ...Object.keys(entry.children ?? {})];

@@ -65,9 +65,16 @@ describe.each(LEGS)('one person’s creates — %s', (dialect, available) => {
     if (!parsed.ok) throw new Error(JSON.stringify(parsed.issues));
     h = await installInvoicing(dialect, manifest());
     await mailReady(h.meta);
-    const people = ['mia', 'noor', 'ola', 'pia', 'raj', 'sam', 'tess', 'zoe', 'uma'];
+    const people = ['mia', 'noor', 'ola', 'pia', 'raj', 'sam', 'tess', 'zoe', 'uma', 'vic'];
     for (const [i, name] of people.entries()) await h.rows(`insert into customers (id, name, email) values (${String(i + 1)}, '${name}', '${name}@example.com')`);
-    shop = await servePublic(h, (h.reply['publicAccess'] as { keys: Record<string, string> }).keys['customer']!);
+    const keyId = (h.reply['publicAccess'] as { keys: Record<string, string> }).keys['customer']!;
+    // The other way to make posts takes several at once, as an entry made on this Adminium may.
+    const { scopeId } = await h.meta.db.selectFrom('adminium_public_keys').select('scopeId').where('id', '=', keyId).executeTakeFirstOrThrow();
+    const scope = await h.meta.db.selectFrom('adminium_public_scopes').select('document').where('id', '=', scopeId).executeTakeFirstOrThrow();
+    const document = JSON.parse(scope.document) as { resources: { ref: string; actions: string[] }[] };
+    document.resources.find((one) => one.ref === 'posts_verified_2')!.actions.push('batch');
+    await h.meta.db.updateTable('adminium_public_scopes').set({ document: JSON.stringify(document) }).where('id', '=', scopeId).execute();
+    shop = await servePublic(h, keyId);
     g = guest(shop, h);
   }, 240_000);
   afterAll(async () => {
@@ -186,6 +193,21 @@ describe.each(LEGS)('one person’s creates — %s', (dialect, available) => {
     // An album itself is not limited.
     expect((await album(0)).status).toBe(201);
     expect(await h.rows('select id from photos')).toHaveLength(3);
+  });
+
+  it.skipIf(!available)('counts each row of a batch, all or none', async () => {
+    const vic = await g.signIn('vic@example.com');
+    const several = async (rows: Doc[]) => {
+      const res = await g.request('POST', '/records/posts_verified_2/batch', { payload: { rows }, session: vic });
+      return { status: res.statusCode, error: (res.json() as { error?: Doc }).error, text: res.body };
+    };
+    expect(await several([{ title: 'a' }, { title: 'b' }, { title: 'c' }])).toMatchObject(over('hour'));
+    // Refused by the database: the count goes back.
+    if (dialect !== 'sqlite') expect((await several([{ title: 'a' }, { title: 'x'.repeat(400) }])).status).toBe(400);
+    const both = await several([{ title: 'a' }, { title: 'b' }]);
+    expect(both.status, both.text).toBeLessThan(300);
+    expect(await post(vic)).toMatchObject(over('hour'));
+    expect(await h.rows(`select id from posts where person_id = 10`)).toHaveLength(2);
   });
 
   it.skipIf(!available)('a row that stands is counted, whatever fails after it', async () => {

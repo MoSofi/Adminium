@@ -55,3 +55,17 @@ describe('anonymous where every caller is signed in', () => {
     expect(warned({ methods: ['POST'], anonymous: { perIpHour: 5 }, humanCheck: true, claimedBy: { table: 'customers', column: 'person_id', optional: true } })).toEqual([]);
   });
 });
+
+describe('a table one person makes so many rows of, made by a stranger too', () => {
+  const by = (entry: Doc): string[] => {
+    const doc = withPosts({ perPerson: { hour: 20 } });
+    (doc['publicAccess'] as Doc[]).push({ table: 'posts', name: 'drop', methods: ['POST'], select: ['id'], writable: ['title'], ...entry });
+    return validateManifest(doc).warnings.map((one) => one.message).filter((one) => one.includes('somebody who is not signed in'));
+  };
+  it('is warned of where the stranger has no limit, and not where they have one or must sign in', () => {
+    expect(by({ humanCheck: true })).toEqual([expect.stringContaining('perPerson limits what a signed-in person makes of "posts"')]);
+    expect(by({ level: 'verified', humanCheck: true, claimedBy: { table: 'customers', column: 'person_id', optional: true } })).toHaveLength(1);
+    expect(by({ humanCheck: true, anonymous: { perIpHour: 5 } })).toEqual([]);
+    expect(by({ level: 'verified', claimedBy: { table: 'customers', column: 'person_id' } })).toEqual([]);
+  });
+});
