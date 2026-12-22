@@ -48,7 +48,7 @@ search, dashboards, exports, files, live updates and the assistant.
   `belongs`, changes what apps' roles hold: the first asks the owner before it is given, the second takes those
   roles' hold of the table away.
 - `private`, `access` and `readLog` are not taken on an add-on's table.
-- Needs Adminium 0.4.11.
+- Needs Adminium 0.4.12.
 
 What an app asks for past it is left out and named. As the owner, you see each role's hold with its
 columns on the install check, under the add-on's row ("…'s roles get 6 of its tables"). An app

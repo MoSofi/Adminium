@@ -32,7 +32,7 @@ housekeeper writes a transfer without holding a second role:
 - `limit.rows` holds the role to some of the rows: the person's own or their team's, where the
   add-on says whose its rows are, or those your app's own rows link to
   ([`host`](https://docs.adminium.dev/reference/manifest/#a-role-on-an-add-ons-tables)). While the add-on does not say it,
-  the role gets nothing of that table. Needs Adminium 0.4.11.
+  the role gets nothing of that table. Needs Adminium 0.4.12.
 - `limit` narrows the columns for this role. A person who also holds a role with a plain read of
   the same table reads every column: grants add up.
 

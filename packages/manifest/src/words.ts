@@ -178,9 +178,9 @@ export const FAMILY_FLOOR = '0.4.9';
  * The first Adminium that reads whose a row is on an add-on's table (`belongs`, a staff column), and an app's role held
  * to the person's rows there. The release round sets the real version here, in this one edit.
  */
-export const ADD_ON_ROWS_FLOOR = '0.4.11';
+export const ADD_ON_ROWS_FLOOR = '0.4.12';
 /** The first Adminium that serves a status page. The release round sets the real version here, in this one edit. */
-export const STATUS_PAGES_FLOOR = '0.4.11';
+export const STATUS_PAGES_FLOOR = '0.4.12';
 
 /** Whether an entry's chain of `visibleWith` parents ends on an entry that asks nothing of its reader (`openChild`, raw). */
 function openParent(entries: readonly unknown[], index: number, seen: ReadonlySet<number> = new Set()): boolean {

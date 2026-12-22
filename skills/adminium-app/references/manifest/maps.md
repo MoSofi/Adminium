@@ -9,7 +9,7 @@ once somebody has answered, no later install asks again. Needs Adminium 0.3.28.
 
 An add-on whose pages use the [`MapView` part](https://docs.adminium.dev/guides/add-ons-with-tables/#on-a-phone) says
 `"maps": true` at the top of its own manifest, and its install check asks the same question, on
-its own or as one of the add-ons an app brings. Needs Adminium 0.4.11.
+its own or as one of the add-ons an app brings. Needs Adminium 0.4.12.
 
 Until somebody answers, maps are shown: the core's own map widget works on a fresh install. The
 answer is changed in **Settings → Maps**, and the operator can switch maps off for the install

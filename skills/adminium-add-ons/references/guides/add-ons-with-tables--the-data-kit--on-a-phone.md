@@ -6,7 +6,7 @@
 
 Three parts for a page somebody uses outdoors. They are the parts an app's own screens
 [mount](https://docs.adminium.dev/guides/apps/kit-parts/), drawn in the reader's language and theme, and each fetches its
-code only when a page draws it. They need Adminium 0.4.11 (`host.data.MapView` is undefined
+code only when a page draws it. They need Adminium 0.4.12 (`host.data.MapView` is undefined
 before).
 
 ```tsx

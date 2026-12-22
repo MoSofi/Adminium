@@ -33,7 +33,7 @@ table may use several (any one is enough):
 An app declares this in its manifest ([`belongs`](/reference/manifest/#whose-a-row-is)). A table
 that says nothing is everybody's who holds the table. An add-on says it of its own tables in the
 same way (a delivery run's driver, a shift's employee), and both its roles and your app's can be
-held to it. Needs Adminium 0.4.11.
+held to it. Needs Adminium 0.4.12.
 
 A listing that counts **only while** a column of it holds a value (`while`) is judged when a row
 is read, on every door: the moment a member row's end is filled in, its person no longer reaches

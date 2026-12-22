@@ -3165,7 +3165,7 @@ once somebody has answered, no later install asks again. Needs Adminium 0.3.28.
 
 An add-on whose pages use the [`MapView` part](/guides/add-ons-with-tables/#on-a-phone) says
 `"maps": true` at the top of its own manifest, and its install check asks the same question, on
-its own or as one of the add-ons an app brings. Needs Adminium 0.4.11.
+its own or as one of the add-ons an app brings. Needs Adminium 0.4.12.
 
 Until somebody answers, maps are shown: the core's own map widget works on a fresh install. The
 answer is changed in **Settings → Maps**, and the operator can switch maps off for the install
@@ -3762,7 +3762,7 @@ for. Each staff column a way names, and each link a `via` follows, should be fir
 table's [`indexes`](#tables): a limited list is as fast as an unlimited one with the index, and
 several times slower without it.
 
-**On an add-on's table** the same words are read from Adminium 0.4.11 (`compatibility.minAdminiumVersion`):
+**On an add-on's table** the same words are read from Adminium 0.4.12 (`compatibility.minAdminiumVersion`):
 a staff column, `belongs` with every way above, and `rows` in the add-on's own roles. A way names the
 add-on's own tables and nothing of an app's; `private`, `access` and `readLog` stay an app's. See
 [Rows that are somebody's](/guides/add-ons-with-tables/#rows-that-are-somebodys).
@@ -4281,7 +4281,7 @@ A driver of the app then reads the stops of their own runs, on every door, whate
 stop is somebody's. `via`, `notThrough` and `listedWhile` name a link or a listing inside the add-on and are
 taken only in the add-on's own roles. An add-on that does not say whose its rows are gives such an entry
 nothing: the role holds no row of the table, never all of them, and the install check says so
-(`skipped: "no-people"`). Needs Adminium 0.4.11.
+(`skipped: "no-people"`). Needs Adminium 0.4.12.
 
 A reach on an add-on's table may also go **through the app's own rows** (`host`): the rows the app's rows
 link to, of those the person reaches. `host.table` is one of the app's tables and `host.column` its
@@ -5374,7 +5374,7 @@ answer is audited. An API key never reads or answers a conversation.
 `statusPages` gives each row of a table a page that whoever holds the row's private link opens, with
 no account ("is my bike ready?"). Adminium draws and serves it, for an app and an add-on alike. See
 [A status page by private link](/guides/apps/status-pages/) for an example and for what staff do
-with the links. It needs `"compatibility": { "minAdminiumVersion": "0.4.11" }`.
+with the links. It needs `"compatibility": { "minAdminiumVersion": "0.4.12" }`.
 
 | Field | Meaning |
 | --- | --- |
