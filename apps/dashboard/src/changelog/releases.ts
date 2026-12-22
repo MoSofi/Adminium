@@ -67,6 +67,28 @@ export type Release = z.infer<typeof releaseSchema>;
 /** Newest first — the page renders in array order. */
 const RAW: unknown = [
   {
+    version: '0.4.9',
+    date: '2026-12-22',
+    title: 'Class studios: timetables, bookings, families and health answers',
+    summary:
+      'Everything an app for a class studio needs: classes made from a weekly timetable, places booked with a membership or a pack, a waiting list that moves on by itself, passes at the door, and memberships a parent pays for a child. It also fixes a bank debit that was kept after a member withdrew.',
+    changes: [
+      { tag: 'New', text: 'An app can make its classes from a weekly timetable, weeks ahead. Classes move with their slot, one changed by hand is left alone, and a room or a teacher holds one class at a time.' },
+      { tag: 'New', text: 'People book a place with what they hold: a membership, a pack, a single price or nothing. A full class keeps a waiting list that books the next person by itself.' },
+      { tag: 'New', text: 'Each booking can have a pass. The desk or a tablet scans it and says whether its person may come in now, or why not.' },
+      { tag: 'New', text: 'A guardian can add their children, join and pay for them. Minors, told by their date of birth, can buy nothing themselves.' },
+      { tag: 'New', text: 'A membership can start after the 14 days to withdraw, and members can pause it themselves, by the rules of their plan.' },
+      { tag: 'New', text: 'Health answers and proofs are kept apart from exports, search, mails and AI. Only the owner and the teacher concerned can open them, and each opening is written down.' },
+      { tag: 'New', text: 'Choose which ways staff may record money by hand, in Payments › Ways to pay.' },
+      { tag: 'New', text: 'The Privacy page finds, downloads and erases a child who has no e-mail address, through their parent.' },
+      { tag: 'Improved', text: 'Sample data is added many times faster, and can be removed whole even weeks later.' },
+      { tag: 'Fixed', text: 'A bank debit that came in after a member had withdrawn was kept. It is now given back, or marked "Refund owed".' },
+      { tag: 'Fixed', text: 'An invitation to a customer page works for the whole week it says. It stopped after two days.' },
+      { tag: 'Fixed', text: 'With Offers: a record whose pack was withdrawn can be cancelled again, and a late cancel can be excused after it was marked.' },
+      { tag: 'Fixed', text: 'A new record saved without a field that has a default is worked out with that default.' },
+    ],
+  },
+  {
     version: '0.4.8',
     date: '2026-12-22',
     title: 'Lesson videos from a streaming service, and a player that remembers the place',
