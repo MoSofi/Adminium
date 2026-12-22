@@ -4,6 +4,13 @@
 
 | File | What it covers | Bytes |
 |---|---|---|
+| `references/guides/public-access--files-and-documents.md` | Files and documents | 1904 |
+| `references/guides/public-access--the-human-check.md` | The human check | 1611 |
+| `references/guides/public-access--limits-on-a-stranger-s-create.md` | Limits on a stranger's create | 2319 |
+| `references/guides/public-access--a-kiosk.md` | A kiosk | 2376 |
+| `references/guides/public-access--switches-in-the-settings-row.md` | Switches in the settings row | 914 |
+| `references/guides/public-access--what-an-add-on-adds.md` | What an add-on adds | 2365 |
+| `references/guides/public-access--what-the-app-s-keys-can-never-do.md` | What the app's keys can never do | 1221 |
 | `references/guides/public-access--when-it-stops-answering.md` | When it stops answering | 710 |
 | `references/guides/public-access--origins.md` | Origins | 853 |
 | `references/guides/public-access--the-customer-domain.md` | The customer domain | 464 |

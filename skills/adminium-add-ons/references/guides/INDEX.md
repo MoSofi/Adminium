@@ -53,6 +53,13 @@
 | `references/guides/emails--emails-that-list-rows.md` | Emails that list rows | 7245 |
 | `references/guides/emails--links.md` | Links | 849 |
 | `references/guides/emails--upgrading.md` | Upgrading | 1762 |
+| `references/guides/status-pages--overview.md` | A status page by private link | 516 |
+| `references/guides/status-pages--what-the-page-shows.md` | What the page shows | 1914 |
+| `references/guides/status-pages--what-it-never-shows.md` | What it never shows | 902 |
+| `references/guides/status-pages--send-the-link.md` | Send the link | 818 |
+| `references/guides/status-pages--when-a-link-ends.md` | When a link ends | 752 |
+| `references/guides/status-pages--what-staff-do.md` | What staff do | 776 |
+| `references/guides/status-pages--what-keeps-the-link-private.md` | What keeps the link private | 723 |
 | `references/guides/postings--overview.md` | Rows that post into an add-on's ledger | 874 |
 | `references/guides/postings--a-posting.md` | A posting | 1971 |
 | `references/guides/postings--the-moment-a-phase-fires.md` | The moment a phase fires | 1040 |
@@ -80,11 +87,5 @@
 | `references/guides/inventory--for-app-builders.md` | For app builders | 1597 |
 | `references/guides/discounts-and-codes--overview.md` | Discounts, codes and refunds worked out by Adminium | 879 |
 | `references/guides/discounts-and-codes--a-price-rule.md` | A price rule | 1737 |
-| `references/guides/discounts-and-codes--when-the-price-is-asked.md` | When the price is asked | 1060 |
-| `references/guides/discounts-and-codes--who-is-buying.md` | Who is buying | 728 |
-| `references/guides/discounts-and-codes--a-code-typed-on-an-order.md` | A code typed on an order | 1259 |
-| `references/guides/discounts-and-codes--what-a-save-says.md` | What a save says | 1126 |
-| `references/guides/discounts-and-codes--uses-are-recorded-once.md` | Uses are recorded once | 1003 |
-| `references/guides/discounts-and-codes--a-reduction-by-hand.md` | A reduction by hand | 596 |
 
 More: `references/guides/INDEX-2.md`

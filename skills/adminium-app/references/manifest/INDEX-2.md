@@ -15,6 +15,7 @@
 | `references/manifest/texts--text-kinds-in-the-outbox.md` | Texts — Text kinds in the outbox | 3005 |
 | `references/manifest/texts--textreplies.md` | Texts — textReplies | 819 |
 | `references/manifest/texts--conversations-for-an-app-s-roles.md` | Texts — Conversations for an app's roles | 1101 |
+| `references/manifest/status-pages.md` | Status pages | 2389 |
 | `references/manifest/people.md` | People | 979 |
 | `references/manifest/people-2.md` | People (part 2) | 7098 |
 | `references/manifest/people-3.md` | People (part 3) | 2802 |
@@ -81,6 +82,5 @@
 | `references/manifest/a-self-made-app--icon.md` | A self-made app — `icon` | 406 |
 | `references/manifest/a-self-made-app--remix.md` | A self-made app — `remix` | 1088 |
 | `references/manifest/a-self-made-app--a-page-s-envelope-and-its-views.md` | A self-made app — A page's envelope and its views | 1336 |
-| `references/manifest/a-self-made-app--a-table-s-real-name-and-schema.md` | A self-made app — A table's real name and schema | 1029 |
 
 More: `references/manifest/INDEX-3.md`

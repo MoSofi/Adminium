@@ -10,7 +10,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
-vi.mock('../src/version.js', async (load) => ({ ...(await load<typeof import('../src/version.js')>()), APP_VERSION: '0.4.10' }));
+vi.mock('../src/version.js', async (load) => ({ ...(await load<typeof import('../src/version.js')>()), APP_VERSION: '0.4.11' }));
 
 import { widgetDataChannel, type RealtimeEvent } from '../src/realtime/hub.js';
 import { orderedSink, readLimitedFrames } from '../src/realtime/read-frames.js';

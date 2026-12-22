@@ -4,6 +4,12 @@
 
 | File | What it covers | Bytes |
 |---|---|---|
+| `references/guides/discounts-and-codes--when-the-price-is-asked.md` | When the price is asked | 1060 |
+| `references/guides/discounts-and-codes--who-is-buying.md` | Who is buying | 728 |
+| `references/guides/discounts-and-codes--a-code-typed-on-an-order.md` | A code typed on an order | 1259 |
+| `references/guides/discounts-and-codes--what-a-save-says.md` | What a save says | 1126 |
+| `references/guides/discounts-and-codes--uses-are-recorded-once.md` | Uses are recorded once | 1003 |
+| `references/guides/discounts-and-codes--a-reduction-by-hand.md` | A reduction by hand | 596 |
 | `references/guides/discounts-and-codes--what-a-return-gives-back.md` | What a return gives back | 1136 |
 | `references/guides/discounts-and-codes--when-the-add-on-cannot-be-asked.md` | When the add-on cannot be asked | 793 |
 | `references/guides/discounts-and-codes--what-the-owner-can-change.md` | What the owner can change | 809 |

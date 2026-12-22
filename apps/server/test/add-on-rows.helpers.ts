@@ -29,7 +29,7 @@ import { servePublic, type Served } from './public-lane.helpers.js';
 type Doc = Record<string, unknown>;
 
 export const ADD_ON = 'deliveries';
-export const FLOOR = '0.4.10';
+export const FLOOR = '0.4.11';
 const own = { reach: 'own' };
 const team = { reach: 'team' };
 
