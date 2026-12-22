@@ -64,6 +64,7 @@ import { resolvePayable, type PayableSources, type ResolvedPayable } from './pay
 import { checkoutUrlAllowed, type ProviderLookup } from './providers.js';
 import { enqueueRecord } from './record.js';
 import { mutateServiceState, noteKeyRefused, serviceDocName, serviceStateSchema } from './services.js';
+import { VisitorMap } from '../demo/per-visitor.js';
 
 export interface CheckoutDeps {
   meta: MetaDb;
@@ -148,7 +149,7 @@ interface Settled {
   reason: string | null;
 }
 
-const settling = new Map<string, Promise<Settled>>();
+const settling = new VisitorMap<string, Promise<Settled>>();
 
 export function createCheckoutService(deps: CheckoutDeps) {
   const now = deps.now ?? (() => Date.now());

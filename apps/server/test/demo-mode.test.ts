@@ -8,6 +8,7 @@
  */
 import { randomBytes } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
+import { get as httpGet, type IncomingMessage } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -211,6 +212,71 @@ describe.skipIf(URL_ === undefined)('a public demo', () => {
     await Promise.all(many.flatMap((browser, i) => Array.from({ length: 5 }, (_, n) => browser.send('POST', `/api/v1/data/${connection}/things`, { values: { name: `v${String(i)} ${String(n)}` } }))));
     const seen = await Promise.all(many.map((browser) => browser.things()));
     seen.forEach((names, i) => expect(names).toEqual(['first', 'second', ...Array.from({ length: 5 }, (_, n) => `v${String(i)} ${String(n)}`)]));
+  });
+
+  it('a live update and a dashboard number are one visitor’s, on a stream and on a socket', async () => {
+    const [ada, ben] = [new Browser('192.0.2.13'), new Browser('192.0.2.14')];
+    await ada.signIn();
+    await ben.signIn();
+    const table = `${connection}:public.things`;
+    const channel = `widget-data:${table}`;
+    const cookieOf = (browser: Browser): string => [...browser.jar].map(([name, value]) => `${name}=${value}`).join('; ');
+    const heard: Record<string, string> = { adaStream: '', benStream: '', adaSocket: '', benSocket: '' };
+    const base = await composed.app.listen({ port: 0, host: '127.0.0.1' });
+    const stop_ = new AbortController();
+    const sockets = await Promise.all(
+      (
+        [
+          ['ada', ada],
+          ['ben', ben],
+        ] as const
+      ).map(async ([name, browser]) => {
+        // Not `fetch`: it names the host itself, and this server answers the demo's own alone.
+        const stream = await new Promise<IncomingMessage>((resolve, reject) => {
+          httpGet(`${base}/api/v1/events?channels=${encodeURIComponent(channel)}`, { headers: { cookie: cookieOf(browser), host: 'shop.demo.example.com' }, signal: stop_.signal }, resolve).on('error', reject);
+        });
+        expect(stream.statusCode).toBe(200);
+        stream.on('data', (part: Buffer) => void (heard[`${name}Stream`] += part.toString())).on('error', () => undefined);
+        const socket = await composed.app.injectWS('/ws', { headers: { cookie: cookieOf(browser), host: 'shop.demo.example.com' } });
+        socket.on('message', (raw: unknown) => void (heard[`${name}Socket`] += String(raw)));
+        socket.send(JSON.stringify({ op: 'subscribe', channel }));
+        return socket;
+      }),
+    );
+    await expect.poll(() => [heard['adaSocket'], heard['benSocket']].every((text) => text?.includes('"subscribed"'))).toBe(true);
+
+    const count = { descriptor: { connectionId: connection, source: { schema: 'public', name: 'things' }, shape: 'record-list', select: ['id', 'name'], limit: 50 } };
+    const named = async (browser: Browser): Promise<string> => {
+      const answer = await browser.send('POST', '/api/v1/widget-data/query', count);
+      expect(answer.status, JSON.stringify(answer.body)).toBe(200);
+      return JSON.stringify(answer.body);
+    };
+    await named(ben);
+    const added = await ada.send('POST', `/api/v1/data/${connection}/things`, { values: { name: 'only Ada knows' } });
+    expect(added.status, JSON.stringify(added.body)).toBe(201);
+    expect(await named(ada)).toContain('only Ada knows');
+    expect(await named(ben)).not.toContain('only Ada knows');
+    // Ada's own stream and socket hear it (from frames read outside her request); Ben's stay quiet, even after his own write.
+    await expect.poll(() => [heard['adaStream'], heard['adaSocket']].every((text) => text?.includes('things') === true && /record|changed|created/.test(text))).toBe(true);
+    const of = (text: string | undefined): number => (text?.match(/"type":/g) ?? []).length;
+    expect([of(heard['benStream']), of(heard['benSocket'])]).toEqual([0, 0]);
+
+    stop_.abort();
+    for (const socket of sockets) socket.terminate();
+  });
+
+  it('reads the setup once for everybody, and a visitor’s own from their copy when their work changed it', async () => {
+    const { meta } = runtime.metaStore;
+    const demo = runtime.demo as NonNullable<typeof runtime.demo>;
+    const [ada, ben] = [new Browser('192.0.2.15'), new Browser('192.0.2.16')];
+    await ada.signIn();
+    await ben.signIn();
+    const visitor = (browser: Browser) => demo.copies.visitor(browser.jar.get('adminium_demo') as string);
+    const [a, b] = [await visitor(ada), await visitor(ben)];
+    const nameOf = () => meta.db.selectFrom('adminium_connections').select('name').where('id', '=', connection).executeTakeFirstOrThrow();
+    expect([await demo.routing.run(a, nameOf), await demo.routing.run(b, nameOf)]).toEqual([{ name: 'shop' }, { name: 'shop' }]);
+    await demo.routing.run(a, () => meta.db.updateTable('adminium_connections').set({ name: 'of Ada' }).where('id', '=', connection).execute());
+    expect([await demo.routing.run(a, nameOf), await demo.routing.run(b, nameOf)]).toEqual([{ name: 'of Ada' }, { name: 'shop' }]);
   });
 
   it('work that has lost its visitor cannot write into what everybody sees', async () => {

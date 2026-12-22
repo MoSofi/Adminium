@@ -25,6 +25,7 @@ import type { Kysely } from 'kysely';
 import type { SourceDatabase } from '../connections/manager.js';
 import { settingsRow } from '../crud/settings-row.js';
 import { sameValue } from '../crud/write-values.js';
+import { VisitorMap } from '../demo/per-visitor.js';
 
 /** How long a switch's answer is trusted. */
 export const SWITCH_TTL_MS = 15_000;
@@ -39,8 +40,8 @@ export interface Switches {
 }
 
 export function createSwitches(dbFor: (connectionId: string) => Promise<Kysely<SourceDatabase>>, now: () => number = () => Date.now()): Switches {
-  const cache = new Map<string, { at: number; on: boolean }>();
-  const values = new Map<string, { at: number; value: unknown }>();
+  const cache = new VisitorMap<string, { at: number; on: boolean }>();
+  const values = new VisitorMap<string, { at: number; value: unknown }>();
   return {
     async isOn(connectionId, table, column, values) {
       const key = JSON.stringify([connectionId, table, column, ...(values === undefined ? [] : [[...values].sort()])]);

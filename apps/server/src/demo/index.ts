@@ -9,10 +9,13 @@ import type { Env } from '../config/env.js';
 import { APP_VERSION } from '../version.js';
 import { createDemoCopies, SWEEP_MS, type ControlPool, type DemoCopies } from './copies.js';
 import { createDemoRouting, type DemoRouting } from './routing.js';
+import { createSetupReads, type SetupReads } from './setup-reads.js';
 
 export interface Demo {
   routing: DemoRouting;
   copies: DemoCopies;
+  /** The store's setup, answered from memory. */
+  setup: SetupReads;
   /** Sweeps until it is called again to stop. */
   startSweeping(onError: (error: unknown) => void): () => void;
 }
@@ -26,9 +29,18 @@ export async function createDemo(
   if (url === undefined || template === undefined) throw new Error('A demo needs ADMINIUM_DEMO_CONTROL_URL and ADMINIUM_DEMO_TEMPLATE.');
   const routing = createDemoRouting();
   const copies = createDemoCopies({ pool: await openPool(url), routing, template, version: APP_VERSION, maxCopies: env.ADMINIUM_DEMO_MAX_COPIES, onError });
+  const told = new Set<string>();
+  const setup = createSetupReads({
+    onOwnSetup: (table) => {
+      if (told.has(table)) return;
+      told.add(table);
+      onError(new Error(`${table} was written by a visitor's request`), 'a demo visitor changed setup; they read it from their own copy from now on');
+    },
+  });
   return {
     routing,
     copies,
+    setup,
     startSweeping(failed) {
       let running = false;
       const timer = setInterval(() => {

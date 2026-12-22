@@ -227,7 +227,7 @@ export async function openRuntime(env: Env, opts: OpenRuntimeOptions = {}): Prom
   // A demo's routing is under the store itself, so it is made first; its copies are opened once the server is composed.
   const demo = policy.profile === 'demo' ? await createDemo(env, openControlPool) : undefined;
   const metaStore = await openMetaStore({
-    ...(demo === undefined ? {} : { demo: demo.routing }),
+    ...(demo === undefined ? {} : { demo }),
     metaUrl: env.ADMINIUM_META_URL,
     dataDir: env.ADMINIUM_DATA_DIR,
     secret: env.ADMINIUM_SECRET,

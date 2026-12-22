@@ -34,6 +34,7 @@
  * its film straight to the service (`POST /video/uploads`), and plays none.
  */
 import { MEDIA_PLAYER_KEYS, type MediaPlayerKey } from '@adminium/meta';
+import { visitorCell } from '../demo/per-visitor.js';
 
 /** Each player's frame origins: the only origins a setting can add to `frame-src`. */
 export const MEDIA_PLAYER_ORIGINS: Readonly<Record<MediaPlayerKey, readonly string[]>> = {
@@ -117,11 +118,12 @@ export function createMediaPolicy(deps: { players: () => Promise<readonly string
   const video = deps.videoOrigin === undefined || deps.videoOrigin === null ? [] : [deps.videoOrigin];
   const ttl = deps.ttlMs ?? 30_000;
   const now = deps.now ?? Date.now;
-  let held: { at: number; frames: string[]; media: string[] } | null = null;
+  const kept = visitorCell<{ at: number; frames: string[]; media: string[] } | null>(() => null);
   const read = async () => {
-    if (held !== null && now() - held.at < ttl) return held;
+    if (kept.value !== null && now() - kept.value.at < ttl) return kept.value;
     const [players, stores] = await Promise.all([deps.players().catch(() => []), deps.storeOrigins().catch(() => [])]);
-    held = { at: now(), frames: playerOrigins(players), media: [...new Set(stores)] };
+    const held = { at: now(), frames: playerOrigins(players), media: [...new Set(stores)] };
+    kept.value = held;
     return held;
   };
   return {

@@ -73,6 +73,7 @@ import { refundNamesOf, refundView, refundViewOf, toldRefundViewOf } from './ref
 import { HAND_REFERENCE_PREFIX } from '../../crud/write-service.js';
 import { mayRefundPayment } from '../../payments/app-refund-queue.js';
 import { tagRoutes } from '../../security/route-audience.js';
+import { VisitorMap } from '../../demo/per-visitor.js';
 
 export interface PaymentPanelDeps {
   meta: MetaDb;
@@ -270,7 +271,7 @@ function keptView(row: KeptPayment): Omit<PaymentView, keyof typeof BY_HAND> & {
 export function paymentPanelRoutes(deps: PaymentPanelDeps): FastifyPluginAsyncZod {
   const { meta, sources } = deps;
   const views = createPublicViews(meta);
-  const recentKeys = new Map<string, { at: number; due: string }>();
+  const recentKeys = new VisitorMap<string, { at: number; due: string }>();
 
   /**
    * The record as this person reaches it: refuses a table they may not read,

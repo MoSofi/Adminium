@@ -3761,6 +3761,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
    */
   const publicStatsRepo = publicRequestStatsRepo(meta);
   const publicStats = createRequestStats({
+    nothing: opts.demo !== undefined,
     add: (count) => publicStatsRepo.add(count),
     onError: (error) => {
       app.log.warn({ err: error }, 'public API request counts could not be written; this minute is dropped');
@@ -3771,7 +3772,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
    * visitor" the pages one visitor saw. Counted in memory by the doors,
    * flushed every minute and on shutdown (`views/counter.ts`).
    */
-  const counting = await createCounting({ meta, secret: env.ADMINIUM_SECRET, log: app.log, trustProxy: env.ADMINIUM_TRUST_PROXY });
+  const counting = await createCounting({ meta, secret: env.ADMINIUM_SECRET, log: app.log, trustProxy: env.ADMINIUM_TRUST_PROXY, nothing: opts.demo !== undefined });
   // The country table, read and checked whole once: a missing or damaged one is said here, once.
   startCountryTable(app.log);
   // Every public page's HTML notes where its visitor came from (`views/arrival.ts`), for its first counted read.

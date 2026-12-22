@@ -68,6 +68,7 @@ import { LEADS_TELL_KIND, leadsAddOnsOn, leadsSettingsRow, readLeadsSettingsRow,
 import { companyCountryColumn } from './companies.js';
 import { markSoleTrader, unmarkSoleTrader } from './sole-trader.js';
 import { tellLanguages, type TellLanguage } from './tell-words.js';
+import { VisitorMap, VisitorWeakMap } from '../demo/per-visitor.js';
 
 /** Why a found person was not kept. */
 export const KEEP_REFUSALS = ['people-off', 'stopped', 'already-here', 'generic', 'no-name', 'no-company', 'not-told-yet'] as const;
@@ -277,7 +278,7 @@ export async function peopleSwitchProblems(deps: LeadsPeopleDeps, install: { ins
 // ── Not told yet ─────────────────────────────────────────────────────────────
 
 /** Addresses being kept right now in this process: not told, and their row not written yet; by who found them. */
-const KEEPING = new Map<MetaDb, Map<string, { count: number; by: string }>>();
+const KEEPING = new VisitorMap<MetaDb, Map<string, { count: number; by: string }>>();
 
 function keepingNow(meta: MetaDb, address: string, delta: 1 | -1, by: string): void {
   let held = KEEPING.get(meta);
@@ -317,7 +318,7 @@ export interface UntoldPeople {
  * it that fails falls back to, so a person known to be untold there stays
  * held back from every other database's mail while it cannot be read.
  */
-const LAST_READ = new WeakMap<MetaDb, Map<string, Map<string, string>>>();
+const LAST_READ = new VisitorWeakMap<MetaDb, Map<string, Map<string, string>>>();
 
 /** The untold people one database holds (waiting, or their mail failed), by address, with who found them. */
 async function untoldOn(deps: Pick<LeadsPeopleDeps, 'meta' | 'manager' | 'viewFor'>, connectionId: string, stored: Awaited<ReturnType<typeof storedLeadsAddOns>>): Promise<Map<string, string>> {
@@ -410,7 +411,7 @@ export const UNTOLD_UNJUDGED_SENTENCE = 'Waiting: whether this person has been t
  * contact's address changed meanwhile, and a database that could not be read.
  */
 const UNTOLD_KEEP_MS = 15_000;
-const UNTOLD_HELD = new WeakMap<MetaDb, { at: number; generation: number; set: Promise<UntoldPeople> }>();
+const UNTOLD_HELD = new VisitorWeakMap<MetaDb, { at: number; generation: number; set: Promise<UntoldPeople> }>();
 
 const NOBODY: UntoldPeople = { by: new Map(), unjudged: new Set() };
 

@@ -58,6 +58,7 @@ import { announceEffects } from '../states/effects.js';
 import { overlapping, resourcesOf } from './clash.js';
 import { isClosed, isOpenRow, keyColumn, planTimetable, readFacts, refreshedCopies, refreshOf, timetableTables, timetableTarget, type TimetableFacts, type TimetableStep, type TimetableTarget } from './plan.js';
 import { emptyValue, holdsSame, isHeld, isYes } from './rule.js';
+import { VisitorMap } from '../demo/per-visitor.js';
 
 export const TIMETABLE_JOB_KIND = 'app.timetable';
 export const TIMETABLE_SCHEDULE_NAME = 'app-timetable';
@@ -563,7 +564,7 @@ export interface TimetableWatch {
  */
 export function createTimetableWatch(deps: Pick<TimetableDeps, 'meta' | 'manager' | 'viewFor'> & { enqueue: Enqueue; warn?: ((fields: Record<string, unknown>, message: string) => void) | undefined }): TimetableWatch {
   /** One ask in flight a connection, and at most one more behind it: a bulk change of two hundred rows is two marks, not two hundred. */
-  const asking = new Map<string, { now: Promise<void>; next: Promise<void> | null }>();
+  const asking = new VisitorMap<string, { now: Promise<void>; next: Promise<void> | null }>();
   const askOnce = async (connectionId: string): Promise<void> => {
     await timetableRunsRepo(deps.meta).ask(connectionId);
     await deps.enqueue(jobOf(connectionId));

@@ -35,6 +35,7 @@ import { dayPlus, readDay, readInstant } from '../crud/moments.js';
 import { normalizeWriteValue } from '../crud/write-values.js';
 import { insertRow, storableValues, type RecordWriteService, type WriteContext, type WriteTarget } from '../crud/write-service.js';
 import { plainWords } from '../designer/untrusted.js';
+import { VisitorWeakMap } from '../demo/per-visitor.js';
 
 /** Where a found person stands: waiting to be told, told, the mail failed, or they objected. */
 export type FoundPersonState = (typeof FOUND_PERSON_STATES)[number];
@@ -167,7 +168,7 @@ export interface FoundPlace {
  * may have grown or shrunk (a row written, a mail failed, a mail went): a
  * reader that keeps the set for a while (`people.ts`) reads it again then.
  */
-const UNTOLD_GENERATION = new WeakMap<object, number>();
+const UNTOLD_GENERATION = new VisitorWeakMap<object, number>();
 
 /** The current count for a meta store (see {@link UNTOLD_GENERATION}). */
 export function untoldGeneration(meta: object): number {

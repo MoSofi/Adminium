@@ -6,6 +6,8 @@
  * held row never takes the place of rows that may go. Another process does
  * not know them: it holds the same rows again on its own first read.
  */
+
+import { VisitorMap } from '../demo/per-visitor.js';
 export interface MemoryHolds {
   /** Keep this row out of the batch until `until`. */
   hold(outboxId: string, pk: unknown, until: number): void;
@@ -14,7 +16,7 @@ export interface MemoryHolds {
 }
 
 export function createMemoryHolds(): MemoryHolds {
-  const held = new Map<string, Map<string, { until: number; pk: unknown }>>();
+  const held = new VisitorMap<string, Map<string, { until: number; pk: unknown }>>();
   return {
     hold(outboxId, pk, until) {
       const mine = held.get(outboxId) ?? new Map<string, { until: number; pk: unknown }>();

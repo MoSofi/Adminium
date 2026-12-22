@@ -150,6 +150,7 @@ import { writeCreditNotes } from './credit-notes.js';
 import { writeMoneyEvents } from './money-events.js';
 import type { RecordDeps } from './record-deps.js';
 import { noteKeyRefused } from './services.js';
+import { VisitorMap } from '../demo/per-visitor.js';
 
 export const PAYMENTS_REFUND_JOB = 'payments.refund';
 export const PAYMENTS_REFUND_MAX_ATTEMPTS = 20;
@@ -231,7 +232,7 @@ function nowOf(deps: { now?: () => number }): number {
 }
 
 /** Turns in this process, by attempt: the next writer of an attempt's refund rows waits for the one before. */
-const attemptTurns = new Map<string, Promise<unknown>>();
+const attemptTurns = new VisitorMap<string, Promise<unknown>>();
 
 /**
  * Runs `run` as the attempt's one writer of refund rows (see the header):
@@ -381,7 +382,7 @@ const REFUSALS: ReadonlySet<string> = new Set(['REFUND_REFUSED', 'AMOUNT_UNREPRE
 const KEY_REFUSALS: ReadonlySet<string> = new Set(['PERMISSION_MISSING', 'CREDENTIALS_REFUSED']);
 
 /** Asks in flight, by refund: a second ask of the same refund waits for the first, never asks beside it. */
-const asking = new Map<string, Promise<RefundRow>>();
+const asking = new VisitorMap<string, Promise<RefundRow>>();
 
 /** Asks the provider for a refund row that has not reached it yet, with its own key. */
 function askProvider(deps: RefundDeps, refund: RefundRow): Promise<RefundRow> {

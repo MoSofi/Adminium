@@ -37,6 +37,7 @@ import { bootstrapPath, readBootstrap } from '../config/bootstrap.js';
 import { checkHost, type HostLookup } from '../net/address-guard.js';
 import { decryptSecret, deriveKey, encryptSecret } from '../config/secrets.js';
 import { dsnFor, type DemoRouting } from '../demo/routing.js';
+import type { SetupReads } from '../demo/setup-reads.js';
 import type { ControlPool } from '../demo/copies.js';
 import { metaDialLookup, mysqlMetaStream, pgMetaStream, type CheckedMetaHosts } from './dial.js';
 
@@ -396,7 +397,7 @@ export interface ConnectMetaStoreOptions {
   /** Test seam: the host lookup each connection's re-check makes. Default: the one the drivers make. */
   lookup?: HostLookup | undefined;
   /** A public demo: each request's connection comes from its visitor's database (`demo/routing.ts`). */
-  demo?: Pick<DemoRouting, 'dialect'> | undefined;
+  demo?: { routing: Pick<DemoRouting, 'dialect'>; setup: SetupReads } | undefined;
 }
 
 /** How long a visitor's connection waits unused: there may be hundreds of visitors, each here for a few minutes. */
@@ -445,7 +446,7 @@ export async function connectMetaStore(
       const { demo } = opts;
       meta = createPostgresMetaDb(
         { pool: open(resolved.url) },
-        demo === undefined ? undefined : (base, make) => demo.dialect(base, (target) => make({ pool: open(dsnFor(resolved.url, target), VISITOR_IDLE_MS) })),
+        demo === undefined ? undefined : (base, make) => demo.routing.dialect(base, (target) => make({ pool: open(dsnFor(resolved.url, target), VISITOR_IDLE_MS) }), demo.setup),
       );
       break;
     }
