@@ -326,7 +326,7 @@ async function createRowWhole(ctx: ActionContext, table: ResolvedTable, values: 
       values,
       context: writeContext(ctx),
       mapError: failStep,
-      announce: async (row, written) => {
+      announce: async (row, written, postings) => {
         // Made from a sample row: a sample row too, before another rule can run from it.
         await listWhenSample(ctx, table, row);
         await announce(ctx, { table, action: 'create', entity: entityOf(row), before: null, after: row });
@@ -343,6 +343,8 @@ async function createRowWhole(ctx: ActionContext, table: ResolvedTable, values: 
             ruleId: ctx.rule.id,
             hops: ctx.hops + 1,
           });
+          // What the new row handed to a ledger, told as the rule's doing too.
+          await tellPostings(ctx.app, { connectionId: ctx.source.connectionId, view: target.view, postings, origin: 'automation', actor: { id: ctx.rule.id, label: ctx.rule.name }, ruleId: ctx.rule.id, hops: ctx.hops + 1 });
         }
       },
     }),

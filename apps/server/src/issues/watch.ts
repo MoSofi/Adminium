@@ -39,6 +39,7 @@ import { normalizeWriteValue } from '../crud/write-values.js';
 import { createWriteService, type RecordWriteService } from '../crud/write-service.js';
 import { writeStores } from '../crud/write-stores.js';
 import type { JobRegistry } from '../jobs/registry.js';
+import { tellPostings } from '../ledgers/announce.js';
 import { rowKeyOf, type PayableSources } from '../payments/payables.js';
 
 export const ISSUES_MAKE_JOB = 'issues.make';
@@ -244,7 +245,7 @@ export async function makeIssued(deps: IssueDeps, input: { installId: string; ke
       values,
       context: { origin: 'automation', hops: 0, actor, request: null },
       // Told as any new row is: the audit row, the app's mail on it ("certificate earned"), live screens, rules.
-      announce: async (created) => {
+      announce: async (created, _values, postings) => {
         if (deps.app === undefined) return;
         const pk = Object.fromEntries(made.table.primaryKey.map((column) => [column, created[column]]));
         await afterRecordWrite(deps.app, {
@@ -259,6 +260,8 @@ export async function makeIssued(deps: IssueDeps, input: { installId: string; ke
           after: created,
           origin: 'automation',
         });
+        // What the made row handed to a ledger, told as at any door: an add-on's own rules hear its rows move.
+        await tellPostings(deps.app, { connectionId: input.connectionId, view: made.target.view, postings, origin: 'automation', actor });
       },
     });
   } catch (error) {
