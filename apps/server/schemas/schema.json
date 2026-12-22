@@ -63,6 +63,7 @@
               "table.timetable",
               "table.desk",
               "table.membership",
+              "table.answers",
               "table.formsPart",
               "table.quiz",
               "table.leave",

@@ -534,6 +534,7 @@ li[data-state="next"] .x-status-label {
 
 .x-status-open {
   margin: 0;
+  overflow-wrap: anywhere;
   font-size: var(--status-text);
   font-weight: 600;
   text-align: center;
@@ -572,6 +573,7 @@ li[data-state="next"] .x-status-label {
 }
 
 .x-status-answers li {
+  overflow-wrap: anywhere;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
