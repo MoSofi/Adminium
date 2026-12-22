@@ -115,11 +115,12 @@ function stateTone(group: StateGroup): Tone {
   return 'neutral';
 }
 
-/** A payment service by its add-on key: the two first-party ones by their name, others as installed. */
+/** A payment service by its add-on key: the first-party ones by their name, others as installed. */
 function serviceName(key: string, services: readonly ServiceView[]): string {
   const known = knownProvider(key);
   if (known === 'stripe') return 'Stripe';
   if (known === 'paypal') return 'PayPal';
+  if (known === 'gocardless') return 'GoCardless';
   if (key === 'demo') return t('studio:payments.activity.service.demo', 'Demo service');
   return services.find((one) => one.key === key)?.name ?? key;
 }

@@ -16,8 +16,8 @@ import { auditExempt } from '../../audit/coverage.js';
 import { receiveWebhook, type WebhookDeps } from '../../payments/webhook.js';
 import { tagRoutes } from '../../security/route-audience.js';
 
-/** The largest delivery accepted. Stripe's and PayPal's events are a few kilobytes. */
-export const WEBHOOK_BODY_LIMIT = 256 * 1024;
+/** The largest delivery accepted. Stripe's and PayPal's events are a few kilobytes; a day's debits in one GoCardless delivery are more. */
+export const WEBHOOK_BODY_LIMIT = 1024 * 1024;
 
 const webhookParams = z.object({ provider: z.string().max(80), mode: z.string().max(8) });
 
