@@ -62,7 +62,7 @@ function OnePage({ record, page, named, canChange }: { record: StatusLinkRecord;
     },
     onError: () => setAsking(null),
   });
-  const holders = copies.data ?? [];
+  const holders = copies.data?.data ?? [];
   return (
     <div className="flex flex-col gap-2">
       {named ? <h3 className="text-body-sm font-semibold">{page.title}</h3> : null}
@@ -98,6 +98,11 @@ function OnePage({ record, page, named, canChange }: { record: StatusLinkRecord;
         )}
         {ended ? <p>{t('statusLink.ended', 'The link has ended. Copying it again, or the next message, makes a new one.')}</p> : null}
       </div>
+      {copies.data?.moved === true ? (
+        <p className="text-body-sm text-fg-muted" data-testid="status-link-moved">
+          {t('statusLink.moved', 'The link handed out before has stopped, because this record now belongs to somebody else. Copying the link makes a new one.')}
+        </p>
+      ) : null}
       {holders.length === 0 ? null : (
         <p className="text-body-sm text-fg-muted" data-testid="status-link-copies">
           {t('statusLink.copiedBy', 'Copied by {people}', {

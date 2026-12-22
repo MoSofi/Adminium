@@ -646,6 +646,7 @@ import { CONNECTED_ACCOUNTS_TICK_CRON, CONNECTED_ACCOUNTS_TICK_NAME, CONNECTED_A
 import { createConnectedAccounts } from './connected-accounts/service.js';
 import { statusDoorRoutes } from './routes/status-door/index.js';
 import { statusLinkRoutes } from './routes/status-links/index.js';
+import { createStatusErasure } from './status/erased.js';
 import { STATUS_LINKS_TIDY_CRON, STATUS_LINKS_TIDY_NAME, tidyStatusLinks } from './status/tidy.js';
 import { connectCallbackRoutes, connectDoorRoutes } from './routes/connect-door/index.js';
 import { connectedAccountRoutes } from './routes/connected-accounts/index.js';
@@ -1789,6 +1790,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   app.decorate('formsFiles', formsFiles);
   // The status page a private link opens (`status/`): its page, the staff's link, and the links of a deleted row.
   const statusReads = { meta, viewFor: (connectionId: string, locale?: string) => factsViewFor(meta, connectionId, locale), data: (connectionId: string) => manager.data(connectionId) };
+  // …and those about somebody who is erased.
+  const statusErasure = createStatusErasure(statusReads);
   app.decorate('statusLinks', {
     endForKey: async (connectionId: string, tableName: string, rowKey: string) => {
       try {
@@ -2010,10 +2013,18 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     reach: { networkFeatures: env.ADMINIUM_NETWORK_FEATURES, desktop: env.ADMINIUM_RUNTIME === 'desktop', trustProxy: env.ADMINIUM_TRUST_PROXY },
     ...(opts.marketingSeams ?? {}),
   });
+  /**
+   * The facts the mail door's rule reads (`email/door-reach.ts`): its pages
+   * open on them, and every confirmation mail whose button leads to one goes
+   * on them too (`forms/mail.ts` `confirmMailBlocked`). So do a status page
+   * and whoever gives its link away.
+   */
+  const mailDoorFacts: MailDoorReachFacts = { networkFeatures: env.ADMINIUM_NETWORK_FEATURES, desktop: env.ADMINIUM_RUNTIME === 'desktop', trustProxy: env.ADMINIUM_TRUST_PROXY };
   let textSendPath: TextSendPath | null = null;
   const outboxSender = createOutboxSender({
     meta,
     manager,
+    reach: mailDoorFacts,
     userMail: () => app.trialPolicy.allows('userMail').allowed,
     marketing: marketingMail,
     viewFor: (connectionId) => publicViews.viewFor(connectionId),
@@ -2556,12 +2567,6 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     conversations: textConversationDeps({ meta, manager, hub: jobs.hub }),
   });
   // Marketing texts: their consent and double opt-in, the audience, runs through the one send path (`sms/marketing/`).
-  /**
-   * The facts the mail door's rule reads (`email/door-reach.ts`): its pages
-   * open on them, and every confirmation mail whose button leads to one goes
-   * on them too (`forms/mail.ts` `confirmMailBlocked`).
-   */
-  const mailDoorFacts: MailDoorReachFacts = { networkFeatures: env.ADMINIUM_NETWORK_FEATURES, desktop: env.ADMINIUM_RUNTIME === 'desktop', trustProxy: env.ADMINIUM_TRUST_PROXY };
   // Mail that comes in: a channel of the inbound core, silent until a mailbox or a service joins it as a source.
   const mailIn = createMailInboundChannel({ reach: () => mailDoorReach(meta, mailDoorFacts) });
   inboundEvents.addChannel(mailIn);
@@ -2963,7 +2968,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     secret: env.ADMINIUM_SECRET,
     erase: (address, scope) =>
       erasePerson(
-        { meta, manager, consent, storage, secret: env.ADMINIUM_SECRET, signIns: (event) => app.publicIdentities.onRecordEvent(event), answerFiles: formsFiles.removeAnswerFiles, chatForget: (place, id) => chatStore.forget(place, id), reviewInstalls: () => addOnInstalls.fresh(), calendars: calendarSync, deskLinks: deskEraseLinks, desk: deskErasure, texts: sms.erasure, mailIn: mailInErasure, memberships: membershipErasure, special: specialErasure },
+        { meta, manager, consent, storage, secret: env.ADMINIUM_SECRET, signIns: (event) => app.publicIdentities.onRecordEvent(event), answerFiles: formsFiles.removeAnswerFiles, chatForget: (place, id) => chatStore.forget(place, id), reviewInstalls: () => addOnInstalls.fresh(), calendars: calendarSync, deskLinks: deskEraseLinks, statusLinks: statusErasure, desk: deskErasure, texts: sms.erasure, mailIn: mailInErasure, memberships: membershipErasure, special: specialErasure },
         address,
         scope,
       ),
@@ -3806,7 +3811,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       await api.register(peopleAccountsRoutes(personLinkDeps));
       await api.register(peopleImportRoutes({ ...personLinkDeps, storage, enqueue: (input) => jobs.enqueue(input) }));
       await api.register(calendarFeedRoutes({ meta, secret: env.ADMINIUM_SECRET, manager, viewFor: (connectionId) => factsViewFor(meta, connectionId) }));
-      await api.register(statusLinkRoutes({ ...statusReads, secret: env.ADMINIUM_SECRET }));
+      await api.register(statusLinkRoutes({ ...statusReads, secret: env.ADMINIUM_SECRET, reach: mailDoorFacts }));
       await api.register(leaveRoutes({ meta, manager, writes: recordWrites, secret: env.ADMINIUM_SECRET, viewFor: (connectionId) => factsViewFor(meta, connectionId), feed: leaveFeed }));
       await api.register(deskRoutes({ meta, manager, viewFor: (connectionId) => factsViewFor(meta, connectionId), deskExport }));
       await api.register(deskVerbRoutes({ meta, manager, viewFor: (connectionId) => factsViewFor(meta, connectionId), staff: deskStaff, macros: deskMacros, held: deskHeld, merge: deskMerge, spam: deskSpam, cc: deskCc, confirmAsk: deskConfirmAsk }));
@@ -4375,6 +4380,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         calendars: calendarSync,
           // …and ends their tickets' links for good.
           deskLinks: deskEraseLinks,
+          statusLinks: statusErasure,
           // …and their tickets' words, their addresses and the mail held from them.
           desk: deskErasure,
           // A download may hold back notes on their tickets, once a person has read them.
@@ -5717,6 +5723,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         reviewInstalls: () => addOnInstalls.fresh(),
         calendars: calendarSync,
         deskLinks: deskEraseLinks,
+        statusLinks: statusErasure,
         desk: deskErasure,
         texts: sms.erasure,
         mailIn: mailInErasure,
@@ -5804,7 +5811,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   // Where a person connects their own outside account (`/x/connect`), signed in or not.
   await app.register(connectDoorRoutes({ meta, accounts: connectedAccounts }));
   // How far one row has come, for whoever holds its private link (`/x/status`).
-  await app.register(statusDoorRoutes({ ...statusReads, networkFeatures: env.ADMINIUM_NETWORK_FEATURES, desktop: env.ADMINIUM_RUNTIME === 'desktop', trustProxy: env.ADMINIUM_TRUST_PROXY }));
+  await app.register(statusDoorRoutes({ ...statusReads, reach: mailDoorFacts }));
   // The visitor banner's "Yes" and "Cookie choice" (`/x/consent/visit`).
   await app.register(
     xConsentRoutes({

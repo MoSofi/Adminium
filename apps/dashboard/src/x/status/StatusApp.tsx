@@ -18,7 +18,7 @@ import { Icon } from '../FormBody.js';
 import { XFooter, XHeader } from '../Shell.js';
 import { ACCENTS, applyDirection } from '../XApp.js';
 import { takeWords, xLanguages } from '../words.js';
-import { openStatus, tokenOf, type StatusOpened, type StatusStep, type StatusValue } from './api.js';
+import { openStatus, StatusBusy, tokenOf, type StatusOpened, type StatusStep, type StatusValue } from './api.js';
 import { addStatusWords } from './words.js';
 import './status.css';
 
@@ -53,7 +53,7 @@ export function said(value: StatusValue, language: string, zone: string, words: 
   }
 }
 
-type View = { kind: 'loading' | 'dead' | 'offline' } | { kind: 'open'; read: StatusOpened };
+type View = { kind: 'loading' | 'dead' | 'offline' | 'busy' } | { kind: 'open'; read: StatusOpened };
 
 export function StatusApp({ lang }: { lang: string | null }): ReactNode {
   const t = useT();
@@ -77,9 +77,9 @@ export function StatusApp({ lang }: { lang: string | null }): ReactNode {
       if (ACCENTS.has(answer.accent)) document.documentElement.dataset['accent'] = answer.accent;
       document.title = answer.business.name === '' ? answer.status.title : `${answer.status.title} · ${answer.business.name}`;
       if (mine === turn.current) setView({ kind: 'open', read: answer });
-    } catch {
+    } catch (caught) {
       // What is on the page stays there when a later read fails: an old answer says more than none.
-      if (mine === turn.current) setView((now) => (now.kind === 'open' ? now : { kind: 'offline' }));
+      if (mine === turn.current) setView((now) => (now.kind === 'open' ? now : { kind: caught instanceof StatusBusy ? 'busy' : 'offline' }));
     }
   }, [asked, i18n]);
 
@@ -100,15 +100,16 @@ export function StatusApp({ lang }: { lang: string | null }): ReactNode {
   if (view.kind === 'loading') return <div className="x-page x-status" aria-busy="true" />;
   if (view.kind !== 'open') {
     const dead = view.kind === 'dead';
+    const busy = view.kind === 'busy';
     return (
       <div className="x-page x-status">
         <main className="x-main x-status-page">
           <section className="x-card x-status-ending" data-tone={dead ? 'neutral' : 'warning'} aria-labelledby="x-status-title">
             <Icon of={dead ? Link2Off : TriangleAlert} size={24} />
             <h1 id="x-status-title" className="x-h1">
-              {dead ? t('xStatus:dead.title', 'This link doesn’t work any more') : t('x:ending.offline', 'This page could not be reached.')}
+              {dead ? t('xStatus:dead.title', 'This link doesn’t work any more') : busy ? t('xStatus:busy.title', 'This page can’t be shown right now') : t('x:ending.offline', 'This page could not be reached.')}
             </h1>
-            <p className="x-status-note">{dead ? t('xStatus:dead.body', 'It may have ended, or a newer one may have taken its place. Ask the business that sent it for a new link.') : t('x:ending.offlineBody', 'Check your connection and try again.')}</p>
+            <p className="x-status-note">{dead ? t('xStatus:dead.body', 'It may have ended, or a newer one may have taken its place. Ask the business that sent it for a new link.') : busy ? t('xStatus:busy.body', 'Your link still works. Wait a minute, then try again.') : t('x:ending.offlineBody', 'Check your connection and try again.')}</p>
             {dead ? null : (
               <button type="button" className="x-button x-status-retry" onClick={() => void read()}>
                 <Icon of={RotateCcw} size={16} />

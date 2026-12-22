@@ -15,5 +15,9 @@
   "dead": {
     "title": "Dieser Link funktioniert nicht mehr",
     "body": "Er ist vielleicht abgelaufen, oder ein neuerer hat ihn ersetzt. Bitten Sie das Unternehmen, das ihn geschickt hat, um einen neuen Link."
+  },
+  "busy": {
+    "title": "Diese Seite kann gerade nicht angezeigt werden",
+    "body": "Ihr Link funktioniert weiterhin. Warten Sie eine Minute und versuchen Sie es dann erneut."
   }
 }

@@ -25,5 +25,9 @@ export default {
   "dead": {
     "title": "This link doesn’t work any more",
     "body": "It may have ended, or a newer one may have taken its place. Ask the business that sent it for a new link."
+  },
+  "busy": {
+    "title": "This page can’t be shown right now",
+    "body": "Your link still works. Wait a minute, then try again."
   }
 } as const;

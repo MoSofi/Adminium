@@ -101,7 +101,8 @@ manifest lists is shown, and some things cannot be listed at all:
   they install, and an update that would show more asks first.
 
 Say `person`, the link to whose row it is, wherever the table has one. If the row is ever given to
-another person, the old link stops.
+another person, the old link stops. A row that was nobody's (a walk-in the desk adds as a customer
+later) keeps its link, which is that person's from then on.
 
 ## Send the link
 
@@ -117,13 +118,15 @@ An outbox names the kinds of message that carry the link, and their templates pr
 
 Adminium makes the link as the message goes. Every message about one row carries the same link. A
 message whose link would open nothing is not sent, and its row says why: the row is gone, the page
-has closed, or the server has no public address.
+has closed, or strangers cannot reach the server. That last one is a server with no public address,
+one that is not `https`, one on a private network or on this computer, one with network features
+switched off, and the desktop app. **Copy link** refuses with the same reason.
 
-The link goes only to an address the row's own people hold: the address on the row itself, or on
-the row of its `person`. So the page's table must link to the table the outbox reads the address
-from, and name that link as `person`. A message somebody typed another address into, one to an
-address from the settings or to staff, and one to the person the row belonged to before, is not sent
-with a link. A test mail to staff shows where the link would be, and it opens nothing.
+The link goes only to an address on the row itself, or on the row of its `person`. So the page's
+table must link to the table the outbox reads the address from, and name that link as `person`. A
+message somebody typed another address into, one to an address from the settings or to staff, one to
+somebody else the row links (a supplier), and one to the person the row belonged to before, is not
+sent with a link. A test mail to staff shows where the link would be, and it opens nothing.
 
 A **text** may carry the link too, to a page that shows no personal data. A text is read on a
 locked screen and kept by the carrier, so a page with a `personal` entry is refused for a text.
@@ -132,10 +135,18 @@ locked screen and kept by the carrier, so a page with a `personal` entry is refu
 
 - `until` names a moment of the row, such as `collected_at`. The link works for `days` days after
   it (30 when left out). While the moment is empty the link works on: a repair that is finished and
-  not yet collected keeps its page.
+  not yet collected keeps its page. The moment is read each time: emptied again on the day the
+  link closed, it opens the page again; after the next night it does not, and a new link is needed.
 - No link works for more than a year after it was made.
-- The link ends at once when the row is deleted or given to another person, when staff end it or make a new one, and when the
-  app or add-on is removed. While it is switched off, its links open nothing.
+- The link ends at once when the row is deleted or given to another person, when staff end it or
+  make a new one, and when the app or add-on is removed. While it is switched off, its links open
+  nothing.
+- **Two records of one customer.** The person is a row, not a name: moving a repair from a duplicate
+  customer to the right one stops the link the customer has. The record says so, and the next copy or
+  message makes a new link.
+- **A person who is erased** takes their links along: those of their own rows, and those of every row
+  whose `person` they are. The row stays as the business keeps it, and the erasure's preview and
+  result count the links.
 
 A link that has ended, a wrong one and one that never existed all open the same page, "This link
 doesn't work any more".
@@ -149,7 +160,9 @@ page shows:
 - **New link…** makes a new one. The old one stops, also in messages already sent.
 - **End link…** stops it.
 
-The part says who copied the link that works now, and when. When somebody leaves, **People** offers
+The part says who copied the link that works now, and when. When the last
+link stopped because the row was given to somebody else, the part says that instead. An API key can
+copy no link, since nobody could be named for it. When somebody leaves, **People** offers
 to end all the links that person copied, right after their account is closed. The next message
 about such a row makes a new link.
 

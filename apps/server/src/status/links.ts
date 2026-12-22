@@ -16,7 +16,8 @@
  * A row has one live link a page. It ends at the first of: the page's `until`
  * (so many days after a moment of the row; while that moment is empty the
  * link works on), a year after it was made, the row being somebody else's
- * than when it was made, a new link in its place, and staff ending it.
+ * than when it was made (nobody's before is not somebody else's), a new link
+ * in its place, staff ending it, and the person being erased.
  */
 import { createHash, randomBytes } from 'node:crypto';
 
@@ -76,17 +77,29 @@ export function statusLinkEnds(live: Pick<LiveStatusPage, 'page' | 'table'>, row
   return until === null ? year : Math.min(until, year);
 }
 
-/** Whether a stored link still opens this row of this page. */
-export function statusLinkStands(live: LiveStatusPage, row: Row, link: StatusLink, now: number): boolean {
-  return (
-    link.installId === live.installId &&
-    link.page === live.page.id &&
-    link.connectionId === live.connectionId &&
-    link.tableName === live.table.id &&
-    link.rowKey === rowKeyOf(live.table, row) &&
-    link.personKey === personKeyOf(live, row) &&
-    now < statusLinkEnds(live, row, link.createdAt)
-  );
+/**
+ * How a stored link stands to this row of this page: `open`; `moved`, when
+ * the row is somebody else's than the link was made for; `over` for every
+ * other end. A link made while the row was nobody's (a walk-in the desk adds
+ * later) goes on with the first person named.
+ */
+export function statusLinkState(live: LiveStatusPage, row: Row, link: StatusLink, now: number): 'open' | 'moved' | 'over' {
+  const same =
+    link.installId === live.installId && link.page === live.page.id && link.connectionId === live.connectionId && link.tableName === live.table.id && link.rowKey === rowKeyOf(live.table, row) && now < statusLinkEnds(live, row, link.createdAt);
+  if (!same) return 'over';
+  return link.personKey === null || link.personKey === personKeyOf(live, row) ? 'open' : 'moved';
+}
+
+/**
+ * Whether a stored link still opens this row of this page. One made for
+ * nobody is noted as the person's the row names now, so that it ends when
+ * the row is given to somebody else after them.
+ */
+export async function statusLinkStands(meta: MetaDb, live: LiveStatusPage, row: Row, link: StatusLink, now: number): Promise<boolean> {
+  if (statusLinkState(live, row, link, now) !== 'open') return false;
+  const person = personKeyOf(live, row);
+  if (link.personKey !== null || person === null) return true;
+  return (await statusLinksRepo(meta).claim(link.tokenHash, person))?.personKey === person;
 }
 
 export interface StatusLinkDeps {
@@ -113,7 +126,7 @@ export async function giveStatusLink(deps: StatusLinkDeps, live: LiveStatusPage,
   if (statusLinkEnds(live, row, deps.now) <= deps.now) return null;
   const key = { installId: live.installId, page: live.page.id, rowKey: rowKeyOf(live.table, row) };
   let held = await repo.byRow(key);
-  if (held !== null && options.renew !== true && statusLinkStands(live, row, held, deps.now)) {
+  if (held !== null && options.renew !== true && (await statusLinkStands(deps.meta, live, row, held, deps.now))) {
     const token = tokenOf(held, deps.secret);
     if (token !== null) return { token, endsAt: statusLinkEnds(live, row, held.createdAt), made: false };
   }
@@ -124,7 +137,7 @@ export async function giveStatusLink(deps: StatusLinkDeps, live: LiveStatusPage,
     const landed = await repo.put(key, values, held, deps.now);
     if (landed === null) return null;
     const given = tokenOf(landed, deps.secret);
-    if (given !== null && statusLinkStands(live, row, landed, deps.now)) return { token: given, endsAt: statusLinkEnds(live, row, landed.createdAt), made: given === token };
+    if (given !== null && (await statusLinkStands(deps.meta, live, row, landed, deps.now))) return { token: given, endsAt: statusLinkEnds(live, row, landed.createdAt), made: given === token };
     held = landed;
   }
   return null;

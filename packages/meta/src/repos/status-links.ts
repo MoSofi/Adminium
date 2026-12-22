@@ -91,6 +91,28 @@ export function statusLinksRepo(meta: MetaDb) {
       return repo.byRow(key);
     },
 
+    /** The links of some rows of one page. */
+    async ofRows(page: Pick<StatusLinkKey, 'installId' | 'page'>, rowKeys: readonly string[]): Promise<StatusLink[]> {
+      if (rowKeys.length === 0) return [];
+      return (await db.selectFrom(table).selectAll().where('installId', '=', page.installId).where('page', '=', page.page).where('rowKey', 'in', [...rowKeys]).execute()).map(read);
+    },
+
+    /** The links of one page made while the row was one of these people's. */
+    async ofPersons(page: Pick<StatusLinkKey, 'installId' | 'page'>, personKeys: readonly string[]): Promise<StatusLink[]> {
+      if (personKeys.length === 0) return [];
+      return (await db.selectFrom(table).selectAll().where('installId', '=', page.installId).where('page', '=', page.page).where('personKey', 'in', [...personKeys]).execute()).map(read);
+    },
+
+    /**
+     * Notes whose row a link made for nobody is now: the desk added the
+     * customer. Only while it is still nobody's, so of two who are named at
+     * once one is kept. The link as it stands after; null when it ended.
+     */
+    async claim(tokenHash: string, personKey: string): Promise<StatusLink | null> {
+      if (personKey.length <= STATUS_LINK_PERSON_WIDTH) await db.updateTable(table).set({ personKey }).where('tokenHash', '=', tokenHash).where('personKey', 'is', null).execute();
+      return repo.byHash(tokenHash);
+    },
+
     /** Ends one link. Whether there was one. */
     async end(key: StatusLinkKey): Promise<boolean> {
       const gone = await db.deleteFrom(table).where('installId', '=', key.installId).where('page', '=', key.page).where('rowKey', '=', key.rowKey).executeTakeFirst();

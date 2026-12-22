@@ -25,5 +25,9 @@ export default {
   "dead": {
     "title": "Tento odkaz už nefunguje",
     "body": "Možná vypršel nebo ho nahradil novější. Požádejte firmu, která ho poslala, o nový odkaz."
+  },
+  "busy": {
+    "title": "Tuto stránku teď nelze zobrazit",
+    "body": "Váš odkaz stále funguje. Počkejte minutu a zkuste to znovu."
   }
 } as const;

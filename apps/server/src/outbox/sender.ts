@@ -181,6 +181,7 @@ import { listedReductions, type ListedColumns } from '../crud/adjust/listed.js';
 import { storedTableRef, tableRefIndex } from '../apps/table-ref.js';
 import { renderDocument, type DocumentWithhold, type RenderDeps } from '../documents/render.js';
 import { enqueueEmail, emailRuntimeSecret, fromOf, replyToOf, withOverride, type EmailSendReport, type EnqueueEmailInput } from '../email/send.js';
+import type { MailDoorReachFacts } from '../email/door-reach.js';
 import { resolveMailSender } from '../email/workspace-sender.js';
 import {
   createMarketingMail,
@@ -258,6 +259,9 @@ interface AppFacts {
 /** The longest `error` sentence written, so a narrow column still takes it. */
 const ERROR_MAX = 120;
 
+/** Of a server nobody says anything about: no link of a page strangers open goes out. */
+const UNREACHED: MailDoorReachFacts = { networkFeatures: false, desktop: false, trustProxy: false };
+
 export interface OutboxSenderDeps {
   meta: MetaDb;
   manager: ConnectionManager;
@@ -310,6 +314,8 @@ export interface OutboxSenderDeps {
    * link and the locked footer. Made from `meta` and the secret when absent.
    */
   marketing?: MarketingMail | undefined;
+  /** What the page behind a private link is opened by (`email/door-reach.ts`). Absent: nobody knows, and no status link goes out. */
+  reach?: MailDoorReachFacts | undefined;
   /** Whether user mail goes out now (false once a trial has ended): while not, queued rows stay queued. */
   userMail?: (() => boolean) | undefined;
   /**
@@ -1893,7 +1899,7 @@ export function createOutboxSender(deps: OutboxSenderDeps): OutboxSender {
     if (status !== undefined && reads.has(STATUS_LINK_VARIABLE)) {
       const secret = deps.secret ?? emailRuntimeSecret();
       if (secret === null || secret === undefined || secret === '') return { status: 'failed', error: 'Email is not set up on this server' };
-      const made = await statusLinkFor({ meta: deps.meta, secret, db: ctx.db, view: ctx.view, now: ctx.now }, { installId: box.row.manifestId, manifest, entry: status, message: row, holders: holder === null ? [] : [holder], rehearsal: rehearser !== null });
+      const made = await statusLinkFor({ meta: deps.meta, secret, db: ctx.db, view: ctx.view, now: ctx.now, reach: deps.reach ?? UNREACHED }, { installId: box.row.manifestId, manifest, entry: status, message: row, holders: holder === null ? [] : [holder], rehearsal: rehearser !== null });
       if ('skip' in made) return { status: 'skipped', error: sentence(made.skip) };
       vars[STATUS_LINK_VARIABLE] = made.link;
     }
@@ -2429,7 +2435,7 @@ export function createOutboxSender(deps: OutboxSenderDeps): OutboxSender {
     if (status !== undefined && reads.has(STATUS_LINK_VARIABLE)) {
       const secret = deps.secret ?? emailRuntimeSecret();
       if (secret === null || secret === undefined || secret === '') return { status: 'failed', error: TEXT_NOT_CHECKED };
-      const made = await statusLinkFor({ meta: deps.meta, secret, db: ctx.db, view: ctx.view, now: ctx.now }, { installId: box.row.manifestId, manifest, entry: status, message: row, holders: addressed.byColumn !== undefined ? [addressed.byColumn] : addressed.address === null ? [] : (addressed.numberOf ?? []), rehearsal: false });
+      const made = await statusLinkFor({ meta: deps.meta, secret, db: ctx.db, view: ctx.view, now: ctx.now, reach: deps.reach ?? UNREACHED }, { installId: box.row.manifestId, manifest, entry: status, message: row, holders: addressed.byColumn !== undefined ? [addressed.byColumn] : addressed.address === null ? [] : (addressed.numberOf ?? []), rehearsal: false });
       if ('skip' in made) return { status: 'skipped', error: sentence(made.skip) };
       statusLink = made.link;
     }

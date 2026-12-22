@@ -15,5 +15,9 @@
   "dead": {
     "title": "Ce lien ne fonctionne plus",
     "body": "Il a peut-être expiré, ou un lien plus récent l’a remplacé. Demandez un nouveau lien à l’entreprise qui vous l’a envoyé."
+  },
+  "busy": {
+    "title": "Cette page ne peut pas s’afficher pour le moment",
+    "body": "Votre lien fonctionne toujours. Patientez une minute, puis réessayez."
   }
 }

@@ -39,7 +39,8 @@
       "invalidIdentifier": "Loginnavn eller e-mail og adgangskode passer ikke sammen.",
       "passwordSetSubtitleName": "Log ind med din e-mail eller dit loginnavn og den adgangskode, du lige har valgt.",
       "haveCode": "Har du en kode?",
-      "idle": "Du blev logget ud efter et stykke tid uden brug. Der blev ikke efterladt noget på skærmen."
+      "idle": "Du blev logget ud efter et stykke tid uden brug. Der blev ikke efterladt noget på skærmen.",
+      "kept": "Du er logget ud, men der ligger stadig indtastninger på enheden, som aldrig blev sendt. Luk alle andre faner med dette websted for at slette dem."
     },
     "forgot": {
       "title": "Nulstil din adgangskode",
@@ -2635,7 +2636,8 @@
     "endBody": "Det holder op med at virke nu, også i beskeder, der allerede er sendt.",
     "endConfirm": "Afslut linket",
     "copiedOnly": "Kopieret.",
-    "byHandOnly": "Kopiér dette link."
+    "byHandOnly": "Kopiér dette link.",
+    "moved": "Det link, der blev givet videre før, virker ikke længere, fordi posten nu tilhører en anden. Når du kopierer linket, laves et nyt."
   },
   "signOutKept": {
     "title": "Log ud og mist det, der ikke er sendt?",

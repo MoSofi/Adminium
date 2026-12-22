@@ -49,7 +49,8 @@ export default {
       "invalidIdentifier": "登入名稱或電子郵件與密碼不相符。",
       "passwordSetSubtitleName": "請使用您的電子郵件或登入名稱以及剛設定的密碼登入。",
       "haveCode": "有代碼嗎？",
-      "idle": "由於一段時間未使用，您已被登出。螢幕上沒有留下任何內容。"
+      "idle": "由於一段時間未使用，您已被登出。螢幕上沒有留下任何內容。",
+      "kept": "您已登出，但此裝置上仍有從未傳送的儲存內容。關閉此網站的所有其他分頁即可將其刪除。"
     },
     "forgot": {
       "title": "重設密碼",
@@ -2645,7 +2646,8 @@ export default {
     "endBody": "它立即失效，已傳送訊息中的連結也一樣。",
     "endConfirm": "終止連結",
     "copiedOnly": "已複製。",
-    "byHandOnly": "請複製此連結。"
+    "byHandOnly": "請複製此連結。",
+    "moved": "先前提供的連結已失效，因為此記錄現在屬於其他人。複製連結時會產生新連結。"
   },
   "signOutKept": {
     "title": "登出並遺失未傳送的內容？",

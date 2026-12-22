@@ -5897,7 +5897,8 @@ export default {
         "reviews": "{count, plural, one {# anmeldelse} other {# anmeldelser}} i {label}, beholdt uden navn",
         "shippingLabels": "{count, plural, one {# fil med forsendelseslabel} other {# filer med forsendelseslabels}}",
         "surfaceInvites": "{count, plural, one {# invitation til en kundeflade} other {# invitationer til kundeflader}}",
-        "special": "{count, plural, one {# post opbevaret for sig, med sin fil} other {# poster opbevaret for sig, med deres filer}}: helbredssvar, dokumentation"
+        "special": "{count, plural, one {# post opbevaret for sig, med sin fil} other {# poster opbevaret for sig, med deres filer}}: helbredssvar, dokumentation",
+        "statusLinks": "{count, plural, one {# privat link til en statusside} other {# private links til statussider}}"
       },
       "stays": {
         "forGood": "Gemmes for altid.",

@@ -103,6 +103,7 @@ import { erasedNameOf, findPerson, rowSubject, searchAddress, type PersonFound, 
 import { bookingsOfRows, eraseLabelsOfRows, type LabelPersonRow } from '../shipping/labels.js';
 import { countHeldByAddress, forgetHeldByAddress } from './held-values.js';
 import { whatStays, type StaysItem } from './what-stays.js';
+import type { StatusErasure } from '../status/erased.js';
 import type { DeskEraseFound, DeskErasePart, DeskErasure } from '../desk/erase.js';
 
 export interface EraseDeps {
@@ -128,6 +129,8 @@ export interface EraseDeps {
   /** A support desk's tickets of theirs, their addresses and held mail (`desk/erase.ts`): run after their rows are written. */
   desk?: DeskErasure | undefined;
   /** A support desk's ticket links: those of their tickets end for good (`desk/erase-links.ts`). */
+  /** The private links of status pages about them (`status/erased.ts`): they end with the person. */
+  statusLinks?: StatusErasure | undefined;
   deskLinks?: { onErased(rows: readonly { connectionId: string; table: string; key: string }[], at: number): Promise<number> } | undefined;
   /** What an erasure does to a phone number (`sms/erasure.ts`). */
   texts?: TextErasure | undefined;
@@ -275,7 +278,7 @@ function joinRows(found: PersonRows, staff: StaffTarget | undefined): PersonRows
 }
 
 /** What goes, as the erase dialog counts it. */
-export type GoesKind = 'people' | 'special' | 'copy' | 'outbox' | 'consent' | 'consent-confirmations' | 'campaign-mail' | 'files' | 'shipping-labels' | 'form-answers' | 'form-invitations' | 'form-files' | 'chat-conversations' | 'page-visits' | 'found-people' | 'reviews' | 'text-records' | 'surface-invites' | 'received-mail' | 'desk';
+export type GoesKind = 'people' | 'special' | 'copy' | 'outbox' | 'consent' | 'consent-confirmations' | 'campaign-mail' | 'files' | 'shipping-labels' | 'form-answers' | 'form-invitations' | 'form-files' | 'chat-conversations' | 'page-visits' | 'found-people' | 'reviews' | 'text-records' | 'surface-invites' | 'received-mail' | 'status-links' | 'desk';
 
 export interface GoesItem {
   kind: GoesKind;
@@ -573,6 +576,9 @@ async function previewTarget(deps: EraseDeps, address: string, phone: PhoneTarge
   // Their invitations to customer surfaces, by the address alone.
   const invites = byAddress ? (await surfaceMembersRepo(deps.meta).findByAddress(hashAddress(addressKey(deps.secret), address))).length : 0;
   if (invites > 0) goes.push({ kind: 'surface-invites', count: invites });
+  // The private links of status pages that show their rows.
+  const links = deps.statusLinks === undefined ? 0 : await deps.statusLinks.count(theirRows(rows));
+  if (links > 0) goes.push({ kind: 'status-links', count: links });
   const sends = (await campaignSendIds(deps.meta, address, people, byAddress)).length;
   if (sends > 0) goes.push({ kind: 'campaign-mail', count: sends });
   // Every row of theirs, a kept one too: an order the law keeps stays, and its label is not that record.
@@ -704,6 +710,13 @@ async function eraseTarget(deps: EraseDeps, address: string, phone: PhoneTarget 
         }
       }
     }
+  }
+
+  // The private links about them end now, while their rows still say which they are, and before anything is emptied:
+  // when this fails, the erasure fails whole and can be asked for again.
+  if (deps.statusLinks !== undefined) {
+    const ended = await deps.statusLinks.end(theirRows(rows));
+    if (ended > 0) counts['status-links'] = ended;
   }
 
   // 3. Their consent rows, and first their ticks held for a click in a mail (counted on their own).
@@ -842,6 +855,11 @@ async function eraseTarget(deps: EraseDeps, address: string, phone: PhoneTarget 
     });
     const stopped = await deps.deskLinks.onErased(written, now()).catch(() => 0);
     if (stopped > 0) counts['desk-links'] = stopped;
+  }
+  // A link made while this ran: a message on its way, or somebody at the desk.
+  if (deps.statusLinks !== undefined) {
+    const late = await deps.statusLinks.end(theirRows(rows)).catch(() => 0);
+    if (late > 0) counts['status-links'] = (counts['status-links'] ?? 0) + late;
   }
   // An entry written about one of their rows while this ran.
   audit += await scrubAuditImages(meta, targets, started);

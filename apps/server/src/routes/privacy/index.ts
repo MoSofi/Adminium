@@ -174,6 +174,7 @@ export interface PrivacyRoutesDeps {
   /** The calendar sync, told of what an erasure wrote. */
   calendars?: EraseDeps['calendars'];
   deskLinks?: EraseDeps['deskLinks'];
+  statusLinks?: EraseDeps['statusLinks'];
   desk?: EraseDeps['desk'];
   /** A desk's notes a download may hold back (`desk/export.ts`). */
   deskExport?: Pick<DeskExport, 'notTheirs'>;
@@ -215,7 +216,7 @@ export function privacyRoutes(deps: PrivacyRoutesDeps): FastifyPluginAsyncZod {
   const { meta, secret } = deps;
   const settings = settingsRepo(meta);
   const exports = privacyExportsRepo(meta);
-  const eraseDeps = { meta, manager: deps.manager, consent: deps.consent, storage: deps.storage, secret, signIns: deps.signIns, answerFiles: deps.answerFiles, chatForget: deps.chatForget, reviewInstalls: deps.reviewInstalls, calendars: deps.calendars, deskLinks: deps.deskLinks, desk: deps.desk, texts: deps.texts, mailIn: deps.mailIn, memberships: deps.memberships, special: deps.special };
+  const eraseDeps = { meta, manager: deps.manager, consent: deps.consent, storage: deps.storage, secret, signIns: deps.signIns, answerFiles: deps.answerFiles, chatForget: deps.chatForget, reviewInstalls: deps.reviewInstalls, calendars: deps.calendars, deskLinks: deps.deskLinks, statusLinks: deps.statusLinks, desk: deps.desk, texts: deps.texts, mailIn: deps.mailIn, memberships: deps.memberships, special: deps.special };
 
   /** Locked keys refused rather than read as "nothing found" (or, for an erasure, half done). */
   async function unlocked<T>(work: () => Promise<T>): Promise<T> {

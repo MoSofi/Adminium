@@ -52,17 +52,43 @@ export interface ListWord {
   label?: string | Record<string, string> | undefined;
 }
 
-/** A table with one key column that anybody may be shown a row of; null for every other. */
-function openTable(view: SnapshotView, real: string): ResolvedTable | null {
-  let table: ResolvedTable;
+/** A table as this database has it; null when it is gone. */
+function tableIn(view: SnapshotView, real: string): ResolvedTable | null {
   try {
-    table = view.table(real);
+    return view.table(real);
   } catch {
     return null;
   }
+}
+
+/** A table with one key column that anybody may be shown a row of; null for every other. */
+function openTable(view: SnapshotView, real: string): ResolvedTable | null {
+  const table = tableIn(view, real);
+  if (table === null) return null;
   const rules = table.table;
   const closed = rules.private === true || rules.access !== undefined || rules.readLog !== undefined || rules.formsPart !== undefined;
   return closed || table.primaryKey.length !== 1 ? null : table;
+}
+
+/**
+ * Every page the installed apps and add-ons declare on a database, a
+ * switched-off one's too, with the tables they are on: what a link may ever
+ * have been made for. {@link statusPagesOn} says what is live.
+ */
+export async function declaredStatusPages(deps: StatusPagesDeps, connectionId: string): Promise<Pick<LiveStatusPage, 'installId' | 'page' | 'view' | 'table'>[]> {
+  const installs = (await manifestsRepo(deps.meta, NO_SECRETS).listInScope(connectionId)).filter((install) => (install.document as { statusPages?: unknown } | null)?.statusPages !== undefined);
+  const view = installs.length === 0 ? null : await deps.viewFor(connectionId);
+  if (view === null) return [];
+  const records = await appTablesRepo(deps.meta).forConnection(connectionId);
+  return installs.flatMap((install) => {
+    const read = statusPagesSchema.safeParse((install.document as { statusPages?: unknown }).statusPages);
+    if (!read.success) return [];
+    return read.data.flatMap((page) => {
+      const record = records.find((one) => one.manifestId === install.row.id && one.appKey === install.row.manifestKey && one.ref === page.table);
+      const table = record === undefined ? null : tableIn(view, realTableOf(record));
+      return table === null || table.primaryKey.length !== 1 ? [] : [{ installId: install.row.id, page, view, table }];
+    });
+  });
 }
 
 /** Every page of one install that is live now. */

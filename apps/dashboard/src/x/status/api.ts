@@ -39,6 +39,11 @@ export interface StatusOpened {
 
 export const tokenOf = (hash: string): string | null => /^#([A-Za-z0-9_-]{32})$/.exec(hash)?.[1] ?? null;
 
+/** The server answered, and could not serve the page now: too many tries, or a fault of its own. */
+export class StatusBusy extends Error {
+  override readonly name = 'StatusBusy';
+}
+
 /** What the link shows. Null: it opens nothing, whichever the reason. */
 export async function openStatus(token: string, language: string | null): Promise<StatusOpened | null> {
   const response = await fetch('/x/status/api/open', {
@@ -48,6 +53,7 @@ export async function openStatus(token: string, language: string | null): Promis
     body: JSON.stringify({ token, ...(language === null ? {} : { language }) }),
   });
   if (response.status === 404) return null;
+  if (response.status === 429 || response.status >= 500) throw new StatusBusy();
   if (!response.ok) throw new Error('offline');
   return (await response.json()) as StatusOpened;
 }

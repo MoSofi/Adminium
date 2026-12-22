@@ -75,10 +75,10 @@
 | `references/guides/emails--upgrading.md` | Upgrading | 1762 |
 | `references/guides/status-pages--overview.md` | A status page by private link | 516 |
 | `references/guides/status-pages--what-the-page-shows.md` | What the page shows | 3166 |
-| `references/guides/status-pages--what-it-never-shows.md` | What it never shows | 1012 |
-| `references/guides/status-pages--send-the-link.md` | Send the link | 1296 |
-| `references/guides/status-pages--when-a-link-ends.md` | When a link ends | 779 |
-| `references/guides/status-pages--what-staff-do.md` | What staff do | 773 |
+| `references/guides/status-pages--what-it-never-shows.md` | What it never shows | 1135 |
+| `references/guides/status-pages--send-the-link.md` | Send the link | 1533 |
+| `references/guides/status-pages--when-a-link-ends.md` | When a link ends | 1396 |
+| `references/guides/status-pages--what-staff-do.md` | What staff do | 937 |
 | `references/guides/status-pages--what-keeps-the-link-private.md` | What keeps the link private | 723 |
 | `references/guides/public-access--overview.md` | An app's public access | 539 |
 | `references/guides/public-access--what-the-install-shows-first.md` | What the install shows first | 1590 |

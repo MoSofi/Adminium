@@ -13,4 +13,5 @@ manifest lists is shown, and some things cannot be listed at all:
   they install, and an update that would show more asks first.
 
 Say `person`, the link to whose row it is, wherever the table has one. If the row is ever given to
-another person, the old link stops.
+another person, the old link stops. A row that was nobody's (a walk-in the desk adds as a customer
+later) keeps its link, which is that person's from then on.

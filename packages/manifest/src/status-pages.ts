@@ -268,7 +268,12 @@ function addressIssues(m: StatusManifest, entry: StatusLinkKind, index: Pick<Tab
   const box = m.outbox!;
   const page = m.statusPages!.find((one) => one.id === entry.page)!;
   const columns = m.requiredSchema?.tables.find((table) => table.ref === page.table)?.columns ?? [];
-  const ofRow = (table: string | undefined) => table !== undefined && (table === page.table || columns.some((column) => column.type === 'fk' && column.references === table));
+  // Where the page names its person, their row and the page's own are the only ones: another row it links (a supplier) is somebody else's.
+  const person = page.person === undefined ? undefined : columns.find((column) => column.ref === page.person)?.references;
+  const ofRow = (table: string | undefined) =>
+    table !== undefined && (table === page.table || (page.person === undefined ? columns.some((column) => column.type === 'fk' && column.references === table) : person === table));
+  const linked = (table: string | undefined) => page.person !== undefined && columns.some((column) => column.type === 'fk' && column.references === table);
+  const others = (table: string) => `"${entry.kind}" goes to an address of "${table}", and "${page.id}" is about its "person" ("${page.person!}"): a status link goes only to that person, or to an address on the row itself`;
   const out: { of: 'kind' | 'page'; message: string }[] = [];
   const producers = (box.producers ?? []).filter((producer) => producer.kind === entry.kind);
   let toPerson = producers.length === 0;
@@ -277,14 +282,14 @@ function addressIssues(m: StatusManifest, entry: StatusLinkKind, index: Pick<Tab
       out.push({ of: 'kind', message: `"${entry.kind}" goes to ${producer.staff !== undefined ? 'staff' : 'an address a setting holds'}, and a status link goes only to the person its row is about` });
     } else if (producer.recipient !== undefined) {
       const holds = index.column(box.table, producer.link)?.references;
-      if (!ofRow(holds)) out.push({ of: 'page', message: `"${entry.kind}" goes to an address of "${holds ?? producer.link}", which "${page.table}" does not link to: its status link would go to somebody the page is not about` });
+      if (!ofRow(holds)) out.push({ of: 'page', message: linked(holds) ? others(holds!) : `"${entry.kind}" goes to an address of "${holds ?? producer.link}", which "${page.table}" does not link to: its status link would go to somebody the page is not about` });
     } else toPerson = true;
   }
   if (!toPerson) return out;
   const { recipient } = box;
   const back = recipient.fallback === undefined ? undefined : index.column(box.table, recipient.fallback.via)?.references;
   if (!ofRow(recipient.table) && !ofRow(back)) {
-    out.push({ of: 'page', message: `"${page.table}" does not link to "${recipient.table}", where the outbox reads the address: the status link of "${entry.kind}" would go to somebody the page is not about` });
+    out.push({ of: 'page', message: linked(recipient.table) ? others(recipient.table) : `"${page.table}" does not link to "${recipient.table}", where the outbox reads the address: the status link of "${entry.kind}" would go to somebody the page is not about` });
   } else if (recipient.table !== page.table && ofRow(recipient.table) && page.person === undefined) {
     out.push({ of: 'page', message: `"${page.id}" says no "person": name the link of "${page.table}" to "${recipient.table}", so that a link stops when the row is given to somebody else` });
   }

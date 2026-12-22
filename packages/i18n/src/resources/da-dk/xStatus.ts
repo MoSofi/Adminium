@@ -25,5 +25,9 @@ export default {
   "dead": {
     "title": "Dette link virker ikke længere",
     "body": "Det er måske udløbet, eller et nyere har afløst det. Bed virksomheden, der sendte det, om et nyt link."
+  },
+  "busy": {
+    "title": "Siden kan ikke vises lige nu",
+    "body": "Dit link virker stadig. Vent et minut, og prøv igen."
   }
 } as const;

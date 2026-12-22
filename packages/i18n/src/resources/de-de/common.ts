@@ -49,7 +49,8 @@ export default {
       "invalidIdentifier": "Anmeldename oder E-Mail und Passwort passen nicht zusammen.",
       "passwordSetSubtitleName": "Melden Sie sich mit Ihrer E-Mail-Adresse oder Ihrem Anmeldenamen und dem soeben gewählten Passwort an.",
       "haveCode": "Haben Sie einen Code?",
-      "idle": "Sie wurden abgemeldet, weil eine Weile nichts getan wurde. Auf dem Bildschirm ist nichts geblieben."
+      "idle": "Sie wurden abgemeldet, weil eine Weile nichts getan wurde. Auf dem Bildschirm ist nichts geblieben.",
+      "kept": "Sie sind abgemeldet, aber auf diesem Gerät liegen noch Eingaben, die nie gesendet wurden. Schließen Sie alle anderen Tabs dieser Seite, um sie zu löschen."
     },
     "forgot": {
       "title": "Passwort zurücksetzen",
@@ -2645,7 +2646,8 @@ export default {
     "endBody": "Er funktioniert ab sofort nicht mehr, auch nicht in schon gesendeten Nachrichten.",
     "endConfirm": "Link beenden",
     "copiedOnly": "Kopiert.",
-    "byHandOnly": "Kopieren Sie diesen Link."
+    "byHandOnly": "Kopieren Sie diesen Link.",
+    "moved": "Der zuvor weitergegebene Link funktioniert nicht mehr, weil dieser Datensatz jetzt zu jemand anderem gehört. Beim Kopieren entsteht ein neuer Link."
   },
   "signOutKept": {
     "title": "Abmelden und nicht Gesendetes verlieren?",

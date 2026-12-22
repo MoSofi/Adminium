@@ -5897,7 +5897,8 @@ export default {
         "reviews": "{count, plural, one {# avis} other {# avis}} dans {label}, conservés sans leur nom",
         "shippingLabels": "{count, plural, one {# fichier d’étiquette d’expédition} other {# fichiers d’étiquette d’expédition}}",
         "surfaceInvites": "{count, plural, one {# invitation à un espace client} other {# invitations à des espaces clients}}",
-        "special": "{count, plural, one {# enregistrement conservé à part, avec son fichier} other {# enregistrements conservés à part, avec leurs fichiers}} : réponses de santé, justificatifs"
+        "special": "{count, plural, one {# enregistrement conservé à part, avec son fichier} other {# enregistrements conservés à part, avec leurs fichiers}} : réponses de santé, justificatifs",
+        "statusLinks": "{count, plural, one {# lien privé vers une page de suivi} other {# liens privés vers des pages de suivi}}"
       },
       "stays": {
         "forGood": "Conservé pour toujours.",

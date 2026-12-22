@@ -6351,6 +6351,10 @@
     "status": "mt",
     "srcHash": "062d7faf9434"
   },
+  "common.auth.signIn.kept": {
+    "status": "mt",
+    "srcHash": "8001ae2569e8"
+  },
   "common.auth.signIn.password": {
     "srcHash": "8be3c943b160",
     "status": "mt"
@@ -11326,6 +11330,10 @@
   "common.statusLink.link": {
     "status": "mt",
     "srcHash": "7901d3a553d9"
+  },
+  "common.statusLink.moved": {
+    "status": "mt",
+    "srcHash": "8206f195a25d"
   },
   "common.statusLink.renew": {
     "status": "mt",
@@ -50127,6 +50135,10 @@
     "status": "mt",
     "srcHash": "e56e2ac84e4b"
   },
+  "studio.privacy.erase.goes.statusLinks": {
+    "status": "mt",
+    "srcHash": "362e04b10645"
+  },
   "studio.privacy.erase.goes.surfaceInvites": {
     "status": "mt",
     "srcHash": "6c98154470ec"
@@ -72878,6 +72890,14 @@
   "xStatus.allSteps": {
     "status": "mt",
     "srcHash": "8c26e0514160"
+  },
+  "xStatus.busy.body": {
+    "status": "mt",
+    "srcHash": "667969830b37"
+  },
+  "xStatus.busy.title": {
+    "status": "mt",
+    "srcHash": "4b23a27afd83"
   },
   "xStatus.dead.body": {
     "status": "mt",

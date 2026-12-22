@@ -5887,7 +5887,8 @@
         "reviews": "{label} 中的 {count, plural, other {# 則評價}}，保留但不含姓名",
         "shippingLabels": "{count, plural, other {# 個託運標籤檔案}}",
         "surfaceInvites": "{count, plural, other {# 個客戶介面邀請}}",
-        "special": "{count, plural, other {# 筆單獨保存的記錄及其檔案}}：健康回答、證明"
+        "special": "{count, plural, other {# 筆單獨保存的記錄及其檔案}}：健康回答、證明",
+        "statusLinks": "{count, plural, other {# 個狀態頁面的私密連結}}"
       },
       "stays": {
         "forGood": "永久保留。",

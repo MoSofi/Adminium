@@ -2252,7 +2252,8 @@ export default {
     "endBody": "It stops working now, also in messages already sent.",
     "endConfirm": "End the link",
     "copiedOnly": "Copied.",
-    "byHandOnly": "Copy this link."
+    "byHandOnly": "Copy this link.",
+    "moved": "The link handed out before has stopped, because this record now belongs to somebody else. Copying the link makes a new one."
   },
   "signOutKept": {
     "title": "Sign out and lose what was not sent?",

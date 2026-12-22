@@ -15,7 +15,9 @@
  * about the request in hand: the pay page's `proxy-hidden` (a proxy forwards
  * requests but `ADMINIUM_TRUST_PROXY` is off) matters there because a checkout
  * needs each customer's own network address. The door needs none: the signed
- * link is its gate, whoever's address the request seems to come from.
+ * link is its gate, whoever's address the request seems to come from. A status
+ * page (`/x/status`) is behind a link of the same kind, so its door, the mail
+ * and the text that carry the link and "Copy link" ask this function too.
  */
 import { settingsRepo, type MetaDb } from '@adminium/meta';
 
@@ -60,6 +62,22 @@ export async function mailDoorReach(meta: MetaDb, facts: MailDoorReachFacts): Pr
 
 /** Why the door is shut, as {@link mailDoorReach} answers it (it never reads the pay page's operator switch or a request's proxy). */
 export type MailDoorShut = Exclude<ReachabilityState, 'reachable' | 'operator-off' | 'proxy-hidden'>;
+
+/** The reason a page behind a link opens for nobody, as a sentence to staff may end. */
+const SHUT_WHY: Readonly<Record<MailDoorShut, string>> = {
+  'not-set': 'this server has no public address (set it in Settings)',
+  'not-https': 'this server’s public address is not https',
+  'this-computer': 'this server’s public address points at this computer',
+  'private-network': 'this server’s public address is on a private network',
+  'dot-local': 'this server’s public address is a .local name',
+  'network-off': 'network features are switched off on this server',
+  desktop: 'the desktop app cannot be reached from the internet',
+};
+
+/** Why {@link mailDoorReach} says shut, in words; null when it is open. An answer it never gives is told as no address. */
+export function doorShutWhy(door: { open: boolean; state: ReachabilityState }): string | null {
+  return door.open ? null : (SHUT_WHY[door.state as MailDoorShut] ?? SHUT_WHY['not-set']);
+}
 
 /**
  * Why a confirmation mail (its one button opens a page of this door) cannot

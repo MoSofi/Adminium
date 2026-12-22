@@ -7,7 +7,7 @@
  * Each case asks as who it is about (a stranger, the desk, a mechanic held to
  * their own jobs), never as an admin.
  */
-import { manifestsRepo, overridesRepo, usersRepo } from '@adminium/meta';
+import { apiKeysRepo, manifestsRepo, overridesRepo, rolesRepo, settingsRepo, usersRepo } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { STATUS_PAGES_FLOOR } from '@adminium/manifest';
@@ -18,9 +18,10 @@ import { giveStatusLink, statusTokenHash } from '../src/status/links.js';
 import { statusPagesOn } from '../src/status/pages.js';
 import { tidyStatusLinks } from '../src/status/tidy.js';
 import { factsViewFor } from '../src/routes/pages/column-facts.js';
+import { generateApiKey } from '../src/rbac/api-keys.js';
 import { adminPasswordHash } from './auth-helpers.js';
-import { TEST_SECRET } from './helpers.js';
 import { LEGS } from './invoicing-install.helpers.js';
+import { servePublic, type Served } from './public-lane.helpers.js';
 import { DAY, PUBLIC, statusWorld, tokenIn, workshopWithStages, type Answer, type StatusWorld } from './status-page.helpers.js';
 
 vi.mock('../src/version.js', async (original) => ({ ...(await original<typeof import('../src/version.js')>()), APP_VERSION: STATUS_PAGES_FLOOR }));
@@ -29,6 +30,8 @@ const NOBODY = 'A'.repeat(32);
 
 describe.each(LEGS)('a status page by private link — %s', (dialect, available) => {
   let w: StatusWorld;
+  /** Further servers on the same data: closed last, since closing one lets go of its databases. */
+  const others: Served[] = [];
   const deps = () => ({ meta: w.h.meta, viewFor: (connectionId: string, locale?: string) => factsViewFor(w.h.meta, connectionId, locale), data: (connectionId: string) => w.h.manager.data(connectionId) });
   /** A job of its own for a case, so that none leans on another. */
   let next = 100;
@@ -48,6 +51,7 @@ describe.each(LEGS)('a status page by private link — %s', (dialect, available)
   }, 240_000);
   afterAll(async () => {
     if (available) await w?.close();
+    for (const other of others) await other.close();
   });
 
   it.skipIf(!available)('says how far the row has come, and only what the page lists', async () => {
@@ -196,7 +200,7 @@ describe.each(LEGS)('a status page by private link — %s', (dialect, available)
     expect(made.statusCode, made.body).toBe(201);
     expect((await w.h.rows(`SELECT number FROM workshop_jobs WHERE id = ${String(third)}`))[0]).toEqual({ number: 'J-third' });
     await dead(left);
-    // The pass forgets a link that ran out and one whose row is somebody else's, and keeps one whose app is only off.
+    // The pass forgets a link that ran out, and keeps one whose app is only off, and one staff are still to read of: it stopped with its person.
     const [ran, moved] = [await job(), await job()];
     const [ranOut, theirs] = [await w.copy(ran), await w.copy(moved)];
     await w.set('jobs', ran, { collected_at: new Date(Date.now() - 31 * DAY).toISOString() });
@@ -208,7 +212,9 @@ describe.each(LEGS)('a status page by private link — %s', (dialect, available)
     expect(await w.links().byHash(statusTokenHash(ranOut))).not.toBeNull();
     await manifests.setStatus(install.row.id, 'installed');
     await tidyStatusLinks(deps());
-    for (const token of [ranOut, theirs]) expect(await w.links().byHash(statusTokenHash(token))).toBeNull();
+    expect(await w.links().byHash(statusTokenHash(ranOut))).toBeNull();
+    expect(await w.links().byHash(statusTokenHash(theirs))).not.toBeNull();
+    await dead(theirs);
     // The pass leaves every link of a row that stands.
     const kept = await w.copy(1);
     await tidyStatusLinks(deps());
@@ -354,7 +360,9 @@ describe.each(LEGS)('a status page by private link — %s', (dialect, available)
     for (const wrong of ['', 'short', 'x'.repeat(128), "' OR 1=1 --", '../../etc/passwd', `${NOBODY}=`]) await dead(wrong);
     const token = await w.copy(1);
     for (const headers of [{ origin: 'https://evil.example' }, { 'sec-fetch-site': 'cross-site' }] as Record<string, string>[]) expect((await w.open(token, { headers })).statusCode).toBe(404);
-    expect((await w.open(token, { headers: { 'x-forwarded-for': '203.0.113.9' } })).statusCode).toBe(404);
+    // Through a proxy this server does not trust it opens: the link is the gate, wherever it is opened from.
+    expect((await w.open(token, { headers: { 'x-forwarded-for': '203.0.113.9' } })).statusCode).toBe(200);
+    await dead('x'.repeat(32));
   });
 
   it.skipIf(!available)('is kept by no cache and no search engine, stands in no frame, and is written nowhere', async () => {
@@ -388,6 +396,8 @@ describe.each(LEGS)('a status page by private link — %s', (dialect, available)
     await queue('job_ready');
     expect((await w.send()).at(-1)!.text).toContain(link);
     expect(await w.copy(id)).toBe(tokenIn(link));
+    // What waits to be sent is kept sealed, and the message's own row does not repeat it.
+    for (const kept of [await w.h.meta.db.selectFrom('adminium_jobs').selectAll().execute(), await w.h.rows('SELECT * FROM workshop_messages')]) expect(JSON.stringify(kept)).not.toContain(tokenIn(link));
     await queue('thanks');
     expect((await w.send()).at(-1)!.text).not.toContain('/x/status');
     // Nothing to open: the message is not sent, and says why.
@@ -437,6 +447,112 @@ describe.each(LEGS)('a status page by private link — %s', (dialect, available)
     // To the one it is about, it goes.
     await w.insert('messages', { kind: 'job_ready', status: 'queued', customer_id: 2, job_id: id });
     expect((await w.send()).at(-1)!).toMatchObject({ to: 'ben@rider.dev', text: expect.stringContaining('/x/status#') });
+  });
+
+  it.skipIf(!available)('is given to nobody while strangers cannot open it: not copied, not mailed, not texted, and each says why', async () => {
+    const id = await job();
+    const settings = settingsRepo(w.h.meta);
+    const kept = await w.copy(id);
+    const last = async () => (await w.h.rows('SELECT status, error FROM workshop_messages ORDER BY id DESC'))[0]!;
+    /** The door, the copy, the mail and the text, asked one after the other: one answer, and one reason. */
+    const shut = async (why: string, address = PUBLIC) => {
+      const { host } = new URL(address);
+      const opened = await w.open(kept, { headers: { host, origin: new URL(address).origin } });
+      for (const what of ['', '/renew'] as const) {
+        const asked = await w.ask('desk', what, id);
+        expect(asked.statusCode, asked.body).toBe(409);
+        expect(asked.json().error.message).toContain(why);
+      }
+      const [mails, texts] = [(await w.send()).length, w.texts.length];
+      for (const kind of ['job_ready', 'job_ready_text']) {
+        await w.insert('messages', { kind, status: 'queued', customer_id: 1, job_id: id });
+        expect((await w.send()).length).toBe(mails);
+        expect(await last()).toMatchObject({ status: 'skipped', error: expect.stringContaining(why) });
+      }
+      expect(w.texts.length).toBe(texts);
+      return opened.statusCode;
+    };
+    for (const [address, why] of [
+      ['http://bikes.example', 'is not https'],
+      ['https://192.168.1.20', 'on a private network'],
+      ['https://bikes.local', 'a .local name'],
+      ['https://localhost:4999', 'points at this computer'],
+    ] as const) {
+      await settings.set('system.publicOrigin', address, { updatedBy: null });
+      expect(await shut(why, address), address).toBe(404);
+    }
+    await settings.set('system.publicOrigin', PUBLIC, { updatedBy: null });
+    // The same link, never replaced meanwhile, opens again with the address.
+    expect(await w.copy(id)).toBe(kept);
+    expect((await w.open(kept)).statusCode).toBe(200);
+    // A server whose network features are off: asked of one that is so, on the same data, and of its sender.
+    const quiet = await servePublic(w.h as never, null, { ADMINIUM_DATA_DIR: w.h.dataDir, ADMINIUM_NETWORK_FEATURES: 'off' });
+    others.push(quiet);
+    const { app } = w.served.composed;
+    try {
+      w.served.composed.app = quiet.composed.app;
+      w.reach.networkFeatures = false;
+      expect(await shut('network features are switched off')).toBe(404);
+    } finally {
+      w.served.composed.app = app;
+      w.reach.networkFeatures = true;
+    }
+    expect((await w.open(kept)).statusCode).toBe(200);
+  }, 240_000);
+
+  it.skipIf(!available)('stays with a walk-in whom the desk adds later, and with nobody after them', async () => {
+    const id = await job({ customer_id: null });
+    const token = await w.copy(id);
+    expect((await w.links().byHash(statusTokenHash(token)))!.personKey).toBeNull();
+    await w.set('jobs', id, { customer_id: 1 });
+    // The first who asks notes whose it is: here staff, who are given the same link.
+    expect(await w.copy(id)).toBe(token);
+    expect((await w.open(token)).statusCode).toBe(200);
+    expect((await w.links().byHash(statusTokenHash(token)))!.personKey).toBe('1');
+    const copies = async () => (await w.call('desk', 'GET', `status-links/copies?connection=${w.h.connectionId}&table=${encodeURIComponent(await w.id('jobs'))}&row=${String(id)}`)).json();
+    expect(await copies()).toMatchObject({ moved: false, data: [{ name: 'desk' }] });
+    await w.set('jobs', id, { customer_id: 2 });
+    await dead(token);
+    // Staff read that it stopped, and nobody is named as having a link that works.
+    expect(await copies()).toEqual({ moved: true, data: [] });
+    const next = await w.copy(id);
+    expect(next).not.toBe(token);
+    expect(await copies()).toMatchObject({ moved: false, data: [{ name: 'desk' }] });
+    // Taken off everybody again, it is not the last one's to keep.
+    await w.set('jobs', id, { customer_id: null });
+    await dead(next);
+    // Two who open it as the first person is named: one note, and it opens for both.
+    const other = await job({ customer_id: null });
+    const both = await w.copy(other);
+    await w.set('jobs', other, { customer_id: 2 });
+    for (const res of await Promise.all([w.open(both), w.open(both), w.open(both)])) expect(res.statusCode, res.body).toBe(200);
+    expect((await w.links().byHash(statusTokenHash(both)))!.personKey).toBe('2');
+  });
+
+  it.skipIf(!available)('is not read out to an API key, whatever role it has', async () => {
+    const generated = generateApiKey();
+    await apiKeysRepo(w.h.meta).create({ name: 'script', prefix: generated.prefix, tokenHash: generated.tokenHash, roleId: (await rolesRepo(w.h.meta).findBySlug('workshop-desk'))!.id, createdBy: w.people.owner });
+    const by = { authorization: `Bearer ${generated.key}` };
+    const rows = await w.served.composed.app.inject({ method: 'GET', url: `/api/v1/data/${w.h.connectionId}/${encodeURIComponent(await w.id('jobs'))}/1`, headers: by });
+    expect(rows.statusCode, rows.body).toBe(200);
+    for (const what of ['', '/renew', '/end']) {
+      const res = await w.served.composed.app.inject({ method: 'POST', url: `/api/v1/status-links${what}`, headers: by, payload: { connection: w.h.connectionId, table: await w.id('jobs'), row: '1' } });
+      expect(res.statusCode, res.body).toBe(401);
+    }
+  });
+
+  it.skipIf(!available)('is no longer read out by somebody whose role was taken away meanwhile', async () => {
+    const roles = rolesRepo(w.h.meta);
+    const desk = (await roles.findBySlug('workshop-desk'))!.id;
+    await w.copy(1);
+    await roles.removeFromUser(w.people.desk, desk);
+    try {
+      for (const what of ['', '/renew', '/end'] as const) expect((await w.ask('desk', what, 1)).statusCode).toBe(403);
+      expect((await w.call('desk', 'GET', `status-links/pages?connection=${w.h.connectionId}&table=${encodeURIComponent(await w.id('jobs'))}`)).json()).toEqual({ data: [] });
+    } finally {
+      await roles.assignToUser(w.people.desk, desk);
+    }
+    expect((await w.ask('desk', '', 1)).statusCode).toBe(200);
   });
 
   it.skipIf(!available)('goes with a text the app names, given apart from its values', async () => {
@@ -496,11 +612,59 @@ describe.each(LEGS)('a status page by private link — %s', (dialect, available)
     expect((await w.ask('owner', '', 1)).statusCode).toBe(200);
   });
 
-  it.skipIf(!available)('ends with the app', async () => {
-    const res = await w.ask('owner', '', 1);
-    const token = tokenIn(res.json().data.link);
-    const install = (await manifestsRepo(w.h.meta, { encrypt: (v: string) => v, decrypt: (v: string) => v } as never).listByKey('workshop'))[0]!;
-    await w.h.meta.db.deleteFrom('adminium_manifests').where('id', '=', install.row.id).execute();
+  it.skipIf(!available)('ends with the person when they are erased, on their rows alone, and the erasure says how many', async () => {
+    await w.insert('customers', { id: 3, name: 'Cleo Gone', email: 'cleo@rider.dev', mobile: '+4915111111111' });
+    await w.insert('visits', { id: 30, customer_id: 3, total: '10.00' });
+    const [one, two, bens] = [await job({ customer_id: 3 }), await job({ customer_id: 3 }), await job({ customer_id: 2 })];
+    const visit = await w.call('owner', 'POST', 'status-links', { connection: w.h.connectionId, table: await w.id('visits'), row: '30' });
+    expect(visit.statusCode, visit.body).toBe(200);
+    const theirs = [await w.copy(one, 'owner'), await w.copy(two, 'owner'), tokenIn(visit.json().data.link)];
+    // A job that was theirs and is Ben's by now: its dead link still names them.
+    const moved = await job({ customer_id: 3 });
+    theirs.push(await w.copy(moved, 'owner'));
+    await w.set('jobs', moved, { customer_id: 2 });
+    const kept = await w.copy(bens, 'owner');
+    for (const token of theirs.slice(0, 3)) expect((await w.open(token)).statusCode).toBe(200);
+    const goes = async (address: string) => {
+      const preview = await w.call('owner', 'POST', 'privacy/erase/preview', { address });
+      expect(preview.statusCode, preview.body).toBe(200);
+      return (preview.json().data.goes as { kind: string; count: number }[]).find((item) => item.kind === 'status-links');
+    };
+    expect(await goes('cleo@rider.dev')).toEqual({ kind: 'status-links', count: 4 });
+    // A preview ends nothing.
+    expect((await w.open(theirs[0]!)).statusCode).toBe(200);
+    // A page that is switched off as they are erased: its links are taken too.
+    const manifests = manifestsRepo(w.h.meta, { encrypt: (v: string) => v, decrypt: (v: string) => v } as never);
+    const install = (await manifests.listByKey('workshop'))[0]!;
+    await manifests.setStatus(install.row.id, 'disabled');
+    expect(await goes('cleo@rider.dev')).toEqual({ kind: 'status-links', count: 4 });
+    await manifests.setStatus(install.row.id, 'installed');
+    const done = await w.call('owner', 'POST', 'privacy/erase', { address: 'cleo@rider.dev', confirm: 'cleo@rider.dev' });
+    expect(done.statusCode, done.body).toBe(200);
+    expect(done.json().data.counts['status-links']).toBe(4);
+    for (const token of theirs) {
+      await dead(token);
+      expect(await w.links().byHash(statusTokenHash(token))).toBeNull();
+    }
+    expect(await w.h.meta.db.selectFrom('adminium_status_links').selectAll().where('personKey', '=', '3').execute()).toEqual([]);
+    // The repair stays, as the shop's record, and Ben's link works on.
+    expect((await w.h.rows(`SELECT number FROM workshop_jobs WHERE id = ${String(one)}`))).toHaveLength(1);
+    expect((await w.open(kept)).statusCode).toBe(200);
+  });
+
+  it.skipIf(!available)('ends with the app: uninstalled as an owner does it, and not back with its next install', async () => {
+    const token = tokenIn((await w.ask('owner', '', 1)).json().data.link);
+    expect((await w.open(token)).statusCode).toBe(200);
+    const manifests = manifestsRepo(w.h.meta, { encrypt: (v: string) => v, decrypt: (v: string) => v } as never);
+    const before = (await manifests.listByKey('workshop'))[0]!.row.id;
+    const gone = await w.call('owner', 'DELETE', 'apps/workshop', { dropTables: false });
+    expect(gone.statusCode, gone.body).toBe(200);
+    await dead(token);
+    // The tables stayed with their rows, and the app is put on them again.
+    await w.h.stageApp({ ...workshopWithStages(), version: '9.0.0' });
+    const again = await w.h.install('workshop', '9.0.0', { existing: 'use' });
+    expect(again.statusCode, again.body).toBe(200);
+    expect((await manifests.listByKey('workshop'))[0]!.row.id).not.toBe(before);
     await dead(token);
     expect(await tidyStatusLinks(deps())).toBeGreaterThan(0);
     expect(await w.links().byHash(statusTokenHash(token))).toBeNull();

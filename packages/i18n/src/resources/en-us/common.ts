@@ -49,7 +49,8 @@ export default {
       "invalidIdentifier": "That sign-in name or email and password don’t match.",
       "passwordSetSubtitleName": "Sign in with your email or sign-in name and the password you just chose.",
       "haveCode": "Have a code?",
-      "idle": "You were signed out after a while without use. Nothing was left on screen."
+      "idle": "You were signed out after a while without use. Nothing was left on screen.",
+      "kept": "You are signed out, but saves that were never sent are still on this device. Close every other tab of this site to delete them."
     },
     "forgot": {
       "title": "Reset your password",
