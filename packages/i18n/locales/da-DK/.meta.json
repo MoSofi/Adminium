@@ -8123,6 +8123,10 @@
     "status": "mt",
     "srcHash": "7b13b407c9be"
   },
+  "common.demo.refused.size": {
+    "status": "mt",
+    "srcHash": "ca1bfa0d4c78"
+  },
   "common.desktop.chip.lanShare": {
     "srcHash": "32651de5cf51",
     "status": "mt"

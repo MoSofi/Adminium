@@ -1593,6 +1593,7 @@ export default {
       "full": "This demo is full right now. Try again in a few minutes.",
       "limit": "Too many demos were started from this network. Try again in an hour.",
       "notReady": "This demo is being updated. Try again in a few minutes.",
+      "size": "Your copy of this demo is full, so nothing more can be saved in it.",
       "setup": "This is a demo, so its setup cannot be changed. Records can.",
       "off": "This is switched off in the demo."
     },

@@ -2366,6 +2366,7 @@ export default {
       "full": "Cette démo est complète pour le moment. Réessayez dans quelques minutes.",
       "limit": "Trop de démos ont été lancées depuis ce réseau. Réessayez dans une heure.",
       "notReady": "Cette démo est en cours de mise à jour. Réessayez dans quelques minutes.",
+      "size": "Votre copie de cette démo est pleine : rien de plus ne peut y être enregistré.",
       "setup": "Ceci est une démo, sa configuration ne peut donc pas être modifiée. Les enregistrements, si.",
       "off": "Ceci est désactivé dans la démo."
     },

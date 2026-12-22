@@ -6,180 +6,42 @@
  *
  * Runs with TEST_POSTGRES_URL, whose login may make databases.
  */
-import { randomBytes } from 'node:crypto';
-import { mkdtemp, readdir, rm } from 'node:fs/promises';
+import { readdir } from 'node:fs/promises';
 import { get as httpGet, type IncomingMessage } from 'node:http';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { firstRun, settingsRepo, usersRepo } from '@adminium/meta';
+import { settingsRepo, usersRepo } from '@adminium/meta';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { openRuntime, type CliRuntime } from '../src/cli/runtime.js';
-import { composeServer, type ComposedServer } from '../src/compose.js';
-import { runIntrospection } from '../src/connections/introspect.js';
-import { enforceProfile, type Env } from '../src/config/env.js';
-import { COPIES_PER_HOUR, createDemoCopies, IDLE_MS, LIFE_MS, type ControlPool, type DemoCopies, type DemoCopiesOptions } from '../src/demo/copies.js';
 import { ABOUT_MS, DEMO_SCHEDULES } from '../src/demo/background.js';
 import { currentVisitor, runAs } from '../src/demo/context.js';
-import { seedBuiltinEmailTemplates } from '../src/email/builtins.js';
+import { COPIES_PER_HOUR, createDemoCopies, IDLE_MS, LIFE_MS, type DemoCopies, type DemoCopiesOptions } from '../src/demo/copies.js';
 import { DEMO_MAIL_FROM } from '../src/demo/outbox.js';
+import { checkSmtpHost, createSmtpTransport, emailSecretKey, resolveSmtpConfig } from '../src/email/config.js';
 import { emailSenderReady } from '../src/email/send-ready.js';
 import { enqueueEmail } from '../src/email/send.js';
-import { dsnFor } from '../src/demo/routing.js';
-import { checkSmtpHost, createSmtpTransport, emailSecretKey, resolveSmtpConfig } from '../src/email/config.js';
 import { openControlPool } from '../src/meta/store.js';
-import { makeEnv, TEST_SECRET } from './helpers.js';
+import { ACCOUNTS, Browser, DEMO_TEST_URL, DemoServer, ORIGIN, OWNER } from './demo-server.js';
+import { TEST_SECRET } from './helpers.js';
 
-const URL_ = process.env['TEST_POSTGRES_URL'] || undefined;
-const PASSWORD = 'a-long-enough-test-password-1!';
-const OWNER = { email: 'owner@example.com', password: PASSWORD };
-const ORIGIN = 'https://shop.demo.example.com';
-const ACCOUNTS = [{ label: 'Owner', ...OWNER }];
+describe.skipIf(DEMO_TEST_URL === undefined)('a public demo', () => {
+  const server = new DemoServer();
+  const { run, control } = server;
+  const at = (database: string): string => server.at(database);
+  const databases = () => server.databases();
 
-interface Answer {
-  status: number;
-  body: Record<string, unknown>;
-  cookies: { name: string; value: string }[];
-  setCookie: string;
-}
-
-describe.skipIf(URL_ === undefined)('a public demo', () => {
-  const run = randomBytes(4).toString('hex');
-  const [shop, template, control] = [`demot_${run}_shop`, `demot_${run}_template`, `demot_${run}_control`];
-  const at = (database: string): string => dsnFor(URL_ as string, { database, readOnly: false });
-  let admin: ControlPool;
-  let dir: string;
-  let env: Env;
-  let runtime: CliRuntime;
-  let composed: ComposedServer;
-  let connection: string;
-  /** The publishable key the shop's own pages carry. */
-  let pageKey: string;
-
-  async function start(from: Env): Promise<void> {
-    runtime = await openRuntime(from);
-    await firstRun(runtime.metaStore.meta);
-    composed = await composeServer({
-      env: from,
-      metaStore: runtime.metaStore,
-      manager: runtime.manager,
-      runService: runtime.runService,
-      applyService: runtime.applyService,
-      allowed: runtime.allowed,
-      ...(runtime.demo === undefined ? {} : { demo: runtime.demo }),
-      logger: false,
-      telemetry: false,
-    });
-    await composed.app.ready();
-    await composed.addOnsLoaded;
-  }
-  async function stop(): Promise<void> {
-    await composed.app.close();
-    await runtime.close();
-  }
-
-  /** One browser: its cookies, its token, its address. */
-  class Browser {
-    readonly jar = new Map<string, string>();
-    csrf = '';
-    constructor(readonly ip: string) {}
-    async send(method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE', url: string, payload?: object, headers: Record<string, string> = {}): Promise<Answer> {
-      const response = await composed.app.inject({
-        method,
-        url,
-        remoteAddress: this.ip,
-        headers: { host: 'shop.demo.example.com', cookie: [...this.jar].map(([name, value]) => `${name}=${value}`).join('; '), ...(this.csrf === '' ? {} : { 'x-csrf-token': this.csrf }), ...headers },
-        ...(payload === undefined ? {} : { payload }),
-      });
-      for (const cookie of response.cookies) this.jar.set(cookie.name, cookie.value);
-      return {
-        status: response.statusCode,
-        body: response.headers['content-type']?.toString().startsWith('application/json') === true ? response.json<Record<string, unknown>>() : {},
-        cookies: response.cookies,
-        setCookie: [response.headers['set-cookie'] ?? []].flat().join('\n'),
-      };
-    }
-    async signIn(): Promise<Answer> {
-      const answer = await this.send('POST', '/api/v1/auth/login', OWNER);
-      expect(answer.status, JSON.stringify(answer.body)).toBe(200);
-      this.csrf = String((((await this.send('GET', '/api/v1/bootstrap')).body['data'] ?? {}) as Record<string, unknown>)['csrfToken']);
-      return answer;
-    }
-    async things(): Promise<string[]> {
-      const answer = await this.send('GET', `/api/v1/data/${connection}/things?limit=50`);
-      expect(answer.status, JSON.stringify(answer.body)).toBe(200);
-      return (answer.body['data'] as { name: string }[]).map((row) => row.name).sort();
-    }
-  }
-
-  const databases = async (): Promise<string[]> =>
-    (await admin.query('select datname from pg_database where starts_with(datname, $1) order by 1', [`demo_${template}_`])).rows.map((row) => String(row['datname']));
-
-  beforeAll(async () => {
-    dir = await mkdtemp(join(tmpdir(), 'demo-mode-'));
-    admin = await openControlPool(URL_ as string);
-    for (const name of [shop, control]) await admin.query(`create database "${name}"`);
-    const seed = await openControlPool(at(shop));
-    await seed.query('create table things (id serial primary key, name text not null)');
-    await seed.query(`insert into things (name) values ('first'), ('second')`);
-    await seed.end();
-
-    const host = `${new URL(URL_ as string).hostname}:${new URL(URL_ as string).port || '5432'}`;
-    const base = { ADMINIUM_META_URL: at(shop), ADMINIUM_DATA_DIR: dir, ADMINIUM_DATABASE_HOSTS: host, HOST: '127.0.0.1', ADMINIUM_PUBLIC_API_ORIGINS: ORIGIN };
-    // The template is made as an operator makes it: an ordinary server set up on it, then stopped.
-    await start(makeEnv(base));
-    const set = await composed.app.inject({ method: 'POST', url: '/api/v1/setup/super-admin', payload: { ...OWNER, name: 'Owner' } });
-    expect(set.statusCode, set.body).toBe(201);
-    const maker = new Browser('192.0.2.1');
-    await maker.signIn();
-    const made = await maker.send('POST', '/api/v1/connections', { name: 'shop', engine: 'postgres', dsn: at(shop) });
-    expect(made.status, JSON.stringify(made.body)).toBeLessThan(300);
-    connection = String(made.body['id'] ?? (made.body['data'] as { id?: string } | undefined)?.id);
-    await runIntrospection({ manager: runtime.manager, meta: runtime.metaStore.meta, connectionId: connection });
-    await maker.things();
-    await settingsRepo(runtime.metaStore.meta).set('publicApi.enabled', true);
-    const key = await maker.send('POST', '/api/v1/public-keys', { name: 'Pages', connectionId: connection, access: [{ ref: 'things', methods: ['GET', 'POST'] }] });
-    expect(key.status, JSON.stringify(key.body)).toBe(201);
-    pageKey = String(key.body['token']);
-    // A template made on a server with mail and a model set up: neither is reached from a demo.
-    const mail = await maker.send('PUT', '/api/v1/settings/email', { smtp: { host: 'smtp.example.com', port: 587, user: '', from: 'Shop <shop@example.com>', secure: false } });
-    expect(mail.status, JSON.stringify(mail.body)).toBe(200);
-    expect(await resolveSmtpConfig(runtime.metaStore.meta, emailSecretKey(TEST_SECRET))).toMatchObject({ host: 'smtp.example.com' });
-    await seedBuiltinEmailTemplates(runtime.metaStore.meta);
-    await stop();
-    await admin.query(`create database "${template}" template "${shop}"`);
-
-    env = enforceProfile(
-      makeEnv({
-        ...base,
-        ADMINIUM_DEMO_MODE: 'on',
-        ADMINIUM_PUBLIC_ORIGIN: 'https://shop.demo.example.com',
-        ADMINIUM_DEMO_CONTROL_URL: at(control),
-        ADMINIUM_DEMO_TEMPLATE: template,
-        ADMINIUM_DEMO_ACCOUNTS: JSON.stringify(ACCOUNTS),
-        ADMINIUM_DEMO_MAX_COPIES: '20',
-      }),
-    );
-    await start(env);
-  }, 120_000);
-
-  afterAll(async () => {
-    await stop().catch(() => undefined);
-    for (const name of [...(await databases()), shop, template, control]) await admin.query(`drop database if exists "${name}" with (force)`);
-    await admin.end();
-    await rm(dir, { recursive: true, force: true });
-  }, 60_000);
+  beforeAll(() => server.setUp(), 120_000);
+  afterAll(() => server.tearDown(), 60_000);
 
   it('gives nobody a copy for looking around', async () => {
     const before = await databases();
-    const guest = new Browser('192.0.2.10');
+    const guest = new Browser(server, '192.0.2.10');
     expect((await guest.send('GET', '/api/v1/system/info')).body).toMatchObject({ demo: { accounts: ACCOUNTS }, smtpConfigured: true, networkFeaturesAllowed: false });
     expect((await guest.send('GET', '/api/v1/bootstrap')).cookies.map((cookie) => cookie.name)).not.toContain('adminium_demo');
     // The shop's own pages, read before anybody has a copy: nothing is noted down on the way, a key's last use included.
     for (let i = 0; i < 2; i += 1) {
-      const list = await guest.send('GET', '/api/v1/public/records/things', undefined, { authorization: `Bearer ${pageKey}`, origin: ORIGIN });
+      const list = await guest.send('GET', '/api/v1/public/records/things', undefined, { authorization: `Bearer ${server.pageKey}`, origin: ORIGIN });
       expect(list.status, JSON.stringify(list.body)).toBe(200);
       expect((list.body['data'] as unknown[]).length).toBe(2);
     }
@@ -187,18 +49,18 @@ describe.skipIf(URL_ === undefined)('a public demo', () => {
   });
 
   it('gives each visitor their own copy at the first thing they change, and neither sees the other', async () => {
-    const [ada, ben] = [new Browser('192.0.2.11'), new Browser('192.0.2.12')];
+    const [ada, ben] = [new Browser(server, '192.0.2.11'), new Browser(server, '192.0.2.12')];
     const signedIn = await ada.signIn();
     expect(signedIn.setCookie).toMatch(/adminium_demo=[\w-]{43}; Path=\/; Max-Age=86400; HttpOnly; SameSite=Lax; Secure/);
     await ben.signIn();
     expect(await ada.things()).toEqual(['first', 'second']);
-    const added = await ada.send('POST', `/api/v1/data/${connection}/things`, { values: { name: 'of Ada' } });
+    const added = await ada.send('POST', `/api/v1/data/${server.connection}/things`, { values: { name: 'of Ada' } });
     expect(added.status, JSON.stringify(added.body)).toBe(201);
-    expect((await ben.send('POST', `/api/v1/data/${connection}/things`, { values: { name: 'of Ben' } })).status).toBe(201);
+    expect((await ben.send('POST', `/api/v1/data/${server.connection}/things`, { values: { name: 'of Ben' } })).status).toBe(201);
     expect(await ada.things()).toEqual(['first', 'of Ada', 'second']);
     expect(await ben.things()).toEqual(['first', 'of Ben', 'second']);
 
-    const shared = await openControlPool(at(shop));
+    const shared = await openControlPool(at(server.shop));
     expect((await shared.query('select name from things order by id')).rows).toEqual([{ name: 'first' }, { name: 'second' }]);
     // No session either: what signing in wrote is in the copies alone.
     const sessions = Number((await shared.query(`select count(*)::int as n from adminium_sessions`)).rows[0]?.['n']);
@@ -211,25 +73,25 @@ describe.skipIf(URL_ === undefined)('a public demo', () => {
   it('keeps parallel requests of many visitors apart', async () => {
     const many = await Promise.all(
       Array.from({ length: 4 }, async (_, i) => {
-        const browser = new Browser(`198.51.100.${String(i + 1)}`);
+        const browser = new Browser(server, `198.51.100.${String(i + 1)}`);
         await browser.signIn();
         return browser;
       }),
     );
-    await Promise.all(many.flatMap((browser, i) => Array.from({ length: 5 }, (_, n) => browser.send('POST', `/api/v1/data/${connection}/things`, { values: { name: `v${String(i)} ${String(n)}` } }))));
+    await Promise.all(many.flatMap((browser, i) => Array.from({ length: 5 }, (_, n) => browser.send('POST', `/api/v1/data/${server.connection}/things`, { values: { name: `v${String(i)} ${String(n)}` } }))));
     const seen = await Promise.all(many.map((browser) => browser.things()));
     seen.forEach((names, i) => expect(names).toEqual(['first', 'second', ...Array.from({ length: 5 }, (_, n) => `v${String(i)} ${String(n)}`)]));
   });
 
   it('a live update and a dashboard number are one visitor’s, on a stream and on a socket', async () => {
-    const [ada, ben] = [new Browser('192.0.2.13'), new Browser('192.0.2.14')];
+    const [ada, ben] = [new Browser(server, '192.0.2.13'), new Browser(server, '192.0.2.14')];
     await ada.signIn();
     await ben.signIn();
-    const table = `${connection}:public.things`;
+    const table = `${server.connection}:public.things`;
     const channel = `widget-data:${table}`;
     const cookieOf = (browser: Browser): string => [...browser.jar].map(([name, value]) => `${name}=${value}`).join('; ');
     const heard: Record<string, string> = { adaStream: '', benStream: '', adaSocket: '', benSocket: '' };
-    const base = await composed.app.listen({ port: 0, host: '127.0.0.1' });
+    const base = await server.composed.app.listen({ port: 0, host: '127.0.0.1' });
     const stop_ = new AbortController();
     const sockets = await Promise.all(
       (
@@ -244,7 +106,7 @@ describe.skipIf(URL_ === undefined)('a public demo', () => {
         });
         expect(stream.statusCode).toBe(200);
         stream.on('data', (part: Buffer) => void (heard[`${name}Stream`] += part.toString())).on('error', () => undefined);
-        const socket = await composed.app.injectWS('/ws', { headers: { cookie: cookieOf(browser), host: 'shop.demo.example.com' } });
+        const socket = await server.composed.app.injectWS('/ws', { headers: { cookie: cookieOf(browser), host: 'shop.demo.example.com' } });
         socket.on('message', (raw: unknown) => void (heard[`${name}Socket`] += String(raw)));
         socket.send(JSON.stringify({ op: 'subscribe', channel }));
         return socket;
@@ -252,14 +114,14 @@ describe.skipIf(URL_ === undefined)('a public demo', () => {
     );
     await expect.poll(() => [heard['adaSocket'], heard['benSocket']].every((text) => text?.includes('"subscribed"'))).toBe(true);
 
-    const count = { descriptor: { connectionId: connection, source: { schema: 'public', name: 'things' }, shape: 'record-list', select: ['id', 'name'], limit: 50 } };
+    const count = { descriptor: { connectionId: server.connection, source: { schema: 'public', name: 'things' }, shape: 'record-list', select: ['id', 'name'], limit: 50 } };
     const named = async (browser: Browser): Promise<string> => {
       const answer = await browser.send('POST', '/api/v1/widget-data/query', count);
       expect(answer.status, JSON.stringify(answer.body)).toBe(200);
       return JSON.stringify(answer.body);
     };
     await named(ben);
-    const added = await ada.send('POST', `/api/v1/data/${connection}/things`, { values: { name: 'only Ada knows' } });
+    const added = await ada.send('POST', `/api/v1/data/${server.connection}/things`, { values: { name: 'only Ada knows' } });
     expect(added.status, JSON.stringify(added.body)).toBe(201);
     expect(await named(ada)).toContain('only Ada knows');
     expect(await named(ben)).not.toContain('only Ada knows');
@@ -273,31 +135,31 @@ describe.skipIf(URL_ === undefined)('a public demo', () => {
   });
 
   it('reads the setup once for everybody, and a visitor’s own from their copy when their work changed it', async () => {
-    const { meta } = runtime.metaStore;
-    const demo = runtime.demo as NonNullable<typeof runtime.demo>;
-    const [ada, ben] = [new Browser('192.0.2.15'), new Browser('192.0.2.16')];
+    const { meta } = server.runtime.metaStore;
+    const demo = server.demo;
+    const [ada, ben] = [new Browser(server, '192.0.2.15'), new Browser(server, '192.0.2.16')];
     await ada.signIn();
     await ben.signIn();
     const visitor = (browser: Browser) => demo.copies.visitor(browser.jar.get('adminium_demo') as string);
     const [a, b] = [await visitor(ada), await visitor(ben)];
-    const nameOf = () => meta.db.selectFrom('adminium_connections').select('name').where('id', '=', connection).executeTakeFirstOrThrow();
+    const nameOf = () => meta.db.selectFrom('adminium_connections').select('name').where('id', '=', server.connection).executeTakeFirstOrThrow();
     expect([await demo.routing.run(a, nameOf), await demo.routing.run(b, nameOf)]).toEqual([{ name: 'shop' }, { name: 'shop' }]);
-    await demo.routing.run(a, () => meta.db.updateTable('adminium_connections').set({ name: 'of Ada' }).where('id', '=', connection).execute());
+    await demo.routing.run(a, () => meta.db.updateTable('adminium_connections').set({ name: 'of Ada' }).where('id', '=', server.connection).execute());
     expect([await demo.routing.run(a, nameOf), await demo.routing.run(b, nameOf)]).toEqual([{ name: 'of Ada' }, { name: 'shop' }]);
   });
 
   it('runs what a visitor queued on their own copy, and keeps its file in a folder that goes with it', async () => {
-    const [ada, ben] = [new Browser('192.0.2.17'), new Browser('192.0.2.18')];
+    const [ada, ben] = [new Browser(server, '192.0.2.17'), new Browser(server, '192.0.2.18')];
     await ada.signIn();
     await ben.signIn();
-    await ada.send('POST', `/api/v1/data/${connection}/things`, { values: { name: 'exported by Ada' } });
-    const asked = await ada.send('POST', '/api/v1/exports', { connectionId: connection, source: { kind: 'table', table: 'things' }, format: 'csv' });
+    await ada.send('POST', `/api/v1/data/${server.connection}/things`, { values: { name: 'exported by Ada' } });
+    const asked = await ada.send('POST', '/api/v1/exports', { connectionId: server.connection, source: { kind: 'table', table: 'things' }, format: 'csv' });
     expect(asked.status, JSON.stringify(asked.body)).toBe(202);
     const id = String((asked.body['data'] as { id: string }).id);
     const state = async (browser: Browser) => browser.send('GET', `/api/v1/exports/${id}`);
     await expect.poll(async () => ((await state(ada)).body['data'] as { status: string }).status, { timeout: 15_000 }).toBe('ready');
     expect((await state(ben)).status).toBe(404);
-    const file = await composed.app.inject({
+    const file = await server.composed.app.inject({
       method: 'GET',
       url: `/api/v1/exports/${id}/download`,
       headers: { host: 'shop.demo.example.com', cookie: [...ada.jar].map(([name, value]) => `${name}=${value}`).join('; ') },
@@ -305,41 +167,41 @@ describe.skipIf(URL_ === undefined)('a public demo', () => {
     expect(file.statusCode, file.body).toBe(200);
     expect(file.body).toContain('exported by Ada');
 
-    const demo = runtime.demo as NonNullable<typeof runtime.demo>;
-    const folder = join(dir, 'demo', demo.copies.visitor(ada.jar.get('adminium_demo') as string)?.id as string);
+    const demo = server.demo;
+    const folder = join(server.dir, 'demo', demo.copies.visitor(ada.jar.get('adminium_demo') as string)?.id as string);
     expect((await readdir(folder)).length).toBe(1);
     // Nothing of it in the files everybody's content came with, nor in the shared jobs.
-    expect(await readdir(join(dir, 'files')).catch(() => [])).toEqual([]);
-    const shared = await openControlPool(at(shop));
+    expect(await readdir(join(server.dir, 'files')).catch(() => [])).toEqual([]);
+    const shared = await openControlPool(at(server.shop));
     expect((await shared.query(`select id from adminium_jobs where kind = 'export-run'`)).rows).toEqual([]);
     await shared.end();
   });
 
   it('fires a schedule once for each visitor who is about, as them; one a demo has no use for stays off', async () => {
-    const { scheduler } = composed.jobs;
+    const { scheduler } = server.composed.jobs;
     for (const name of DEMO_SCHEDULES) expect(scheduler.names(), name).toContain(name);
     expect(await scheduler.trigger('retention-gc')).toEqual({ status: 'skipped-held' });
-    const demo = runtime.demo as NonNullable<typeof runtime.demo>;
+    const demo = server.demo;
     const about = demo.copies.about(ABOUT_MS);
     expect(about.length).toBeGreaterThan(1);
     const ticked: (string | undefined)[] = [];
     const databases_: string[] = [];
     await demo.background.each(async () => {
       ticked.push(currentVisitor()?.id);
-      databases_.push((await sql<{ name: string }>`select current_database() as name`.execute(runtime.metaStore.meta.db)).rows[0]?.name ?? '');
+      databases_.push((await sql<{ name: string }>`select current_database() as name`.execute(server.runtime.metaStore.meta.db)).rows[0]?.name ?? '');
     });
     expect(ticked.sort()).toEqual(about.map((who) => who.id).sort());
     expect(databases_.sort()).toEqual(about.map((who) => who.database).sort());
   });
 
   it('keeps every mail and text for the visitor whose work wrote it, and sends none', async () => {
-    const demo = runtime.demo as NonNullable<typeof runtime.demo>;
-    const [ada, ben] = [new Browser('192.0.2.27'), new Browser('192.0.2.28')];
+    const demo = server.demo;
+    const [ada, ben] = [new Browser(server, '192.0.2.27'), new Browser(server, '192.0.2.28')];
     await ada.signIn();
     await ben.signIn();
     const who = demo.copies.visitor(ada.jar.get('adminium_demo') as string);
-    const { meta } = runtime.metaStore;
-    const secret = env.ADMINIUM_SECRET;
+    const { meta } = server.runtime.metaStore;
+    const secret = server.env.ADMINIUM_SECRET;
     await runAs(who, async () => {
       expect(await emailSenderReady(meta, secret)).toBe(true);
       const job = await enqueueEmail({ meta, secret }, { to: 'guest@example.com', templateKey: 'password-reset', vars: { appName: 'Ada <b>Shop</b>', name: 'Guest', resetUrl: 'https://shop.demo.example.com/reset/x', expiresInMinutes: '30' } });
@@ -351,10 +213,10 @@ describe.skipIf(URL_ === undefined)('a public demo', () => {
     const { newest, message } = await latest(ada);
     expect(message).toMatchObject({ kind: 'email' });
     expect(await latest(ben)).toEqual({ count: 0, newest: null, message: null });
-    expect(await latest(new Browser('192.0.2.29'))).toEqual({ count: 0, newest: null, message: null });
+    expect(await latest(new Browser(server, '192.0.2.29'))).toEqual({ count: 0, newest: null, message: null });
 
     const open = (browser: Browser, url: string, language = 'en') =>
-      composed.app.inject({ method: 'GET', url, headers: { host: 'shop.demo.example.com', accept: 'text/html', 'accept-language': language, cookie: [...browser.jar].map(([name, value]) => `${name}=${value}`).join('; ') } });
+      server.composed.app.inject({ method: 'GET', url, headers: { host: 'shop.demo.example.com', accept: 'text/html', 'accept-language': language, cookie: [...browser.jar].map(([name, value]) => `${name}=${value}`).join('; ') } });
     const list = await open(ada, '/x/demo/outbox', 'de');
     expect(list.statusCode).toBe(200);
     expect(list.body).toContain('Postausgang');
@@ -376,25 +238,25 @@ describe.skipIf(URL_ === undefined)('a public demo', () => {
   });
 
   it('work that has lost its visitor cannot write into what everybody sees', async () => {
-    const { meta } = runtime.metaStore;
+    const { meta } = server.runtime.metaStore;
     const write = () => usersRepo(meta).findByEmail(OWNER.email).then(() => sql`update adminium_users set name = 'Somebody'`.execute(meta.db));
     await expect(write(), 'outside any request').rejects.toMatchObject({ code: '25006' });
-    await expect(runtime.demo?.routing.run(null, write), 'somebody with no copy').rejects.toMatchObject({ code: '25006' });
+    await expect(server.runtime.demo?.routing.run(null, write), 'somebody with no copy').rejects.toMatchObject({ code: '25006' });
     expect((await usersRepo(meta).findByEmail(OWNER.email))?.name).toBe('Owner');
   });
 
   it('the setup is locked: a refused write names why, makes no copy, and changes nothing for the owner either', async () => {
     const before = await databases();
-    const stranger = new Browser('192.0.2.20');
+    const stranger = new Browser(server, '192.0.2.20');
     const refusal = { error: { code: 'OFF_BY_OPERATOR', details: { question: 'setupWrites', reason: 'demo-mode' } } };
     expect(await stranger.send('POST', '/api/v1/setup/super-admin', { ...OWNER, name: 'Me' })).toMatchObject({ status: 403, body: refusal });
     expect(await databases()).toEqual(before);
 
-    const owner = new Browser('192.0.2.21');
+    const owner = new Browser(server, '192.0.2.21');
     await owner.signIn();
     for (const [method, url] of [
       ['POST', '/api/v1/connections'],
-      ['DELETE', `/api/v1/connections/${connection}`],
+      ['DELETE', `/api/v1/connections/${server.connection}`],
       ['POST', '/api/v1/apps/install'],
       ['POST', '/api/v1/users'],
       ['PUT', '/api/v1/settings/email'],
@@ -408,26 +270,26 @@ describe.skipIf(URL_ === undefined)('a public demo', () => {
   });
 
   it('hands no mail to a mail server, whatever the template has saved', async () => {
-    expect(await settingsRepo(runtime.metaStore.meta).get('email.smtp')).toMatchObject({ host: 'smtp.example.com' });
-    expect(await resolveSmtpConfig(runtime.metaStore.meta, emailSecretKey(TEST_SECRET))).toEqual({ host: 'demo.invalid', port: 465, user: '', pass: '', from: DEMO_MAIL_FROM, secure: true });
-    expect(createSmtpTransport({ host: 'smtp.example.com', port: 465, user: '', pass: '', from: 'a@example.com', secure: true })).toBe(runtime.demo?.outbox.transport);
+    expect(await settingsRepo(server.runtime.metaStore.meta).get('email.smtp')).toMatchObject({ host: 'smtp.example.com' });
+    expect(await resolveSmtpConfig(server.runtime.metaStore.meta, emailSecretKey(TEST_SECRET))).toEqual({ host: 'demo.invalid', port: 465, user: '', pass: '', from: DEMO_MAIL_FROM, secure: true });
+    expect(createSmtpTransport({ host: 'smtp.example.com', port: 465, user: '', pass: '', from: 'a@example.com', secure: true })).toBe(server.runtime.demo?.outbox.transport);
     await expect(checkSmtpHost('smtp.example.com')).rejects.toThrow('hands no mail');
   });
 
   it('a restarted server knows its visitors again, and one made from another version starts them afresh', async () => {
-    const back = new Browser('192.0.2.30');
+    const back = new Browser(server, '192.0.2.30');
     await back.signIn();
-    await back.send('POST', `/api/v1/data/${connection}/things`, { values: { name: 'kept' } });
-    await stop();
-    await start(env);
+    await back.send('POST', `/api/v1/data/${server.connection}/things`, { values: { name: 'kept' } });
+    await server.stop();
+    await server.start(server.env);
     expect(await back.things()).toContain('kept');
     const control_ = await openControlPool(at(control));
     await control_.query(`update demo_visitors set build = 'older'`);
     await control_.end();
-    await stop();
-    await start(env);
+    await server.stop();
+    await server.start(server.env);
     expect(await databases()).toEqual([]);
-    expect((await back.send('GET', `/api/v1/data/${connection}/things`)).status).toBe(401);
+    expect((await back.send('GET', `/api/v1/data/${server.connection}/things`)).status).toBe(401);
     await back.signIn();
     expect(await back.things()).toEqual(['first', 'second']);
   }, 60_000);
@@ -441,16 +303,16 @@ describe.skipIf(URL_ === undefined)('a public demo', () => {
       openControlPool(at(control)).then((pool) =>
         createDemoCopies({ pool, routing: { forget: (name) => Promise.resolve(void forgotten.push(name)) }, template: mineOf, version: '1.0.0', maxCopies: 1000, now: () => clock, ...over }),
       );
-    const own = async () => (await admin.query('select datname from pg_database where starts_with(datname, $1)', [`demo_${mineOf}_`])).rows.map((row) => String(row['datname']));
+    const own = async () => (await server.admin.query('select datname from pg_database where starts_with(datname, $1)', [`demo_${mineOf}_`])).rows.map((row) => String(row['datname']));
 
     beforeAll(async () => {
-      await admin.query(`create database "${mineOf}"`);
+      await server.admin.query(`create database "${mineOf}"`);
       copies = await open();
       await copies.open();
     }, 30_000);
     afterAll(async () => {
       await copies.close();
-      for (const name of [...(await own()), mineOf]) await admin.query(`drop database if exists "${name}" with (force)`);
+      for (const name of [...(await own()), mineOf]) await server.admin.query(`drop database if exists "${name}" with (force)`);
     }, 30_000);
 
     it('a cookie opens its own copy; the list holds only its hash', async () => {

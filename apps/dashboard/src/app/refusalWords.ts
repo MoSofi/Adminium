@@ -6,7 +6,8 @@
  * budget (429 `RATE_LIMITED`, `details.scope: 'instance'`), and the operator's
  * check of uploaded packages (`SERVER_CODE_NOT_ALLOWED`,
  * `UPLOAD_LIMIT_REACHED`, `PACKAGE_UNDER_REVIEW`), and a public demo with no
- * copy to give (`DEMO_FULL`, `DEMO_LIMIT`, `DEMO_NOT_READY`).
+ * copy to give (`DEMO_FULL`, `DEMO_LIMIT`, `DEMO_NOT_READY`) or a full one
+ * (`DEMO_SIZE`).
  *
  * Loaded only when such an answer first arrives, or when `/system/info`
  * shows switches turned off (`refusals.ts`), and installed as every
@@ -26,6 +27,7 @@ export function refusalWords(code: string, details: unknown): string | null {
   if (code === 'OFF_BY_OPERATOR') return offByOperatorWords(typeof facts.question === 'string' ? facts.question : '', typeof facts.reason === 'string' ? facts.reason : undefined);
   if (code === 'SERVER_CODE_NOT_ALLOWED' || code === 'UPLOAD_LIMIT_REACHED' || code === 'PACKAGE_UNDER_REVIEW') return packageCheckWords(code, details);
   if (code === 'DEMO_FULL') return t('demo.refused.full', 'This demo is full right now. Try again in a few minutes.');
+  if (code === 'DEMO_SIZE') return t('demo.refused.size', 'Your copy of this demo is full, so nothing more can be saved in it.');
   if (code === 'DEMO_LIMIT') return t('demo.refused.limit', 'Too many demos were started from this network. Try again in an hour.');
   if (code === 'DEMO_NOT_READY') return t('demo.refused.notReady', 'This demo is being updated. Try again in a few minutes.');
   if (code === 'RATE_LIMITED' && facts.scope === 'instance' && typeof facts.retryAfterSeconds === 'number') {
