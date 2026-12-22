@@ -300,6 +300,7 @@ describe.each(LEGS)('passes — %s', (dialect, available) => {
     const read = async (cookie: string, path = '') => app().inject({ method: 'GET', url: `/api/v1/public/records/places${path}`, remoteAddress: from(), headers: { authorization: `Bearer ${kioskToken}`, ...same, cookie } });
     const listed = await read(cookies.ottensen);
     expect(listed.statusCode, listed.body).toBe(200);
+    expect(listed.headers['cache-control']).toBe('no-store');
     expect((listed.json() as { data: Doc[] }).data.map((one) => one['name'])).toEqual(['Ottensen']);
     expect((await read(cookies.ottensen, '/1')).statusCode).toBe(200);
     expect((await read(cookies.ottensen, '/2')).statusCode).toBe(404);

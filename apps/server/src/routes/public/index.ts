@@ -2366,6 +2366,8 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
       fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such resource.');
       return null;
     }
+    // One address, another answer for whoever signs the screen in next: never kept.
+    if (resource?.ofStaff === true) personal.add(request);
     /*
      * A GUARDIAN ACTING FOR A STUDENT. Checked first, and the session handed
      * on is the student's for this one request: `ok` is the request's own, so
