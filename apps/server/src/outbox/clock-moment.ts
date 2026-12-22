@@ -53,3 +53,13 @@ export function clockMoment(day: (typeof WEEK_DAYS)[number] | undefined, at: str
   if (candidate > now) return wallOn(daysBefore(today, back + (day === undefined ? 1 : 7)), at, zone)?.getTime() ?? null;
   return candidate;
 }
+
+/** The calendar week (Monday to Sunday) or, with no `weekly`, the day that `moment` is in on the clock of `zone`: one mail each. */
+export function clockSpan(weekly: boolean, moment: number, zone: string): { from: number; to: number } {
+  const today = venueClock(new Date(moment), zone).day;
+  const first = weekly ? daysBefore(today, weekdayOf(today) - 1) : today;
+  // A midnight a clock change skips is the hour after it.
+  const start = (day: string): number | null => (wallOn(day, '00:00', zone) ?? wallOn(day, '01:00', zone))?.getTime() ?? null;
+  const from = start(first) ?? moment;
+  return { from, to: start(daysBefore(first, weekly ? -7 : -1)) ?? from + (weekly ? 7 : 1) * 24 * 3_600_000 };
+}

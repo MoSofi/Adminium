@@ -14,7 +14,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 
 import { readerMail } from '../../../packages/manifest/test/reader-mail-fixture.js';
 import { createWriteService } from '../src/crud/write-service.js';
-import { clockMoment } from '../src/outbox/clock-moment.js';
+import { clockMoment, clockSpan } from '../src/outbox/clock-moment.js';
 import { createOutboxProducers } from '../src/outbox/producers.js';
 import { NOT_THEIRS, NOTHING_TO_TELL } from '../src/outbox/sender.js';
 import { createPublicViews } from '../src/public-api/runtime.js';
@@ -27,6 +27,24 @@ vi.mock('../src/version.js', () => ({ APP_VERSION: '0.4.11' }));
 const DAY = 86_400_000;
 const MINUTE = 60_000;
 const when = (ms: number): string => new Date(ms).toISOString().slice(0, 19).replace('T', ' ');
+
+describe('one mail a week or a day, on the venue’s clock', () => {
+  const span = (weekly: boolean, moment: string, zone: string) => {
+    const { from, to } = clockSpan(weekly, Date.parse(moment), zone);
+    return [new Date(from).toISOString(), new Date(to).toISOString()];
+  };
+  it('is Monday to Sunday, and midnight to midnight', () => {
+    expect(span(true, '2026-12-23T09:00:00Z', 'UTC')).toEqual(['2026-12-21T00:00:00.000Z', '2026-12-28T00:00:00.000Z']);
+    expect(span(false, '2026-12-23T08:00:00Z', 'UTC')).toEqual(span(false, '2026-12-23T21:00:00Z', 'UTC'));
+    // Late on a Sunday in Berlin is still that week there, though Monday has not come in London either.
+    expect(span(true, '2026-12-27T22:30:00Z', 'Europe/Berlin')).toEqual(['2026-12-20T23:00:00.000Z', '2026-12-27T23:00:00.000Z']);
+    expect(span(true, '2026-12-27T23:30:00Z', 'Europe/Berlin')[0]).toBe('2026-12-27T23:00:00.000Z');
+  });
+  it('keeps to the clock where it is changed: a day of 23 hours, and one with no midnight', () => {
+    expect(span(false, '2026-03-29T12:00:00Z', 'Europe/Berlin')).toEqual(['2026-03-28T23:00:00.000Z', '2026-03-29T22:00:00.000Z']);
+    expect(span(false, '2026-09-06T15:00:00Z', 'America/Santiago')).toEqual(['2026-09-06T04:00:00.000Z', '2026-09-07T03:00:00.000Z']);
+  });
+});
 
 describe.each(LEGS)('mail judged for its reader — %s', (dialect, available) => {
   let h: InvoicingHarness & { reply: Record<string, unknown> };
@@ -165,6 +183,14 @@ describe.each(LEGS)('mail judged for its reader — %s', (dialect, available) =>
     const [mail] = await mails();
     expect(mail!.subject).toBe('Note [] Hello wheat');
     expect(`${mail!.text}${mail!.html}`).not.toContain('spam score');
+    // The post the comment is under, by its own name or through the comment; and any other row the message names.
+    for (const name of ['post.desk_note', 'post.title', 'comment.post.title', 'author.email', 'customer.email']) {
+      await h.rows('delete from messages');
+      await h.meta.db.updateTable('adminium_email_templates').set({ subject: `Note [{{${name}}}]` }).where('id', '=', stored.id).execute();
+      await queue('answered', 1, 1);
+      await send();
+      for (const one of await mails()) expect(one.subject, name).toBe('Note []');
+    }
     await h.meta.db.updateTable('adminium_email_templates').set({ subject: row.subject }).where('id', '=', stored.id).execute();
   });
 
@@ -235,6 +261,14 @@ describe.each(LEGS)('mail judged for its reader — %s', (dialect, available) =>
     // The week after, it is.
     await fresh().scan(monday + 8 * DAY + 61 * MINUTE);
     expect(await people('weekly')).toHaveLength(8);
+    // Moved on to the Friday of that week, more than half a week after: this week's went.
+    await h.rows(`update settings set weekly_day = 'friday', weekly_at = '21:00'`);
+    await fresh().scan(monday + 11 * DAY + 13 * 60 * MINUTE + MINUTE);
+    expect(await people('weekly')).toHaveLength(8);
+    // Back to the Monday, days after that: a week of its own, though the last went six days before.
+    await h.rows(`update settings set weekly_day = 'monday', weekly_at = '08:00'`);
+    await fresh().scan(monday + 14 * DAY + MINUTE);
+    expect(await people('weekly')).toHaveLength(12);
   });
 
   it.skipIf(!available)('waits while nobody can say who may read it, and fails once the page is gone', async () => {

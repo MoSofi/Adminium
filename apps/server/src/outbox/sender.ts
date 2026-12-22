@@ -1128,13 +1128,15 @@ export function createOutboxSender(deps: OutboxSenderDeps): OutboxSender {
       const found = await rowOf(db, view, tableId, row[column]);
       if (tableId === undefined || found === null) continue;
       const table = view.table(tableId);
+      // Judged for its reader: the row they may read, and nothing of any other, which nobody asked about for them. A template that names one has no value for it, and the mail does not go.
+      if (judged !== undefined && !(judged.table.id === table.id && table.primaryKey.every((column) => String(judged.pk[column]) === String(found[column])))) continue;
       const record = theirs(table, found);
       await put(name, table, record);
       linked.push({ name, table, record });
     }
     // One hop further: what a linked row points at, under it and — first come — on its own.
     const own = new Set(links.map(([name]) => name));
-    for (const { name, table, record } of linked) {
+    for (const { name, table, record } of judged === undefined ? linked : []) {
       for (const column of table.columns.keys()) {
         if (!column.endsWith('_id') || record[column] === null || record[column] === undefined) continue;
         const targetId = referenced(view, table.id, column);
@@ -1151,7 +1153,7 @@ export function createOutboxSender(deps: OutboxSenderDeps): OutboxSender {
     }
 
     // The changed row as it was (a stay's old dates, its old total): `{{was.<column>}}`, in each of the column's forms.
-    const kept = keptBefore(box, view, row);
+    const kept = judged === undefined ? keptBefore(box, view, row) : null;
     if (kept !== null) {
       // A column marked secret or personal since it was kept prints empty, in every form: never what was kept.
       const blank = kept.columns.filter((column) => {

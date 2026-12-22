@@ -88,7 +88,7 @@ import type { Dialect } from '@adminium/engine';
 import { EACH_MOST, isTextKind, removalTableOf, EVERY_ROWS_MOST, STAFF_MOST, resendAddressOf, sameDecimal, type Outbox, type OutboxProducer, type SettingSource } from '@adminium/manifest';
 import { eachRecipients } from './each.js';
 import { staffRecipients, type StaffRecipient } from './staff-recipients.js';
-import { clockMoment, clockOf } from './clock-moment.js';
+import { clockMoment, clockOf, clockSpan } from './clock-moment.js';
 import { appOutboxesRepo, appTablesRepo, connectionTenantConfig, manifestsRepo, membershipsRepo, outboxDayCountsRepo, usersRepo, type AppOutboxRow, type MetaDb } from '@adminium/meta';
 import { dayKey } from '../sms/send/policy.js';
 
@@ -529,8 +529,8 @@ export function createOutboxProducers(deps: OutboxDeps): OutboxProducers {
     row: Row,
     opts: {
       at?: number | undefined;
-      /** A message of this kind so near to `at` is this one: the day or the hour a setting holds was changed after it went. */
-      near?: number | undefined;
+      /** A message of this kind due in this time is this one: the day or the hour a setting holds was changed after it went. */
+      within?: { from: number; to: number } | undefined;
       now: number;
       before?: Row | null | undefined;
       /** The person the message goes to, named by the caller rather than read from the row (a new link asked for by its person). */
@@ -621,7 +621,8 @@ export function createOutboxProducers(deps: OutboxDeps): OutboxProducers {
       if (at !== undefined && cols.due !== undefined) {
         // A reminder is the same one within a second of the same moment: a stored
         // instant may carry microseconds a JavaScript date cannot.
-        seen = seen.where(cols.due as never, '>', bound(outbox, cols.due, at - (opts.near ?? 1_000), handle.dialect) as never).where(cols.due as never, '<', bound(outbox, cols.due, at + (opts.near ?? 1_000), handle.dialect) as never);
+        const { from, to } = opts.within ?? { from: at - 1_000, to: at + 1_000 };
+        seen = seen.where(cols.due as never, '>', bound(outbox, cols.due, from - 1, handle.dialect) as never).where(cols.due as never, '<', bound(outbox, cols.due, to, handle.dialect) as never);
       } else if (producer.batchMinutes !== undefined && cols.due !== undefined) {
         // One per window: a message still waiting for its window to close takes this one in.
         seen = seen.where(cols.status as never, 'in', ['queued', 'held'] as never).where(cols.due as never, '>', bound(outbox, cols.due, now, handle.dialect) as never);
@@ -919,7 +920,7 @@ export function createOutboxProducers(deps: OutboxDeps): OutboxProducers {
    * One message about `row`, or — with `each` — one to each of the people its links reach, each their own (a class
    * tomorrow told to every member). Answers how many were queued.
    */
-  async function queueEach(box: LiveOutbox, view: SnapshotView, producer: OutboxProducer, source: ResolvedTable, row: Row, opts: { at?: number | undefined; near?: number | undefined; now: number; before?: Row | null | undefined }): Promise<number> {
+  async function queueEach(box: LiveOutbox, view: SnapshotView, producer: OutboxProducer, source: ResolvedTable, row: Row, opts: { at?: number | undefined; within?: { from: number; to: number } | undefined; now: number; before?: Row | null | undefined }): Promise<number> {
     if (producer.staff !== undefined) {
       const handle = await deps.manager.data(box.connectionId);
       // The staff are reached from the row the message is about: the source row, or the row a child source's link names.
@@ -966,8 +967,8 @@ export function createOutboxProducers(deps: OutboxDeps): OutboxProducers {
       const clock = await clockOf(producer.every, settingReader(deps.meta, db, view, box.connectionId));
       const moment = clock === null ? null : clockMoment(clock.day, clock.at, zone, now);
       if (moment === null || now - moment > 24 * HOUR) continue;
-      // A day or an hour changed in the settings after this time's went: not told twice for it.
-      const near = !set ? undefined : producer.every.day === undefined ? 12 * HOUR : 4 * 24 * HOUR;
+      // A day or an hour changed in the settings after this time's went: one a calendar week or day on the venue's clock, whatever they were changed to.
+      const within = set ? clockSpan(producer.every.day !== undefined, moment, zone) : undefined;
       const done = `${box.connectionId}|${box.appKey}|${String(index)}`;
       if (everyDone.get(done) === moment) continue;
       let source: ResolvedTable;
@@ -990,7 +991,7 @@ export function createOutboxProducers(deps: OutboxDeps): OutboxProducers {
         for (const row of rows) {
           after = row[key];
           if (!holds(producer.every.where, row)) continue;
-          queued += await queueEach(box, view, producer, source, row, { at: moment, near, now });
+          queued += await queueEach(box, view, producer, source, row, { at: moment, within, now });
           told += 1;
           if (told >= EVERY_ROWS_MOST) break;
         }

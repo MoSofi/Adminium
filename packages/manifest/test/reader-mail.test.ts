@@ -58,6 +58,20 @@ describe('a mail judged for its reader', () => {
     expect(said((doc) => (content(doc, 1).blocks[1]!.data['row'] = { title: '{{row.space.name}}' }))).toContain('"posts" has no column "space"');
   });
 
+  it('prints nothing of another row: the one it points at, or another the message names', () => {
+    for (const name of ['post.title', 'comment.post.title', 'author.name', 'customer.name']) {
+      expect(said((doc) => (content(doc, 0).subject = `Re: {{${name}}}`)), name).toContain(`"${name}" is read past the entry`);
+    }
+    // The person it goes to is theirs to be called by, and a mail judged for nobody prints as before.
+    expect(said((doc) => (content(doc, 0).subject = 'For {{recipient.first_name}}'))).toBe('');
+    expect(
+      said((doc) => {
+        delete producer(doc, 'answered')['readsAs'];
+        content(doc, 0).subject = 'Re: {{post.title}}';
+      }),
+    ).toBe('');
+  });
+
   it('orders and bounds a list only by what the entry shows', () => {
     expect(said((doc) => (from(doc)['orderBy'] = 'hidden.desc'))).toContain('the entry "feed" does not show "hidden"');
     expect(said((doc) => (from(doc)['since'] = { column: 'title', days: 7 }))).toContain('"posts.title" is no date');

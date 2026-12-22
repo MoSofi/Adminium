@@ -244,10 +244,21 @@ export function readerMailIssues(
     // What it prints of that row is what the entry shows of it.
     const shown = new Set(found.entry.select ?? []);
     const named = Object.entries(links).filter(([, column]) => column === producer.link).map(([name]) => name);
+    // Rows the mail could print past the entry: another link's, and what a linked row points at, under its own name.
+    const reached = new Set(Object.keys(links).filter((name) => !named.includes(name)));
+    for (const column of Object.values(links)) {
+      const table = index.column(box.table, column)?.references;
+      for (const one of table === undefined ? [] : (index.table(table)?.columns ?? [])) if (one.type === 'fk' && one.ref.endsWith('_id') && links[one.ref.slice(0, -3)] === undefined) reached.add(one.ref.slice(0, -3));
+    }
     for (const [locale, content] of Object.entries(template.locales)) {
       const said = new Set(
         namesIn([content.subject, content.preheader, content.footer, content.blocks]).flatMap((name) => {
-          const [head, column] = name.split('.');
+          const [head, column, next] = name.split('.');
+          const hop = named.includes(head!) && column !== undefined && next !== undefined && !index.has(linked!, column) && index.column(linked!, `${column}_id`)?.type === 'fk';
+          if (hop || (reached.has(head!) && column !== undefined)) {
+            out.push({ path: ['emailTemplates', t, 'locales', locale], message: `the email of "${producer.kind}" is judged for its reader (readsAs), so it prints the row it is about and nothing of another: "${name}" is read past the entry` });
+            return [];
+          }
           if (!named.includes(head!) || column === undefined) return [];
           if (column === 'time_range') return ['starts_at', 'ends_at'].filter((one) => index.has(linked!, one));
           return index.has(linked!, column) ? [column] : [];
