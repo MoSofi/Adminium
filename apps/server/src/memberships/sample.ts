@@ -79,6 +79,21 @@ const dayStart = (day: string, zone: string, after = false): number | null => {
   return wallTimeToInstant(`${next} 00:00`, zone)?.getTime() ?? null;
 };
 
+/**
+ * When a sample member joined, as the row tells it: the moment its terms were
+ * accepted, else its start, else the first day of its first period. The 14
+ * days to withdraw and a minimum term are counted from here: taken as the day
+ * the sample was added, somebody who joined in April could still withdraw. A
+ * sign-up still open was made now, and no row joined later than now.
+ */
+function joinedAt(entry: MembershipEntry, row: Record<string, unknown>, status: MembershipStatus, periods: readonly { line: Record<string, unknown> }[], zone: string, now: number): number {
+  if (status === 'pending') return now;
+  const { legal, startsAt } = entry.member;
+  const first = periods.map(({ line }) => dayText(line[entry.periods.start])).filter((day) => day !== null).sort()[0];
+  const told = (legal === undefined ? null : momentOf(row[legal.acceptedAt])) ?? (startsAt === undefined ? null : momentOf(row[startsAt])) ?? (first === undefined ? null : dayStart(first, zone));
+  return told === null ? now : Math.min(told, now);
+}
+
 /** Let what else waits for this thread run between two rows. */
 const giveWay = (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
 
@@ -137,6 +152,7 @@ export async function recordSampleMembers(
         told('its plan does not read whole');
         continue;
       }
+      const joined = joinedAt(entry, row, status, periodsOf.get(memberKey) ?? [], zone, Date.now());
       const started = await repo.start({
         ...name,
         customerKey,
@@ -155,7 +171,7 @@ export async function recordSampleMembers(
         ...(member.legal === undefined
           ? {}
           : { legalVersion: row[member.legal.version] == null ? null : String(row[member.legal.version]), legalAcceptedAt: momentOf(row[member.legal.acceptedAt]), earlyStart: row[member.legal.earlyStart] === true || row[member.legal.earlyStart] === 1 }),
-      });
+      }, joined);
       if (!started.ok) {
         told('the customer holds a membership there already');
         continue;

@@ -17,6 +17,7 @@ import { createAppStore } from '../src/apps/store.js';
 import { createSampleDataService, findSampleApp } from '../src/apps/sample-data.js';
 import type { FileStore } from '../src/files/store.js';
 import { endRemovedTestMembers, recordSampleMembers } from '../src/memberships/sample.js';
+import { withdrawUntil } from '../src/memberships/terms.js';
 import { createPayableSources } from '../src/payments/payables.js';
 import { installInvoicing, LEGS, type InvoicingHarness } from './invoicing-install.helpers.js';
 
@@ -30,12 +31,15 @@ const BUNDLE = {
   format: 'adminium.sample/1',
   app: 'studio',
   tables: [
-    { ref: 'customers', rows: [{ '@label': 'mia', id: 1, name: 'Mia', email: 'mia@sample.invalid' }, { '@label': 'noor', id: 2, name: 'Noor', email: 'noor@sample.invalid' }] },
+    { ref: 'customers', rows: [{ '@label': 'mia', id: 1, name: 'Mia', email: 'mia@sample.invalid' }, { '@label': 'noor', id: 2, name: 'Noor', email: 'noor@sample.invalid' }, { '@label': 'olu', id: 3, name: 'Olu', email: 'olu@sample.invalid' }] },
     { ref: 'membership_plans', rows: [{ '@label': 'monthly', id: 7, name: 'Monthly', price: '30.00', period: 'month', period_count: 1, active: true }] },
     {
       ref: 'memberships',
       rows: [
         { '@label': 'mia-m', id: 11, customer_id: { '@ref': 'mia' }, email: 'mia@sample.invalid', plan_id: { '@ref': 'monthly' }, status: 'active', paid_through: '2026-12-31', way: 'link' },
+        // Joined months before the sample was added; and a sign-up still open.
+        { '@label': 'noor-m', id: 13, customer_id: { '@ref': 'noor' }, email: 'noor@sample.invalid', plan_id: { '@ref': 'monthly' }, status: 'active', paid_through: { '@day': 10 }, way: 'link', legal_version: '1', terms_accepted_at: { '@day': -200, '@time': '10:00' }, early_start: true },
+        { '@label': 'olu-m', id: 14, customer_id: { '@ref': 'olu' }, email: 'olu@sample.invalid', plan_id: { '@ref': 'monthly' }, status: 'pending', way: 'link', legal_version: '1', terms_accepted_at: { '@day': -200, '@time': '10:00' }, early_start: true },
         // A second member row for the same customer: she holds one there already, so it is left, and told.
         { '@label': 'mia-again', id: 12, customer_id: { '@ref': 'mia' }, email: 'mia@sample.invalid', plan_id: { '@ref': 'monthly' }, status: 'active', paid_through: null, way: 'link' },
       ],
@@ -103,6 +107,19 @@ for (const [dialect, reachable] of LEGS) {
       // Mia's second row: she holds one there already, so it is left, and told.
       expect(await s.held('1')).toHaveLength(1);
       expect(s.told.some((line) => line.includes('holds a membership there already'))).toBe(true);
+
+      // Made when the row says she joined, so the 14 days to withdraw are long over: never the day the sample was added.
+      const day = 86_400_000;
+      const [noor] = await s.held('2');
+      expect(noor).toMatchObject({ status: 'active' });
+      expect(Math.abs(Date.now() - 200 * day - noor!.createdAt)).toBeLessThan(2 * day);
+      expect(withdrawUntil(noor!)).toBeLessThan(Date.now());
+      // A row that does not say when: the first day of its first period.
+      expect(near(mia!.createdAt, '2026-12-01')).toBe(true);
+      // A sign-up still open is one made now, or the daily pass would end it as left behind.
+      const [olu] = await s.held('3');
+      expect(olu).toMatchObject({ status: 'pending' });
+      expect(Date.now() - olu!.createdAt).toBeLessThan(day);
 
       await s.remove();
       expect((await s.held('1'))[0]).toMatchObject({ status: 'ended' });
