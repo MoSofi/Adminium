@@ -390,7 +390,7 @@ export function outsideSendsRepo(meta: MetaDb) {
      * with the same mark and start day, so nothing sent before is forgotten.
      * A hold that asks for a person stays, and so does the server it was
      * opened from: signing in is not the word that this server may go on. Nor
-     * does it hide how long an open one stood still.
+     * does it hide how long the line stood still, closed or open.
      */
     async openChannel(
       input: { kind: string; remoteKey: string; remoteName: string; manifestId: string | null; accountId: string | null; mark: string; instanceId: string; origin: string | null; startDay: string; createdBy: string | null },
@@ -399,8 +399,8 @@ export function outsideSendsRepo(meta: MetaDb) {
       const again = async (): Promise<OutsideChannel | null> => {
         const row = await db.selectFrom('adminium_outside_channels').select('id').where('kind', '=', input.kind).where('remoteKey', '=', input.remoteKey).executeTakeFirst();
         if (row === undefined) return null;
-        // One that was closed is not one that stood still.
-        await db.updateTable('adminium_outside_channels').set({ tickedAt: null }).where('id', '=', row.id).where('state', '=', 'closed').execute();
+        // One that was closed is not one that stood still, where nobody can be asked what was made meanwhile.
+        if (input.accountId === null) await db.updateTable('adminium_outside_channels').set({ tickedAt: null }).where('id', '=', row.id).where('state', '=', 'closed').execute();
         await db
           .updateTable('adminium_outside_channels')
           .set({ state: 'open', remoteName: input.remoteName, manifestId: input.manifestId, accountId: input.accountId, ...NO_TROUBLE, updatedAt: at })
@@ -538,11 +538,23 @@ export function outsideSendsRepo(meta: MetaDb) {
 
     endPassingHold,
 
-    /** A person says: go on, from this server. */
+    /**
+     * A person says: go on. Only a hold that is about which server this is
+     * makes it this one, and forgets how long it stood still. The end of a
+     * pause says nothing of either, so both are still found out after it. A
+     * line without an account has no place to ask, and does not ask twice.
+     */
     async release(id: string, reason: OutsideHold, here: { instanceId: string; origin: string | null }, at: number): Promise<boolean> {
+      const which = reason === 'copied' || reason === 'restored' || reason === 'away';
       const done = await db
         .updateTable('adminium_outside_channels')
-        .set({ ...NO_HOLD, tickedAt: at, awaySince: null, ...here, updatedAt: at })
+        .set((eb) => ({
+          ...NO_HOLD,
+          tickedAt: which ? at : eb.case().when('accountId', 'is', null).then(at).else(eb.ref('tickedAt')).end(),
+          awaySince: null,
+          ...(which ? here : {}),
+          updatedAt: at,
+        }))
         .where('id', '=', id)
         .where('hold', '=', reason)
         .executeTakeFirst();

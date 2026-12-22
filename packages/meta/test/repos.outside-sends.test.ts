@@ -472,6 +472,20 @@ for (const dialect of TEST_DIALECTS) {
       expect(await repo.channel(channel.id)).toMatchObject({ hold: null, holdAbout: null, tickedAt: T0 + 3 });
     });
 
+    it('a pause that ends says nothing of which server this is, nor of how long it stood still', async () => {
+      const elsewhere = { instanceId: 'two', origin: null };
+      const withAccount = await repo.openChannel({ ...PLACE, remoteKey: 'Company-B', accountId: 'acc' }, T0);
+      for (const [id, ticked] of [[withAccount.id, T0 + 1], [channel.id, T0 + 9]] as const) {
+        await repo.stampChannel(id, { tickedAt: T0 + 1 });
+        await repo.hold(id, 'paused', T0 + 2);
+        expect(await repo.release(id, 'paused', elsewhere, T0 + 9)).toBe(true);
+        expect(await repo.channel(id)).toMatchObject({ hold: null, instanceId: 'one', origin: 'https://a.example', tickedAt: ticked });
+        await repo.closeChannel(id, T0 + 10);
+      }
+      expect(await repo.openChannel({ ...PLACE, remoteKey: 'Company-B', accountId: 'acc' }, T0 + 11)).toMatchObject({ state: 'open', tickedAt: T0 + 1 });
+      expect(await repo.openChannel(PLACE, T0 + 11)).toMatchObject({ state: 'open', tickedAt: null });
+    });
+
     it('says which marks it has a document for, or has asked for without an answer', async () => {
       const marks = ['MARK0001', 'MARK0002', 'MARK0003', 'MARK0004'];
       const ids: string[] = [];
