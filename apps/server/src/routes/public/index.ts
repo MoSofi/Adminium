@@ -283,6 +283,7 @@ import { sameValue } from '../../crud/write-values.js';
 import { privilegesOf } from '../../connections/privileges.js';
 import { emitRecordEvent, invalidateWidgetData } from '../../crud/after-record-write.js';
 import { expectWithdrawal, newerFigures, purchaseRef, startWithdrawalRefund } from '../../payments/withdrawals.js';
+import { WITHDRAW_MADE, WITHDRAW_MOVED, withdrawalBegunHere } from '../../payments/withdrawal-begun.js';
 import {
   GuardedBatchError,
   HookRejectedError,
@@ -9102,20 +9103,23 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         const key = row[found.table.primaryKey[0]!];
         const store = { db: found.db as never, view: found.view, dialect: found.dialect };
         /** The purchase as it is now, with the withdrawal it has already; answers why it cannot be withdrawn from. */
-        const judged = async (held: boolean): Promise<{ row: Row; earlier: Row | null } | string> => {
+        const judged = async (held: boolean): Promise<{ row: Row; earlier: Row | null; since: number } | string> => {
           const [now] = await rowsOf(store, found.table, [{ column: found.table.primaryKey[0]!, op: 'eq', value: key as never }], 1);
           const [earlier] = await rowsOf(store, withdrawals, [{ column: w.link, op: 'eq', value: key }], 1);
           if (now === undefined) return 'not-paid';
           const paid = String(now[status.column] ?? '') === status.paid;
-          // Withdrawn once: a second ask is told so, whatever the purchase says since — but for one whose own move was lost, which goes on.
-          if (earlier !== undefined) return held && paid ? { row: now, earlier } : 'already';
+          // Withdrawn once: a second ask is told so, whatever the purchase says since — but for one the buyer began here and whose move was lost, which goes on.
+          if (earlier !== undefined) {
+            const since = held && paid ? await withdrawalBegunHere(meta, { connectionId: ok.key.connectionId, withdrawals, withdrawal: earlier, purchases: found.table, purchase: now }) : null;
+            return since === null ? 'already' : { row: now, earlier, since };
+          }
           if (!paid) return 'not-paid';
           const given = w.noRight === undefined ? undefined : now[w.noRight.column];
           if (given !== undefined && given !== null && given !== '' && given !== false && given !== 0 && given !== '0') return 'no-right';
           const since = now[w.within.from];
           const at = since instanceof Date ? since.getTime() : typeof since === 'string' ? Date.parse(since.includes('T') || since.length <= 10 ? since : `${since.replace(' ', 'T')}Z`) : NaN;
           if (!Number.isFinite(at) || Date.now() > at + w.within.days * 86_400_000) return 'window';
-          return { row: now, earlier: null };
+          return { row: now, earlier: null, since: Date.now() };
         };
         let expected = false;
         const withdraw = async (sale: HeldSale | null) => {
@@ -9128,7 +9132,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
             look = await judged(true);
           }
           if (typeof look === 'string') return refuse(look);
-          const { row, earlier } = look;
+          const { row, earlier, since } = look;
           const context = await publicWriteContext(request, ok);
           const targetOf = (one: ResolvedTable) => ({ connectionId: ok.key.connectionId, view: found.view, table: one, db: found.db, dialect: found.dialect, timezone: ok.key.scope.timezone });
           // The withdrawal row: the purchase, what is given back and kept as the app works them out, and the declaration's words.
@@ -9146,7 +9150,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
           };
           // Whatever becomes of this request, a withdrawal on record is finished: a look later is queued before it is written.
           if (!expected && app.hasDecorator('jobs')) {
-            await expectWithdrawal((input) => app.jobs.enqueue(input), { connectionId: ok.key.connectionId, table: found.table, row, refund: row[w.refund] });
+            await expectWithdrawal((input) => app.jobs.enqueue(input), { connectionId: ok.key.connectionId, table: found.table, row, refund: row[w.refund], since });
             expected = true;
           }
           let made: Row;
@@ -9169,7 +9173,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
                 throw error;
               },
               recorded: async (_row, createdRef) => {
-                await auditWrite(request, ok, 'public.withdraw.made', { ref: request.params.ref, table: withdrawals.id }, createdRef);
+                await auditWrite(request, ok, WITHDRAW_MADE, { ref: request.params.ref, table: withdrawals.id }, createdRef);
               },
             });
             if (!created.ok) throw new Error('the withdraw door wrote nothing');
@@ -9189,7 +9193,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
             context,
             mapError: refuseWrite,
             announce: async (outcome) => {
-              await auditWrite(request, ok, 'public.withdraw.moved', { ref: request.params.ref, to: w.state.to }, entity);
+              await auditWrite(request, ok, WITHDRAW_MOVED, { ref: request.params.ref, to: w.state.to }, entity);
               invalidateWidgetData(app, ok.key.connectionId, found.table.id);
               await emitRecordEvent(app, { connectionId: ok.key.connectionId, table: found.table, action: 'update', entity, before: row, after: (outcome.after as Row | null | undefined) ?? { ...row, [w.state.column]: w.state.to }, origin: 'public' });
             },
@@ -9198,7 +9202,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
           const amount = row[w.refund];
           const refund = amount === null || amount === undefined ? null : String(amount);
           if (refund !== null && Number(refund) > 0 && app.hasDecorator('jobs')) {
-            await startWithdrawalRefund({ meta, enqueue: (input) => app.jobs.enqueue(input) }, profile!, purchaseRef(profile!, ok.key.connectionId, found.table.id, rowKeyOf(found.table, row)), refund);
+            await startWithdrawalRefund({ meta, enqueue: (input) => app.jobs.enqueue(input) }, profile!, purchaseRef(profile!, ok.key.connectionId, found.table.id, rowKeyOf(found.table, row)), { refund, since });
           }
           const shown: Record<string, unknown> = {};
           for (const column of ['id', w.link, w.refund, ...(w.kept === undefined ? [] : [w.kept]), 'number', 'received_at']) if (has(column)) shown[column] = made[column];

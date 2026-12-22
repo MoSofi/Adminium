@@ -10,11 +10,15 @@
  * refused.
  */
 import { validateManifest } from '@adminium/manifest';
-import { paymentAttemptsRepo, snapshotsRepo } from '@adminium/meta';
+import { auditRepo, paymentAttemptsRepo, snapshotsRepo } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { school } from '../../../packages/manifest/test/courses-fixture.js';
 import { installInvoicing, LEGS, type InvoicingHarness } from './invoicing-install.helpers.js';
+import { createPayableSources } from '../src/payments/payables.js';
+import { requestRefund } from '../src/payments/refunds.js';
+import { registerWithdrawalHandlers } from '../src/payments/withdrawals.js';
+import { refusing } from './gigs.helpers.js';
 import { loseRaceAt } from './lose-race.helpers.js';
 import { guest, mailReady } from './person-fixture.js';
 import { servePublic, type Served } from './public-lane.helpers.js';
@@ -138,6 +142,13 @@ describe.each(LEGS)('a buyer withdraws from their purchase — %s', (dialect, av
     const made = (await attempts.create({ provider: 'stripe', mode: 'live', accountId: null, payable: { kind: 'profile', connectionId: h.connectionId, tableName: purchasesId, rowKey: String(purchase) }, payableLabel: `Purchase ${String(purchase)}`, amount, currency: 'EUR', linkId: null, nonce: `w-${String(purchase)}-${String(nth)}-${dialect}`.padEnd(22, 'x'), createdBy: null }))!;
     for (const [to, patch] of [['open', {}], ['succeeded', { paymentRef: `pi_${made.id}`, takenAmount: amount, takenCurrency: 'EUR' }], ['recording', {}], ['recorded', { recordedKey: `row:x:${String(purchase)}-${String(nth)}` }]] as const) await attempts.move(made.id, to, patch);
     return made.id;
+  };
+
+  /** Staff's own change of the withdrawal, or of the purchase, as the dashboard logs one. */
+  const changedByStaff = async (id: number, of: 'withdrawals' | 'purchases' = 'withdrawals') => {
+    const tables = (JSON.parse(JSON.stringify((await snapshotsRepo(h.meta).latest(h.connectionId))!.schema)) as { tables: { id: string; name: string }[] }).tables;
+    const row = of === 'purchases' ? { id } : (await h.rows(`select id from withdrawals where purchase_id = ${String(id)}`))[0]!;
+    await auditRepo(h.meta).append({ actorKind: 'user', actorId: null, actorLabel: 'Ivy', category: 'data', action: 'record.update', connectionId: h.connectionId, entity: { connectionId: h.connectionId, table: tables.find((one) => one.name === of)!.id, pk: { id: row['id'] }, label: '1' } as never, changes: null });
   };
 
   beforeAll(async () => {
@@ -324,4 +335,179 @@ describe.each(LEGS)('a buyer withdraws from their purchase — %s', (dialect, av
     expect(await look(26)).toBe('nothing');
     expect([await written(26), await state(26), await asked(paid), await problem(paid)]).toEqual([false, 'paid', [], null]);
   }, 60_000);
+
+  /*
+   * Money given back by hand while a withdrawal waits to be finished. Half of
+   * a service of 40.00 was had, so 20.00 goes back, and the payment holds more.
+   */
+  describe('beside a refund by hand', () => {
+    // Signed in anew: one session asks only so many times a minute.
+    beforeAll(async () => {
+      if (available) mia = await g.signIn('mia@example.com');
+    });
+    let nth = 0;
+    const service = (refund: (input: { amount: string; paymentRef: string; currency: string }) => unknown) =>
+      ({ meta: h.meta, sources: createPayableSources({ meta: h.meta, manager: h.manager }), providerFor: async () => ({ ok: true, key: 'stripe', mode: 'live', provider: { refund: async (input: never) => refund(input), refundStatus: async () => ({ ok: false, code: 'UNAVAILABLE', providerMessage: 'x', retryable: true }) }, redirectHosts: [] }) }) as never;
+    const gives = () => service((input) => ({ ok: true, ref: `re_${String((nth += 1))}${dialect}`, paymentRef: input.paymentRef, status: 'succeeded', amount: input.amount, currency: input.currency, failureMessage: null }));
+    const byHand = async (attemptId: string, amount: string) => {
+      const answer = await requestRefund(gives(), { attemptId, amount, reason: 'requested_by_customer', note: null, key: `hand-${String((nth += 1))}-${attemptId}`.slice(0, 40).padEnd(20, 'x'), requestedBy: null } as never);
+      expect(answer.ok).toBe(true);
+    };
+    const half = async (id: number) => {
+      await more(id);
+      await h.rows(`update purchases set kind = 'service', sessions = 4, sessions_had = 2, kept = 20, refund = 20 where id = ${String(id)}`);
+      return paidOnline(id, '40.00');
+    };
+    const given = async (attemptId: string) => Number((await paymentAttemptsRepo(h.meta).byId(attemptId))!.refundCommitted);
+    /** The app's own rules refuse the purchase's move. */
+    const refused = <T,>(id: number, during: () => Promise<T>) => refusing({ dialect, rows: h.rows } as never, { table: 'purchases', when: `NEW.id = ${String(id)} AND NEW.status = 'withdrawn'` }, during);
+    /** The refunds queued for a payment, run with `deps`, as the worker runs them. */
+    const runRefunds = async (attemptId: string, deps: never) => {
+      const handlers: Record<string, (payload: unknown, ctx: unknown) => Promise<unknown>> = {};
+      registerWithdrawalHandlers({ registerJobHandler: (kind: string, _schema: unknown, run: never) => void (handlers[kind] = run) } as never, deps);
+      const out: unknown[] = [];
+      for (const job of (await refundJobs()).filter((one) => one.attemptId === attemptId)) out.push(await handlers['payments.withdraw-refund']!(job, { attempt: 1, maxAttempts: 20 }));
+      return out;
+    };
+
+    it.skipIf(!available)('is marked as owed once, and once paid by hand is neither marked nor asked again', async () => {
+      const paid = await half(40);
+      await leftHalfway(40);
+      await refused(40, async () => {
+        expect(await look(40)).toBe('owed');
+        expect(await problem(paid)).toMatchObject({ code: 'REFUND_OWED', amount: '20.00' });
+        await byHand(paid, '20.00');
+        expect(await problem(paid)).toBeNull();
+        expect(await look(40, 2)).toBe('owed');
+      });
+      expect(await problem(paid)).toBeNull();
+      // Moved by hand too, or by the next ask: the money is back already.
+      expect((await withdraw(40)).statusCode).toBe(201);
+      await look(40, 3);
+      expect([await asked(paid), await given(paid), await problem(paid)]).toEqual([[], 20, null]);
+    }, 60_000);
+
+    it.skipIf(!available)('asks for what is left of it, over every payment of the purchase', async () => {
+      const large = await half(41);
+      const small = await paidOnline(41, '10.00', 2);
+      await leftHalfway(41);
+      await byHand(small, '5.00');
+      await byHand(large, '3.00');
+      expect(await look(41)).toBe('asked');
+      const parts = await asked(large, small);
+      expect(parts.reduce((sum, [, amount]) => sum + amount!, 0)).toBe(12);
+      await runRefunds(large, gives());
+      await runRefunds(small, gives());
+      expect((await given(large)) + (await given(small))).toBe(20);
+    }, 60_000);
+
+    it.skipIf(!available)('looks again before it pays: what staff gave back since it was asked for is not paid twice', async () => {
+      const paid = await half(42);
+      expect((await withdraw(42)).statusCode).toBe(201);
+      expect(await asked(paid)).toEqual([[0, 20]]);
+      await byHand(paid, '20.00');
+      expect(await runRefunds(paid, gives())).toEqual([{ asked: false }]);
+      expect([await given(paid), await problem(paid)]).toEqual([20, null]);
+    }, 60_000);
+
+    it.skipIf(!available)('is owed where the payment service turns it down', async () => {
+      const paid = await half(43);
+      expect((await withdraw(43)).statusCode).toBe(201);
+      expect(await runRefunds(paid, service(() => ({ ok: false, code: 'REFUND_REFUSED', providerMessage: 'This card cannot be refunded.', retryable: false })))).toEqual([{ asked: false }]);
+      expect(await problem(paid)).toMatchObject({ code: 'REFUND_OWED', amount: '20.00' });
+    }, 60_000);
+
+    it.skipIf(!available)('is added to what was owed on the payment before', async () => {
+      const paid = await half(44);
+      await paymentAttemptsRepo(h.meta).flagRecorded(paid, { code: 'REFUND_OWED', message: 'Five for a session called off.', amount: '5.00' }, Date.now() - DAY);
+      expect((await withdraw(44)).statusCode).toBe(201);
+      expect(await asked(paid)).toEqual([]);
+      const said = await problem(paid);
+      expect(Number(said!.amount)).toBe(25);
+      expect(said!.message).toContain('20.00 EUR');
+      expect(said!.message).toContain('Five for a session called off.');
+    }, 60_000);
+
+    it.skipIf(!available)('is left to staff who changed the withdrawal before it was finished', async () => {
+      const paid = await half(45);
+      await leftHalfway(45);
+      await changedByStaff(45);
+      expect(await look(45)).toBe('owed');
+      expect([await state(45), await asked(paid)]).toEqual(['paid', []]);
+      expect(await problem(paid)).toMatchObject({ code: 'REFUND_OWED', amount: '20.00' });
+    }, 60_000);
+
+    it.skipIf(!available)('is not asked for once it was owed, also when the mark is gone and the sum has grown since', async () => {
+      const paid = await half(47);
+      await leftHalfway(47);
+      await refused(47, async () => expect(await look(47)).toBe('owed'));
+      await byHand(paid, '20.00');
+      expect(await problem(paid)).toBeNull();
+      await h.rows('update purchases set refund = 25, kept = 15 where id = 47');
+      expect((await withdraw(47)).statusCode).toBe(201);
+      await look(47, 2);
+      expect([await state(47), await asked(paid), await given(paid), await problem(paid)]).toEqual(['withdrawn', [], 20, null]);
+    }, 60_000);
+
+    it.skipIf(!available)('is left to staff who moved the purchase themselves', async () => {
+      const paid = await half(46);
+      await leftHalfway(46);
+      await h.rows(`update purchases set status = 'withdrawn' where id = 46`);
+      await changedByStaff(46, 'purchases');
+      expect(await look(46)).toBe('owed');
+      expect([await asked(paid), await problem(paid)]).toMatchObject([[], { code: 'REFUND_OWED', amount: '20.00' }]);
+    }, 60_000);
+  });
+
+  /*
+   * A withdrawal already on record: the door goes on with what the buyer
+   * began here, and with nothing else.
+   */
+  describe('with a withdrawal on record', () => {
+    beforeAll(async () => {
+      if (available) mia = await g.signIn('mia@example.com');
+    });
+    /** One more paid purchase of Mia's, of 40.00, paid online so many days ago. */
+    const another = async (id: number, days: number, startNow = false) => {
+      await h.rows(`insert into purchases (id, person_id, course_id, kind, total, balance, status, paid_at, start_now_at, sessions, sessions_had, kept, refund) values (${String(id)}, 1, 2, 'digital', 40, 0, 'paid', '${when(-days * DAY)}', ${startNow ? `'${when(-days * DAY)}'` : 'null'}, 0, 0, 0, 40)`);
+      return paidOnline(id, '40.00');
+    };
+    const entered = (id: number) => h.rows(`insert into withdrawals (purchase_id, refund, kept, name, email) values (${String(id)}, 0, 40, 'Mia Kowalska', 'mia@example.com')`);
+    const stands = async (id: number, attemptId: string) => [(await h.rows(`select status from purchases where id = ${String(id)}`))[0]!['status'], (await refundJobs()).filter((job) => job.attemptId === attemptId).length];
+    it.skipIf(!available)('leaves one that staff entered to them, inside the days, past them, and where the right was given up', async () => {
+      for (const [id, days, startNow] of [[50, 1, false], [51, 90, false], [52, 1, true]] as const) {
+        const paid = await another(id, days, startNow);
+        await entered(id);
+        expect(reason(await withdraw(id))).toBe('409 already');
+        expect(await stands(id, paid)).toEqual(['paid', 0]);
+        expect((await withdrawals()).find((row) => row[0] === id)).toEqual([id, 0, 40, 'Mia Kowalska', 'mia@example.com']);
+      }
+    });
+
+    it.skipIf(!available)('finishes one the buyer began, once, also when the days have passed since', async () => {
+      const paid = await another(53, 1);
+      await leftHalfway(53);
+      expect(await stands(53, paid)).toEqual(['paid', 0]);
+      await h.rows(`update purchases set paid_at = '${when(-90 * DAY)}' where id = 53`);
+      expect((await withdraw(53)).statusCode).toBe(201);
+      expect(await stands(53, paid)).toEqual(['withdrawn', 1]);
+      expect(reason(await withdraw(53))).toBe('409 already');
+    });
+
+    it.skipIf(!available)('leaves one the buyer began to staff who have changed it since', async () => {
+      const paid = await another(54, 1);
+      await leftHalfway(54);
+      await changedByStaff(54);
+      expect(reason(await withdraw(54))).toBe('409 already');
+      expect(await stands(54, paid)).toEqual(['paid', 0]);
+    });
+
+    it.skipIf(!available)('is not made again on a purchase that was withdrawn from and put back', async () => {
+      const paid = await another(55, 1);
+      expect((await withdraw(55)).statusCode).toBe(201);
+      await h.rows(`update purchases set status = 'paid' where id = 55`);
+      expect(reason(await withdraw(55))).toBe('409 already');
+      expect(await stands(55, paid)).toEqual(['paid', 1]);
+    });
+  });
 });

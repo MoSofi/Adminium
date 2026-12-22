@@ -4,12 +4,14 @@
 
 While they are written, anyone who saves one of those rows waits; reading, and saving any other row,
 does not. On a database next to the server, 50,000 rows that take the same value need one to two
-seconds, and 10,000 with a value each about two. A slower or distant one needs more.
+seconds, and 10,000 with a value each about two. A slower or distant one needs more. On SQLite, which
+runs inside the server, everybody waits while they are written: for so many rows, some seconds.
 
 Since Adminium 0.4.12 the rows of a bulk edit or a public batch and what follows them are one save
 too, so both numbers hold for all of its rows together. Past them it is refused, `409`
 `FOLLOW_TOO_MANY`, with how many rows follow, and changes nothing: change fewer rows at once. Each
-line of an import is a save of its own.
+line of an import is a save of its own. An undo is one save too: where what follows cannot be brought
+along, nothing is taken back, and it can be tried again.
 
 A bulk edit, an import or a public batch that would move a paid balance below zero through its
 followers, or could not write them under the caller's role, or would move more than 50,000 rows for

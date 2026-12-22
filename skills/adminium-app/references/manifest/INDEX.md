@@ -25,8 +25,8 @@
 | `references/manifest/requiredschema--column-rules-7.md` | requiredSchema — Column rules (part 7) | 7834 |
 | `references/manifest/requiredschema--column-rules-8.md` | requiredSchema — Column rules (part 8) | 6324 |
 | `references/manifest/requiredschema--column-rules-9.md` | requiredSchema — Column rules (part 9) | 7422 |
-| `references/manifest/requiredschema--column-rules-10.md` | requiredSchema — Column rules (part 10) | 7702 |
-| `references/manifest/requiredschema--column-rules-11.md` | requiredSchema — Column rules (part 11) | 7084 |
+| `references/manifest/requiredschema--column-rules-10.md` | requiredSchema — Column rules (part 10) | 7779 |
+| `references/manifest/requiredschema--column-rules-11.md` | requiredSchema — Column rules (part 11) | 7316 |
 | `references/manifest/requiredschema--column-rules-12.md` | requiredSchema — Column rules (part 12) | 7839 |
 | `references/manifest/requiredschema--column-rules-13.md` | requiredSchema — Column rules (part 13) | 7643 |
 | `references/manifest/requiredschema--column-rules-14.md` | requiredSchema — Column rules (part 14) | 7560 |
@@ -85,8 +85,8 @@
 | `references/manifest/emails.md` | Emails | 850 |
 | `references/manifest/emails--outbox.md` | Emails — outbox | 6884 |
 | `references/manifest/emails--outbox-2.md` | Emails — outbox (part 2) | 7756 |
-| `references/manifest/emails--outbox-3.md` | Emails — outbox (part 3) | 7778 |
-| `references/manifest/emails--outbox-4.md` | Emails — outbox (part 4) | 3583 |
+| `references/manifest/emails--outbox-3.md` | Emails — outbox (part 3) | 7756 |
+| `references/manifest/emails--outbox-4.md` | Emails — outbox (part 4) | 3750 |
 | `references/manifest/emails--a-reply-to-the-rep.md` | Emails — A reply to the rep | 1672 |
 
 More: `references/manifest/INDEX-2.md`

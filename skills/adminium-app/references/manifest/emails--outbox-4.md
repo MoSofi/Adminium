@@ -2,6 +2,9 @@
 
 # Manifest spec: Emails — outbox
 
+Two producers of one event, one `on` and one `off`, each with its own template, send one mail
+whichever way the shop is set, each with its own subject and preheader:
+
 ```json
 "producers": [
   { "kind": "order-unpaid",   "link": "order_id", "onCreate": { "table": "orders" }, "payments": "on", "holdSeconds": 3600,
