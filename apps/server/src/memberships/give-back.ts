@@ -188,12 +188,16 @@ export async function noticeSum(meta: MetaDb, periods: readonly MembershipPeriod
 }
 
 type GivenBack = { outcome: 'asked' | 'covered' | 'owed' | 'waiting'; amount: string };
+type Look = GivenBack & { currency: string; corrected: boolean; quiet: boolean };
+
+/** How long the managers may still be told of a mark: "told once" is not kept for ever, and an old mark is no news. */
+const TELL_WITHIN_MS = 30 * DAY_MS;
 
 const turns = new Map<string, Promise<unknown>>();
 
 /**
  * Asks one charge back, or marks it owed. `amount`: the sum it came to. `waiting`: not on record yet, or disputed;
- * told here again once it is, or once the dispute is won. One look at a charge at a time.
+ * told here again once it is, or once the dispute is decided (`periodMoneyMoved`). One look at a charge at a time.
  */
 export function giveBack(deps: GiveBackDeps, membership: Withdrawn, period: Pick<MembershipPeriod, 'id'>, attempt: Pick<PaymentAttempt, 'id'>, owed: string): Promise<GivenBack> {
   return inTurn(turns, attempt.id, () => giveBackNow(deps, membership, period, attempt.id, owed));
@@ -207,9 +211,9 @@ async function giveBackNow(deps: GiveBackDeps, membership: Withdrawn, period: Pi
   let refused: string | null = null;
   for (;;) {
     // Looked at and marked while nobody else writes a refund of it, here or in another process.
-    const look = await asAttemptWriter(deps.meta, attemptId, async (held, attempt): Promise<(GivenBack & { currency: string; corrected: boolean }) | { ask: string }> => {
+    const look = await asAttemptWriter(deps.meta, attemptId, async (held, attempt): Promise<Look | { ask: string }> => {
       const currency = attempt.takenCurrency ?? attempt.currency;
-      const says = (outcome: GivenBack['outcome'], amount: string, corrected = false) => ({ outcome, amount, currency, corrected });
+      const says = (outcome: GivenBack['outcome'], amount: string, corrected = false, quiet = false): Look => ({ outcome, amount, currency, corrected, quiet });
       // The bank holds it while a dispute is open: given back neither by the service nor by hand until it is decided.
       if (attempt.dispute?.state === 'open' && at - attempt.dispute.at < DISPUTE_WAIT_MS) return says('waiting', '0');
       const attempts = paymentAttemptsRepo(held);
@@ -229,7 +233,8 @@ async function giveBackNow(deps: GiveBackDeps, membership: Withdrawn, period: Pi
         const total = written([amount, ...(await refundsRepo(held).forAttempt(attemptId)).filter((one) => one.idempotencyKey !== key && stands(one) && one.createdAt >= mark.at).map((one) => one.amount)], currency);
         const corrected = compareAmounts(total, mark.amount) !== 0;
         if (corrected || attempt.problem.message !== message) await attempts.flagRecorded(attemptId, { code: REFUND_OWED, message, amount: total }, at, undefined, mark.at);
-        return says('owed', amount, corrected);
+        // Checked by a person, or told long ago: only another sum is news.
+        return says('owed', amount, corrected, !corrected && (attempt.check !== null || at - mark.at > TELL_WITHIN_MS));
       }
       return says('owed', amount);
     });
@@ -242,7 +247,7 @@ async function giveBackNow(deps: GiveBackDeps, membership: Withdrawn, period: Pi
       refused = look.ask;
       continue;
     }
-    if (look.outcome === 'owed') await tellOwed(deps, membership, period, look, due, at);
+    if (look.outcome === 'owed' && !look.quiet) await tellOwed(deps, membership, period, look, due, at);
     return { outcome: look.outcome, amount: look.amount };
   }
 }

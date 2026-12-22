@@ -19,7 +19,7 @@
 import { compareAmounts } from '@adminium/add-on-contracts';
 import { membershipsRepo, paymentAttemptsRepo, refundsRepo, sumAmounts, type MembershipPeriodState, type MetaDb, type PaymentAttempt, type RefundRow } from '@adminium/meta';
 
-import { enqueueMembershipSettle } from './settle-job.js';
+import { enqueueMembershipSettle, periodPaidJob } from './settle-job.js';
 
 /** The state a paid period's money puts it in. */
 export function moneyStateOf(attempt: Pick<PaymentAttempt, 'takenAmount' | 'takenCurrency' | 'currency' | 'dispute'>, refunds: readonly Pick<RefundRow, 'state' | 'amount' | 'currency'>[]): Extract<MembershipPeriodState, 'paid' | 'refunded' | 'disputed'> {
@@ -40,11 +40,19 @@ export async function moneyStateOfAttempt(meta: MetaDb, attemptId: string): Prom
 /**
  * Told by the payment half that an attempt's money moved (a refund done or
  * failed, a dispute opened or closed): a membership period's queues its
- * membership's settle. Any other attempt is none of this.
+ * membership's settle. A pay link's has no service to settle from: once its
+ * membership ended with money to give back, the charge itself is looked at
+ * again (`give-back.ts`). Any other attempt is none of this.
+ *
+ * Always a job, never a call: a give-back holds its charge's turn while it asks
+ * the service, and what the service answers is told here. Looking again from
+ * here would wait for itself.
  */
 export async function periodMoneyMoved(deps: { meta: MetaDb } & Parameters<typeof enqueueMembershipSettle>[0], attempt: Pick<PaymentAttempt, 'id' | 'subscription'>): Promise<void> {
-  if (!attempt.subscription) return;
-  const period = await membershipsRepo(deps.meta).periodByAttempt(attempt.id);
+  const repo = membershipsRepo(deps.meta);
+  const period = await repo.periodByAttempt(attempt.id);
   if (period === null) return;
-  await enqueueMembershipSettle(deps, period.membershipId);
+  if (attempt.subscription) return await enqueueMembershipSettle(deps, period.membershipId);
+  const membership = await repo.get(period.membershipId);
+  if (membership !== null && membership.status === 'ended' && membership.withdrawal !== null) await deps.enqueue(periodPaidJob(attempt));
 }

@@ -9,7 +9,7 @@
  * 30.00 was paid on the 10th, by a member who asked to start at once. Withdrawn
  * from a day later, 29.03 is owed; two days later 28.06.
  */
-import { notificationsRepo, paymentAttemptsRepo, refundsRepo, rolesRepo, usersRepo } from '@adminium/meta';
+import { notificationsRepo, paymentAttemptsRepo, refundsRepo, rolesRepo, usersRepo, type PaymentAttempt } from '@adminium/meta';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { seedBuiltinEmailTemplates } from '../src/email/builtins.js';
@@ -17,9 +17,14 @@ import { configureEmailRuntime, resetEmailRuntime } from '../src/email/send.js';
 import { withdraw } from '../src/memberships/actions.js';
 import { DISPUTE_WAIT_MS, withdrawnChargePaid } from '../src/memberships/give-back.js';
 import { runMembershipsDaily } from '../src/memberships/daily.js';
+import { linkPeriodPaid } from '../src/memberships/link.js';
+import { periodMoneyMoved } from '../src/memberships/money.js';
+import { MEMBERSHIPS_PERIOD_PAID_JOB } from '../src/memberships/settle-job.js';
 import { settleMembership } from '../src/memberships/settle.js';
+import { startMembership } from '../src/memberships/signup.js';
 import { DAY_MS } from '../src/memberships/states.js';
 import { membershipRefund, REFUND_OWED } from '../src/payments/refund-moves.js';
+import { gcNoticeClaims } from '../src/payments/notices.js';
 import { disputeEvent, requestRefund, settleRefund } from '../src/payments/refunds.js';
 import { META_ENGINES } from './meta-dialects.js';
 import { makeWorld, type World } from './memberships-world.helpers.js';
@@ -52,7 +57,8 @@ for (const engine of META_ENGINES) {
     };
     /** Whose money moved, as the settle job is queued with it. */
     let moved: string[];
-    const refunds = () => ({ meta: w.meta, sources: w.deps().sources, now: () => w.clock.now, providerFor: async () => ({ ok: true, provider: service }), subscriptionFor: async () => ({ ok: true, provider: service }), onMoneyMoved: async (attempt: { id: string }) => void moved.push(attempt.id) }) as never;
+    let queued: { kind: string; payload: Record<string, unknown> }[] = [];
+    const refunds = () => ({ meta: w.meta, sources: w.deps().sources, now: () => w.clock.now, providerFor: async () => ({ ok: true, provider: service }), subscriptionFor: async () => ({ ok: true, provider: service }), onMoneyMoved: async (attempt: PaymentAttempt) => { moved.push(attempt.id); await periodMoneyMoved({ meta: w.meta, enqueue: async (job) => void queued.push(job) }, attempt); } }) as never;
     const money = () => ({ ...w.deps(), refund: async (attemptId: string, amount: string, key: string) => membershipRefund(refunds(), { attemptId, amount, key, note: 'w', requestedBy: null, byMember: true }) });
     const settle = (id: string) => settleMembership({ ...w.deps(), withdrawnCharge: (attemptId: string) => withdrawnChargePaid(money(), attemptId) }, id);
 
@@ -75,6 +81,17 @@ for (const engine of META_ENGINES) {
       const id = (await w.repo().periodsOf(member.id)).find((one) => one.attemptId !== null)!.attemptId!;
       await onRecord(id);
       return { member: member.id, id };
+    };
+    /** The same by pay link: no subscription, so there is no service to settle from. */
+    const linked = async () => {
+      const started = await startMembership(w.deps(), w.request({ way: 'link', legal: { version: '1', acceptedAt: T0, earlyStart: true } }));
+      if (!started.ok) throw new Error('not started');
+      const [due] = await w.repo().periodsOf(started.membershipId);
+      const id = await w.attempt('membership_periods', due!.periodKey!, '30.00');
+      await w.meta.db.updateTable('adminium_payment_attempts').set({ takenAmount: '30.00', takenCurrency: 'EUR', paymentRef: `pay_link_${id}` }).where('id', '=', id).execute();
+      await onRecord(id);
+      expect(await linkPeriodPaid(w.deps(), id)).toBe('moved');
+      return { member: started.membershipId, id };
     };
     const onRecord = (id: string) => w.meta.db.updateTable('adminium_payment_attempts').set({ state: 'recorded', recordedAt: w.clock.now }).where('id', '=', id).execute();
     const offRecord = (id: string) => w.meta.db.updateTable('adminium_payment_attempts').set({ state: 'recording', recordedAt: null }).where('id', '=', id).execute();
@@ -343,6 +360,70 @@ for (const engine of META_ENGINES) {
         await run();
         expect(await mark(id)).toBe('28.06');
         expect(await told()).toHaveLength(1);
+        // "Told once" is kept for a while only: an old mark, or one somebody checked, is no news when it is gone.
+        const forgotten = () => gcNoticeClaims(w.meta, w.clock.now + 400 * DAY_MS);
+        await paymentAttemptsRepo(w.meta).check(id, owner, 'paid by transfer', w.clock.now);
+        await forgotten();
+        await run();
+        expect(await told()).toHaveLength(1);
+        await w.meta.db.updateTable('adminium_payment_attempts').set({ checkedAt: null, checkCode: null }).where('id', '=', id).execute();
+        later(100 * DAY_MS);
+        await forgotten();
+        await run();
+        expect(await told()).toHaveLength(1);
+        expect(await mark(id)).toBe('28.06');
+      });
+
+      it('waits too when it was paid by pay link, and is looked at by a job once the dispute is decided', async () => {
+        for (const [status, amount, asked] of [['won', '30.00', ['28.06']], ['lost', '10.00', ['18.06']], ['lost', '30.00', []]] as const) {
+          await open();
+          const { member, id } = await linked();
+          later(2 * DAY_MS - 1000);
+          await dispute(id, 'open');
+          later(1000);
+          await leave(member);
+          expect(await mark(id)).toBeNull();
+          expect(await told()).toEqual([]);
+          later(20 * DAY_MS);
+          queued = [];
+          await dispute(id, status, amount);
+          // Queued, never asked from inside the telling: a give-back would wait for its own turn.
+          expect(sent).toEqual([]);
+          expect(new Set(queued.map((job) => `${job.kind} ${String(job.payload['attemptId'])}`))).toEqual(new Set([`${MEMBERSHIPS_PERIOD_PAID_JOB} ${id}`]));
+          await withdrawnChargePaid(money(), id);
+          await withdrawnChargePaid(money(), id);
+          expect(sent).toEqual(asked);
+          expect(await mark(id)).toBeNull();
+          expect(await told()).toEqual([]);
+          await w.close();
+        }
+        await open();
+      });
+
+      it('is told of once what the bank gave back is written down: nobody is sent to pay it as well', async () => {
+        for (const make of [joined, linked]) {
+          await open();
+          const { member, id } = await make();
+          later(2 * DAY_MS - 1000);
+          await dispute(id, 'open');
+          later(1000);
+          await leave(member);
+          later(20 * DAY_MS);
+          answers = [false];
+          let heard = 0;
+          // As fast as a job can be: it looks the moment it is told.
+          await disputeEvent(
+            { ...(refunds() as object), onMoneyMoved: async () => { heard += 1; await withdrawnChargePaid(money(), id); } } as never,
+            await charge(id),
+            { type: 'charge.dispute.closed', occurredAt: w.clock.now, dispute: { status: 'lost', amount: '30.00', currency: 'EUR' } },
+          );
+          expect(heard).toBeGreaterThan(0);
+          expect(sent).toEqual([]);
+          expect(await mark(id)).toBeNull();
+          expect(await told()).toEqual([]);
+          await w.close();
+        }
+        await open();
       });
 
       it('is marked when the service refuses and no dispute is on record: nothing owed is silent', async () => {

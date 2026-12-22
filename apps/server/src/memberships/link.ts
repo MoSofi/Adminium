@@ -24,18 +24,18 @@
  */
 import { addInterval, sameAmount } from '@adminium/add-on-contracts';
 import type { MembershipEntry } from '@adminium/manifest';
-import { membershipsRepo, paymentAttemptsRepo, type EnqueueJobInput, type Membership, type MembershipPeriod, type PaymentAttempt } from '@adminium/meta';
+import { membershipsRepo, paymentAttemptsRepo, type Membership, type MembershipPeriod, type PaymentAttempt } from '@adminium/meta';
 import { z } from 'zod';
 
 import type { JobRegistry } from '../jobs/registry.js';
 import { mirrorMember, mirrorNewPeriod, mirrorPeriodState, type MirrorDeps } from './mirror.js';
 import { planOf, quantityTimes, type MembershipPlan } from './plans.js';
 import { entryOf, paidThroughOf } from './settle.js';
+import { MEMBERSHIPS_PERIOD_PAID_JOB } from './settle-job.js';
 import { servedOut } from './served.js';
 import { DAY_MS, RENEW_DAYS_DEFAULT } from './states.js';
 import { endTurnedAway, tellTurnedAway, turnsAway } from './turned-away.js';
 
-export const MEMBERSHIPS_PERIOD_PAID_JOB = 'memberships.period-paid';
 /** How long before the end a renewal is written, when the admin set nothing. */
 export { RENEW_DAYS_DEFAULT } from './states.js';
 
@@ -271,11 +271,6 @@ async function periodOfPayable(deps: LinkDeps, attempt: PaymentAttempt): Promise
 }
 
 const payloadSchema = z.object({ attemptId: z.string().min(1).max(64) }).strict();
-
-/** Queued when a payment is recorded; a payment that is not a membership period's finds nothing. */
-export function periodPaidJob(attempt: Pick<PaymentAttempt, 'id'>): EnqueueJobInput {
-  return { kind: MEMBERSHIPS_PERIOD_PAID_JOB, payload: { attemptId: attempt.id }, dedupeKey: `memberships-period-paid:${attempt.id}`, maxAttempts: 8 };
-}
 
 /** `after`: what a payment is offered to next, with what came of it here: a pause's fee, a charge of a membership withdrawn from. */
 export function registerPeriodPaidJob(registry: JobRegistry, deps: LinkDeps, after: (attemptId: string, outcome: string) => Promise<string>): void {

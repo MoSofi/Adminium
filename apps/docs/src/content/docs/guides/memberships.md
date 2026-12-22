@@ -688,7 +688,7 @@ Payments › Activity and the payment managers are told how much, by when. Admin
 service for it again by itself; the mark goes once staff refund it. What staff refunded before the
 withdrawal for another reason is not counted against it, but a charge gives back no more than it
 still holds. While the bank has a dispute open on the charge, nothing is asked or marked: won, the
-refund is asked; lost, what the bank gave back counts. Staff see the refund as "Withdrawal by the
+refund is asked; lost, what the bank gave back counts, and only the rest is asked. Staff see the refund as "Withdrawal by the
 member". Your app shows the withdrawal information and records the
 member's early-start request at sign-up (`legal.earlyStart`).
 

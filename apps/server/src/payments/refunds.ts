@@ -836,7 +836,9 @@ export async function disputeEvent(deps: DisputeDeps, attempt: PaymentAttempt, e
   // As it stands now, whichever event moved it.
   const now = await attempts.byId(attempt.id);
   if (moved && state === 'open' && now?.dispute?.state === 'open') await tellDisputeOpened(deps, attempt, now.dispute.at).catch(() => undefined);
-  if (moved && now !== null) await moneyMoved(deps, now);
+  const lost = now?.dispute?.state === 'closed' && now.dispute.outcome === 'lost';
+  // A lost one's money is told of below, once what the bank gave back is written down: nobody is asked for it twice.
+  if (moved && now !== null && !lost) await moneyMoved(deps, now);
   // The dispute as dated rows the app's ledger hears (LA21): its opening now; a close once the record follows it.
   if (moved && now !== null) {
     await writeMoneyEvents(deps, now, event.dispute == null ? null : { amount: event.dispute.amount, currency: event.dispute.currency }).catch((error: unknown) => {
@@ -845,8 +847,15 @@ export async function disputeEvent(deps: DisputeDeps, attempt: PaymentAttempt, e
   }
   if (now?.dispute?.state !== 'closed') return;
   // A lost dispute is money gone back, once; one since won gives it back.
-  if (now.dispute.outcome === 'lost') await disputeLost(deps, now, event.dispute ?? null);
-  else if (now.dispute.outcome === 'won') await disputeWon(deps, now);
+  if (lost) {
+    let made = false;
+    try {
+      made = await disputeLost(deps, now, event.dispute ?? null);
+    } finally {
+      // Told too when the event is heard a second time, after a server that stopped in between.
+      if (moved || made) await moneyMoved(deps, now);
+    }
+  } else if (now.dispute.outcome === 'won') await disputeWon(deps, now);
 }
 
 /** When the provider says the dispute opened, or null. */
@@ -867,16 +876,16 @@ function disputeKeyOf(attempt: PaymentAttempt & { dispute: NonNullable<PaymentAt
  * record follows it. In another currency than was paid it is kept and
  * flagged, never held nor written. Keyed by the dispute, so it is made once.
  * Money already given back since the dispute started is this same money:
- * only the rest is counted.
+ * only the rest is counted. True when it wrote it down now.
  */
-async function disputeLost(deps: DisputeDeps, lostOn: PaymentAttempt, said: PaymentDispute | null): Promise<void> {
+async function disputeLost(deps: DisputeDeps, lostOn: PaymentAttempt, said: PaymentDispute | null): Promise<boolean> {
   const paidIn = lostOn.takenCurrency ?? lostOn.currency;
   const currency = said?.currency ?? paidIn;
   const raw = said?.amount ?? (currency === paidIn ? lostOn.takenAmount : null);
-  if (raw === null) return;
+  if (raw === null) return false;
   const scale = currencyScale(currency);
   const disputed = exactAmount(raw, scale) ?? raw;
-  if (compareAmounts(disputed, '0') !== 1) return;
+  if (compareAmounts(disputed, '0') !== 1) return false;
   const at = nowOf(deps);
   // Read, decided and made as the attempt's one writer: a refund event decided at the same moment sees this row, or this sees its.
   const decided = await asAttemptWriter(deps.meta, lostOn.id, async (held, attempt) => {
@@ -919,14 +928,15 @@ async function disputeLost(deps: DisputeDeps, lostOn: PaymentAttempt, said: Paym
     else await moveHold(held, attempt.id, amount, at, true);
     return { kind: 'made', key, refund: made.refund } as const;
   });
-  if (decided === null) return;
+  if (decided === null) return false;
   if (decided.kind === 'covered') {
     await tellDisputeLost(deps, lostOn, { amount: disputed, currency, about: decided.key }).catch(() => undefined);
-    return;
+    return false;
   }
   await tellDisputeLost(deps, lostOn, { amount: decided.refund.amount, currency: decided.refund.currency, about: decided.key }).catch(() => undefined);
-  if (currency !== paidIn) return;
+  if (currency !== paidIn) return true;
   await recordFollowsDispute(deps, decided.refund.id, lostOn.id);
+  return true;
 }
 
 /**

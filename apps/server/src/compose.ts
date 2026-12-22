@@ -629,7 +629,8 @@ import { MEMBERSHIPS_INTEGRITY_CRON, MEMBERSHIPS_INTEGRITY_NAME, MEMBERSHIPS_WAT
 import { registerMembershipsSettleHandler } from './memberships/settle.js';
 import { registerMembershipsStrayHandler } from './memberships/stray.js';
 import { enqueueMembershipsDaily, MEMBERSHIPS_DAILY_CRON, MEMBERSHIPS_DAILY_SCHEDULE, registerMembershipsDailyJob } from './memberships/daily.js';
-import { periodPaidJob, registerPeriodPaidJob } from './memberships/link.js';
+import { registerPeriodPaidJob } from './memberships/link.js';
+import { periodPaidJob } from './memberships/settle-job.js';
 import { giveBackNote, withdrawnChargePaid } from './memberships/give-back.js';
 import { pauseFeePaid } from './memberships/pauses.js';
 import { membershipStaffRoutes } from './routes/payments/memberships.js';
@@ -3017,8 +3018,6 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   // A refund or a dispute on a membership period's charge: its membership settles again (`memberships/money.ts`).
   const periodMoneyHeard = async (attempt: PaymentAttempt) => {
     await periodMoneyMoved({ meta, enqueue: (job) => jobs.enqueue(job) }, attempt);
-    // A pay link's charge has no membership of a service to settle: once its dispute is decided, what a withdrawal owes of it is asked again.
-    if (!attempt.subscription && attempt.payable.kind === 'profile' && attempt.dispute?.state === 'closed' && attempt.dispute.outcome !== 'lost') await jobs.enqueue(periodPaidJob(attempt));
   };
   // A recorded live payment emails its receipt once, to the record's customer.
   registerPaymentsRecordHandler(jobs.registry, {

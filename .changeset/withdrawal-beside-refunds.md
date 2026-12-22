@@ -9,6 +9,6 @@ A withdrawal from a membership gives back the right sum when a part of the same 
 
 - A payment marked "Refund owed" is never refunded by Adminium itself any more, checked or not: you may have paid it another way already. The mark stays with the right sum, and goes once you refund it or the charge holds nothing more. If you see such a mark from before, its sum may become smaller, because the earlier refund is taken into account now.
 - What you refund by hand after a withdrawal counts as its money where the charge could not be refunded at that time (a bank debit still on its way, an open dispute).
-- While a dispute on the charge is open, nothing is asked or marked. Won, the refund is asked of the payment service; lost, what the bank gave back counts. A dispute nobody tells the end of is marked "Refund owed" after 120 days.
+- While a dispute on a subscription's charge is open, nothing is asked or marked. Won, the refund is asked of the payment service; lost, what the bank gave back counts. A dispute nobody tells the end of is marked "Refund owed" after 120 days. A disputed payment by pay link is marked at the withdrawal, as before: wait for the bank's decision, then refund what is still missing.
 - When an earlier refund that was still on its way fails later, what the member is missing is marked "Refund owed".
 - Two looks at one withdrawal at the same moment no longer leave a false "Refund owed" on a payment that was refunded.
