@@ -463,6 +463,7 @@ import { addOnKitRoutes } from './routes/add-ons/kit.js';
 import { formSummaryRoutes } from './routes/add-ons/form-summary.js';
 import { addOnCodesRoutes } from './routes/add-ons/codes.js';
 import { addOnLookUpRoutes } from './routes/add-ons/look-up.js';
+import { passRoutes } from './routes/passes/index.js';
 import { wordsRoutes } from './routes/words/index.js';
 import { auditRoutes } from './routes/audit/index.js';
 import { desktopSessionRoutes } from './routes/auth/desktop-session.js';
@@ -3852,6 +3853,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       await api.register(adjustRuleRoutes({ manager, meta, ledgers, crypto: dsnCryptoFromSecret(env.ADMINIUM_SECRET) }));
       // One typed code looked up across an add-on's code tables, as the caller reads them.
       await api.register(addOnLookUpRoutes({ manager, meta }));
+      // A pass read at the desk: whether whoever holds it may come in now, or why not.
+      await api.register(passRoutes({ manager, meta }));
       await api.register(addOnCodesRoutes({ manager, meta }));
       // What staff are told of the rows a screen shows, in an add-on's stock words: the figure for who reads the stock.
       await api.register(wordsRoutes({ manager, meta, ledgers }));

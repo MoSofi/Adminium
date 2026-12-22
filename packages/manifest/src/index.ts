@@ -132,6 +132,7 @@ export { publicReadEntrySchema, publicReadFits, publicReadParentIndex, publicRea
 export { personPathIssue, personPathSchema } from './roles.js';
 export { changeGuardSchema, changeGuardsSchema, type ChangeGuard } from './change-guards.js';
 export { BELONGS_VIA_MAX_STEPS, NOT_THROUGH_MAX, ROW_LIMIT_ACTIONS, ROW_REACHES, ROW_REACHES_MAX, STAFF_SET_RULES, belongsSchema, belongsWaySchema, hostReachSchema, type HostReach, listedWhileList, listedWhileSchema, type ListedWhile, listingWhileSchema, listingsOf, notThroughList, reachList, rowReachSchema, rowReachesSchema, rowsLimitSchema, type BelongsWay, type ListingWhile, type RowReach, type RowReaches, type RowsLimit } from './roles.js';
+export { PASS_CODE_LENGTH, PASS_OPENS_MAX, appLookUpIssues, appLookUpSchema, type AppLookUp, type AppLookUpContext } from './app-look-up.js';
 export { lookUpIssues, lookUpKindSchema, lookUpSchema, type LookUp, type LookUpKind, type LookUpTable } from './look-up.js';
 export {
   PAGE_FILTER_CONTROLS,

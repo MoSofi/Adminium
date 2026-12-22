@@ -394,6 +394,8 @@ export const publicEndpointDefinitionSchema = z
     guardian: guardianWireSchema.optional(),
     /** Rows for families alone (`public-api/guardians.ts`). */
     family: z.literal(true).optional(),
+    /** On a screen's key: only the rows of the staff member signed in on it. */
+    of_staff: z.literal(true).optional(),
     /** A number the server measures between saves, not the browser (`public-api/measured.ts`). */
     measured: measuredWireSchema.optional(),
     /** Seats a buyer hands out by address, through their purchase (`public-api/seats.ts`). */
@@ -683,6 +685,7 @@ function ordered(def: PublicEndpointDefinition): Record<string, unknown> {
   if (def.guardians !== undefined) out['guardians'] = structuredClone(def.guardians);
   if (def.guardian !== undefined) out['guardian'] = structuredClone(def.guardian);
   if (def.family !== undefined) out['family'] = true;
+  if (def.of_staff !== undefined) out['of_staff'] = true;
   if (def.measured !== undefined) out['measured'] = { ...def.measured };
   if (def.seats !== undefined) out['seats'] = structuredClone(def.seats);
   if (def.enrol !== undefined) out['enrol'] = structuredClone(def.enrol);
@@ -1130,6 +1133,7 @@ export function definitionToResource(
   if (def.guardians !== undefined) resource.guardians = structuredClone(def.guardians);
   if (def.guardian !== undefined) resource.guardian = structuredClone(def.guardian);
   if (def.family !== undefined) resource.family = true;
+  if (def.of_staff !== undefined) resource.ofStaff = true;
   if (def.measured !== undefined) resource.measured = { ...def.measured };
   if (def.seats !== undefined) resource.seats = structuredClone(def.seats);
   if (def.enrol !== undefined) resource.enrol = structuredClone(def.enrol);

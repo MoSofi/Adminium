@@ -423,6 +423,7 @@ function definitionOf(
     ...(nested.guardians === undefined ? {} : { guardians: structuredClone(nested.guardians) }),
     ...(entry.guardian === undefined ? {} : { guardian: structuredClone(entry.guardian) }),
     ...(entry.family === undefined ? {} : { family: true as const }),
+    ...(entry.ofStaff === undefined ? {} : { of_staff: true as const }),
     // A number the server measures between saves (time on a lesson).
     ...(entry.measured === undefined ? {} : { measured: { ...entry.measured } }),
     ...(entry.seats === undefined ? {} : { seats: structuredClone(entry.seats) }),

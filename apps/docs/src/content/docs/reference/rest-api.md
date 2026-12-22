@@ -226,6 +226,7 @@ GET /api/v1/about/update-check
 ```http
 GET /api/v1/add-ons/{key}/adjusts
 POST /api/v1/add-ons/{key}/look-up
+POST /api/v1/apps/{key}/look-up
 POST /api/v1/add-ons/{key}/codes/make
 GET /api/v1/add-ons/{key}/kit
 GET /api/v1/add-ons/{key}/forms/{id}/summary
@@ -1388,6 +1389,8 @@ POST /api/v1/public/guardians/{id}/end
 POST /api/v1/public/guardians/children
 POST /api/v1/public/guardians/children/{key}/login
 POST /api/v1/public/guardians/invites
+GET /api/v1/public/passes/{id}
+POST /api/v1/public/passes/enter
 GET /api/v1/public/age
 POST /api/v1/public/age
 POST /api/v1/public/seats/{ref}/{id}/remove

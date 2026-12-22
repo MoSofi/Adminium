@@ -748,6 +748,9 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   // The ways staff record money by hand (payments/hand-ways.ts).
   'payments.handWays',
   'payments.receipt',
+  // A pass read at the door (passes/judge.ts, routes/passes, routes/public/passes.ts); a screen held to its staff member's rows (public-api/visible-with.ts).
+  'lookUp',
+  'publicAccess.ofStaff',
   // Plan 92's review asks: a role's row limit reached through a link to another row (crud/row-limit.ts); a
   // guardian's write methods kept for the guardian (public-api/guardians.ts); an address change sends a link back
   // to invited (crud/guardian-address.ts); time on a row the server measures (public-api/measured.ts).

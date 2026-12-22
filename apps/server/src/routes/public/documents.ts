@@ -316,7 +316,7 @@ export function createDocumentAccess(deps: {
   }
 
   function personal(resource: CompiledResource, session: PublicSessionContext): boolean {
-    if (resource.kind !== 'records' || !resource.actions.has('read')) return false;
+    if (resource.kind !== 'records' || resource.ofStaff === true || !resource.actions.has('read')) return false;
     // A resource with no claim and no parent is everybody's: its rows' documents are nobody's to list.
     if (resource.claim === null && parentOf(resource) === null) return false;
     if (!claimPredicateFor(resource, session).reachable) return false;
@@ -325,7 +325,7 @@ export function createDocumentAccess(deps: {
 
   /** Whether a session may read this resource's rows at all: readable, reached (through its parents too), at its level. */
   function readable(resource: CompiledResource, session: PublicSessionContext, key: ResolvedKey, view: SnapshotView): boolean {
-    if (resource.kind !== 'records' || !resource.actions.has('read')) return false;
+    if (resource.kind !== 'records' || resource.ofStaff === true || !resource.actions.has('read')) return false;
     if (!claimPredicateFor(resource, session).reachable) return false;
     if (!visibilityOf({ scope: key.scope, resource, session, view }).reachable) return false;
     return resource.level !== 'verified' || session.level === 'verified';

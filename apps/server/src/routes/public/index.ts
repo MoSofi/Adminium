@@ -137,6 +137,7 @@ import { publishPublicWrite } from '../../public-api/publish.js';
 import { createPublicRow } from '../../public-api/create-row.js';
 import { customerHostIn, guestBaseOfKey, guestBaseOn } from '../../public-api/guest-base.js';
 import { registerFamilyPublic } from './family.js';
+import { registerPassesPublic } from './passes.js';
 import { registerMembershipsPublic, type MembershipsPublicDeps } from './memberships.js';
 import { registerQuizPublic } from './quiz.js';
 import { registerHealthPublic, type HealthPublicDeps } from './health.js';
@@ -146,6 +147,7 @@ import type { NotificationPublisher } from '../../notifications/notify.js';
 import { customerFeedNonces, customerFeedOf, makeCustomerFeedToken } from '../../calendar/customer-feed.js';
 import { feedUrl } from '../../calendar/feed.js';
 import { storedPublicOrigin } from '../../email/door-reach.js';
+import { staffRowsTest } from '../../passes/staff-rows.js';
 import { agreedBy, inAFamily, keptForGuardian, linkedStudent } from '../../public-api/guardians.js';
 import { agedBy, buyerRefusal, minorNow, type BuyerRefusal } from '../../public-api/minors.js';
 import { measureChange } from '../../public-api/measured.js';
@@ -1411,8 +1413,8 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
    * rule is not live), and never an id, a reason or a whole code.
    */
   /** Whether an entry's rows are read only by somebody who showed they are theirs: a claim, a code that opens them, or a row above them that does. */
-  const ownedRead = (resource: { claim?: unknown; unlockBy?: unknown; visibleWith?: unknown; claimedBy?: unknown }): boolean =>
-    [resource.claim, resource.unlockBy, resource.visibleWith, resource.claimedBy].some((one) => one !== undefined && one !== null);
+  const ownedRead = (resource: { claim?: unknown; unlockBy?: unknown; visibleWith?: unknown; claimedBy?: unknown; ofStaff?: unknown }): boolean =>
+    [resource.claim, resource.unlockBy, resource.visibleWith, resource.claimedBy, resource.ofStaff].some((one) => one !== undefined && one !== null);
   const storedAs = async (
     request: FastifyRequest,
     found: { view: SnapshotView; table: ResolvedTable; db: Kysely<SourceDatabase>; dialect: Dialect; resource?: { claim?: unknown; unlockBy?: unknown; visibleWith?: unknown; claimedBy?: unknown; expose: readonly string[] } },
@@ -2355,9 +2357,15 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
        * change of one row. Any other door asked with the header answers as for an unknown ref.
        */
       guardian?: true;
+      /** A list or one row: the reads that hold a screen's entry to its staff member's rows (`ofStaff`). Any other door answers as for an unknown ref. */
+      ofStaff?: true;
     } = {},
   ) => {
     const resource = ok.key.scope.byRef.get(ref);
+    if (resource?.ofStaff === true && (opts.ofStaff !== true || action !== 'read' || ok.key.requiresStaff === null || request.user === null)) {
+      fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such resource.');
+      return null;
+    }
     /*
      * A GUARDIAN ACTING FOR A STUDENT. Checked first, and the session handed
      * on is the student's for this one request: `ok` is the request's own, so
@@ -2569,7 +2577,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
       dialect,
       /** What the person holds, on an entry open only to holders: a create's row must be one of it. */
       holding,
-      visibility: visibility as Visibility & { reachable: true },
+      visibility: (resource.ofStaff === true ? { ...visibility, rows: await staffRowsTest(meta, ok.key.connectionId, view, table.id, request.user!.id) } : visibility) as Visibility & { reachable: true },
       /** Switched off in the app's settings, told only to a caller that deferred it: a retry may still replay. */
       switchedOff,
       // A calendar filter (`today`) is worked out now, on the venue's clock.
@@ -2863,7 +2871,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         const ok = await gate(request, reply, 'public-read', { search: typeof request.query.q === 'string' && request.query.q.length > 0 });
         if (ok === null) return reply;
 
-        const found = await resolveResource(request, reply, ok, request.params.ref, 'read', { guardian: true });
+        const found = await resolveResource(request, reply, ok, request.params.ref, 'read', { guardian: true, ofStaff: true });
         if (found === null) return reply;
         const { resource, view, table, db, dialect, predicate } = found;
         const single = resource.response.shape === 'single';
@@ -2923,7 +2931,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
           } catch {
             asked = null;
           }
-          if (via === null || other === undefined || asked === null || !shopperAsks(asked, via.ops)) {
+          if (via === null || other === undefined || other.ofStaff === true || asked === null || !shopperAsks(asked, via.ops)) {
             return fail(reply, 400, 'PUBLIC_QUERY_REFUSED', REFUSED_WHERE, { parameter: 'via' });
           }
           let otherTable: ResolvedTable;
@@ -3221,7 +3229,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
       async (request, reply) => {
         const ok = await gate(request, reply, 'public-read');
         if (ok === null) return reply;
-        const found = await resolveResource(request, reply, ok, request.params.ref, 'read', { guardian: true });
+        const found = await resolveResource(request, reply, ok, request.params.ref, 'read', { guardian: true, ofStaff: true });
         if (found === null) return reply;
 
         let pk;
@@ -7215,6 +7223,26 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
     }
 
     /* ------------------------------------------------ health questions, and proofs */
+
+    // An app's pass (`passes.ts`): its code for its person, and the screen by the door that lets them in.
+    registerPassesPublic(app as unknown as FastifyInstance, {
+      meta,
+      manager,
+      writes,
+      app: app as unknown as FastifyInstance,
+      viewFor,
+      gate: (request, reply, limit) => gate(request, reply, limit),
+      fail,
+      preflight,
+      person: async (request, reply, ok) => {
+        const account = await accountOf(request, reply, ok);
+        return account === null ? null : { table: account.found.table.id, column: account.session.grant.column, value: account.session.grant.value };
+      },
+      childOf: (reply, ok, child) => followedChild(reply, ok, child),
+      guess: (request, reply, ok, typed) => admitGuess(request, reply, ok, [typed]),
+      missed: (request) => guesses.missed(request),
+      personal: (request) => void personal.add(request),
+    });
 
     if (deps.special !== undefined) {
       /** The signed-in person, as the people's table holds them; null once it has replied. */

@@ -871,6 +871,42 @@ export interface PublicFamily {
   invite(input: { as: 'guardian'; for: string; email: string } | { as: 'child'; email: string }): Promise<{ sentTo: string }>;
 }
 
+/** One pass of the signed-in person's, or of a child's. */
+export interface PublicPass {
+  /** What the picture holds, and nothing else (`qrSvg(code)`); null while there is none to show. */
+  code: string | null;
+  /** Why there is none: used already, no place held, or over. */
+  why: 'in' | 'none' | 'over' | null;
+  /** It lets in from then, until then, there. */
+  from: string | null;
+  until: string | null;
+  place: string | null;
+}
+
+/** What a screen by a door says of a code it read. A refusal names nobody. */
+export type PublicEntry =
+  | { ok: true; first: string; startsAt: string | null; place: string | null; record: Record<string, unknown> }
+  | {
+      ok: false;
+      why: 'unknown' | 'elsewhere' | 'in' | 'none' | 'over' | 'early' | 'rules';
+      /** When it opens (`early`), or when somebody came in on it (`in`). */
+      at: string | null;
+      place: string | null;
+      /** With `rules`: the text to show, when it may be agreed to on this screen; null sends them to the desk. */
+      sign: { text: string } | null;
+    };
+
+/** Passes at the door (`lookUp`). */
+export interface PublicPasses {
+  /** The pass of one row of mine, or of a child's. */
+  of(id: string | number, options?: { for?: string; signal?: AbortSignal }): Promise<PublicPass>;
+  /**
+   * On a screen signed in by a staff member (its own key, `publicKeys`, with `csrfToken`): reads a code, or an address where
+   * the app takes one, and lets them in, in one step. After `rules`, the same again with the name typed under that text.
+   */
+  enter(value: string, sign?: { name: string; text: string }): Promise<PublicEntry>;
+}
+
 /** The health questions of an app as they stand: a form's own vocabulary (`@adminium/add-on-contracts/forms`). */
 export interface PublicHealthForm {
   title: Record<string, string>;
@@ -2244,6 +2280,8 @@ export interface PublicClient {
   texts: PublicTexts;
   /** Who may buy, and a guardian's children (see {@link PublicFamily}). */
   family: PublicFamily;
+  /** Passes: a person's own, and the screen by the door (see {@link PublicPasses}). */
+  passes: PublicPasses;
   /** Health questions a person may answer about themself, or for their child (see {@link PublicHealth}). */
   health: PublicHealth;
   /** One file for one row, by the person it is about (see {@link PublicProofs}). */
@@ -3357,6 +3395,16 @@ export function createPublicClient(
         invite: (input) => send('/guardians/invites', { ...input }),
       };
     })(),
+
+    passes: {
+      async of(id, options) {
+        const query = options?.for === undefined ? '' : `?${new URLSearchParams({ for: options.for }).toString()}`;
+        return (await request<{ data: PublicPass }>(`/api/v1/public/passes/${encodeURIComponent(String(id))}${query}`, options?.signal === undefined ? {} : { signal: options.signal })).data;
+      },
+      async enter(value, sign) {
+        return (await request<{ data: PublicEntry }>('/api/v1/public/passes/enter', { method: 'POST', body: JSON.stringify({ value, ...(sign === undefined ? {} : { sign }) }) })).data;
+      },
+    } satisfies PublicPasses,
 
     health: {
       async mine(options) {

@@ -165,7 +165,8 @@ export function registerAssets(app: FastifyInstance, deps: AssetDeps): void {
       resource.claim !== null ||
       (resource.visibleWith ?? null) !== null ||
       (resource.unlockBy ?? null) !== null ||
-      resource.sessionOnly === true
+      resource.sessionOnly === true ||
+      resource.ofStaff === true
     ) {
       return none();
     }

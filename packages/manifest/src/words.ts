@@ -189,6 +189,7 @@ function openParent(entries: readonly unknown[], index: number, seen: ReadonlySe
 function learningAsksWords(document: Doc, out: ManifestWord[]): void {
   if (document['issues'] !== undefined) out.push({ word: 'issues', path: 'issues' });
   if (document['health'] !== undefined) out.push({ word: 'health', path: 'health' });
+  if (document['lookUp'] !== undefined && document['kind'] !== 'add-on') out.push({ word: 'lookUp', path: 'lookUp' });
   // One row per distinct key, and a month's first day (plan 92 LA56, 0.4.1).
   list(document['issues']).forEach((entry, i) => {
     if (!isDoc(entry)) return;
@@ -265,6 +266,7 @@ function learningNextWords(document: Doc, out: ManifestWord[]): void {
     if (isDoc(entry['guardians']) && entry['guardians']['adds'] !== undefined) out.push({ word: 'publicAccess.guardians.adds', path: `${at}.guardians.adds` });
     if (isDoc(entry['guardians']) && entry['guardians']['comesOfAge'] !== undefined) out.push({ word: 'publicAccess.guardians.comesOfAge', path: `${at}.guardians.comesOfAge` });
     if (entry['family'] !== undefined) out.push({ word: 'publicAccess.family', path: `${at}.family` });
+    if (entry['ofStaff'] !== undefined) out.push({ word: 'publicAccess.ofStaff', path: `${at}.ofStaff` });
     if (isDoc(entry['guardians']) && isDoc(entry['guardians']['minor'])) out.push({ word: 'publicAccess.guardians.age', path: `${at}.guardians.minor` });
     if (isDoc(entry['guardians']) && entry['guardians']['expires'] !== undefined) out.push({ word: 'publicAccess.guardians.expires', path: `${at}.guardians.expires` });
     // Plan 92's review asks (LEARNING_REVIEW_FLOOR): a write kept for the guardian, the state a link waits in again.
@@ -940,6 +942,9 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   // The ways money is recorded by hand (FAMILY_FLOOR).
   'payments.handWays',
   'payments.receipt',
+  // A pass read at the door, and a screen's entries held to its staff member's rows (FAMILY_FLOOR).
+  'lookUp',
+  'publicAccess.ofStaff',
   // Plan 92's review asks (LEARNING_REVIEW_FLOOR): a write the guardian alone makes for a student.
   'publicAccess.guardian.only',
   // The state a guardian link waits in again once an address change took its proofs.
@@ -1482,6 +1487,8 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'publicAccess.family': FAMILY_FLOOR,
   'payments.handWays': FAMILY_FLOOR,
   'payments.receipt': FAMILY_FLOOR,
+  lookUp: FAMILY_FLOOR,
+  'publicAccess.ofStaff': FAMILY_FLOOR,
   'publicAccess.guardian.only': LEARNING_REVIEW_FLOOR,
   'publicAccess.guardians.invited': LEARNING_REVIEW_FLOOR,
   'belongs.throughVia': LEARNING_REVIEW_FLOOR,
