@@ -7,6 +7,7 @@
  * install is its own; every bounded column takes its full width and refuses
  * one character more.
  */
+import type { KyselyPlugin } from 'kysely';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -88,6 +89,29 @@ for (const dialect of TEST_DIALECTS) {
       await repo.releaseDayLabel('mft_shop', '2026-11-30');
       expect(await repo.dayLabels('mft_shop', '2026-11-30')).toBe(0);
       expect(await repo.reserveDayLabel('mft_shop', '2026-11-24', 0)).toBe(false);
+    });
+
+    it('counts again when another purchase wrote the day\'s first label in between', async () => {
+      const day = '2026-11-22';
+      // The first write of the day's count finds no row. Before it is looked for, another purchase makes it.
+      let writes = 0;
+      const between: KyselyPlugin = {
+        transformQuery: ({ node }) => node,
+        transformResult: async ({ result }) => {
+          if (result.numAffectedRows !== undefined && (writes += 1) === 1) {
+            await meta().db.insertInto('adminium_shipping_day_labels').values({ installId: 'mft_shop', day, labels: 1 }).execute();
+          }
+          return result;
+        },
+      };
+      const meeting = shippingRepo({ ...meta(), db: meta().db.withPlugin(between) });
+      expect(await meeting.reserveDayLabel('mft_shop', day, 2)).toBe(true);
+      expect(await meeting.dayLabels('mft_shop', day)).toBe(2);
+      // With room for one only, the other purchase took it.
+      writes = 0;
+      await shippingRepo(meta()).forgetInstall('mft_shop');
+      expect(await meeting.reserveDayLabel('mft_shop', day, 1)).toBe(false);
+      expect(await meeting.dayLabels('mft_shop', day)).toBe(1);
     });
 
     it('forgets an app install\'s limits and count with it, and clears only one carrier\'s quotes on one database', async () => {

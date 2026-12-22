@@ -654,6 +654,12 @@ export const PUBLIC_ERROR_CODES = [
    */
   'PUBLIC_MEMBERSHIP_REFUSED',
   /**
+   * A person deleting their details while they still pay for a membership, their own or a child's (409):
+   * `params.reason` is `running` (they cancel it first), `ends-later` (cancelled, and paid until `params.until`) or
+   * `starting` (a payment they left open may still go through, until `params.until`). Never more.
+   */
+  'PUBLIC_MEMBERSHIP_RUNNING',
+  /**
    * An entry open only to members (or to holders of a row the app keeps, an
    * enrolment or a ticket), asked by a person who holds none, or for a row
    * their plan does not cover (403). Never more.

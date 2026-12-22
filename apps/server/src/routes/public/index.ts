@@ -480,6 +480,8 @@ export interface PublicRoutesDeps {
   memberships?:
     | (Pick<MembershipsPublicDeps, 'signup' | 'service' | 'refund' | 'refundPause' | 'staff' | 'currencyOf' | 'settingOf'> & {
         /* `staff` hears of a cancel form that matched no membership by itself, too. */
+        /** Why a person may not delete their details yet: a membership they pay for that goes on (`memberships/privacy.ts`). */
+        stillPaying?: ((row: { connectionId: string; table: string; key: string }) => Promise<{ reason: 'running' | 'ends-later' | 'starting'; until: number | null } | null>) | undefined;
         /** Ends, with what was paid, the memberships somebody else pays for a person who deletes their details (`memberships/privacy.ts`). */
         endPaidByOthers?: ((rows: readonly { connectionId: string; table: string; key: string }[]) => Promise<{ away: number }>) | undefined;
       })
@@ -1146,6 +1148,13 @@ const REFUSED_WHERE =
 const REFUSED_ORDER =
   'That sort is not permitted here. This endpoint does not take that `order` from a caller: rows come in the order the endpoint itself gives, so sort them in the page.';
 const REFUSED_SEARCH = 'Search is not enabled for this resource. It takes no `q` from a caller: narrow the rows in the page.';
+
+/** What a person who may not delete their details yet is told, by why (`memberships/privacy.ts`). */
+const STILL_PAYING = {
+  running: 'You still pay for a membership. Cancel it first, then delete your details.',
+  'ends-later': 'You still pay for a membership that ends later. You can delete your details once it has ended.',
+  starting: 'A membership you started to pay for is still open. Finish paying, or wait until it has run out, then delete your details.',
+} as const;
 
 function fail(
   reply: FastifyReply,
@@ -8730,6 +8739,17 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         const now = Date.now();
         if (!(await freshlyProved(session, now))) return fail(reply, 403, 'PUBLIC_CODE_STEP_UP', 'Confirm a new code first.');
         if (row === null) return fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such resource.');
+        /*
+         * What they pay for themselves is theirs to end first: they are signed
+         * out for good after this, and a subscription would go on charging a
+         * person who can no longer open the page that cancels it.
+         */
+        if (deps.memberships?.stillPaying !== undefined && found.table.primaryKey.length === 1) {
+          const paying = await deps.memberships.stillPaying({ connectionId: ok.key.connectionId, table: found.table.id, key: rowKeyOf(found.table, row) });
+          if (paying !== null) {
+            return fail(reply, 409, 'PUBLIC_MEMBERSHIP_RUNNING', STILL_PAYING[paying.reason], { reason: paying.reason, ...(paying.until === null ? {} : { until: new Date(paying.until).toISOString() }) });
+          }
+        }
         /*
          * What somebody else pays for them ends with what was paid, as when the
          * owner erases them: nobody goes on paying for a person with no name.

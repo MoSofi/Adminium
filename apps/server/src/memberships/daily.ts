@@ -36,7 +36,8 @@
  *     With the service unreachable, or network features off, nothing moves.
  *
  * Before all of these, once: cancels a payment service was never told of are
- * made good (`lost-cancels.ts`).
+ * made good (`lost-cancels.ts`), and people who deleted their own details and
+ * are still charged are marked for a person to look at (`deleted-payers.ts`).
  *
  * Ending a pay-link membership voids its periods still due, which ends their
  * pay pages (the payments row-left watch); money that lands after that goes
@@ -50,6 +51,7 @@ import { z } from 'zod';
 
 import type { JobRegistry } from '../jobs/registry.js';
 import { cancelAtEnd } from './actions.js';
+import { markDeletedPayers } from './deleted-payers.js';
 import { billStart, renewLink, RENEW_DAYS_DEFAULT, startLink } from './link.js';
 import { healLostCancels } from './lost-cancels.js';
 import { beforeStart, termStart } from './terms.js';
@@ -86,6 +88,8 @@ export interface MembershipsDailyTally {
   started: number;
   /** Lost cancels made good (`lost-cancels.ts`). */
   healed: number;
+  /** Still charged after the person who pays deleted their own details, marked (`deleted-payers.ts`). */
+  marked: number;
   /** Pay-link renewals written due. */
   renewed: number;
   /** Members' own pauses moved on: begun, over, dropped, or tried again. */
@@ -182,6 +186,12 @@ export async function runMembershipsDaily(deps: MembershipsDailyDeps, connection
   // Cancels a payment service was never told of, looked for once.
   try {
     tally.healed += (await healLostCancels(deps, connectionId))?.healed ?? 0;
+  } catch {
+    tally.failed += 1;
+  }
+  // People who deleted their own details while they paid, and are still charged, looked for once.
+  try {
+    tally.marked += (await markDeletedPayers(deps, connectionId))?.marked ?? 0;
   } catch {
     tally.failed += 1;
   }
@@ -282,7 +292,7 @@ export async function stepOne(deps: MembershipsDailyDeps, settings: MembershipSe
 }
 
 /** An empty tally. */
-export const noTally = (): MembershipsDailyTally => ({ ended: 0, started: 0, healed: 0, renewed: 0, resumed: 0, paused: 0, priced: 0, pastDue: 0, settled: 0, away: 0, notices: 0, decided: 0, failed: 0 });
+export const noTally = (): MembershipsDailyTally => ({ ended: 0, started: 0, healed: 0, marked: 0, renewed: 0, resumed: 0, paused: 0, priced: 0, pastDue: 0, settled: 0, away: 0, notices: 0, decided: 0, failed: 0 });
 
 const payloadSchema = z.object({ connectionId: z.string().min(1).max(64) }).strict();
 

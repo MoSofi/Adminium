@@ -273,7 +273,8 @@ class Build {
   /**
    * "The person this column names is one of `ids`" (or, with no ids asked
    * for, "this column names somebody"). The column is a staff column of
-   * `table`; with `person`, a link to a row whose `person` column is one.
+   * `table`; with `person`, a link to a row whose `person` column is one:
+   * that row is somebody, whether or not they have an account yet.
    * Null when the way cannot be read as written.
    */
   someone(table: EffectiveTable, alias: string, column: string, person: string | undefined, ids: readonly string[] | 'anybody'): Bool | null {
@@ -292,9 +293,10 @@ class Build {
      */
     const asked = ids === 'anybody' || linked.table.private !== true ? ids : ids.filter((one) => one === this.ctx.set.reach?.userId);
     if (asked !== 'anybody' && asked.length === 0) return never();
-    const judged = (ref: RawBuilder<unknown>): Bool => (asked === 'anybody' ? holdsSomeone(ref) : this.among(ref, asked));
     const inner = this.alias();
-    return this.exists(linked.table, inner, [sql<SqlBool>`${this.ref(inner, linked.key)} = ${this.ref(alias, column)}`, judged(this.ref(inner, person))]);
+    const linkedTo = sql<SqlBool>`${this.ref(inner, linked.key)} = ${this.ref(alias, column)}`;
+    // Somebody is there as soon as their row is: a colleague who has no account is not nobody, and their shift is not up for the taking.
+    return this.exists(linked.table, inner, asked === 'anybody' ? [linkedTo] : [linkedTo, this.among(this.ref(inner, person), asked)]);
   }
 
   /**

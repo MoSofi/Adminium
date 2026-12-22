@@ -95,8 +95,7 @@ jobs:
       - name: Set up Buildx
         uses: docker/setup-buildx-action@v4
 
-      # amd64 only here. The arm64 leg is emulated and slow; it is the release
-      # workflow's job, and nothing in this Dockerfile is arch-conditional.
+      # amd64 here; the job below builds arm64 as the release does.
       - name: Build (amd64)
         uses: docker/build-push-action@v7
         with:
@@ -302,3 +301,62 @@ jobs:
         env:
           ADMINIUM_SECRET: smoke-test-secret-not-a-real-one
         run: docker compose --profile with-meta down -v || true
+
+  # The arm64 image, made the way the release makes it: Adminium compiled on the
+  # runner's own platform, its packages installed under QEMU. It boots here so
+  # that a break in that split is not first met on a release tag.
+  build-smoke-arm64:
+    name: build-smoke-arm64
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v4
+
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Build (arm64)
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: ./Dockerfile
+          platforms: linux/arm64
+          push: false
+          load: true
+          tags: adminium:ci-arm64
+          cache-from: type=gha
+
+      # The wider health window is for the emulated run only, as in release.yml.
+      - name: Boot to the first-run wizard
+        run: |
+          set -euo pipefail
+          docker run -d --name adminium-smoke-arm64 --platform linux/arm64 \
+            --health-start-period=180s --health-interval=5s --health-retries=12 \
+            -e ADMINIUM_SECRET=smoke-test-secret-not-a-real-one \
+            -p 4601:4600 adminium:ci-arm64
+          for i in $(seq 1 120); do
+            status="$(docker inspect -f '{{.State.Health.Status}}' adminium-smoke-arm64 2>/dev/null || echo starting)"
+            [ "$status" = "healthy" ] && break
+            if [ "$status" = "unhealthy" ] || [ "$i" -eq 120 ]; then
+              echo "::error::arm64 container did not become healthy (status=$status)"
+              docker logs adminium-smoke-arm64
+              exit 1
+            fi
+            sleep 2
+          done
+          arch="$(docker exec adminium-smoke-arm64 node -p 'process.arch')"
+          if [ "$arch" != "arm64" ]; then
+            echo "::error::expected an arm64 container, got process.arch=$arch"
+            exit 1
+          fi
+          curl -fsS http://127.0.0.1:4601/api/v1/healthz | grep -q '"ok":true'
+          curl -fsS http://127.0.0.1:4601/ | grep -qi '<!doctype html'
+          echo "arm64 image boots"
+
+      - name: Container logs (on failure)
+        if: failure()
+        run: docker logs adminium-smoke-arm64 || true

@@ -2,7 +2,7 @@
 #
 # The Adminium image — `ghcr.io/mosofi/adminium`.
 #
-# Multi-stage (build → node:22-slim runtime), non-root, `dumb-init` as PID 1,
+# Multi-stage (compile → build → node:22-slim runtime), non-root, `dumb-init` as PID 1,
 # multi-arch (linux/amd64 + linux/arm64 via buildx). It runs the SAME CLI the
 # npm package exposes — `adminium start` — so the container and `npx
 # @adminiumjs/adminium` are one code path with two front doors, not two boot
@@ -33,6 +33,33 @@
 # is a known-good glibc — but it is no longer load-bearing for these two modules.
 # An Alpine runtime is now plausible rather than fatal; it is also completely
 # untested here, so do not treat the above as a green light.
+
+# ────────────────────────── compile ──────────────────────────
+# Everything that is only JavaScript, CSS and pictures is built ONCE, on the
+# machine that builds the image (`$BUILDPLATFORM`). It is the same for every
+# platform, and building it again for arm64 under QEMU took 45 minutes of the
+# release's hour. What does depend on the platform, the installed packages and
+# the tree made of them, is still made on the target platform in `build` below.
+FROM --platform=$BUILDPLATFORM node:22-bookworm AS compile
+
+ENV CI=true \
+    COREPACK_ENABLE_DOWNLOAD_PROMPT=0
+
+RUN corepack enable
+
+WORKDIR /repo
+
+COPY . .
+
+RUN pnpm install --frozen-lockfile
+
+# `--filter=<pkg>...` = the package plus everything it depends on. The dashboard
+# is not a server dependency (it is a separate SPA build) so it is named too.
+RUN pnpm turbo run build --filter=@adminium/server... --filter=@adminium/dashboard...
+
+# The `dist` folders are all a build writes (turbo.json's `outputs`).
+RUN find apps packages -type d \( -name node_modules -prune -o -name dist -print0 -prune \) > /built.list \
+    && tar --null --files-from=/built.list -cf /built.tar
 
 # ─────────────────────────── build ───────────────────────────
 FROM node:22-bookworm AS build
@@ -72,9 +99,9 @@ COPY . .
 
 RUN pnpm install --frozen-lockfile
 
-# `--filter=<pkg>...` = the package plus everything it depends on. The dashboard
-# is not a server dependency (it is a separate SPA build) so it is named too.
-RUN pnpm turbo run build --filter=@adminium/server... --filter=@adminium/dashboard...
+# What `compile` built, in the places it was built in.
+COPY --from=compile /built.tar /tmp/built.tar
+RUN tar -xf /tmp/built.tar && rm /tmp/built.tar
 
 # The distributable bundles the server, the dashboard `dist/`, and the
 # meta migrations". This copies apps/dashboard/dist → apps/server/dashboard,
