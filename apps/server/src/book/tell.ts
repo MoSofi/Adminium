@@ -8,7 +8,7 @@
 import type { MetaDb } from '@adminium/meta';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 
-import { afterRecordWrite, publishChildWrite } from '../crud/after-record-write.js';
+import { afterRecordWrite, publishChildWrite, tellRowBelow } from '../crud/after-record-write.js';
 import type { PostedOutcome } from '../crud/ledger-write.js';
 import type { Row } from '../crud/mask.js';
 import { pkLabel } from '../crud/records.js';
@@ -57,6 +57,7 @@ export async function tellBooked(
   });
   for (const child of change.below ?? []) {
     publishChildWrite(app, { connectionId: at.connectionId, table: child.table, action: 'create', pk: Object.fromEntries(child.table.primaryKey.map((column) => [column, child.row[column]])), row: child.row });
+    await tellRowBelow(app, { connectionId: at.connectionId, table: child.table, row: child.row, origin, request: teller.by === 'desk' ? teller.request : null });
   }
   await tellPostings(app, { connectionId: at.connectionId, view: at.view, postings: change.postings, origin, ...(teller.by === 'desk' ? { request: teller.request } : { actor: SYSTEM }) });
 }

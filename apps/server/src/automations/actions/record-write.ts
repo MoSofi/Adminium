@@ -45,7 +45,7 @@ import type { Kysely } from 'kysely';
 import { connectionTenantConfig, usersRepo, type AutomationAction, type AutomationWriteValue, type RecordRef } from '@adminium/meta';
 
 import type { SourceDatabase } from '../../connections/manager.js';
-import { afterRecordWrite, lettingGoFiles } from '../../crud/after-record-write.js';
+import { afterRecordWrite, lettingGoFiles, publishChildWrite, tellRowBelow } from '../../crud/after-record-write.js';
 import { slotInstant } from '../../crud/capacity-guard.js';
 import type { ResolvedColumn, ResolvedTable } from '../../crud/identifiers.js';
 import { venueClock, wallTimeToInstant } from '../../crud/venue-time.js';
@@ -326,6 +326,14 @@ async function createRowWhole(ctx: ActionContext, table: ResolvedTable, values: 
       values,
       context: writeContext(ctx),
       mapError: failStep,
+      // The rows a template gave it, told as rows of the same rule.
+      announceChild: async (of, row) => {
+        await listWhenSample(ctx, of, row);
+        if (ctx.app === undefined || ctx.source === null) return;
+        const { connectionId } = ctx.source;
+        publishChildWrite(ctx.app, { connectionId, table: of, action: 'create', pk: Object.fromEntries(of.primaryKey.map((c) => [c, row[c]])), row });
+        await tellRowBelow(ctx.app, { connectionId, table: of, row, origin: 'automation', ruleId: ctx.rule.id, hops: ctx.hops + 1 });
+      },
       announce: async (row, written, postings) => {
         // Made from a sample row: a sample row too, before another rule can run from it.
         await listWhenSample(ctx, table, row);

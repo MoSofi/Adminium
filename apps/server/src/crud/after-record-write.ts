@@ -340,13 +340,37 @@ export async function emitRecordEvent(app: FastifyInstance, event: RecordWriteEv
 }
 
 /**
- * A row a door made without announcing it as a write of its own — a row
- * below the record a save made (a tree's, a template's), a person and their
- * parts brought in from a file — told to its table's rules, as a row made on
- * its own is: a table's create rules hear every row made in it, whichever
- * door writes it. Once the write has committed, as the record's own are; one
- * run per row whoever else hears of it (the created claim, `matcher.ts`).
- * The rules alone: no audit row (the record's covers the write), no e-mail.
+ * A row made below the record a save made or changed (a tree's, a template's,
+ * a line added under a change), told as a row made on its own is: everything
+ * that hears a new row of its table hears this one — the app's e-mails, the
+ * rows it is owed (`issues`), its table's rules, the calendar. After the
+ * record's own, in the order the rows were written, once the write has
+ * committed. Not its audit row: the record's covers the write. A row a
+ * person made rehearsing their checkout is entered as a sample row first, as
+ * the record itself is, so that no e-mail takes it for a real one.
+ *
+ * A line the save changed or took away is the record's change, and is told
+ * as no change of its own.
+ */
+export async function tellRowBelow(
+  app: FastifyInstance,
+  input: { connectionId: string; table: ResolvedTable; row: Row; origin: AutomationOrigin; request?: FastifyRequest | null | undefined; /** The rule that made the record, and how deep its chain is. */ ruleId?: string | undefined; hops?: number | undefined },
+): Promise<void> {
+  const { connectionId, table, row, origin, ruleId, hops } = input;
+  const pk = Object.fromEntries(table.primaryKey.map((column) => [column, row[column]]));
+  const maker = input.request?.user?.id;
+  if (origin !== 'public' && typeof maker === 'string' && app.hasDecorator('rehearsalRows')) await app.rehearsalRows.onCreate({ connectionId, table, pk, userId: maker });
+  await emitRecordEvent(app, { connectionId, table, action: 'create', entity: { connectionId, table: table.id, pk, label: pkLabel(table, pk) }, before: null, after: row, origin, ...(ruleId === undefined ? {} : { ruleId }), ...(hops === undefined ? {} : { hops }) });
+}
+
+/**
+ * A row a door made without announcing it at all — a person and their parts
+ * brought in from a file, the owner's own row as they claim it — told to its
+ * table's rules, as a row made on its own is: a table's create rules hear
+ * every row made in it, whichever door writes it. Once the write has
+ * committed; one run per row whoever else hears of it (the created claim,
+ * `matcher.ts`). The rules alone: no audit row, and no e-mail to people
+ * somebody brought in by the hundred.
  */
 export async function tellRulesOfCreated(
   app: FastifyInstance,
@@ -363,7 +387,7 @@ export async function tellRulesOfCreated(
  * posted with the order. The same cache drop and the same two frames a
  * row's own write sends, so a screen watching the child table (a kitchen
  * watching lines) sees it; no second audit row (the parent's covers the
- * change). A new row's rules are told by {@link tellRulesOfCreated}.
+ * change). What else hears a new row is told by {@link tellRowBelow}.
  */
 export function publishChildWrite(
   app: FastifyInstance,
