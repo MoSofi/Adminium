@@ -163,6 +163,8 @@ export const PUBLIC_ERROR_CODES = [
   'PUBLIC_CODE_UNAVAILABLE',
   /** Changing the address needs a code confirmed in the last few minutes (403). */
   'PUBLIC_CODE_STEP_UP',
+  /** Deleting one's details asks what becomes of what one made: send one of `params.choices` (400). Nothing was changed. */
+  'PUBLIC_FORGET_CHOICE',
   /** The address was changed today already (429). */
   'PUBLIC_EMAIL_CHANGE_LIMIT',
   /**
@@ -611,6 +613,8 @@ export interface PublicMembershipPlan {
   joiningFee: string | null;
   /** The periods a member is held to before a cancel takes effect, or null. */
   minimumPeriods: number | null;
+  /** Months of notice a member gives once the first term is over; null when a cancel ends with what is paid. From Adminium 0.4.11. */
+  noticeMonths?: number | null;
   /** The periods it runs for and then ends ("3 monthly payments"), or null for until cancelled. */
   maxPeriods: number | null;
   maxQuantity: number;
@@ -716,6 +720,10 @@ export interface PublicMembership {
   pausesAt: string | null;
   /** When a cancel asked now would take effect: the end of what was paid, or of the minimum term; null when it cannot be cancelled. */
   cancelTakesAt: string | null;
+  /** What a cancel asked now would give back on that day (a notice after the first term); null for nothing. From Adminium 0.4.11. */
+  cancelGivesBack?: { amount: string; currency: string } | null;
+  /** What goes back on the day it ends, once it is cancelled; null for nothing, and for the member somebody else pays for. From Adminium 0.4.11. */
+  givesBack?: { amount: string; currency: string } | null;
   /**
    * A dearer price offered that changes only with the member's yes (Adminium 0.4.4): the price per period now and
    * offered, its currency, and the renewal it would be charged from. Show both prices and `accept-price`
@@ -796,8 +804,11 @@ export interface PublicMemberships {
    * the key information right above the join button, together and set apart: that it continues until ended, any
    * minimum term, the trial's end and first charge, how often and how much, `minimumTotal`, how to end it, and that a
    * reminder goes `reminderDays` before each renewal the rules name.
+   *
+   * `admitted` (Adminium 0.4.11; left out before): whether the app let the signed-in person join, null while nobody is
+   * signed in. On false, `start` is refused `not-admitted`: say that they cannot join yet, and offer no plan.
    */
-  available(options?: { members?: string; signal?: AbortSignal }): Promise<{ plans: PublicMembershipPlan[]; ways: PublicMembershipWays; ukRules: boolean }>;
+  available(options?: { members?: string; signal?: AbortSignal }): Promise<{ plans: PublicMembershipPlan[]; ways: PublicMembershipWays; ukRules: boolean; admitted?: boolean | null }>;
   /** `for` (Adminium 0.4.9): the key of a child the signed-in guardian follows. The child is the member, the guardian pays; refused `PUBLIC_NOT_GUARDIAN` without a link that reaches. */
   start(input: { members?: string; plan: string; way: 'provider' | 'trial' | 'link'; for?: string; quantity?: number; legal?: { version: string; earlyStart: boolean }; locale?: string }): Promise<{ id: string; next: 'page' | 'trialing' | 'scheduled'; url: string | null; startsAt?: string | null }>;
   mine(options?: { members?: string; signal?: AbortSignal }): Promise<{ member: boolean; memberships: PublicMembership[] }>;
@@ -1285,6 +1296,8 @@ export interface PublicRefConfig {
   unlock?: true;
   /** Image columns any visitor may see: `pictureUrl` builds each one's address. */
   pictures?: string[];
+  /** Picture columns only signed-in people see (0.4.11): `pictureLinks` gives their addresses. */
+  memberPictures?: string[];
   /** File columns of product assets (models, fonts, SVG pieces) any visitor's browser may load: `assetUrls` builds their addresses. */
   assets?: string[];
   /**
@@ -1296,6 +1309,19 @@ export interface PublicRefConfig {
 }
 
 /** The kinds of legal text an install keeps with Adminium. */
+/** A picture only signed-in people see, for an `<img src>` (`POST /public/picture-links/...`). */
+export interface PublicPictureLink {
+  /** The row, as it was asked for. */
+  id: string;
+  /** Which picture of the row: 0 for a column of one. */
+  n: number;
+  url: string;
+  /** The same, at most 640 pixels a side, for a list. */
+  small: string;
+  /** When the address ends (epoch ms): ask again for a picture shown later. */
+  expiresAt: number;
+}
+
 /** A signed link to a film, a recording or captions kept as a file (`POST /public/media/...`). */
 export interface PublicFileMediaLink {
   kind: 'file';
@@ -1439,6 +1465,12 @@ export interface PublicConfig {
      * emailed to the person. `email-link`: sessions come only from a link.
      */
     verify?: 'email-code' | 'email-link';
+    /**
+     * What a person may answer as they delete their details: `forgetMe({ choice })` takes one of these names, and is
+     * refused without one (`PUBLIC_FORGET_CHOICE`). Offer every one of them, in words of your own, with none picked
+     * for them. Absent where the app asks nothing, and from servers before 0.4.11.
+     */
+    forgetChoices?: string[];
   } | null;
   /**
    * Whether this key may ask for a document to be drawn.
@@ -2385,6 +2417,14 @@ export interface PublicClient {
    */
   upload: (ref: string, column: string, file: Blob, name?: string, signal?: AbortSignal) => Promise<UploadedFile>;
   /**
+   * Addresses for the pictures only signed-in people see (Adminium 0.4.11),
+   * for up to 100 rows of a list at once: set `small` or `url` as an `<img>`'s
+   * source. A row this person may not read, or with no picture, is not in the
+   * answer. An address lasts ten to fifteen minutes and shows nothing once
+   * they may no longer read the row. Two hundred pictures at most.
+   */
+  pictureLinks: (ref: string, column: string, ids: readonly (string | number)[], signal?: AbortSignal) => Promise<PublicPictureLink[]>;
+  /**
    * A link a player plays a `media` column's film, recording or captions
    * from (Adminium 0.4.0-rc.16): set `url` as the `<video>`, `<audio>` or
    * `<track>` source. It needs no header, lasts the film's length and half an
@@ -2436,8 +2476,11 @@ export interface PublicClient {
    * gift cards and store credit that keep the person's name and address until
    * they are used up or expire; `giftsNotLinked` says a gift card someone else
    * bought them is not linked to this account, so it was not touched.
+   *
+   * Where the config's `claim.forgetChoices` lists names, the person says what becomes of what they made: send the one
+   * they picked as `choice`. Without it the delete is refused (`PUBLIC_FORGET_CHOICE`). Needs Adminium 0.4.11.
    */
-  forgetMe: () => Promise<ForgetMeResult>;
+  forgetMe: (answer?: { choice: string }) => Promise<ForgetMeResult>;
   /**
    * "Make a new link" for one of the signed-in person's rows (a verified
    * session, never a row's own link): the row's own link stops opening it —
@@ -3405,6 +3448,12 @@ export function createPublicClient(
       return download(`/api/v1/public/files/${encodeURIComponent(ref)}/${encodeURIComponent(String(id))}/${encodeURIComponent(column)}`, signal);
     },
 
+    async pictureLinks(ref, column, ids, signal) {
+      if (ids.length === 0) return [];
+      const out = await request<{ data: PublicPictureLink[] }>(`/api/v1/public/picture-links/${encodeURIComponent(ref)}`, { method: 'POST', body: JSON.stringify({ column, ids }), ...(signal === undefined ? {} : { signal }) });
+      return out.data.map((one) => ({ ...one, url: `${baseUrl}${one.url}`, small: `${baseUrl}${one.small}` }));
+    },
+
     async mediaLink(ref, id, column, signal) {
       const init: RequestInit = { method: 'POST', ...(signal === undefined ? {} : { signal }) };
       const out = await request<{ data: (Omit<PublicFileMediaLink, 'url' | 'kind'> & { kind?: 'file'; path: string }) | (Omit<PublicVideoMediaLink, 'url'> & { hlsUrl: string | null }) }>(
@@ -3481,8 +3530,8 @@ export function createPublicClient(
       return download('/api/v1/public/account/data', signal);
     },
 
-    async forgetMe() {
-      const out = await request<{ data: ForgetMeResult }>('/api/v1/public/account', { method: 'DELETE' });
+    async forgetMe(answer) {
+      const out = await request<{ data: ForgetMeResult }>('/api/v1/public/account', { method: 'DELETE', ...(answer === undefined ? {} : { body: JSON.stringify({ choice: answer.choice }) }) });
       deviceStore.set(null);
       holdSession(null);
       return out.data;

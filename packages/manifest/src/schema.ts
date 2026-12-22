@@ -45,7 +45,7 @@ import { pageBoardIssues } from './page-board.js';
 import { pageCalendarIssues } from './page-calendar.js';
 import { keptFromStaff, pageConfigIssues } from './page-config.js';
 import { emailTemplateSchema, mustCarryIssues, outboxIssues, outboxProducerSchema, outboxSchema } from './outbox.js';
-import { CHAT_KEY, FORMS_KEY, PUBLIC_ENTRIES_MAX, SITE_KEY, chatKeyReserved, siteKeyReserved, codeWhereSchema, personalColumn, plainTextMax, plainTextRef, publicAccessIssues, publicAccessSchema, publicKeysSchema, shareCodeColumns, unlistedColumn, type PublicAccess } from './public-access.js';
+import { CHAT_KEY, FORMS_KEY, PUBLIC_ENTRIES_MAX, SITE_KEY, chatKeyReserved, siteKeyReserved, codeWhereSchema, personalColumn, plainTextMax, plainTextRef, publicAccessIssues, publicAccessSchema, publicKeysSchema, shareCodeColumns, unlistedColumn, type PublicAccess, type StartRequires } from './public-access.js';
 import { appGrantsIssues, appGrantsSchema, roleTableHold, type AppGrantTableShape, type RoleTableHold } from './app-grants.js';
 import { personImportIssues, personImportSchema } from './person-import.js';
 import { PEOPLE_MANAGE_GRANT, followsFromSchema, invitedByAppSchema, staffAccountsIssues, staffAccountsSchema } from './staff-accounts.js';
@@ -92,6 +92,7 @@ import { expiryNoticeIssues, expiryNoticeSchema, type ExpiryNotice } from './exp
 import { recordClassIssues, recordClassesSchema, type RecordClassDocument } from './record-classes.js';
 import { issueIssues, issuesSchema } from './issues.js';
 import { expireIssues, expireSchema } from './expire.js';
+import { forgetChoicesIssues } from './forget-choices.js';
 import { retiredIssues, retiredSchema } from './retired.js';
 import { holdersIssues, holdersSchema } from './holders.js';
 import { automationIssues, manifestAutomationsSchema, type AutomationTableShape, type ManifestAutomation } from './automations.js';
@@ -2630,6 +2631,28 @@ function perNightIssues(
   return out;
 }
 
+/** The tables whose rows Adminium writes and counts by a block of the manifest's own, each by what it keeps. */
+function engineTables(m: unknown): Map<string, string> {
+  const doc = m as { memberships?: readonly { members: string; plans: { table: string }; periods?: { table?: string } | undefined; pauses?: { table?: string } | undefined }[]; payments?: { payables?: readonly { table?: string; payments?: { table?: string } | undefined }[] }; ledgers?: readonly { table?: string }[]; outbox?: { table?: string } };
+  const out = new Map<string, string>();
+  const add = (table: string | undefined, what: string) => {
+    if (typeof table === 'string') out.set(table, what);
+  };
+  for (const one of doc.ledgers ?? []) add(one.table, 'a ledger');
+  for (const one of doc.payments?.payables ?? []) {
+    add(one.table, 'what is paid');
+    add(one.payments?.table, 'payments');
+  }
+  for (const one of doc.memberships ?? []) {
+    add(one.members, 'memberships');
+    add(one.plans.table, 'plans');
+    add(one.periods?.table, 'what a membership was paid for');
+    add(one.pauses?.table, 'pauses of a membership');
+  }
+  add(doc.outbox?.table, 'the messages sent');
+  return out;
+}
+
 /** `forget.copies` blanks the copies reached by a link to the person: the people entry must declare at least one. */
 function forgetCopiesIssues(m: { publicAccess?: readonly PublicAccess[] | undefined; people?: readonly unknown[] | undefined }): ReferenceIssue[] {
   const out: ReferenceIssue[] = [];
@@ -3646,12 +3669,14 @@ export function appReferenceIssues(
   };
   out.push(
     ...forgetCopiesIssues(m),
+    ...forgetChoicesIssues(m as never, (table) => decided.get(table) ?? new Set<string>(), engineTables(m)),
     ...publicAccessIssues(m.publicAccess ?? [], {
       index,
       appKey: m.key,
       memberTables: new Set(((m as { memberships?: readonly { members: string }[] }).memberships ?? []).map((one) => one.members)),
       books: new Map(m.requiredSchema.tables.flatMap((one) => (one.book === undefined ? [] : [[one.ref, one.book] as const]))),
       memberPlans: new Map(((m as { memberships?: readonly { members: string; plans: { table: string } }[] }).memberships ?? []).map((one) => [one.members, one.plans.table])),
+      startRequires: ((m as { memberships?: readonly { startRequires?: StartRequires | undefined }[] }).memberships ?? []).map((one) => one.startRequires),
       uniqueSets: (table) => [...(tables.get(table)?.unique ?? []), ...(tables.get(table)?.columns ?? []).filter((column) => column.unique === true).map((column) => [column.ref])],
       decided: (table) => decided.get(table) ?? new Set(),
       filled: filledOf,
