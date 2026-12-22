@@ -115,6 +115,12 @@ export async function answerOf(db: Db, setup: HealthSetup, personKey: string): P
   return (rows[0] as Row | undefined) ?? null;
 }
 
+/** How many people's answers to one form are kept: the one figure told of them. */
+export async function countAnswers(db: Db, answers: HealthSetup['answers'], formId: unknown): Promise<number> {
+  const row = await onSpecialRows(answers, () => db.selectFrom(answers.id as never).select(sql<number>`count(*)`.as('n')).where(sql.ref('form_id'), '=', formId as never).executeTakeFirst());
+  return Number((row as { n?: unknown } | undefined)?.n ?? 0);
+}
+
 const filled = (value: unknown): boolean => value !== null && value !== undefined && value !== '';
 const msOf = (value: unknown): number | null => readInstant(value)?.getTime() ?? null;
 

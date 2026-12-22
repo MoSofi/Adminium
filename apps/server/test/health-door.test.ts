@@ -141,6 +141,16 @@ describe.each(LEGS)('health answers — %s', (dialect, available) => {
     expect(log.body).not.toContain(MARKER);
   });
 
+  it.skipIf(!available)('are counted for the add-on’s own staff, one bare figure, and the count is written down', async () => {
+    const url = '/api/v1/add-ons/forms/forms/health-1/summary';
+    const counted = await w.as('fred', 'GET', url);
+    expect(counted.statusCode, counted.body).toBe(200);
+    expect(counted.json()['data']).toEqual({ total: 3, byLanguage: {}, recommendScore: null, questions: {}, invited: null, answered: null });
+    const [line] = await readLogRepo(w.h.meta).list({ limit: 1 });
+    expect(line).toMatchObject({ actorId: w.staff['fred']!.id, door: 'count', subjectKey: null, tableRef: w.id['health_answers'] });
+    expect((await w.as('mia', 'GET', url)).statusCode).toBe(403);
+  });
+
   describe.skipIf(!available)('and an instructor', () => {
     const book = async (id: number, person: number, instructor: number, startsAt: number, state = 'booked') => {
       await w.put('sessions', [{ id, title: `Class ${String(id)}`, location: 'Ottensen', instructor_id: instructor, starts_at: w.stamp(startsAt) }]);

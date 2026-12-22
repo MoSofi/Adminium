@@ -12,6 +12,10 @@
  * not there, or an add-on that declares no forms, answers 404. With an
  * invitations table, the reply says how many were invited and how many of
  * them answered.
+ *
+ * Health questions answer one figure, how many people's answers are kept, and
+ * nothing else: not by question, nor by language. Each look at it is written to
+ * the read log as a count.
  */
 import { installReachOf } from '../../installs/reach.js';
 import { installsOf, resolveInstall, selectorOf } from '../../installs/resolve.js';
@@ -27,9 +31,11 @@ import { isRowLimited } from '../../crud/row-limit.js';
 import { rowLimitContextOf } from '../../crud/row-limit-context.js';
 import { loadSnapshotView } from '../../data-io/snapshot-view.js';
 import { ForbiddenError, NotFoundError } from '../../errors.js';
-import { jsonOf } from '../../forms/catalog.js';
+import { logOpens } from '../../crud/read-log-door.js';
+import { isHealthRow, jsonOf } from '../../forms/catalog.js';
 import { formsAddOnsOn } from '../../forms/installed.js';
 import { invitationCounts, summariseAnswers } from '../../forms/summary.js';
+import { countAnswers } from '../../health/store.js';
 
 export interface FormSummaryRouteDeps {
   meta: MetaDb;
@@ -96,8 +102,14 @@ export function formSummaryRoutes(deps: FormSummaryRouteDeps): FastifyPluginAsyn
           .selectAll()
           .where(sql.ref(pk), '=', id as never)
           .executeTakeFirst()) as Row | undefined;
+        if (form !== undefined && isHealthRow(form)) {
+          const kept = (await formsAddOnsOn(deps.meta, connectionId, await loadSnapshotView(deps.meta, connectionId))).find((one) => one.key === key)?.health ?? null;
+          if (kept === null) throw new NotFoundError('This form is not there.', { addOn: key });
+          await logOpens(deps.meta, request, [{ connectionId, tableRef: kept.id, rowKey: '*', subjectKey: null, door: 'count' }]);
+          return { data: { total: await countAnswers(db, kept, form[pk]), byLanguage: {}, recommendScore: null, questions: {}, invited: null, answered: null } };
+        }
         // A quiz is no form of the add-on's pages: its answers are counted where its app scores them.
-        if (form === undefined || form['kind'] === 'quiz' || form['kind'] === 'health') throw new NotFoundError('This form is not there.', { addOn: key });
+        if (form === undefined || form['kind'] === 'quiz') throw new NotFoundError('This form is not there.', { addOn: key });
         const published = jsonOf(form['published']) as { definition?: unknown; settings?: unknown } | null | undefined;
         const parsed = published !== null && published !== undefined ? parseForm(published.definition, published.settings) : parseForm(jsonOf(form['definition']), jsonOf(form['settings']));
         if (!parsed.ok) throw new NotFoundError('This form cannot be read.', { addOn: key });
