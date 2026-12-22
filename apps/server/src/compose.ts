@@ -622,7 +622,7 @@ import { paymentRefundRoutes } from './routes/payments/refunds.js';
 import { anyLiveOn, paymentAddOnKeys, readerOnlyAddOnKeys, readyInMode } from './payments/ready.js';
 import { CARD_TERMINAL_CONTRACT, CARD_TERMINAL_VERSION, DEMO_PAYMENT_ORIGIN, PAYMENT_MODES, SUBSCRIPTION_PROVIDER_CONTRACT, SUBSCRIPTION_PROVIDER_VERSION, createDemoPaymentBackend, createDemoSubscriptionBackend, createDemoTerminalBackend, type PaymentMode } from '@adminium/add-on-contracts';
 import { createMembershipChanges } from './memberships/changes.js';
-import { endRemovedTestMembers, recordSampleMembers } from './memberships/sample.js';
+import { endRemovedTestMembers, recordSampleMembers, recordWaitingSampleMembers } from './memberships/sample.js';
 import { claimMembershipEvent } from './memberships/events.js';
 import { periodMoneyMoved } from './memberships/money.js';
 import { membershipSweepReads, planMembershipSweeps, registerMembershipsSweepHandler } from './memberships/sweep.js';
@@ -3105,8 +3105,11 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     await endRemovedTestMembers(membershipDeps, connectionId, rows);
   };
   recordSampleMembersOnRows = async (connectionId, manifest, rows) => {
-    await recordSampleMembers({ ...membershipDeps, currencyOf: (id) => paymentSources.connectionCurrency(id), warn: (fields, message) => app.log.warn(fields, message) }, connectionId, manifest, rows);
+    await recordSampleMembers({ ...membershipDeps, warn: (fields, message) => app.log.warn(fields, message) }, connectionId, manifest, rows);
   };
+  // Those that had no currency to be recorded in: when one is set, and once an hour (a currency the app itself keeps).
+  const recordWaitingMembers = async (connectionId: string): Promise<number> =>
+    await recordWaitingSampleMembers({ ...membershipDeps, manifestOf: async (key, on) => (await findSampleApp(meta, key, { connectionId: on }))?.manifest ?? null }, connectionId);
   // Telling payment managers what needs them (every 5 minutes), and the daily check that recorded payments are still there.
   const paymentWatchDeps = {
     meta,
@@ -3160,6 +3163,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   // The moves time makes: trials and cancellings ending, pay links falling due, stale sign-ups (`memberships/daily.ts`).
   registerMembershipsDailyJob(jobs.registry, {
     ...membershipDeps,
+    waitingSample: recordWaitingMembers,
     appName: withdrawalMoney.appName,
     // An owner's refund, pre-filled when they accepted a serious reason for a later day, given when that day comes.
     refund: async (attemptId: string, amount: string, key: string) =>
@@ -3869,9 +3873,10 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           manager,
           meta,
           // Every key's compiled scope carries the connection's zone and currency.
-          onTenantChanged: () => {
+          onTenantChanged: (connectionId) => {
             publicResolver.invalidate();
             apiCatalogue.invalidate();
+            void recordWaitingMembers(connectionId).catch((error: unknown) => app.log.warn({ err: error, connectionId }, 'memberships: the waiting sample members could not be recorded'));
           },
         }),
       );

@@ -35,7 +35,8 @@
  *     a fresh read of the service in this run, never a move down without one.
  *     With the service unreachable, or network features off, nothing moves.
  *
- * Before all of these, once: cancels a payment service was never told of are
+ * Before all of these, once: a sample's members that waited for a currency are
+ * recorded (`sample.ts`), cancels a payment service was never told of are
  * made good (`lost-cancels.ts`), and people who deleted their own details and
  * are still charged are marked for a person to look at (`deleted-payers.ts`).
  *
@@ -82,6 +83,8 @@ export type MembershipsDailyDeps = SettleDeps &
     refund?: RefundFn | undefined;
     /** An app's name as staff know it, where they are told of money owed back. */
     appName?: ((connectionId: string, appKey: string) => Promise<string>) | undefined;
+    /** Records the sample members that had no currency to be recorded in (`sample.ts`). */
+    waitingSample?: ((connectionId: string) => Promise<unknown>) | undefined;
   };
 
 export interface MembershipsDailyTally {
@@ -185,6 +188,8 @@ export async function runMembershipsDaily(deps: MembershipsDailyDeps, connection
   if (tables.length === 0) return tally;
   const entries = new Map<string, { settings: MembershipSettings; entry: MembershipEntry | null }>();
   for (const settings of tables) entries.set(`${settings.appKey}\u0000${settings.membersTable}`, { settings, entry: await entryOf(settings) });
+  // A sample's members that had no currency to be recorded in: now, where there is one.
+  await deps.waitingSample?.(connectionId).catch(() => undefined);
   // Cancels a payment service was never told of, looked for once.
   try {
     tally.healed += (await healLostCancels(deps, connectionId))?.healed ?? 0;
