@@ -220,7 +220,7 @@ that knows a later start take a joining fee at sign-up.
 ### A guardian pays for a child
 
 Adminium 0.4.6 (the word `memberships.payer`). Map `member.payer`, a nullable link to the same table as `customer`, in
-an app whose sign-in entry names [`guardians`](/reference/manifest/#publicaccess). A guardian signed in then joins for a
+an app whose sign-in entry names [`guardians`](/reference/manifest/#public-access). A guardian signed in then joins for a
 child they follow: `start({ …, for: childKey })`. The child is the member (`customer`), the guardian the payer, and the
 row's `email` is the guardian's.
 
