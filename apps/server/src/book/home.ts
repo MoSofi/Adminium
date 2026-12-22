@@ -17,7 +17,7 @@ import type { RecordWriteService } from '../crud/write-service.js';
 import { grantKeyOn } from '../installs/resolve.js';
 import { tableIdOrNull } from '../installs/table-id.js';
 import { linkedStudent, reachingFilter, type GuardiansSpec } from '../public-api/guardians.js';
-import { rowsOf } from '../public-api/enrol.js';
+import { everyRow } from '../public-api/enrol.js';
 import { agedBy, type MinorSpec } from '../public-api/minors.js';
 import { targetOf } from './place.js';
 import type { BookAt } from './at.js';
@@ -109,7 +109,7 @@ async function linkedTo(at: BookAt, db: Kysely<SourceDatabase>, home: BookHome |
   const spec = home?.guardians;
   if (spec == null) return [];
   const [by, to] = whom === 'guardians' ? [spec.student, spec.guardian] : [spec.guardian, spec.student];
-  const rows = await rowsOf({ db: db as never, view: at.view, dialect: at.dialect }, at.view.table(spec.table), [{ column: by, op: 'eq', value: person as never }, reachingFilter(spec)], 20);
+  const rows = await everyRow({ db: db as never, view: at.view, dialect: at.dialect }, at.view.table(spec.table), [{ column: by, op: 'eq', value: person as never }, reachingFilter(spec)]);
   return [...new Set(rows.map((row) => String(row[to])))];
 }
 export const guardiansOf = (at: BookAt, db: Kysely<SourceDatabase>, home: BookHome | null, person: string): Promise<string[]> => linkedTo(at, db, home, person, 'guardians');

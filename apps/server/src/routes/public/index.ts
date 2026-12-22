@@ -8118,6 +8118,25 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
           context,
           rehearsing: rehearsedBy !== null,
           paysOnline: () => paymentsOnFor(request, ok.key, found.table.id),
+          /*
+           * Where an entry shows some classes to families alone, a class is there for somebody in no family only when an
+           * entry open to everybody shows it: else its number told what the list keeps.
+           */
+          shows: async (table, key) => {
+            const readers = [...ok.key.scope.byRef.values()].filter((reader) => reader.kind === 'records' && reader.actions.has('read') && reader.table === table.id);
+            if (!readers.some((reader) => reader.family === true)) return true;
+            const open = await readersFor(readers, familyAsk({ db: found.db as never, view: found.view, dialect: found.dialect }, ok.key.scope, acting.session));
+            if (open.some((reader) => reader.family === true)) return true;
+            for (const reader of open.filter((one) => one.claim === null)) {
+              const where = mandatoryAt(reader.where, table, ok.key.scope.timezone);
+              let query = found.db.selectFrom(table.id).select(sql.lit(1).as('one')).where(found.db.dynamic.ref(table.primaryKey[0]!), '=', key as never).limit(1);
+              if (where !== null) query = query.where((eb) => compileFilter(eb as never, { view: found.view, table, canReadPii: true, dynamic: found.db.dynamic, dialect: found.dialect }, where) as never);
+              if ((await query.executeTakeFirst()) !== undefined) return true;
+            }
+            return false;
+          },
+          // What payments say to everybody, a rehearsal left out.
+          paysLive: async () => deps.pay !== undefined && (await deps.pay.takesPaymentsFor(ok.key.connectionId, appKey, found.table.id)),
           // A rehearsal's booking gets a test link, and only once it is a sample row: never a live one.
           payUrl: async (row) => (rehearsedBy !== null && !(await isSampleRow(meta, sampleAt(found.table), keyOf(found.table, row))) ? null : payUrlOf(request, ok, found.table, row, true, rehearsedBy)),
           entered: async (rows) => {
@@ -9003,6 +9022,16 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         // Withdrawn once: a second ask is told so, whatever the purchase says since.
         if ((await rowsOf(store, withdrawals, [{ column: w.link, op: 'eq', value: key }], 1)).length > 0) return refuse('already');
         if (String(row[status.column] ?? '') !== status.paid) return refuse('not-paid');
+        // How much of it is used is worked out now, whatever the last minute's look wrote: what is kept and given back is read after.
+        if (app.hasDecorator('bookKeep')) {
+          try {
+            await app.bookKeep.settleSale({ connectionId: ok.key.connectionId, view: found.view, db: found.db, dialect: found.dialect, zone: ok.key.scope.timezone, table: found.table, key: String(key) });
+          } catch (error) {
+            if (!isWriteConflict(error)) throw error;
+            return fail(reply, 409, 'PUBLIC_SLOT_BUSY', 'This purchase is being used at this moment. Try again.');
+          }
+          row = (await rowsOf(store, found.table, [{ column: found.table.primaryKey[0]!, op: 'eq', value: key as never }], 1))[0] ?? row;
+        }
         const given = w.noRight === undefined ? undefined : row[w.noRight.column];
         if (given !== undefined && given !== null && given !== '' && given !== false && given !== 0 && given !== '0') return refuse('no-right');
         const since = row[w.within.from];

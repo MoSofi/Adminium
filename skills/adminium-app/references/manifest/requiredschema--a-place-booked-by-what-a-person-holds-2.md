@@ -61,6 +61,9 @@ becomes one later (`sold-with-order`).
 **The person's door** is `book` on a public entry: their own read of the table (`claimedBy` the
 person, level `verified`, `GET`), with `"guardian": true` for a child's too.
 
+Where the site shows some classes to families alone (`family` on an entry of the classes' table),
+such a class is no class here for somebody in no family.
+
 | Route | What it does |
 |---|---|
 | `GET /api/v1/public/book/<ref>/<class key>` | What the person holds for the class, the best first, what a cancel costs, the spots taken. |

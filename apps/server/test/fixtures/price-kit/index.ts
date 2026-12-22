@@ -35,7 +35,7 @@ export const PRICE_ADJUSTER = {
     { as: 'typed', table: 'codes', by: [{ column: 'id', from: 'input.codes' }] },
   ],
   codes: { table: 'codes', column: 'code', where: [{ column: 'active', eq: true }], reserved: ['GC', 'VC', 'PK'] },
-  vouchers: { table: 'vouchers', column: 'code', prefixes: ['VC-', 'PK-'] },
+  vouchers: { table: 'vouchers', column: 'code', prefixes: ['VC-', 'PK-'], held: 'holder_key' },
   applied: {
     table: 'applied',
     source: { table: 'source_table', row: 'source_row', line: 'source_line' },
@@ -171,6 +171,9 @@ export function priceKitManifest(over: Doc = {}): Doc {
             { ref: 'expires_on', type: 'date', nullable: true },
             text('holder_key', 64, { nullable: true }),
             text('public_name', 80, { nullable: true }),
+            // The app's line that sold it.
+            text('sale_table', 128, { nullable: true }),
+            text('sale_row', 64, { nullable: true }),
           ],
         },
         {

@@ -13,7 +13,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { withNamedLocks } from '../src/crud/capacity/locks.js';
 import { priceWorld } from './adjust.helpers.js';
-import { saveWorld, type SaveWorld } from './adjust-save.helpers.js';
+import { saveWorld, STAFF, type SaveWorld } from './adjust-save.helpers.js';
 import { PRICE_KIT, marketManifest } from './fixtures/price-kit/index.js';
 import { LEGS } from './invoicing-install.helpers.js';
 
@@ -151,6 +151,18 @@ describe.each(LEGS)('what a new order names before its locks — %s', (dialect, 
     await w.update('market_places', out['id'], { gone: 1, back: 1 });
     expect(await w.rows(`SELECT gone, back, discount FROM market_places WHERE id = ${String(out['id'])}`)).toMatchObject([{ gone: 1, back: 1 }]);
     expect((await w.rows(`SELECT state FROM price_kit_redemptions WHERE voucher_id = ${String(pack)}`)).map((row) => row['state'])).toEqual(['back']);
+  });
+
+  it.skipIf(!available)('the packs asked for are all read, however many: by their keys, by the lines that sold them, and by who holds them', async () => {
+    const ids: string[] = [];
+    for (let i = 0; i < 230; i += 1) ids.push(String(await w.insert('price_kit_vouchers', { code: `H${String(i).padStart(11, '0')}`, worth: 'pack', uses_left: 1, holder_key: i < 120 ? 'one' : 'other', sale_table: 'market:lines', sale_row: String(i) })));
+    const packs = (await w.writes.packsOf(w.target('market_places'), STAFF))!;
+    const read = async (input: Parameters<typeof packs.held>[1]) => (await packs.held(w.db as never, input)).map((pack) => pack.id).sort((a, b) => Number(a) - Number(b));
+    expect(await read({ keys: [], ids })).toEqual(ids);
+    expect(await read({ keys: [], sold: { table: 'market:lines', rows: ids.map((_, i) => String(i)) } })).toEqual(ids);
+    expect(await read({ keys: ['one'] })).toEqual(ids.slice(0, 120));
+    // Each once, whichever way it was asked for.
+    expect(await read({ keys: ['one'], ids })).toEqual(ids);
   });
 
   it.skipIf(!available)('a row that keeps in step with it, and is no line of it, does not move a price that stands', async () => {

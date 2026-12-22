@@ -28,7 +28,7 @@ import type { Row } from '../crud/mask.js';
 import { readInstant } from '../crud/moments.js';
 import { PaymentInFlight, StateMoveRefused } from '../crud/states.js';
 import type { RecordWriteService, WriteContext } from '../crud/write-service.js';
-import { holdsAll, rowsOf } from '../public-api/enrol.js';
+import { everyRow, holdsAll, rowsAmong, rowsOf } from '../public-api/enrol.js';
 import { takesPlace, type BookAt } from './at.js';
 import { readBook, type BookFor, type BookKnows, type BookRead } from './facts.js';
 import { isGuardian, type BookHome } from './home.js';
@@ -41,9 +41,10 @@ type Db = Kysely<SourceDatabase>;
 
 /** How long after an offer has ended the place it is being paid for still waits for the payment. */
 const PAYING_MS = 5 * 60_000;
-/** How many people one pass asks; and one that somebody is waiting for on a page. */
-const TRIES = 60;
+/** How many people a pass asks that somebody is waiting for on a page; one of Adminium's own asks everybody. */
 const TRIES_IN_LINE = 10;
+/** The list moves on as Adminium itself, whoever's press made it look. */
+export const LIST_CONTEXT: WriteContext = { origin: 'automation', hops: 0, actor: { id: null, label: 'Bookings', kind: 'system' }, request: null };
 
 const ms = (value: unknown): number | null => readInstant(value)?.getTime() ?? null;
 const text = (value: unknown): string | null => (value === null || value === undefined || value === '' ? null : String(value));
@@ -91,7 +92,7 @@ async function writeRow(deps: BookDeps, input: Pick<ListInput, 'at' | 'db' | 'co
 const classOf = async (input: Pick<ListInput, 'at'>, db: Db, session: string): Promise<Row | undefined> =>
   (await rowsOf({ db: db as never, view: input.at.view, dialect: input.at.dialect }, input.at.sessions.table, [{ column: input.at.sessions.key, op: 'eq', value: session as never }], 1))[0];
 
-const bookingsOf = (at: BookAt, db: Db, session: string): Promise<Row[]> => rowsOf({ db: db as never, view: at.view, dialect: at.dialect }, at.table, [{ column: at.rule.session.column, op: 'eq', value: session as never }], 5000);
+const bookingsOf = (at: BookAt, db: Db, session: string): Promise<Row[]> => everyRow({ db: db as never, view: at.view, dialect: at.dialect }, at.table, [{ column: at.rule.session.column, op: 'eq', value: session as never }]);
 
 /** How many places anybody could book online now, every open offer left out: below nothing, more was offered than there is. */
 async function freePlaces(at: BookAt, line: Line, db: Db, session: Row, now: number): Promise<{ free: number; taken: Row[]; gone: Row[] }> {
@@ -157,7 +158,7 @@ export async function moveOn(deps: BookDeps, input: ListInput, session: string, 
   let { free, gone } = await freePlaces(at, line, db, row, clock());
   if (free < 1) return pass;
   waiting = (await lineRows(at, line, db, session, settings, clock())).filter((one) => String(one[line.rule.state.column]) === line.rule.state.waiting);
-  let tries = opts.tries ?? TRIES;
+  let tries = opts.tries ?? Infinity;
   for (const one of waiting) {
     if (free < 1 || tries < 1) break;
     if (opts.except !== undefined && String(one[line.rule.person]) === opts.except) break;
@@ -192,7 +193,7 @@ export async function turnIn(at: BookAt, db: Db, session: string, opts: { fresh?
   if (line === null) return false;
   const { rule } = line;
   const store = { db: db as never, view: at.view, dialect: at.dialect };
-  const rows = await rowsOf(store, line.table, [{ column: rule.session, op: 'eq', value: session as never }, { column: rule.state.column, op: 'in', value: [rule.state.waiting, rule.state.offered] as never }], 500);
+  const rows = await everyRow(store, line.table, [{ column: rule.session, op: 'eq', value: session as never }, { column: rule.state.column, op: 'in', value: [rule.state.waiting, rule.state.offered] as never }]);
   if (rows.length === 0) return false;
   if (rows.some((row) => String(row[rule.state.column]) === rule.state.offered || text(row[rule.booking]) !== null)) return true;
   const row = await classOf({ at }, db, session);
@@ -339,9 +340,12 @@ async function offer(deps: BookDeps, input: ListInput, line: Line, row: Row, who
 }
 
 /** Those who wait go first: the list is moved on before somebody who presses is judged, a few people at most. A fault is logged and stops nobody. */
-export async function firstInLine(deps: BookDeps, input: ListInput & { session: string; except: string }, log?: { warn(data: Record<string, unknown>, message: string): void }): Promise<void> {
-  const { session, except, ...rest } = input;
+export async function firstInLine(deps: BookDeps, input: Omit<ListInput, 'knows' | 'context'> & { session: string; except: string; knows: () => Promise<BookKnows> }, log?: { warn(data: Record<string, unknown>, message: string): void }): Promise<void> {
+  const { session, except, at, db, home } = input;
   try {
+    if (!(await turnIn(at, db, session))) return;
+    // Judged as the list's own look judges, whoever presses and however.
+    const rest: ListInput = { at, db, home, knows: await input.knows(), context: LIST_CONTEXT };
     const pass = await moveOn(deps, rest, session, { except, tries: TRIES_IN_LINE });
     // So many who hold nothing before them: those nobody asked yet are not left out for it.
     if (pass.passed >= TRIES_IN_LINE) await moveOn(deps, rest, session, { except, tries: TRIES_IN_LINE, fresh: true });
@@ -428,9 +432,9 @@ async function mayWait(at: BookAt, line: Line, db: Db, read: BookRead, by: 'door
   // (Places left at the desk alone are no reason to be turned away here.)
   if (!fullFor(facts, 'door', { all: facts.taken.length, online: facts.taken.filter((one) => one.online).length })) throw new WaitRefused('not-full');
   const store = { db: db as never, view: at.view, dialect: at.dialect };
-  const others = (await rowsOf(store, line.table, [{ column: rule.person, op: 'eq', value: facts.person.key as never }, { column: rule.state.column, op: 'in', value: [rule.state.waiting, rule.state.offered] as never }], 500)).filter((row) => String(row[rule.session]) !== facts.session.key);
+  const others = (await everyRow(store, line.table, [{ column: rule.person, op: 'eq', value: facts.person.key as never }, { column: rule.state.column, op: 'in', value: [rule.state.waiting, rule.state.offered] as never }])).filter((row) => String(row[rule.session]) !== facts.session.key);
   if (others.length === 0) return;
-  const classes = await rowsOf(store, at.sessions.table, [{ column: at.sessions.key, op: 'in', value: others.map((row) => row[rule.session]) as never }], 500);
+  const classes = await rowsAmong(store, at.sessions.table, at.sessions.key, others.map((row) => row[rule.session]));
   const ahead = classes.filter((row) => (ms(row[at.rule.session.starts]) ?? 0) > facts.now);
   const beside = ahead.find((row) => (ms(row[at.rule.session.starts]) ?? 0) < facts.session.endsAt && (ms(row[at.rule.session.ends]) ?? 0) > facts.session.startsAt);
   if (beside !== undefined) throw new WaitRefused('overlap', { session: String(beside[at.sessions.key]) });
@@ -519,7 +523,7 @@ export async function lineFor(input: ListInput, session: Row, now: number): Prom
   const waiting = rows.filter((row) => String(row[line.rule.state.column]) === line.rule.state.waiting);
   const { free } = await freePlaces(at, line, db, session, now);
   const out = [];
-  for (const row of rows.slice(0, 60)) {
+  for (const row of rows) {
     const who = await whoFor(input, line, row, key);
     const looked = await lookAt(at, db, knows, who, 'list');
     const pays = looked === null ? null : wouldPay(looked.read);

@@ -18,7 +18,7 @@ import type { SourceDatabase } from '../connections/manager.js';
 import type { Row } from '../crud/mask.js';
 import { booleanOf } from '../crud/write-values.js';
 import { membershipsRepo } from '@adminium/meta';
-import { rowsOf } from '../public-api/enrol.js';
+import { rowsAmong, rowsOf } from '../public-api/enrol.js';
 import { cancelNow, type Loss } from './cancel.js';
 import { lineView, wouldPay, type LineView } from './list.js';
 import { isNewcomer } from './newcomer.js';
@@ -129,7 +129,7 @@ export async function namesOf(at: BookAt, db: Db, knows: BookKnows, rows: readon
       const held = await membershipsRepo(knows.meta).forCustomer({ connectionId: at.connectionId, appKey: knows.appKey, membersTable: at.members.table.id }, person);
       const plans = at.view.table(rule.membership.plan.table);
       const key = plans.primaryKey[0] ?? 'id';
-      const byKey = new Map((held.length === 0 ? [] : await rowsOf(store, plans, [{ column: key, op: 'in', value: [...new Set(held.map((one) => one.planKey))] as never }], 200)).map((row) => [String(row[key]), String(row[rule.membership!.plan.name] ?? '')]));
+      const byKey = new Map((await rowsAmong(store, plans, key, held.map((one) => one.planKey))).map((row) => [String(row[key]), String(row[rule.membership!.plan.name] ?? '')]));
       for (const row of named) {
         const one = held.find((candidate) => candidate.memberKey === String(row[rule.membership!.column]));
         const name = one === undefined ? undefined : byKey.get(one.planKey);

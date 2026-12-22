@@ -15,7 +15,7 @@ import type { Row } from '../crud/mask.js';
 import { readInstant } from '../crud/moments.js';
 import { quietAt, quietHours, toldAt, type QuietHours } from '../crud/quiet-hours.js';
 import { booleanOf } from '../crud/write-values.js';
-import { rowsOf } from '../public-api/enrol.js';
+import { everyRow, rowsAmong } from '../public-api/enrol.js';
 import { blockOf, DAY_MS } from './calendar.js';
 import type { BookAt } from './at.js';
 
@@ -111,7 +111,7 @@ export function movesUntil(times: LineTimes, settings: LineSettings, zone: strin
 export async function lineRows(at: BookAt, line: Line, db: Db, session: string, settings: LineSettings, now: number): Promise<Row[]> {
   const { rule } = line;
   const store = { db: db as never, view: at.view, dialect: at.dialect };
-  const rows = await rowsOf(store, line.table, [{ column: rule.session, op: 'eq', value: session as never }, { column: rule.state.column, op: 'in', value: [rule.state.waiting, rule.state.offered] as never }], 500);
+  const rows = await everyRow(store, line.table, [{ column: rule.session, op: 'eq', value: session as never }, { column: rule.state.column, op: 'in', value: [rule.state.waiting, rule.state.offered] as never }]);
   if (rows.length === 0) return [];
   const last = await lastInLine(at, line, db, rows.map((row) => String(row[rule.person])), settings, now);
   const rank = (row: Row): [number, number, number] => [last.has(String(row[rule.person])) ? 1 : 0, rule.priority === undefined ? 0 : -(Number(row[rule.priority]) || 0), ms(row[rule.joined]) ?? 0];
@@ -127,7 +127,7 @@ async function lastInLine(at: BookAt, line: Line, db: Db, people: readonly strin
   const { lapse } = settings;
   if (lapse.most < 1 || lapse.block < 1 || people.length === 0) return new Set();
   const store = { db: db as never, view: at.view, dialect: at.dialect };
-  const rows = await rowsOf(store, line.table, [{ column: rule.person, op: 'in', value: [...new Set(people)] as never }, { column: rule.lapsed, op: 'not_null' }], 2000);
+  const rows = (await rowsAmong(store, line.table, rule.person, people)).filter((row) => ms(row[rule.lapsed]) !== null);
   const byPerson = new Map<string, { key: string; at: number }[]>();
   for (const row of rows) {
     const when = ms(row[rule.lapsed]);
@@ -161,7 +161,7 @@ export interface OpenOffer {
 
 export async function openOffers(at: BookAt, line: Line, db: Db, session: string, taken: ReadonlySet<string>, now: number): Promise<OpenOffer[]> {
   const { rule } = line;
-  const rows = await rowsOf({ db: db as never, view: at.view, dialect: at.dialect }, line.table, [{ column: rule.session, op: 'eq', value: session as never }, { column: rule.state.column, op: 'eq', value: rule.state.offered as never }], 500);
+  const rows = await everyRow({ db: db as never, view: at.view, dialect: at.dialect }, line.table, [{ column: rule.session, op: 'eq', value: session as never }, { column: rule.state.column, op: 'eq', value: rule.state.offered as never }]);
   return rows.flatMap((row) => {
     const until = ms(row[rule.until]);
     const booking = text(row[rule.booking]);

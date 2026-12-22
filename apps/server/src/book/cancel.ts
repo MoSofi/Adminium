@@ -16,11 +16,11 @@ import { booleanOf } from '../crud/write-values.js';
 import { writeConflict } from '../crud/db-errors.js';
 import type { WriteContext } from '../crud/write-context.js';
 import type { SourceDatabase } from '../connections/manager.js';
-import { rowsOf } from '../public-api/enrol.js';
+import { everyRow, rowsOf } from '../public-api/enrol.js';
 import type { Kysely } from 'kysely';
 import { standsNow, takesPlace, type BookAt } from './at.js';
 import { wayOf } from './facts.js';
-import { cancelIs } from './judge.js';
+import { cancelIs, freeUntilOf } from './judge.js';
 import { BookRefused, doorContext, targetOf, type BookDeps } from './place.js';
 import { tellBooked, type BookTeller } from './tell.js';
 
@@ -82,7 +82,7 @@ export function cancelNow(at: BookAt, row: Row, session: Row, now: number): { is
   const freeUntil = rule.freeUntil === undefined ? null : at_(row[rule.freeUntil]);
   const state = String(row[rule.state.column]);
   const is = cancelIs({ takes: takesPlace(at, row), held: state === rule.state.held, booked: state === rule.state.booked, freeUntil }, { startsAt, cancelUntil }, now);
-  return { is, freeUntil: Math.min(freeUntil ?? cancelUntil ?? startsAt, startsAt), loses: is === 'late' ? lossOf(at, row, session) : NO_LOSS };
+  return { is, freeUntil: freeUntilOf(freeUntil, { startsAt, cancelUntil }), loses: is === 'late' ? lossOf(at, row, session) : NO_LOSS };
 }
 
 /** What a booking that gave everything back brought its person; `studio`: money the business took itself, and has to hand back. */
@@ -102,10 +102,10 @@ export async function cancelPlace(deps: BookDeps, input: CancelInput): Promise<C
   for (let attempt = 1; attempt <= 4; attempt += 1) {
     const [session] = await rowsOf(store, at.sessions.table, [{ column: at.sessions.key, op: 'eq', value: input.session as never }], 1);
     if (session === undefined) throw new BookRefused('not-booked');
-    const rows = await rowsOf(store, at.table, [
+    const rows = await everyRow(store, at.table, [
       { column: rule.session.column, op: 'eq', value: input.session as never },
       { column: rule.person.column, op: 'eq', value: input.person as never },
-    ], 200);
+    ]);
     const row = rows.find((one) => takesPlace(at, one));
     if (row === undefined) {
       // The answer to a press that was lost: the newest is cancelled already.

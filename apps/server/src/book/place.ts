@@ -32,7 +32,8 @@ import type { RecordWriteService, WriteContext, WriteTarget } from '../crud/writ
 import type { SourceDatabase } from '../connections/manager.js';
 import { AppError } from '../errors.js';
 import type { Kysely } from 'kysely';
-import { rowsOf } from '../public-api/enrol.js';
+import { everyRow, rowsOf } from '../public-api/enrol.js';
+import { readInstant } from '../crud/moments.js';
 import { lineOf, waitedFor } from './line.js';
 import type { BookAt } from './at.js';
 import { askPacks, readBook, type BookFor, type BookKnows, type BookRead, type PackAnswers } from './facts.js';
@@ -193,7 +194,7 @@ export async function bookPlace(deps: BookDeps, input: PlaceInput): Promise<Plac
   let last: unknown = null;
   for (let attempt = 1; attempt <= TRIES; attempt += 1) {
     const before = await madeBy(at, db, who, input.key);
-    if (before !== null) return { row: before, created: false, replayed: true, plan: null, read: null };
+    if (before !== null) return { row: await finish(deps, input, before), created: false, replayed: true, plan: null, read: null };
     // A place that freed a second ago is the list's, not whoever pressed first.
     const inLine = ask.by === 'door' && at.rule.list !== undefined && deps.first !== undefined;
     if (inLine) await deps.first!({ at, db, knows, session: who.session, except: who.person });
@@ -285,7 +286,7 @@ async function make(deps: BookDeps, input: PlaceInput, looked: { read: BookRead;
       throw error;
     },
   });
-  if (outcome.replayed) return { row: outcome.root, created: false, replayed: true, plan: null, read: null };
+  if (outcome.replayed) return { row: await finish(deps, input, outcome.root), created: false, replayed: true, plan: null, read: null };
   await input.entered?.(outcome.rows.map((row) => ({ table: row.node.target.table, row: row.record })));
   await tellBooked(deps, at, input.teller, {
     table: at.table,
@@ -303,6 +304,29 @@ async function make(deps: BookDeps, input: PlaceInput, looked: { read: BookRead;
   return { row, created: true, replayed: false, plan, read };
 }
 
+/** A press answered again: the step the first one still owed (its server gone between the two saves) is taken now. */
+async function finish(deps: BookDeps, input: PlaceInput, row: Row): Promise<Row> {
+  const { at, db, ask } = input;
+  const { rule } = at;
+  const state = String(row[rule.state.column]);
+  let to: string | null = null;
+  if (rule.state.held !== undefined && state === rule.state.held && rule.single !== undefined && Number(row[rule.single.total] ?? 0) <= 0) to = rule.state.booked;
+  if (state === rule.state.booked && ask.by === 'desk' && ask.payByLink !== true && rule.state.came !== undefined) {
+    const [session] = await rowsOf({ db: db as never, view: at.view, dialect: at.dialect }, at.sessions.table, [{ column: at.sessions.key, op: 'eq', value: input.who.session as never }], 1);
+    const [starts, ends] = [readInstant(session?.[rule.session.starts])?.getTime() ?? Infinity, readInstant(session?.[rule.session.ends])?.getTime() ?? 0];
+    // Pressed while the class runs, somebody booked at the desk is there.
+    if (Date.now() >= starts && Date.now() < ends && String(row[rule.channel.column]) === rule.channel.desk) to = rule.state.came;
+  }
+  if (to === null) return row;
+  try {
+    return await moveTo(deps, input, row, to);
+  } catch (error) {
+    // Moved on by somebody else since: answered as it stands.
+    if (error instanceof StateMoveRefused) return (await madeBy(at, db, input.who, input.key)) ?? row;
+    throw error;
+  }
+}
+
 /** The next step of a booking just made, as a save of its own; the row as it stands when it cannot be taken. */
 async function moveTo(deps: BookDeps, input: PlaceInput, row: Row, state: string): Promise<Row> {
   const { at } = input;
@@ -318,9 +342,12 @@ async function takeBack(deps: BookDeps, input: PlaceInput, looked: { read: BookR
   const was = looked.read.own!;
   let read = looked.read;
   let line = null as ListWritten | null;
+  let passed: { before: Row; after: Row }[] = [];
+  // (A late cancel taken back stays late, whoever takes it back: nothing here says it can be given up for nothing again.)
   const values: Row = {
     [rule.state.column]: rule.state.booked,
-    ...promotedValues(at, input.promoted),
+    // It takes the place of whoever cancelled late meanwhile, as a new booking would.
+    ...(plan.fills === null ? {} : { [rule.fills]: plan.fills }),
     ...(rule.spot === undefined ? {} : { [rule.spot.column]: plan.spot }),
     // The key of this ask, so its retry is answered: the first one made the booking and is long over.
     ...(input.key === null ? {} : { [rule.key]: input.key }),
@@ -344,6 +371,7 @@ async function takeBack(deps: BookDeps, input: PlaceInput, looked: { read: BookR
     skipIfNone: true,
     inside: async (trx, after) => {
       read = await stillStands(input, trx, looked.answers, plan, was);
+      passed = await passOn(deps, input, trx, was);
       line = await offTheList(deps, input, trx, after);
     },
     mapError,
@@ -351,8 +379,24 @@ async function takeBack(deps: BookDeps, input: PlaceInput, looked: { read: BookR
   });
   if (outcome.count === 0 || outcome.after === null) throw new PlanMoved();
   await tellBooked(deps, at, input.teller, { table: at.table, action: 'update', before: was, after: outcome.after, postings: outcome.postings });
+  for (const one of passed) await tellBooked(deps, at, input.teller, { table: at.table, action: 'update', before: one.before, after: one.after });
   await tellList(deps, input, line);
   return { row: outcome.after, created: false, replayed: false, plan, read };
+}
+
+/**
+ * A late cancel taken back is nobody's to fill any more: whoever had its place
+ * and cancelled late too no longer names it, but the one it had filled itself.
+ */
+async function passOn(deps: BookDeps, input: PlaceInput, trx: Db, was: Row): Promise<{ before: Row; after: Row }[]> {
+  const { at } = input;
+  const { rule } = at;
+  const out: { before: Row; after: Row }[] = [];
+  for (const row of await everyRow({ db: trx as never, view: at.view, dialect: at.dialect }, at.table, [{ column: rule.session.column, op: 'eq', value: input.who.session as never }, { column: rule.fills, op: 'eq', value: was[at.key] as never }])) {
+    const outcome = await deps.writes.update({ target: targetOf(at, trx), pk: { [at.key]: row[at.key] }, before: row, values: { [rule.fills]: was[rule.fills] ?? null }, context: doorContext(at, input.context, input.ask.by, null), announce: async () => undefined });
+    if (outcome.after !== null) out.push({ before: row, after: outcome.after });
+  }
+  return out;
 }
 
 /** A waiting list's row changed in a booking's own save, told once that has committed. */

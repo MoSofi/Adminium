@@ -36,7 +36,7 @@ import { minorOf, wayOf, type BookKnows } from '../../book/facts.js';
 import { bookHome, isGuardian, knowsOf, type BookHome } from '../../book/home.js';
 import { bookPlace, BookRefused, lookAt, type DoorReason } from '../../book/place.js';
 import { bookingView, namesOf, newcomerOf, sheetOf } from '../../book/sheet.js';
-import { firstInLine, joinList, leaveList, lineView, WaitRefused, wouldPay, type WaitReason } from '../../book/list.js';
+import { firstInLine, joinList, leaveList, lineView, LIST_CONTEXT, WaitRefused, wouldPay, type WaitReason } from '../../book/list.js';
 import { lineOf } from '../../book/line.js';
 import type { SourceDatabase } from '../../connections/manager.js';
 import type { ResolvedTable, SnapshotView } from '../../crud/identifiers.js';
@@ -45,7 +45,7 @@ import { readInstant } from '../../crud/moments.js';
 import type { RecordWriteService, WriteContext } from '../../crud/write-service.js';
 import { AppError } from '../../errors.js';
 import type { PublicSessionContext } from '../../public-api/claim.js';
-import { holdsAll, rowsOf } from '../../public-api/enrol.js';
+import { everyRow, holdsAll, rowsAmong, rowsOf } from '../../public-api/enrol.js';
 import type { PublicLimit } from '../../public-api/limiter.js';
 import type { ResolvedKey } from '../../public-api/resolve.js';
 import type { CompiledResource } from '../../public-api/scope.js';
@@ -62,6 +62,10 @@ export interface BookPlaceOf {
   context: WriteContext;
   rehearsing: boolean;
   paysOnline(): Promise<boolean>;
+  /** The same for everybody: a rehearsal left out. */
+  paysLive(): Promise<boolean>;
+  /** Whether the site shows whoever asks this class at all: one shown to families alone is none for somebody in no family. */
+  shows(table: ResolvedTable, key: string): Promise<boolean>;
   payUrl(row: Row): Promise<string | null>;
   /** The rows just booked, before anybody hears of them. */
   entered(rows: readonly { table: ResolvedTable; row: Row }[]): Promise<void>;
@@ -254,6 +258,8 @@ export function registerBookPublic(app: FastifyInstance, deps: BookPublicDeps): 
     const knows = await knowsOf({ meta, writes }, at, of.found.db, home, of.context, { rehearsing: of.rehearsing, paysOnline: at.rule.single !== undefined && (await of.paysOnline()) });
     return { ok, of, at, home, knows };
   };
+  /** What the list is moved on with before a press is judged: what is so for everybody, never what holds for whoever presses (a rehearsal of the checkout). */
+  const listKnows = async ({ of, at, home }: Here): Promise<BookKnows> => knowsOf({ meta, writes }, at, of.found.db, home, LIST_CONTEXT, { paysOnline: at.rule.single !== undefined && (await of.paysLive()) });
   /** Whether a text could be a class's key at all: Postgres refuses "abc" for a number with an error of its own. */
   const couldBe = (at: BookAt, session: string): boolean => {
     const type = at.sessions.table.columns.get(at.sessions.key)?.logicalType;
@@ -265,7 +271,7 @@ export function registerBookPublic(app: FastifyInstance, deps: BookPublicDeps): 
     const { at, of } = here;
     if (!couldBe(at, session)) return false;
     const [row] = await rowsOf({ db: of.found.db as never, view: at.view, dialect: at.dialect }, at.sessions.table, [{ column: at.sessions.key, op: 'eq', value: session as never }], 1);
-    return row !== undefined && holdsAll(row, at.rule.session.public);
+    return row !== undefined && holdsAll(row, at.rule.session.public) && (await of.shows(at.sessions.table, session));
   };
   const who = (here: Here, session: string) => ({ session, person: here.of.person, caller: here.of.caller });
 
@@ -279,9 +285,9 @@ export function registerBookPublic(app: FastifyInstance, deps: BookPublicDeps): 
       if (here === null) return reply;
       const { at, of, knows } = here;
       const store = { db: of.found.db as never, view: at.view, dialect: at.dialect };
-      const rows = (await rowsOf(store, at.table, [{ column: at.rule.person.column, op: 'eq', value: of.person as never }, { column: at.rule.state.column, op: 'in', value: [...at.limit.takes] as never }], 2000)).filter((row) => standsNow(at, row) && takesPlace(at, row));
+      const rows = (await everyRow(store, at.table, [{ column: at.rule.person.column, op: 'eq', value: of.person as never }, { column: at.rule.state.column, op: 'in', value: [...at.limit.takes] as never }])).filter((row) => standsNow(at, row) && takesPlace(at, row));
       const sessions = new Map(
-        (rows.length === 0 ? [] : await rowsOf(store, at.sessions.table, [{ or: chunked(rows.map((row) => row[at.rule.session.column])).map((list) => ({ column: at.sessions.key, op: 'in' as const, value: list as never })) }], 2000)).map((row) => [String(row[at.sessions.key]), row]),
+        (await rowsAmong(store, at.sessions.table, at.sessions.key, rows.map((row) => row[at.rule.session.column]))).map((row) => [String(row[at.sessions.key]), row]),
       );
       const now = Date.now();
       const coming = rows.flatMap((row) => {
@@ -326,7 +332,7 @@ export function registerBookPublic(app: FastifyInstance, deps: BookPublicDeps): 
       const db = of.found.db;
       try {
         const placed = await bookPlace(
-          { writes, meta, app, first: (input) => firstInLine({ writes, meta, app }, { ...input, home, context: of.context }, request.log) },
+          { writes, meta, app, first: (input) => firstInLine({ writes, meta, app }, { ...input, home, knows: () => listKnows(here) }, request.log) },
           {
             at,
             db,
@@ -393,7 +399,7 @@ export function registerBookPublic(app: FastifyInstance, deps: BookPublicDeps): 
       const line = lineOf(at);
       const store = { db: of.found.db as never, view: at.view, dialect: at.dialect };
       const rows =
-        line === null ? [] : await rowsOf(store, line.table, [{ column: line.rule.person, op: 'eq', value: of.person as never }, { column: line.rule.state.column, op: 'in', value: [line.rule.state.waiting, line.rule.state.offered] as never }], 100);
+        line === null ? [] : await everyRow(store, line.table, [{ column: line.rule.person, op: 'eq', value: of.person as never }, { column: line.rule.state.column, op: 'in', value: [line.rule.state.waiting, line.rule.state.offered] as never }]);
       const data = [];
       for (const row of rows) {
         const session = String(row[line!.rule.session]);
@@ -465,10 +471,3 @@ export function registerBookPublic(app: FastifyInstance, deps: BookPublicDeps): 
     },
   );
 }
-
-const chunked = (values: readonly unknown[]): unknown[][] => {
-  const kept = [...new Set(values)];
-  const out: unknown[][] = [];
-  for (let i = 0; i < kept.length; i += 200) out.push(kept.slice(i, i + 200));
-  return out;
-};

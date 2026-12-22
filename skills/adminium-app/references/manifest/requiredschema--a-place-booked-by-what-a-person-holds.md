@@ -41,16 +41,16 @@ what pays for it, or not at all. Needs Adminium 0.4.9 (the words `table.book` an
 | Field | Rule |
 |---|---|
 | `session` | The class: `column` (this table's link to it, the one its `parent` [limit](https://docs.adminium.dev/reference/manifest/#capacity) counts by), `starts`, `ends`, `where` (it can be booked at all), `public?` (online too), `closed?` (called off), `opens?` and `membersOpen?` (from when it is booked online; for members, if earlier), `online?` (how many places are booked online), `cancelUntil?` (free to cancel until), `ages?` (`{ "from", "to" }`, whole years on the class's day), `fee?` (`{ "on", "amount" }`, a membership's flat fee for a late cancel: told before the cancel, asked for by the app). |
-| `person`, `by`, `payer` | Whose place it is, who booked it (they or a guardian) and whose membership or pack pays: three links to the people. `person` may have `where` (who may book), `born` and `name`. |
+| `person`, `by`, `payer` | Whose place it is, who booked it (they or a guardian) and whose membership or pack pays: three links to the people. `person` may have `where` (who may book, for themself or for a child of theirs), `born` and `name`. |
 | `stands` | A whole number a formula works out: 1 while the booking keeps anything it took, empty after. `unique` with the class and the person, so a person has one standing booking a class. |
 | `returned` | A formula column and its values: the booking gave everything back. |
 | `key` | A unique text of at least 64 characters: the retry key, kept hashed. |
 | `fills`, `refilled` | The late cancel a booking takes the place of (a link to this table), and the yes on that one once it is certain. |
-| `freeUntil`, `excused` | Free to cancel until, for this booking alone; `{ "column", "asked" }`: excused by staff, and when the person said they have a reason they can show. Both optional. |
+| `freeUntil`, `excused` | Free to cancel until, for this booking alone, where that is later than the class's own `cancelUntil`; `{ "column", "asked" }`: excused by staff, and when the person said they have a reason they can show. Both optional. |
 | `state` | The table's `states` column with its states. `held`, `booked` and `came` take a place and are counted by the limit; the others take none. |
 | `way`, `channel` | The choices that say what paid, and where it was booked. A way is offered only when it has a value and its own block. |
 | `membership` | `column` links the member row of an app's [`memberships`](https://docs.adminium.dev/guides/memberships/). `plan` names the plan's `perWeek`, `perMonth` and `aheadDays` columns (empty: no limit, 0: none). Weeks run Monday to Sunday, months from the day the membership began. Every one of `covers` must hold. |
-| `pack` | Packs of the add-on the table's [`adjust`](https://docs.adminium.dev/reference/manifest/#a-price-an-add-on-lowers) names, typed as a code and spent by its `uses` posting; `adjust.order.customer.link` is `payer`. `sold` reads for whom alone a pack was bought. `gone`: what was booked ahead with it is cancelled. `used`: Adminium writes how many classes that have begun it was used for. |
+| `pack` | Packs of the add-on the table's [`adjust`](https://docs.adminium.dev/reference/manifest/#a-price-an-add-on-lowers) names, typed as a code and spent by its `uses` posting; `adjust.order.customer.link` is `payer`. `sold` reads for whom alone a pack was bought. `gone`: what was booked ahead with it is cancelled. `used`: Adminium writes how many classes it was used for: those that have begun, and those the person was let in to before. A withdrawal has it worked out again before the refund is read. |
 | `single` | `where`, `price` (the class's), `total` (the booking's), `toGiveBack?`. Online, the place is held until it is paid; at the desk it is booked with something to pay. Never chosen for a person: they press it. |
 | `free` | `where`: the class is said to be free. An empty price never is. |
 | `spot` | `{ "column", "table", "room", "number", "where"?, "session", "asked": { "table", "column" }, "out"?: { "table", "spot", "from", "until" } }`: a spot of the class's room, where the room asks for one. |
@@ -66,7 +66,8 @@ Moves out of a place, and between came and missed, go on as the table's `states`
 would make a booking stand again after it gave everything back is refused too: book them again.
 
 **Cancelling.** In time, everything comes back, and booking again is a new row. Late, what paid is
-kept and the booking stands; the person may take it back on the same row, for nothing. When
+kept and the booking stands; the person may take it back on the same row, for nothing, and it stays
+late. When
 somebody else takes that place for good (paid, and past their own free moment), it is given back.
 
 **By itself**, within a minute, Adminium closes every booking of a class called off, also those

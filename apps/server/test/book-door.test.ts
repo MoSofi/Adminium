@@ -223,12 +223,17 @@ describe.each(LEGS)('a place in a class — %s', (dialect, available) => {
     await member(taker, plan);
     const filler = await book(full, taker);
     expect(filler.plan!.fills).toBe(String(row['id']));
+    // (Moved up, say: the class's free time is over, theirs is not.)
+    const stillFree = (id: unknown) => h.rows(`UPDATE ${h.real('bookings')} SET free_until = '${iso(Date.now() + DAY).slice(0, 19).replace('T', ' ')}' WHERE id = ${String(id)}`);
+    await stillFree(filler.row['id']);
     expect((await keep()).refilled).toBe(0);
     // The taker gives it up in time: it was never filled. The next one is the one that fills it.
     await cancel(full, taker, 'free');
     await member(second, plan);
     const again = await book(full, second);
     expect(again.plan!.fills).toBe(String(row['id']));
+    await stillFree(again.row['id']);
+    expect((await keep()).refilled).toBe(0);
     await freeUntil(again.row['id'], Date.now() - HOUR);
     expect((await keep()).refilled).toBe(1);
     expect((await bookings(`id = ${String(row['id'])}`))[0]).toMatchObject({ state: 'late_cancelled', stands: null });
