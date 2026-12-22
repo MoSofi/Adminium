@@ -58,6 +58,8 @@ export interface OpenCard {
   state: 'open';
   /** Proves which one was read; its first part names it. */
   proof: string;
+  /** The same in every language while the very same thing is asked. */
+  same: string;
   title: string;
   about: StatusValue | null;
   version: StatusValue | null;

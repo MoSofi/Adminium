@@ -44,6 +44,9 @@ const decimal = (value: bigint): string => {
 
 const refOf = (card: OpenCard): string => card.proof.split('.')[0] ?? '';
 
+/** Whether what was read before is what is asked now: the same card, or the same thing in another language. */
+const still = (was: { proof: string; same: string; language: string }, card: OpenCard, language: string): boolean => was.proof === card.proof || (was.same === card.same && was.language !== language);
+
 /** An amount in the reader's language. */
 function useAmount(currency: string | null): (value: string | bigint) => string {
   const { language } = useI18n();
@@ -55,8 +58,9 @@ function useAmount(currency: string | null): (value: string | bigint) => string 
 
 /** The choices on one card, with what they were made on. */
 interface Chosen {
-  gist: string;
-  button: string;
+  proof: string;
+  same: string;
+  language: string;
   choices: (boolean | null)[];
 }
 
@@ -71,16 +75,16 @@ interface AnswersProps {
 
 export function Answers({ read, say, notice, onNotice, onRead, onDead }: AnswersProps): ReactNode {
   const cards = read.asks?.cards ?? [];
-  const seen = useRef(new Map<string, OpenCard>());
+  const seen = useRef(new Map<string, { card: OpenCard; language: string }>());
   /** What was chosen on each card, kept when the same card is read in another language. */
   const chosen = useRef(new Map<string, Chosen>());
   // A card the page read again and that is another one now: said, or the reader's choices would vanish without a word.
   useEffect(() => {
     const open = (read.asks?.cards ?? []).filter((card): card is OpenCard => card.state === 'open');
-    const changed = open.find((card) => (seen.current.get(refOf(card))?.proof ?? card.proof) !== card.proof && seen.current.get(refOf(card))?.button.pay === card.button.pay);
-    const before = changed === undefined ? undefined : seen.current.get(refOf(changed));
-    seen.current = new Map(open.map((card) => [refOf(card), card]));
-    if (before !== undefined) onNotice({ kind: 'changed', before });
+    const before = open.map((card) => ({ card, was: seen.current.get(refOf(card)) })).find(({ card, was }) => was !== undefined && !still({ ...was.card, language: was.language }, card, read.language))?.was;
+    seen.current = new Map(open.map((card) => [refOf(card), { card, language: read.language }]));
+    // Read in another language, its names are others: only that it changed is said then.
+    if (before !== undefined) onNotice({ kind: 'changed', before: before.language === read.language ? before.card : undefined });
   }, [read, onNotice]);
 
   if (cards.length === 0 && notice === null) return null;
@@ -99,7 +103,7 @@ export function Answers({ read, say, notice, onNotice, onRead, onDead }: Answers
   return (
     <>
       {notice === null ? null : <Said notice={notice} cards={cards.filter((card): card is OpenCard => card.state === 'open')} phone={read.phone ?? null} />}
-      {cards.map((card, index) => (card.state === 'open' ? <Asked key={card.proof} card={card} say={say} phone={read.phone ?? null} onSend={send} onTouch={() => onNotice(null)} chosen={chosen.current} /> : <Closed key={`closed-${String(index)}`} card={card} say={say} zone={read.zone} />))}
+      {cards.map((card, index) => (card.state === 'open' ? <Asked key={card.proof} card={card} say={say} phone={read.phone ?? null} onSend={send} onTouch={() => onNotice(null)} chosen={chosen.current} language={read.language} /> : <Closed key={`closed-${String(index)}`} card={card} say={say} zone={read.zone} />))}
     </>
   );
 }
@@ -181,19 +185,16 @@ function Title({ id, card, say }: { id: string; card: OpenCard | ClosedCard; say
   );
 }
 
-function Asked({ card, say, phone, onSend, onTouch, chosen }: { card: OpenCard; say: Say; phone: string | null; onSend: (card: OpenCard, choices: boolean[], gross: string, key: string) => Promise<boolean>; onTouch: () => void; chosen: Map<string, Chosen> }): ReactNode {
+function Asked({ card, say, phone, onSend, onTouch, chosen, language }: { card: OpenCard; say: Say; phone: string | null; onSend: (card: OpenCard, choices: boolean[], gross: string, key: string) => Promise<boolean>; onTouch: () => void; chosen: Map<string, Chosen>; language: string }): ReactNode {
   const t = useT();
   const amount = useAmount(card.currency);
   const id = useId();
   const asks = card.lines.filter((line) => line.adds !== null);
-  // The same version with the same amounts is the same thing asked, in whichever language it is read.
-  const gist = JSON.stringify([card.version?.value ?? null, asks.map((line) => line.adds)]);
   const [choices, setChoices] = useState<(boolean | null)[]>(() => {
     const kept = chosen.get(refOf(card));
-    // Changed while the language stayed: a word is another one, and it is asked anew.
-    return kept !== undefined && kept.gist === gist && kept.button !== card.button.pay ? kept.choices : asks.map(() => null);
+    return kept !== undefined && kept.choices.length === asks.length && still(kept, card, language) ? kept.choices : asks.map(() => null);
   });
-  useEffect(() => void chosen.set(refOf(card), { gist, button: card.button.pay, choices }), [chosen, card, gist, choices]);
+  useEffect(() => void chosen.set(refOf(card), { proof: card.proof, same: card.same, language, choices }), [chosen, card, language, choices]);
   const [declining, setDeclining] = useState(false);
   const [sending, setSending] = useState(false);
   const press = useRef<{ what: string; key: string } | null>(null);

@@ -93,6 +93,8 @@ export interface CardLine {
 export interface OpenCard {
   state: 'open';
   proof: string;
+  /** The same in every language while the very same thing is asked: the page keeps its reader's choices by it. */
+  same: string;
   title: string;
   /** What it is about, where a page has several: the first value of its line. */
   about: StatusValue | null;
@@ -253,6 +255,7 @@ export function drawOpen(live: LiveStatusPage, rows: CardRows, facts: CardFacts,
   const card: OpenCard = {
     state: 'open',
     proof: '',
+    same: mac(reader.key, ['same', reader.scope, ref, String(rows.asked[word.version]), String(rows.asked[word.seal] ?? '')]),
     title: say(word.title, facts.language),
     about: aboutOf(live, rows.parent, facts),
     version: value(table, rows.asked, word.version),
