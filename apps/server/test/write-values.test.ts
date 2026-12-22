@@ -9,7 +9,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { bindWriteValue, booleanOf, normalizeWriteValue, sameValue, zonedWriteValue } from '../src/crud/write-values.js';
+import { bindWriteValue, booleanOf, normalizeWriteValue, sameNumber, sameValue, zonedWriteValue } from '../src/crud/write-values.js';
 import type { ResolvedColumn } from '../src/crud/identifiers.js';
 
 function column(logicalType: ResolvedColumn['logicalType']): ResolvedColumn {
@@ -203,5 +203,29 @@ describe('the same answer, however it is spelled', () => {
     expect(sameValue(day, new Date(day.getTime()))).toBe(true);
     expect(sameValue(new Date('2030-06-15T01:00:00Z'), '2030-06-15T03:00:00+02:00')).toBe(true);
     expect(sameValue(new Date('2030-06-15T01:00:00Z'), new Date('2030-06-15T01:00:01Z'))).toBe(false);
+  });
+});
+
+describe('sameNumber — two number columns, however each is written', () => {
+  it('reads one number in every spelling a driver, a form or a writer gives it', () => {
+    for (const [a, b] of [['120.00', '120.0000'], [120, '120.0000'], ['120', 120n], ['.5', '0.50'], ['+7', '7'], ['007', 7], ['1.2e2', '120'], [1e21, '1000000000000000000000'], [1e-7, '0.0000001'], ['-0.00', '0.0000'], [-0, '0'], [' 12.5 ', '12.50']]) {
+      expect(sameNumber(a, b, true), `${String(a)} and ${String(b)}`).toBe(true);
+      expect(sameNumber(b, a, false), `${String(b)} and ${String(a)}`).toBe(true);
+    }
+  });
+
+  it('keeps every digit where the columns do, and no more than a float where they are floats', () => {
+    for (const [a, b] of [['9007199254740993', '9007199254740992'], ['123456789012345.6789', '123456789012345.6788'], ['0.1000000000000000000001', '0.1']]) {
+      expect(sameNumber(a, b, true), `${a!} and ${b!}`).toBe(false);
+      expect(sameNumber(a, b, false), `${a!} and ${b!}`).toBe(true);
+    }
+  });
+
+  it('never reads a comma, a word or nothing as a number', () => {
+    for (const [a, b] of [['12,50', 12.5], ['1,200', 1200], ['12,50', '12.50'], ['', 0], [null, 0], ['abc', 0], ['.', 0], ['-', 0], [true, 1.5], ['120', '-120'], ['12', '120']]) {
+      expect(sameNumber(a, b, true), `${String(a)} and ${String(b)}`).toBe(false);
+      expect(sameNumber(a, b, false), `${String(a)} and ${String(b)}`).toBe(false);
+    }
+    expect(sameNumber(null, undefined, true)).toBe(true);
   });
 });

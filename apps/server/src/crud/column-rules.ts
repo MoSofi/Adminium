@@ -346,6 +346,8 @@ export interface LinkableSame {
    * spelled it. Absent when the column has no literal default.
    */
   ownDefault?: unknown;
+  /** Both columns hold numbers: compared as numbers, however each database writes them, every digit kept (`exact`) or as the floating-point numbers they are. */
+  number?: 'exact' | 'float' | undefined;
 }
 
 /**
@@ -960,20 +962,25 @@ export function tableRulesFor(target: { view: SnapshotView; table: ResolvedTable
       // The written row's side of each pair: a column of its own, or one of the row a link of it names; one it lost fails closed too.
       const same: LinkableSame[] = [];
       let sides = true;
+      const asNumbers = (theirs: string, ours: LogicalType | undefined): Pick<LinkableSame, 'number'> => {
+        const types = [linked?.columns.find((other) => other.name === theirs)?.logicalType, ours];
+        if (!types.every((type) => type !== undefined && boundKindOf(type) === 'number')) return {};
+        return { number: target.view?.model?.dialect === 'sqlite' || types.includes('float') ? 'float' : 'exact' };
+      };
       for (const pair of pairs) {
         const [own, farColumn] = pair.as.split('.') as [string, string | undefined];
         const ownColumn = columns.find((other) => other.name === own);
         const stored = literalDefault(ownColumn?.default, ownColumn?.logicalType);
         const given = stored === undefined ? {} : { ownDefault: stored };
         if (ownColumn === undefined) sides = false;
-        else if (farColumn === undefined) same.push({ column: pair.column, own, ...given });
+        else if (farColumn === undefined) same.push({ column: pair.column, own, ...given, ...asNumbers(pair.column, ownColumn.logicalType) });
         else {
           const hop = linkOf(own);
           const far = hop === undefined ? undefined : target.view?.model?.tables.find((table) => table.id === hop.to.tableId);
           if (hop === undefined || far === undefined || !far.columns.some((other) => other.name === farColumn)) sides = false;
           else {
             const farKeyType = far.columns.find((other) => other.name === hop.to.columns[0])?.logicalType;
-            same.push({ column: pair.column, own, far: { table: far.id, key: hop.to.columns[0]!, ...(farKeyType === undefined ? {} : { keyType: farKeyType }), column: farColumn }, ...given });
+            same.push({ column: pair.column, own, far: { table: far.id, key: hop.to.columns[0]!, ...(farKeyType === undefined ? {} : { keyType: farKeyType }), column: farColumn }, ...given, ...asNumbers(pair.column, far.columns.find((other) => other.name === farColumn)?.logicalType) });
           }
         }
       }

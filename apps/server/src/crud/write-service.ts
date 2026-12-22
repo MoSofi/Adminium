@@ -193,7 +193,7 @@ import { hasLimits, judgeCapacity } from './capacity/judge.js';
 import { LockMoved, beginOn, heldNames, withNamedLocks, type NamedLock } from './capacity/locks.js';
 import { refusedOn } from './refusal-table.js';
 import type { JudgedRow, LockNameRow, PoolState } from './capacity/types.js';
-import { bindWriteValue, booleanOf, normalizeWriteValue, sameValue, zonedWriteValue } from './write-values.js';
+import { bindWriteValue, booleanOf, normalizeWriteValue, sameNumber, sameValue, zonedWriteValue } from './write-values.js';
 import type { WriteAction, WriteActor, WriteContext, WriteOrigin, WriteTarget } from './write-context.js';
 import { setsListing } from './row-writes.js';
 import { refuseHeldWrite } from '../connections/write-hold.js';
@@ -3128,11 +3128,12 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
   async function linkableIssues(rules: TableRules | null, action: WriteAction, target: WriteTarget, context: WriteContext, values: Row, stored: Row | null): Promise<FieldIssues | null> {
     if ((rules?.linkable?.length ?? 0) === 0 || action === 'delete' || context.origin === 'undo') return null;
     let issues: FieldIssues | null = null;
+    const samePair = (pair: LinkableSame, a: unknown, b: unknown): boolean => (pair.number === undefined ? sameValue(a, b) : sameNumber(a, b, pair.number === 'exact'));
     /** Whether this write sets a column to something other than what the row holds. */
     const moves = (column: string): boolean => Object.prototype.hasOwnProperty.call(values, column) && (stored === null || !sameValue(values[column], stored[column]));
     for (const rule of rules!.linkable!) {
       // Judged when the link moves; with `same`, also when what the row's side reads moves (a visit moved to another deal).
-      if (!moves(rule.column) && !rule.same.some((pair) => moves(pair.own))) continue;
+      if (!moves(rule.column) && !rule.same.some((pair) => moves(pair.own) && !(stored !== null && pair.far === undefined && samePair(pair, values[pair.own], stored[pair.own])))) continue;
       const value = Object.prototype.hasOwnProperty.call(values, rule.column) ? values[rule.column] : stored?.[rule.column];
       if (value === null || value === undefined || value === '') continue;
       if (rule.unresolved === true) {
@@ -3157,7 +3158,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
         const defaulted = action === 'create' && !Object.prototype.hasOwnProperty.call(values, pair.own) && pair.ownDefault !== undefined ? { [pair.own]: pair.ownDefault } : {};
         const ours = await sameSideOf(target, pair, { ...defaulted, ...(stored ?? {}), ...values });
         const theirs = found[pair.column];
-        meets = ours !== null && theirs !== null && theirs !== undefined && theirs !== '' && sameValue(ours, theirs);
+        meets = ours !== null && theirs !== null && theirs !== undefined && theirs !== '' && samePair(pair, ours, theirs);
       }
       if (!meets) (issues ??= {})[rule.column] = { code: 'not-allowed' };
     }

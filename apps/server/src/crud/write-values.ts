@@ -200,6 +200,37 @@ export function sameValue(a: unknown, b: unknown): boolean {
   return String(a) === String(b);
 }
 
+/** A number as a writer, a driver or a form spells one: a point and an exponent, never a comma. */
+const SPELLED_NUMBER = /^([+-]?)(?=\.?\d)(\d*)\.?(\d*)(?:e([+-]?\d{1,5}))?$/i;
+
+/** One spelling for one number, every digit kept: `120.00`, `+120` and `1.2e2` alike; no minus on a zero. Null when it is none. */
+function exactNumber(value: unknown): string | null {
+  if (typeof value !== 'string' && typeof value !== 'number' && typeof value !== 'bigint') return null;
+  const parts = SPELLED_NUMBER.exec(String(value).trim());
+  if (parts === null) return null;
+  const digits = `${parts[2]!}${parts[3]!}`.replace(/^0+/, '');
+  const kept = digits.replace(/0+$/, '');
+  if (kept === '') return '0';
+  return `${parts[1] === '-' ? '-' : ''}${kept}e${String(Number(parts[4] ?? 0) - parts[3]!.length + digits.length - kept.length)}`;
+}
+
+/**
+ * Whether two values of NUMBER columns are the same number, however each is
+ * written: Postgres and MySQL answer a decimal as text at the column's own
+ * places, so `120.00` and `120.0000` are one amount. `exact` keeps every
+ * digit; without it both are read as the floating-point number the column
+ * holds (a float, and any number on SQLite). A value that is no number is
+ * compared as {@link sameValue} does. Only for columns known to be numbers:
+ * in a text column "007" is not "7".
+ */
+export function sameNumber(a: unknown, b: unknown, exact: boolean): boolean {
+  const [x, y] = [exactNumber(a), exactNumber(b)];
+  // No number, or nothing at all, is never a number: an empty text is not zero.
+  if ((x === null) !== (y === null) && typeof a !== 'boolean' && typeof b !== 'boolean') return false;
+  if (x === null || y === null) return sameValue(a, b);
+  return x === y || (!exact && Number(a) === Number(b));
+}
+
 const DATE_TIME = /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}/;
 
 /** A date-time as epoch ms: with a zone as it says, without one on this server's clock (how SQLite keeps it). */
