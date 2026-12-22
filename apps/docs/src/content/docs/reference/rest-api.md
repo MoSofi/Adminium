@@ -117,6 +117,7 @@ Forty-eight namespaces. Counts are operations, not paths.
 | `/api/v1/auth/*` | 13 | Login, logout, session listing, 2FA enrolment, password change and reset |
 | `/api/v1/automation-runs/*` | 3 | Every execution of a rule — the last seven days, the three status filters, one run’s full step-by-step trace, and today’s counters |
 | `/api/v1/automations/*` | 9 | Automation rules — the trigger, the steps and the branches between them; the tables, columns, templates and roles a rule can name; the 30-day counters the cards show; and a dry run that walks the flow without executing anything |
+| `/api/v1/books/*` | 20 | What goes to the business’s bookkeeping service: the one company it goes to, which account and tax code each line is matched to, the owner’s switches and answers, and every entry that waits, was sent or needs a person. It needs the books permissions, and an API key acts for nobody here |
 | `/api/v1/bootstrap` | 1 | Everything the dashboard needs on first paint, in one call |
 | `/api/v1/branding/*` | 4 | Instance name, colours and logo (read is public; writes are admin) |
 | `/api/v1/calendar-feed/*` | 2 | A person’s private calendar link on a booking table: whether you may renew it, the link itself for its own person only, and a new link that ends the old one. Each route asks your reach on that person’s row |
@@ -487,6 +488,31 @@ PATCH /api/v1/automations/{id}
 DELETE /api/v1/automations/{id}
 POST /api/v1/automations/{id}/duplicate
 POST /api/v1/automations/{id}/test
+```
+
+### `/books`
+
+```http
+GET /api/v1/books
+GET /api/v1/books/accounts/{id}/companies
+POST /api/v1/books/company
+POST /api/v1/books/company/{id}/close
+PUT /api/v1/books/company/{id}/start-day
+POST /api/v1/books/company/{id}/pause
+POST /api/v1/books/company/{id}/go-on
+GET /api/v1/books/company/{id}/lists
+GET /api/v1/books/company/{id}/lines
+PUT /api/v1/books/company/{id}/lines
+PUT /api/v1/books/company/{id}/switches/{rule}
+PUT /api/v1/books/company/{id}/answers/{question}
+GET /api/v1/books/company/{id}/entries
+GET /api/v1/books/entries/{id}
+POST /api/v1/books/entries/{id}/send
+POST /api/v1/books/entries/{id}/leave-out
+POST /api/v1/books/entries/{id}/without
+POST /api/v1/books/entries/{id}/put-back
+POST /api/v1/books/entries/{id}/same
+POST /api/v1/books/entries/{id}/look-again
 ```
 
 ### `/bootstrap`
