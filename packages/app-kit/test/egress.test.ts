@@ -13,7 +13,8 @@
  *   credentials for another origin; nothing else beacons, opens a socket,
  *   navigates or imports a script from elsewhere;
  * - it reads no clock and rolls no dice: the apps derive every date from a
- *   moment they pass in, and the kit's code runs inside their screens;
+ *   moment they pass in, and the kit's code runs inside their screens (the
+ *   offline queue alone rolls dice, for its retry keys);
  * - it imports nothing of Node, reads no `import.meta` and no `process`, and
  *   no package at all: the kit has no runtime dependency.
  *
@@ -31,9 +32,11 @@ import { withoutComments } from '../src/testing/source.js';
 
 const SRC = fileURLToPath(new URL('../src/', import.meta.url));
 /** The modules that run in a browser: the rest (`vite`, `words`, `testing`, `cli`) are Node only. */
-const BROWSER_ROOTS = ['staff', 'url.ts', 'embed.ts', 'demo'];
+const BROWSER_ROOTS = ['staff', 'url.ts', 'embed.ts', 'offline.ts', 'demo'];
 /** Only the staff connection speaks to the server. */
 const MAY_FETCH = 'staff/';
+/** The offline queue makes a retry key per save and a name per file: the one place that needs a die. */
+const MAY_ROLL: Record<string, string> = { 'offline.ts': 'crypto.getRandomValues(), the same die' };
 
 const walk = (path: string): string[] =>
   statSync(path).isDirectory() ? readdirSync(path).flatMap((entry) => walk(join(path, entry))) : [path];
@@ -177,7 +180,7 @@ describe("the kit's browser code reaches only the origin that served it", () => 
   });
 
   it('reads no real clock and rolls no dice', () => {
-    expect(BROWSER.flatMap((f) => impuritiesIn(f.code).map((means) => `${f.rel} → ${means}`))).toEqual([]);
+    expect(BROWSER.flatMap((f) => impuritiesIn(f.code).filter((means) => means !== MAY_ROLL[f.rel]).map((means) => `${f.rel} → ${means}`))).toEqual([]);
   });
 
   it('uses nothing of Node, and reads no import.meta or process', () => {
