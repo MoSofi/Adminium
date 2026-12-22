@@ -105,7 +105,10 @@ function counter(): Record<string, unknown> {
         payable('jobs', 'job'),
       ],
     },
-    frontends: [{ side: 'staff', kind: 'spa', entry: 'index.html', routes: { desk: '/' } }],
+    frontends: [
+      { side: 'staff', kind: 'spa', entry: 'index.html', routes: { desk: '/' } },
+      { side: 'customer', kind: 'spa', entry: 'index.html' },
+    ],
   };
 }
 
