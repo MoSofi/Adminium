@@ -54,10 +54,11 @@ describe("a shopper's lists on a list anyone reads", () => {
   });
 
   it('are said only of a list anyone reads, GET alone, of no person', () => {
-    // A person's own rows (claimed), and a table people sign in on.
+    // A person's own rows, read by a session that proved nothing (a proved one's are a member's list, below).
     const claimed = kitchen();
     claimed['compatibility'] = { minAdminiumVersion: '0.3.68' };
     const own = (claimed['publicAccess'] as Doc[]).find((entry) => entry['table'] === 'orders' && entry['claimedBy'] !== undefined && (entry['methods'] as string[]).includes('GET'))!;
+    own['level'] = 'lookup';
     own['searchable'] = ['status'];
     expect(issuesText(claimed)).toContain("a shopper's searchable is said only of a list anyone reads, with no sign-in");
     // A list that also writes.
@@ -117,6 +118,57 @@ describe("a shopper's lists on a list anyone reads", () => {
     expect(issuesText(shop({ pagination: { defaultLimit: 24, maxLimit: 48, order: 'available.asc' } }))).toContain('"available" is not shown by the entry, and an order says what a column holds');
     // Its own address, rate and reply stay a file made on an Adminium's.
     expect(issuesText(shop({ rateLimit: { requests: 100, window: '1m' } }))).toContain('"rateLimit" is read only from a file made on an Adminium');
+  });
+});
+
+describe("a member's lists", () => {
+  /** The kitchen with a person's own orders asked about, read signed in. */
+  const own = (lists: Doc = {}, change: (m: Doc) => void = () => undefined): Doc => {
+    const m = kitchen();
+    m['compatibility'] = { minAdminiumVersion: '0.4.10' };
+    const entry = (m['publicAccess'] as Doc[]).find((one) => one['table'] === 'orders' && one['claimedBy'] !== undefined && one['level'] === 'verified' && (one['methods'] as string[]).join() === 'GET')!;
+    entry['select'] = ['id', 'status', 'note', 'pickup_at', 'number', 'email'];
+    Object.assign(entry, { filterable: ['status', { column: 'pickup_at', ops: ['gte', 'lt'] }], searchable: ['note'], orderable: ['pickup_at'], count: true, ...lists });
+    change(m);
+    return m;
+  };
+  const orders = (m: Doc) => (m['publicAccess'] as Doc[]).find((one) => one['table'] === 'orders' && one['filterable'] !== undefined)!;
+
+  it('validate on a claimed list, and carry the floor of their own', () => {
+    expect(messages(own())).toEqual([]);
+    expect(installFloorWords(own()).map((found) => found.word)).toContain('publicAccess.memberLists');
+    expect(installFloorWords(shop()).map((found) => found.word)).not.toContain('publicAccess.memberLists');
+    expect(WORD_FLOORS['publicAccess.memberLists']).toBe('0.4.10');
+    const older = own();
+    older['compatibility'] = { minAdminiumVersion: '0.4.9' };
+    expect(issuesText(older)).toContain('0.4.10');
+  });
+
+  it('are read at level "verified", GET alone, by a signed-in person', () => {
+    expect(issuesText(own({ level: 'lookup' }))).toContain('or a member\'s list read at level "verified"');
+    expect(issuesText(own({ methods: ['GET', 'PATCH'], writable: ['note'] }))).toContain("a shopper's count is said only of a list that only reads (GET alone)");
+    const nobodys = own({}, (m) => delete orders(m)['claimedBy']);
+    expect(issuesText(nobodys)).toContain('says whose rows it reads (claimedBy, visibleWith or holds)');
+    // The entry a person signs in through, and a row's own link.
+    const identity = own({}, (m) => {
+      (m['publicAccess'] as Doc[]).find((one) => one['claim'] !== undefined && one['table'] === 'customers')!['searchable'] = ['name'];
+    });
+    expect(issuesText(identity)).toContain('never the entry a person signs in through');
+  });
+
+  it('never filter through another list', () => {
+    expect(issuesText(own({ via: { entry: 'modifier_groups', on: 'item_id', columns: ['name'] } }))).toContain("never of a member's list");
+  });
+
+  it('ask of no personal data, no column withheld from some readers, and none the list does not show', () => {
+    expect(issuesText(own({ filterable: ['email'] }))).toContain('"email" is personal data');
+    expect(issuesText(own({ searchable: ['name'] }))).toContain('"name" is not shown by the entry');
+    expect(issuesText(own({ orderable: ['number'] }))).toContain('"number" may be empty');
+    // Withheld by another entry of the table: blank for some readers wherever it is read, so asked by nobody.
+    const withheld = own({}, (m) => {
+      (m['publicAccess'] as Doc[]).find((one) => one['table'] === 'orders' && one['key'] === 'link')!['withhold'] = { columns: ['note'], when: { where: [{ column: 'status', in: ['placed'] }] } };
+    });
+    expect(issuesText(withheld)).toContain('"note" is withheld from some readers of "orders"');
   });
 });
 

@@ -816,15 +816,17 @@ export const publicAccessSchema = z
     writable: z.array(refSchema).optional(),
     filters: z.array(z.union([valueFilterSchema, relativeFilterSchema])).optional(),
     /**
-     * A list anyone reads (a catalogue): the columns a shopper may filter it
-     * by, each with the operators it takes (`eq`, `in`, `gte`, `lte` when
-     * none are named). Every filter is ANDed after the entry's own `filters`,
-     * so a shopper's only narrows what the entry shows.
+     * A list anyone reads (a catalogue), or a member's list (a community's
+     * posts, a person's own orders: read signed in, see `memberList`): the
+     * columns its reader may filter it by, each with the operators it takes
+     * (`eq`, `in`, `gte`, `lte` when none are named). Every filter is ANDed
+     * after the entry's own `filters` and what the reader may read, so it
+     * only narrows what the entry shows them.
      */
     filterable: z.array(shopperFilterSchema).min(1).max(SHOPPER_FILTERABLE_MOST).optional(),
-    /** Text columns a shopper's search looks in: a part of the text, any case, from two characters. */
+    /** Text columns the reader's search looks in: a part of the text, any case, from two characters. */
     searchable: z.array(refSchema).min(1).max(SHOPPER_SEARCHABLE_MOST).optional(),
-    /** Columns a shopper may order the list by, each never empty; the key always breaks a tie. */
+    /** Columns the reader may order the list by, each never empty; the key always breaks a tie. */
     orderable: z.array(refSchema).min(1).max(SHOPPER_ORDERABLE_MOST).optional(),
     /**
      * Filters through another list anyone reads on the same key, whose rows
@@ -838,7 +840,7 @@ export const publicAccessSchema = z
       .object({ entry: refSchema, on: refSchema, columns: z.array(shopperFilterSchema).min(1).max(4) })
       .strict()
       .optional(),
-    /** The first page of a list anyone reads says how many rows it holds, counted to a thousand. */
+    /** The list's first page says how many rows it holds for its reader, counted to a thousand. */
     count: z.literal(true).optional(),
     /** Values the server writes, whatever the browser sends (`status: confirmed`). */
     defaults: z.record(refSchema, z.union([z.string(), z.number(), z.boolean()])).optional(),
@@ -1630,6 +1632,14 @@ export function shopperLists(entry: PublicAccess): boolean {
   return entry.filterable !== undefined || entry.searchable !== undefined || entry.orderable !== undefined || entry.via !== undefined || entry.count !== undefined;
 }
 
+/**
+ * Whether an entry asks its reader to be somebody: a level, a claim, a
+ * parent's rows or something held. Its lists are a member's, not a shopper's.
+ */
+function readBySomebody(entry: Partial<Pick<PublicAccess, 'claim' | 'identity' | 'claimedBy' | 'visibleWith' | 'level' | 'holds'>>): boolean {
+  return entry.claim !== undefined || entry.identity !== undefined || entry.claimedBy !== undefined || entry.visibleWith !== undefined || entry.level !== undefined || entry.holds !== undefined;
+}
+
 /** The columns an entry shows: its `select`, else every column but a code Adminium makes and a secret (as the server reads it). */
 function shownColumns(entry: PublicAccess, index: TableIndex): readonly string[] {
   if (entry.select !== undefined) return entry.select;
@@ -1639,14 +1649,23 @@ function shownColumns(entry: PublicAccess, index: TableIndex): readonly string[]
 }
 
 /**
- * A SHOPPER'S LISTS: which entries may say them, and of which columns.
+ * A LIST'S FILTERS, SEARCH, ORDER AND COUNT: which entries may say them, and
+ * of which columns.
  *
  * "Does a row match" is a read of the column it asks about, one question at a
- * time. So the lists are said only of a list anyone reads — GET alone, no
- * sign-in, no code that opens it, nothing withheld from some readers — of a
- * table that is no person's, and only of columns the list shows that are no
- * code, secret, personal data, file or JSON, nor the app an add-on's row is
- * for. A search reads text; an order is by a column that is never empty, so
+ * time. So the lists are said of two kinds of entry only, each GET alone and
+ * opened by no code:
+ *
+ *  - A LIST ANYONE READS: no sign-in, nothing withheld from some readers, of
+ *    a table that is no person's;
+ *  - A MEMBER'S LIST: read by a person signed in and proved (level
+ *    "verified"), and narrowed to them by what they hold, claim or see
+ *    through a parent. What they ask is ANDed with that, so it finds only
+ *    rows they could page to. A column any entry of the table withholds from
+ *    some readers is never asked about, whoever asks.
+ *
+ * Only of columns the list shows that are no code, secret, personal data,
+ * file or JSON, nor the app an add-on's row is for. A search reads text; an order is by a column that is never empty, so
  * the three engines put the rows in one order and a cursor never stops at a
  * gap. A filter through another list is the same rule twice, and its link
  * points at this table.
@@ -1661,8 +1680,23 @@ function shopperListIssues(entries: readonly PublicAccess[], ctx: PublicAccessCo
     if (entry.identity !== undefined) people.add(entry.identity.table);
     if (entry.claimedBy !== undefined) people.add(entry.claimedBy.table);
   }
+  /** The columns some entry of a table withholds from some of its readers. */
+  const withheldOf = (table: string): ReadonlySet<string> => new Set(entries.flatMap((other) => (other.table === table ? (other.withhold?.columns ?? []) : [])));
+  /** The keys whose sessions are a row's own link: whoever holds it reads, and is no person signed in. */
+  const linkKeys = new Set(entries.flatMap((entry) => (entry.claim !== undefined && 'by' in entry.claim ? [entry.key ?? CUSTOMER_KEY] : [])));
+  const memberReads = (entry: PublicAccess): string | null => {
+    if (entry.claim !== undefined || entry.identity !== undefined) return 'a list, never the entry a person signs in through';
+    if (entry.level !== 'verified') return 'a list anyone reads, with no sign-in, or a member\'s list read at level "verified"';
+    if (entry.kind === 'availability') return 'a list of rows, which an availability entry does not answer';
+    if (entry.methods.length !== 1 || entry.methods[0] !== 'GET') return 'a list that only reads (GET alone)';
+    if (entry.unlockBy !== undefined) return 'a list no code opens';
+    if (entry.ofStaff === true || entry.family === true || entry.heldBy !== undefined) return `a list narrowed by claimedBy, visibleWith or holds, not by ${entry.ofStaff === true ? 'ofStaff' : entry.family === true ? 'family' : 'heldBy'}`;
+    if (entry.claimedBy === undefined && entry.visibleWith === undefined && entry.holds === undefined) return "a member's list that says whose rows it reads (claimedBy, visibleWith or holds)";
+    if (linkKeys.has(entry.key ?? CUSTOMER_KEY)) return "a signed-in person's list, and this key is opened by a row's own link";
+    return null;
+  };
   const anyoneReads = (entry: PublicAccess): string | null => {
-    if (!readByAnyone(entry)) return 'a list anyone reads, with no sign-in';
+    if (!readByAnyone(entry) || entry.holds !== undefined) return 'a list anyone reads, with no sign-in';
     if (entry.methods.length !== 1) return 'a list that only reads (GET alone)';
     if (entry.unlockBy !== undefined) return 'a list no code opens';
     if (entry.withhold !== undefined) return 'a list that shows every reader the same columns';
@@ -1678,19 +1712,23 @@ function shopperListIssues(entries: readonly PublicAccess[], ctx: PublicAccessCo
     if (found.type === 'file' || found.type === 'json') return `"${column}" holds ${found.type === 'file' ? 'a file' : 'JSON'}, which no list asks about`;
     const table = index.table(entry.table);
     if (table !== undefined && personalColumn(table as never, column) !== null) return `"${column}" is personal data: a shopper's list may not ask about it`;
+    if (readBySomebody(entry) && withheldOf(entry.table).has(column)) return `"${column}" is withheld from some readers of "${entry.table}", so no list asks about it`;
     if (entry.appColumn === column) return `"${column}" holds the app the row is for, which Adminium alone fills`;
     return null;
   };
   entries.forEach((entry, i) => {
     if (!shopperLists(entry)) return;
     const at = (...rest: Path): Path => ['publicAccess', i, ...rest];
-    const notAnyone = anyoneReads(entry);
-    if (notAnyone !== null) {
+    const member = readBySomebody(entry);
+    const refused = member ? memberReads(entry) : anyoneReads(entry);
+    if (refused !== null) {
       for (const key of ['filterable', 'searchable', 'orderable', 'via', 'count'] as const) {
-        if (entry[key] !== undefined) out.push({ path: at(key), message: `a shopper's ${key} is said only of ${notAnyone}` });
+        if (entry[key] !== undefined) out.push({ path: at(key), message: `a shopper's ${key} is said only of ${refused}` });
       }
       return;
     }
+    // Through another list, a member would learn of rows of a table this gate says nothing about.
+    if (member && entry.via !== undefined) out.push({ path: at('via'), message: "a filter through another list is said only of a list anyone reads, never of a member's list" });
     const seen = new Set<string>();
     (entry.filterable ?? []).forEach((filter, f) => {
       const column = shopperFilterColumn(filter);
@@ -1717,7 +1755,7 @@ function shopperListIssues(entries: readonly PublicAccess[], ctx: PublicAccessCo
       if ((entry.orderable ?? []).indexOf(column) !== c) out.push({ path: at('orderable', c), message: `"${column}" is listed twice` });
     });
     const via = entry.via;
-    if (via !== undefined) {
+    if (via !== undefined && !member) {
       const key = entry.key ?? CUSTOMER_KEY;
       // A stock-words entry on the same table answers words, never rows: it is no list to filter through (the server skips it too).
       const lists = entries.filter((other) => other.table === via.entry && (other.key ?? CUSTOMER_KEY) === key && other.methods.includes('GET') && other.kind !== 'availability');

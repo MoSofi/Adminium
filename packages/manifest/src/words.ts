@@ -172,8 +172,15 @@ export const DESK_INTAKE_FLOOR = '0.4.5';
 /** The first Adminium that makes dated sessions from a weekly timetable, and lets a row take two resources at once. */
 export const TIMETABLE_FLOOR = '0.4.9';
 
+/** The first Adminium whose signed-in members filter, search, sort and count the lists they read. */
+export const MEMBER_LISTS_FLOOR = '0.4.10';
+
 /** Families and the desk: a minor by birth date, a child a guardian adds, the ways money is recorded by hand, a pass read at the door. */
 export const FAMILY_FLOOR = '0.4.9';
+
+/** What a list may be asked, and what makes an entry ask who its reader is (`readBySomebody`, raw). */
+const MEMBER_LIST_KEYS = ['filterable', 'searchable', 'orderable', 'count'] as const;
+const SIGNED_IN_KEYS = ['claim', 'identity', 'claimedBy', 'visibleWith', 'level', 'holds'] as const;
 
 /** Whether an entry's chain of `visibleWith` parents ends on an entry that asks nothing of its reader (`openChild`, raw). */
 function openParent(entries: readonly unknown[], index: number, seen: ReadonlySet<number> = new Set()): boolean {
@@ -728,6 +735,8 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'publicAccess.orderable',
   'publicAccess.via',
   'publicAccess.count',
+  // The same words on a member's list, read signed in (claimedBy, visibleWith or holds) (MEMBER_LISTS_FLOOR).
+  'publicAccess.memberLists',
   'publicAccess.appPagination',
   // A rule's condition that asks an add-on's words about a row the record links to.
   'automations.words',
@@ -1369,6 +1378,7 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'publicAccess.orderable': '0.3.68',
   'publicAccess.via': '0.3.68',
   'publicAccess.count': '0.3.68',
+  'publicAccess.memberLists': MEMBER_LISTS_FLOOR,
   'publicAccess.appPagination': '0.3.68',
   'automations.words': '0.3.68',
   'table.review': '0.3.68',
@@ -2287,6 +2297,10 @@ export function installFloorWords(document: unknown): ManifestWord[] {
     // A shopper's lists, and pages said by a file not made on an Adminium.
     for (const key of ['filterable', 'searchable', 'orderable', 'via', 'count'] as const) {
       if (isDoc(entry) && entry[key] !== undefined) out.push({ word: `publicAccess.${key}`, path: `publicAccess.${String(e)}.${key}` });
+    }
+    // The same words on an entry that asks who its reader is: an older Adminium refuses them there.
+    if (isDoc(entry) && MEMBER_LIST_KEYS.some((key) => entry[key] !== undefined) && SIGNED_IN_KEYS.some((key) => entry[key] !== undefined)) {
+      out.push({ word: 'publicAccess.memberLists', path: `publicAccess.${String(e)}` });
     }
     const publisher = isDoc(document['publisher']) ? document['publisher']['id'] : undefined;
     if (isDoc(entry) && entry['pagination'] !== undefined && publisher !== 'local') {
