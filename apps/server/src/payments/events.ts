@@ -25,6 +25,7 @@ import { DISPUTE_STATUSES, type PaymentDispute, type PaymentMode } from '@admini
 import { isDuplicateKeyError, paymentEventsRepo, type MetaDb, type PaymentAttempt, type PaymentEventRow } from '@adminium/meta';
 
 import type { NoticeDeps } from './notices.js';
+import type { RecordDeps } from './record-deps.js';
 import { disputeEvent, enqueueRefund } from './refunds.js';
 
 export const PAYMENTS_SETTLE_JOB = 'payments.settle';
@@ -42,7 +43,7 @@ export interface FollowDeps {
   notices?: NoticeDeps;
   now?: () => number;
   /** Told when a dispute moves a taken payment's money (`RecordDeps.onMoneyMoved`). */
-  onMoneyMoved?: (attempt: PaymentAttempt) => Promise<unknown>;
+  onMoneyMoved?: NonNullable<RecordDeps['onMoneyMoved']>;
 }
 
 /** Queues a settle for an attempt. A second queue for the same attempt while one waits is "already queued". */

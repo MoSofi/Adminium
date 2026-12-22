@@ -141,6 +141,7 @@ export default {
       "mode": "Paid at {provider} in the other mode, not believed: {label}",
       "twice": "Paid twice at {provider}: {label}",
       "missing": "Its recorded payment is no longer there: {label}",
+      "refundOwed": "{amount} is owed back for {label}, and nothing sends it by itself. Refund it, or pay it another way.",
       "refundedThere": "Refunded in the {provider} dashboard: {amount} on {label}. Recorded."
     },
     "key": {

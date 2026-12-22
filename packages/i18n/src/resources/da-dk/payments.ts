@@ -141,6 +141,7 @@ export default {
       "mode": "Betalt hos {provider} i den anden tilstand, ikke godtaget: {label}",
       "twice": "Betalt to gange hos {provider}: {label}",
       "missing": "Den registrerede betaling er der ikke længere: {label}",
+      "refundOwed": "{amount} skal betales tilbage for {label}, og intet sender det af sig selv. Refundér beløbet, eller betal det på en anden måde.",
       "refundedThere": "Refunderet i {provider}-dashboardet: {amount} på {label}. Registreret."
     },
     "key": {

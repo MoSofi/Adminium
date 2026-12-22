@@ -379,7 +379,7 @@ import { automationsRoutes } from './routes/automations/index.js';
 import { automationRunsRoutes } from './routes/automations/runs.js';
 import { sealStoredWebhookSecrets } from './automations/webhook-secrets.js';
 import { createAutomations, decorateAutomations } from './automations/register.js';
-import { OUTBOX_SCAN_SCHEDULE_NAME, createOutboxProducers } from './outbox/producers.js';
+import { OUTBOX_AGAIN_JOB_KIND, OUTBOX_SCAN_SCHEDULE_NAME, createOutboxProducers, registerOutboxAgainHandler } from './outbox/producers.js';
 import { TIMED_MOVES_JITTER_MS, TIMED_MOVES_SCHEDULE_NAME, enqueueTimedMoves, registerTimedMovesHandler } from './states/timed-moves.js';
 import { createPayableSources } from './payments/payables.js';
 import { consentTableSource, createConsentService } from './consent/index.js';
@@ -395,7 +395,7 @@ import { OUTBOX_SEND_JOB_KIND, OUTBOX_SWEEP_SCHEDULE_NAME, appContact, createOut
 import { createMarketingMail, type MarketingSeams } from './email/marketing.js';
 import { tableAudienceSeams } from './email/audience-table.js';
 import { announceEffects } from './states/effects.js';
-import { afterRecordWrite, emitRecordEvent, invalidateWidgetData, publishChildWrite, tellRulesOfCreated } from './crud/after-record-write.js';
+import { afterRecordWrite, emitRecordEvent, invalidateWidgetData, publishChildWrite, publishTablesMoved, tellRulesOfCreated } from './crud/after-record-write.js';
 import { createSignInLinkMinter } from './public-api/sign-in-link-minter.js';
 import { addressKey } from './public-api/claim-code.js';
 import { customerHostIn } from './public-api/guest-base.js';
@@ -605,6 +605,7 @@ import { paymentProviderFor } from './payments/providers.js';
 import { createPayLinkFor, createPayLinkWithExpiryFor, type PayLinkWithExpiry } from './payments/pay-link-for.js';
 import { createAppRefundWatch, pickUpAppRefunds, registerAppRefundHandler } from './payments/app-refunds.js';
 import { createRefundMoveWatch, membershipRefund, refundHeld, registerAutoRefundHandler } from './payments/refund-moves.js';
+import { heardRefundFailed, registerWithdrawalHandlers } from './payments/withdrawals.js';
 import type { HeldSale } from './book/held-sale.js';
 import { BOOK_KEEP_JITTER_MS, BOOK_KEEP_SCHEDULE_NAME, createBookKeepWatch, enqueueBookKeep, holdSale, registerBookKeepHandler } from './book/keep.js';
 import type { FastifyRequest } from 'fastify';
@@ -617,8 +618,9 @@ import { createPublicPay, type PublicPay } from './payments/public-pay.js';
 import { createRehearsalWatch, ledgerMaker } from './payments/rehearsal.js';
 import { PAYMENTS_INTEGRITY_CRON, PAYMENTS_INTEGRITY_NAME, PAYMENTS_WATCH_CRON, PAYMENTS_WATCH_NAME, runPaymentIntegrity, runPaymentWatch } from './payments/watch.js';
 import { gcNoticeClaims } from './payments/notices.js';
+import type { RefundFailing } from './payments/record-deps.js';
 import { endPaymentsForRows } from './payments/going-live.js';
-import { pickUpRefunds, registerPaymentsRefundHandler } from './payments/refunds.js';
+import { pickUpRefunds, registerPaymentsRefundHandler, type StillToGive } from './payments/refunds.js';
 import { paymentRefundRoutes } from './routes/payments/refunds.js';
 import { anyLiveOn, paymentAddOnKeys, readerOnlyAddOnKeys, readyInMode } from './payments/ready.js';
 import { CARD_TERMINAL_CONTRACT, CARD_TERMINAL_VERSION, DEMO_PAYMENT_ORIGIN, PAYMENT_MODES, SUBSCRIPTION_PROVIDER_CONTRACT, SUBSCRIPTION_PROVIDER_VERSION, createDemoPaymentBackend, createDemoSubscriptionBackend, createDemoTerminalBackend, type PaymentMode } from '@adminium/add-on-contracts';
@@ -1889,6 +1891,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       ),
     // A figure an app announces, moved by a save of rows under it (a course's completion as its lessons are done):
     // a change of that row, said to be nobody's, once the save has committed — as a posting's moved figures are (`ledgers/announce.ts`).
+    // The rows that follow a changed row (a show's tickets): lists and figures of them are read anew, said once a table.
+    followersMoved: ({ connectionId, view, tables }) => publishTablesMoved(app, { connectionId, tables: view === undefined ? [] : tables.map((table) => view.table(table)) }),
     settled: ({ connectionId, moves, context }) => tellSettledMoves(app, { manager, connectionId, moves, context }),
     // A row a course's gate is held by: made, and its read columns moved, by a person only with the enrol right (`crud/holds-source-door.ts`).
     // Who a course is held for (the enrol right), and a guardian link's proofs (Adminium's doors and the office alone).
@@ -1968,6 +1972,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         app.log.warn({ err: error, appKey }, 'the app email send job could not be queued; the sweep will send it');
       });
     },
+    // The outbox was held for longer than a save waits: its message is queued by itself, half a minute on.
+    askAgain: (payload) => jobs.enqueue({ kind: OUTBOX_AGAIN_JOB_KIND, payload, runAt: Date.now() + 30_000, maxAttempts: 20 }),
   });
   outboxesChanged = () => {
     outboxProducers.reset();
@@ -2008,6 +2014,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     viewFor: (connectionId) => publicViews.viewFor(connectionId),
     writes: recordWrites,
     live: () => outboxProducers.live(),
+    timesRight: (box, now) => outboxProducers.timesRight(box, now),
     logger: app.log,
     // The app's guest side on its own host, when the operator mapped one.
     hostFor: async (appKey) => {
@@ -2457,6 +2464,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     { jitterMs: AUTOMATION_WATCH_JITTER_MS },
   );
   registerOutboxSendHandler(jobs.registry, outboxSender);
+  registerOutboxAgainHandler(jobs.registry, outboxProducers);
   jobs.scheduler.registerSchedule(
     OUTBOX_SWEEP_SCHEDULE_NAME,
     AUTOMATION_POLL_CRON,
@@ -3016,7 +3024,11 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     if (forgotten > 0) app.log.info({ forgotten }, 'forgotten memberships sweep');
   });
   // A refund or a dispute on a membership period's charge: its membership settles again (`memberships/money.ts`).
-  const periodMoneyHeard = (attempt: PaymentAttempt) => periodMoneyMoved({ meta, enqueue: (job) => jobs.enqueue(job) }, attempt);
+  const periodMoneyHeard = async (attempt: PaymentAttempt, failing?: RefundFailing): Promise<void> => {
+    // A refund that fails after all, of a purchase withdrawn from: what is missing again is looked at.
+    if (failing !== undefined) return heardRefundFailed(attempt, failing);
+    await periodMoneyMoved({ meta, enqueue: (job) => jobs.enqueue(job) }, attempt);
+  };
   // A recorded live payment emails its receipt once, to the record's customer.
   // One receipt per payment: Adminium's, or the app's own where it really mails one (`payments/receipt-mail.ts`).
   const receiptMail = { meta, sources: paymentSources, outboxes: () => outboxProducers.live(), secret: env.ADMINIUM_SECRET, movedLater: (attempt: PaymentAttempt) => movedByPeriodPaid(meta, attempt) };
@@ -3145,7 +3157,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   const membershipChanges = createMembershipChanges({ meta, enqueue: (input) => jobs.enqueue(input), registry: jobs.registry });
   // The member's own refund, whenever its charge arrives (`memberships/give-back.ts`).
   const withdrawalMoney = {
-    refund: async (attemptId: string, amount: string, key: string) => await membershipRefund(paymentRefundDeps, { attemptId, amount, key, note: 'Withdrawn within the legal period.', requestedBy: null, byMember: true }),
+    refund: async (attemptId: string, amount: string, key: string, still?: StillToGive) => await membershipRefund(paymentRefundDeps, { attemptId, amount, key, note: 'Withdrawn within the legal period.', requestedBy: null, byMember: true, still }),
     appName: async (connectionId: string, appKey: string) => (await appContact(meta, manager, appKey, connectionId).catch(() => null))?.name ?? appKey,
   };
   const membershipDeps = {
@@ -3282,6 +3294,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     enqueue: (input: EnqueueJobInput) => jobs.enqueue(input),
   };
   registerBookKeepHandler(jobs.registry, bookKeep);
+  // A buyer's withdrawal: its refund, and the look that finishes one whose later steps were lost (`payments/withdrawals.ts`).
+  registerWithdrawalHandlers(jobs.registry, { ...paymentRefundDeps, manager, viewFor: bookKeep.viewFor, zoneOf: bookKeep.zoneOf });
   jobs.scheduler.registerSchedule(BOOK_KEEP_SCHEDULE_NAME, AUTOMATION_POLL_CRON, async () => void (await enqueueBookKeep(bookKeep)), { jitterMs: BOOK_KEEP_JITTER_MS });
   const bookWatch = createBookKeepWatch(bookKeep);
   app.decorate('bookKeep', { ...bookWatch, holdSale: <T>(input: Parameters<typeof holdSale>[1], run: (sale: HeldSale | null) => Promise<T>) => holdSale(bookKeep, input, run) });
@@ -4282,8 +4296,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           meta,
           sources: paymentSources,
           actions: { ...membershipDeps, appName: withdrawalMoney.appName, hub: paymentWatchDeps.hub },
-          refund: async (request, attemptId, amount, key) =>
-            await membershipRefund(paymentRefundDeps, { attemptId, amount, key, note: 'The unused part of a membership ended now.', requestedBy: (request as unknown as { user?: { id?: string } }).user?.id ?? null, byMember: false }),
+          refund: async (request, attemptId, amount, key, still) =>
+            await membershipRefund(paymentRefundDeps, { attemptId, amount, key, still, note: 'The unused part of a membership ended now.', requestedBy: (request as unknown as { user?: { id?: string } }).user?.id ?? null, byMember: false }),
           // A serious reason and the address it came from are sealed with the cancel page's key.
           crypto: dsnCryptoFromSecret(env.ADMINIUM_SECRET),
           policy: policyOf(app),
@@ -6213,7 +6227,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           signup: { meta, sources: paymentSources, writes: recordWrites, app, changes: membershipChanges, subscriptionFor: subscriptionLookup, enqueue: (input) => jobs.enqueue(input), secret: env.ADMINIUM_SECRET },
           service: { meta, manifests: appManifests, runtime: () => addOnRuntime, subscriptionFor: subscriptionLookup, demo: true, policy: policyOf(app) },
           // The member's own refund, never a person on the staff's.
-          refund: async (attemptId, amount, key) => await membershipRefund(paymentRefundDeps, { attemptId, amount, key, note: 'Withdrawn within the legal period.', requestedBy: null, byMember: true }),
+          refund: async (attemptId, amount, key, still) => await membershipRefund(paymentRefundDeps, { attemptId, amount, key, note: 'Withdrawn within the legal period.', requestedBy: null, byMember: true, still }),
           refundPause: refundPauseFee,
           stillPaying: (row) => stillPaying(membershipPrivacy, row),
           endPaidByOthers: (rows) => endPaidByOthers(membershipPrivacy, rows),

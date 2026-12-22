@@ -39,7 +39,7 @@ JSON) with the field's code `invalid`. A number copied with a character nobody s
 thin space, a byte-order mark: what a cell of a sheet often brings along) is refused as
 `invalid-character`. SQLite itself would keep such a text; Adminium refuses it there in the columns
 your file declares, on the tables an install made, and not in a table of the owner's that your app
-only uses. A number is spelled in plain decimals there (`12`, `-0.5`, `1e3`): `0x10` is none.
+only uses. A number is spelled in plain decimals there (`12`, `-0.5`, `1e3`): `0x10` is none (PostgreSQL reads it as 16).
 
 The public API answers a refused value with its one `400` `PUBLIC_WRITE_REFUSED`. When the value
 was refused for itself, in a column the entry lets the caller write, `params` names the column and
@@ -91,9 +91,3 @@ was sent, before any stamp: a deal brought in as won with no `closed_at` (`close
 preview, `closed_at` `required`, and not brought in, never dated by the day of the import; one that
 brings its date keeps it. Sample data is never stamped, so a sample's won deal carries its date too.
 A stamp beside `requiredWhen` needs Adminium 0.3.35.
-
-```json
-{ "ref": "subtotal", "type": "money", "default": 0,
-  "rules": { "rollup": { "from": "ticket_items", "via": "ticket_id", "sum": "unit_price",
-                         "times": "qty", "unlessSet": "voided_at" } } }
-```

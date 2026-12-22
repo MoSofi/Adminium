@@ -382,6 +382,18 @@ export function publishChildWrite(
 }
 
 /**
+ * Announce tables many of whose rows a write moved beside its own (the rows
+ * that follow a changed one): the cache drop and one frame a table that names
+ * no row, so an open list reads itself again. No audit row, no rule.
+ */
+export function publishTablesMoved(app: FastifyInstance, input: { connectionId: string; tables: readonly ResolvedTable[] }): void {
+  for (const table of input.tables) {
+    invalidateWidgetData(app, input.connectionId, table.id);
+    if (app.hasDecorator('realtime')) publishWidgetDataStream(app.realtime, { connectionId: input.connectionId, table, type: 'record.update', pk: null, row: null });
+  }
+}
+
+/**
  * The full downstream of a single-row write: widget-data cache drop, audit,
  * file reconcile, cache fan-out, live stream, rule engine — in that order,
  * and the order matters.

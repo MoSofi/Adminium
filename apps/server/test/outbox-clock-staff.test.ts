@@ -24,6 +24,7 @@ import { clockMoment } from '../src/outbox/clock-moment.js';
 import { createOutboxProducers } from '../src/outbox/producers.js';
 import { createPublicViews } from '../src/public-api/runtime.js';
 import { installInvoicing, LEGS, type InvoicingHarness } from './invoicing-install.helpers.js';
+import { loseRaceAt } from './lose-race.helpers.js';
 
 vi.mock('../src/version.js', () => ({ APP_VERSION: '0.4.0-rc.19' }));
 vi.mock('../src/crud/unbuilt-rules.js', async (original) => ({ ...(await original<typeof import('../src/crud/unbuilt-rules.js')>()), refuseUnbuiltManifest: () => undefined }));
@@ -192,5 +193,27 @@ describe.each(LEGS)('plan 92\'s mail asks — %s', (dialect, available) => {
     await producers.onRecordEvent(event);
     await producers.onRecordEvent(event);
     expect(await told('change-office')).toEqual([`- rui-${dialect}@school.test -`]);
+  });
+
+  it.skipIf(!available)('waits once for an outbox that is held, and hands everybody else to the job', async () => {
+    const user = await usersRepo(h.meta).create({ email: `pia-${dialect}@school.test`, name: 'Pia' });
+    await h.rows(`insert into staff (id, name, user_id, kind) values (5, 'Pia', '${user.id}', 'office')`);
+    await h.rows(`insert into timetable_changes (id, class_id, note) values (2, 1, 'Room 5')`);
+    const table = await tableOf('timetable_changes');
+    const after = (await h.rows(`select * from timetable_changes where id = 2`))[0]!;
+    const asked: { kind: string; person?: unknown; staff?: string }[] = [];
+    const held = createOutboxProducers({ meta: h.meta, manager: h.manager, viewFor: views.viewFor, writes: createWriteService({ sequences: documentSequencesRepo(h.meta) }), askAgain: async (payload) => void asked.push(payload as never) });
+    let tries = 0;
+    const restore = loseRaceAt(dialect, { test: (sql: string) => /^insert into \S*messages/i.test(sql) && (tries += 1) > 0 } as never, 'race', 0, true);
+    await held.onRecordEvent({ connectionId: h.connectionId, table, action: 'create', entity: { connectionId: h.connectionId, table: table.id, pk: { id: 2 }, label: '' }, before: null, after } as never);
+    restore();
+    expect(tries).toBe(1);
+    // The class's two members, the guardian of one, and both of the office: each asked for once.
+    expect(asked.filter((one) => one.kind === 'change-office').map((one) => one.staff).sort()).toEqual([rui, user.id].sort());
+    expect(new Set(asked.map((one) => JSON.stringify([one.kind, one.person ?? null, one.staff ?? null]))).size).toBe(asked.length);
+    const before = (await h.rows('select id from messages')).length;
+    for (const payload of asked) expect(await held.queueAgain(payload as never)).toBe(true);
+    expect((await h.rows('select id from messages')).length).toBe(before + asked.length);
+    expect(asked.length).toBeGreaterThan(3);
   });
 });

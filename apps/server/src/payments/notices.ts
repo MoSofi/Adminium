@@ -27,7 +27,7 @@
  *   - `payments.card-testing` declines from many addresses paused the payments apps start;
  *   - `payments.auto-refund`  a free cancellation's money went back by itself (`refundOn`).
  */
-import { paymentSettingsRepo, permissionsRepo, rolesRepo, usersRepo, type MetaDb } from '@adminium/meta';
+import { paymentSettingsRepo, permissionsRepo, rolesRepo, usersRepo, type MetaDb, type PaymentAttempt } from '@adminium/meta';
 import { z } from 'zod';
 
 import { translatorFor } from '../i18n/server-i18n.js';
@@ -110,15 +110,39 @@ export function noticeDay(at: number, locale: string): string {
   }
 }
 
+/** The words for a payment marked "Refund owed": how much, and for what. */
+export function owedWords(attempt: Pick<PaymentAttempt, 'mode' | 'takenCurrency' | 'currency' | 'payableLabel'>, amount: string, locale: string): NoticeWords {
+  return {
+    title: attempt.mode === 'live' ? { key: 'memberships.refundOwedTitle', fallback: 'A refund is owed' } : { key: 'look.titleTest', fallback: 'A test payment needs a look' },
+    body: { key: 'look.refundOwed', fallback: '{amount} is owed back for {label}, and nothing sends it by itself. Refund it, or pay it another way.' },
+    values: { amount: noticeMoney(amount, attempt.takenCurrency ?? attempt.currency, locale), label: attempt.payableLabel },
+  };
+}
+
+/** What the watch tells of a payment marked "Refund owed" under. */
+export const owedAbout = (attemptId: string): string => `look:${attemptId}:REFUND_OWED`;
+
+/** Takes the watch's name for a mark. False where a mark set then was told of since. */
+async function firstOfMark(docs: ReturnType<typeof paymentSettingsRepo>, mark: { attemptId: string; at: number }, at: number): Promise<boolean> {
+  const name = `${NOTICE_CLAIM_PREFIX}${owedAbout(mark.attemptId)}`;
+  if (await docs.claim(name, claimSchema, { at }, at)) return true;
+  const told = await docs.get(name, claimSchema);
+  return told === null || told.at < mark.at;
+}
+
 /**
  * Tells every payment manager once about `about`. `words` is built per
  * reader (amounts and days are in their language). Best effort: a notice
  * that cannot be written never undoes what it reports. Returns how many were
  * told (0 when it was told before).
+ *
+ * `mark`: the notice is of a payment marked "Refund owed" at that moment. The
+ * watch tells of such a mark too, under a name of its own: whoever finds it
+ * first tells it, and the other says nothing.
  */
 export async function tellPaymentManagers(
   deps: NoticeDeps,
-  notice: { kind: NoticeKind | 'payments.money-redirect'; about: string; urgent?: boolean; actionUrl?: string; actorLabel?: string | null; actorId?: string | null; audience?: 'all' | 'owners' | 'others'; words: (locale: string) => NoticeWords },
+  notice: { kind: NoticeKind | 'payments.money-redirect'; about: string; urgent?: boolean; actionUrl?: string; actorLabel?: string | null; actorId?: string | null; audience?: 'all' | 'owners' | 'others'; mark?: { attemptId: string; at: number } | undefined; words: (locale: string) => NoticeWords },
 ): Promise<number> {
   const at = (deps.now ?? Date.now)();
   const docs = paymentSettingsRepo(deps.meta);
@@ -133,6 +157,7 @@ export async function tellPaymentManagers(
   if (managers.length === 0) return 0;
   try {
     if (!(await docs.claim(claimName, claimSchema, { at }, at))) return 0;
+    if (notice.mark !== undefined && !(await firstOfMark(docs, notice.mark, at))) return 0;
   } catch {
     return 0;
   }
@@ -155,7 +180,7 @@ export async function tellPaymentManagers(
     }
   }
   // Told to nobody: let the claim go, so the next run tries again.
-  if (told === 0) await docs.remove(claimName).catch(() => undefined);
+  if (told === 0) for (const name of [claimName, ...(notice.mark === undefined ? [] : [`${NOTICE_CLAIM_PREFIX}${owedAbout(notice.mark.attemptId)}`])]) await docs.remove(name).catch(() => undefined);
   return told;
 }
 

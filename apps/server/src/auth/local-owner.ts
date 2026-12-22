@@ -11,8 +11,8 @@
 import { rolesRepo, settingsRepo, usersRepo, type MetaDb, type User } from '@adminium/meta';
 
 import { hashPassword } from './passwords.js';
+import { hasAddressForm } from '../security/linear-text.js';
 
-export const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export type LocalOwnerRefusal = 'not-local' | 'has-password' | 'email' | 'email-taken' | 'password-short';
 
@@ -63,7 +63,7 @@ export async function setLocalOwnerCredentials(meta: MetaDb, input: { email: str
   if (owner === null) throw new LocalOwnerError('not-local', 'This project’s owner was not made by `adminium design`.');
   if (owner.passwordHash !== null) throw new LocalOwnerError('has-password', 'The owner already has a password.');
   const email = input.email.trim();
-  if (!EMAIL.test(email) || email.length > 254) throw new LocalOwnerError('email', 'That is not an email address.');
+  if (email.length > 254 || !hasAddressForm(email)) throw new LocalOwnerError('email', 'That is not an email address.');
   const taken = await users.findByEmail(email);
   if (taken !== null && taken.id !== owner.id) throw new LocalOwnerError('email-taken', `${email} is already somebody else’s address here.`);
   const minLength = await settings.get('auth.passwordMinLength');

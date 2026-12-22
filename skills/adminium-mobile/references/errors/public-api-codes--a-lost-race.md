@@ -10,7 +10,8 @@ said for every race a guest's write can lose:
 - another booking of the same slot or day was being written (`CAPACITY_BUSY`, `BOOKING_BUSY`);
 - another row was taking the next number of the same series (`NUMBER_BUSY`);
 - two writers changed the same rows at once, a row moved while it was judged, or the database gave
-  this write up in a deadlock, a serialization failure or a lock wait (`WRITE_CONFLICT`);
+  this write up in a deadlock, a serialization failure, a lock wait or by running out of time
+  (`WRITE_CONFLICT`);
 - two creates made the same new person by address at once, twice running.
 
 The same request a moment later goes through or gets its real answer. With a retry key

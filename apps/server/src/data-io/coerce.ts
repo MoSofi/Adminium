@@ -28,7 +28,7 @@ const TRUE_WORDS = new Set(['true', 't', '1', 'yes', 'y', 'on']);
 const FALSE_WORDS = new Set(['false', 'f', '0', 'no', 'n', 'off']);
 
 /** Plain decimal notation only — `Number()` alone would accept 0x/0b/0o literals. */
-const DECIMAL_RE = /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/;
+const DECIMAL_RE = /^[+-]?(\d+(?:\.\d*)?|\.\d+)([eE][+-]?\d+)?$/;
 
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const ISO_NAIVE_RE = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/;

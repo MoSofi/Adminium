@@ -131,6 +131,7 @@
       "mode": "在 {provider} 以另一种模式付款，未被认可：{label}",
       "twice": "在 {provider} 付款了两次：{label}",
       "missing": "已记录的付款已不存在：{label}",
+      "refundOwed": "{label} 有 {amount} 待退还，且不会自动退款。请退款，或通过其他方式支付。",
       "refundedThere": "已在 {provider} 控制台中退款：{label} 的 {amount}。已记录。"
     },
     "key": {

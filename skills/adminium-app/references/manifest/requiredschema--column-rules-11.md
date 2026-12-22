@@ -2,6 +2,22 @@
 
 # Manifest spec: requiredSchema — Column rules
 
+While they are written, anyone who saves one of those rows waits; reading, and saving any other row,
+does not. On a database next to the server, 50,000 rows that take the same value need one to two
+seconds, and 10,000 with a value each about two. A slower or distant one needs more. On SQLite, which
+runs inside the server, everybody waits while they are written: for so many rows, some seconds.
+
+Since Adminium 0.4.12 the rows of a bulk edit or a public batch and what follows them are one save
+too, so both numbers hold for all of its rows together. Past them it is refused, `409`
+`FOLLOW_TOO_MANY`, with how many rows follow, and changes nothing: change fewer rows at once. Each
+line of an import is a save of its own. An undo is one save too: where what follows cannot be brought
+along, nothing is taken back, and it can be tried again.
+
+A bulk edit, an import or a public batch that would move a paid balance below zero through its
+followers, or could not write them under the caller's role, or would move more than 50,000 rows for
+one row it changes, is refused before anything is written: `409` `BALANCE_ONE_AT_A_TIME`. Make such
+changes one row at a time.
+
 A row put back by an undo of its removal takes each copy that always wins (`"mode": "always"`)
 again from the row it copies, as that row is now, with the formulas that read it: a deal's member
 removed and brought back after the deal changed hands names the deal's owner now, not the one it
@@ -69,22 +85,3 @@ code on a ticket. The browser never names the codes row itself; Adminium finds i
 A typed code is read the way codes are kept: upper case, spaces and dashes left out. A column
 Adminium [makes codes in](https://docs.adminium.dev/reference/manifest/#column-rules) reads it as a claim does, its prefix put back, `O` as `0`,
 `I` and `L` as `1`. Two stored codes that fold alike are told apart by the exact spelling.
-
-Every miss is one answer: no such code, a code switched off, expired, another show's, or two that
-fold alike are all refused `422` `VALIDATION_FAILED` on the typed column with the code `unknown`
-(through the public API, `PUBLIC_WRITE_REFUSED` with `reason: "unknown"`), so a guesser learns no
-more from one miss than from another. A code whose uses are all taken, counted by a
-[parent limit](https://docs.adminium.dev/reference/manifest/#parent-limits) through the link, is refused on the typed column as `used-up`.
-Emptying the typed column empties the link, and every copy made through it: a code taken off
-takes its discount with it. A bulk edit, a form's child rows and an import find each row's code
-the same way, and an unknown code refuses just that row. A table resolves at most two typed codes.
-
-A code typed to **read** rows rather than write one (a presale code that shows its ticket type) is
-a public entry's [`unlockBy`](https://docs.adminium.dev/reference/manifest/#codes-that-unlock-rows).
-
-#### Bands
-
-A `band` fills a foreign key with the row of a band table a number of this row falls in: a line's
-quantity picks its product's price break, an order's weight its delivery band. A `copy` then takes
-the band's multiplier or price through the link, and the formulas do the rest. The browser never
-names the band row; Adminium picks it.

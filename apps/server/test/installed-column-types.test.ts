@@ -16,6 +16,10 @@ import { appTablesRepo } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { runIntrospection } from '../src/connections/introspect.js';
+import { loadSnapshotView } from '../src/data-io/snapshot-view.js';
+import type { WriteContext, WriteTarget } from '../src/crud/write-context.js';
+import { createWriteService } from '../src/crud/write-service.js';
+import { writeStores } from '../src/crud/write-stores.js';
 import { solveProof } from '../src/public-api/proof.js';
 import { installInvoicing, invoicingManifest, LEGS as INSTALL_LEGS, type InvoicingHarness } from './invoicing-install.helpers.js';
 import { servePublic, type Served } from './public-lane.helpers.js';
@@ -195,6 +199,22 @@ for (const [dialect, reachable] of LEGS) {
       expect(fieldsOf(await change(900, { amount: 'ask us' }))).toEqual({ amount: { code: 'invalid' } });
       expect(said(await change(900, { amount: '9.90' }))).toBe('ok');
       expect((await held(900))['amount']).toBe(9.9);
+    });
+
+    it.runIf(dialect === 'sqlite')('knows a value stored before where nothing else reads the row: a single change and a batch', async () => {
+      await s.rows(`insert into till_rates (id, name, amount) values (901, 'Old', 'on request')`);
+      const view = await loadSnapshotView(s.meta, s.connectionId, { lists: true });
+      const { db } = await s.manager.data(s.connectionId);
+      const target: WriteTarget = { connectionId: s.connectionId, view, table: view.table(s.t('rates')), db, dialect, timezone: 'UTC' };
+      const context: WriteContext = { origin: 'dashboard', hops: 0, actor: { kind: 'user', id: 'usr_ivy', label: 'Ivy' }, request: null };
+      const writes = createWriteService(writeStores(s.meta));
+      const send = (values: Record<string, unknown>) => writes.update({ target, pk: { id: 901 }, values, context, announce: async () => {} });
+      await send({ name: 'Older', amount: 'on request' });
+      expect(await held(901)).toMatchObject({ name: 'Older', amount: 'on request' });
+      await expect(send({ amount: 'ask us' })).rejects.toThrow();
+      const issues = async (amount: string) => (await writes.beforeEach('update', target, context, [{ match: { id: 901 }, values: { amount } }]))[0]!.issues;
+      expect(await issues('on request')).toBeNull();
+      expect(await issues('ask us')).toEqual({ amount: { code: 'invalid' } });
     });
 
     it.runIf(dialect === 'sqlite')("leaves the owner's own tables as they were, one an app only uses included", async () => {

@@ -141,6 +141,7 @@ export default {
       "mode": "Payé sur {provider} dans l’autre mode, non retenu : {label}",
       "twice": "Payé deux fois sur {provider} : {label}",
       "missing": "Le paiement enregistré n’y est plus : {label}",
+      "refundOwed": "{amount} sont à rendre pour {label}, et rien ne part tout seul. Remboursez ce montant, ou rendez-le autrement.",
       "refundedThere": "Remboursé dans le tableau de bord {provider} : {amount} sur {label}. Enregistré."
     },
     "key": {

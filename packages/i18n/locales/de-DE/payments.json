@@ -131,6 +131,7 @@
       "mode": "Bei {provider} im anderen Modus bezahlt, nicht anerkannt: {label}",
       "twice": "Zweimal bei {provider} bezahlt: {label}",
       "missing": "Die verbuchte Zahlung ist nicht mehr da: {label}",
+      "refundOwed": "{amount} für {label} sind zurückzuzahlen, und nichts geht von selbst. Erstatten Sie den Betrag oder zahlen Sie ihn auf anderem Weg zurück.",
       "refundedThere": "Im Dashboard von {provider} erstattet: {amount} für {label}. Erfasst."
     },
     "key": {

@@ -2,6 +2,12 @@
 
 # Manifest spec: requiredSchema — Column rules
 
+```json
+{ "ref": "subtotal", "type": "money", "default": 0,
+  "rules": { "rollup": { "from": "ticket_items", "via": "ticket_id", "sum": "unit_price",
+                         "times": "qty", "unlessSet": "voided_at" } } }
+```
+
 #### Links to some rows
 
 `linkable` says that a foreign key names only a row meeting some conditions: a quote line names a
@@ -55,7 +61,8 @@ visit names only a contact who works for the company of the visit's deal.
 `same` is 1–4 pairs. `column` is a column of the row the link names (here a contact's
 `company_id`); `as` is a column of the row being written, or one link further, `<link
 column>.<column>`: the column of the row a foreign key of it names (here the visit's deal's
-`company_id`). Each pair must hold: both sides hold the same value. An empty side holds nothing,
+`company_id`). Each pair must hold: both sides hold the same value. Two number columns are compared
+as numbers, so `120.00` and `120.0000` are one amount; text stays text. An empty side holds nothing,
 so a deal with no company yet matches no contact; an empty link is still taken. `where` and
 `same` may be given together, and a rule gives at least one of them. Needs Adminium 0.3.28
 (`linkable.same`).

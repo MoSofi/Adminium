@@ -424,6 +424,19 @@ describe('undo store', () => {
     expect(store.peek(other.token).status).toBe('ok');
   });
 
+  it('takes a spent token back for the rest of its window, and no longer', () => {
+    let now = 1_000_000;
+    const store = new UndoStore(() => now);
+    const { token } = store.issue(entry);
+    const seen = store.consume(token);
+    if (seen.status !== 'ok') throw new Error('expected a live token');
+    store.giveBack(token, seen.entry);
+    expect(store.consume(token)).toEqual(seen);
+    now += 60_001;
+    store.giveBack(token, seen.entry);
+    expect(store.consume(token)).toEqual({ status: 'expired' });
+  });
+
   it('rowsEqual normalizes dates and bigints', () => {
     const a = { at: new Date('2026-01-01T00:00:00Z'), n: 1n };
     const b = { at: '2026-01-01T00:00:00.000Z', n: '1' };

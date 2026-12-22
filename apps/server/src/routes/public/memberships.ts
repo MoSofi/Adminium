@@ -60,6 +60,7 @@ import { maskAddress, plausibleAddress } from '../../public-api/claim-code.js';
 import type { PublicLimit } from '../../public-api/limiter.js';
 import type { BuyerRefusal } from '../../public-api/minors.js';
 import type { ResolvedKey } from '../../public-api/resolve.js';
+import type { StillToGive } from '../../payments/refunds.js';
 import { publicErrorReply, type PublicErrorCode } from './schema.js';
 
 type Ok = { key: ResolvedKey; session: PublicSessionContext | null };
@@ -109,7 +110,7 @@ export interface MembershipsPublicDeps {
   /** The language a person's mail goes in: the one asked for, else the request's, else the workspace's. */
   mailLocale?(request: FastifyRequest, asked: string | undefined): Promise<string>;
   /** A period's charge given back, through the refund flow. */
-  refund(attemptId: string, amount: string, key: string): Promise<boolean>;
+  refund(attemptId: string, amount: string, key: string, still?: StillToGive): Promise<boolean>;
   /** The fee of a pause taken back before it began, given back; `refund` where none is said. */
   refundPause?(attemptId: string, amount: string, key: string): Promise<boolean>;
   /** How the staff are told of a fee nobody could give back. */

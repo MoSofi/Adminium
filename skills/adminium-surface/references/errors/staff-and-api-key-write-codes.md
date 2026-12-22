@@ -20,7 +20,8 @@ role-bound key answers with the staff envelope:
 | `BOOKING_TOO_LATE` | 409 | A guest's move or cancellation inside a booking rule's window. | `column` |
 | `BALANCE_EXCEEDED` | 409 | A payment or a change that takes a balance kept at zero or above below zero. | `column`, `balance` (what it was) |
 | `CONFLICT` | 409 | A write of many rows that must be made one at a time: `details.reason` is `CAPACITY_ONE_AT_A_TIME` (rows that take from a limit) or `BALANCE_ONE_AT_A_TIME` (rows that move a balance). | `reason` |
-| `WRITE_CONFLICT` | 409 | Two writers at once, a row that moved between being found and being held, or the database giving this write up (a deadlock, a serialization failure, a busy SQLite file). The same write a moment later goes through. | `retry: true`, and `column` or `table` when known |
+| `WRITE_CONFLICT` | 409 | Two writers at once, a row that moved between being found and being held, or the database giving this write up (a deadlock, a serialization failure, a lock another writer held longer than a writer waits, a busy SQLite file). Nothing was saved, and the same write a moment later goes through: `retry: true`. With `reason: "OUT_OF_TIME"` and no `retry`, the database cut the write off for running too long. Nothing was saved either, but do not send it again by itself: change fewer rows at once, or try later. An undo answered with this code can be sent again with the same token, while its minute lasts. | `retry: true` or `reason`, and `column` or `table` when known |
+| `READ_BUSY` | 503 | A read met a table that is being changed at that moment, and waited as long as a read waits. Read again shortly. | `retry: true` |
 | `STATE_MOVE_REFUSED` | 409 | A move the table's [states](https://docs.adminium.dev/reference/manifest/#states) do not allow now. | See [below](https://docs.adminium.dev/reference/errors/#states) |
 | `STATE_UNCHANGED` | 409 | The write names the state a strict row already holds. | `column`, `state`, `at`, `by`, the `show` columns |
 | `STATE_TOO_LATE` | 409 | A [late move](https://docs.adminium.dev/reference/manifest/#late-moves) in mode `refuse`, inside its window. | `column`, `at` |
@@ -29,7 +30,7 @@ role-bound key answers with the staff envelope:
 | `WRITE_WINDOW_CLOSED` | 409 | A change outside the [window](https://docs.adminium.dev/reference/manifest/#windows-on-a-moment) its entry opens. | `column`, `bound`, `at`, `rowAt`, `reason` |
 | `RECORD_LOCKED` | 409 | A column that can no longer change, or a child row whose parent is not in a state that lets it change. | See [below](https://docs.adminium.dev/reference/errors/#states) |
 | `DELETE_REFUSED` | 409 | A row that is numbered, in a state that is never deleted, or locked. Void it instead. | `state`, `numbered` |
-| `FOLLOW_TOO_MANY` | 409 | More than 500 rows [follow](https://docs.adminium.dev/reference/manifest/#copies-that-follow) the changed row. Change them in smaller steps. | `table`, `count` |
+| `FOLLOW_TOO_MANY` | 409 | More than 50,000 rows [follow](https://docs.adminium.dev/reference/manifest/#copies-that-follow) the changed row, or all rows of a bulk edit together, or more than 10,000 that each take a value of their own. Nothing was changed. Change fewer rows at once. | `table`, `count` or `max` |
 | `PRICE_CHANGED` | 409 | The save came to another figure than the price the desk showed (`expect`). Nothing was kept. | `column`, `total` |
 | `ROW_CHANGED` | 409 | A column the form loaded (`seen`) holds another value now. Nothing was kept; read the row again. | `column`, `expected`, `retry` |
 | `DOCUMENT_NOT_FOR_ROW` | 409 | The app's document kind is only for some rows (its `where`), and this row is not one of them: money given back has no receipt. Nothing was drawn. | `kind` |

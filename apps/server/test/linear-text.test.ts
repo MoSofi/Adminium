@@ -2,7 +2,7 @@
 /** Addresses as people write them, and text without what it ends in. */
 import { describe, expect, it } from 'vitest';
 
-import { hasAddressForm, withoutTail } from '../src/security/linear-text.js';
+import { hasAddressForm, withoutBlanksAtLineEnds, withoutTail } from '../src/security/linear-text.js';
 
 describe('hasAddressForm', () => {
   it.each(['ana@example.com', 'a@b.c', "o'neil+news@mail.example.co.uk", 'ana@bücher.de', 'a@b..c', 'a@.b.c', '用户@例子.公司'])('takes %s', (text) => {
@@ -20,5 +20,13 @@ describe('withoutTail', () => {
     expect(withoutTail('a.b', '.')).toBe('a.b');
     expect(withoutTail('...', '.')).toBe('');
     expect(withoutTail('', '.')).toBe('');
+  });
+});
+
+describe('withoutBlanksAtLineEnds', () => {
+  it('takes spaces and tabs off before a line break, and keeps every other', () => {
+    expect(withoutBlanksAtLineEnds('a \t\n  b  c \n\n \n d ')).toBe('a\n  b  c\n\n\n d ');
+    expect(withoutBlanksAtLineEnds('')).toBe('');
+    expect(withoutBlanksAtLineEnds('\n')).toBe('\n');
   });
 });

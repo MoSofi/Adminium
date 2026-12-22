@@ -24,6 +24,7 @@ import { membershipsRepo, paymentAttemptsRepo, type Membership, type MembershipP
 
 import type { ConnectionManager } from '../connections/manager.js';
 import type { PayableSources } from '../payments/payables.js';
+import type { StillToGive } from '../payments/refunds.js';
 import { serviceAway, serviceLookup, servicePrice, type ActionAnswer, type ActionDeps } from './actions.js';
 import { differenceOf, periodPaid, readPlan, voidAhead, writeDue } from './link.js';
 import { mirrorMember, mirrorPeriodState } from './mirror.js';
@@ -162,7 +163,7 @@ export async function runningPeriod(deps: Pick<ActionDeps, 'meta'>, membership: 
   return periods.find((period) => period.kind === 'period' && period.state === 'paid' && period.startsAt <= at && period.endsAt > at) ?? null;
 }
 
-export type RefundFn = (attemptId: string, amount: string, key: string) => Promise<boolean>;
+export type RefundFn = (attemptId: string, amount: string, key: string, still?: StillToGive) => Promise<boolean>;
 
 /** What became of the refund staff gave as they ended a membership. `owed`: the service gave nothing back, and why, in its own words. */
 export interface EndRefund {

@@ -52,7 +52,7 @@ import type { JobRegistry } from '../jobs/registry.js';
 import { askAppRefund } from './app-refunds.js';
 import { noticeMoney, tellPaymentManagers } from './notices.js';
 import { rowKeyOf } from './payables.js';
-import { refundableOf, requestRefund, type RefundDeps } from './refunds.js';
+import { refundableOf, requestRefund, type RefundDeps, type StillToGive } from './refunds.js';
 
 export const PAYMENTS_AUTO_REFUND_JOB = 'payments.auto-refund';
 
@@ -214,6 +214,7 @@ async function refundAsAppRow(
   requestedBy: string | null,
   source: 'app' | 'auto',
   key?: string,
+  still?: StillToGive,
 ): Promise<'asked' | 'refused'> {
   const { rows, payments } = place;
   const refundTable = await deps.sources.table(place.connectionId, rows.table);
@@ -253,7 +254,7 @@ async function refundAsAppRow(
       },
     });
   }
-  const outcome = await askAppRefund(deps, { connectionId: place.connectionId, table: refundTable.table.id, rowKey: rowKeyOf(refundTable.table, row) }, requestedBy, source, key);
+  const outcome = await askAppRefund(deps, { connectionId: place.connectionId, table: refundTable.table.id, rowKey: rowKeyOf(refundTable.table, row) }, requestedBy, source, key, still);
   return outcome === 'not-sent' ? 'refused' : 'asked';
 }
 
@@ -261,9 +262,9 @@ async function refundAsAppRow(
  * A membership's refund, asked by the engine for a member's withdrawal or by
  * staff ending a membership now: Adminium's own refund, or, for an app that
  * keeps its refunds as rows, the app's own refund row written for it, so the
- * app's books say so.
+ * app's books say so. `still`: asked once more where the amount is held (`RefundRequest`).
  */
-export async function membershipRefund(deps: RefundDeps, input: { attemptId: string; amount: string; key: string; note: string; requestedBy: string | null; byMember: boolean }): Promise<boolean> {
+export async function membershipRefund(deps: RefundDeps, input: { attemptId: string; amount: string; key: string; note: string; requestedBy: string | null; byMember: boolean; still?: StillToGive | undefined }): Promise<boolean> {
   const attempt = await paymentAttemptsRepo(deps.meta).byId(input.attemptId);
   if (attempt === null) return false;
   const ref = attempt.payable;
@@ -271,14 +272,14 @@ export async function membershipRefund(deps: RefundDeps, input: { attemptId: str
   const rows = profile?.mapping?.refunds?.model === 'rows' ? profile.mapping.refunds : null;
   const payments = profile?.mapping?.payments.kind === 'table' ? profile.mapping.payments : null;
   if (rows === null || payments === null || ref.connectionId === null) {
-    const answer = await requestRefund(deps, { attemptId: attempt.id, amount: input.amount, key: input.key, reason: 'requested_by_customer', note: input.note, requestedBy: input.requestedBy, ...(input.byMember ? { source: 'member' as const } : {}) });
+    const answer = await requestRefund(deps, { attemptId: attempt.id, amount: input.amount, key: input.key, reason: 'requested_by_customer', note: input.note, requestedBy: input.requestedBy, still: input.still, ...(input.byMember ? { source: 'member' as const } : {}) });
     return answer.ok;
   }
   // Asked before under this key: that refund stands for it, whatever the row's reference says now.
   const known = await refundsRepo(deps.meta).byKey(input.key);
   if (known !== null) return known.attemptId === attempt.id && known.state !== 'failed';
   if (!refundable(attempt)) return false;
-  return (await refundAsAppRow(deps, attempt, { rows, payments, connectionId: ref.connectionId }, input.amount, `mbr:${input.key}`.slice(0, 60), input.requestedBy, 'auto', input.key)) === 'asked';
+  return (await refundAsAppRow(deps, attempt, { rows, payments, connectionId: ref.connectionId }, input.amount, `mbr:${input.key}`.slice(0, 60), input.requestedBy, 'auto', input.key, input.still)) === 'asked';
 }
 
 /** The payment managers are told of each automatic refund, once. */
@@ -297,18 +298,6 @@ async function tellAuto(deps: RefundDeps, attempt: PaymentAttempt, profile: Paya
 
 const autoRefundPayload = z.object({ attemptId: z.string().min(1).max(64) }).strict();
 
-/** A buyer's withdrawal made online (`payments.payables[].withdraw`): the refund of what the app gives back, started by a job. */
-export const PAYMENTS_WITHDRAW_REFUND_JOB = 'payments.withdraw-refund';
-
-const withdrawRefundPayload = z.object({ attemptId: z.string().min(1).max(64), amount: z.string().min(1).max(32), key: z.string().min(1).max(120) }).strict();
-
 export function registerAutoRefundHandler(registry: JobRegistry, deps: RefundDeps): void {
   registry.registerJobHandler(PAYMENTS_AUTO_REFUND_JOB, autoRefundPayload, async (payload) => ({ outcome: await giveAutoRefund(deps, payload.attemptId) }), { internal: true });
-  // Started as a member's own withdrawal is: the buyer's, recorded as such, in the app's own refund rows where it keeps them.
-  registry.registerJobHandler(
-    PAYMENTS_WITHDRAW_REFUND_JOB,
-    withdrawRefundPayload,
-    async (payload) => ({ asked: await membershipRefund(deps, { attemptId: payload.attemptId, amount: payload.amount, key: payload.key, note: 'Withdrawn within the legal period.', requestedBy: null, byMember: true }) }),
-    { internal: true },
-  );
 }

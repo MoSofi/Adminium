@@ -493,7 +493,7 @@ JSON) with the field's code `invalid`. A number copied with a character nobody s
 thin space, a byte-order mark: what a cell of a sheet often brings along) is refused as
 `invalid-character`. SQLite itself would keep such a text; Adminium refuses it there in the columns
 your file declares, on the tables an install made, and not in a table of the owner's that your app
-only uses. A number is spelled in plain decimals there (`12`, `-0.5`, `1e3`): `0x10` is none.
+only uses. A number is spelled in plain decimals there (`12`, `-0.5`, `1e3`): `0x10` is none (PostgreSQL reads it as 16).
 
 The public API answers a refused value with its one `400` `PUBLIC_WRITE_REFUSED`. When the value
 was refused for itself, in a column the entry lets the caller write, `params` names the column and
@@ -605,7 +605,8 @@ visit names only a contact who works for the company of the visit's deal.
 `same` is 1–4 pairs. `column` is a column of the row the link names (here a contact's
 `company_id`); `as` is a column of the row being written, or one link further, `<link
 column>.<column>`: the column of the row a foreign key of it names (here the visit's deal's
-`company_id`). Each pair must hold: both sides hold the same value. An empty side holds nothing,
+`company_id`). Each pair must hold: both sides hold the same value. Two number columns are compared
+as numbers, so `120.00` and `120.0000` are one amount; text stays text. An empty side holds nothing,
 so a deal with no company yet matches no contact; an empty link is still taken. `where` and
 `same` may be given together, and a rule gives at least one of them. Needs Adminium 0.3.28
 (`linkable.same`).
@@ -1157,11 +1158,27 @@ The rules that keep a follow sound:
   link it groups by: a follow that moved rows between another table's totals would leave those
   totals behind.
 
-More than 500 rows following one changed row refuse the whole write, `409` `FOLLOW_TOO_MANY`
-(`details.table`, `details.count`), rather than leave some behind. A bulk edit, an import or a
-public batch that would move a paid balance below zero through its followers, or could not write
-them under the caller's role, or would move more than 500, is refused before anything is written:
-`409` `BALANCE_ONE_AT_A_TIME`. Make such changes one row at a time.
+Up to 50,000 rows follow one changed row, all in its own save: nobody reads some of them moved and
+others not. When each of them works out a value of its own from what it takes (an amount from its own
+quantity), the most is 10,000, since each is then written by itself. More refuse the whole write,
+`409` `FOLLOW_TOO_MANY` (`details.table`, `details.count`), rather than leave some behind; somebody who may
+not read the followers is told only that they are too many. Before Adminium 0.4.12 the most was 500.
+
+While they are written, anyone who saves one of those rows waits; reading, and saving any other row,
+does not. On a database next to the server, 50,000 rows that take the same value need one to two
+seconds, and 10,000 with a value each about two. A slower or distant one needs more. On SQLite, which
+runs inside the server, everybody waits while they are written: for so many rows, some seconds.
+
+Since Adminium 0.4.12 the rows of a bulk edit or a public batch and what follows them are one save
+too, so both numbers hold for all of its rows together. Past them it is refused, `409`
+`FOLLOW_TOO_MANY`, with how many rows follow, and changes nothing: change fewer rows at once. Each
+line of an import is a save of its own. An undo is one save too: where what follows cannot be brought
+along, nothing is taken back, and it can be tried again.
+
+A bulk edit, an import or a public batch that would move a paid balance below zero through its
+followers, or could not write them under the caller's role, or would move more than 50,000 rows for
+one row it changes, is refused before anything is written: `409` `BALANCE_ONE_AT_A_TIME`. Make such
+changes one row at a time.
 
 A row put back by an undo of its removal takes each copy that always wins (`"mode": "always"`)
 again from the row it copies, as that row is now, with the formulas that read it: a deal's member
@@ -4776,7 +4793,7 @@ A producer may also say:
 |---|---|
 | `hold` | `true`: its rows are written `held` and sent only once a person approves one. See [Held messages](#held-messages). |
 | `dailyCap` | 1–10,000: the most messages of this kind one install lets go in a day, on the venue's clock, from Adminium 0.3.86 (a receipt anyone may ask for by typing an address). Past it the message is still written, `held`, its `error` saying "Not sent: the daily limit for this message is reached", and goes once a person releases it (held → queued). What the visitor is answered does not change. The outbox's status column offers `held`. |
-| `due` | `{ "date", "days", "at"? }`: when the message comes due, `days` after `date` (a `date` or `timestamptz` of the row it is about), at `at` (`"HH:MM"`, 09:00 by default) on the venue's clock. Not on a `before` producer, which is due by its lead. |
+| `due` | `{ "date", "days", "at"? }`: when the message comes due, `days` after `date` (a `date` or `timestamptz` of the row it is about), at `at` (`"HH:MM"`, 09:00 by default) on the venue's clock. Not on a `before` producer, which is due by its lead. Since Adminium 0.4.12, when `date` is a time [counted before another](#moments) (`minus`: the evening before a show) and that day has come, a waiting message is held back instead of going late, unless a person queued it or it asks for a payment (a `dropWhen` with the reason `paid`). Is the date moved ahead again (it was typed wrong), the message is timed by it; otherwise it is skipped as `no-longer-needed` once the day after it was due is over. |
 | `supersede` | A group name (kebab-case, up to 40 characters). When a message of the group comes due for a row, the earlier ones not yet sent are skipped as overtaken, so an invoice never has two reminders ready at once. Needs `due`. |
 | `dropWhen` | 1–4 conditions on the row the message is about: `{ "column", <one test>, "reason" }`, the test being `eq`, `in`, `isNull`, `lte` or `gte`. While one holds, its waiting messages are skipped with the `reason`: `paid`, `void` or `no-longer-needed`. Only a message that waits (`hold`, or `due`) can be dropped. |
 | `recipient` | `{ "setting" }`: send to the address a setting holds (a studio's own `reply_to`), never to the person the row links. The setting is `{ "table", "column" }` of the settings row, or `{ "addOn", "setting" }` of a required add-on, or of one the producer's part needs (see [An add-on a part needs](#an-add-on-a-part-needs-in-the-outbox)). Or `{ "column", "name"?, "language"? }`: send to the address a `text` column of the producing row holds (the friend a ticket is offered to), with that row's `name` column as the name and its `language` column as the message's language. |
@@ -8054,11 +8071,20 @@ address): one that names an amount, or anything else, is refused (`422`).
 
 Adminium writes the withdrawal row (a row the legal kit's `withdrawalsTable({ ref })` makes, with its declaration and
 receipt, works the same), moves the purchase with who and when in the audit log, and starts a refund of `refund` on
-its online payment, as a member's own withdrawal is (in the app's own refund rows where it keeps them). A purchase paid
+its online payments, as a member's own withdrawal is (in the app's own refund rows where it keeps them). A purchase paid
 by hand starts no refund: finance gives it as before. A withdrawal that staff entered, or have changed since, is
 theirs to settle: the buyer is told `already`. A refusal is `409 PUBLIC_WITHDRAW_REFUSED` with `params.reason`
 `window` (past the days), `no-right`, `not-paid` or `already`; somebody else's purchase is not there (`404`). Needs
 Adminium 0.4.4.
+
+Once the withdrawal row is there, the rest follows (Adminium 0.4.12). Is the server stopped or the write cut off
+halfway, the buyer's next ask finishes it, or Adminium does by itself within a few minutes: the purchase moves, and the
+refund is asked for once. A purchase paid in parts online is given back payment by payment. Where it cannot be finished
+(the app's rules refuse the move, the purchase was moved elsewhere meanwhile, the refund is refused), the payment is
+marked "Refund owed" in Payments › Activity for someone who may refund, the payment managers are told how much, and from
+then on nothing is asked back by itself, also once the mark is gone. What staff gave back on the purchase since the
+withdrawal counts towards it. A refund that the payment service took and that fails days later is marked the same way,
+Adminium's own or one that staff made.
 
 #### Paying from the app's own customer screens
 

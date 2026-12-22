@@ -16,3 +16,16 @@ export function hasAddressForm(text: string): boolean {
   const dot = text.indexOf('.', at + 2);
   return dot !== -1 && dot < text.length - 1;
 }
+
+/** The text with no spaces or tabs before a line break. */
+export function withoutBlanksAtLineEnds(text: string): string {
+  const lines = text.split('\n');
+  return lines
+    .map((line, i) => {
+      if (i === lines.length - 1) return line;
+      let end = line.length;
+      while (end > 0 && (line[end - 1] === ' ' || line[end - 1] === '\t')) end -= 1;
+      return line.slice(0, end);
+    })
+    .join('\n');
+}

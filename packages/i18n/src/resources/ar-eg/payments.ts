@@ -141,6 +141,7 @@ export default {
       "mode": "تم الدفع عبر {provider} في الوضع الآخر، ولم يُعتمد: {label}",
       "twice": "تم الدفع مرتين عبر {provider}: {label}",
       "missing": "الدفعة المسجَّلة لم تعد موجودة: {label}",
+      "refundOwed": "يجب ردّ {amount} عن {label}، ولن يُرسَل شيء تلقائيًا. رُدّ المبلغ، أو ادفعه بطريقة أخرى.",
       "refundedThere": "استُرد في لوحة تحكم {provider}: {amount} على {label}. مسجّل."
     },
     "key": {

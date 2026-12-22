@@ -347,6 +347,10 @@ export interface LinkableSame {
    * spelled it. Absent when the column has no literal default.
    */
   ownDefault?: unknown;
+  /** Both columns hold numbers: compared as numbers, however each database writes them, every digit kept (`exact`) or as the floating-point numbers they are. */
+  number?: 'exact' | 'float' | undefined;
+  /** How many places the row's own column keeps of an amount: it is compared as the row will hold it. */
+  places?: number | undefined;
 }
 
 /**
@@ -961,20 +965,28 @@ export function tableRulesFor(target: { view: SnapshotView; table: ResolvedTable
       // The written row's side of each pair: a column of its own, or one of the row a link of it names; one it lost fails closed too.
       const same: LinkableSame[] = [];
       let sides = true;
+      const asNumbers = (theirs: string, ours: LogicalType | undefined): Pick<LinkableSame, 'number'> => {
+        const types = [linked?.columns.find((other) => other.name === theirs)?.logicalType, ours];
+        if (!types.every((type) => type !== undefined && boundKindOf(type) === 'number')) return {};
+        return { number: target.view?.model?.dialect === 'sqlite' || types.includes('float') ? 'float' : 'exact' };
+      };
+      // SQLite keeps an amount as it is sent; the others round it to the column's places.
+      const placesOf = (ours: EffectiveColumn): Pick<LinkableSame, 'places'> =>
+        ours.logicalType === 'decimal' && typeof ours.numericScale === 'number' && target.view?.model?.dialect !== 'sqlite' ? { places: ours.numericScale } : {};
       for (const pair of pairs) {
         const [own, farColumn] = pair.as.split('.') as [string, string | undefined];
         const ownColumn = columns.find((other) => other.name === own);
         const stored = literalDefault(ownColumn?.default, ownColumn?.logicalType);
         const given = stored === undefined ? {} : { ownDefault: stored };
         if (ownColumn === undefined) sides = false;
-        else if (farColumn === undefined) same.push({ column: pair.column, own, ...given });
+        else if (farColumn === undefined) same.push({ column: pair.column, own, ...given, ...asNumbers(pair.column, ownColumn.logicalType), ...placesOf(ownColumn) });
         else {
           const hop = linkOf(own);
           const far = hop === undefined ? undefined : target.view?.model?.tables.find((table) => table.id === hop.to.tableId);
           if (hop === undefined || far === undefined || !far.columns.some((other) => other.name === farColumn)) sides = false;
           else {
             const farKeyType = far.columns.find((other) => other.name === hop.to.columns[0])?.logicalType;
-            same.push({ column: pair.column, own, far: { table: far.id, key: hop.to.columns[0]!, ...(farKeyType === undefined ? {} : { keyType: farKeyType }), column: farColumn }, ...given });
+            same.push({ column: pair.column, own, far: { table: far.id, key: hop.to.columns[0]!, ...(farKeyType === undefined ? {} : { keyType: farKeyType }), column: farColumn }, ...given, ...asNumbers(pair.column, far.columns.find((other) => other.name === farColumn)?.logicalType) });
           }
         }
       }
@@ -1617,6 +1629,19 @@ function installedIssue(kind: NonNullable<ColumnCheck['installedAs']>, logicalTy
   // An int the app marks as a yes or a no takes the words of one too.
   if (logicalType === 'boolean') return booleanIssue(value);
   return numberIssue(value) ?? (typeof value === 'string' && !SQLITE_NUMBER.test(value) ? { code: 'invalid' } : null);
+}
+
+/**
+ * Whether a change sends an app's own column a value its type does not take:
+ * it is let through only as the row holds it already (`checkRow`), so the row
+ * has to be read for it.
+ */
+export function sendsMisfit(rules: Pick<TableRules, 'checks'> | null, values: Row, dialect: Dialect): boolean {
+  if (dialect !== 'sqlite') return false;
+  return (rules?.checks ?? []).some((check) => {
+    const value = values[check.column];
+    return check.installedAs !== undefined && value !== null && value !== undefined && installedIssue(check.installedAs, check.logicalType, value) !== null;
+  });
 }
 
 function jsonIssue(value: unknown): FieldIssue | null {
