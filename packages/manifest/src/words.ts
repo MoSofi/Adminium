@@ -363,10 +363,12 @@ export const QUIZ_FLOOR = '0.4.0-rc.16';
 
 /**
  * The first Adminium that reads plan 92's media words: captions and M4A in a file column, a guest's Office document, zip
- * or recording, media served by a signed link, and video columns past 100 MiB. The release round sets the real version
- * here, in this one edit.
+ * or recording, and media served by a signed link. The release round sets the real version here, in this one edit.
  */
 export const GATED_MEDIA_FLOOR = '0.4.0-rc.16';
+
+/** The first Adminium that installs a film or sound column past 100 MiB: the ones before took the manifest and stopped the install halfway. */
+export const MEDIA_LARGE_FLOOR = '0.4.11';
 
 /** The top-level blocks an add-on shares with an app since the install floor. */
 export const ADD_ON_INSTALL_BLOCKS = [
@@ -1468,7 +1470,7 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   // Captions and M4A in a file column, and a guest's Office document, zip or recording: a release before refuses the kind.
   'file.mediaKinds': GATED_MEDIA_FLOOR,
   'file.guestKinds': GATED_MEDIA_FLOOR,
-  'file.mediaLarge': GATED_MEDIA_FLOOR,
+  'file.mediaLarge': MEDIA_LARGE_FLOOR,
   'publicAccess.media': GATED_MEDIA_FLOOR,
   'legal.accessibility': GATED_MEDIA_FLOOR,
   'memberships.periodPlan': '0.4.0-rc.14',

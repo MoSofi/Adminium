@@ -2062,7 +2062,8 @@ export const overridePatchSchema = z.discriminatedUnion('op', [
     value: z
       .object({
         accept: z.array(z.string().regex(/^(?=[a-z0-9]*[a-z])[a-z0-9]{2,10}$/)).min(1).max(32),
-        maxBytes: z.number().int().min(1024).max(104_857_600),
+        /* Up to 2 GiB for films and recordings (the manifest's FILE_COLUMN_MEDIA_MAX_BYTES); which columns may pass 100 MiB is checked where the rule is written. */
+        maxBytes: z.number().int().min(1024).max(2_147_483_648),
         maxCount: z.number().int().min(1).max(20).optional(),
         /* What a guest may upload into the column through a public entry: kinds by the upload words (`jpg`, `tiff`…), no fewer than the manifest has. */
         upload: z

@@ -55,7 +55,8 @@ before.
 From Adminium 0.4.0-rc.16 `accept` also takes `m4a`, a phone's recording (`file.mediaKinds`), and
 `vtt`, a film's captions (WebVTT, known by its first word), and an MP4 is known by every brand a
 web encoder writes. A column whose `accept` names only `mp4`, `webm`, `mp3`, `m4a`, `wav` and
-`ogg` may say a `maxBytes` up to 2 GiB (2147483648, `file.mediaLarge`); every other column stays at
+`ogg` may say a `maxBytes` up to 2 GiB (2147483648) from Adminium 0.4.11 (`file.mediaLarge`: the
+releases before took such a manifest and could not finish its install); every other column stays at
 100 MiB. The install's `files.allowedTypes` takes `m4a` and `vtt` by default, and an owner's saved
 list takes them where it took `mp3` and `text`. See [Media](https://docs.adminium.dev/reference/manifest/#media). The install's own `files.maxBytes` still holds every upload, and the owner may set it
 lower. A column may also say what a guest may upload into it (`upload`, below).
