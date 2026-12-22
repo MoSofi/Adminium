@@ -35,6 +35,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CrudApi, CrudLookupFields, CrudLookupOption } from '../crud-api.js';
 import type { CrudFormColumnField } from '../../../page-config/index.js';
 import type { GridColumnSpec } from '../../../families/tables/column-spec.js';
+import { usePeopleSource, usePersonName, usePersonNames, type PeopleSource, type PersonNames } from '../../../families/forms/people-source.js';
 import type { ControlProps } from './types.js';
 
 /** The debounce on the server-side search, unchanged from the old field. */
@@ -79,6 +80,7 @@ function FkField({
   id,
   label,
   siblings,
+  emptyText,
 }: {
   column: GridColumnSpec;
   field?: CrudFormColumnField | undefined;
@@ -90,6 +92,8 @@ function FkField({
   id?: string | undefined;
   /** The form's other values, for a picker narrowed by one of them. */
   siblings?: Readonly<Record<string, unknown>> | undefined;
+  /** What the list says when nothing matches, where "No matches" is not the whole of it. */
+  emptyText?: string | undefined;
 }) {
   const t = useMaybeT();
   const fk = column.fk as NonNullable<GridColumnSpec['fk']>;
@@ -220,7 +224,7 @@ function FkField({
       options={comboboxOptions}
       value={current}
       onValueChange={(next) => onChange(next)}
-      emptyText={t('ui:combobox.noMatches', 'No matches')}
+      emptyText={emptyText ?? t('ui:combobox.noMatches', 'No matches')}
       placeholder={t('ui:templates.crud.searchPlaceholder', 'Search {table}…', { table: fk.label ?? fk.table })}
       /*
        * Debounced server-side search, which matches every text column of the
@@ -262,10 +266,50 @@ function Initials({ label }: { label: string }) {
   );
 }
 
+/** Where a person's id points, as the picker asks for it: no table of the page's database. */
+const PEOPLE = { table: 'people', column: 'id' } as const;
 
+/**
+ * A column that holds a person who signs in here: found by name, saved as
+ * their id. The people are the host's to answer (`PeopleSourceProvider`), as
+ * no table of the database holds them; an edit names the record's own person
+ * by their id, whoever they are now.
+ */
+function PersonField({ source, names, ...props }: ControlProps & { source: PeopleSource; names: PersonNames | null }) {
+  const t = useMaybeT();
+  const current = props.value === null || props.value === undefined ? '' : String(props.value);
+  // The record's own person, named even when they are not among those offered.
+  const own = usePersonName(current);
+  const lookup = useMemo<NonNullable<CrudApi['lookup']>>(
+    () => async (_target, query, fields) => {
+      if (fields?.where !== undefined) {
+        const id = String(fields.where.value);
+        const name = names?.get(id);
+        return typeof name === 'string' ? [{ value: id, label: name }] : [];
+      }
+      return (await source(query)).map((person) => ({ value: person.id, label: person.name }));
+    },
+    // Asked again once the own name is known.
+    [source, names, own],
+  );
+  return (
+    <FkField
+      column={{ ...props.column, fk: { ...PEOPLE, label: t('ui:formDialog.person.people', 'people') } }}
+      value={props.value}
+      lookup={lookup}
+      onChange={(next) => props.onChange(next)}
+      emptyText={t('ui:formDialog.person.none', 'Nobody by that name signs in here. Someone you invited appears once they accept.')}
+      {...(props.id === undefined ? {} : { id: props.id })}
+      {...(props['aria-label'] === undefined ? {} : { label: props['aria-label'] })}
+    />
+  );
+}
 
 export function ReferenceControl(props: ControlProps) {
   const lookup = props.lookup;
+  const people = usePeopleSource();
+  const names = usePersonNames();
+  if (props.column.person === true && props.column.fk === undefined && people !== null) return <PersonField {...props} source={people} names={names} />;
   if (lookup === undefined || props.column.fk === undefined) {
     // No transport, no picker: the raw key, which is what the field has always
     // degraded to rather than pretending to offer a search it cannot run.

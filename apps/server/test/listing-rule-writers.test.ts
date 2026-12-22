@@ -21,7 +21,8 @@
  */
 import { Readable } from 'node:stream';
 
-import { filesRepo, importsRepo } from '@adminium/meta';
+import { WORD_FLOORS } from '@adminium/manifest';
+import { filesRepo, importsRepo, writeBool } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { createWriteService, type WriteContext } from '../src/crud/write-service.js';
@@ -48,7 +49,7 @@ function lists(): Record<string, unknown> {
     license: 'MIT',
     description: { key: 'mft.lists.desc', fallback: 'Lists.' },
     categories: ['operations'],
-    compatibility: { minAdminiumVersion: '0.3.28', engines: ['postgres', 'mysql', 'sqlite'] },
+    compatibility: { minAdminiumVersion: WORD_FLOORS['roles.secondFactor'], engines: ['postgres', 'mysql', 'sqlite'] },
     navGroups: [{ key: 'lists', label: en('Lists'), order: 1 }],
     requiredSchema: {
       prefixed: true,
@@ -91,6 +92,10 @@ function lists(): Record<string, unknown> {
     roles: [
       { key: 'rep', name: 'Rep', permissions: ['table:@deals:read', 'table:@deal_members:read', 'page:@lists-deals:view'], limits: { deals: { rows: { read: { reach: 'own' } } } } },
       { key: 'desk', name: 'Desk', permissions: ['table:@notes:read', 'page:@lists-notes:view'] },
+      // Reads deals as a rep does, once a second factor is set up.
+      { key: 'lead', name: 'Lead', permissions: ['table:@deals:read', 'table:@deal_members:read', 'page:@lists-deals:view'], limits: { deals: { rows: { read: { reach: 'own' } } } }, secondFactor: true },
+      // Lists people on deals, and manages nobody's account.
+      { key: 'clerk', name: 'Clerk', permissions: ['table:@deals:read', 'table:@deal_members:read', 'table:@deal_members:create', 'page:@lists-deals:view'] },
     ],
     pages: [
       { ref: 'lists-deals', template: 'page-crud', title: { key: 't.deals', fallback: 'Deals' }, nav: { group: 'lists', icon: 'list', order: 1 }, bindings: { rows: 'deals' } },
@@ -120,7 +125,7 @@ for (const [dialect, available] of LEGS) {
     const field = (res: { body: string }, column: string): unknown => (JSON.parse(res.body) as { error?: { details?: { fields?: Record<string, { code?: unknown }> } } }).error?.details?.fields?.[column]?.code;
 
     beforeAll(async () => {
-      s = await wholeServer(dialect, lists(), { people: { ana: ['rep'], kim: ['desk'] } });
+      s = await wholeServer(dialect, lists(), { people: { ana: ['rep'], kim: ['desk'], lea: ['lead'], cleo: ['clerk'] } });
       await s.rows(`INSERT INTO ${real('deals')} (id, name, owner_id) VALUES (1, 'Harbour', '${s.ids['owner']!}')`);
     }, 180_000);
     afterAll(async () => {
@@ -134,6 +139,27 @@ for (const [dialect, available] of LEGS) {
       const listed = await s.make('owner', 'deal_members', { id: 1, deal_id: 1, user_id: s.ids['ana'] });
       expect(said(listed), listed.body).toBe('ok');
       await s.rows(`DELETE FROM ${real('deal_members')} WHERE id = 1`);
+    });
+
+    it('says that a missing second factor is why, to who manages people, and only that they cannot open it to anyone else', async () => {
+      const issue = (res: { body: string }): unknown => (JSON.parse(res.body) as { error?: { details?: { fields?: Record<string, unknown> } } }).error?.details?.fields?.['user_id'];
+      const lea = { id: 5, deal_id: 1, user_id: s.ids['lea'] };
+      expect(issue(await s.make('owner', 'deal_members', lea))).toEqual({ code: 'cannot-open', reason: 'second-factor' });
+      // Cleo may list people, and is told nothing of what a colleague's account has.
+      expect(issue(await s.make('cleo', 'deal_members', lea))).toEqual({ code: 'cannot-open' });
+      // Kim's role opens no deal, second factor or not: that is not the reason.
+      expect(issue(await s.make('owner', 'deal_members', { ...lea, user_id: s.ids['kim'] }))).toEqual({ code: 'cannot-open' });
+      // Set up, she is listed.
+      await s.meta.db.updateTable('adminium_users').set({ totpEnabled: writeBool(s.meta, true) }).where('id', '=', s.ids['lea']!).execute();
+      const listed = await s.make('cleo', 'deal_members', lea);
+      expect(said(listed), listed.body).toBe('ok');
+      await s.rows(`DELETE FROM ${real('deal_members')} WHERE id = 5`);
+    });
+
+    it('a page tells its form which column holds a person, so they are picked by name', async () => {
+      const page = (await s.meta.db.selectFrom('adminium_pages').select(['id']).where('slug', '=', 'lists-deals').executeTakeFirstOrThrow()).id;
+      const facts = (JSON.parse((await s.get('owner', `/api/v1/pages/${page}`)).body) as { columnFacts: { columns: { spec: { name: string; person?: boolean } }[] } }).columnFacts;
+      expect(Object.fromEntries(facts.columns.map((column) => [column.spec.name, column.spec.person ?? false]))).toMatchObject({ owner_id: true, name: false });
     });
 
     it("a rule's write step lists nobody who cannot open the deal", async () => {

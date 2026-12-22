@@ -155,6 +155,12 @@ export function usersRepo(meta: MetaDb) {
       return row ? mapUser(row) : null;
     },
 
+    /** The people with these ids, whatever their status, in no order; an id nobody has is left out. */
+    async byIds(ids: readonly string[]): Promise<User[]> {
+      if (ids.length === 0) return [];
+      return (await db.selectFrom('adminium_users').selectAll().where('id', 'in', ids).execute()).map(mapUser);
+    },
+
     /**
      * Directory page, newest first, keyset-paginated on `(createdAt, id)` —
      * the same anchor the audit list uses (ids are time-ordered ULIDs, so the

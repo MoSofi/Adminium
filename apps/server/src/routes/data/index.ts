@@ -70,6 +70,7 @@ import { canReadPii, codeColumnsOf, maskRow, piiCheckFor, renewingCodeColumnsOf,
 import { staffInstants } from '../../crud/instants.js';
 import { renewedBy, renewForUndo, withRenewRetry } from '../../crud/code-renew.js';
 import { assertMovedFrom, assertWithinCreateLimit, assertWithinLimit, changesRow, createLimitOf, movedFromSeen, updateLimitOf, type UpdateLimit } from '../../rbac/update-limits.js';
+import { PERMISSIONS } from '../../rbac/permissions.js';
 import { permissionSetAllows } from '../../rbac/resolver.js';
 import { readableImage, readsHidden, readViewOf, refuseHiddenIn } from '../../crud/read-view.js';
 import { actorOfRequest, forgetRemoved, keepRemoved, keepsRemoved, linksNaming, personReason, reachesRemoved, reasonEntry, shownRemoved, withoutEarlierValues } from '../../crud/removals.js';
@@ -312,6 +313,8 @@ interface DataContext {
   readTable: ResolvedTable;
   /** The caller as a link is judged by: which tables they read at all, and who they are (`crud/row-writes.ts`). */
   writer: LinkWriter;
+  /** Whether the caller manages people, and may be told what a colleague's account lacks (`StaffWriteOptions.tellsWhy`). */
+  managesPeople?: (() => Promise<boolean>) | undefined;
   /** Columns this caller may not read but may write: their update's `writable` or their create's `creatable` names them (a code typed once, never read back). */
   hiddenWritable: ReadonlySet<string>;
   /** The same for a row of another table written below this one (a child row a form adds). */
@@ -639,7 +642,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
       await assertLinksReached(ctx.rows, db, tableId, values, before);
       // …and a link into a table they do not read at all names a row that is theirs, or none.
       await assertLinksToUnreadTables(ctx.view.model, ctx.connectionId, ctx.writer, db, tableId, values, before);
-      await assertStaffColumns(ctx.rows, meta, db, ctx.view.model, tableId, values, before, { ...opts, connectionId: ctx.connectionId });
+      await assertStaffColumns(ctx.rows, meta, db, ctx.view.model, tableId, values, before, { ...opts, connectionId: ctx.connectionId, tellsWhy: ctx.managesPeople });
       // …and each person its text mentions is somebody who signs in here.
       await assertMentions(meta, ctx.view.model.tables.find((candidate) => candidate.id === tableId), values, before);
     };
@@ -742,6 +745,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
           userId: request.apiKeyPrincipal === null || request.apiKeyPrincipal === undefined ? ((request as unknown as { user?: { id?: string } }).user?.id ?? null) : null,
           today: () => venueDayOf(meta, connectionId),
         },
+        managesPeople: async () => permissionSetAllows(permissions, PERMISSIONS.usersManage),
         hiddenWritable: new Set(hidden.filter((column) => writable?.writable.includes(column) === true || creatable?.writable.includes(column) === true)),
         hiddenCreatable: (tableId, column) => createLimitOf(permissions, connectionId, tableId)?.writable.includes(column) === true,
       };

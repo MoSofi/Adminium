@@ -22,7 +22,7 @@ import { allLocales, getI18nRevision, subscribeI18nRevision } from '@adminium/i1
 import { rememberInDesktopApp } from '../lib/desktop-runtime.js';
 import { ThemeProvider, TooltipProvider, type ThemePrefs } from '@adminium/ui';
 import { ChartDirectionBridge, WidgetRuntimeProvider } from '@adminium/widgets';
-import { PeopleSourceProvider, type PeopleSource } from '@adminium/widgets/people-source';
+import { PeopleSourceProvider, PersonNamesProvider, createPersonNames, type PeopleSource } from '@adminium/widgets/people-source';
 
 import { dataIoRoutes } from '../data-io/routes.js';
 import { assistantMessagesReady } from '../assistant/assistantMessages.js';
@@ -77,6 +77,8 @@ import { requestIdForError, stateIdForError } from './query.js';
 const peopleByName: PeopleSource = async (query) =>
   (await api.get<{ people: { id: string; name: string }[] }>(`/api/v1/people?limit=8&q=${encodeURIComponent(query)}`)).people;
 
+/** Who the ids on a page are: a column that holds a person shows their name. */
+const personNames = createPersonNames(async (ids) => (await api.get<{ people: { id: string; name: string }[] }>(`/api/v1/people?ids=${ids.map(encodeURIComponent).join(',')}`)).people);
 
 // --- lazy route components --------------------------------------------------
 /**
@@ -239,7 +241,9 @@ function RootComponent() {
             <WidgetRuntimeProvider env={runtimeEnv}>
               {/* Who a text box that takes mentions may name: asked for as the writer types after an @. */}
               <PeopleSourceProvider value={peopleByName}>
-                <Outlet />
+                <PersonNamesProvider value={personNames}>
+                  <Outlet />
+                </PersonNamesProvider>
               </PeopleSourceProvider>
             </WidgetRuntimeProvider>
           </ChartDirectionBridge>

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 import { mentionText } from '../forms/mentions.js';
+import { usePersonName } from '../forms/people-source.js';
 import { pointCount } from '../geo/map-shapes.js';
 import { areaValueOf, coordinateText, placeValueOf } from '../geo/place-value.js';
 import { useMaybeT } from '../../lib/i18n.js';
@@ -188,6 +189,24 @@ function FkChipCell({
       {avatar ? <Avatar name={display} size="xs" /> : null}
       <span className="truncate">{display}</span>
     </button>
+  );
+}
+
+/** A person who signs in here: their name, and the id itself when nobody has it (or it is not known yet). */
+function PersonCell({ id, avatar }: { id: string; avatar: boolean }) {
+  const name = usePersonName(id);
+  if (typeof name !== 'string') {
+    return (
+      <MonoText data-part="cell-person" className="truncate">
+        {id}
+      </MonoText>
+    );
+  }
+  return (
+    <span data-part="cell-person" className="inline-flex min-w-0 items-center gap-1.5" title={name}>
+      {avatar ? <Avatar name={name} size="xs" /> : null}
+      <span className="truncate">{name}</span>
+    </span>
   );
 }
 
@@ -387,7 +406,8 @@ export function CellValue({
   context?: CellContext | undefined;
 }): ReactNode {
   const content = <CellContent column={column} row={row} context={context} />;
-  if (column.avatar !== true || column.fk !== undefined) return content;
+  // A person's cell draws its own: the monogram of their name, not of the id.
+  if (column.avatar !== true || column.fk !== undefined || column.person === true) return content;
 
   const value = row[column.name];
   const masked = column.pii === true || maskedColumnsOf(row).includes(column.name);
@@ -490,6 +510,7 @@ function CellContent({
   if (column.fk !== undefined) {
     return <FkChipCell column={column} row={row} value={value} context={context} />;
   }
+  if (column.person === true) return <PersonCell id={String(value)} avatar={column.avatar !== false} />;
 
   /* A chip is clipped inside its cell, as the FK chip is: a long word ("The
      Customiser design") ends in an ellipsis rather than painting over the next
