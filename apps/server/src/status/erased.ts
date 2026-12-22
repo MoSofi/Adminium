@@ -15,9 +15,11 @@
  * that is switched off today works again when it is switched on, and one of
  * a page an update dropped would, if a later version brings the page back.
  */
+import type { Kysely } from 'kysely';
+
 import { statusLinksRepo, type MetaDb, type StatusLink } from '@adminium/meta';
 
-import type { ConnectionManager } from '../connections/manager.js';
+import type { SourceDatabase } from '../connections/manager.js';
 import { declaredStatusPages, type StatusPagesDeps } from './pages.js';
 
 /** A row of theirs, as the erasure found it. */
@@ -39,7 +41,7 @@ export interface StatusErasure {
   end(rows: readonly ErasedRow[]): Promise<number>;
 }
 
-export function createStatusErasure(deps: StatusPagesDeps & { meta: MetaDb; data: (connectionId: string) => ReturnType<ConnectionManager['data']> }): StatusErasure {
+export function createStatusErasure(deps: StatusPagesDeps & { meta: MetaDb; data: (connectionId: string) => Promise<{ db: Kysely<SourceDatabase> }> }): StatusErasure {
   const links = statusLinksRepo(deps.meta);
 
   async function theirs(rows: readonly ErasedRow[]): Promise<StatusLink[]> {

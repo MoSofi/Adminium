@@ -211,6 +211,18 @@ for (const [dialect, available] of LEGS) {
       expect((await importRow(s, theirs)).errorReportFileId).toBeNull();
     });
 
+    it('says in the report why the write of a line was refused', async () => {
+      // Refused by the write alone: the file's checks know nothing of it.
+      await s.rows(`CREATE UNIQUE INDEX one_of_a_name ON ${real(s, 'employees')} (full_name)`);
+      const csv = ['staff number,name,start', 'D1,Old Hand,2026-04-01', ''].join('\n');
+      const id = await made(s, 'hana', csv, { 'staff number': 'employees.staff_ref', name: 'employees.full_name', start: 'employment.start_date' });
+      await run(s, 'hana', id);
+      expect((await people()).has('D1')).toBe(false);
+      expect(await report(s, 'hana', id)).toEqual([['1', 'refused', 'WRITE_REFUSED']]);
+      const { body } = await s.get('hana', `/api/v1/imports/${id}/error-report`);
+      expect(body).toMatch(/unique|duplicate|already/i);
+    });
+
     it('never runs a file mapped to which account a row is', async () => {
       const up = await s.app.inject({ method: 'POST', url: '/api/v1/imports/upload?filename=people.csv', headers: { cookie: s.cookie['hana']!, 'content-type': 'text/csv' }, payload: FILE });
       const res = await s.send('hana', 'POST', base, { fileId: (up.json() as { data: { fileId: string } }).data.fileId, mapping: { ...MAPPING, hours: 'terms.person_user_id' } });
