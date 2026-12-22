@@ -47,7 +47,10 @@ for (const dialect of TEST_DIALECTS) {
       await repo.closeChannel(channel.id, T0 + 1);
       expect(await repo.openChannels()).toEqual([]);
       const again = await repo.openChannel({ ...PLACE, mark: 'ZZZZ', startDay: '2026-06-01', remoteName: 'Renamed', instanceId: 'two' }, T0 + 2);
-      expect(again).toMatchObject({ id: channel.id, mark: '7K3F', startDay: '2026-03-01', remoteName: 'Renamed', instanceId: 'two', state: 'open', hold: null });
+      expect(again).toMatchObject({ id: channel.id, mark: '7K3F', startDay: '2026-03-01', remoteName: 'Renamed', instanceId: 'one', state: 'open', hold: 'copied' });
+      expect(await repo.release(channel.id, 'copied', { instanceId: 'two', origin: null }, T0 + 3)).toBe(true);
+      await repo.hold(channel.id, 'sign-in', T0 + 4);
+      expect(await repo.openChannel(PLACE, T0 + 5)).toMatchObject({ instanceId: 'two', hold: null });
       expect((await repo.openChannel({ ...PLACE, remoteKey: 'company-a' }, T0)).id).not.toBe(channel.id);
       const both = await Promise.all([1, 2].map(() => repo.openChannel({ ...PLACE, remoteKey: 'C' }, T0)));
       expect(both[0]!.id).toBe(both[1]!.id);

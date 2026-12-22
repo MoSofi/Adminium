@@ -328,17 +328,21 @@ export function outsideSendsRepo(meta: MetaDb) {
     /**
      * Opens the line to a place, or opens the one it had again: the same row,
      * with the same mark and start day, so nothing sent before is forgotten.
+     * A hold that asks for a person stays, and so does the server it was
+     * opened from: signing in is not the word that this server may go on. Nor
+     * does it hide how long an open one stood still.
      */
     async openChannel(
       input: { kind: string; remoteKey: string; remoteName: string; manifestId: string | null; accountId: string | null; mark: string; instanceId: string; origin: string | null; startDay: string; createdBy: string | null },
       at: number,
     ): Promise<OutsideChannel> {
       const again = async (): Promise<OutsideChannel | null> => {
-        const row = await db.selectFrom('adminium_outside_channels').select('id').where('kind', '=', input.kind).where('remoteKey', '=', input.remoteKey).executeTakeFirst();
+        const row = await db.selectFrom('adminium_outside_channels').select(['id', 'state', 'hold']).where('kind', '=', input.kind).where('remoteKey', '=', input.remoteKey).executeTakeFirst();
         if (row === undefined) return null;
+        const stays = (OUTSIDE_PERSON_HOLDS as readonly (string | null)[]).includes(row.hold);
         await db
           .updateTable('adminium_outside_channels')
-          .set({ state: 'open', remoteName: input.remoteName, manifestId: input.manifestId, accountId: input.accountId, instanceId: input.instanceId, origin: input.origin, hold: null, holdSince: null, holdToldAt: null, trouble: null, troubleSince: null, troubleToldAt: null, notBefore: 0, tickedAt: null, updatedAt: at })
+          .set({ state: 'open', remoteName: input.remoteName, manifestId: input.manifestId, accountId: input.accountId, ...(stays ? {} : { hold: null, holdSince: null, holdToldAt: null }), trouble: null, troubleSince: null, troubleToldAt: null, notBefore: 0, ...(row.state === 'closed' ? { tickedAt: null } : {}), updatedAt: at })
           .where('id', '=', row.id)
           .execute();
         return channel(row.id);
@@ -813,7 +817,7 @@ export function outsideSendsRepo(meta: MetaDb) {
 
     // ─── Telling ────────────────────────────────────────────────────────────
 
-    /** What a person has to know and was not told: stuck ones, drifts, and creates without an answer since `slowBefore`. */
+    /** What a person has to know and was not told: stuck ones, drifts, creates without an answer since `slowBefore`, and those tried five times (some nine hours). */
     async untold(channelId: string, slowBefore: number, limit: number): Promise<OutsideSend[]> {
       const rows = await sends(channelId)
         .where('toldAt', 'is', null)
@@ -822,6 +826,7 @@ export function outsideSendsRepo(meta: MetaDb) {
             eb('state', 'in', ['needs-you', 'closed-month']),
             eb.and([eb('state', '=', 'sent'), eb('drift', 'is not', null)]),
             eb.and([eb('state', '=', 'unsure'), eb('putAt', '<', slowBefore)]),
+            eb.and([eb('state', '=', 'approved'), eb('tries', '>=', 5)]),
           ]),
         )
         .orderBy('id')
