@@ -59,6 +59,7 @@
               "column.perNight",
               "table.capacity",
               "table.occupies",
+              "table.book",
               "table.desk",
               "table.membership",
               "table.formsPart",
