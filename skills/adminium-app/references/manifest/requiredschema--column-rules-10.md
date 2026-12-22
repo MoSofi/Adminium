@@ -99,6 +99,11 @@ row it follows (the stay's total, tax and balance), before the change commits; i
 refused, nothing is kept. A paid stay whose balance would fall below zero is refused
 `409` `BALANCE_EXCEEDED`.
 
+A stamp says when something was done, so a follow fires none, with two exceptions. An `addDays`
+stamp that says `"follows"` is worked out again from the followed date. And since Adminium 0.4.11 so
+is a `moment` stamp counted from the row's own columns that fires when a followed one changes
+(`"on": { "columns": ["doors_at"] }`): the evening before a show moves with the show.
+
 The rules that keep a follow sound:
 
 - it always wins (`mode: "always"`), and follows one level: the column it copies does not itself
@@ -115,10 +120,3 @@ More than 500 rows following one changed row refuse the whole write, `409` `FOLL
 public batch that would move a paid balance below zero through its followers, or could not write
 them under the caller's role, or would move more than 500, is refused before anything is written:
 `409` `BALANCE_ONE_AT_A_TIME`. Make such changes one row at a time.
-
-A row put back by an undo of its removal takes each copy that always wins (`"mode": "always"`)
-again from the row it copies, as that row is now, with the formulas that read it: a deal's member
-removed and brought back after the deal changed hands names the deal's owner now, not the one it
-was removed under. A copy that only fills a blank comes back as it was. Needs Adminium 0.3.35.
-
-#### Prices by the night

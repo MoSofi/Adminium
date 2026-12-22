@@ -1135,6 +1135,11 @@ row it follows (the stay's total, tax and balance), before the change commits; i
 refused, nothing is kept. A paid stay whose balance would fall below zero is refused
 `409` `BALANCE_EXCEEDED`.
 
+A stamp says when something was done, so a follow fires none, with two exceptions. An `addDays`
+stamp that says `"follows"` is worked out again from the followed date. And since Adminium 0.4.11 so
+is a `moment` stamp counted from the row's own columns that fires when a followed one changes
+(`"on": { "columns": ["doors_at"] }`): the evening before a show moves with the show.
+
 The rules that keep a follow sound:
 
 - it always wins (`mode: "always"`), and follows one level: the column it copies does not itself

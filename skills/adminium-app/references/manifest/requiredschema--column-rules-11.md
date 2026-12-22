@@ -2,6 +2,13 @@
 
 # Manifest spec: requiredSchema — Column rules
 
+A row put back by an undo of its removal takes each copy that always wins (`"mode": "always"`)
+again from the row it copies, as that row is now, with the formulas that read it: a deal's member
+removed and brought back after the deal changed hands names the deal's owner now, not the one it
+was removed under. A copy that only fills a blank comes back as it was. Needs Adminium 0.3.35.
+
+#### Prices by the night
+
 `perNight` works a price out night by night: for each night from `from` up to the day before `to`,
 the base rate read from the row `rate.via` points at, plus every adjustment row that matches that
 night (a weekend, a season). Each night is rounded to the column's [scale](https://docs.adminium.dev/reference/manifest/#decimal-places), and
@@ -81,13 +88,3 @@ A `band` fills a foreign key with the row of a band table a number of this row f
 quantity picks its product's price break, an order's weight its delivery band. A `copy` then takes
 the band's multiplier or price through the link, and the formulas do the rest. The browser never
 names the band row; Adminium picks it.
-
-```json
-{ "ref": "break_id", "type": "fk", "references": "price_breaks", "nullable": true,
-  "rules": { "band": { "table": "price_breaks", "min": "min_qty", "value": "qty",
-                       "scope": [{ "column": "product_id", "equals": "product_id" }] } } },
-{ "ref": "multiplier", "type": "decimal", "scale": 4, "nullable": true,
-  "rules": { "copy": { "via": "break_id", "from": "multiplier", "mode": "always" } } },
-{ "ref": "line_total", "type": "decimal", "scale": 2, "nullable": true,
-  "rules": { "formula": { "round": [{ "mul": ["unit_price", "qty", { "coalesce": ["multiplier", 1] }] }, 2] } } }
-```
