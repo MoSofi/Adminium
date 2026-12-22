@@ -125,7 +125,7 @@ async function heldForOthers(deps: MembershipPrivacyDeps, rows: readonly PersonR
 }
 
 /** The table the member rows link their person to. */
-async function customersOf(deps: Pick<MembershipPrivacyDeps, 'sources'>, connectionId: string, entry: MembershipEntry): Promise<string | null> {
+export async function customersOf(deps: Pick<MembershipPrivacyDeps, 'sources'>, connectionId: string, entry: MembershipEntry): Promise<string | null> {
   const found = await deps.sources.table(connectionId, entry.members);
   const link = found?.target.view?.model.relations.find((one) => one.through === null && one.from.tableId === found.table.id && one.from.columns.length === 1 && one.from.columns[0] === entry.member.customer);
   return link?.to.tableId ?? null;
