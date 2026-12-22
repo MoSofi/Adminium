@@ -111,7 +111,7 @@ Forty-eight namespaces. Counts are operations, not paths.
 | `/api/v1/analytics/*` | 21 | What strangers saw, for staff who hold the analytics grant: each day’s counts, top things, where visitors came from, about how many different visitors each day had and the months kept forever; what is counted about them (read by that grant, changed under the privacy grant with a typed sentence per lowering); deleting one place’s history; and what one signed-in customer looked at, under the privacy people grant |
 | `/api/v1/api-docs` | 1 | The public API catalogue behind /api-docs — what live keys can call; 404 while the page is off |
 | `/api/v1/api-keys/*` | 3 | Issue, list and revoke API keys |
-| `/api/v1/apps/*` | 89 | Micro-SaaS apps installed into this instance — upload a built bundle or download one from the opt-in online catalog, browse what is staged or offered, plan its tables against a connection, install (with the public access it asks for, unless declined), update (giving what a new version adds to its public access only when allowed, and taking back what it drops), rename an older install’s tables to the app’s prefix, change one app’s settings, switch it off and on, set its domains and instances, add and remove its sample data, discard a staged version, uninstall, and upload, review and install a workspace file (several apps in one), finishing a stopped one with Install the rest, and make an own copy of an app or of its customer screens, with the build that serves them |
+| `/api/v1/apps/*` | 90 | Micro-SaaS apps installed into this instance — upload a built bundle or download one from the opt-in online catalog, browse what is staged or offered, plan its tables against a connection, install (with the public access it asks for, unless declined), update (giving what a new version adds to its public access only when allowed, and taking back what it drops), rename an older install’s tables to the app’s prefix, change one app’s settings, switch it off and on, set its domains and instances, add and remove its sample data, discard a staged version, uninstall, and upload, review and install a workspace file (several apps in one), finishing a stopped one with Install the rest, and make an own copy of an app or of its customer screens, with the build that serves them |
 | `/api/v1/assistant/*` | 13 | The page assistant — open a session on a page, ask it something, read what the turn came back with, and act on the draft it proposed. Every route needs the assistant permission; saving what it drafts additionally needs the same permission the page’s own save needs. The assistant reads; nothing it does writes a record on its own. |
 | `/api/v1/audit/*` | 2 | The audit log — list and read single entries |
 | `/api/v1/auth/*` | 13 | Login, logout, session listing, 2FA enrolment, password change and reset |
@@ -159,13 +159,13 @@ Forty-eight namespaces. Counts are operations, not paths.
 | `/api/v1/onboarding/*` | 2 | The first-run checklist |
 | `/api/v1/option-lists/*` | 5 | Named sets of answers a column accepts, written once and pointed at by as many columns as need them. Reading one needs only a session — a create dialog has to render the choices to anyone who may add a row — while writing needs the same grant that points a column at a list. The built-in lists live in code and are served with their labels in the caller's locale; editing one makes an ordinary copy rather than changing it. Deleting a list a column still names is refused with 409 and the columns using it. |
 | `/api/v1/pages/*` | 19 | Pages and dashboards — layout, config, nav order, shared views, and what a template needs from a table (with a new table drafted to fit when none does) |
-| `/api/v1/payments/*` | 69 | Admin → Payments: connect a payment service with your own keys, choose the ways to pay and their rules, mark tables payable, set the pay page and make pay links. Setup changes need payments.manage and a signed-in person (never an API key); payments.view reads only. |
+| `/api/v1/payments/*` | 73 | Admin → Payments: connect a payment service with your own keys, choose the ways to pay and their rules, mark tables payable, set the pay page and make pay links. Setup changes need payments.manage and a signed-in person (never an API key); payments.view reads only. |
 | `/api/v1/people` | 1 | Names and ids of staff, for picking somebody (an owner, a hand-over) |
 | `/api/v1/permissions` | 1 | The permission catalog every role is built from |
 | `/api/v1/presence` | 1 | Someone is using this dashboard: an empty answer the dashboard asks for once a minute while its person is active, only where the operator set ADMINIUM_PRESENCE=on, for a proxy that counts any request as use |
-| `/api/v1/privacy/*` | 41 | A person’s data by their e-mail address — finding everything kept about them, downloading it as a .zip of JSON and CSV, erasing them in place (with a preview of what goes and what stays), and how long things are kept — plus the privacy notice (business name, notice address), the sender’s postal address and visitor counting (Off, Counts only or Per visitor, and the visitor banner’s words). Needs privacy.manage (only the Super Admin holds it unless granted) and a signed-in person; the postal address needs settings.manage. |
+| `/api/v1/privacy/*` | 44 | A person’s data by their e-mail address — finding everything kept about them, downloading it as a .zip of JSON and CSV, erasing them in place (with a preview of what goes and what stays), and how long things are kept — plus the privacy notice (business name, notice address), the sender’s postal address and visitor counting (Off, Counts only or Per visitor, and the visitor banner’s words). Needs privacy.manage (only the Super Admin holds it unless granted) and a signed-in person; the postal address needs settings.manage. |
 | `/api/v1/project/*` | 13 | A project folder on the server that runs one — which pages and schema customizations differ from the deployed files, settling a page changed on both sides, the changed copies `adminium pull --from` writes into the project, running the project’s actions, the built files of its own pages and widgets, and what Admin shows about the project |
-| `/api/v1/public/*` | 121 | The scoped public API for customer- and staff-facing pages (off by default) |
+| `/api/v1/public/*` | 128 | The scoped public API for customer- and staff-facing pages (off by default) |
 | `/api/v1/public-api/*` | 3 | Turn the public API on or off, and see whether this instance opted in |
 | `/api/v1/public-endpoints/*` | 5 | Build the endpoints a key can be granted — source, columns, filters, methods and limits |
 | `/api/v1/public-keys/*` | 6 | Issue, reveal, rotate and revoke the browser-safe keys your pages use |
@@ -339,6 +339,7 @@ POST /api/v1/apps/{key}/people/{row}/sign-in-link
 POST /api/v1/apps/{key}/people/import
 GET /api/v1/apps/{key}/people/import/{id}/preview
 POST /api/v1/apps/{key}/people/import/{id}/run
+POST /api/v1/apps/{key}/look-up
 POST /api/v1/apps/{key}/documents/render
 GET /api/v1/apps/{key}/records-statement
 POST /api/v1/apps/upload-workspace
@@ -1182,6 +1183,8 @@ POST /api/v1/payments/memberships/preview
 POST /api/v1/payments/memberships/action
 POST /api/v1/payments/memberships/end-every
 GET /api/v1/payments/memberships/requests
+GET /api/v1/payments/memberships/requests/count
+GET /api/v1/payments/memberships/price-offers
 POST /api/v1/payments/memberships/request
 POST /api/v1/payments/memberships/rehearse
 POST /api/v1/payments/memberships/trials-early
@@ -1219,6 +1222,8 @@ POST /api/v1/payments/readers/pairing
 POST /api/v1/payments/readers/pairing/finish
 PATCH /api/v1/payments/readers/{id}
 DELETE /api/v1/payments/readers/{id}
+GET /api/v1/payments/hand-ways
+PUT /api/v1/payments/hand-ways
 GET /api/v1/payments/ways
 PUT /api/v1/payments/ways/{source}/{method}
 DELETE /api/v1/payments/ways/{source}/{method}
@@ -1289,6 +1294,9 @@ GET /api/v1/privacy/exports/{id}
 GET /api/v1/privacy/exports/{id}/download
 POST /api/v1/privacy/erase/preview
 POST /api/v1/privacy/erase
+POST /api/v1/privacy/child/erase/preview
+POST /api/v1/privacy/child/erase
+POST /api/v1/privacy/child/exports
 POST /api/v1/privacy/phone/erase/preview
 POST /api/v1/privacy/phone/exports
 POST /api/v1/privacy/phone/erase
@@ -1377,6 +1385,8 @@ GET /api/v1/public/records/{ref}/{id}/quiz/attempts/{n}
 PUT /api/v1/public/records/{ref}/{id}/quiz/attempts/{n}/answers
 POST /api/v1/public/records/{ref}/{id}/quiz/attempts/{n}/hand-in
 GET /api/v1/public/records/{ref}/{id}/quiz/attempts/{n}/result
+GET /api/v1/public/passes/{id}
+POST /api/v1/public/passes/enter
 GET /api/v1/public/health
 PUT /api/v1/public/health
 DELETE /api/v1/public/health
@@ -1390,6 +1400,11 @@ GET /api/v1/public/guardians
 POST /api/v1/public/guardians/{id}/prove
 POST /api/v1/public/guardians/{id}/accept
 POST /api/v1/public/guardians/{id}/end
+GET /api/v1/public/age
+POST /api/v1/public/age
+POST /api/v1/public/guardians/children
+POST /api/v1/public/guardians/children/{key}/login
+POST /api/v1/public/guardians/invites
 POST /api/v1/public/seats/{ref}/{id}/remove
 POST /api/v1/public/seats/{ref}/{id}/take
 POST /api/v1/public/enrol/{ref}/{id}
