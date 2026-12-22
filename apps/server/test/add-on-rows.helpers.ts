@@ -9,7 +9,7 @@
  *   runs    1 Dana   2 Omar   3 nobody   4 Kim   5 Lou
  *   stops   1, 2 → run 1   3 → run 2   4 → run 3   5 → run 4   6 → run 5
  *   proofs  one a stop, by the same number; tips the same, whose rows name nobody
- *   shifts  1 Dana   2 Omar   3 nobody   4 Kim
+ *   shifts  1 Dana   2 Omar   3 nobody   4 Kim   5 Pat, who has no account
  *
  * Dana and Omar are drivers (the add-on's role), Kim and Lou couriers (the
  * shop's), Mara plans (the add-on's role, her team's rows) and leads Dana
@@ -43,8 +43,8 @@ export const ROLES: readonly Doc[] = [
   {
     key: 'driver',
     name: 'Driver',
-    permissions: [...grants('runs', 'read', 'update'), ...grants('stops', 'read', 'create', 'update', 'delete', 'export', 'import'), ...grants('proofs', 'read', 'create'), ...grants('shifts', 'read'), ...grants('people', 'read'), ...grants('tips', 'read', 'create'), 'page:@deliveries-stops:view'],
-    limits: { runs: { rows: { read: own, update: own } }, stops: { rows: { read: own, update: own, delete: own } }, proofs: { rows: { read: own } }, shifts: { rows: { read: { reach: 'own', unowned: true } } } },
+    permissions: [...grants('runs', 'read', 'update'), ...grants('stops', 'read', 'create', 'update', 'delete', 'export', 'import'), ...grants('proofs', 'read', 'create'), ...grants('shifts', 'read', 'update'), ...grants('people', 'read'), ...grants('tips', 'read', 'create'), 'page:@deliveries-stops:view'],
+    limits: { runs: { rows: { read: own, update: own } }, stops: { rows: { read: own, update: own, delete: own } }, proofs: { rows: { read: own } }, shifts: { rows: { read: { reach: 'own', unowned: true }, update: { reach: 'own', unowned: true } } } },
   },
   {
     key: 'planner',
@@ -67,7 +67,8 @@ export const COURIER_TABLES: readonly Doc[] = [
   { addOn: ADD_ON, table: 'runs', actions: ['read'], limit: { rows: { read: own } } },
   { addOn: ADD_ON, table: 'stops', actions: ['read', 'create', 'update', 'delete'], limit: { rows: { read: own, update: own, delete: own } } },
   { addOn: ADD_ON, table: 'proofs', actions: ['read', 'create'], limit: { rows: { read: own } } },
-  { addOn: ADD_ON, table: 'shifts', actions: ['read'], limit: { rows: { read: { reach: 'own', unowned: true } } } },
+  // Takes an open shift, and gives one back only while it is open.
+  { addOn: ADD_ON, table: 'shifts', actions: ['read', 'update'], limit: { rows: { read: { reach: 'own', unowned: true }, update: [{ reach: 'own' }, { reach: 'own', unowned: true, while: { column: 'state', in: ['open'] } }] } } },
   { addOn: ADD_ON, table: 'people', actions: ['read'] },
   { addOn: ADD_ON, table: 'tips', actions: ['read', 'create'] },
 ];
@@ -159,7 +160,8 @@ export async function rowsWorld(dialect: Dialect): Promise<RowsWorld> {
     await h.rows(`INSERT INTO ${t('tips')} (id, stop_id, cents) VALUES (${key}, ${key}, ${key})`);
   }
   for (const [n, name] of (['dana', 'omar', 'kim'] as const).entries()) await h.rows(`INSERT INTO ${t('people')} (id, name, user_id) VALUES (${String(n + 1)}, '${name}', '${people[name]}')`);
-  for (const [n, person] of ['1', '2', 'NULL', '3'].entries()) await h.rows(`INSERT INTO ${t('shifts')} (id, person_id, day) VALUES (${String(n + 1)}, ${person}, '2026-11-0${String(n + 1)}')`);
+  await h.rows(`INSERT INTO ${t('people')} (id, name, user_id) VALUES (4, 'pat', NULL)`);
+  for (const [n, person] of ['1', '2', 'NULL', '3', '4'].entries()) await h.rows(`INSERT INTO ${t('shifts')} (id, person_id, day, state) VALUES (${String(n + 1)}, ${person}, '2026-11-0${String(n + 1)}', '${n === 2 ? 'open' : 'planned'}')`);
   // Keys given by hand leave PostgreSQL's sequences behind.
   if (dialect === 'postgres') for (const ref of [...DELIVERY_TABLES.map((table) => String(table['ref'])), 'tips']) await h.rows(`SELECT setval(pg_get_serial_sequence('${t(ref)}', 'id'), 100)`);
 

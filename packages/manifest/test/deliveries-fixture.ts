@@ -18,7 +18,7 @@ export const DELIVERY_TABLES: readonly Doc[] = [
   },
   { ref: 'proofs', columns: [id, fk('stop_id', 'stops'), { ref: 'note', type: 'text', maxLength: 80 }], belongs: [{ via: 'stop_id' }] },
   { ref: 'people', columns: [id, { ref: 'name', type: 'text', maxLength: 80 }, staff('user_id')] },
-  { ref: 'shifts', columns: [id, { ...fk('person_id', 'people'), nullable: true }, { ref: 'day', type: 'date' }], belongs: [{ column: 'person_id', person: 'user_id' }] },
+  { ref: 'shifts', columns: [id, { ...fk('person_id', 'people'), nullable: true }, { ref: 'day', type: 'date' }, { ref: 'state', type: 'enum', enum: ['open', 'planned'], default: 'open' }], belongs: [{ column: 'person_id', person: 'user_id' }] },
   { ref: 'zones', columns: [id, { ref: 'name', type: 'text', maxLength: 80 }] },
 ];
 

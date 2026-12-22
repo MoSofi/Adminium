@@ -9,6 +9,7 @@ A role's right on a table normally reaches **every row** of it. A role can inste
 - **Their own rows**: the rows the person belongs to.
 - **Their own rows, and their team's**: also the rows of people in a team the person **leads**.
 - **And rows nobody owns yet**: on top of either, the rows no person belongs to (a shared inbox).
+  A row given to a colleague who has no account yet is theirs, and not one of these.
 - **Only while**: only while a column of the row holds one of a list of values (an account manager
   reads deals while they are won). An app sets this in its manifest; it is shown on the role, and
   kept when you change the rest.

@@ -82,7 +82,7 @@ describe.each(LEGS)('rows of an add-on that are somebody\'s — %s', (dialect, a
       expect(tips).toHaveLength(6);
       for (const tip of tips) expect(tip['stop'], `tip ${String(tip['id'])}`).toBe((mine as readonly number[]).includes(Number(tip['id'])) ? `Stop ${String(tip['id'])}` : null);
       const people = json<{ data: Doc[] }>(await w.data(who, 'GET', `people?order=id.asc&agg=${encodeURIComponent('shifts:deliveries_shifts.person_id:count')}`)).data;
-      expect(people.map((person) => Number(person['shifts']))).toEqual(who === 'dana' ? [1, 0, 0] : [0, 0, 1]);
+      expect(people.map((person) => Number(person['shifts']))).toEqual(who === 'dana' ? [1, 0, 0, 0] : [0, 0, 1, 0]);
     });
 
     it.skipIf(!available)('a figure on a dashboard card is over their rows', async () => {
@@ -238,6 +238,29 @@ describe.each(LEGS)('rows of an add-on that are somebody\'s — %s', (dialect, a
     expect(ids(await w.data('omar', 'GET', 'stops'))).toEqual([]);
     expect(ids(await w.data('omar', 'GET', 'proofs'))).toEqual([]);
     expect((await w.data('lena', 'PATCH', 'runs/2', { values: { driver_id: w.people.omar } })).statusCode).toBe(200);
+  });
+
+  it.skipIf(!available)('a shift of a colleague who has no account is theirs, not nobody\'s: not read, not taken, and none is handed to them', async () => {
+    const personOf = async (shift: number) => (await w.h.rows(`SELECT person_id FROM deliveries_shifts WHERE id = ${String(shift)}`))[0]!['person_id'];
+    for (const [who, own, person] of [['dana', 1, 1], ['kim', 4, 3]] as const) {
+      expect((await w.data(who, 'GET', 'shifts/5')).statusCode, who).toBe(404);
+      expect((await w.data(who, 'PATCH', 'shifts/5', { values: { person_id: person } })).statusCode, who).toBe(404);
+      const given = await w.data(who, 'PATCH', `shifts/${String(own)}`, { values: { person_id: 4 } });
+      expect(given.statusCode, `${who} ${given.body}`).toBe(403);
+      expect(Number(await personOf(own))).toBe(person);
+    }
+    expect(Number(await personOf(5))).toBe(4);
+  });
+
+  it.skipIf(!available)('a shift is given back only where the role reaches the rows nobody has, as the row will stand', async () => {
+    // The courier's role reaches nobody's shifts while they are open: a planned one is not theirs to drop.
+    const dropped = await w.data('kim', 'PATCH', 'shifts/4', { values: { person_id: null } });
+    expect(dropped.statusCode, dropped.body).toBe(403);
+    expect((await w.data('kim', 'PATCH', 'shifts/3', { values: { person_id: 3 } })).statusCode).toBe(200);
+    expect((await w.data('kim', 'PATCH', 'shifts/3', { values: { person_id: null } })).statusCode).toBe(200);
+    // The driver's reaches them whatever they are.
+    expect((await w.data('dana', 'PATCH', 'shifts/1', { values: { person_id: null } })).statusCode).toBe(200);
+    expect((await w.data('dana', 'PATCH', 'shifts/1', { values: { person_id: 1 } })).statusCode).toBe(200);
   });
 
   it.skipIf(!available)('a copy of the courier\'s role is held alike', async () => {

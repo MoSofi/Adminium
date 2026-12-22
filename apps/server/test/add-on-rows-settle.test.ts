@@ -43,7 +43,7 @@ describe.each(LEGS)('an app\'s role and the rows of an add-on — %s', (dialect,
     await addAddOn(h, release('1.0.0', {}));
     expect(await heldOf(h, 'shop-courier', 'stops')).toEqual(stops);
     expect(await heldOf(h, 'shop-night', 'stops')).toEqual(stops);
-    expect(await heldOf(h, 'shop-courier', 'shifts')).toEqual({ read: true, rowLimit: { read: { reach: 'own', unowned: true } } });
+    expect(await heldOf(h, 'shop-courier', 'shifts')).toMatchObject({ read: true, update: true, rowLimit: { read: { reach: 'own', unowned: true }, update: [{ reach: 'own' }, { reach: 'own', unowned: true, while: { column: 'state', in: ['open'] } }] } });
     // Switched off, nothing is held; on again, what was held, limit and all.
     expect((await h.inject({ method: 'PATCH', url: `/add-ons/${ADD_ON}`, payload: { attachedTo: 'shop', enabled: false } })).statusCode).toBeLessThan(300);
     expect(await heldOf(h, 'shop-courier', 'stops')).toBeNull();

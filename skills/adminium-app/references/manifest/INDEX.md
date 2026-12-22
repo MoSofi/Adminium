@@ -66,9 +66,9 @@
 | `references/manifest/pages--a-page-kept-off-the-sidebar.md` | Pages — A page kept off the sidebar | 1236 |
 | `references/manifest/pages--navlinks.md` | Pages — navLinks | 2645 |
 | `references/manifest/frontends.md` | Frontends | 6600 |
-| `references/manifest/whose-a-row-is.md` | Whose a row is | 7740 |
-| `references/manifest/whose-a-row-is-2.md` | Whose a row is (part 2) | 7760 |
-| `references/manifest/whose-a-row-is-3.md` | Whose a row is (part 3) | 5688 |
+| `references/manifest/whose-a-row-is.md` | Whose a row is | 7187 |
+| `references/manifest/whose-a-row-is-2.md` | Whose a row is (part 2) | 7811 |
+| `references/manifest/whose-a-row-is-3.md` | Whose a row is (part 3) | 6299 |
 | `references/manifest/whose-a-row-is--special-data.md` | Whose a row is — Special data | 3943 |
 | `references/manifest/roles.md` | Roles | 7640 |
 | `references/manifest/roles-2.md` | Roles (part 2) | 5033 |
