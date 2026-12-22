@@ -23,6 +23,7 @@ import { INSIDE_HEADER } from '../src/special/wall.js';
 import { loadSnapshotView } from '../src/data-io/snapshot-view.js';
 import { rowLimitContextForUser, rowLimitContextOf } from '../src/crud/row-limit-context.js';
 import { rowLimitFor } from '../src/crud/row-limit.js';
+import { refuseToSendOut, staysHere } from '../src/special/outside.js';
 import { createWriteService } from '../src/crud/write-service.js';
 import { writeStores } from '../src/crud/write-stores.js';
 import { generateApiKey } from '../src/rbac/api-keys.js';
@@ -201,6 +202,18 @@ describe.each(LEGS)('the ways out of a special table — %s', (dialect, availabl
         await expect(writes.delete({ target, pk: { id: 1 }, before: { id: 1 }, context } as never), `${origin} removes ${ref}`).rejects.toMatchObject({ details: { reason: 'special' } });
       }
     }
+  });
+
+  it.skipIf(!available)('nothing of one goes to another service: neither for its row, nor as a file beside somebody else’s', async () => {
+    const at = (ref: string) => ({ connectionId: w.h.connectionId, table: w.id[ref]! });
+    for (const ref of SPECIAL) {
+      expect(await staysHere(w.h.meta, [at(ref)]), ref).toBe(true);
+      // The row is an ordinary one, and the file hangs on a special one.
+      expect(await staysHere(w.h.meta, [at('people'), at(ref)]), ref).toBe(true);
+      await expect(refuseToSendOut(w.h.meta, [at('people'), at(ref)]), ref).rejects.toMatchObject({ code: 'TABLE_FORBIDDEN', details: { reason: 'special' } });
+    }
+    await expect(refuseToSendOut(w.h.meta, [at('people'), { connectionId: null, table: null }])).resolves.toBeUndefined();
+    expect(await staysHere(w.h.meta, [{ connectionId: 'another', table: w.id[SPECIAL[0]!]! }])).toBe(false);
   });
 
   it.skipIf(!available)('an API key opens none, the owner’s own included', async () => {

@@ -37,4 +37,14 @@ describe('special rows at the logged doors', () => {
       .sort();
     expect(touching).toEqual([...SPECIAL_ROW_FILES].sort());
   });
+
+  it('are asked about by every file that signs an address for a file or hands a film to another service', () => {
+    const sending = sources(SRC)
+      .map((path) => ({ name: relative(SRC, path).replaceAll('\\', '/'), text: readFileSync(path, 'utf8') }))
+      // The store and its drivers make the address; whoever asks them for one is the one to know whose file it is.
+      .filter(({ name }) => !name.startsWith('files/') && !name.startsWith('video/'))
+      .filter(({ text }) => /\.presign\(|\bvideo\.(createUpload|createFromUrl|playback)\(|\breadVideoPull\(/.test(text.replace(/\s+\.presign/g, '.presign')));
+    expect(sending.map(({ name }) => name)).toContain('routes/public/media.ts');
+    for (const { name, text } of sending) expect(/\b(staysHere|refuseToSendOut)\(/.test(text), name).toBe(true);
+  });
 });

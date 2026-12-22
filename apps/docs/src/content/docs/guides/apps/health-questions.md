@@ -15,7 +15,8 @@ Everything on this page needs Adminium 0.4.6.
 A table marked [`special`](/reference/manifest/#special-data) is read-logged and closed to
 everything that is made from rows. It is in no export, search, widget, board, summary, rule, mail,
 bell, document, report, saved app, sample, live update, hook or API key's read, and neither the
-assistant nor a Studio preset is given a value of it. What is left:
+assistant nor a Studio preset is given a value of it. No file of it is sent to another service, and no
+address that opens without signing in is made for one. What is left:
 
 | Who | What they may do |
 |---|---|
