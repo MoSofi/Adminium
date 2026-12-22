@@ -1260,6 +1260,17 @@ export interface PublicRefConfig {
   orderable: string[];
   writable: string[];
   limit: number;
+  /**
+   * What the reader of this list may ask, on an entry whose manifest says so
+   * (a catalogue, or a member's list): the operators each filterable column
+   * takes, what may be asked through another list's rows, and whether the
+   * first page counts. From 0.3.68.
+   */
+  shopper?: {
+    ops: Record<string, PublicFilterAsk[]>;
+    via?: { ref: string; ops: Record<string, PublicFilterAsk[]> };
+    count?: true;
+  };
   /** Absent from a server that predates response shapes: read it as `wrapped`. */
   response?: { shape: PublicResponseShape };
   /** Present on an availability ref: ask `availability` or `bookingTimes`, never `list`. */
@@ -1451,12 +1462,23 @@ export interface ListResult<T = Row> {
   data: T[];
   page?: { limit: number; offset: number; total: number | null };
   cursor?: { next: string | null };
+  /** On the first page of a list that counts (`count` on its entry): how many rows match, for this reader. */
+  count?: ListCount;
+}
+
+/** How many rows a list holds for its reader: counted to a thousand, then `atLeast` is true ("1,000+"). */
+export interface ListCount {
+  rows: number;
+  atLeast: boolean;
 }
 
 /** The filter grammar, narrowed to what the public surface accepts. */
 export type FilterOp =
   | 'eq' | 'neq' | 'gt' | 'gte' | 'lt' | 'lte'
   | 'in' | 'like' | 'ilike' | 'is_null' | 'not_null' | 'between';
+
+/** The operators such a list may name for a column. */
+export type PublicFilterAsk = 'eq' | 'in' | 'gte' | 'lte' | 'gt' | 'lt';
 
 export type PublicFilter =
   | { column: string; op: FilterOp; value?: unknown }
@@ -1465,7 +1487,7 @@ export type PublicFilter =
 
 /** What a filter through another list may ask: conditions ANDed, never `or`, never a pattern. */
 export type PublicViaFilter =
-  | { column: string; op: 'eq' | 'in' | 'gte' | 'lte' | 'gt' | 'lt'; value: unknown }
+  | { column: string; op: PublicFilterAsk; value: unknown }
   | { and: PublicViaFilter[] };
 
 export interface ListOptions {
@@ -2477,7 +2499,12 @@ export interface PublicClient {
   assertRefs: (required: Record<string, string[]>) => Promise<void>;
 }
 
-const WRAPPED_KEYS = new Set(['data', 'page', 'cursor']);
+const WRAPPED_KEYS = new Set(['data', 'page', 'cursor', 'count']);
+
+/** A list's count as the server sends it: `{ rows, atLeast }`, never a row's own column named `count`. */
+function isListCount(value: unknown): value is ListCount {
+  return typeof value === 'object' && value !== null && typeof (value as ListCount).rows === 'number' && typeof (value as ListCount).atLeast === 'boolean';
+}
 
 /** A create's `link` as the wire carries it. */
 interface WireLink {
@@ -2570,14 +2597,14 @@ export function linkFromFragment(hash: string): LinkFragment | null {
  * reply itself so that it costs no `/config` request and works against a
  * server that predates shapes:
  * - a bare array is `array`, its next cursor in `X-Next-Cursor`;
- * - `{ data: [...] }` with nothing beyond `page` / `cursor` is `wrapped`;
+ * - `{ data: [...] }` with nothing beyond `page` / `cursor` / `count` is `wrapped`;
  * - any other object is the one row of a `single` endpoint.
  */
 function asListResult<T>(body: unknown, headers: Headers): ListResult<T> {
   if (Array.isArray(body)) return { data: body as T[], cursor: { next: headers.get('x-next-cursor') } };
   if (typeof body === 'object' && body !== null) {
     const record = body as Record<string, unknown>;
-    if (Array.isArray(record['data']) && Object.keys(record).every((k) => WRAPPED_KEYS.has(k))) {
+    if (Array.isArray(record['data']) && Object.keys(record).every((k) => WRAPPED_KEYS.has(k)) && (record['count'] === undefined || isListCount(record['count']))) {
       return body as ListResult<T>;
     }
     return { data: [body as T] };
