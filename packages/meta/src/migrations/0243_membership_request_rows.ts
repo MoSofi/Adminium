@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * Wave 0262 — a serious-reason cancel told to the app.
+ * Wave 0243 — a serious-reason cancel told to the app.
  *
  * `adminium_membership_cancel_requests.row_key`: the app's row that says the
  * request opened, and later that it was decided; null for an app that keeps

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * Wave 0260 — the day a membership starts, when that is not the day it was
+ * Wave 0241 — the day a membership starts, when that is not the day it was
  * made, and who pays for it, when that is not its member.
  *
  * `adminium_memberships.starts_at`: a membership joined without asking to

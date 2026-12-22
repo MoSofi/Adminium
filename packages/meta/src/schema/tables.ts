@@ -1949,6 +1949,49 @@ export interface AdminiumMediaPositionsTable {
 }
 
 /**
+ * A film kept by a streaming video service (wave 0239): what a media column's `vid_` id names, the record it was
+ * uploaded for, and the state the service last said.
+ */
+export interface AdminiumVideoAssetsTable {
+  id: Id;
+  /** The service's own name (`adminium-video`, `mux`): the contract's `provider`. */
+  provider: string;
+  /** The service's id for the film. */
+  assetId: string;
+  /** What a player plays it by; null until the service made it ready. */
+  playbackId: string | null;
+  /** `waiting` | `processing` | `ready` | `errored` | `deleted`. */
+  state: string;
+  durationMs: number | null;
+  /** The service's word when it could not make the film. */
+  error: string | null;
+  connectionId: Id;
+  /** The record it was uploaded for, as a file's own record is kept (`auditEntityKeyPart`). */
+  entityTable: string;
+  entityId: string;
+  columnRef: string;
+  title: string | null;
+  createdBy: Id | null;
+  /** When the daily sweep first found it in no row; null while a row holds it. */
+  unusedSince: Ts | null;
+  createdAt: Ts;
+  updatedAt: Ts;
+}
+
+/** A streaming video service this server talks to (wave 0239): the signing key it made there, and the last usage state. */
+export interface AdminiumVideoProvidersTable {
+  provider: string;
+  signingKeyId: string | null;
+  /** The private half, sealed with this server's secret. */
+  signingKeyEncrypted: string | null;
+  usageMetric: string | null;
+  usageState: string | null;
+  usageAt: Ts | null;
+  createdAt: Ts;
+  updatedAt: Ts;
+}
+
+/**
  * An Adminium Studio run this server started (wave 0238): whose it is, and once a poll found it
  * done, its results as kept here (each picture or file by its file id), answered to every later poll.
  */
@@ -1972,7 +2015,7 @@ export interface AdminiumStudioRunsTable {
   finishedAt: Ts | null;
 }
 
-/** What a connection's weekly timetables still have to do (wave 0250): work while `wanted` is not `done`, or on a new day. */
+/** What a connection's weekly timetables still have to do (wave 0240): work while `wanted` is not `done`, or on a new day. */
 export interface AdminiumTimetableRunsTable {
   connectionId: Id;
   /** A new mark at every ask. */
@@ -2614,17 +2657,17 @@ export interface AdminiumMembershipsTable {
   cancelledBy: ColumnType<string | null, string | null | undefined, string | null>;
   /** When that cancel arrived (wave 0235). */
   cancelReceivedAt: ColumnType<number | null, number | null | undefined, number | null>;
-  /** When it starts (wave 0260), where that is not when it was made; null otherwise. */
+  /** When it starts (wave 0241), where that is not when it was made; null otherwise. */
   startsAt: ColumnType<number | null, number | null | undefined, number | null>;
-  /** Ended by a withdrawal (wave 0263): `contract`, `renewal`, or null. */
+  /** Ended by a withdrawal (wave 0244): `contract`, `renewal`, or null. */
   withdrawal: ColumnType<string | null, string | null | undefined, string | null>;
-  /** The day a member's own pause ends (wave 0261); null for one staff made. */
+  /** The day a member's own pause ends (wave 0242); null for one staff made. */
   pauseUntil: ColumnType<number | null, number | null | undefined, number | null>;
-  /** What its pauses added to the minimum term, in milliseconds (wave 0261). */
+  /** What its pauses added to the minimum term, in milliseconds (wave 0242). */
   termMovedBy: ColumnType<number | null, number | null | undefined, number | null>;
-  /** The joining fee agreed, for a pay-link membership that starts later (wave 0260); decimal text. */
+  /** The joining fee agreed, for a pay-link membership that starts later (wave 0241); decimal text. */
   joiningFee: ColumnType<string | null, string | null | undefined, string | null>;
-  /** The row of who pays (wave 0260), where that is not the member; null otherwise. */
+  /** The row of who pays (wave 0241), where that is not the member; null otherwise. */
   payerKey: ColumnType<string | null, string | null | undefined, string | null>;
   needsLook: BoolColumn;
   needsLookReason: string | null;
@@ -2763,7 +2806,7 @@ export interface AdminiumMembershipCancelRequestsTable {
   decidedBy: Id | null;
   decidedAt: Ts | null;
   /** When an accepted end was carried out. */
-  /** The app's row that tells it of the request (wave 0262), and what that row says: `open` or `decided`. */
+  /** The app's row that tells it of the request (wave 0243), and what that row says: `open` or `decided`. */
   rowKey: ColumnType<string | null, string | null | undefined, string | null>;
   rowState: ColumnType<string | null, string | null | undefined, string | null>;
   doneAt: Ts | null;
@@ -2772,7 +2815,7 @@ export interface AdminiumMembershipCancelRequestsTable {
   updatedAt: Ts;
 }
 
-/** Wave 0261 — a pause a member made themself, and where it stands. */
+/** Wave 0242 — a pause a member made themself, and where it stands. */
 export interface AdminiumMembershipPausesTable {
   id: Id;
   membershipId: Id;
@@ -4074,6 +4117,8 @@ export interface MetaDB {
   adminium_assistant_use: AdminiumAssistantUseTable;
   adminium_picture_use: AdminiumPictureUseTable;
   adminium_studio_runs: AdminiumStudioRunsTable;
+  adminium_video_assets: AdminiumVideoAssetsTable;
+  adminium_video_providers: AdminiumVideoProvidersTable;
   adminium_timetable_runs: AdminiumTimetableRunsTable;
   adminium_media_positions: AdminiumMediaPositionsTable;
   adminium_teams: AdminiumTeamsTable;
@@ -4375,5 +4420,7 @@ export const META_TABLE_NAMES = [
   'adminium_quiz_draws',
   'adminium_chat_available',
   'adminium_studio_runs',
+  'adminium_video_assets',
+  'adminium_video_providers',
   'adminium_timetable_runs',
 ] as const satisfies readonly (keyof MetaDB)[];

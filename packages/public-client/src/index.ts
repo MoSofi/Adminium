@@ -1285,8 +1285,9 @@ export interface PublicRefConfig {
 }
 
 /** The kinds of legal text an install keeps with Adminium. */
-/** A signed link to a film, a recording or captions (`POST /public/media/...`). */
-export interface PublicMediaLink {
+/** A signed link to a film, a recording or captions kept as a file (`POST /public/media/...`). */
+export interface PublicFileMediaLink {
+  kind: 'file';
   /** The full address a player plays. */
   url: string;
   /** Epoch ms after which it is refused: ask again before. */
@@ -1296,6 +1297,30 @@ export interface PublicMediaLink {
   /** The film's length, when its own index says it. */
   durationMs: number | null;
 }
+
+/**
+ * A film kept by a streaming video service (Adminium 0.4.8): an HLS address
+ * with a token in it, once the service has made the film; its state before.
+ */
+export interface PublicVideoMediaLink {
+  kind: 'provider';
+  /** `ready`; `processing` while the service makes it (ask again in a while); `errored` when it could not. */
+  state: 'ready' | 'processing' | 'errored';
+  /** The service's name, `adminium-video` for Adminium Video. */
+  provider: string;
+  /** The HLS master playlist a player plays; null unless ready. */
+  url: string | null;
+  /** The film's picture; null unless ready. */
+  thumbnailUrl: string | null;
+  /** Small pictures for the time bar (WebVTT; a `<track kind="metadata" label="thumbnails">`); null unless ready. */
+  storyboardUrl: string | null;
+  /** Epoch ms after which the address is refused: ask again before, and set the new one at the second reached. Null unless ready. */
+  expiresAt: number | null;
+  durationMs: number | null;
+}
+
+/** What a player is handed for a media column: a file's link, or a film on a video service. */
+export type PublicMediaLink = PublicFileMediaLink | PublicVideoMediaLink;
 
 /** Where a person stopped in one media column of one row. */
 export interface PublicMediaPosition {
@@ -2342,7 +2367,10 @@ export interface PublicClient {
    * from (Adminium 0.4.0-rc.16): set `url` as the `<video>`, `<audio>` or
    * `<track>` source. It needs no header, lasts the film's length and half an
    * hour, and stops with the session; when the player is refused, ask again
-   * and set `currentTime` back to where it was.
+   * and set `currentTime` back to where it was. A film kept by a video
+   * service (`kind: 'provider'`, 0.4.8) gives an HLS address instead, or its
+   * `state` while it is being made: play it with an HLS player
+   * (`@adminium/public-client/player`).
    */
   mediaLink: (ref: string, id: string | number, column: string, signal?: AbortSignal) => Promise<PublicMediaLink>;
   /** Keep where this session's person stopped, up to 20 places at once (a later save wins). */
@@ -3352,12 +3380,17 @@ export function createPublicClient(
 
     async mediaLink(ref, id, column, signal) {
       const init: RequestInit = { method: 'POST', ...(signal === undefined ? {} : { signal }) };
-      const out = await request<{ data: Omit<PublicMediaLink, 'url'> & { path: string } }>(
+      const out = await request<{ data: (Omit<PublicFileMediaLink, 'url' | 'kind'> & { kind?: 'file'; path: string }) | (Omit<PublicVideoMediaLink, 'url'> & { hlsUrl: string | null }) }>(
         `/api/v1/public/media/${encodeURIComponent(ref)}/${encodeURIComponent(String(id))}/${encodeURIComponent(column)}`,
         init,
       );
-      const { path, ...rest } = out.data;
-      return { url: `${baseUrl}/api/v1${path}`, ...rest };
+      if (out.data.kind === 'provider') {
+        const { hlsUrl, ...video } = out.data;
+        return { ...video, url: hlsUrl };
+      }
+      // A server before 0.4.8 says no kind: its links are all files.
+      const { path, kind: _kind, ...rest } = out.data;
+      return { kind: 'file', url: `${baseUrl}/api/v1${path}`, ...rest };
     },
 
     async saveMediaPositions(positions, signal) {

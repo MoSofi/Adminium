@@ -199,11 +199,12 @@ import { up as up0235 } from './0235_membership_requests.js';
 import { up as up0236 } from './0236_chat_available.js';
 import { up as up0237 } from './0237_file_made.js';
 import { up as up0238 } from './0238_studio_runs.js';
-import { up as up0250 } from './0250_timetable_runs.js';
-import { up as up0260 } from './0260_membership_start.js';
-import { up as up0261 } from './0261_membership_pauses.js';
-import { up as up0262 } from './0262_membership_request_rows.js';
-import { up as up0263 } from './0263_membership_withdrawal.js';
+import { up as up0239 } from './0239_video_assets.js';
+import { up as up0240 } from './0240_timetable_runs.js';
+import { up as up0241 } from './0241_membership_start.js';
+import { up as up0242 } from './0242_membership_pauses.js';
+import { up as up0243 } from './0243_membership_request_rows.js';
+import { up as up0244 } from './0244_membership_withdrawal.js';
 import { up as up0030 } from './0030_report_documents.js';
 
 export interface MetaMigration {
@@ -390,9 +391,10 @@ export const ALL_MIGRATIONS: readonly MetaMigration[] = [
   { name: '0236_chat_available', up: up0236 },
   { name: '0237_file_made', up: up0237 },
   { name: '0238_studio_runs', up: up0238 },
-  { name: '0250_timetable_runs', up: up0250 },
-  { name: '0260_membership_start', up: up0260 },
-  { name: '0261_membership_pauses', up: up0261 },
-  { name: '0262_membership_request_rows', up: up0262 },
-  { name: '0263_membership_withdrawal', up: up0263 },
+  { name: '0239_video_assets', up: up0239 },
+  { name: '0240_timetable_runs', up: up0240 },
+  { name: '0241_membership_start', up: up0241 },
+  { name: '0242_membership_pauses', up: up0242 },
+  { name: '0243_membership_request_rows', up: up0243 },
+  { name: '0244_membership_withdrawal', up: up0244 },
 ];

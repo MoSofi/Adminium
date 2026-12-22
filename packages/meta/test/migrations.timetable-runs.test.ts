@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * Wave 0250 (`timetable_runs`) and its repo, on every available dialect: each
+ * Wave 0240 (`timetable_runs`) and its repo, on every available dialect: each
  * ask leaves a new mark; a run is done with the mark it started with, so an
  * ask made meanwhile is still work; two first asks at once leave one row.
  */
@@ -12,7 +12,7 @@ import { TEST_DIALECTS, type TestDb } from './helpers/db.js';
 const CONNECTION = 'conn_01JZTIMETABLE0000000000000';
 
 for (const dialect of TEST_DIALECTS) {
-  describe.skipIf(!dialect.available)(`0250_timetable_runs [${dialect.name}]`, () => {
+  describe.skipIf(!dialect.available)(`0240_timetable_runs [${dialect.name}]`, () => {
     let t: TestDb;
     beforeEach(async () => {
       t = await dialect.make();

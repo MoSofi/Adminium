@@ -27723,6 +27723,18 @@
     "srcHash": "ab5d37af65ac",
     "status": "mt"
   },
+  "errors.VIDEO_HOURS_USED_UP": {
+    "status": "mt",
+    "srcHash": "dc128a3363d8"
+  },
+  "errors.VIDEO_UNAVAILABLE": {
+    "status": "mt",
+    "srcHash": "07cc44fcfd8f"
+  },
+  "errors.VIDEO_UNREACHABLE": {
+    "status": "mt",
+    "srcHash": "5590cd55f062"
+  },
   "errors.landing.assistant": {
     "status": "mt",
     "srcHash": "bd41553e190f"

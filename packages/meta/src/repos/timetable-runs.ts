@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * timetableRunsRepo — adminium_timetable_runs (0250): one row a connection
+ * timetableRunsRepo — adminium_timetable_runs (0240): one row a connection
  * with a weekly timetable, saying whether its dated rows are in step.
  *
  * ASKING IS A NEW MARK. A run reads the mark as it starts and writes it down

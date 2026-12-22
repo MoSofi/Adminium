@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * Wave 0261 — pauses a member makes themself.
+ * Wave 0242 — pauses a member makes themself.
  *
  * `adminium_membership_pauses`: one row per pause asked for: from which
  * renewal, to which day, whether its days are added to the minimum term, the

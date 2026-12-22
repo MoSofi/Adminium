@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * Wave 0263 — that a membership ended by a withdrawal.
+ * Wave 0244 — that a membership ended by a withdrawal.
  *
  * `adminium_memberships.withdrawal`: `contract`, withdrawn from inside the
  * legal period after it was made; `renewal`, inside the cooling-off after a

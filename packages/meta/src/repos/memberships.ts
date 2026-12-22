@@ -99,17 +99,17 @@ export interface Membership extends MemberTableName {
   cancelledBy: MembershipCancelledBy | null;
   /** When that cancel arrived (wave 0235). */
   cancelReceivedAt: number | null;
-  /** When it starts (wave 0260), where that is not when it was made; null otherwise. Read it through the server's `termStart`. */
+  /** When it starts (wave 0241), where that is not when it was made; null otherwise. Read it through the server's `termStart`. */
   startsAt: number | null;
-  /** The joining fee agreed, for a pay-link membership that starts later (wave 0260); null otherwise. */
+  /** The joining fee agreed, for a pay-link membership that starts later (wave 0241); null otherwise. */
   joiningFee: string | null;
-  /** That it ended by a withdrawal (wave 0263): from the contract, or from a renewal in its cooling-off; null for any other end. */
+  /** That it ended by a withdrawal (wave 0244): from the contract, or from a renewal in its cooling-off; null for any other end. */
   withdrawal: 'contract' | 'renewal' | null;
-  /** The day a member's own pause ends, when it resumes by itself (wave 0261); null for a pause staff made, or none. */
+  /** The day a member's own pause ends, when it resumes by itself (wave 0242); null for a pause staff made, or none. */
   pauseUntil: number | null;
-  /** What its pauses added to the minimum term, in milliseconds (wave 0261). Read it through the server's `minimumTermEnd`. */
+  /** What its pauses added to the minimum term, in milliseconds (wave 0242). Read it through the server's `minimumTermEnd`. */
   termMovedBy: number;
-  /** The row key of who pays (wave 0260), in the member's own table; null when the member does. */
+  /** The row key of who pays (wave 0241), in the member's own table; null when the member does. */
   payerKey: string | null;
   needsLook: boolean;
   needsLookReason: string | null;
@@ -301,7 +301,7 @@ export interface MembershipCancelRequest extends MemberTableName {
   note: string | null;
   decidedBy: string | null;
   decidedAt: number | null;
-  /** The app's row that tells it of the request (wave 0262); null where it keeps none, or until it is made. */
+  /** The app's row that tells it of the request (wave 0243); null where it keeps none, or until it is made. */
   rowKey: string | null;
   /** What that row says; null while there is none. */
   rowState: 'open' | 'decided' | null;
@@ -328,7 +328,7 @@ export interface MembershipPriceOffer {
 export const MEMBERSHIP_PAUSE_STATES = ['unpaid', 'booked', 'running', 'over', 'dropped'] as const;
 export type MembershipPauseState = (typeof MEMBERSHIP_PAUSE_STATES)[number];
 
-/** A pause a member asked for (wave 0261). */
+/** A pause a member asked for (wave 0242). */
 export interface MembershipPause {
   id: string;
   membershipId: string;
@@ -1457,7 +1457,7 @@ export function membershipsRepo(meta: MetaDb) {
       return affected(result.numUpdatedRows);
     },
 
-    // ─── Pauses a member makes (wave 0261) ──────────────────────────────────
+    // ─── Pauses a member makes (wave 0242) ──────────────────────────────────
 
     /** A pause asked for. Null while the membership has one open already: two asked at once are never both kept. */
     async addPause(input: Pick<MembershipPause, 'membershipId' | 'connectionId' | 'periods' | 'fromAt' | 'untilAt' | 'movesTerm' | 'fee' | 'currency'> & { state: 'unpaid' | 'booked' }, at: number = Date.now()): Promise<MembershipPause | null> {

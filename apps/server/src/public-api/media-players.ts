@@ -22,6 +22,16 @@
  * media link may send a player to (`routes/public/media.ts` hands an S3
  * store's films out by a minutes-long presigned address), and `blob:` for a
  * player that builds its stream in the page.
+ *
+ * ── A VIDEO SERVICE ────────────────────────────────────────────────────────
+ * When the operator set one (`ADMINIUM_VIDEO_URL`), its origin goes into
+ * `media-src` (a browser that plays HLS itself), `connect-src` (a player
+ * that reads the playlists and pieces with fetch) and `img-src` (a film's
+ * picture), on the same pages only. It comes from the operator's
+ * environment, never from a setting a Studio admin can change.
+ *
+ * An app's staff pages gain it in `connect-src` alone: a lesson editor sends
+ * its film straight to the service (`POST /video/uploads`), and plays none.
  */
 import { MEDIA_PLAYER_KEYS, type MediaPlayerKey } from '@adminium/meta';
 
@@ -56,33 +66,55 @@ export function isCustomerPage(path: string): boolean {
   return found !== null && found[1] !== 'staff' && found[1] !== 'customer';
 }
 
+/** An app's staff page: where an editor uploads a film from. */
+const STAFF_PAGE = /^\/apps\/[a-z][a-z0-9-]{1,79}\/(?:([a-z0-9][a-z0-9-]{0,62})\/)?staff(?:\/|$)/;
+
+/** Whether a request's path is a page of an app's staff side (never its customer side). */
+export function isStaffPage(path: string): boolean {
+  const found = STAFF_PAGE.exec(path);
+  return found !== null && found[1] !== 'staff' && found[1] !== 'customer';
+}
+
+/** A policy with origins added to one directive, started from `base` when the policy has none. */
+function withOrigins(policy: string, directive: string, base: string, origins: readonly string[]): string {
+  const found = new RegExp(`(^|;\\s*)${directive}\\s([^;]*)`).exec(policy);
+  if (found !== null) return policy.replace(found[0], `${found[0]} ${origins.join(' ')}`);
+  return `${policy.replace(/;\s*$/, '')}; ${directive} ${base} ${origins.join(' ')}`;
+}
+
+/** A staff page's policy with the video service in `connect-src`, where a film is uploaded to. */
+export function withVideoUpload(policy: string, video: readonly string[]): string {
+  return video.length === 0 ? policy : withOrigins(policy, 'connect-src', "'self'", video);
+}
+
 /**
  * A customer page's policy with its players in `frame-src` and its stores in
  * `media-src`. A policy that already says either keeps what it says and gains
  * the origins; one that says neither gains both, starting from `'self'`.
  */
-export function withMediaSources(policy: string, input: { frames: readonly string[]; media: readonly string[] }): string {
+export function withMediaSources(policy: string, input: { frames: readonly string[]; media: readonly string[]; video?: readonly string[] }): string {
   let out = policy;
   const add = (directive: string, base: string, origins: readonly string[]) => {
-    const found = new RegExp(`(^|;\\s*)${directive}\\s([^;]*)`).exec(out);
-    if (found !== null) {
-      out = out.replace(found[0], `${found[0]} ${origins.join(' ')}`);
-    } else {
-      out = `${out.replace(/;\s*$/, '')}; ${directive} ${base} ${origins.join(' ')}`;
-    }
+    out = withOrigins(out, directive, base, origins);
   };
+  const video = input.video ?? [];
   if (input.frames.length > 0) add('frame-src', "'self'", input.frames);
-  add('media-src', "'self' blob:", input.media);
+  add('media-src', "'self' blob:", [...input.media, ...video]);
+  if (video.length > 0) {
+    add('connect-src', "'self'", video);
+    add('img-src', "'self'", video);
+  }
   return out.replace(/\s+;/g, ';').replace(/\s{2,}/g, ' ').trim();
 }
 
 export interface MediaPolicy {
-  /** The policy a customer page goes out with. */
+  /** The policy an app's page goes out with; any other path keeps its own. */
   apply: (path: string, policy: string) => Promise<string>;
 }
 
 /** Players and store origins, read at most every `ttlMs` (a setting changed shows within it). */
-export function createMediaPolicy(deps: { players: () => Promise<readonly string[]>; storeOrigins: () => Promise<readonly string[]>; ttlMs?: number; now?: () => number }): MediaPolicy {
+export function createMediaPolicy(deps: { players: () => Promise<readonly string[]>; storeOrigins: () => Promise<readonly string[]>; videoOrigin?: string | null; ttlMs?: number; now?: () => number }): MediaPolicy {
+  const video = deps.videoOrigin === undefined || deps.videoOrigin === null ? [] : [deps.videoOrigin];
   const ttl = deps.ttlMs ?? 30_000;
   const now = deps.now ?? Date.now;
   let held: { at: number; frames: string[]; media: string[] } | null = null;
@@ -95,9 +127,11 @@ export function createMediaPolicy(deps: { players: () => Promise<readonly string
   return {
     async apply(path, policy) {
       // The engine's page policy only: a reply with a policy of its own (a sandboxed skin file) keeps it whole.
-      if (!isCustomerPage(path) || !policy.includes("default-src 'self'")) return policy;
+      if (!policy.includes("default-src 'self'")) return policy;
+      if (isStaffPage(path)) return withVideoUpload(policy, video);
+      if (!isCustomerPage(path)) return policy;
       const { frames, media } = await read();
-      return withMediaSources(policy, { frames, media });
+      return withMediaSources(policy, { frames, media, video });
     },
   };
 }

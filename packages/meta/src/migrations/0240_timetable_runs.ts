@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * Wave 0250 — what a connection's timetables still have to do.
+ * Wave 0240 — what a connection's timetables still have to do.
  *
  * A weekly slot saved, a closure lifted, a rule changed: each asks for the
  * dated rows to be brought into step, by one run per connection at a time.

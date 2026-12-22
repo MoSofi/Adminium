@@ -32,6 +32,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { DocumentRow, MetaDb, PublicSession, RecordRef } from '@adminium/meta';
 import {
   auditEntityKeyPart,
+  isId,
   CUSTOMER_KEY_PURPOSE,
   keyStaffBinding,
   MAIL_FILE_KIND,
@@ -169,7 +170,8 @@ import { fileIdAsked, fileIdOf, privateFileHeaders, privateFileParams, privateFi
 import { carriesMadeMark, madeMarkTag, readMarked } from '../../files/made-mark.js';
 import { mediaKey } from '../../public-api/media-token.js';
 import { createDurationCache } from '../../files/media-duration.js';
-import { registerMedia, type MediaFileOf } from './media.js';
+import { mediaPersonOf, registerMedia, type MediaFileOf, type MediaVideoOf } from './media.js';
+import type { VideoService } from '../../video/service.js';
 import {
   LINK_CODE_FAILURES_DAY,
   LINK_SESSION_IDLE_MS,
@@ -400,6 +402,8 @@ import { scrubUrlForLog } from '../../log-scrub.js';
 
 export interface PublicRoutesDeps {
   env: Env;
+  /** The streaming video service (`ADMINIUM_VIDEO_*`): a media column's `vid_` films play through it. */
+  video?: VideoService | undefined;
   meta: MetaDb;
   manager: ConnectionManager;
   /** Reads `publicApi.enabled` through a short-TTL cache — see `enabled.ts`. */
@@ -6539,7 +6543,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
       ref: string,
       rowId: string,
       column: string,
-    ): Promise<MediaFileOf | null | 'replied'> => {
+    ): Promise<MediaFileOf | MediaVideoOf | null | 'replied'> => {
       const found = await resolveResource(request, reply, ok, ref, 'read');
       if (found === null) return 'replied';
       if (!(found.resource.media ?? []).includes(column)) return null;
@@ -6571,11 +6575,19 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
       } catch {
         return null;
       }
+      const entityTable = auditEntityKeyPart(found.table.id);
+      const entityId = auditEntityKeyPart(pkLabel(found.table, pk));
+      // A film on the video service: played only for the record and column it was uploaded for.
+      if (typeof value === 'string' && isId(value.trim(), 'vid')) {
+        if (deps.video === undefined) return null;
+        const video = await deps.video.find(value.trim());
+        if (video === null || video.connectionId !== ok.key.connectionId || video.entityTable !== entityTable || video.entityId !== entityId || video.column !== column) return null;
+        await touchKey(ok.key.keyId);
+        return { kind: 'video', video, resource: found.resource, entityTable, entityId };
+      }
       const fileId = fileIdOf(value);
       if (fileId === null) return null;
       const file = await filesRepo(meta).findById(fileId);
-      const entityTable = auditEntityKeyPart(found.table.id);
-      const entityId = auditEntityKeyPart(pkLabel(found.table, pk));
       if (
         file === null ||
         file.kind === SHIPPING_LABEL_FILE_KIND ||
@@ -6600,6 +6612,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
       limiter,
       gate: (request, reply, limit) => gate(request, reply, limit),
       fileOf: mediaFileOf,
+      video: deps.video,
       keyById: async (keyId) => {
         const key = (await resolver.resolveId?.(keyId)) ?? null;
         return key === null ? null : withOpenDoors(meta, key);
@@ -8392,6 +8405,11 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         if (person === null) return reply;
         const now = Date.now();
         await sessions.endBySubject(person.subject, 'elsewhere', now);
+        // A film's token outlives the session it was handed to: the video service refuses this person's from now on.
+        if (deps.video !== undefined) {
+          const video = deps.video;
+          void video.revoke(mediaPersonOf(person.session)).catch((error: unknown) => request.log.warn({ err: error }, 'the video service did not hear "sign out everywhere"'));
+        }
         const address = person.row?.[person.claim.email];
         if (typeof address === 'string' && address !== '') await challenges.revokeLinks(linkSubject(hashAddress(addressSecret, address)), [ok.key.keyId], now);
         await auditWrite(request, ok, 'public.session.revoked-all', { ref: person.claim.ref });

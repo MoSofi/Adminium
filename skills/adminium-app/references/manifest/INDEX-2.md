@@ -50,7 +50,7 @@
 | `references/manifest/public-access--guests-uploads.md` | Public access — Guests' uploads | 4599 |
 | `references/manifest/public-access--an-add-on-s-rows-read-through-a-person-s-own-row.md` | Public access — An add-on's rows, read through a person's own row | 2528 |
 | `references/manifest/public-access--assets.md` | Public access — Assets | 1606 |
-| `references/manifest/public-access--media.md` | Public access — Media | 2353 |
+| `references/manifest/public-access--media.md` | Public access — Media | 4481 |
 | `references/manifest/public-access--availability.md` | Public access — Availability | 1991 |
 | `references/manifest/public-access--limits-on-a-stranger-s-create.md` | Public access — Limits on a stranger's create | 4808 |
 | `references/manifest/public-access--publickeys.md` | Public access — publicKeys | 3463 |
