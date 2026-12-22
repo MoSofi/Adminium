@@ -5538,7 +5538,7 @@
     },
     "rehearsal": {
       "title": "TEST · Répétition jusqu’à {time}",
-      "body": "Les commandes que vous passez dans vos applications sont des données d’exemple, et vous les payez par des paiements de test. Leurs e-mails vous sont envoyés. Retirer les données d’exemple les enlève toutes.",
+      "body": "Les commandes que vous passez dans vos applications sont des données d’exemple, et vous les payez par des paiements de test. Leurs e-mails vous sont envoyés. « Retirer les données d’exemple » les enlève, mais garde celles que vous avez saisies sur un écran du personnel sans les payer, sauf si vous en décidez autrement à ce moment-là.",
       "stop": "Arrêter la répétition"
     },
     "readers": {

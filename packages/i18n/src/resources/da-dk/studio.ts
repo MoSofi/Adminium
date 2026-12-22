@@ -5548,7 +5548,7 @@ export default {
     },
     "rehearsal": {
       "title": "TEST · Prøvekørsel til {time}",
-      "body": "Ordrer, du laver i dine apps, er eksempeldata, og du betaler for dem med testbetalinger. Deres e-mails kommer til dig. Fjern eksempeldata fjerner dem alle.",
+      "body": "Ordrer, du laver i dine apps, er eksempeldata, og du betaler for dem med testbetalinger. Deres e-mails kommer til dig. Fjern eksempeldata fjerner dem, men beholder dem, du har tastet på en personaleskærm og ikke betalt, medmindre du vælger andet dér.",
       "stop": "Stop prøvekørslen"
     },
     "readers": {

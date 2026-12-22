@@ -5548,7 +5548,7 @@ export default {
     },
     "rehearsal": {
       "title": "TEST · Zkouška zapnutá do {time}",
-      "body": "Objednávky, které ve svých aplikacích vytvoříte, jsou ukázková data a platíte je testovacími platbami. Jejich e-maily chodí vám. Odstranění ukázkových dat je všechny odebere.",
+      "body": "Objednávky, které ve svých aplikacích vytvoříte, jsou ukázková data a platíte je testovacími platbami. Jejich e-maily chodí vám. Odstranění ukázkových dat je odebere, ale ponechá ty, které jste zadali na obrazovce pro personál a nezaplatili, pokud tam nezvolíte jinak.",
       "stop": "Ukončit zkoušku"
     },
     "readers": {

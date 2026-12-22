@@ -5548,7 +5548,7 @@ export default {
     },
     "rehearsal": {
       "title": "TEST · Probelauf bis {time}",
-      "body": "Bestellungen, die Sie in Ihren Apps anlegen, sind Beispieldaten, und Sie bezahlen sie mit Testzahlungen. Ihre E-Mails gehen an Sie. Beispieldaten entfernen nimmt alles wieder weg.",
+      "body": "Bestellungen, die Sie in Ihren Apps anlegen, sind Beispieldaten, und Sie bezahlen sie mit Testzahlungen. Ihre E-Mails gehen an Sie. „Beispieldaten entfernen“ nimmt sie wieder weg, behält aber die, die Sie auf einer Mitarbeiterseite eingegeben und nicht bezahlt haben, außer Sie wählen es dort anders.",
       "stop": "Probelauf beenden"
     },
     "readers": {

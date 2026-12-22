@@ -5548,7 +5548,7 @@ export default {
     },
     "rehearsal": {
       "title": "TEST · Rehearsal on until {time}",
-      "body": "Orders you make in your apps are sample data, and you pay for them with test payments. Their e-mails come to you. Remove sample data takes them all away.",
+      "body": "Orders you make in your apps are sample data, and you pay for them with test payments. Their e-mails come to you. Remove sample data takes them away, but keeps those you typed on a staff screen and did not pay for, unless you choose otherwise there.",
       "stop": "Stop rehearsing"
     },
     "readers": {
