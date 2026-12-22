@@ -136,6 +136,7 @@ function mark(this: void): void {
   let active = Date.now();
   for (const kind of ['pointerdown', 'keydown', 'scroll']) window.addEventListener(kind, () => (active = Date.now()), { passive: true, capture: true });
   let newest: string | null | undefined;
+  let leaving: ReturnType<typeof setTimeout> | undefined;
   const ask = async (): Promise<void> => {
     if (document.hidden || Date.now() - active > 180_000) return;
     const answer = await fetch(`${base}/latest${newest == null ? '' : `?after=${newest}`}`, { credentials: 'same-origin' });
@@ -148,6 +149,13 @@ function mark(this: void): void {
       read.href = `${base}/outbox/${now.newest}`;
       showPanel(false);
       news.hidden = false;
+      // It lies on the page: it goes by itself, unless somebody is at it. The tab still leads there.
+      clearTimeout(leaving);
+      const leave = (): void => {
+        if (news.matches(':hover, :focus-within')) leaving = setTimeout(leave, 3000);
+        else news.hidden = true;
+      };
+      leaving = setTimeout(leave, 20_000);
     }
     newest = now.newest;
   };
