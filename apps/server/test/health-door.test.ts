@@ -97,6 +97,17 @@ describe.each(LEGS)('health answers — %s', (dialect, available) => {
     await w.set('guardian_links', 1, { state: 'active' });
   });
 
+  it.skipIf(!available)('are not a child’s to give, though the child signs in themself', async () => {
+    const [tom] = (await w.rows('people')).filter((row) => Number(row['id']) === 4);
+    const born = new Date(Date.now() - 14 * 365.25 * DAY).toISOString().slice(0, 10);
+    await w.set('people', 4, { born_on: born });
+    const given = await give('tom');
+    expect([given.statusCode, reason(given)]).toEqual([403, 'guardian-only']);
+    expect((await health('tom')).json()['data'].may).toMatchObject({ answer: false, why: 'guardian-only' });
+    expect(await answerOf(4)).toBeUndefined();
+    await w.set('people', 4, { born_on: tom!['born_on'] });
+  });
+
   it.skipIf(!available)('between sixteen and eighteen wait for both, and are read by no one on the staff until then', async () => {
     const given = await give('tom');
     expect(given.json()['data'].state).toBe('waiting');
