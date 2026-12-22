@@ -26,7 +26,9 @@
 import type { Kysely } from 'kysely';
 
 import type { SourceDatabase } from '../connections/manager.js';
-import type { SnapshotView } from '../crud/identifiers.js';
+import type { ResolvedColumn, SnapshotView } from '../crud/identifiers.js';
+import { readInstant } from '../crud/moments.js';
+import { venueDay } from '../crud/venue-time.js';
 
 export const STATEMENT_PERIODS = ['all', 'year', '12m'] as const;
 export type StatementPeriod = (typeof STATEMENT_PERIODS)[number];
@@ -91,8 +93,8 @@ export function periodBounds(period: StatementPeriod, today: string): { from: st
 
 /**
  * A driver's date as `YYYY-MM-DD`. Postgres and MySQL hand a `date` back as
- * a JavaScript Date at LOCAL midnight, so it is read with the local getters;
- * a timestamp keeps its day on the same terms. SQLite hands back the text.
+ * a JavaScript Date at LOCAL midnight, so it is read with the local getters.
+ * SQLite hands back the text. A moment is no date: `listedOn`.
  */
 export function dayOf(value: unknown): string | null {
   if (value === null || value === undefined || value === '') return null;
@@ -102,6 +104,18 @@ export function dayOf(value: unknown): string | null {
   }
   const text = String(value);
   return /^\d{4}-\d{2}-\d{2}/.test(text) ? text.slice(0, 10) : null;
+}
+
+/**
+ * The day a statement lists a row on. A plain day is itself; a MOMENT is the
+ * day it fell on at the venue, as every other document prints it
+ * (`subject.ts`): a payment that came in at half past midnight on New Year's
+ * Day in Berlin is this year's, whatever clock the server or UTC reads.
+ */
+function listedOn(column: Pick<ResolvedColumn, 'logicalType'> | undefined, value: unknown, timezone: string): string | null {
+  if (column?.logicalType !== 'timestamp' && column?.logicalType !== 'timestamptz') return dayOf(value);
+  const instant = readInstant(value);
+  return instant === null ? null : venueDay(instant, timezone);
 }
 
 /** Decimal text (or a number) → an integer at `SUM_SCALE` decimals; null when it is not one. */
@@ -187,6 +201,7 @@ async function readSource(
   source: StatementSource,
   clientKey: unknown,
   kind: Entry['kind'],
+  timezone: string,
   narrow?: Narrowing,
 ): Promise<Entry[]> {
   const table = view.table(source.table);
@@ -213,7 +228,7 @@ async function readSource(
     const rows = (await query.limit(PAGE).offset(offset).execute()) as Record<string, unknown>[];
     for (const row of rows) {
       if (!keptBy(row, source)) continue;
-      const date = dayOf(row[source.date]);
+      const date = listedOn(table.columns.get(source.date), row[source.date], timezone);
       const amount = scaled(row[source.amount]);
       // A row with no date or no amount has no place on a statement: it is a
       // draft the app has not dated, or an amount nobody has entered yet.
@@ -266,13 +281,15 @@ export async function readStatement(input: {
   period: StatementPeriod;
   /** Today on the connection's clock. */
   today: string;
+  /** The connection's clock: the day a row's moment is listed on. */
+  timezone: string;
   /** What a public reader may see of each source (see {@link Narrowing}). */
   narrow?: Narrowing | undefined;
 }): Promise<StatementRead> {
   const { from, to } = periodBounds(input.period, input.today);
   const entries = [
-    ...(await readSource(input.db, input.view, input.sources.documents, input.clientKey, 'document', input.narrow)),
-    ...(await readSource(input.db, input.view, input.sources.payments, input.clientKey, 'payment', input.narrow)),
+    ...(await readSource(input.db, input.view, input.sources.documents, input.clientKey, 'document', input.timezone, input.narrow)),
+    ...(await readSource(input.db, input.view, input.sources.payments, input.clientKey, 'payment', input.timezone, input.narrow)),
   ].filter((entry) => entry.date <= to);
 
   let opening = 0n;

@@ -48,7 +48,7 @@ import type { SourceDatabase } from '../../connections/manager.js';
 import { afterRecordWrite, lettingGoFiles } from '../../crud/after-record-write.js';
 import { slotInstant } from '../../crud/capacity-guard.js';
 import type { ResolvedColumn, ResolvedTable } from '../../crud/identifiers.js';
-import { venueClock, wallTimeToInstant } from '../../crud/venue-time.js';
+import { venueClock, venueDay, wallTimeToInstant } from '../../crud/venue-time.js';
 import { addDays, dayOf, type SettingReader } from '../../outbox/timing.js';
 import { ruleSettingReader } from '../setting-operands.js';
 import { keptRow, type Row } from '../../crud/mask.js';
@@ -88,13 +88,15 @@ export function assertWritable(table: ResolvedTable): void {
  * The dialect's own "now", written the way `crud/write-values.ts` says this
  * column's values are spelled. A `timestamptz` takes a zoned instant; a naive
  * `timestamp` takes the server-local wall clock, which is what the read side
- * hands back and therefore what an echo must write.
+ * hands back and therefore what an echo must write. A `date` takes today on
+ * the business's calendar (`timezone`, the connection's): UTC still reads
+ * yesterday half past midnight in Berlin.
  */
-export function nowValueFor(table: ResolvedTable, column: string, at: number): unknown {
+export function nowValueFor(table: ResolvedTable, column: string, at: number, timezone: string): unknown {
   const resolved = table.columns.get(column);
   const instant = new Date(at);
   if (resolved === undefined) return instant.toISOString();
-  if (resolved.logicalType === 'date') return instant.toISOString().slice(0, 10);
+  if (resolved.logicalType === 'date') return venueDay(instant, timezone);
   return normalizeWriteValue(resolved, instant.toISOString());
 }
 
@@ -124,6 +126,11 @@ interface ValueReads {
   zone: () => Promise<string>;
 }
 
+/** The clock of the business whose record the run is about. */
+export async function zoneOf(ctx: ActionContext): Promise<string> {
+  return (await connectionTenantConfig(ctx.meta, sourceOf(ctx).connectionId))?.timezone ?? 'UTC';
+}
+
 function readsOf(ctx: ActionContext): ValueReads {
   let reader: SettingReader | null = null;
   let zone: Promise<string> | null = null;
@@ -133,7 +140,7 @@ function readsOf(ctx: ActionContext): ValueReads {
       reader ??= ruleSettingReader(ctx.meta, source.db, source.view);
       return reader;
     },
-    zone: () => (zone ??= connectionTenantConfig(ctx.meta, sourceOf(ctx).connectionId).then((tenant) => tenant?.timezone ?? 'UTC')),
+    zone: () => (zone ??= zoneOf(ctx)),
   };
 }
 
@@ -233,7 +240,7 @@ export async function resolveValues(
       if (day === null && after.column !== undefined) notes.push(ctx.text.noDateFrom(column, after.column));
       out[column] = day;
     } else {
-      out[column] = nowValueFor(table, column, ctx.now);
+      out[column] = nowValueFor(table, column, ctx.now, await reads.zone());
     }
   }
   return out;
