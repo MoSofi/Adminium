@@ -1598,5 +1598,16 @@
     "action": "Otevřít {appName}",
     "used": "Už bylo použito? Ozvěte se nám a dáme to do pořádku.",
     "footer": "{appName}"
+  },
+  "childLoginAgain": {
+    "name": "Vlastní přihlášení dítěte, odesláno znovu",
+    "subject": "Přihlášení v {appName}",
+    "preheader": "Čeká na vás přihlášení.",
+    "heading": "Čeká na vás přihlášení",
+    "why": "Někdo se chtěl přihlásit v {appName} s touto e-mailovou adresou.",
+    "own": "Neznáte je, nebo chcete vlastní účet? Vytvořte si ho. To, co čeká, tím skončí.",
+    "ownAction": "Vytvořit vlastní účet",
+    "notice": "Každý odkaz funguje jednou. Nebyli jste to vy? Ignorujte tento e-mail a nic se nezmění.",
+    "footer": "{appName}"
   }
 }

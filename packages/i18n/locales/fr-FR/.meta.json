@@ -23339,6 +23339,42 @@
     "status": "mt",
     "srcHash": "026676090ebc"
   },
+  "email.childLoginAgain.footer": {
+    "status": "src",
+    "srcHash": "401110dbbabf"
+  },
+  "email.childLoginAgain.heading": {
+    "status": "mt",
+    "srcHash": "7e020692a735"
+  },
+  "email.childLoginAgain.name": {
+    "status": "mt",
+    "srcHash": "dccfcf957e47"
+  },
+  "email.childLoginAgain.notice": {
+    "status": "mt",
+    "srcHash": "480efdf48ea0"
+  },
+  "email.childLoginAgain.own": {
+    "status": "mt",
+    "srcHash": "3e5e0e2da538"
+  },
+  "email.childLoginAgain.ownAction": {
+    "status": "mt",
+    "srcHash": "1bc4c5742b53"
+  },
+  "email.childLoginAgain.preheader": {
+    "status": "mt",
+    "srcHash": "0aa950d1e279"
+  },
+  "email.childLoginAgain.subject": {
+    "status": "mt",
+    "srcHash": "303fee37c25a"
+  },
+  "email.childLoginAgain.why": {
+    "status": "mt",
+    "srcHash": "cf0414866496"
+  },
   "email.childLoginAsked.action": {
     "status": "mt",
     "srcHash": "bb1f60338925"

@@ -298,6 +298,29 @@ export function publicChallengesRepo(meta: MetaDb) {
       return row ?? null;
     },
 
+    /** Notes an open challenge under a second subject (the address it was sent to), so it is found by that too; gone with it. */
+    async noteUnder(subject: string, purpose: string, challenge: Pick<PublicChallenge, 'id' | 'keyId' | 'expiresAt'>, at: number = Date.now()): Promise<void> {
+      await db
+        .insertInto('adminium_public_challenges')
+        .values({ id: newId('pch'), keyId: challenge.keyId, ref: challenge.id, destinationHash: '', codeHash: '', attempts: 0, consumedAt: at, expiresAt: challenge.expiresAt, createdAt: at, sessionId: null, purpose, newDestinationEnc: null, subject, clearedAt: null })
+        .execute();
+    },
+
+    /** The challenges noted under a subject that are open still, newest first. One statement, whether there are any or none. */
+    async openUnder(subject: string, purpose: string, at: number = Date.now()): Promise<PublicChallenge[]> {
+      return await db
+        .selectFrom('adminium_public_challenges as note')
+        .innerJoin('adminium_public_challenges as c', 'c.id', 'note.ref')
+        .selectAll('c')
+        .where('note.subject', '=', subject)
+        .where('note.purpose', '=', purpose)
+        .where('c.consumedAt', 'is', null)
+        .where('c.expiresAt', '>', at)
+        .orderBy('c.createdAt', 'desc')
+        .orderBy('c.id', 'desc')
+        .execute();
+    },
+
     /** The session's open code for a purpose: not used, not expired. */
     async findOpen(sessionId: string, purpose: string, at: number = Date.now()): Promise<PublicChallenge | null> {
       const row = await db

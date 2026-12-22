@@ -1608,5 +1608,16 @@ export default {
     "action": "{appName} öffnen",
     "used": "Schon benutzt? Dann melden Sie sich bei uns, und wir bringen es in Ordnung.",
     "footer": "{appName}"
+  },
+  "childLoginAgain": {
+    "name": "Eigener Zugang eines Kindes, erneut gesendet",
+    "subject": "Anmeldung bei {appName}",
+    "preheader": "Ein Zugang wartet auf Sie.",
+    "heading": "Ein Zugang wartet auf Sie",
+    "why": "Jemand wollte sich mit dieser E-Mail-Adresse bei {appName} anmelden.",
+    "own": "Sie kennen die Person nicht oder möchten ein eigenes Konto? Dann legen Sie eines an. Was wartet, endet damit.",
+    "ownAction": "Eigenes Konto anlegen",
+    "notice": "Jeder Link funktioniert einmal. Das waren nicht Sie? Ignorieren Sie diese E-Mail, dann ändert sich nichts.",
+    "footer": "{appName}"
   }
 } as const;

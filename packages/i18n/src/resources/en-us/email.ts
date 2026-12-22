@@ -1608,5 +1608,16 @@ export default {
     "action": "Open {appName}",
     "used": "Used already? Then get in touch with us, and we will put it right.",
     "footer": "{appName}"
+  },
+  "childLoginAgain": {
+    "name": "A child’s own sign-in, sent again",
+    "subject": "Signing in at {appName}",
+    "preheader": "A sign-in is waiting for you.",
+    "heading": "A sign-in is waiting for you",
+    "why": "Somebody asked to sign in at {appName} with this email address.",
+    "own": "You don’t know them, or want an account of your own? Then make one. What is waiting ends with it.",
+    "ownAction": "Make my own account",
+    "notice": "Each link works once. Wasn’t it you who asked? Ignore this email, and nothing changes.",
+    "footer": "{appName}"
   }
 } as const;

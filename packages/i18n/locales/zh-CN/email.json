@@ -1598,5 +1598,16 @@
     "action": "打开 {appName}",
     "used": "已经被使用了？请联系我们，我们会处理。",
     "footer": "{appName}"
+  },
+  "childLoginAgain": {
+    "name": "孩子自己的登录（重新发送）",
+    "subject": "登录 {appName}",
+    "preheader": "有一个登录正在等您确认。",
+    "heading": "有一个登录正在等您确认",
+    "why": "有人请求使用此邮箱地址登录 {appName}。",
+    "own": "您不认识对方，或想要自己的账户？那就创建一个。等待中的登录将随之结束。",
+    "ownAction": "创建我自己的账户",
+    "notice": "每个链接只能使用一次。不是您本人请求的？忽略此邮件即可，不会有任何变化。",
+    "footer": "{appName}"
   }
 }

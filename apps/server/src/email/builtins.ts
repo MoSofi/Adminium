@@ -140,6 +140,8 @@ export const BUILTIN_EMAIL_TEMPLATE_KEYS = [
   'child-login',
   // The guardians of a child a sign-in was asked for: to which address, and how to take it back.
   'child-login-asked',
+  // Somebody asked to sign in with an address a child's sign-in waits for: that invitation again, or an account of their own.
+  'child-login-again',
   /*
    * A guest who deleted their details: told at the address they had, the
    * last email it receives — sent even when switched off (`always`).
@@ -294,8 +296,9 @@ export const BUILTIN_EMAIL_TEMPLATE_VARS: Readonly<
   'person-link-confirm': ['appName', 'name', 'email', 'confirmUrl', 'expiresInDays'],
   'sign-in-link': ['appName', 'link', 'code', 'minutes'],
   'surface-invite': ['appName', 'surfaceName', 'link', 'days'],
-  'child-login': ['appName', 'link', 'days', 'askedLine', 'keepsLine'],
+  'child-login': ['appName', 'link', 'ownLink', 'days', 'askedLine', 'keepsLine'],
   'child-login-asked': ['appName', 'link', 'days', 'whatLine'],
+  'child-login-again': ['appName', 'link', 'ownLink', 'askedLine'],
   // One of `keptLine` and `stoppedLine` holds a sentence (`detailsDeletedLines`), as above.
   'details-deleted': ['appName', 'name', 'heldLine', 'giftsLine', 'keptLine', 'stoppedLine'],
   /*
@@ -484,6 +487,7 @@ const VAR = {
   noteLine: '{{noteLine}}',
   askedLine: '{{askedLine}}',
   whatLine: '{{whatLine}}',
+  ownLink: '{{ownLink}}',
   keepsLine: '{{keepsLine}}',
   keepLine: '{{keepLine}}',
   previous: '{{previous}}',
@@ -1082,6 +1086,31 @@ export function childLoginAskedLines(t: Translate, input: { child: string | null
   };
 }
 
+/** The line an invitation sent again opens with: who asked for the sign-in that waits. */
+export function childLoginAgainLines(t: Translate, input: { by: string | null }): { askedLine: string } {
+  return { askedLine: childLoginLines(t, input).askedLine };
+}
+
+function childLoginAgainTemplate(t: Translate): BuiltinEmailTemplate {
+  return {
+    key: 'child-login-again',
+    name: t('email:childLoginAgain.name', { defaultValue: 'A child’s own sign-in, sent again' }),
+    subject: t('email:childLoginAgain.subject', { appName: VAR.appName, defaultValue: 'Signing in at {appName}' }),
+    preheader: t('email:childLoginAgain.preheader', { defaultValue: 'A sign-in is waiting for you.' }),
+    category: 'transactional',
+    blocks: [
+      heading(t('email:childLoginAgain.heading', { defaultValue: 'A sign-in is waiting for you' })),
+      paragraph('why', t('email:childLoginAgain.why', { appName: VAR.appName, defaultValue: 'Somebody asked to sign in at {appName} with this email address.' })),
+      paragraph('asked', VAR.askedLine),
+      button(t('email:childLogin.action', { defaultValue: 'Yes, sign me in' }), VAR.link),
+      paragraph('own', t('email:childLoginAgain.own', { defaultValue: 'You don’t know them, or want an account of your own? Then make one. What is waiting ends with it.' })),
+      buttonAs('own-action', t('email:childLoginAgain.ownAction', { defaultValue: 'Make my own account' }), VAR.ownLink),
+      paragraph('notice', t('email:childLoginAgain.notice', { defaultValue: 'Each link works once. Wasn’t it you who asked? Ignore this email, and nothing changes.' })),
+    ],
+    footer: t('email:childLoginAgain.footer', { appName: VAR.appName, defaultValue: '{appName}' }),
+  };
+}
+
 function childLoginAskedTemplate(t: Translate): BuiltinEmailTemplate {
   return {
     key: 'child-login-asked',
@@ -1114,6 +1143,8 @@ function childLoginTemplate(t: Translate): BuiltinEmailTemplate {
       paragraph('how', t('email:childLogin.how', { defaultValue: 'Press the button to say yes. From then on you sign in with this email address.' })),
       paragraph('keeps', VAR.keepsLine),
       button(t('email:childLogin.action', { defaultValue: 'Yes, sign me in' }), VAR.link),
+      paragraph('own', t('email:childLoginAgain.own', { defaultValue: 'You don’t know them, or want an account of your own? Then make one. What is waiting ends with it.' })),
+      buttonAs('own-action', t('email:childLoginAgain.ownAction', { defaultValue: 'Make my own account' }), VAR.ownLink),
       paragraph('notice', t('email:childLogin.notice', { days: VAR.days, defaultValue: 'The link works once, for {days} days. Don’t know what this is? Ignore this email, and nothing changes.' })),
     ],
     footer: t('email:childLogin.footer', { appName: VAR.appName, defaultValue: '{appName}' }),
@@ -2131,6 +2162,7 @@ export function builtinEmailTemplates(t: Translate): BuiltinEmailTemplate[] {
     surfaceInviteTemplate(t),
     childLoginTemplate(t),
     childLoginAskedTemplate(t),
+    childLoginAgainTemplate(t),
     detailsDeletedTemplate(t),
     paymentLinkTemplate(t),
     paymentReceiptTemplate(t),

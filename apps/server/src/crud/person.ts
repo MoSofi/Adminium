@@ -97,6 +97,11 @@ export interface ResolvePersonInput {
   /** The person table's columns a NEW person is filled with (never a found one). */
   fill: Readonly<Row>;
   context: WriteContext;
+  /**
+   * An invitation waits for this address that makes it somebody's who is on file (a child's own sign-in): nobody is
+   * made for it, or the invitation would find the address taken. The write goes on with its link empty, as for a look-alike.
+   */
+  waits?: boolean | undefined;
 }
 
 export interface ResolvedPerson {
@@ -191,6 +196,8 @@ export async function resolvePerson(input: ResolvePersonInput): Promise<Resolved
   if (exact.length === 1) return { link: exact[0]![key], made: null };
   // Only a look-alike — another case, spaces kept, a collation's twin (or, on a table that lost its unique index, two): nobody is linked.
   if (candidates.length > 0) return { link: null, made: null };
+
+  if (input.waits === true) return { link: null, made: null };
 
   // 4. Made, through the one write path.
   let made: Row;

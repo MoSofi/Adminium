@@ -106,6 +106,14 @@ From `login.age` (or its setting), the guardian may give the child a sign-in:
   The page's own sign-in page does it (`peekLink` greets them).
 - Another address takes the first link back.
 - An address somebody signs in with already is sent nothing, and the answer is the same.
+- **Typed on the sign-in page instead**: while the invitation waits, a public create or change with
+  [`identity`](/reference/manifest/) makes nobody for its address (the row is written with its link
+  empty), and `POST /public/claim/link` sends the invitation again after answering. The answers are
+  the ones every address gets. An address is sent three of these mails in a quarter of an hour and
+  ten a day, the first one included; after that nothing is sent. Sending again never makes the
+  invitation last longer.
+- Each of these mails also offers **an account of the reader's own**, good for a day, which ends every
+  invitation that waits for the address. So nobody keeps an address from its owner by inviting it.
 - **Every guardian of the child is mailed** that a sign-in was asked for, with the address half hidden.
   Until it is used, any of them takes it back: `DELETE` on the same address (`takeBackLogin`). The link
   in `GET /public/guardians` carries `loginAsked` while one waits, so the page can show it with a
