@@ -23,6 +23,11 @@ import { onSpecialRows, removeSpecialRows, type SpecialFilesDeps } from './rows.
 const specialMarks = (deps: SpecialFilesDeps) =>
   deps.meta.db.selectFrom('adminium_schema_overrides').select(['connectionId', 'tableName']).where('op', '=', 'table.special' as never).where('status', '=', 'active').execute();
 
+/** Whether any database here has a special table. */
+export async function anySpecial(meta: SpecialFilesDeps['meta']): Promise<boolean> {
+  return (await meta.db.selectFrom('adminium_schema_overrides').select('id').where('op', '=', 'table.special' as never).where('status', '=', 'active').limit(1).executeTakeFirst()) !== undefined;
+}
+
 export async function forgetOlderCopies(deps: SpecialFilesDeps): Promise<number> {
   const { db } = deps.meta;
   let taken = 0;

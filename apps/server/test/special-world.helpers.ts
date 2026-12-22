@@ -69,6 +69,8 @@ export interface StudioWorld {
   signIn(email: string, name: string): Promise<void>;
   /** The headers a signed-in person's page sends. */
   sessionHeaders(who: string): Record<string, string>;
+  /** Another server started over the same stores, as after a restart or a restored backup: how many rows each table holds once it is ready. It ends the pools it shares, so it comes last. */
+  restart(refs: string[]): Promise<number[]>;
   /** Everything the meta store holds, as text: where nothing said of anybody's health may be. */
   metaText(): Promise<string>;
   close(): Promise<void>;
@@ -191,6 +193,13 @@ export async function studioWorld(dialect: Dialect, opts: { logger?: Logger } = 
       served.composed.app.inject({ method, url, remoteAddress: fresh(), headers: { cookie: staff[who]!.cookie, ...headers }, ...(payload === undefined ? {} : { payload: payload as Doc }) }) as never,
     data: (ref, rest = '') => `/api/v1/data/${conn}/${encodeURIComponent(id[ref]!)}${rest}`,
     sweep: (now = Date.now()) => sweepHealth({ meta: h.meta, manager: h.manager, installs: () => installs.fresh(), now: () => now }),
+    restart: async (refs) => {
+      const again = await servePublic(h as never, null, { ADMINIUM_DATA_DIR: h.dataDir });
+      const counts: number[] = [];
+      for (const ref of refs) counts.push((await db.selectFrom(real(ref)).selectAll().execute()).length);
+      await again.close();
+      return counts;
+    },
     metaText: async () => {
       const tables = (await h.meta.db.introspection.getTables()).map((table) => table.name).filter((name) => name.startsWith('adminium_'));
       const out: string[] = [];

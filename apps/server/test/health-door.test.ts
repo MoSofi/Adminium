@@ -326,4 +326,13 @@ describe.each(LEGS)('health answers — %s', (dialect, available) => {
     expect(Object.values(gone).reduce((sum, n) => sum + n, 0)).toBe(2);
     expect(await w.rows('health_answers')).toHaveLength(0);
   });
+
+  it.skipIf(!available)('that were due are gone once a server has started, before it answers anybody: a restored backup is cleaned first', async () => {
+    // Last: a server that stops ends the pools it shares with this one.
+    await w.signIn('paul@mail.example', 'paul');
+    expect((await give('paul')).statusCode).toBe(200);
+    const { db } = await w.h.manager.data(w.h.connectionId);
+    await db.updateTable(w.id['health_answers']! as never).set({ confirmed_at: w.stamp(Date.now() - 400 * DAY) } as never).where('person_key' as never, '=', '6' as never).execute();
+    expect(await w.restart(['health_answers', 'health_consents'])).toEqual([0, 0]);
+  });
 });

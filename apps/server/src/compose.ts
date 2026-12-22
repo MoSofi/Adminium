@@ -586,7 +586,7 @@ import { sweepFormAnswers } from './forms/answers.js';
 import { sweepHealth } from './health/sweep.js';
 import { eraseSpecialOf, specialHeldOf } from './special/person.js';
 import { createProofRows } from './special/proofs.js';
-import { emptyAbandoned, forgetOlderCopies } from './special/older.js';
+import { anySpecial, emptyAbandoned, forgetOlderCopies } from './special/older.js';
 import { createSpecialRemover } from './special/remove.js';
 import { privacyNoticeReady } from './privacy/business.js';
 import { retireDeletedRow, retireDroppedTables, SHIPPING_LABELS_SWEEP_CRON, SHIPPING_LABELS_SWEEP_NAME, sweepLabelFiles } from './shipping/labels.js';
@@ -827,6 +827,8 @@ export const FORM_ANSWERS_SWEEP_CRON = '45 3 * * *';
 /** Health answers and proofs past their time: every hour, so that nothing is kept a day longer than was said. */
 export const SPECIAL_SWEEP_NAME = 'special.sweep';
 export const SPECIAL_SWEEP_CRON = '20 * * * *';
+/** How long a start waits for the first of them. */
+const SPECIAL_SWEEP_AT_START_MS = 8_000;
 
 /** Daily: a chat add-on's conversations whose last message is older than its keeping time, with their messages and choices (`chat/transcripts.ts`). */
 export const CHAT_TRANSCRIPTS_SWEEP_NAME = 'chat-transcripts-sweep';
@@ -1740,6 +1742,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   };
   app.decorate('proofRows', proofRows);
   const sweepSpecial = async (): Promise<void> => {
+    // Nearly every server keeps no special table: one small question, and nothing more is read.
+    if (!(await anySpecial(meta))) return;
     const answers = await sweepHealth(specialRows);
     const proofs = await proofRows.sweep();
     await forgetOlderCopies(specialRows);
@@ -1747,7 +1751,11 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     if (Object.keys(answers).length > 0 || proofs > 0 || abandoned > 0) app.log.info({ answers, proofs, abandoned }, 'special rows sweep');
   };
   app.addHook('onReady', async () => {
-    await sweepSpecial().catch((error: unknown) => app.log.error({ err: error }, 'special rows: the pass at start failed; it runs again within the hour'));
+    const pass = sweepSpecial().catch((error: unknown) => app.log.error({ err: error }, 'special rows: the pass at start failed; it runs again within the hour'));
+    // A database that does not answer holds nobody's answers out either: the server starts, and the pass goes on beside it.
+    let timer: NodeJS.Timeout | undefined;
+    await Promise.race([pass, new Promise<void>((resolve) => (timer = setTimeout(resolve, SPECIAL_SWEEP_AT_START_MS)))]);
+    clearTimeout(timer);
   });
   const formsFiles = createFormsFiles({ uploads: publicUploads, installs: () => addOnInstalls.fresh(), data: (connectionId) => manager.data(connectionId), log: app.log });
   // A guest's file for an app's file column: held for the public write that names it, then that row's own.
