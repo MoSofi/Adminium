@@ -187,6 +187,10 @@
     "status": "mt",
     "srcHash": "2427b83d967a"
   },
+  "addOns.books.notice.slowGapBody": {
+    "status": "mt",
+    "srcHash": "729b1a93be05"
+  },
   "addOns.books.notice.slowTitle": {
     "status": "mt",
     "srcHash": "477f424fa60e"

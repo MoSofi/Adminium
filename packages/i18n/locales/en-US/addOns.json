@@ -69,6 +69,7 @@
       "holdPaused": "Sending was paused by hand. It goes on when someone turns it on again.",
       "slowTitle": "{company} has not taken anything for six hours",
       "slowBody": "The bookkeeping service is busy or cannot be reached. What waits is kept and goes by itself. Nothing is sent twice.",
+      "slowGapBody": "This server stood still for more than a day, and it cannot find out what was sent to your books meanwhile. Nothing is sent until it can. If that does not work for a day, you will be asked.",
       "slowAppTitle": "Some records could not be read for the books",
       "slowAppBody": "For six hours, not everything that belongs in {company} could be collected. It is tried again every ten minutes. Check the connection to your database.",
       "needsTitle": "{count, plural, one {One entry for the books needs you} other {# entries for the books need you}}",

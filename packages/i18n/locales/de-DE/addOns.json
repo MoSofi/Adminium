@@ -69,6 +69,7 @@
       "holdPaused": "Das Senden wurde von Hand angehalten. Es geht weiter, wenn es jemand wieder einschaltet.",
       "slowTitle": "{company} hat seit sechs Stunden nichts angenommen",
       "slowBody": "Der Buchhaltungsdienst ist überlastet oder nicht erreichbar. Was wartet, bleibt erhalten und geht von selbst. Nichts wird doppelt gesendet.",
+      "slowGapBody": "Dieser Server stand mehr als einen Tag still und kann nicht herausfinden, was inzwischen an Ihre Buchhaltung gesendet wurde. Bis dahin wird nichts gesendet. Gelingt es einen Tag lang nicht, werden Sie gefragt.",
       "slowAppTitle": "Einige Datensätze konnten für die Buchhaltung nicht gelesen werden",
       "slowAppBody": "Seit sechs Stunden konnte nicht alles gesammelt werden, was zu {company} gehört. Es wird alle zehn Minuten neu versucht. Prüfen Sie die Verbindung zu Ihrer Datenbank.",
       "needsTitle": "{count, plural, one {Ein Eintrag für die Buchhaltung braucht Sie} other {# Einträge für die Buchhaltung brauchen Sie}}",

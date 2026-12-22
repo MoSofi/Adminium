@@ -79,6 +79,7 @@ export default {
       "holdPaused": "Odesílání bylo ručně pozastaveno. Bude pokračovat, až ho někdo znovu zapne.",
       "slowTitle": "{company} už šest hodin nic nepřijala",
       "slowBody": "Účetní služba je přetížená nebo nedostupná. Co čeká, zůstane uložené a odejde samo. Nic se neposílá dvakrát.",
+      "slowGapBody": "Tento server stál déle než den a nedaří se mu zjistit, co se mezitím odeslalo do vašeho účetnictví. Do té doby se nic neposílá. Pokud se to nepodaří celý den, zeptáme se vás.",
       "slowAppTitle": "Některé záznamy pro účetnictví nešlo přečíst",
       "slowAppBody": "Už šest hodin nešlo sebrat vše, co patří do {company}. Zkouší se to znovu každých deset minut. Zkontrolujte připojení k databázi.",
       "needsTitle": "{count, plural, one {Jeden záznam pro účetnictví vás potřebuje} few {# záznamy pro účetnictví vás potřebují} many {# záznamu pro účetnictví vás potřebuje} other {# záznamů pro účetnictví vás potřebuje}}",

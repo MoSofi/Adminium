@@ -79,6 +79,7 @@ export default {
       "holdPaused": "发送已被手动暂停。有人重新开启后会继续。",
       "slowTitle": "{company} 已有六小时没有接收任何内容",
       "slowBody": "记账服务繁忙或无法访问。等待中的内容会保留并自动发送。不会重复发送。",
+      "slowGapBody": "此服务器停止运行超过一天，目前无法查明这段时间向您的账簿发送了什么。在查明之前不会发送任何内容。如果一天内仍无法查明，将会询问您。",
       "slowAppTitle": "部分用于记账的记录无法读取",
       "slowAppBody": "六小时以来，未能收集到属于 {company} 的全部内容。每十分钟会重试一次。请检查数据库连接。",
       "needsTitle": "{count, plural, other {有 # 条记账条目需要您处理}}",

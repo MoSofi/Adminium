@@ -69,6 +69,7 @@
       "holdPaused": "L’envoi a été mis en pause à la main. Il reprendra quand quelqu’un le réactivera.",
       "slowTitle": "{company} n’a rien accepté depuis six heures",
       "slowBody": "Le service de comptabilité est saturé ou injoignable. Ce qui attend est conservé et partira tout seul. Rien n’est envoyé deux fois.",
+      "slowGapBody": "Ce serveur est resté arrêté plus d’une journée et n’arrive pas à savoir ce qui a été envoyé à votre comptabilité entre-temps. Rien n’est envoyé d’ici là. Si cela échoue pendant une journée, la question vous sera posée.",
       "slowAppTitle": "Des enregistrements n’ont pas pu être lus pour la comptabilité",
       "slowAppBody": "Depuis six heures, tout ce qui revient à {company} n’a pas pu être réuni. Un nouvel essai a lieu toutes les dix minutes. Vérifiez la connexion à votre base de données.",
       "needsTitle": "{count, plural, one {Une écriture pour la comptabilité a besoin de vous} many {# écritures pour la comptabilité ont besoin de vous} other {# écritures pour la comptabilité ont besoin de vous}}",

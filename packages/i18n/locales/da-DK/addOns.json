@@ -69,6 +69,7 @@
       "holdPaused": "Afsendelsen er sat på pause i hånden. Den går videre, når nogen slår den til igen.",
       "slowTitle": "{company} har ikke taget imod noget i seks timer",
       "slowBody": "Regnskabstjenesten har travlt eller kan ikke nås. Det, der venter, bliver gemt og går af sig selv. Intet sendes to gange.",
+      "slowGapBody": "Denne server stod stille i mere end et døgn og kan ikke finde ud af, hvad der i mellemtiden blev sendt til dit regnskab. Intet sendes, før den kan. Lykkes det ikke i et døgn, bliver du spurgt.",
       "slowAppTitle": "Nogle poster kunne ikke læses til regnskabet",
       "slowAppBody": "I seks timer kunne ikke alt, der hører til {company}, samles. Der prøves igen hvert tiende minut. Tjek forbindelsen til din database.",
       "needsTitle": "{count, plural, one {En post til regnskabet har brug for dig} other {# poster til regnskabet har brug for dig}}",
