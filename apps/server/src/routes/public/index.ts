@@ -166,7 +166,7 @@ import { askedChildLogin, childLoginOf, childLoginsFor, endChildLoginsFor, keepS
 import { countFamilyMail, familyMailSubject } from '../../public-api/family-mail.js';
 import { invitationExpired } from '../../crud/guardian-links.js';
 import { gatedReadOf } from '../../public-api/gated-read.js';
-import { firstAccessOf, gatedColumns, holdingOf, holdingRow, type HoldsAnswer } from '../../public-api/holds.js';
+import { firstAccessOf, gatedColumns, holdingNames, holdingOf, holdingRow, type HoldsAnswer } from '../../public-api/holds.js';
 import { addressesOf, hashToken, normaliseToken, stillOpen, tokenClaimOf, tokenSessionOpen, type TokenClaim, type TokenGrant } from '../../public-api/token-claim.js';
 import { addOnSettingsParams, addOnSettingsReply, publicAddOnSettings } from '../../public-api/add-on-settings.js';
 import { createClassroomIndex, seatsFor, type ClassroomIndex } from '../../public-api/classrooms.js';
@@ -859,12 +859,11 @@ function rowsOfAddress(resource: CompiledResource, table: ResolvedTable, address
 /**
  * Of the columns a caller sent, those naming a row that this entry holds to what its caller may see (`namesShown`):
  * none on an entry that does not ask, or one that goes a way of its own (with a parent, or a create with rows below
- * it). What the entry's own gate judges of a new row is the gate's.
+ * it). Of a new row, `gate` leaves out what the entry's own gate answered for this person: which rows it may name.
  */
-function namesToShow(view: SnapshotView, table: ResolvedTable, resource: CompiledResource, sent: Readonly<Record<string, unknown>>, values: Row, making: boolean): string[] {
+function namesToShow(view: SnapshotView, table: ResolvedTable, resource: CompiledResource, sent: Readonly<Record<string, unknown>>, values: Row, gate: HoldsAnswer | null): string[] {
   if (resource.namesShown !== true || parentOf(resource) !== null) return [];
-  const judged = making && resource.holds !== undefined ? gatedColumns(resource.holds) : [];
-  return Object.keys(sent).filter((column) => (values[column] ?? null) !== null && !judged.includes(column) && foreignKeyOf(view, table.id, column) !== null);
+  return Object.keys(sent).filter((column) => (values[column] ?? null) !== null && !holdingNames(gate, column) && foreignKeyOf(view, table.id, column) !== null);
 }
 
 /**
@@ -4492,7 +4491,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
           values[seatPlace.spec.invited] = new Date().toISOString();
         }
         // What the row names is a row its writer may see, asked before anything is read through it.
-        const unseen = await unseenName(ok, found, values, namesToShow(found.view, found.table, found.resource, request.body.values, values, true));
+        const unseen = await unseenName(ok, found, values, namesToShow(found.view, found.table, found.resource, request.body.values, values, found.holding));
         if (unseen !== null) {
           if (guessing) spendMiss(request, ok, unseen);
           return fail(reply, 400, 'PUBLIC_WRITE_REFUSED', 'That write was refused.', unseen.params);
@@ -4840,7 +4839,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
          * written, so a row that does not exist and one they may not see answer alike. What the row names already may
          * stay, and a row that is not theirs is told as such below.
          */
-        const naming = namesToShow(found.view, found.table, found.resource, request.body.values, values, false);
+        const naming = namesToShow(found.view, found.table, found.resource, request.body.values, values, null);
         if (naming.length > 0) {
           let query = found.db.selectFrom(found.table.id).selectAll();
           for (const [column, value] of Object.entries(pk)) query = query.where(found.db.dynamic.ref(column), '=', value as never);
@@ -5531,10 +5530,10 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         let preparedUpdates;
         // What each row names is a row its writer may see, as for one row: asked before anything is read through it.
         for (const { index, values } of inserts) {
-          if ((await unseenName(ok, found, values, namesToShow(found.view, table, resource, rows[index] ?? {}, values, true))) !== null) return fail(reply, 400, 'PUBLIC_WRITE_REFUSED', 'That write was refused.');
+          if ((await unseenName(ok, found, values, namesToShow(found.view, table, resource, rows[index] ?? {}, values, found.holding))) !== null) return fail(reply, 400, 'PUBLIC_WRITE_REFUSED', 'That write was refused.');
         }
         for (const { index, pk, values } of updates) {
-          const naming = namesToShow(found.view, table, resource, rows[index] ?? {}, values, false);
+          const naming = namesToShow(found.view, table, resource, rows[index] ?? {}, values, null);
           const stored = naming.length === 0 ? null : await loadInScope(pk);
           if (stored !== null && (await unseenName(ok, found, { ...stored, ...values }, naming.filter((column) => !sameValue(stored[column], values[column])))) !== null) return fail(reply, 400, 'PUBLIC_WRITE_REFUSED', 'That write was refused.');
         }

@@ -36,7 +36,7 @@
 | `references/manifest/public-access--rows-visible-with-their-parent.md` | Public access — Rows visible with their parent | 5980 |
 | `references/manifest/public-access--a-create-with-its-child-rows.md` | Public access — A create with its child rows | 5159 |
 | `references/manifest/public-access--dry-runs-price-checks-and-retries.md` | Public access — Dry runs, price checks and retries | 1764 |
-| `references/manifest/public-access--a-caller-names-only-rows-they-may-see.md` | Public access — A caller names only rows they may see | 1703 |
+| `references/manifest/public-access--a-caller-names-only-rows-they-may-see.md` | Public access — A caller names only rows they may see | 2113 |
 | `references/manifest/public-access--a-person-found-by-address.md` | Public access — A person found by address | 2502 |
 | `references/manifest/public-access--a-consent-tick.md` | Public access — A consent tick | 5235 |
 | `references/manifest/public-access--a-box-for-texts.md` | Public access — A box for texts | 4158 |

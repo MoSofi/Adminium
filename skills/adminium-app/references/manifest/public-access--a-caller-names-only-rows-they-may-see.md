@@ -17,7 +17,12 @@ a create, a change, a replace and a batch, and there is no word to write for it.
 - A column whose table no entry of the key reads takes no value at all from a caller. The manifest
   check warns of each: add an entry that reads the table, or take the column out of `writable`. The
   table people sign in by shows each person their own row alone, so it is no way to name others.
-- The column an entry's own gate judges on a new row (`holds.via`) is judged by the gate.
+- On a new row, a column whose rows the entry's own gate says (`holds.via`, or the `row` every one of
+  its sources matches) is judged by the gate. Where a source opens every row, as for a host, the
+  column is asked like any other.
+- An entry opened by a code (`unlockBy`) shows the rows whose code was typed, and a row a person
+  names by its number counts as shown when that entry would open it: naming one tells that it exists.
+  Keep such numbers out of what a caller writes where that matters.
 
 An app written for an older Adminium is asked this on a create with rows below it, one with a retry
 key (`clientKey`) or the other order words, and one seen with a parent. Where an entry names rows open

@@ -19,8 +19,9 @@ import {
   PHONE_SIDE,
   PUBLIC_PICTURE_MAX_BYTES,
 } from './schema.js';
-import { heldColumns, plainTextLengthWarnings, type ChildEntry, type PublicAccess } from './public-access.js';
+import { heldColumns, namedByHolds, plainTextLengthWarnings, type ChildEntry, type PublicAccess } from './public-access.js';
 import { ledgerIndexIssues } from './ledger-indexes.js';
+import { emptyMailWarnings } from './outbox-readers.js';
 import { tableShapeIssues } from './table-shapes.js';
 import { NAMES_SHOWN_FLOOR, namesOnlyShown } from './words.js';
 
@@ -230,6 +231,8 @@ export function manifestWarnings(manifest: Manifest): ManifestIssue[] {
   // What a caller names: a row only holders see that nobody asks about, or one no entry shows them.
   const naming = namesOnlyShown(manifest) ? unreadReferenceWarnings : gatedReferenceWarnings;
   out.push(...naming(manifest.publicAccess ?? [], manifest.requiredSchema?.tables ?? []));
+  // A mail by the clock that lists its reader's own rows, sent also when there are none.
+  for (const warning of emptyMailWarnings(manifest.outbox, manifest.emailTemplates ?? [])) out.push({ path: warning.path.map(String).join('.'), message: warning.message });
   // A picture visitors see, in a column that takes files larger than one served to them.
   out.push(...pictureSizeWarnings(manifest.publicAccess ?? [], manifest.requiredSchema?.tables ?? []));
   // A capped balance worked out from a formula whose columns stay open while the capped rows exist.
@@ -263,10 +266,10 @@ export function gatedReferenceWarnings(publicAccess: readonly PublicAccess[], ta
     const changes = entry.methods.includes('PATCH') || entry.methods.includes('PUT');
     if (!makes && !changes) return;
     const judged = entry.holds === undefined ? [] : heldColumns(entry.holds);
+    const named = entry.holds === undefined ? [] : namedByHolds(entry.holds);
     for (const column of namingColumns(entry, tables)) {
-      const byGate = judged.includes(column.ref);
-      const made = makes && !byGate;
-      const changed = changes && !(byGate && entry.holds?.changes === true);
+      const made = makes && !named.includes(column.ref);
+      const changed = changes && !(judged.includes(column.ref) && entry.holds?.changes === true);
       const readers = readersOf(publicAccess, entry, column.references);
       // Rows anyone may list tell nobody anything.
       if ((!made && !changed) || !readers.some((one) => one.holds !== undefined) || readers.some(readByAll)) continue;
@@ -289,13 +292,18 @@ export function gatedReferenceWarnings(publicAccess: readonly PublicAccess[], ta
 export function unreadReferenceWarnings(publicAccess: readonly PublicAccess[], tables: readonly NamingTable[]): ManifestIssue[] {
   const out: ManifestIssue[] = [];
   publicAccess.forEach((entry, e) => {
-    if (entry.visibleWith !== undefined || !entry.methods.some((method) => method === 'POST' || method === 'PATCH' || method === 'PUT')) return;
+    const makes = entry.methods.includes('POST');
+    const changes = entry.methods.includes('PATCH') || entry.methods.includes('PUT');
+    if (entry.visibleWith !== undefined || (!makes && !changes)) return;
     const judged = entry.holds === undefined ? [] : heldColumns(entry.holds);
+    const named = entry.holds === undefined ? [] : namedByHolds(entry.holds);
     for (const column of namingColumns(entry, tables)) {
       const readers = readersOf(publicAccess, entry, column.references);
       // The table people sign in by, read through their own row alone: they can name nobody else.
       const themselves = readers.length > 0 && readers.every((one) => one.claim !== undefined);
-      if (judged.includes(column.ref) || (readers.length > 0 && !themselves)) continue;
+      // The gate says it itself of a new row, and a row held through its own columns never changes them.
+      const asked = (makes && !named.includes(column.ref)) || (changes && !(judged.includes(column.ref) && entry.holds?.changes === true));
+      if (!asked || (readers.length > 0 && !themselves)) continue;
       out.push({
         path: `publicAccess.${String(e)}.writable`,
         message:

@@ -24,6 +24,10 @@ const text = (ref: string, maxLength: number, more: Doc = {}) => ({ ref, type: '
 const fk = (ref: string, references: string, more: Doc = {}) => ({ ref, type: 'fk', references, ...more });
 const COVER = { membership: { table: 'memberships', cover: { table: 'plan_spaces', plan: 'plan_id', column: 'space_id', row: 'space_id' } } };
 const MINE = { table: 'customers', column: 'customer_id' };
+const seat = { table: 'seats', by: 'customer_id', where: [{ column: 'role', in: ['in'] }], match: { column: 'post_id', row: 'post_id' } };
+const host = { table: 'crew', by: 'customer_id', where: [{ column: 'role', in: ['host'] }] };
+/** A gate that says which posts, for somebody with a seat, and lets a host in whatever the post. */
+const replies = (...rows: Doc[]): Doc => mine('replies', { methods: ['POST'], writable: ['post_id', 'body'], holds: { rows } });
 const mine = (table: string, more: Doc): Doc => ({ table, select: ['id'], level: 'verified', claimedBy: MINE, ...more });
 
 function manifest(floor = NAMES_SHOWN_FLOOR, change?: (entries: Doc[]) => void): Doc {
@@ -37,6 +41,9 @@ function manifest(floor = NAMES_SHOWN_FLOOR, change?: (entries: Doc[]) => void):
     { ref: 'notes', columns: [pk, text('body', 80)] },
     { ref: 'flags', columns: [pk, fk('customer_id', 'customers'), fk('post_id', 'posts', { nullable: true }), fk('voucher_id', 'vouchers', { nullable: true }), fk('note_id', 'notes', { nullable: true }), text('why', 80, { nullable: true })] },
     { ref: 'hidden_people', columns: [pk, fk('customer_id', 'customers'), fk('hidden_id', 'customers')] },
+    { ref: 'crew', columns: [pk, fk('customer_id', 'customers'), text('role', 20)] },
+    { ref: 'seats', columns: [pk, fk('customer_id', 'customers'), fk('post_id', 'posts'), text('role', 20)] },
+    { ref: 'replies', columns: [pk, fk('customer_id', 'customers'), fk('post_id', 'posts'), text('body', 80)] },
     { ref: 'bills', columns: [pk, fk('customer_id', 'customers'), fk('voucher_id', 'vouchers'), text('retry', 64, { unique: true })] },
   );
   doc['frontends'] = [
@@ -71,6 +78,13 @@ describe('what the check says', () => {
     expect(warnings('0.4.11', (entries) => entries.push({ table: 'posts', name: 'open', methods: ['GET'], select: ['id'] }))).toEqual([]);
   });
 
+  it('of a gate only what it says itself: a way in that opens every row says nothing of the row named', () => {
+    const of = (floor: string, ...rows: Doc[]) => warnings(floor, (entries) => { entries.push(replies(...rows)); }).filter((one) => one.startsWith('"replies.'));
+    expect(of('0.4.11', seat)).toEqual([]);
+    expect(of('0.4.11', host, seat)).toEqual([expect.stringMatching(/^"replies\.post_id" names a row of "posts"/)]);
+    expect(of(NAMES_SHOWN_FLOOR, host, seat)).toEqual([]);
+  });
+
   it('from it on: a row no entry of the key shows, and nothing of the rest', () => {
     expect(warnings(NAMES_SHOWN_FLOOR)).toEqual([expect.stringMatching(/^"flags\.note_id" names a row of "notes", and no entry of the same key reads that table/)]);
     // Somebody else, named in the table people sign in by.
@@ -91,7 +105,7 @@ describe.each(LEGS)('what a caller names is a row they may see — %s', (dialect
 
   beforeAll(async () => {
     if (!available) return;
-    h = await installInvoicing(dialect, manifest());
+    h = await installInvoicing(dialect, manifest(NAMES_SHOWN_FLOOR, (entries) => { entries.push(replies(host, seat)); }));
     const tables = (JSON.parse(JSON.stringify((await snapshotsRepo(h.meta).latest(h.connectionId))!.schema)) as { tables: { id: string; name: string }[] }).tables;
     const membersTable = tables.find((one) => one.name === 'memberships')!.id;
     await mailReady(h.meta);
@@ -175,6 +189,20 @@ describe.each(LEGS)('what a caller names is a row they may see — %s', (dialect
     idOf(await make({ post_id: 2 }, mia));
     // Naming none is asked nothing.
     idOf(await make({ why: 'Nothing' }, ola));
+  });
+
+  it.skipIf(!available)('a create behind a gate: what the gate says, and for whom it opens in full, what they may see', async () => {
+    const reply = (post: number, session: string) => send('POST', '/records/replies_verified', { values: { post_id: post, body: 'Hi' } }, session);
+    await h.rows(`insert into seats (id, customer_id, post_id, role) values (1, 2, 1, 'in'), (2, 3, 2, 'in')`);
+    expect((await reply(1, noor)).status).toBe(201);
+    expect((await reply(2, noor)).status, 'no seat there').toBe(403);
+    expect((await reply(2, ola)).status, 'the gate itself gives it').toBe(201);
+    await h.rows(`insert into crew (id, customer_id, role) values (1, 2, 'host')`);
+    expect((await reply(3, noor)).status).toBe(201);
+    const none = await reply(999, noor);
+    expect(none.status, none.text).toBe(400);
+    expect(await reply(2, noor), 'a host names a post they may not see').toEqual(none);
+    expect(await count('replies')).toBe(3);
   });
 
   it.skipIf(!available)('a change and a replace', async () => {

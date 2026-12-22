@@ -8,3 +8,4 @@ What a customer names is a row they may see, in an app written for this version.
 - Raising an app's `minAdminiumVersion` to 0.4.12: the manifest check names every column a customer writes that points at a table no entry of that key reads, since each such value is refused from then on.
 - For every app: where a list shows the rows of the address a person proved (`heldBy`), a create that is checked takes only those rows. Until now it took any row of that table.
 - The manifest check no longer takes a list with `filters` for one that shows every row.
+- A row behind a typed code (`unlockBy`) may still be named by its number.

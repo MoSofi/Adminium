@@ -423,6 +423,20 @@ export function holdingRow(answer: HoldsAnswer, values: Readonly<Record<string, 
   return keeps(answer.filter, values);
 }
 
+/**
+ * Whether the answer itself says which rows a column may name, whichever way the row was let in. A gate that opens to
+ * somebody in full says nothing of a column, and one that only shuts some rows (`requires`) says nothing of the rest.
+ */
+export function holdingNames(answer: HoldsAnswer | null, column: string): boolean {
+  return answer?.kind === 'only' && names(answer.filter, column);
+}
+
+function names(filter: RecordFilter, column: string): boolean {
+  if ('and' in filter) return filter.and.some((one) => names(one, column));
+  if ('or' in filter) return filter.or.length > 0 && filter.or.every((one) => names(one, column));
+  return filter.column === column && filter.op === 'in' && filter.negate !== true;
+}
+
 function keeps(filter: RecordFilter, values: Readonly<Record<string, unknown>>): boolean {
   if ('and' in filter) return filter.and.every((one) => keeps(one, values));
   if ('or' in filter) return filter.or.some((one) => keeps(one, values));

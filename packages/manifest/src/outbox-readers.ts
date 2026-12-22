@@ -190,6 +190,23 @@ function exceptIssues(except: readonly Except[], table: string, box: BoxShape, i
   return out;
 }
 
+/** The most lists of a reader's own rows one language of a template has. */
+const listsOf = (template: TemplateShape | undefined): number =>
+  Math.max(0, ...Object.values(template?.locales ?? {}).map((content) => content.blocks.filter((block) => readerRowsOf(block) !== null).length));
+
+/** Advice about a mail sent by the clock that lists what its reader may read, and goes all the same when that is nothing. */
+export function emptyMailWarnings(box: BoxShape | undefined, templates: readonly TemplateShape[]): ReferenceIssue[] {
+  return (box?.producers ?? []).flatMap((producer, p) => {
+    if ((producer as { every?: unknown }).every === undefined || producer.readsAs !== undefined || producer.onlyWithRows === true) return [];
+    const key = box?.kinds[producer.kind];
+    if (listsOf(templates.find((template) => template.key === key)) === 0) return [];
+    return [{
+      path: ['outbox', 'producers', p, 'every'],
+      message: `the email "${String(key)}" lists its reader's own rows, and goes also to somebody who has none, such as a member who left: say onlyWithRows, unless its other words are for them too`,
+    }];
+  });
+}
+
 /** Everything wrong with the outbox's words for a reader, and with the lists its templates read as one. */
 export function readerMailIssues(
   input: { entries: readonly EntryShape[]; box: BoxShape; templates: readonly TemplateShape[]; index: TableIndex; unlisted: (table: string, column: string) => string | null },
@@ -198,8 +215,6 @@ export function readerMailIssues(
   const out: ReferenceIssue[] = [];
   const links = box.links ?? {};
   const templateOf = (kind: string) => templates.find((template) => template.key === box.kinds[kind]);
-  const listsOf = (template: TemplateShape | undefined): number =>
-    Math.max(0, ...Object.values(template?.locales ?? {}).map((content) => content.blocks.filter((block) => readerRowsOf(block) !== null).length));
 
   (box.producers ?? []).forEach((producer, p) => {
     const at = (...rest: Path): Path => ['outbox', 'producers', p, ...rest];

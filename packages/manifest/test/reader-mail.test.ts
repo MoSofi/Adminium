@@ -72,6 +72,16 @@ describe('a mail judged for its reader', () => {
     ).toBe('');
   });
 
+  it('is warned of where a mail by the clock goes to somebody with nothing to read', () => {
+    const warned = (change: (doc: Doc) => void = () => undefined) => {
+      const doc = readerMail();
+      change(doc);
+      return validateManifest(doc).warnings.filter((one) => one.message.includes('say onlyWithRows'));
+    };
+    expect(warned()).toEqual([]);
+    expect(warned((doc) => delete producer(doc, 'weekly')['onlyWithRows'])).toEqual([{ path: expect.stringMatching(/^outbox\.producers\.\d+\.every$/), message: expect.stringContaining('goes also to somebody who has none') }]);
+  });
+
   it('orders and bounds a list only by what the entry shows', () => {
     expect(said((doc) => (from(doc)['orderBy'] = 'hidden.desc'))).toContain('the entry "feed" does not show "hidden"');
     expect(said((doc) => (from(doc)['since'] = { column: 'title', days: 7 }))).toContain('"posts.title" is no date');

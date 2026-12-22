@@ -2,6 +2,13 @@
 
 # Manifest spec: Emails — outbox
 
+```json
+{ "block": "email.rows",
+  "data": { "from": { "entry": "posts", "since": { "column": "posted_at", "days": 7 }, "orderBy": "score.desc", "limit": 10,
+                      "except": [{ "is": "author_id" }] },
+            "row": { "title": "{{row.title}}", "meta": "{{row.posted_at.date}}" } } }
+```
+
 The rows are the ones this reader would see on that entry's page now, with its filters, its claim, its parent and its
 `holds`. `since` keeps the last 1 to 60 days, `orderBy` is a column (`score.desc` for downwards), `limit` at most 50.
 `under: { "link", "via" }` keeps the rows whose `via` column names the row one of the outbox's links names (the answers

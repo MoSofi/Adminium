@@ -4744,7 +4744,7 @@ draft hidden a minute ago. From Adminium 0.4.12 a producer and a list are judged
 |---|---|
 | `readsAs` | The `name` of a public entry on the customer key. The message goes only if its reader may read the row it is about through that entry, asked **when the message goes**. The template then prints of that row only what the entry's `select` lists, and what the entry withholds from this reader is empty. |
 | `except` | 1 to 4 lines naming who gets none. `{ "is" }`: whoever a column of the producing row names (its writer). `{ "table", "person", "other", "is" }`: everybody with a row of `table` whose `person` is them and whose `other` is what that column names (they hid the writer). Asked when the message is queued, and again when it goes if the message links that row. |
-| `onlyWithRows` | `true`: not sent when every list of the reader's own rows in it (below) is empty. |
+| `onlyWithRows` | `true`: not sent when every list of the reader's own rows in it (below) is empty. Say it on a mail by the clock (`every`): somebody whose membership ended may still be on file, and would get its fixed words alone. The manifest check warns where it is missing. |
 
 A list of the reader's own rows is an `email.rows` block whose `from` names an entry:
 
@@ -6471,7 +6471,12 @@ a create, a change, a replace and a batch, and there is no word to write for it.
 - A column whose table no entry of the key reads takes no value at all from a caller. The manifest
   check warns of each: add an entry that reads the table, or take the column out of `writable`. The
   table people sign in by shows each person their own row alone, so it is no way to name others.
-- The column an entry's own gate judges on a new row (`holds.via`) is judged by the gate.
+- On a new row, a column whose rows the entry's own gate says (`holds.via`, or the `row` every one of
+  its sources matches) is judged by the gate. Where a source opens every row, as for a host, the
+  column is asked like any other.
+- An entry opened by a code (`unlockBy`) shows the rows whose code was typed, and a row a person
+  names by its number counts as shown when that entry would open it: naming one tells that it exists.
+  Keep such numbers out of what a caller writes where that matters.
 
 An app written for an older Adminium is asked this on a create with rows below it, one with a retry
 key (`clientKey`) or the other order words, and one seen with a parent. Where an entry names rows open

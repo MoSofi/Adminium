@@ -1880,6 +1880,14 @@ export function heldColumns(holds: Holds): string[] {
   return [...out];
 }
 
+/** Of those, the columns whose rows the gate says itself whichever way it opens: a source that opens every row says nothing of any. */
+export function namedByHolds(holds: Holds): string[] {
+  if (holds.via !== undefined) return [holds.via.column];
+  const ways = [...(holds.membership === undefined ? [] : [holds.membership.cover?.row]), ...(holds.rows ?? []).map((source) => source.match?.row)];
+  const [first] = ways;
+  return first !== undefined && ways.every((one) => one === first) ? [first] : [];
+}
+
 /**
  * The rows a gate is held by, as a writer outside the public door meets them:
  * each table a holds source reads rows of (an enrolment, a credit, an
