@@ -46,6 +46,24 @@ for (const dialect of TEST_DIALECTS) {
       expect(await links.put(key(''), values(), null, T0)).toBeNull();
     });
 
+    it('keeps who was handed it, the last time each, and ends all one person was handed', async () => {
+      const links = statusLinksRepo(meta());
+      for (const row of ['5', '6', '7']) await links.put(key(row), values({ tokenHash: `copied-${row}` }), null, T0);
+      await links.noteCopy('copied-5', 'usr_one', T0);
+      await links.noteCopy('copied-5', 'usr_two', T0 + 1);
+      await links.noteCopy('copied-5', 'usr_one', T0 + 2);
+      await links.noteCopy('copied-6', 'usr_one', T0);
+      await links.noteCopy('copied-7', 'usr_two', T0);
+      expect(await links.copies('copied-5')).toEqual([{ userId: 'usr_one', copiedAt: T0 + 2 }, { userId: 'usr_two', copiedAt: T0 + 1 }]);
+      expect(await links.copiedBy('usr_one')).toBe(2);
+      expect(await links.endCopiedBy('usr_one')).toBe(2);
+      expect(await links.copiedBy('usr_one')).toBe(0);
+      expect(await links.byHash('copied-7')).not.toBeNull();
+      expect((await links.after('', 50)).map((link) => link.tokenHash)).toContain('copied-7');
+      await links.tidy(0);
+      expect(await links.copies('copied-5')).toEqual([]);
+    });
+
     it('ends with its row, on that table of that database only, and is forgotten with its year or its install', async () => {
       const links = statusLinksRepo(meta());
       await links.put(key('4'), values(), null, T0);

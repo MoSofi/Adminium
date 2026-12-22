@@ -71,6 +71,7 @@ export const NEVER_ARCHIVED_TABLES: readonly string[] = [
   'adminium_calendar_feeds',
   // The same of a status page's link: ended ones stay ended, and it is sealed to this server's secret.
   'adminium_status_links',
+  'adminium_status_link_copies',
   // Push channels: their secrets are this server's, and a copy must not answer for them.
   'adminium_calendar_channels',
   // The server operator's verdicts on uploaded packages: never a file's word. A restore holds each package again.

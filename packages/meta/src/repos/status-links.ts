@@ -103,12 +103,57 @@ export function statusLinksRepo(meta: MetaDb) {
       return Number(gone.numDeletedRows);
     },
 
+    /** The links in the order of their hashes, after one: every one of them, a batch at a time. */
+    async after(tokenHash: string, limit: number): Promise<StatusLink[]> {
+      return (await db.selectFrom(table).selectAll().where('tokenHash', '>', tokenHash).orderBy('tokenHash').limit(limit).execute()).map(read);
+    },
+
+    /** Notes that a member of staff was handed a link; handed it again, the last time counts. */
+    async noteCopy(tokenHash: string, userId: string, at: number): Promise<void> {
+      try {
+        await db.insertInto('adminium_status_link_copies').values({ tokenHash, userId, copiedAt: at }).execute();
+      } catch (error) {
+        if (!isDuplicateKeyError(error)) throw error;
+        await db.updateTable('adminium_status_link_copies').set({ copiedAt: at }).where('tokenHash', '=', tokenHash).where('userId', '=', userId).execute();
+      }
+    },
+
+    /** Who was handed a link, the latest first. */
+    async copies(tokenHash: string): Promise<{ userId: string; copiedAt: number }[]> {
+      const rows = await db.selectFrom('adminium_status_link_copies').select(['userId', 'copiedAt']).where('tokenHash', '=', tokenHash).orderBy('copiedAt', 'desc').orderBy('userId').execute();
+      return rows.map((row) => ({ userId: row.userId, copiedAt: Number(row.copiedAt) }));
+    },
+
+    /** How many live links one person was handed. */
+    async copiedBy(userId: string): Promise<number> {
+      const row = await db
+        .selectFrom(table)
+        .select((eb) => eb.fn.countAll().as('n'))
+        .where('tokenHash', 'in', (eb) => eb.selectFrom('adminium_status_link_copies').select('tokenHash').where('userId', '=', userId))
+        .executeTakeFirst();
+      return Number(row?.n ?? 0);
+    },
+
+    /** Ends every live link one person was handed: whoever is to have one is given a new one. How many. */
+    async endCopiedBy(userId: string): Promise<number> {
+      const gone = await db
+        .deleteFrom(table)
+        .where('tokenHash', 'in', (eb) => eb.selectFrom('adminium_status_link_copies').select('tokenHash').where('userId', '=', userId))
+        .executeTakeFirst();
+      return Number(gone.numDeletedRows);
+    },
+
     /** Forgets the links made before `before`, and those of installs that are gone. The door refuses both already. */
     async tidy(before: number): Promise<number> {
       const gone = await db
         .deleteFrom(table)
         .where((eb) => eb.or([eb('createdAt', '<', before), eb('installId', 'not in', eb.selectFrom('adminium_manifests').select('id'))]))
         .executeTakeFirst();
+      // Who copied a link is kept as long as the link.
+      await db
+        .deleteFrom('adminium_status_link_copies')
+        .where('tokenHash', 'not in', (eb) => eb.selectFrom(table).select('tokenHash'))
+        .execute();
       return Number(gone.numDeletedRows);
     },
   };

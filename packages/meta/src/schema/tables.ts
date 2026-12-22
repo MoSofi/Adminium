@@ -3024,6 +3024,13 @@ export interface AdminiumStatusLinksTable {
   createdBy: string | null;
 }
 
+/** Which member of staff was last handed which status link, and when (0260). */
+export interface AdminiumStatusLinkCopiesTable {
+  tokenHash: string;
+  userId: string;
+  copiedAt: Ts;
+}
+
 // waves 0125–0128 — SMS: the account, text consent, inbound events, deliveries
 
 /** The server's one SMS provider account (0125). */
@@ -4223,6 +4230,7 @@ export interface MetaDB {
   adminium_shipping_track_events: AdminiumShippingTrackEventsTable;
   adminium_calendar_feeds: AdminiumCalendarFeedsTable;
   adminium_status_links: AdminiumStatusLinksTable;
+  adminium_status_link_copies: AdminiumStatusLinkCopiesTable;
   adminium_sms_accounts: AdminiumSmsAccountsTable;
   adminium_text_stop_list: AdminiumTextStopListTable;
   adminium_text_consent_log: AdminiumTextConsentLogTable;
@@ -4392,6 +4400,7 @@ export const META_TABLE_NAMES = [
   'adminium_shipping_track_events',
   'adminium_calendar_feeds',
   'adminium_status_links',
+  'adminium_status_link_copies',
   'adminium_sms_accounts',
   'adminium_text_stop_list',
   'adminium_text_consent_log',
