@@ -276,10 +276,28 @@ for (const [dialect, available] of LEGS) {
       await settingsRepo(s.meta).set('system.publicOrigin', 'https://shop.crumbandco.de');
       await s.rows(`INSERT INTO ${real('orders')} (id, number, email, total, balance, status) VALUES (11, 'C-11', 'kit@crumbandco.de', 2.00, 2.00, 'paying')`);
       const ref = { kind: 'profile' as const, connectionId: s.connectionId, tableName: s.t('orders'), rowKey: '11' };
-      const minted = await mintLink(s.meta, linkSealFromSecret(TEST_SECRET), { payable: ref, mode: 'test', createdBy: null }, Date.now());
-      const page = await s.app.inject({ method: 'GET', url: `/pay/api/${minted.token}`, headers: { cookie: s.cookie['owner']!, host: 'evil.example' } });
-      expect(page.statusCode, page.body).toBe(200);
-      expect(page.json()).toMatchObject({ back: { url: 'https://shop.crumbandco.de/apps/counter/customer/orders', app: 'Counter' } });
+      const seal = linkSealFromSecret(TEST_SECRET);
+      const pageOf = async (mode: 'live' | 'test') => {
+        const minted = await mintLink(s.meta, seal, { payable: ref, mode, createdBy: null }, Date.now());
+        const page = await s.app.inject({ method: 'GET', url: `/pay/api/${minted.token}`, headers: { cookie: s.cookie['owner']!, host: 'evil.example' } });
+        expect(page.statusCode, page.body).toBe(200);
+        return page.json() as Record<string, unknown>;
+      };
+      // A customer's link: the address the operator set.
+      expect(await pageOf('live')).toMatchObject({ test: false, back: { url: 'https://shop.crumbandco.de/apps/counter/customer/orders', app: 'Counter' } });
+      // A signed-in person's test link: a path, with no address in it, on the host their session is on.
+      expect(await pageOf('test')).toMatchObject({ test: true, back: { url: '/apps/counter/customer/orders', app: 'Counter' } });
+
+      // Back from the service with the money taken: the same address, though the link was replaced since.
+      const live = await mintLink(s.meta, seal, { payable: ref, mode: 'live', createdBy: null }, Date.now());
+      const attempts = paymentAttemptsRepo(s.meta);
+      const nonce = `nonce-${dialect}-live-back`.padEnd(22, 'x').slice(0, 22);
+      const attempt = (await attempts.create({ provider: 'payments-stripe', mode: 'live', accountId: 'acct', payable: ref, payableLabel: 'C-11', amount: '2.00', currency: 'EUR', linkId: live.link.id, nonce, createdBy: null }))!;
+      await attempts.move(attempt.id, 'open', { providerRef: `cs_${dialect}_live_back` });
+      await attempts.move(attempt.id, 'succeeded', { takenAmount: '2.00', takenCurrency: 'EUR', paymentRef: `pi_${dialect}_live_back` });
+      await mintLink(s.meta, seal, { payable: ref, mode: 'live', createdBy: null }, Date.now());
+      const back = await s.app.inject({ method: 'GET', url: `/pay/api/back/${nonce}`, headers: { host: 'evil.example' } });
+      expect(back.json()).toMatchObject({ state: 'paid', payable: null, back: { url: 'https://shop.crumbandco.de/apps/counter/customer/orders', app: 'Counter' }, attempt: { receiptSent: null } });
     });
 
     it("a rehearsal: the orders a payments manager makes are sample rows, and a test payment on one is written like a real one", async () => {

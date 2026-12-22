@@ -17,6 +17,11 @@ its `@ref`).
 "sampleData": { "file": "seeds/school.sample.json", "memberships": true }
 ```
 
+Each is made on the day its row says the person joined (Adminium 0.4.11): the moment the terms were
+accepted (`legal.acceptedAt`), else its start, else the first day of its first period. The 14 days
+to withdraw and a minimum term count from there. A sign-up still `pending`, or a row that names no
+such day, is made when the sample is added.
+
 A test membership is never renewed, charged or mailed by the daily run, and opens a members-only
 entry only to a person rehearsing. A row that does not read (no plan, a status the map does not
 name, a customer who holds one there already) is left as a row and said in the server's log.

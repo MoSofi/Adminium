@@ -558,7 +558,8 @@ import { createLinkRights, paymentLinksRoutes } from './routes/payments/links.js
 import { paymentLinkEmailRoutes } from './routes/payments/link-email.js';
 import { paymentPanelRoutes } from './routes/payments/panel.js';
 import { consentRoutes, emailColumnOf } from './routes/consent/index.js';
-import { queuePaymentReceipt, receiptSentFor } from './payments/emails.js';
+import { queuePaymentReceipt } from './payments/emails.js';
+import { createReceiptMail } from './payments/receipt-mail.js';
 import { mailDoorRoutes } from './routes/mail-door/index.js';
 import { calendarFeedDoor, calendarFeedRoutes } from './routes/calendar-feed/index.js';
 import { leaveRoutes } from './routes/leave/index.js';
@@ -5592,7 +5593,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     networkFeatures: env.ADMINIUM_NETWORK_FEATURES,
     desktop: env.ADMINIUM_RUNTIME === 'desktop',
     trustProxy: env.ADMINIUM_TRUST_PROXY,
-    receiptSent: (attempt) => receiptSentFor(meta, attempt),
+    receiptSent: createReceiptMail({ meta, sources: paymentSources, outboxes: () => outboxProducers.live(), secret: env.ADMINIUM_SECRET }),
     providerFor: paymentProviderLookup,
     cardTesting,
     // An install's own settings name its business while Studio's Legal texts have none.

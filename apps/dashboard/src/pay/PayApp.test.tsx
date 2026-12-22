@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '@adminium/i18n/react';
 
 import type { PayPage } from './api.js';
-import { BACK_AFTER_MS, monogram, PayApp } from './PayApp.js';
+import { BACK_AFTER_MS, monogram, PayApp, RECEIPT_POLL_MS } from './PayApp.js';
 import { initPayWords } from './words.js';
 
 const SHOP = { name: 'Crumb & Co.', email: 'hello@crumbandco.de', phone: '+49 30 1234567', hasLogo: false };
@@ -168,6 +168,39 @@ describe('the pay page', () => {
     cleanup();
   });
 
+  it('says nothing of a receipt while it is not known, asks again shortly, and then says what it is told', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const attempt = { provider: 'demo', amount: '120.00', at: 1, receiptSent: null };
+      const ask = async () => {
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(RECEIPT_POLL_MS + 10);
+        });
+      };
+      const said = () => [screen.queryByText('A receipt is on its way to your email.') !== null, screen.queryByText('Ask Crumb & Co. if you need a receipt.') !== null];
+      answers['/pay/api/back/abcdefghijklmnop'] = pageOf({ state: 'paid', ways: [], attempt });
+      await show({ kind: 'back', nonce: 'abcdefghijklmnop', left: false });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      expect(screen.getAllByText('Thank you. Your payment of €120.00 arrived.').length).toBeGreaterThan(0);
+      expect(said()).toEqual([false, false]);
+      // An answer that no longer reads "paid" does not take the page from the customer.
+      answers['/pay/api/back/abcdefghijklmnop'] = pageOf({ state: 'unknown', ways: [], attempt: null });
+      await ask();
+      expect(screen.getAllByText('Thank you. Your payment of €120.00 arrived.').length).toBeGreaterThan(0);
+      answers['/pay/api/back/abcdefghijklmnop'] = pageOf({ state: 'paid', ways: [], attempt: { ...attempt, receiptSent: true } });
+      await ask();
+      expect(said()).toEqual([true, false]);
+      // Known now: not asked again.
+      answers['/pay/api/back/abcdefghijklmnop'] = pageOf({ state: 'paid', ways: [], attempt: { ...attempt, receiptSent: false } });
+      await ask();
+      expect(said()).toEqual([true, false]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   describe('taking the customer back to the app once paid', () => {
     const back = { url: 'https://order.crumbandco.de/orders', app: 'Online Ordering' };
     const attempt = { provider: 'payments-paypal', amount: '120.00', at: 1, receiptSent: true };
@@ -219,6 +252,14 @@ describe('the pay page', () => {
     it('goes back to an app served from this server too', async () => {
       const own = { url: 'https://pay.crumbandco.de/apps/online-shop/customer/o', app: 'Online Shop' };
       await showAndWait(pageOf({ state: 'paid', ways: [], back: own, attempt }));
+      await waitPast();
+      expect(replace).toHaveBeenCalledWith(own.url);
+    });
+
+    it('goes back to a path on the host the page is on: a test payment, made by a signed-in person', async () => {
+      const own = { url: '/apps/online-shop/customer/o', app: 'Online Shop' };
+      await showAndWait(pageOf({ state: 'paid', ways: [], back: own, attempt }));
+      expect(screen.getByTestId('pay-back').getAttribute('href')).toBe(own.url);
       await waitPast();
       expect(replace).toHaveBeenCalledWith(own.url);
     });

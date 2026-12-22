@@ -236,7 +236,8 @@ rehearsing** on the TEST band.
 
 While it is on, for you alone:
 
-- The app shows **Pay now**, and its pay page takes test payments only.
+- The app shows **Pay now**, and its pay page takes test payments only. Once paid, it takes you back
+  to the app on this server's address (Adminium 0.4.11).
 - Every row you make, on the app's customer screens or its staff screens, is sample data.
   **Remove sample data** takes it all away. A test payment is written into the app's tables like
   a real one, but only on such a row; a test payment never reaches a real order.
