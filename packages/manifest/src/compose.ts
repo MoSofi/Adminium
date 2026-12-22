@@ -60,6 +60,7 @@ const BLOCK_PARTS: ReadonlyArray<{ file: string; fields: readonly string[]; whol
   { file: 'people.json', fields: ['people'], whole: true },
   { file: 'shipping.json', fields: ['shipping'], whole: true },
   { file: 'legal.json', fields: ['legal'], whole: true },
+  { file: 'points.json', fields: ['points'], whole: true },
   { file: 'memberships.json', fields: ['memberships'], whole: true },
   { file: 'health.json', fields: ['health'], whole: true },
   { file: 'look-up.json', fields: ['lookUp'], whole: true },

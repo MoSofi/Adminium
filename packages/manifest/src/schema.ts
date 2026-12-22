@@ -86,6 +86,7 @@ import { tableNameIssue, tableSchemaIssue } from './table-names.js';
 import { mailClassFloorIssues } from './mail-class.js';
 import { keepSchema, peopleIssues, peopleSchema, publicConsentIssues, textConsentBoxes, type PublicTextConsent } from './people.js';
 import { shippingIssues, shippingSchema } from './shipping.js';
+import { pointsIssues, pointsSchema } from './points.js';
 import { LEGAL_EDIT_GRANT, LEGAL_VERSION_ID_LENGTH, LEGAL_VERSION_WRITTEN_ALONE, legalIssues, legalSchema, legalVersionColumns, legalVersionEntryIssues, legalVersionRuleSchema } from './legal.js';
 import { fromTemplateIssues, fromTemplateSchema, type FromTemplate } from './from-template.js';
 import { expiryNoticeIssues, expiryNoticeSchema, type ExpiryNotice } from './expiry-notice.js';
@@ -4479,6 +4480,8 @@ const installBlocksShape = {
   documents: z.array(appDocumentSchema).max(16).optional(),
   /** Rules the manifest ships: installed switched as it says, the owner's to switch or copy (see `automations.ts`). */
   automations: manifestAutomationsSchema.optional(),
+  /** What a business has a lawyer or a tax adviser look at in its own country (see `points.ts`). */
+  points: pointsSchema.optional(),
 };
 
 export const appManifestSchema = z
@@ -4584,6 +4587,7 @@ export const appManifestSchema = z
     for (const issue of publicConsentIssues(m, tableIndex(m.requiredSchema.tables))) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
     for (const issue of shippingIssues(m, tableIndex(m.requiredSchema.tables))) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
     for (const issue of legalIssues(m, tableIndex(m.requiredSchema.tables))) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
+    for (const issue of pointsIssues(m, tableIndex(m.requiredSchema.tables))) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
     for (const issue of legalVersionEntryIssues(m)) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
     (m.emailTemplates ?? []).forEach((template, t) => {
       for (const issue of mustCarryIssues(template, ['emailTemplates', t])) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
@@ -4677,6 +4681,7 @@ export const addOnManifestSchema = z
     for (const issue of publicConsentIssues(m, tableIndex(m.requiredSchema?.tables ?? []))) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
     for (const issue of outboxTextIssues(m, tableIndex(m.requiredSchema?.tables ?? []))) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
     for (const issue of publicTextConsentIssues(m, tableIndex(m.requiredSchema?.tables ?? []))) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
+    for (const issue of pointsIssues(m, tableIndex(m.requiredSchema?.tables ?? []))) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
     for (const issue of addOnModuleIssues(m)) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
     // An add-on is never self-made: a page envelope, views and the table marks are read the same way as an app's.
     for (const issue of savedAppIssues(m)) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });

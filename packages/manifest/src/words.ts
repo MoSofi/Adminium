@@ -14,6 +14,7 @@
  * import it without the two files importing each other.
  */
 import { LEGAL_EDIT_GRANT, LEGAL_FLOOR } from './legal.js';
+import { POINTS_FLOOR } from './points.js';
 import { LEAVE_MIN, LEAVE_TEAM_MIN } from './leave-shape.js';
 import { DESK_MIN } from './desk-shape.js';
 import { MEMBERSHIPS_MIN, MEMBERSHIP_PEOPLE_FLOOR } from './memberships.js';
@@ -895,6 +896,8 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   // The legal texts an app shows, kept by Adminium per install, and where an earlier version of the app kept them.
   'legal',
   'legal.import',
+  // The points a business has somebody check in its own country.
+  'points',
   // An app role that writes and publishes its own install's legal texts and business.
   'roles.legalEdit',
   // The legal texts an order was placed under, kept as a version's id (`rules.legalVersion`).
@@ -1478,6 +1481,7 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'roles.texts': SMS_WORDS_FLOOR,
   // The legal texts an app shows, kept by Adminium per install; where an earlier version kept them; an app role that writes its own.
   legal: LEGAL_FLOOR,
+  points: POINTS_FLOOR,
   'legal.import': LEGAL_FLOOR,
   'roles.legalEdit': LEGAL_FLOOR,
   // The order's legal texts, a producer's daily cap and a mail's must-carry blocks: the same release as the legal texts.
@@ -1965,6 +1969,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
     });
   });
 
+  if (document['points'] !== undefined) out.push({ word: 'points', path: 'points' });
   if (document['legal'] !== undefined) out.push({ word: 'legal', path: 'legal' });
   if (isDoc(document['legal']) && document['legal']['import'] !== undefined) out.push({ word: 'legal.import', path: 'legal.import' });
   if (isDoc(document['legal'])) {

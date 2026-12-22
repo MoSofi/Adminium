@@ -797,6 +797,23 @@ export {
   type PartOrigin,
 } from './compose.js';
 export { EMBED_MAX_PATHS, EMBED_MODES, embedOfDocument, frontendEmbedSchema, isEmbedPath, type EmbedMode, type EmbedScreen, type FrontendEmbed } from './embed.js';
+export {
+  EU_MEMBER_STATES,
+  POINT_ASKS,
+  POINT_KEY_MAX,
+  POINT_WORD_PARTS,
+  POINTS_FLOOR,
+  POINTS_MAX,
+  POINTS_REPOSITORY,
+  pointConcerns,
+  pointPlaceOf,
+  pointsIssues,
+  pointsSchema,
+  type Point,
+  type PointAsk,
+  type PointPlace,
+  type Points,
+} from './points.js';
 export { ADD_ON_INSTALL_BLOCKS, CONSENT_CONFIRM_FLOOR, DESK_INTAKE_FLOOR, FAMILY_FLOOR, FILE_COLUMN_EARLIER_MAX_BYTES, GATED_MEDIA_FLOOR, MEDIA_LARGE_FLOOR, INSTALL_FLOOR_WORD_NAMES, LEARNING_GATES_FLOOR, PUBLIC_ENTRIES_EARLIER_MAX, QUIZ_FLOOR, REVIEW_MODERATION_FLOOR, SCHOOL_PEOPLE_FLOOR, SMS_WORDS_FLOOR, STAFF_PERSON_FLOOR, TIMETABLE_FLOOR, WORD_FLOORS, installFloorWords, type ManifestWord, type ManifestWordName } from './words.js';
 export {
   LEDGERS_MAX,
