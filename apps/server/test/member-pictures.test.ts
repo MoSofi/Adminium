@@ -113,6 +113,24 @@ vi.mock('../src/public-api/small-picture.js', async (original) => {
   };
 });
 
+/** While `on`, the files are in a bucket that is played from an address of its own; `asked`: for how many seconds each. */
+const bucket = vi.hoisted(() => ({ on: false, asked: [] as number[] }));
+vi.mock('../src/files/store.js', async (original) => {
+  const real = await original<typeof import('../src/files/store.js')>();
+  return {
+    ...real,
+    createFileStore: (...input: Parameters<typeof real.createFileStore>) => {
+      const store = real.createFileStore(...input);
+      const presign: NonNullable<typeof store.presign> = async (file, ask) => {
+        if (!bucket.on) return (await store.presign?.(file, ask)) ?? null;
+        bucket.asked.push(ask.expiresInSeconds);
+        return { url: 'https://bucket.example/film', origin: 'https://bucket.example' };
+      };
+      return { ...store, presign };
+    },
+  };
+});
+
 describe('what the check says', () => {
   const said = (change: (entries: Doc[], tables: Doc[]) => void): string => {
     const doc = manifest();
@@ -460,6 +478,23 @@ describe.each(LEGS)('pictures and films only members see — %s', (dialect, avai
     await h.rows(`update admissions set state = 'active' where person_id = 2`);
     await settled();
     expect([await status(cover.url), await piece(film, 100)]).toEqual([200, 206]);
+  }, 60_000);
+
+  it.skipIf(!available)('a film in a bucket: a ban gives no new address, and the last one given lasts five minutes', async () => {
+    const film = await filmLink(CLUB, 1, noor);
+    bucket.on = true;
+    try {
+      expect(await piece(film)).toBe(302);
+      await h.rows(`update admissions set state = 'banned' where person_id = 2`);
+      await settled();
+      expect(await piece(film, 100)).toBe(404);
+      expect(bucket.asked).toEqual([300]);
+    } finally {
+      bucket.on = false;
+      await h.rows(`update admissions set state = 'active' where person_id = 2`);
+      await settled();
+    }
+    bucket.asked = [];
   }, 60_000);
 
   it.skipIf(!available)('a membership ended at once, or run out, stops its links and the film that plays', async () => {
