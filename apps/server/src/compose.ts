@@ -3024,8 +3024,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     if (forgotten > 0) app.log.info({ forgotten }, 'forgotten memberships sweep');
   });
   // A refund or a dispute on a membership period's charge: its membership settles again (`memberships/money.ts`).
-  const periodMoneyHeard = async (attempt: PaymentAttempt, failing?: RefundFailing): Promise<void> => {
-    // A refund that fails after all, of a purchase withdrawn from: what is missing again is looked at.
+  const periodMoneyHeard = async (attempt: PaymentAttempt, failing?: RefundFailing): Promise<unknown> => {
+    // A refund that fails after all, of a purchase withdrawn from or an ended membership: what is missing again is looked at.
     if (failing !== undefined) return heardRefundFailed(attempt, failing);
     await periodMoneyMoved({ meta, enqueue: (job) => jobs.enqueue(job) }, attempt);
   };
@@ -3189,8 +3189,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     waitingSample: recordWaitingMembers,
     appName: withdrawalMoney.appName,
     // An owner's refund, pre-filled when they accepted a serious reason for a later day, given when that day comes.
-    refund: async (attemptId: string, amount: string, key: string) =>
-      await membershipRefund(paymentRefundDeps, { attemptId, amount, key, note: 'A serious reason accepted: the unused part of a membership ended on the day asked.', requestedBy: null, byMember: false }),
+    refund: async (attemptId: string, amount: string, key: string, still?: StillToGive) =>
+      await membershipRefund(paymentRefundDeps, { attemptId, amount, key, still, note: 'A serious reason accepted: the unused part of a membership ended on the day asked.', requestedBy: null, byMember: false }),
   });
   registerPeriodPaidJob(jobs.registry, membershipDeps, async (attemptId, outcome) => {
     if (outcome === 'not-ours') return pauseFeePaid({ ...membershipDeps, appName: withdrawalMoney.appName, refund: refundPauseFee }, attemptId);
@@ -3295,7 +3295,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   };
   registerBookKeepHandler(jobs.registry, bookKeep);
   // A buyer's withdrawal: its refund, and the look that finishes one whose later steps were lost (`payments/withdrawals.ts`).
-  registerWithdrawalHandlers(jobs.registry, { ...paymentRefundDeps, manager, viewFor: bookKeep.viewFor, zoneOf: bookKeep.zoneOf });
+  registerWithdrawalHandlers(jobs.registry, { ...paymentRefundDeps, manager, viewFor: bookKeep.viewFor, zoneOf: bookKeep.zoneOf, withdrawnCharge: (attemptId) => withdrawnChargePaid({ ...membershipDeps, ...withdrawalMoney }, attemptId) });
   jobs.scheduler.registerSchedule(BOOK_KEEP_SCHEDULE_NAME, AUTOMATION_POLL_CRON, async () => void (await enqueueBookKeep(bookKeep)), { jitterMs: BOOK_KEEP_JITTER_MS });
   const bookWatch = createBookKeepWatch(bookKeep);
   app.decorate('bookKeep', { ...bookWatch, holdSale: <T>(input: Parameters<typeof holdSale>[1], run: (sale: HeldSale | null) => Promise<T>) => holdSale(bookKeep, input, run) });

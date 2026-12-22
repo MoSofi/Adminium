@@ -31071,6 +31071,10 @@
     "status": "mt",
     "srcHash": "10b28a8c1e44"
   },
+  "payments.refund.given": {
+    "status": "mt",
+    "srcHash": "05d676299dda"
+  },
   "payments.refund.goesBack": {
     "status": "mt",
     "srcHash": "ded73c8a0d61"
@@ -31123,9 +31127,17 @@
     "status": "mt",
     "srcHash": "502d8ef19445"
   },
+  "payments.refund.refusal.changed": {
+    "status": "mt",
+    "srcHash": "cfa290a95be1"
+  },
   "payments.refund.refusal.inApp": {
     "status": "mt",
     "srcHash": "3f25ccc4a05b"
+  },
+  "payments.refund.refusal.owedGiven": {
+    "status": "mt",
+    "srcHash": "b6f9286057b9"
   },
   "payments.refund.step1": {
     "status": "mt",

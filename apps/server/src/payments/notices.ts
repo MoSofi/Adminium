@@ -111,11 +111,12 @@ export function noticeDay(at: number, locale: string): string {
 }
 
 /** The words for a payment marked "Refund owed": how much, and for what. */
-export function owedWords(attempt: Pick<PaymentAttempt, 'mode' | 'takenCurrency' | 'currency' | 'payableLabel'>, amount: string, locale: string): NoticeWords {
+export function owedWords(attempt: Pick<PaymentAttempt, 'mode' | 'takenCurrency' | 'currency' | 'payableLabel'>, amount: string, locale: string, said: string | null = null): NoticeWords {
   return {
     title: attempt.mode === 'live' ? { key: 'memberships.refundOwedTitle', fallback: 'A refund is owed' } : { key: 'look.titleTest', fallback: 'A test payment needs a look' },
     body: { key: 'look.refundOwed', fallback: '{amount} is owed back for {label}, and nothing sends it by itself. Refund it, or pay it another way.' },
     values: { amount: noticeMoney(amount, attempt.takenCurrency ?? attempt.currency, locale), label: attempt.payableLabel },
+    said,
   };
 }
 
@@ -127,7 +128,14 @@ async function firstOfMark(docs: ReturnType<typeof paymentSettingsRepo>, mark: {
   const name = `${NOTICE_CLAIM_PREFIX}${owedAbout(mark.attemptId)}`;
   if (await docs.claim(name, claimSchema, { at }, at)) return true;
   const told = await docs.get(name, claimSchema);
-  return told === null || told.at < mark.at;
+  if (told !== null && told.at >= mark.at) return false;
+  await docs.set(name, claimSchema, { at }, at);
+  return true;
+}
+
+/** When the payment managers were last told that a refund of this payment is owed; null for never. */
+export async function owedToldAt(meta: MetaDb, attemptId: string): Promise<number | null> {
+  return (await paymentSettingsRepo(meta).get(`${NOTICE_CLAIM_PREFIX}${owedAbout(attemptId)}`, claimSchema))?.at ?? null;
 }
 
 /**

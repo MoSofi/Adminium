@@ -19,6 +19,7 @@ import { withdrawnChargePaid } from '../src/memberships/give-back.js';
 import { decideRequest, recordLetter } from '../src/memberships/requests.js';
 import { settleMembership } from '../src/memberships/settle.js';
 import { periodMoneyMoved } from '../src/memberships/money.js';
+import { heardRefundFailed, registerWithdrawalHandlers } from '../src/payments/withdrawals.js';
 import { MEMBERSHIPS_PERIOD_PAID_JOB } from '../src/memberships/settle-job.js';
 import { cancelNow, type EndRefund } from '../src/memberships/staff.js';
 import { DAY_MS } from '../src/memberships/states.js';
@@ -49,7 +50,8 @@ for (const engine of META_ENGINES) {
       meta: w.meta,
       sources: w.deps().sources as never,
       providerFor: async () => ({ ok: true, provider: { refund: async (input: RefundInput) => answers(input), refundStatus: async () => stands ?? providerError('NOT_FOUND', 'no') } }) as never,
-      onMoneyMoved: async (attempt) => await periodMoneyMoved({ meta: w.meta, enqueue: async (job) => void queued.push(job.kind) }, attempt),
+      notices: { meta: w.meta, now: () => w.clock.now },
+      onMoneyMoved: async (attempt, failing) => failing !== undefined ? await heardRefundFailed(attempt, failing) : await periodMoneyMoved({ meta: w.meta, enqueue: async (job) => void queued.push(job.kind) }, attempt),
       subscriptionFor: async (key, mode) => {
         const found = await w.deps().subscriptionFor(key, mode);
         return found.ok ? { ...found, provider: { ...found.provider, refund: async (input: RefundInput) => answers(input), refundStatus: async () => stands ?? providerError('NOT_FOUND', 'no') } } : found;
@@ -83,7 +85,16 @@ for (const engine of META_ENGINES) {
       await w.close();
     });
     const attempt = async () => (await paymentAttemptsRepo(w.meta).byId(attemptId))!;
-    const told = async () => (await notificationsRepo(w.meta).listForUser(owner, { limit: 50 })).filter((note) => note.kind === 'payments.needs-look');
+    const told = async () => (await notificationsRepo(w.meta).listForUser(owner, { limit: 50 })).filter((note) => note.kind === 'payments.needs-look' || note.kind === 'payments.refund-failed');
+    /** The looks queued for refunds that failed, run as the worker runs them. */
+    const looks = async () => {
+      const handlers: Record<string, (payload: unknown, ctx: unknown) => Promise<unknown>> = {};
+      registerWithdrawalHandlers({ registerJobHandler: (kind: string, _schema: unknown, run: never) => void (handlers[kind] = run) } as never, { ...refunding(), withdrawnCharge: (id: string) => withdrawnChargePaid(money(), id) } as never);
+      const jobs = await w.meta.db.selectFrom('adminium_jobs').selectAll().where('kind', '=', 'payments.withdraw-refund-failed').execute();
+      const outcomes: unknown[] = [];
+      for (const one of jobs) outcomes.push(await handlers['payments.withdraw-refund-failed']!(typeof one.payload === 'string' ? JSON.parse(one.payload) : one.payload, { attempt: 1, maxAttempts: 20 }));
+      return outcomes;
+    };
     const mail = async (template: string) => (await mailOf(w.meta)).filter((one) => one.template === template);
 
     it('is owed, in the answer, in Activity and in the member’s notice; the managers are told', async () => {
@@ -131,10 +142,14 @@ for (const engine of META_ENGINES) {
       const [row] = await refundsRepo(w.meta).forAttempt(attemptId);
       await settleRefund(refunding(), row!.id);
       const settle = async () => await settleMembership({ ...w.deps(), withdrawnCharge: (id: string) => withdrawnChargePaid(money(), id) }, member.id);
-      await settle();
+      // Whichever looks first, the look at the failure or the settle, and however often: one mark and one notice.
+      expect(await looks()).toEqual([{ outcome: 'looked' }]);
       expect((await attempt()).problem).toMatchObject({ code: REFUND_OWED, amount: '15.00', reason: 'The account is closed.' });
       await settle();
-      expect(await told()).toHaveLength(1);
+      await looks();
+      await settle();
+      expect((await told()).map((note) => note.title)).toEqual(['A refund is owed']);
+      expect((await told())[0]!.body).toContain('The account is closed.');
     });
 
     it('is owed for a member who pays by link too, whom no settle looks at again', async () => {

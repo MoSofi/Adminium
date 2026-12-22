@@ -81,7 +81,7 @@ function stub(answers: { open?: ActivityRow[]; list?: ActivityRow[] | 'error'; c
       calls.push({ method, url, body: init?.body === undefined ? undefined : (JSON.parse(String(init.body)) as unknown) });
       if (url === '/api/v1/bootstrap' && answers.mayRefund === true) return Promise.resolve(jsonResponse(200, { data: { roles: [], systemActions: ['payments.view', 'payments.manage', 'payments.refund'] } }));
       const extra = Object.entries(answers.more ?? {}).find(([path]) => url === path);
-      if (extra !== undefined) return Promise.resolve(jsonResponse(200, extra[1]));
+      if (extra !== undefined) return Promise.resolve(extra[1] instanceof Response ? extra[1].clone() : jsonResponse(200, extra[1]));
       if (url === '/api/v1/payments/activity/count') return Promise.resolve(jsonResponse(200, { data: { open: answers.count ?? open.length } }));
       if (url === '/api/v1/payments/activity?open=1') return Promise.resolve(jsonResponse(200, { data: { rows: open, more: false, next: null } }));
       if (url.startsWith('/api/v1/payments/activity/attempts/') && method === 'POST') {
@@ -212,6 +212,29 @@ describe('ActivityTab', () => {
     await user.click(within(confirm).getByRole('button', { name: 'Refund' }));
     expect(await screen.findByText('Refund of €80.00 requested.')).toBeTruthy();
     expect(calls.find((call) => call.url === '/api/v1/payments/refunds')?.body).toMatchObject({ attemptId: 'pat_51', amount: '80.00', reason: 'requested_by_customer' });
+  });
+
+  it('starts a refund that is owed with the sum owed, and says when somebody gave it already', async () => {
+    const owes = row({ id: 'pat_52', lookAt: NOW, flag: { code: 'refund-owed', reason: null, message: 'Owed.', owed: '20.00' }, refund: { refundable: '120.00', refusal: null } });
+    const preview = { label: 'INV-0042', provider: 'payments-stripe', test: false, taken: '120.00', currency: 'EUR', refundable: '120.00', paidWith: 'Visa ••4242', refusal: null, seen: '120.00', owed: '20.00', given: null };
+    const given = { ...preview, refundable: '100.00', seen: '100.00', owed: null, refusal: { code: 'OWED_GIVEN', message: 'x' }, given: { id: 'rf_8', attemptId: 'pat_52', amount: '20.00', currency: 'EUR', state: 'succeeded', source: 'staff', failureMessage: null, createdAt: NOW, settledAt: NOW } };
+    const more: Record<string, unknown> = {
+      '/api/v1/payments/attempts/pat_52/refund?owed=1': { data: preview },
+      '/api/v1/payments/refunds': new Response(JSON.stringify({ error: { code: 'CONFLICT', message: 'x', requestId: 'req_1', details: { reason: 'OWED_GIVEN' } } }), { status: 409, headers: { 'content-type': 'application/json' } }),
+    };
+    const calls = stub({ open: [owes], list: [], mayRefund: true, more: more as never });
+    const user = show();
+    await user.click(await screen.findByRole('button', { name: /^Refund/ }));
+    const dialog = await screen.findByRole('dialog', { name: /Refund a payment/ });
+    await waitFor(() => expect((within(dialog).getByLabelText('Amount', { selector: 'input' }) as HTMLInputElement).value).toBe('20.00'));
+    await user.click(within(dialog).getByRole('button', { name: 'Continue' }));
+    // Somebody else gives it while the question is open.
+    more['/api/v1/payments/attempts/pat_52/refund?owed=1'] = { data: given };
+    await user.click(within(await screen.findByRole('dialog', { name: /Refund €20\.00/ })).getByRole('button', { name: 'Refund' }));
+    const told = await screen.findByRole('dialog', { name: /Refund a payment/ });
+    await waitFor(() => expect(textOf(told)).toContain('This refund was given already, or is on its way. Nothing more is owed.'));
+    expect(calls.find((call) => call.url === '/api/v1/payments/refunds')?.body).toMatchObject({ amount: '20.00', seen: '120.00', owed: true });
+    expect(within(told).queryByRole('button', { name: 'Continue' })?.getAttribute('aria-disabled') ?? 'true').toBe('true');
   });
 
   it('says a disputed payment needs answering in the service, in the list, the flag and its story', async () => {

@@ -242,8 +242,11 @@
     "failed": "The refund was not asked: {message}",
     "lost": "No answer came back. Press Refund again: it asks for the same refund, never a second one.",
     "refusal": {
-      "inApp": "Refund this payment in its app, where its refunds are kept."
-    }
+      "inApp": "Refund this payment in its app, where its refunds are kept.",
+      "owedGiven": "This refund was given already, or is on its way. Nothing more is owed.",
+      "changed": "Another refund of this payment was made meanwhile. Look at what is left before you give more."
+    },
+    "given": "Already refunded: {amount} on {day}"
   },
   "member": {
     "action": {

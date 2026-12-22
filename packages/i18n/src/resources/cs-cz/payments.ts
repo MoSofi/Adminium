@@ -252,8 +252,11 @@ export default {
     "failed": "Vrácení nebylo vyžádáno: {message}",
     "lost": "Nepřišla žádná odpověď. Stiskněte znovu Vrátit: požádá o stejné vrácení, nikdy o druhé.",
     "refusal": {
-      "inApp": "Tuto platbu vraťte v její aplikaci, kde se vedou její refundace."
-    }
+      "inApp": "Tuto platbu vraťte v její aplikaci, kde se vedou její refundace.",
+      "owedGiven": "Tato částka už byla vrácena, nebo je na cestě. Nic dalšího se nedluží.",
+      "changed": "Mezitím byla z této platby vrácena jiná částka. Než vrátíte víc, podívejte se, kolik zbývá."
+    },
+    "given": "Již vráceno: {amount}, {day}"
   },
   "member": {
     "action": {

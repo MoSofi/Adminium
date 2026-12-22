@@ -242,8 +242,11 @@
     "failed": "Die Erstattung wurde nicht angefordert: {message}",
     "lost": "Es kam keine Antwort. Drücken Sie erneut auf Erstatten: Es wird dieselbe Erstattung angefragt, nie eine zweite.",
     "refusal": {
-      "inApp": "Erstatten Sie diese Zahlung in ihrer App, wo ihre Erstattungen geführt werden."
-    }
+      "inApp": "Erstatten Sie diese Zahlung in ihrer App, wo ihre Erstattungen geführt werden.",
+      "owedGiven": "Diese Erstattung wurde schon gegeben oder ist unterwegs. Es ist nichts mehr offen.",
+      "changed": "Inzwischen wurde schon etwas von dieser Zahlung erstattet. Prüfen Sie, was übrig ist, bevor Sie mehr erstatten."
+    },
+    "given": "Bereits erstattet: {amount} am {day}"
   },
   "member": {
     "action": {

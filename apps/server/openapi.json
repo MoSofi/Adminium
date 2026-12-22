@@ -158844,6 +158844,17 @@
           {
             "schema": {
               "type": "string",
+              "enum": [
+                "1"
+              ]
+            },
+            "in": "query",
+            "name": "owed",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
               "minLength": 1,
               "maxLength": 64
             },
@@ -158938,6 +158949,119 @@
                               "type": "null"
                             }
                           ]
+                        },
+                        "seen": {
+                          "type": "string"
+                        },
+                        "owed": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "given": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "attemptId": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "amount": {
+                                  "type": "string"
+                                },
+                                "currency": {
+                                  "type": "string"
+                                },
+                                "state": {
+                                  "type": "string",
+                                  "enum": [
+                                    "requested",
+                                    "pending",
+                                    "requires_action",
+                                    "succeeded",
+                                    "failed",
+                                    "cancelled"
+                                  ]
+                                },
+                                "source": {
+                                  "type": "string",
+                                  "enum": [
+                                    "staff",
+                                    "provider",
+                                    "dispute",
+                                    "app",
+                                    "auto",
+                                    "member"
+                                  ]
+                                },
+                                "failureMessage": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "createdAt": {
+                                  "type": "number"
+                                },
+                                "settledAt": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "by": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "reason": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "enum": [
+                                        "requested_by_customer",
+                                        "duplicate",
+                                        "fraudulent",
+                                        "other"
+                                      ]
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "note": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "attemptId",
+                                "amount",
+                                "currency",
+                                "state",
+                                "source",
+                                "failureMessage",
+                                "createdAt",
+                                "settledAt"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
                         }
                       },
                       "required": [
@@ -158949,7 +159073,10 @@
                         "refundable",
                         "paidWith",
                         "refusal",
-                        "inApp"
+                        "inApp",
+                        "seen",
+                        "owed",
+                        "given"
                       ],
                       "additionalProperties": false
                     }
@@ -159006,6 +159133,13 @@
                   "key": {
                     "type": "string",
                     "pattern": "^[A-Za-z0-9_-]{16,64}$"
+                  },
+                  "seen": {
+                    "type": "string",
+                    "pattern": "^\\d{1,15}(\\.\\d{1,6})?$"
+                  },
+                  "owed": {
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -253329,8 +253463,7 @@
                       },
                       {
                         "type": "string",
-                        "maxLength": 254,
-                        "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$"
+                        "maxLength": 254
                       }
                     ]
                   },

@@ -242,8 +242,11 @@
     "failed": "Le remboursement n’a pas été demandé : {message}",
     "lost": "Aucune réponse n’est revenue. Appuyez à nouveau sur Rembourser : c’est le même remboursement qui est demandé, jamais un second.",
     "refusal": {
-      "inApp": "Remboursez ce paiement dans son application, où ses remboursements sont tenus."
-    }
+      "inApp": "Remboursez ce paiement dans son application, où ses remboursements sont tenus.",
+      "owedGiven": "Ce remboursement a déjà été fait ou est en cours. Plus rien n’est dû.",
+      "changed": "Un autre remboursement de ce paiement a été fait entre-temps. Vérifiez ce qui reste avant de rembourser davantage."
+    },
+    "given": "Déjà remboursé : {amount} le {day}"
   },
   "member": {
     "action": {

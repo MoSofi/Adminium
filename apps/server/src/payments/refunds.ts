@@ -140,7 +140,7 @@ import { createWriteService } from '../crud/write-service.js';
 import { writeStores } from '../crud/write-stores.js';
 import type { JobRegistry } from '../jobs/registry.js';
 import { enqueueAppRefund, refundsKeptInApp } from './app-refund-queue.js';
-import { noticeMoney, providerName, tellPaymentManagers, type NoticeDeps } from './notices.js';
+import { noticeMoney, owedToldAt, providerName, tellPaymentManagers, type NoticeDeps } from './notices.js';
 import { exactAmount, pkOfRowKey, resolvePayable, type PayableSources } from './payables.js';
 import type { ProviderLookup } from './providers.js';
 import type { SubscriptionLookup } from './subscription-providers.js';
@@ -171,6 +171,8 @@ export interface RefundDeps extends Pick<RecordDeps, 'writes' | 'app' | 'log' | 
   /** The recurring half a membership's period was charged by: its refunds go back through it. */
   subscriptionFor?: (key: string, mode: PaymentMode) => Promise<SubscriptionLookup>;
   now?: () => number;
+  /** Whoever asks tells by itself that a refund refused at once is owed: it is not told as a failed one too. */
+  refusalTold?: boolean;
 }
 
 /**
@@ -194,7 +196,7 @@ async function refunderFor(deps: Pick<RefundDeps, 'meta' | 'providerFor' | 'term
 }
 
 /** Why a refund cannot be asked now. */
-export const REFUND_REFUSALS = ['NOT_TAKEN', 'PROCESSING', 'DISPUTED', 'FULLY_REFUNDED', 'MORE_THAN_REFUNDABLE', 'AMOUNT', 'KEY_REUSED', 'BUSY', 'NOT_ONLINE', 'IN_APP'] as const;
+export const REFUND_REFUSALS = ['NOT_TAKEN', 'PROCESSING', 'DISPUTED', 'FULLY_REFUNDED', 'MORE_THAN_REFUNDABLE', 'AMOUNT', 'KEY_REUSED', 'BUSY', 'CHANGED', 'OWED_GIVEN', 'NOT_ONLINE', 'IN_APP'] as const;
 export type RefundRefusalCode = (typeof REFUND_REFUSALS)[number];
 
 export interface RefundRefusal {
@@ -277,6 +279,14 @@ export interface RefundRequest {
    * still the one to give. False refuses it, and whoever asked works it out again.
    */
   still?: StillToGive | undefined;
+  /** What the person who asks was looking at (the refund dialog). */
+  seen?: RefundSeen | undefined;
+}
+
+/** Asked for by a person who saw what was left (`left`), and that it was owed (`owed`): given by somebody else meanwhile, it is not given again. */
+export interface RefundSeen {
+  left?: string | undefined;
+  owed?: boolean | undefined;
 }
 
 /** Whether an amount worked out before is still the one to give. It uses only the `held` store it is handed. */
@@ -314,6 +324,33 @@ export async function memberWithdrawalRefund(deps: RefundDeps, input: { attemptI
 /** Why a refund worked out before is not asked: another one of the payment came between. */
 export const SUM_CHANGED = 'Another refund of this payment came first, so another amount is to be given back now.';
 
+/**
+ * How much of a payment marked "Refund owed" is still to give back: less what
+ * was given back since it was marked, asked and on its way included. Null
+ * where nothing is owed any more: paid, or looked at by a person.
+ */
+export async function owedLeft(meta: MetaDb, attempt: PaymentAttempt): Promise<string | null> {
+  if (attempt.problem?.code !== 'REFUND_OWED' || attempt.check !== null || attempt.flaggedAt === null) return null;
+  const left = refundableOf(attempt);
+  const { amount } = attempt.problem;
+  if (amount === undefined) return left === '0' ? null : left;
+  const since = (await refundsRepo(meta).forAttempt(attempt.id)).filter((one) => one.state !== 'failed' && one.state !== 'cancelled' && one.createdAt >= attempt.flaggedAt!);
+  const owed = subtractAmounts(amount, sumAmounts(since.map((one) => one.amount)), currencyScale(attempt.takenCurrency ?? attempt.currency));
+  if (owed === null || compareAmounts(owed, '0') !== 1) return null;
+  return compareAmounts(owed, left) === 1 ? left : owed;
+}
+
+/** Why a refund is not given to somebody who looked before another one was made. */
+async function goneSince(meta: MetaDb, attempt: PaymentAttempt, seen: RefundSeen | undefined): Promise<RefundRefusal | null> {
+  if (seen === undefined) return null;
+  if (seen.owed === true && (await owedLeft(meta, attempt)) === null) return OWED_GIVEN;
+  if (seen.left !== undefined && compareAmounts(refundableOf(attempt), seen.left) !== 0) return { code: 'CHANGED', message: `Another refund of this payment was made meanwhile: ${refundableOf(attempt)} ${attempt.takenCurrency ?? attempt.currency} is left. Look again before you give more.` };
+  return null;
+}
+
+/** What somebody is told who refunds what was owed, and is not any more. */
+export const OWED_GIVEN: RefundRefusal = { code: 'OWED_GIVEN', message: 'This refund was given already, or is on its way. Nothing more is owed.' };
+
 /** Asks for a refund: checks, holds the amount, makes the row and asks the provider. */
 export async function requestRefund(deps: RefundDeps, input: RefundRequest): Promise<RefundAnswer> {
   const at = nowOf(deps);
@@ -342,6 +379,8 @@ export async function requestRefund(deps: RefundDeps, input: RefundRequest): Pro
   if ((input.source === undefined || input.source === 'member') && (await refundsKeptInApp(deps.meta, attempt.payable)) !== null) {
     return { ok: false, refusal: { code: 'IN_APP', message: 'Refund this payment in its app, where its refunds are kept.' } };
   }
+  const gone = await goneSince(deps.meta, attempt, input.seen);
+  if (gone !== null) return { ok: false, refusal: gone };
   const currency = attempt.takenCurrency ?? attempt.currency;
   const amount = exactAmount(input.amount, currencyScale(currency));
   if (amount === null || compareAmounts(amount, '0') !== 1) return { ok: false, refusal: { code: 'AMOUNT', message: 'Enter an amount above zero, in the currency’s own decimals.' } };
@@ -349,13 +388,15 @@ export async function requestRefund(deps: RefundDeps, input: RefundRequest): Pro
     return { ok: false, refusal: { code: 'MORE_THAN_REFUNDABLE', message: `At most ${refundableOf(attempt)} ${currency} can be refunded.` } };
   }
   // Held and written down in one step, as the attempt's one writer: whoever reads the charge meanwhile, in this process or another, sees both or neither.
-  let made: { refund: RefundRow; fresh: boolean } | 'changed' | null;
+  let made: { refund: RefundRow; fresh: boolean } | 'changed' | RefundRefusal | null;
   try {
     made = await asAttemptWriter(deps.meta, attempt.id, async (held, now) => {
       const heldRefunds = refundsRepo(held);
       const twin = await heldRefunds.byKey(input.key);
       if (twin !== null) return { refund: twin, fresh: false };
       if (input.still !== undefined && !(await input.still(held, now, amount))) return 'changed' as const;
+      const taken = await goneSince(held, now, input.seen);
+      if (taken !== null) return taken;
       if (!(await moveHold(held, attempt.id, amount, at))) return null;
       const created = await heldRefunds.create(
         {
@@ -385,6 +426,7 @@ export async function requestRefund(deps: RefundDeps, input: RefundRequest): Pro
     made = { refund: twin, fresh: false };
   }
   if (made === 'changed') return { ok: false, refusal: { code: 'BUSY', message: SUM_CHANGED } };
+  if (made !== null && 'code' in made) return { ok: false, refusal: made };
   if (made === null) {
     return { ok: false, refusal: { code: 'BUSY', message: 'Another refund of this payment changed what is left. Look again and try once more.' } };
   }
@@ -474,8 +516,11 @@ async function moveTo(deps: RefundDeps, refund: RefundRow, to: RefundRowState, p
   if (to === 'requested') return refund;
   const over = to === 'failed' || to === 'cancelled';
   let moved: boolean;
+  let looked = false;
   try {
-    moved = (over && refund.attemptId !== null ? await failIn(deps, refund, refund.attemptId, to, patch, at) : null) ?? (await refunds.move(refund.id, to, patch, at));
+    const failed = over && refund.attemptId !== null ? await failIn(deps, refund, refund.attemptId, to, patch, at) : null;
+    looked = failed?.looked === true;
+    moved = failed?.moved ?? (await refunds.move(refund.id, to, patch, at));
   } catch (error) {
     // Another row holds this provider refund already (an event recorded it while this answer was lost).
     if (!isDuplicateKeyError(error) || patch.providerRefundId === undefined) throw error;
@@ -483,7 +528,8 @@ async function moveTo(deps: RefundDeps, refund: RefundRow, to: RefundRowState, p
   }
   const now = (await refunds.byId(refund.id)) ?? refund;
   if (!moved) return now;
-  if (over) await tellRefundFailed(deps, now).catch(() => undefined);
+  // One notice: what the refund was owed for is looked at, and that look tells (`failureLooked`), or whoever asked does.
+  if (over && !looked && deps.refusalTold !== true) await tellRefundFailed(deps, now).catch(() => undefined);
   if (refund.attemptId !== null && (to === 'succeeded' || refund.state === 'succeeded')) await followOrRetry(deps, refund.id, refund.attemptId);
   if (refund.attemptId !== null && over) {
     // Where it was never done, the record says nothing of it; the charge holds that money again all the same.
@@ -501,13 +547,28 @@ async function moveTo(deps: RefundDeps, refund: RefundRow, to: RefundRowState, p
  * it or all. A refund that had been done comes back out of the record after
  * this. Null when its payment is gone.
  */
-function failIn(deps: RefundDeps, refund: RefundRow, attemptId: string, to: 'failed' | 'cancelled', patch: { providerRefundId?: string; failureMessage?: string | null }, at: number): Promise<boolean | null> {
+function failIn(deps: RefundDeps, refund: RefundRow, attemptId: string, to: 'failed' | 'cancelled', patch: { providerRefundId?: string; failureMessage?: string | null }, at: number): Promise<{ moved: boolean; looked: boolean } | null> {
   return asAttemptWriter(deps.meta, attemptId, async (held, attempt) => {
-    if (!(await refundsRepo(held).move(refund.id, to, patch, at))) return false;
+    if (!(await refundsRepo(held).move(refund.id, to, patch, at))) return { moved: false, looked: false };
     await moveHold(held, attemptId, `-${refund.amount}`, at);
-    await deps.onMoneyMoved?.(attempt, { held, refund: { ...refund, state: to, updatedAt: at } });
-    return true;
+    const looked = await deps.onMoneyMoved?.(attempt, { held, refund: { ...refund, state: to, updatedAt: at } });
+    return { moved: true, looked: looked === true };
   });
+}
+
+/**
+ * After the look at a refund that failed at `at`: told as a failed one, unless
+ * the look told that it is owed (again), or it is owed and was told before.
+ * One staff asked for is news to them all the same.
+ */
+export async function failureLooked(deps: Pick<RefundDeps, 'meta' | 'notices'>, refundId: string, at: number): Promise<void> {
+  const refund = await refundsRepo(deps.meta).byId(refundId);
+  if (refund === null || refund.attemptId === null || refund.source === 'dispute' || (refund.state !== 'failed' && refund.state !== 'cancelled')) return;
+  const told = await owedToldAt(deps.meta, refund.attemptId);
+  if (told !== null && told >= at) return;
+  const attempt = await paymentAttemptsRepo(deps.meta).byId(refund.attemptId);
+  if (refund.source !== 'staff' && attempt !== null && (await owedLeft(deps.meta, attempt)) !== null) return;
+  await tellRefundFailed(deps, refund);
 }
 
 /**
@@ -999,7 +1060,7 @@ function told(provider: string): boolean {
   return provider !== DEMO_PAYMENT_KEY;
 }
 
-async function tellRefundFailed(deps: RefundDeps, refund: RefundRow): Promise<void> {
+async function tellRefundFailed(deps: Pick<RefundDeps, 'meta' | 'notices'>, refund: RefundRow): Promise<void> {
   if (deps.notices === undefined || !told(refund.provider)) return;
   const test = refund.mode !== 'live';
   const attempt = refund.attemptId === null ? null : await paymentAttemptsRepo(deps.meta).byId(refund.attemptId);

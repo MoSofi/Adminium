@@ -229,7 +229,7 @@ async function giveBackNow(deps: GiveBackDeps, membership: Membership, period: P
         // The sum of a mark is counted from the day it was set: what staff gave back since is a part of it.
         const total = written([amount, ...(await refundsRepo(held).forAttempt(attemptId)).filter((one) => one.idempotencyKey !== key && stands(one) && one.createdAt >= mark.at).map((one) => one.amount)], currency);
         const corrected = compareAmounts(total, mark.amount) !== 0;
-        if (corrected || attempt.problem.message !== message) await attempts.flagRecorded(attemptId, { code: REFUND_OWED, message, amount: total, ...why }, at, undefined, mark.at);
+        if (corrected || attempt.problem.message !== message || (reason !== null && attempt.problem.reason !== reason)) await attempts.flagRecorded(attemptId, { code: REFUND_OWED, message, amount: total, ...why }, at, undefined, mark.at);
         return says('owed', amount, corrected, corrected ? at : mark.at);
       }
       return says('owed', amount);

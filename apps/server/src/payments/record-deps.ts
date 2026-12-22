@@ -35,7 +35,8 @@ export interface RecordDeps {
    *
    * With `failing`: called while a refund that fails after all is written, for
    * a purchase withdrawn from (`withdrawals.ts`). It uses only the `held`
-   * store and does nothing slow; a throw leaves the failure unwritten.
+   * store and does nothing slow; a throw leaves the failure unwritten. It
+   * answers true where a look was queued that tells of the failure.
    */
   onMoneyMoved?: (attempt: PaymentAttempt, failing?: RefundFailing) => Promise<unknown>;
   /** Crash injection for tests: called between the steps named. */

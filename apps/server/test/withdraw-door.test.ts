@@ -607,15 +607,22 @@ describe.each(LEGS)('a buyer withdraws from their purchase — %s', (dialect, av
 
     const watched = () => runPaymentWatch({ meta: h.meta, sources: createPayableSources({ meta: h.meta, manager: h.manager }), serviceKeys: async () => [] } as never);
     const notices = async (purchase: number) => (await notificationsRepo(h.meta).listForUser(manager, { limit: 500 })).filter((one) => one.kind === 'payments.needs-look' && new RegExp(`Purchase ${String(purchase)}\\b`).test(String(one.body))).length;
+    /** How often staff were told that a refund failed, of any purchase: it names the card, not the purchase. */
+    const failures = async () => (await notificationsRepo(h.meta).listForUser(manager, { limit: 500 })).filter((one) => one.kind === 'payments.refund-failed').length;
     const open = async (id: string) => (await paymentAttemptsRepo(h.meta).needingLook({ limit: 500 })).some((one) => one.id === id);
     const flagOf = async (id: string) => attemptFlag((await paymentAttemptsRepo(h.meta).byId(id))!)?.code ?? null;
 
     it.skipIf(!available)('is told once, and once it was paid by hand nothing more is said of it', async () => {
       const paid = await half(71);
+      const before = await failures();
       expect((await withdraw(71)).statusCode).toBe(201);
       await runRefunds(paid, slow());
       expect(await fails(paid)).toBe('looked');
       await watched();
+      // Owed, with the service's reason, and not told as a failed refund beside it.
+      expect([await failures(), (await told(71)).length]).toEqual([before, 1]);
+      expect((await told(71))[0]).toContain('The card was closed.');
+      expect(await problem(paid)).toMatchObject({ code: 'REFUND_OWED', reason: 'The card was closed.' });
       expect([await notices(71), await open(paid), await flagOf(paid)]).toEqual([1, true, 'refund-owed']);
       await byHand(paid, '20.00');
       await watched();
@@ -664,6 +671,38 @@ describe.each(LEGS)('a buyer withdraws from their purchase — %s', (dialect, av
       await settleRefund(failing as never, one.id);
       expect([(await refundsRepo(h.meta).byId(one.id))!.state, await given(paid), await lookedAfter(one.id)]).toEqual(['failed', 0, 'looked']);
       expect(await problem(paid)).toMatchObject({ code: 'REFUND_OWED', amount: '20.00' });
+    }, 60_000);
+
+    it.skipIf(!available)('is told as a failed refund where nothing is owed for it', async () => {
+      const paid = await half(75);
+      expect((await withdraw(75)).statusCode).toBe(201);
+      await runRefunds(paid, gives());
+      await byHand(paid, '10.00', slow);
+      const before = await failures();
+      expect(await fails(paid, 'staff')).toBe('looked');
+      expect([await problem(paid), await failures(), await told(75)]).toEqual([null, before + 1, []]);
+      // Looked at again, it is not told again.
+      const one = (await refundsRepo(h.meta).forAttempt(paid)).find((row) => row.source === 'staff')!;
+      await lookedAfter(one.id);
+      expect(await failures()).toBe(before + 1);
+    }, 60_000);
+
+    it.skipIf(!available)('is given once when two people give it, at the same moment or from an old page', async () => {
+      const paid = await half(76);
+      await paymentAttemptsRepo(h.meta).flagRecorded(paid, { code: 'REFUND_OWED', message: 'Owed.', amount: '20.00' });
+      const by = gives();
+      const press = (who: string, amount: string, seen?: { left?: string; owed?: boolean }) => requestRefund(by, { attemptId: paid, amount, reason: 'requested_by_customer', note: null, key: `${who}-76-${dialect}`.padEnd(24, 'x'), requestedBy: null, seen } as never);
+      const page = { left: '40.00', owed: true };
+      const both = await Promise.all([press('ana', '20.00', page), press('ben', '20.00', page)]);
+      expect(both.filter((one) => one.ok)).toHaveLength(1);
+      expect(both.find((one) => !one.ok)).toMatchObject({ refusal: { code: 'OWED_GIVEN' } });
+      expect(await press('cleo', '20.00', page)).toMatchObject({ ok: false, refusal: { code: 'OWED_GIVEN' } });
+      expect(await given(paid)).toBe(20);
+      // Not asked for as owed, from an old page: what is left has changed.
+      expect(await press('dora', '20.00', { left: '40.00' })).toMatchObject({ ok: false, refusal: { code: 'CHANGED' } });
+      // On purpose, for another reason, from a page that shows the first one.
+      expect(await press('emil', '5.00', { left: '20.00' })).toMatchObject({ ok: true });
+      expect(await given(paid)).toBe(25);
     }, 60_000);
 
     it.skipIf(!available)('is added to what was owed on the payment before', async () => {

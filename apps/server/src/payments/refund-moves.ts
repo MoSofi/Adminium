@@ -264,7 +264,9 @@ async function refundAsAppRow(
  * keeps its refunds as rows, the app's own refund row written for it, so the
  * app's books say so. `still`: asked once more where the amount is held (`RefundRequest`).
  */
-export async function membershipRefund(deps: RefundDeps, input: { attemptId: string; amount: string; key: string; note: string; requestedBy: string | null; byMember: boolean; still?: StillToGive | undefined }): Promise<boolean> {
+export async function membershipRefund(asked: RefundDeps, input: { attemptId: string; amount: string; key: string; note: string; requestedBy: string | null; byMember: boolean; still?: StillToGive | undefined }): Promise<boolean> {
+  // Refused at once, it is owed: whoever asks marks it and tells so.
+  const deps: RefundDeps = { ...asked, refusalTold: true };
   const attempt = await paymentAttemptsRepo(deps.meta).byId(input.attemptId);
   if (attempt === null) return false;
   const ref = attempt.payable;

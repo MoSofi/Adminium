@@ -242,8 +242,11 @@
     "failed": "Der blev ikke anmodet om refunderingen: {message}",
     "lost": "Der kom intet svar. Tryk på Refundér igen: Det beder om den samme refusion, aldrig en ny.",
     "refusal": {
-      "inApp": "Refundér denne betaling i dens app, hvor dens refunderinger føres."
-    }
+      "inApp": "Refundér denne betaling i dens app, hvor dens refunderinger føres.",
+      "owedGiven": "Denne refundering er allerede givet eller er på vej. Der skyldes ikke mere.",
+      "changed": "Der er i mellemtiden lavet en anden refundering af denne betaling. Se, hvad der er tilbage, før du refunderer mere."
+    },
+    "given": "Allerede refunderet: {amount} den {day}"
   },
   "member": {
     "action": {

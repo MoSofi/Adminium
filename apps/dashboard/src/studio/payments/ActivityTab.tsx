@@ -647,6 +647,7 @@ function NeedsLookCard({ services, locale, canManage, canRefund, onOpenSetup }: 
               returnTo.current?.focus();
             }}
             attemptId={refunding.id}
+            owed={refunding.flag?.code === 'refund-owed'}
             onRequested={(refund: PanelRefund) => {
               const amount = money(refund.amount, refund.currency, locale);
               toasts.push(

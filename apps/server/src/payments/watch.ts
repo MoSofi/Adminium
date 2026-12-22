@@ -83,7 +83,7 @@ function told(count: number): number {
 /** The words of a "needs a look" notice, by what went wrong. */
 export function lookWords(attempt: PaymentAttempt): (locale: string) => NoticeWords {
   const code = attempt.problem?.code ?? '';
-  if (code === REFUND_OWED) return (locale) => owedWords(attempt, attempt.problem?.amount ?? refundableOf(attempt), locale);
+  if (code === REFUND_OWED) return (locale) => owedWords(attempt, attempt.problem?.amount ?? refundableOf(attempt), locale, attempt.problem?.reason);
   const kind =
     code === 'AMOUNT_DIFFERS' || code === 'CURRENCY_DIFFERS' || code === 'MORE_THAN_DUE'
       ? { key: 'look.amount', fallback: 'Paid at {provider}, not the amount asked: {label}' }
