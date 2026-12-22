@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * THE LESSON PLAYER (`@adminium/public-client/player`, Adminium 0.4.7): one
+ * THE LESSON PLAYER (`@adminium/public-client/player`, Adminium 0.4.8): one
  * media column of one row, played with Video.js 10.
  *
  * A page mounts it where the film goes and hands it its client:

@@ -1061,7 +1061,7 @@ export interface PublicFileMediaLink {
 }
 
 /**
- * A film kept by a streaming video service (Adminium 0.4.7): an HLS address
+ * A film kept by a streaming video service (Adminium 0.4.8): an HLS address
  * with a token in it, once the service has made the film; its state before.
  */
 export interface PublicVideoMediaLink {
@@ -1990,7 +1990,7 @@ export interface PublicClient {
    * `<track>` source. It needs no header, lasts the film's length and half an
    * hour, and stops with the session; when the player is refused, ask again
    * and set `currentTime` back to where it was. A film kept by a video
-   * service (`kind: 'provider'`, 0.4.7) gives an HLS address instead, or its
+   * service (`kind: 'provider'`, 0.4.8) gives an HLS address instead, or its
    * `state` while it is being made: play it with an HLS player
    * (`@adminium/public-client/player`).
    */
@@ -2972,7 +2972,7 @@ export function createPublicClient(
         const { hlsUrl, ...video } = out.data;
         return { ...video, url: hlsUrl };
       }
-      // A server before 0.4.7 says no kind: its links are all files.
+      // A server before 0.4.8 says no kind: its links are all files.
       const { path, kind: _kind, ...rest } = out.data;
       return { kind: 'file', url: `${baseUrl}/api/v1${path}`, ...rest };
     },
