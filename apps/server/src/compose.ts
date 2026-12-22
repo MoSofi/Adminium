@@ -2004,6 +2004,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     viewFor: (connectionId) => publicViews.viewFor(connectionId),
     writes: recordWrites,
     live: () => outboxProducers.live(),
+    timesRight: (box, now) => outboxProducers.timesRight(box, now),
     logger: app.log,
     // The app's guest side on its own host, when the operator mapped one.
     hostFor: async (appKey) => {
