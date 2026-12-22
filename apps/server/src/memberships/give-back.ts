@@ -133,7 +133,7 @@ export async function givePauseFeeBack(deps: PauseFeeDeps, membership: Pick<Memb
   const at = (deps.now ?? Date.now)();
   const currency = attempt?.takenCurrency ?? attempt?.currency ?? pause.currency;
   const amount = pause.fee;
-  if (attempt !== null) await markOwed(deps, attempt, `A pause was taken back before it began, and the payment service gave its fee of ${amount} ${currency} not back. Refund it another way.`, amount, at);
+  if (attempt !== null) await markOwed(deps, attempt, `A pause was taken back before it began, and the payment service did not give its fee of ${amount} ${currency} back. Refund it another way.`, amount, at);
   const app = deps.appName === undefined ? membership.appKey : await deps.appName(membership.connectionId, membership.appKey).catch(() => membership.appKey);
   await tellPaymentManagers(
     { meta: deps.meta, now: () => at, ...(deps.hub === undefined ? {} : { hub: deps.hub }) },
