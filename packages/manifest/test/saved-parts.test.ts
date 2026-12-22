@@ -171,7 +171,7 @@ describe('reports, invoice layouts, scheduled reports and payments', () => {
       delete one.payments.payPage;
       one.payments.handWays = handWays;
       Object.assign(one.payments.payables[0]!.payments, over);
-      return { ...app({ payments: one.payments }), compatibility: { minAdminiumVersion: '0.4.7' } } as Doc;
+      return { ...app({ payments: one.payments }), compatibility: { minAdminiumVersion: '0.4.9' } } as Doc;
     };
     expect(check(doc(['bank-transfer', 'card', 'till-receipt'])).join('\n')).not.toContain('handWays');
     expect(words(doc(['bank-transfer'], { receipt: 'reference' }))).toEqual(expect.arrayContaining(['payments.handWays', 'payments.receipt']));
@@ -180,7 +180,7 @@ describe('reports, invoice layouts, scheduled reports and payments', () => {
     expect(check(doc([])).join('\n')).toContain('handWays');
     expect(check(doc(['gold'])).join('\n')).toContain('handWays');
     expect(check(doc(['cash'], { receipt: 'nope' })).join('\n')).toContain('"order_payments" has no column "nope"');
-    expect(check({ ...doc(['cash']), compatibility: { minAdminiumVersion: '0.4.6' } }).join('\n')).toContain('"payments.handWays" is read by Adminium 0.4.7');
+    expect(check({ ...doc(['cash']), compatibility: { minAdminiumVersion: '0.4.8' } }).join('\n')).toContain('"payments.handWays" is read by Adminium 0.4.9');
   });
 
   it('are refused from any other publisher, which the published feed never carries', () => {

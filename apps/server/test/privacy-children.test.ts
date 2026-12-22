@@ -18,7 +18,7 @@ import { addingFamily, bornYearsAgo, identityOf } from './family-app.helpers.js'
 import { LEGS } from './invoicing-install.helpers.js';
 import { openFamily, type Family } from './memberships-family.helpers.js';
 
-vi.mock('../src/version.js', () => ({ APP_VERSION: '0.4.7' }));
+vi.mock('../src/version.js', () => ({ APP_VERSION: '0.4.9' }));
 vi.mock('../src/crud/unbuilt-rules.js', async (original) => ({ ...(await original<typeof import('../src/crud/unbuilt-rules.js')>()), refuseUnbuiltManifest: () => undefined }));
 
 type Doc = Record<string, unknown>;

@@ -14,7 +14,7 @@ import { adminPasswordHash, ADMIN_PASSWORD, sessionCookie } from './auth-helpers
 import { LEGS } from './invoicing-install.helpers.js';
 import { familyManifest, openFamily, type Family } from './memberships-family.helpers.js';
 
-vi.mock('../src/version.js', () => ({ APP_VERSION: '0.4.7' }));
+vi.mock('../src/version.js', () => ({ APP_VERSION: '0.4.9' }));
 vi.mock('../src/crud/unbuilt-rules.js', async (original) => ({ ...(await original<typeof import('../src/crud/unbuilt-rules.js')>()), refuseUnbuiltManifest: () => undefined }));
 
 type Doc = Record<string, unknown>;
@@ -28,7 +28,7 @@ function withRoles(doc: Doc): void {
   const role = (key: string) => ({ key, name: key, permissions: ['app:@:staff', 'table:@memberships:read'], limits: { memberships: { rows: { read: { reach: 'own' } } } } });
   doc['roles'] = [...((doc['roles'] as Doc[] | undefined) ?? []), role('manager'), role('trainer')];
   requestsOf(doc)['counted'] = ['manager'];
-  doc['compatibility'] = { minAdminiumVersion: '0.4.7' };
+  doc['compatibility'] = { minAdminiumVersion: '0.4.9' };
 }
 
 describe('the word', () => {

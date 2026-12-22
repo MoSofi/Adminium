@@ -38,7 +38,7 @@ export function agedFamily(doc: Doc): void {
     { table: 'customers', name: 'details', methods: ['PATCH'], select: ['id', 'name'], writable: ['name'], claimedBy: { table: 'customers', column: 'id' }, level: 'verified' },
   );
   guardiansOf(doc)['minor'] = structuredClone(AGED);
-  doc['compatibility'] = { minAdminiumVersion: '0.4.7' };
+  doc['compatibility'] = { minAdminiumVersion: '0.4.9' };
 }
 
 /** A birth date of somebody `years` old today, `days` past their birthday (before it, below zero). */

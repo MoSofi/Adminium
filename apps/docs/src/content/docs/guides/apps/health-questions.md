@@ -8,7 +8,7 @@ knows. That is health data, which the law protects more than a name or an addres
 Adminium: the answers sit in a table of their own, leave it by one door, and are gone on the day
 they were said to go.
 
-Everything on this page needs Adminium 0.4.6.
+Everything on this page needs Adminium 0.4.9.
 
 ## A special table
 

@@ -56,7 +56,7 @@ import { refSchema, type ColumnShape, type ReferenceIssue, type TableIndex } fro
 import { grantsOf, opensListing, type ListingStates, type ListingWhile, type RoleShape } from './roles.js';
 
 /** The Adminium release that first keeps a special table, and a health form's answers in one. */
-export const SPECIAL_FLOOR = '0.4.6';
+export const SPECIAL_FLOOR = '0.4.9';
 
 /** The longest a proof may be handed in after its row was made, in days. */
 export const PROOF_DAYS_MAX = 90;

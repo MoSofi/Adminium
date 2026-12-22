@@ -14,7 +14,7 @@ import { formsAddOn } from './forms-fixture.js';
 type Doc = Record<string, unknown>;
 
 export const STUDIO = 'studio';
-export const HEALTH_FLOOR_FIXTURE = '0.4.6';
+export const HEALTH_FLOOR_FIXTURE = '0.4.9';
 
 const IDENTITY = { manifestVersion: 1, publisher: { id: 'adminium', name: 'Adminium' }, license: 'MIT' } as const;
 const pk = { ref: 'id', type: 'int', role: 'pk' } as const;

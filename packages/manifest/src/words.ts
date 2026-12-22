@@ -173,7 +173,7 @@ export const DESK_INTAKE_FLOOR = '0.4.5';
 export const TIMETABLE_FLOOR = '0.4.9';
 
 /** Families and the desk: a minor by birth date, a child a guardian adds, the ways money is recorded by hand, a pass read at the door. */
-export const FAMILY_FLOOR = '0.4.7';
+export const FAMILY_FLOOR = '0.4.9';
 
 /** Whether an entry's chain of `visibleWith` parents ends on an entry that asks nothing of its reader (`openChild`, raw). */
 function openParent(entries: readonly unknown[], index: number, seen: ReadonlySet<number> = new Set()): boolean {

@@ -23,7 +23,7 @@ export function familyManifest(edit: (doc: Doc) => void = () => undefined): Doc 
   const plans = { ...(entry()['plans'] as Doc), memberPause: { allowed: 'pause_on', longest: 'pause_max', aYear: 'pauses_a_year', fee: 'pause_fee', movesTerm: 'pause_moves' } };
   const pauses = { table: 'pauses', membership: 'membership_id', from: 'from_on', until: 'until_on', fee: 'fee', state: { column: 'state', unpaid: 'unpaid', booked: 'booked', running: 'running', over: 'over', dropped: 'dropped' } };
   const requests = { table: 'proofs', ref: 'ref', membership: 'membership_id', state: { column: 'state', open: 'open', decided: 'decided' } };
-  const doc = studio([entry({ plans, pauses, requests, member: { ...base, payer: 'payer_id', startsAt: 'starts_at', status: { column: 'status', values: { ...values, scheduled: 'scheduled' } } } })], { compatibility: { minAdminiumVersion: '0.4.6' } });
+  const doc = studio([entry({ plans, pauses, requests, member: { ...base, payer: 'payer_id', startsAt: 'starts_at', status: { column: 'status', values: { ...values, scheduled: 'scheduled' } } } })], { compatibility: { minAdminiumVersion: '0.4.9' } });
   const tables = (doc['requiredSchema'] as { tables: { ref: string; columns: Doc[] }[] }).tables;
   const table = (ref: string) => tables.find((one) => one.ref === ref)!;
   table('customers').columns.find((one) => one['ref'] === 'email')!['nullable'] = true;

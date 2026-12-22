@@ -3726,7 +3726,7 @@ a person is read from:
 | Way | Fields |
 |---|---|
 | a column | `column`: a staff column of this table. `set` says whom a writer limited on the table may put there: `self` (the default: only themselves), `team` (somebody in a team they lead) or `anyone`. With `person`, `column` is instead a link to a row of the app, and `person` names the staff column on that row (a ticket's `assignee_id` to an agent's `user_id`). |
-| a listing | `through`: `table` lists people against rows; `link` is the listing's column that equals this row's key, or this row's `on` column when it is not the key; `user` is the listing's staff column (or, with `person`, a link to a row that holds one). `from` and `to` are date columns of the listing: the listing counts from the first to the second, by the business's day, and either may be empty. `while` makes a listing row count only while another column of it holds one of some values (`{ "column": "kind", "in": ["helper"] }`) or is empty, or not (`{ "column": "ended_on", "isNull": true }`, for a nullable column): a member row whose end is set lists nobody, from that moment, on every read. Not the `user` or the `link` column. `while` needs Adminium 0.3.28. In place of `user`, `via`: a link of the listing, and the people of the row it points at are this row's people while the listing counts (a person is a teacher's while they hold a place in a class of the teacher's, or an active enrolment on a course of theirs). The row it points at is judged by its own ways; a listing's link takes none of the two links below, and a path crosses one at most. A rule's step to "the people listed" does not read such a listing. Needs Adminium 0.4.0-rc.19. `near` counts the listing around the day of a moment it holds: `{ "column": "starts_at", "daysBefore": 1, "daysAfter": 0 }` is from the day before a class to the end of its day, by the business's calendar (0 to 31 days either side; a `timestamptz` column). Needs Adminium 0.4.6. |
+| a listing | `through`: `table` lists people against rows; `link` is the listing's column that equals this row's key, or this row's `on` column when it is not the key; `user` is the listing's staff column (or, with `person`, a link to a row that holds one). `from` and `to` are date columns of the listing: the listing counts from the first to the second, by the business's day, and either may be empty. `while` makes a listing row count only while another column of it holds one of some values (`{ "column": "kind", "in": ["helper"] }`) or is empty, or not (`{ "column": "ended_on", "isNull": true }`, for a nullable column): a member row whose end is set lists nobody, from that moment, on every read. Not the `user` or the `link` column. `while` needs Adminium 0.3.28. In place of `user`, `via`: a link of the listing, and the people of the row it points at are this row's people while the listing counts (a person is a teacher's while they hold a place in a class of the teacher's, or an active enrolment on a course of theirs). The row it points at is judged by its own ways; a listing's link takes none of the two links below, and a path crosses one at most. A rule's step to "the people listed" does not read such a listing. Needs Adminium 0.4.0-rc.19. `near` counts the listing around the day of a moment it holds: `{ "column": "starts_at", "daysBefore": 1, "daysAfter": 0 }` is from the day before a class to the end of its day, by the business's calendar (0 to 31 days either side; a `timestamptz` column). Needs Adminium 0.4.9. |
 | a parent | `via`: a link of this table. Whoever reaches the row it points at reaches this one. |
 
 **A stand-in.** A column way with `person` holds a writer who is limited on the table to themselves, so the
@@ -3991,7 +3991,7 @@ the whole hand-over. A hand-over that carried rows offers no Undo. Needs Adminiu
 
 **`special`**, on a table, is for what the law protects most: health, belief, a doctor's letter. Its rows
 are opened one at a time through one logged door, and are in nothing that is made from rows. See
-[Health questions and other special data](/guides/apps/health-questions/). Needs Adminium 0.4.6.
+[Health questions and other special data](/guides/apps/health-questions/). Needs Adminium 0.4.9.
 
 ```json
 { "ref": "health_consents",
@@ -5543,7 +5543,7 @@ A list that leaves something out deletes too soon, so the check refuses what it 
 | A `money` column, a number without gaps, legal texts, a file | The books, or bytes that would outlive the row. |
 | A table that payments, memberships, documents, a posting or any other rule names, that another table links to, or that a total is worked out from | Its rows count for something else. |
 
-Needs Adminium 0.4.6 (the word `recordClasses.while`).
+Needs Adminium 0.4.9 (the word `recordClasses.while`).
 
 ### Rows that belong to no person
 
@@ -5566,7 +5566,7 @@ with no `person`.
 
 `health` lets an app ask its people about their health, through a forms add-on that keeps the answers in a
 [special](#special-data) table of its own. See
-[Health questions and other special data](/guides/apps/health-questions/). Needs Adminium 0.4.6.
+[Health questions and other special data](/guides/apps/health-questions/). Needs Adminium 0.4.9.
 
 ```json
 "health": {

@@ -84,7 +84,7 @@ A list that leaves something out deletes too soon, so the check refuses what it 
 | A `money` column, a number without gaps, legal texts, a file | The books, or bytes that would outlive the row. |
 | A table that payments, memberships, documents, a posting or any other rule names, that another table links to, or that a total is worked out from | Its rows count for something else. |
 
-Needs Adminium 0.4.6 (the word `recordClasses.while`).
+Needs Adminium 0.4.9 (the word `recordClasses.while`).
 
 ### Rows that belong to no person
 

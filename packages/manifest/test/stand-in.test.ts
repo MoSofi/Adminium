@@ -48,7 +48,7 @@ describe('who may put a stand-in on a row', () => {
     expect(said(app())).toBe('');
     expect(installFloorWords(app()).map((found) => found.word)).toContain('belongs.standIn');
     expect(installFloorWords(app([LISTED, { column: 'teacher_id', person: 'user_id' }])).map((found) => found.word)).not.toContain('belongs.standIn');
-    expect(said(app(undefined, '0.4.7'))).toContain('0.4.9');
+    expect(said(app(undefined, '0.4.8'))).toContain('0.4.9');
   });
 
   it('refuses a place nobody is plainly listed at', () => {

@@ -118,7 +118,7 @@ sentence naming the column when one is missing or of the wrong type.
 | `maxPeriods` | whole number, optional | "3 monthly payments": the membership ends after this many paid periods of this plan, refunded ones included. Map `periods.plan` too, so that a member who changes plans is counted right. Empty: until cancelled. |
 | `minimumPeriods` | whole number, optional | A cancel takes effect at the later of the end of the paid period and the end of this many periods. |
 | `content` | optional | `{ "column", "recorded": [values] }`: what a plan sells. A plan whose column holds one of `recorded` sells recorded content only, and is withdrawn from by its own rule ([Withdrawal](#withdrawal)). Needs `member.legal`, and Adminium 0.4.0-rc.17 (the word `memberships.content`). |
-| `memberPause` | optional | A pause the member makes themself, by columns of the plan: see [A pause the member makes](#a-pause-the-member-makes). Adminium 0.4.6. |
+| `memberPause` | optional | A pause the member makes themself, by columns of the plan: see [A pause the member makes](#a-pause-the-member-makes). Adminium 0.4.9. |
 
 Adminium reads the plan again at every sign-up and every change: the browser names a plan, never
 an amount. A row that does not read whole (no name, an amount with more decimals than its currency,
@@ -138,14 +138,14 @@ forms above.
 |---|---|---|
 | `customer` | link to the app's customer table | The person who holds it: the customer your app's public access signs in. |
 | `email` | text | The address the member proved at sign-up. Emptied once the person is erased and the membership has ended. |
-| `payer` | link to the same table as `customer`, nullable, optional | Who pays, when that is not the member: a child's guardian. See [A guardian pays](#a-guardian-pays-for-a-child). Adminium 0.4.6. |
+| `payer` | link to the same table as `customer`, nullable, optional | Who pays, when that is not the member: a child's guardian. See [A guardian pays](#a-guardian-pays-for-a-child). Adminium 0.4.9. |
 | `plan` | link to the plans table | The plan in force. |
 | `nextPlan` | link to the plans table, nullable, optional | A plan booked for the next renewal, or an upgrade waiting for its difference to be paid. Empty otherwise. |
 | `status` | enum | `{ "column", "values" }`: your column's value for each of Adminium's eight statuses (below), each a different value; `scheduled` too, with `startsAt`. |
 | `paidThrough` | date or timestamptz | The last day paid for, on the business's calendar. |
 | `renewsAt` | timestamptz | The next renewal. Empty when it will not renew. |
 | `trialEndsAt` | timestamptz, optional | When a trial ends. |
-| `startsAt` | timestamptz, nullable, optional | The day a membership starts, when that is after the day it was joined. Naming it turns the [later start](#starting-after-the-withdrawal-period) on. Adminium 0.4.6. |
+| `startsAt` | timestamptz, nullable, optional | The day a membership starts, when that is after the day it was joined. Naming it turns the [later start](#starting-after-the-withdrawal-period) on. Adminium 0.4.9. |
 | `pausesAt` | timestamptz, optional | When a pause booked by staff starts, so your mail can say it. |
 | `priceMovesAt` | timestamptz, optional | When the plan's new price is first charged, so your mail can say it. |
 | `way` | enum or text | How the member pays: `provider`, `link` or `trial`. An enum must hold those three values. |
@@ -191,7 +191,7 @@ member's kept price; the business sets the days. A period is `void` when it can 
 
 ### Starting after the withdrawal period
 
-Adminium 0.4.6 (the word `memberships.startsAt`). A member who joins online may withdraw for 14 days. One who does
+Adminium 0.4.9 (the word `memberships.startsAt`). A member who joins online may withdraw for 14 days. One who does
 not ask to start at once should not be given, or charged for, anything before those days are over. Map
 `member.startsAt`, a `scheduled` value of the status, and `member.legal`:
 
@@ -219,7 +219,7 @@ that knows a later start take a joining fee at sign-up.
 
 ### A guardian pays for a child
 
-Adminium 0.4.6 (the word `memberships.payer`). Map `member.payer`, a nullable link to the same table as `customer`, in
+Adminium 0.4.9 (the word `memberships.payer`). Map `member.payer`, a nullable link to the same table as `customer`, in
 an app whose sign-in entry names [`guardians`](/reference/manifest/#public-access). A guardian signed in then joins for a
 child they follow: `start({ …, for: childKey })`. The child is the member (`customer`), the guardian the payer, and the
 row's `email` is the guardian's.
@@ -237,7 +237,7 @@ row's `email` is the guardian's.
 
 ### A pause the member makes
 
-Adminium 0.4.6 (the word `memberships.memberPause`). Without it only staff pause. It takes the plan's rules and a table
+Adminium 0.4.9 (the word `memberships.memberPause`). Without it only staff pause. It takes the plan's rules and a table
 to keep each pause in:
 
 ```json
@@ -283,7 +283,7 @@ the way to a cancel.
 
 ### Told of a serious-reason cancel
 
-Adminium 0.4.6 (the word `memberships.requests`). A cancellation for a serious reason waits for the owner's decision.
+Adminium 0.4.9 (the word `memberships.requests`). A cancellation for a serious reason waits for the owner's decision.
 An app that takes a proof for it (a file) needs to know when one opened and when it was decided:
 
 ```json
@@ -505,7 +505,7 @@ The public client's `memberships` (Adminium 0.4.0-rc.14) makes the calls under t
 |---|---|---|
 | `available({ members? })` | none | The active plans and which ways of joining are open: `{ plans, ways: { provider, trial, trialWithCard, link } }`. Every way is `false` while memberships are off, the app's payments are off, or no live payment service can take them: show no Join button then. |
 | `start({ plan, way, for?, quantity?, legal?, locale? })` | proved | Joins; with `for`, a child the guardian follows. Answers `{ id, next, url, startsAt }`: `next: 'page'` with the service's page (or the pay page for a pay link) to send the person to, `next: 'trialing'` when a no-card trial began at once, or `next: 'scheduled'` when it starts on `startsAt` with nothing to pay before. A human-check proof is owed; the client solves it. |
-| `mine({ members? })` | proved | `{ member, memberships }`: whether the person is current now, and each membership (running, or ended in the last 90 days) with its `status`, `current`, `plan`, `nextPlan`, `way`, `paidThrough`, `renewsAt`, `trialEndsAt`, `endsAt` and the `actions` open to them now. From Adminium 0.4.6 also `startsAt` (a later start), `for` and `paidByOther` (a guardian pays), and `pause` (the member's own). |
+| `mine({ members? })` | proved | `{ member, memberships }`: whether the person is current now, and each membership (running, or ended in the last 90 days) with its `status`, `current`, `plan`, `nextPlan`, `way`, `paidThrough`, `renewsAt`, `trialEndsAt`, `endsAt` and the `actions` open to them now. From Adminium 0.4.9 also `startsAt` (a later start), `for` and `paidByOther` (a guardian pays), and `pause` (the member's own). |
 | `pay(id)` | proved | A pay-link member's period due: the pay page. |
 | `cancel(id, { locale? })` | proved | At the end of the paid period, or of the minimum term when that is later. |
 | `undoCancel(id)` | proved | Takes a cancel back while the paid time runs, where the service can. |
@@ -579,7 +579,7 @@ Draw a button for each entry of `actions`, and nothing else:
 | `upgrade` | The same, while the business allows upgrades at once. Call `preview`, then `change(id, plan, 'now')`. |
 | `join` | A no-card trial, while the business takes payments through a service. |
 | `withdraw` | Within 14 days of joining, or of a UK renewal cooling-off (`coolingOffUntil`). |
-| `pause` | The plan lets its member pause, and nothing stands in the way now. Call `previewPause`, then `pause`. Adminium 0.4.6. |
+| `pause` | The plan lets its member pause, and nothing stands in the way now. Call `previewPause`, then `pause`. Adminium 0.4.9. |
 | `pay-pause` | A pause waits for its fee: `payPause(id)`. |
 | `resume` | The member's own pause is waiting, booked or running, or its card was declined on the day it ended (`pause.state` is `declined`). |
 | `accept-price` | A dearer price is offered and needs the member's yes (`priceOffer`, below). Adminium 0.4.4. |
@@ -789,7 +789,7 @@ manifest uses:
 | An outbox `before` whose lead is `{ "memberships": "renewal" }`, or whose `max` is over 336 hours | 0.4.0-rc.13 |
 | `periods.plan` | 0.4.0-rc.14 |
 | A screen that uses `client.memberships` | 0.4.0-rc.14 (and the public client of that release) |
-| `member.startsAt`, `member.payer`, `plans.memberPause` with `pauses`, `requests` | 0.4.6 |
+| `member.startsAt`, `member.payer`, `plans.memberPause` with `pauses`, `requests` | 0.4.9 |
 | Member prices: Offers' `group-member` (Offers declares `adjuster.person.groups.active` and more than 16 ledger actions) | 0.4.0-rc.14 |
 
 Bookings needs 0.4.0-rc.14. A server below the floor tells the operator to upgrade instead of

@@ -672,7 +672,7 @@ export interface PublicMembershipWays {
   trialCredits: boolean;
 }
 
-/** `scheduled` (Adminium 0.4.6): joined, and starting on a later day (`startsAt`): it gives nothing and nothing is charged before. */
+/** `scheduled` (Adminium 0.4.9): joined, and starting on a later day (`startsAt`): it gives nothing and nothing is charged before. */
 export type PublicMembershipStatus = 'pending' | 'scheduled' | 'trialing' | 'active' | 'past_due' | 'lapsed' | 'paused' | 'cancelling' | 'ended';
 /** What a person may do with one membership now. `upgrade`: change plan at once (see `memberships.preview`). */
 export type PublicMembershipAction = 'pay' | 'cancel' | 'undo-cancel' | 'manage' | 'change' | 'upgrade' | 'join' | 'withdraw' | 'accept-price' | 'pause' | 'pay-pause' | 'resume';
@@ -682,10 +682,10 @@ export interface PublicMembership {
   id: string;
   /**
    * Whom it is for, by their key, where the signed-in person pays for somebody else (a guardian for a child); null for
-   * their own. Absent before Adminium 0.4.6.
+   * their own. Absent before Adminium 0.4.9.
    */
   for?: string | null;
-  /** Somebody else pays for it (a guardian): the signed-in person is its member, and `actions` is empty. Absent before Adminium 0.4.6. */
+  /** Somebody else pays for it (a guardian): the signed-in person is its member, and `actions` is empty. Absent before Adminium 0.4.9. */
   paidByOther?: boolean;
   status: PublicMembershipStatus;
   /** Whether it gives access now (what members-only entries go by). */
@@ -704,7 +704,7 @@ export interface PublicMembership {
   /** When it was taken out. */
   startedAt: string;
   /**
-   * The day it starts and is first charged, where that is after the day it was taken out (Adminium 0.4.6): a person
+   * The day it starts and is first charged, where that is after the day it was taken out (Adminium 0.4.9): a person
    * who did not ask to start inside the withdrawal period, in an app that keeps a start. Null otherwise.
    */
   startsAt?: string | null;
@@ -725,7 +725,7 @@ export interface PublicMembership {
   /** Until when `withdraw` stands for a UK renewal cooling-off (14 days after a yearly renewal or a trial's first charge); null outside one. Absent before 0.4.4. */
   coolingOffUntil?: string | null;
   /**
-   * The member's own pause (Adminium 0.4.6): `unpaid` waits for its fee (`payPause`), `booked` has not begun, `running`
+   * The member's own pause (Adminium 0.4.9): `unpaid` waits for its fee (`payPause`), `booked` has not begun, `running`
    * ends by itself on `until`, `declined` is over with the card declined (change the card, then `resume`). Null for
    * none, and for a pause the business made, which only `pausesAt` tells.
    */
@@ -733,7 +733,7 @@ export interface PublicMembership {
   actions: PublicMembershipAction[];
 }
 
-/** What a pause would be, before the member confirms it (Adminium 0.4.6). Moments are ISO instants. */
+/** What a pause would be, before the member confirms it (Adminium 0.4.9). Moments are ISO instants. */
 export interface PublicMembershipPauseTerms {
   /** The renewal it begins at, and the day it resumes and is charged again. */
   from: string;
@@ -777,7 +777,7 @@ export interface PublicMembershipPreview {
  * - `start` owes a proof (solved here). It answers `next: 'page'` with the
  *   payment service's page (or the pay page) to send the person to, or
  *   `next: 'trialing'` when a no-card trial began at once. `next: 'scheduled'`
- *   (Adminium 0.4.6): joined, nothing to pay before `startsAt`; a `page` may
+ *   (Adminium 0.4.9): joined, nothing to pay before `startsAt`; a `page` may
  *   carry a `startsAt` too, the day the service first charges.
  * - Coming back from the service's page, read `mine` again: a sign-up still
  *   open is asked how it stands before it answers.
@@ -798,7 +798,7 @@ export interface PublicMemberships {
    * reminder goes `reminderDays` before each renewal the rules name.
    */
   available(options?: { members?: string; signal?: AbortSignal }): Promise<{ plans: PublicMembershipPlan[]; ways: PublicMembershipWays; ukRules: boolean }>;
-  /** `for` (Adminium 0.4.6): the key of a child the signed-in guardian follows. The child is the member, the guardian pays; refused `PUBLIC_NOT_GUARDIAN` without a link that reaches. */
+  /** `for` (Adminium 0.4.9): the key of a child the signed-in guardian follows. The child is the member, the guardian pays; refused `PUBLIC_NOT_GUARDIAN` without a link that reaches. */
   start(input: { members?: string; plan: string; way: 'provider' | 'trial' | 'link'; for?: string; quantity?: number; legal?: { version: string; earlyStart: boolean }; locale?: string }): Promise<{ id: string; next: 'page' | 'trialing' | 'scheduled'; url: string | null; startsAt?: string | null }>;
   mine(options?: { members?: string; signal?: AbortSignal }): Promise<{ member: boolean; memberships: PublicMembership[] }>;
   pay(id: string): Promise<{ url: string | null }>;
@@ -952,7 +952,7 @@ export interface PublicHealthState {
 
 /**
  * Health questions a signed-in person may answer about themself, or a guardian
- * for a child they follow (`for`: the child's key). From Adminium 0.4.6.
+ * for a child they follow (`for`: the child's key). From Adminium 0.4.9.
  *
  * Never a condition of anything: draw them apart from joining and booking, and
  * let a person go on without them. Nothing is kept without `consent: true`,
@@ -986,7 +986,7 @@ export interface PublicProofState {
  * One file for one row of the app's, by the person that row names (a letter
  * for a request that waits for a decision). `table` is the app's short name
  * for the row's table. The file is opened by the business's owner alone, never
- * handed back here, and deleted with the decision. From Adminium 0.4.6.
+ * handed back here, and deleted with the decision. From Adminium 0.4.9.
  */
 export interface PublicProofs {
   state(table: string, id: string | number, signal?: AbortSignal): Promise<PublicProofState>;

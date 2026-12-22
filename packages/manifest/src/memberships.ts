@@ -32,7 +32,7 @@ export const MEMBERSHIPS_MIN = '0.4.0-rc.13';
  * period (`member.startsAt`), a payer who is not the member (`member.payer`), and a pause a member makes themself
  * (`plans.memberPause` with `pauses`), and a serious-reason cancel told to the app (`requests`). The release round sets the real version here, in this one edit.
  */
-export const MEMBERSHIP_PEOPLE_FLOOR = '0.4.6';
+export const MEMBERSHIP_PEOPLE_FLOOR = '0.4.9';
 
 /** The most member tables one app maps. */
 export const MEMBERSHIPS_MAX = 4;

@@ -19,7 +19,7 @@ import { LEGS } from './invoicing-install.helpers.js';
 import { agedFamily, bornYearsAgo, guardiansOf } from './family-app.helpers.js';
 import { familyManifest, openFamily, type Family } from './memberships-family.helpers.js';
 
-vi.mock('../src/version.js', () => ({ APP_VERSION: '0.4.7' }));
+vi.mock('../src/version.js', () => ({ APP_VERSION: '0.4.9' }));
 vi.mock('../src/crud/unbuilt-rules.js', async (original) => ({ ...(await original<typeof import('../src/crud/unbuilt-rules.js')>()), refuseUnbuiltManifest: () => undefined }));
 
 const LEGAL = { version: '2027-01', earlyStart: true };
@@ -67,7 +67,7 @@ describe('the word', () => {
     expect(issues((g) => (g['minor'] = { born: 'born_on', age: 18, setting: { table: 'settings', column: 'nope' } }))).toContain('"settings.nope" is not a column');
     expect(issues((g) => (g['minor'] = { born: 'born_on', age: 7 }))).not.toBe('');
     expect(issues((_g, doc) => ((doc['publicAccess'] as Record<string, unknown>[]).find((one) => one['name'] === 'details')!['writable'] = ['name', 'born_on']))).toContain('says who may buy');
-    expect(issues((_g, doc) => (doc['compatibility'] = { minAdminiumVersion: '0.4.6' }))).toContain('is read by Adminium 0.4.7 and later');
+    expect(issues((_g, doc) => (doc['compatibility'] = { minAdminiumVersion: '0.4.8' }))).toContain('is read by Adminium 0.4.9 and later');
   });
 });
 

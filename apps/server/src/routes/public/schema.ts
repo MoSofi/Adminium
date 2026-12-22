@@ -647,10 +647,10 @@ export const PUBLIC_ERROR_CODES = [
    * `service-away`): `params.reason` is `way-off`, `quantity`, `trial-used`,
    * `already-a-member`, `service-away`, `not-now`, `not-supported`,
    * `same-plan`, `not-an-upgrade`, `pauses-used` (no pause left this year, from
-   * 0.4.6) or `right-ended` (a recorded plan's right of
+   * 0.4.9) or `right-ended` (a recorded plan's right of
    * withdrawal ended at first access, from 0.4.0-rc.17), or, with 403,
    * `not-payer` (somebody else pays for it, a guardian: only they change it,
-   * from 0.4.6). Never more.
+   * from 0.4.9). Never more.
    */
   'PUBLIC_MEMBERSHIP_REFUSED',
   /**

@@ -4,7 +4,7 @@
 
 `health` lets an app ask its people about their health, through a forms add-on that keeps the answers in a
 [special](https://docs.adminium.dev/reference/manifest/#special-data) table of its own. See
-[Health questions and other special data](https://docs.adminium.dev/guides/apps/health-questions/). Needs Adminium 0.4.6.
+[Health questions and other special data](https://docs.adminium.dev/guides/apps/health-questions/). Needs Adminium 0.4.9.
 
 ```json
 "health": {

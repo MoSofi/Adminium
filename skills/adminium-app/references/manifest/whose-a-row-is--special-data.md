@@ -6,7 +6,7 @@
 
 **`special`**, on a table, is for what the law protects most: health, belief, a doctor's letter. Its rows
 are opened one at a time through one logged door, and are in nothing that is made from rows. See
-[Health questions and other special data](https://docs.adminium.dev/guides/apps/health-questions/). Needs Adminium 0.4.6.
+[Health questions and other special data](https://docs.adminium.dev/guides/apps/health-questions/). Needs Adminium 0.4.9.
 
 ```json
 { "ref": "health_consents",
