@@ -2366,6 +2366,7 @@ export default {
       "full": "Diese Demo ist gerade voll. Versuchen Sie es in ein paar Minuten erneut.",
       "limit": "Aus diesem Netzwerk wurden zu viele Demos gestartet. Versuchen Sie es in einer Stunde erneut.",
       "notReady": "Diese Demo wird gerade aktualisiert. Versuchen Sie es in ein paar Minuten erneut.",
+      "size": "Ihre Kopie dieser Demo ist voll, deshalb lässt sich darin nichts mehr speichern.",
       "setup": "Das ist eine Demo, deshalb lässt sich die Einrichtung nicht ändern. Datensätze schon.",
       "off": "Das ist in der Demo ausgeschaltet."
     },

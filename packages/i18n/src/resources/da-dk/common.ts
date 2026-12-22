@@ -2366,6 +2366,7 @@ export default {
       "full": "Denne demo er fuld lige nu. Prøv igen om et par minutter.",
       "limit": "Der er startet for mange demoer fra dette netværk. Prøv igen om en time.",
       "notReady": "Denne demo er ved at blive opdateret. Prøv igen om et par minutter.",
+      "size": "Din kopi af denne demo er fuld, så der kan ikke gemmes mere i den.",
       "setup": "Dette er en demo, så opsætningen kan ikke ændres. Det kan poster.",
       "off": "Dette er slået fra i demoen."
     },

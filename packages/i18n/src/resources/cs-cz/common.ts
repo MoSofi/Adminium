@@ -2366,6 +2366,7 @@ export default {
       "full": "Toto demo je teď plné. Zkuste to znovu za pár minut.",
       "limit": "Z této sítě bylo spuštěno příliš mnoho dem. Zkuste to znovu za hodinu.",
       "notReady": "Toto demo se právě aktualizuje. Zkuste to znovu za pár minut.",
+      "size": "Vaše kopie tohoto dema je plná, proto do ní už nelze nic uložit.",
       "setup": "Toto je demo, proto jeho nastavení nelze měnit. Záznamy ano.",
       "off": "V demu je to vypnuté."
     },
