@@ -80,7 +80,7 @@ function world(meta: MetaDb, traits: Partial<AccountingTraits> = {}) {
   const questions: BooksQuestion[] = [];
   const answers = new Map<string, { answer: string; about: string | null }>();
   const asked: string[] = [];
-  const state = { switchedOff: false, sinceDay: '2000-01-01', here: HERE as { instanceId: string; origin: string | null }, tellFails: false, logFails: false, hangs: null as 'collect' | 'document' | null };
+  const state = { switchedOff: false, sinceDay: '2000-01-01', here: HERE as { instanceId: string; origin: string | null }, tellFails: false, logFails: false, hangs: null as 'collect' | 'document' | 'questions' | null };
   const told: News[] = [];
   const lookedBack: { since: number; found: string | null }[] = [];
   const queued: EnqueueJobInput[] = [];
@@ -88,7 +88,11 @@ function world(meta: MetaDb, traits: Partial<AccountingTraits> = {}) {
 
   const sources: BooksSources = {
     rules: async () => [],
-    questions: async () => questions,
+    questions: async () => {
+      // Only the last question before a create.
+      if (state.hangs === 'questions' && demo.callCount('find') > 0) await new Promise(() => undefined);
+      return questions;
+    },
     lines: async () => [],
     ruleOf: (ref) => ref.kind,
     async *collect(_channel, rules, fresh) {
@@ -877,6 +881,21 @@ for (const dialect of META_ENGINES) {
       expect((await w.line()).hold).toBeNull();
     });
 
+    it('a server that ran on through its pause has nothing to look for', async () => {
+      const w = await friday({ findsMarked: false });
+      await w.repo.hold(w.channel.id, 'paused', w.now());
+      w.app.set('invoice/3', invoice('INV-3'));
+      for (let hour = 0; hour < 72; hour += 6) {
+        w.pass(6 * HOUR);
+        await w.run();
+      }
+      expect(w.books()).toHaveLength(2);
+      await w.repo.release(w.channel.id, 'paused', HERE, w.now());
+      await w.run();
+      expect(w.books()).toHaveLength(3);
+      expect(await w.line()).toMatchObject({ hold: null, trouble: null });
+    });
+
     it('a clock that is behind the last tick is no proof that it was just now', async () => {
       const w = await friday();
       const copy = await copied(w);
@@ -1205,6 +1224,19 @@ for (const dialect of META_ENGINES) {
         await w.run();
       }
       expect(w.books()).toHaveLength(2);
+    });
+
+    it('a switch that cannot be read right before a create is trouble, and not a run without an end', async () => {
+      const w = await start();
+      w.app.set('invoice/1', invoice('INV-1'));
+      w.state.hangs = 'questions';
+      await w.server({ times: { appMs: 100 } }).runChannel(w.channel.id);
+      expect(w.books()).toEqual([]);
+      expect(await w.line()).toMatchObject({ trouble: 'app' });
+      w.state.hangs = null;
+      w.pass(17 * MIN);
+      await w.run();
+      expect(w.books()).toHaveLength(1);
     });
 
     it('a busy answer to the nightly look is not a silent day for what waits', async () => {

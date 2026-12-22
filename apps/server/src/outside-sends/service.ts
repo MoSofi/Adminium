@@ -596,7 +596,7 @@ export function createOutsideSends(deps: OutsideSendsDeps) {
       await settle('looking', later('hold', false, 0));
       return 'stop';
     }
-    const may = await kind.mayPut(line, send).catch(() => null);
+    const may = await inTime(kind.mayPut(line, send)).catch(() => null);
     if (may === null) {
       // Not a no: the yes stands, and it is asked again.
       run.trouble ??= 'app';
@@ -611,7 +611,11 @@ export function createOutsideSends(deps: OutsideSendsDeps) {
     const askedAt = now();
     // The answer may be lost as late as the call may last, and another server's clock may be ahead of this one's.
     const landed = askedAt + times.frozenMs + times.putMs + 2 * times.clockMs + Math.max(times.settleMs, link.settleMs);
-    if (!(await repo.startPut(send.id, token, figuresOf(ready), askedAt, askedAt + times.claimMs, landed))) return 'done';
+    if (!(await repo.startPut(send.id, token, figuresOf(ready), askedAt, askedAt + times.claimMs, landed))) {
+      // The claim ran out, or the line was held or closed in this very moment: the yes stands.
+      await settle('looking', later('hold', false, 0));
+      return 'stop';
+    }
     if (now() - askedAt > times.frozenMs) {
       // This process stood still. Another may think it dead, so it asks for nothing.
       await settle('putting', { to: 'approved', nextAt: now(), tried: false, code: null });
@@ -657,9 +661,14 @@ export function createOutsideSends(deps: OutsideSendsDeps) {
 
   /** Whether this server may work for a channel at all. Holds it where not. */
   async function mayWork(kind: SendKind, channel: OutsideChannel): Promise<boolean> {
-    if (forPerson(channel.hold)) return false;
     const here = await deps.here();
-    if (channel.instanceId !== here.instanceId || channel.origin !== here.origin) {
+    const itself = channel.instanceId === here.instanceId && channel.origin === here.origin;
+    if (forPerson(channel.hold)) {
+      // A pause is not a time without ticks, where this server ran on: only an old copy has something to find out after it.
+      if ((channel.hold === 'paused' || channel.hold === 'stopped') && itself && !stoodStill(channel)) await repo.stampChannel(channel.id, { tickedAt: now() });
+      return false;
+    }
+    if (!itself) {
       await repo.hold(channel.id, 'copied', now());
       return false;
     }
@@ -962,7 +971,7 @@ export function createOutsideSends(deps: OutsideSendsDeps) {
     if (send.how !== 'hand' && differenceOf(held, send) !== null) return 'changed';
     // A double stays one until a person has seen to it: by id it cannot be seen.
     if (!byNumber && send.drift === 'twice') return 'twice';
-    return (await kind.changedHere?.(channel, send).catch(() => false)) === true ? 'app' : null;
+    return kind.changedHere !== undefined && (await inTime(kind.changedHere(channel, send)).catch(() => false)) ? 'app' : null;
   }
 
   return {

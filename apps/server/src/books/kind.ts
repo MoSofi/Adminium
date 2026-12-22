@@ -147,7 +147,7 @@ export function createBooksKind(deps: BooksKindDeps): SendKind {
       ...(traits.findsMarked
         ? {
             made: (mark: string, since: number, signal: AbortSignal) =>
-              ask(channel, signal, looks, (books) => books.marked({ company, mark, since: new Date(since).toISOString() }), (answer) => ({ ok: true as const, found: answer.documents.map(heldOf) })),
+              ask(channel, signal, OUTSIDE_TIMES.gapLookMs, (books) => books.marked({ company, mark, since: new Date(since).toISOString() }), (answer) => ({ ok: true as const, found: answer.documents.map(heldOf) })),
           }
         : {}),
       put: ({ kind, body, on, mark, repeatKey }, signal) =>
