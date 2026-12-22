@@ -36,7 +36,7 @@ import type { MembershipEntry } from '@adminium/manifest';
 import { membershipsRepo, paymentAttemptsRepo, paymentSettingsRepo, type Membership, type MembershipPeriod, type MembershipSettings, type MetaDb } from '@adminium/meta';
 import { z } from 'zod';
 
-import { giveBack, giveNoticeBack, owedBack, type GiveBackDeps } from './give-back.js';
+import { giveBack, giveNoticeBack, markNoticeTold, owedBack, type GiveBackDeps } from './give-back.js';
 import { mirrorMember, mirrorPeriodState } from './mirror.js';
 import { settleMembership, type SettleDeps } from './settle.js';
 import { differenceOf, readPlan, upgradeLinkNow, voidAhead } from './link.js';
@@ -152,6 +152,7 @@ export async function cancelAtEnd(deps: ActionDeps, entry: MembershipEntry, memb
   const now = (deps.now ?? Date.now)();
   const repo = membershipsRepo(deps.meta);
   if (!CANCELLABLE_STATUSES.includes(membership.status) || membership.cancelAtPeriodEnd) return refused('NOT_NOW', 'This membership cannot be cancelled now.');
+  if (noticeEnd !== null) await markNoticeTold(deps.meta, membership.id, noticeEnd, now);
   if (membership.way !== 'provider') {
     // A later end asked for before gives way to this cancel (`ends_on`).
     const moved = await repo.move(membership.id, membership.version, { cancelAtPeriodEnd: true, status: membership.status === 'trialing' ? 'trialing' : 'cancelling', renewsOn: null, endsOn: null, noticeEnd }, now);
@@ -433,8 +434,8 @@ async function askBack(deps: WithdrawDeps, membership: Membership & { withdrawal
     const amount = owedBack(membership, period, now, recorded);
     if (amount === null) continue;
     const attempt = await paymentAttemptsRepo(deps.meta).byId(period.attemptId);
-    const done = attempt === null ? 'owed' : await giveBack(deps, membership, period, attempt, amount);
-    if (done !== 'owed') refunded = addAmounts(refunded, amount);
+    const done = attempt === null ? null : await giveBack(deps, membership, period, attempt, amount);
+    if (done !== null && done.outcome !== 'owed') refunded = addAmounts(refunded, done.amount);
   }
   return refunded;
 }

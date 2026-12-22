@@ -17,7 +17,8 @@
  *      record job writes the app's payment row and moves the period row to
  *      paid, as for any payment. One that took another figure than the kept
  *      price is recorded as taken and flagged. One marked paid with no money
- *      is paid time, recorded nowhere, and flagged.
+ *      is paid time, recorded nowhere, and flagged. A member the app no
+ *      longer lets in is ended here before the first counts (`turned-away.ts`).
  *   4. MONEY. A charged period refunded in full (or its dispute lost) paid
  *      for nothing; one with an open dispute is flagged and still counts
  *      (`money.ts`). A plan of a fixed number of periods is told to end after
@@ -46,6 +47,7 @@ import { declinedResume } from './pause-rows.js';
 import { servedOut, type Served } from './served.js';
 import { isEnding, moveFor, readProviderState, takesLook, type LookReason } from './states.js';
 import { amountPlus, entryOf, quantityTimes } from './plans.js';
+import { endTurnedAway, tellTurnedAway, turnsAway } from './turned-away.js';
 
 export interface SettleDeps extends MirrorDeps {
   subscriptionFor: (key: string, mode: PaymentMode) => Promise<SubscriptionLookup>;
@@ -53,6 +55,8 @@ export interface SettleDeps extends MirrorDeps {
   now?: () => number;
   /** A paid charge of a membership withdrawn from: given back, or owed (`give-back.ts`). */
   withdrawnCharge?: (attemptId: string) => Promise<unknown>;
+  /** An app's name as staff know it. */
+  appName?: ((connectionId: string, appKey: string) => Promise<string>) | undefined;
 }
 
 export type SettleOutcome = { state: 'gone' | 'not-provider' | 'pending' | 'held' } | { state: 'settled'; status: Membership['status']; periods: number };
@@ -206,7 +210,8 @@ export async function settleMembership(deps: SettleDeps, membershipId: string): 
   if (!lookup.ok) throw new ServiceAway(lookup.message);
   const service = lookup.provider;
 
-  // 1. Bind, by the sign-up's ref only.
+  // 1. Bind, by the sign-up's ref only. Asked again whether its member may join: the service's page stayed open whatever the team decided since.
+  let binding = membership.status === 'pending';
   if (membership.subscriptionRef === null) {
     if (membership.signupRef === null) return await done({ state: 'pending' as const });
     const signup = refOrThrow(await service.signupStatus(membership.signupRef));
@@ -235,6 +240,7 @@ export async function settleMembership(deps: SettleDeps, membershipId: string): 
     const bound = await moveWith(deps, membership, () => ({ subscriptionRef: signup.subscriptionRef, customerRef: signup.customerRef ?? membership!.customerRef }), now());
     if (bound === null) throw new Error('The membership moved while it was being bound.');
     membership = bound;
+    binding = true;
   }
 
   // 2. Check what the subscription still is.
@@ -243,6 +249,15 @@ export async function settleMembership(deps: SettleDeps, membershipId: string): 
   if (look === 'binding') {
     await flag(deps, membership, look, now());
     return await done({ state: 'held' as const });
+  }
+  // Never paid for, and its member is no longer let in: stopped at the service, and ended here with nothing opened. What it took is written down below, and goes back.
+  if (await turnsAway(deps, entry, membership, now(), binding)) {
+    if (state.status !== 'ended') {
+      const cancelled = await service.cancel(membership.subscriptionRef!, { at: 'now' });
+      if (isProviderError(cancelled) && cancelled.code !== 'SUBSCRIPTION_ENDED') throw new ServiceAway(cancelled.providerMessage);
+      state = refOrThrow(await service.status(membership.subscriptionRef!));
+    }
+    membership = await endTurnedAway(deps, entry, membership, now());
   }
   // A plan change booked for the renewal: the service holds the next plan's price already, and the old plan is in force until a period of the new one is paid.
   const booked = look === 'price' && membership.nextPlanKey !== null ? await repo.priceByRef(membership.provider!, membership.mode, state.priceRef) : null;
@@ -276,6 +291,8 @@ export async function settleMembership(deps: SettleDeps, membershipId: string): 
     if (!answer.more || answer.cursor === null) break;
     cursor = answer.cursor;
   }
+
+  if (membership.withdrawal === 'refused') await tellTurnedAway(deps, membership, processing || (await repo.periodsOf(membership.id)).some((one) => one.attemptId !== null));
 
   // 4. What each charged period's money became since: given back in full, disputed, or paid again.
   for (const kept of await repo.periodsOf(membership.id)) {

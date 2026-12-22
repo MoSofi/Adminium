@@ -1489,6 +1489,8 @@ export default {
     "heading": "您的會員資格將於 {endsOn} 結束",
     "ends": "您的會員資格已取消，將於 {endsOn} 結束，此後不再收費。",
     "refund": "我們將以您的付款方式退還 {refund}。",
+    "refundChanged": "先前告知您的退款金額有變，因為您的部分付款已在此期間退還。屆時我們將以您的付款方式退還 {refund}。",
+    "refundNone": "先前告知您的退款金額有變：您的付款已在此期間退還，因此屆時不再退款。",
     "notice": "請保留此郵件以供查閱。",
     "footer": "{appName}"
   },

@@ -1489,6 +1489,8 @@ export default {
     "heading": "Ihre Mitgliedschaft endet am {endsOn}",
     "ends": "Ihre Mitgliedschaft ist gekündigt. Sie endet am {endsOn}, danach wird nichts mehr berechnet.",
     "refund": "Wir erstatten Ihnen {refund} auf dem Weg, auf dem Sie gezahlt haben.",
+    "refundChanged": "Die Ihnen genannte Erstattung hat sich geändert, weil ein Teil Ihrer Zahlung inzwischen erstattet wurde. An diesem Tag erstatten wir Ihnen {refund} auf dem Weg, auf dem Sie gezahlt haben.",
+    "refundNone": "Die Ihnen genannte Erstattung hat sich geändert: Ihre Zahlung wurde inzwischen erstattet, deshalb wird an diesem Tag nichts mehr erstattet.",
     "notice": "Bewahren Sie diese E-Mail für Ihre Unterlagen auf.",
     "footer": "{appName}"
   },

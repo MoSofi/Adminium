@@ -40,7 +40,8 @@ import { canTakeBack, cancelTakesAt, endByNotice, type ActionAnswer, type Action
 import { cancelDeclared, endOfDay, noticeBack, recordSeriousRequest } from './cancel-form.js';
 import { readPlan } from './link.js';
 import { dayText, momentText } from './moments.js';
-import { cancelEnds, givesBack } from './notice-end.js';
+import { noticeSum } from './give-back.js';
+import { cancelEnds } from './notice-end.js';
 import type { MembershipPlan } from './plans.js';
 import { tellRequest } from './request-rows.js';
 import { entryOf } from './settle.js';
@@ -111,7 +112,7 @@ export async function recordLetter(
     back = running === null || running.attemptId === null ? null : unusedPart(running, Math.max(earliest, running.startsAt));
     if (back !== null && /^0+(\.0+)?$/.test(back)) back = null;
     // By a notice, all that is paid for after it goes back, an upgrade's difference too.
-    if (ends.noticeEnd !== null) back = givesBack(periods, ends.noticeEnd, zone);
+    if (ends.noticeEnd !== null) back = await noticeSum(deps.meta, periods, ends.noticeEnd, zone);
     const answer = ends.noticeEnd === null ? await cancelNow(deps, entry, membership, back) : await endByNotice(deps, entry, membership, ends.noticeEnd);
     if (!answer.ok) return answer as Extract<ActionAnswer, { ok: false }>;
     endsAt = now;

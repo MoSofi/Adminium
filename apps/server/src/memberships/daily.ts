@@ -57,11 +57,13 @@ import { markDeletedPayers } from './deleted-payers.js';
 import { giveNoticeBack } from './give-back.js';
 import { billStart, renewLink, RENEW_DAYS_DEFAULT, startLink } from './link.js';
 import { healLostCancels } from './lost-cancels.js';
+import { tellNoticeSum } from './notice-told.js';
 import { beforeStart, termStart } from './terms.js';
 import { PRICE_SWAP_LEAD_MS, swapPrice } from './staff.js';
 import { mirrorMember, mirrorPeriodState } from './mirror.js';
 import { entryOf, lastPeriodPaid, ServiceAway, settleMembership, type SettleDeps } from './settle.js';
 import { DAY_MS, isEnding, noticeIsOver, PROVIDER_RULE_CAP_MS, ruleOnPastDue } from './states.js';
+import { turnsAway } from './turned-away.js';
 import { ukCovers, ukNoticesOf, type UkNoticeDeps } from './uk.js';
 import { sendUsPriceNotice } from './price-consent.js';
 import { tellRequests } from './request-rows.js';
@@ -232,16 +234,19 @@ export async function runMembershipsDaily(deps: MembershipsDailyDeps, connection
   }
   await stepPauses(deps, connectionId, tally);
   tally.failed += (await tellRequests(deps, connectionId)).failed;
-  // A bank debit on its way when its member withdrew, with no word from the service since: asked again for two months.
-  for (const one of await repo.withdrawnSince(connectionId, now() - 60 * DAY_MS)) {
-    // Ended by its notice, and the server stopped before the money was seen to: now.
-    if (one.withdrawal === 'notice' && one.noticeEnd !== null && !(await repo.noticeSent(one.id, 'notice-refund', one.noticeEnd))) {
+  // Ended by its notice, and the server stopped before the money was seen to: now, however long ago and however many.
+  for (let open = await repo.noticeRefundsOpen(connectionId); open.length > 0; ) {
+    for (const one of open) {
       await giveNoticeBack({ ...deps, refund: deps.giveBack ?? (async () => false) }, one).catch(() => {
         tally.failed += 1;
       });
     }
-    if (one.way !== 'provider' || !(await repo.periodsOf(one.id)).some((period) => period.state === 'due' && period.providerRef !== null)) continue;
-    await settleMembership(deps, one.id).catch(() => undefined);
+    const last = open[open.length - 1]!;
+    open = await repo.noticeRefundsOpen(connectionId, { endedAt: last.endedAt ?? 0, id: last.id });
+  }
+  // A bank debit on its way when its member withdrew, with no word from the service since: asked again for two months.
+  for (const one of await repo.withdrawnSince(connectionId, now() - 60 * DAY_MS)) {
+    if (one.way === 'provider') await settleMembership(deps, one.id).catch(() => undefined);
   }
   // What ended or was paused while nobody was told (a server stopped in between): the last three days' ends, every pause.
   if (deps.changes !== undefined) for (const one of await repo.endedSince(connectionId, now() - 3 * DAY_MS)) await deps.changes.tell(one).catch(() => false);
@@ -256,7 +261,11 @@ export async function runMembershipsDaily(deps: MembershipsDailyDeps, connection
 /** What time asks of one membership, done now; counted in the tally. */
 export async function stepOne(deps: MembershipsDailyDeps, settings: MembershipSettings, entry: MembershipEntry, membership: Membership, at: number, tally: MembershipsDailyTally): Promise<void> {
   const repo = membershipsRepo(deps.meta);
-  const due = dueOf(membership, at, settings.renewDaysBefore);
+  // A refund made since a member was told what their notice gives back: they are told the new sum, before the day too.
+  await tellNoticeSum(deps, entry, membership, at);
+  let due = dueOf(membership, at, settings.renewDaysBefore);
+  // The day before a first charge nobody here makes: asked whether its member is still let in, and settled at once where not (`turned-away.ts`).
+  if (due === null && membership.way === 'provider' && membership.subscriptionRef !== null && (membership.status === 'scheduled' || membership.status === 'trialing') && (await turnsAway(deps, entry, membership, at))) due = 'settle';
   // A start cut short between its move and its bill: billed now.
   if (due === null && membership.way === 'link' && membership.status === 'past_due' && membership.startsAt !== null && membership.paidThrough === null) await billStart(deps, entry, membership, at);
   // A day left by a cancel that never reached the service: the membership goes on, and the day would end a later cancel at once.

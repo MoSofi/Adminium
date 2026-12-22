@@ -1489,6 +1489,8 @@ export default {
     "heading": "Votre abonnement prend fin le {endsOn}",
     "ends": "Votre abonnement est résilié. Il prend fin le {endsOn}, et plus rien n’est facturé ensuite.",
     "refund": "Nous vous remboursons {refund}, par le moyen de paiement utilisé.",
+    "refundChanged": "Le remboursement annoncé a changé, car une partie de votre paiement a été remboursée entre-temps. Ce jour-là, nous vous remboursons {refund}, par le moyen de paiement utilisé.",
+    "refundNone": "Le remboursement annoncé a changé : votre paiement a été remboursé entre-temps, donc plus rien n’est remboursé ce jour-là.",
     "notice": "Conservez cet e-mail pour vos archives.",
     "footer": "{appName}"
   },

@@ -239,7 +239,11 @@ a plan that holds nothing, it ends as it always did.
 - **What is paid for after it goes back by itself** on that day, to the day and rounded down: a year of €190 paid from
   1 March and cancelled on 10 May ends on 10 June, and €137.42 goes back. An upgrade's difference is counted the same.
   Where the payment service gives nothing back, the payment is marked "Refund owed" and the payment managers are told;
-  they are told too of a period paid by hand, and give it back by hand. A charge in dispute is not given back.
+  they are told too of a period paid by hand, and give it back by hand. A charge the bank holds in a dispute waits, and is
+  given back once the dispute is won.
+- **What your team refunded before for another reason doesn't count against it.** €50 given back in April for a broken
+  sauna leaves the €137.42 as it is. Never more goes back than the payment still holds, and the member is told that sum.
+  Refund more between the cancel and the last day, and the member and the payment managers are told the new sum.
 - **Say it before they press the button.** `mine()` answers `cancelTakesAt` and `cancelGivesBack` (`{ amount, currency }`
   or `null`) while a membership runs, and `endsAt` and `givesBack` once it is cancelled. The sums are for whoever pays: a
   member whose guardian pays reads the day alone. The cancel page's receipt says both.
@@ -299,9 +303,13 @@ them: `in` (one of up to eight values), `empty` (true or false), `notAfter` or `
   button only on `true`. It is "not now" and never why. `mine()` leaves out what would be refused.
 - **Who writes the row.** Your team, or a rule of your app. A public entry may add the row (an application) while it
   leaves a column of `where` empty, and may never write a column named here: the install refuses such an app.
-- **A pay link** asks again each time its page opens. A payment service's own page cannot be called back: somebody who
-  opened it while they were let in, and is put out before they pay, can still pay there. Give that money back from the
-  membership's page.
+- **A pay link** asks again each time its page opens.
+- **A first payment that comes too late goes back by itself.** A payment service's own page cannot be called back:
+  somebody who opened it while they were let in, and is put out before they pay, can still pay there. That payment opens
+  nothing: the membership ends, all of it is refunded and the payment managers are told. Where the payment service gives
+  nothing back, the payment is marked "Refund owed".
+- **One that starts on a later day**, and a trial with a card, are asked again the day before the first charge, and end
+  uncharged when the row is not there.
 
 Putting somebody out later does not end a membership that runs. End it from its own page, with or without a refund.
 
@@ -675,7 +683,8 @@ Within 14 days of joining, `withdraw` ends the membership now, at the service an
 refunds through the refund flow: each paid period in full when the member did not ask to start
 early, otherwise its unused part, pro rata to the day. A joining fee is refunded in full; an
 upgrade's difference is refunded as its period is. A bank debit still on its way is refunded once it
-is confirmed. When the payment service gives nothing back, the payment is marked "Refund owed" in
+is confirmed. What your team gave back before for another reason doesn't count against it, up to what the payment still
+holds. When the payment service gives nothing back, the payment is marked "Refund owed" in
 Payments › Activity and the payment managers are told how much, by when. Staff see
 the refund as "Withdrawal by the member". Your app shows the withdrawal information and records the
 member's early-start request at sign-up (`legal.earlyStart`).
@@ -683,8 +692,8 @@ member's early-start request at sign-up (`legal.earlyStart`).
 **By what the plan sells** (`plans.content`, Adminium 0.4.0-rc.17). A plan that sells recorded
 content only gives no share back: a withdrawal refunds each paid period whole. Its right of
 withdrawal ends at first access when the member asked to start at once (§ 356(5) BGB): the first
-time a [members-only entry](#members-only-entries) returns rows through the membership (the
-membership itself, or a credit it gave), Adminium stamps it, and from then `withdraw` is no longer
+time a [members-only entry](#members-only-entries) returns rows, or an address for a picture or a film of one, through
+the membership (the membership itself, or a credit it gave), Adminium stamps it, and from then `withdraw` is no longer
 among the `actions` and is refused with `params.reason` `right-ended`. A member who did not ask to
 start at once keeps the right to the end of the 14 days, whatever they opened. A plan that sells
 live teaching, or both, keeps the rule above. Your app words the sign-up's consent so the member

@@ -1314,6 +1314,17 @@ export function ukEndingLines(t: Translate, input: { endsOn: string; refund: str
   };
 }
 
+/** The ending mail sent again, for a sum that changed: what is given back now, or that nothing is left to give. */
+export function noticeSumLines(t: Translate, input: { endsOn: string; refund: string | null }): { endsOn: string; endsLine: string; refundLine: string } {
+  return {
+    ...ukEndingLines(t, { endsOn: input.endsOn, refund: null }),
+    refundLine:
+      input.refund === null
+        ? t('email:membershipEnding.refundNone', { defaultValue: 'The refund we told you about has changed: your payment was refunded in the meantime, so nothing more is refunded on that day.' })
+        : t('email:membershipEnding.refundChanged', { refund: input.refund, defaultValue: 'The refund we told you about has changed, because part of your payment was refunded in the meantime. On that day we refund {refund} to you, to the way you paid.' }),
+  };
+}
+
 /** A plan's period said as "every …", in the member's language. */
 function everyText(t: Translate, period: string, count: number): string {
   const n = String(count);

@@ -11,22 +11,26 @@
  * and owed where the service gives nothing back. Taken back, the day and the sum
  * are gone. A plan that names no notice ends as it always did.
  */
-import { membershipsRepo, notificationsRepo, paymentAttemptsRepo, rolesRepo, usersRepo, type Membership } from '@adminium/meta';
+import { membershipsRepo, notificationsRepo, paymentAttemptsRepo, refundsRepo, rolesRepo, usersRepo, type Membership } from '@adminium/meta';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { seedBuiltinEmailTemplates } from '../src/email/builtins.js';
+import { configureEmailRuntime, resetEmailRuntime } from '../src/email/send.js';
 import { cancelAtEnd, canTakeBack, undoCancel } from '../src/memberships/actions.js';
 import { cancelDeclared } from '../src/memberships/cancel-form.js';
 import { runMembershipsDaily } from '../src/memberships/daily.js';
-import { withdrawnChargePaid } from '../src/memberships/give-back.js';
-import { cancelEnds, givesBack, pastNotice } from '../src/memberships/notice-end.js';
+import { noticeSum, withdrawnChargePaid } from '../src/memberships/give-back.js';
+import { cancelEnds, pastNotice } from '../src/memberships/notice-end.js';
 import { planOf } from '../src/memberships/plans.js';
 import { settleMembership } from '../src/memberships/settle.js';
 import { startMembership } from '../src/memberships/signup.js';
 import { endingOf, isCurrent } from '../src/memberships/states.js';
 import { coversMoment } from '../src/memberships/who.js';
 import { REFUND_OWED } from '../src/payments/refund-moves.js';
+import { TEST_SECRET } from './helpers.js';
 import { META_ENGINES } from './meta-dialects.js';
 import { addInterval, makeWorld, mappingOf, type World } from './memberships-world.helpers.js';
+import { mailOf, mailReady } from './person-fixture.js';
 
 const ZONE = 'Europe/Berlin';
 const HOUR = 3_600_000;
@@ -89,10 +93,6 @@ describe('the day a notice ends a membership', () => {
     expect(pastNotice(year, RENEWED, ZONE), 'all of a period that had not begun').toBe('190.00');
     expect(pastNotice({ ...year, startsAt: JOINED, endsAt: RENEWED }, endOf(6, 10), ZONE)).toBe('0.00');
     expect(pastNotice({ ...year, kind: 'fee' }, endOf(6, 10), ZONE)).toBe('0.00');
-    const upgrade = { ...year, kind: 'difference' as const, amount: '100.00', startsAt: Date.UTC(2026, 3, 1, 10) };
-    expect(givesBack([year, upgrade], endOf(6, 10), ZONE)).toBe('216.46');
-    expect(givesBack([{ ...year, state: 'disputed' }], endOf(6, 10), ZONE), 'the bank holds it').toBeNull();
-    expect(givesBack([year], null, ZONE)).toBeNull();
   });
 
   it('reads the months of a plan row, and nothing it cannot read', () => {
@@ -118,6 +118,7 @@ for (const engine of META_ENGINES) {
     const run = () => runMembershipsDaily({ ...w.deps(), giveBack: refund }, w.connectionId);
     const plan = () => w.plan({ name: 'Yearly', amount: '190.00', interval: 'year', noticeMonths: 1 });
     afterEach(async () => {
+      resetEmailRuntime();
       await w.close();
     });
     /** A member of the yearly plan, renewed on 1 March 2026. */
@@ -390,6 +391,112 @@ for (const engine of META_ENGINES) {
       expect(await run()).toMatchObject({ ended: 1 });
       expect(asked.map((ask) => ask.amount)).toEqual(['137.42']);
       expect((await membershipsRepo(w.meta).periodsOf(one.id)).filter((period) => period.state === 'due')).toEqual([]);
+    });
+
+    /** Given back for another reason, by staff. `committed`: all given back of the charge by then. */
+    const byStaff = async (attemptId: string, amount: string, committed = amount) => {
+      await refundsRepo(w.meta).create({ attemptId, paymentId: null, provider: 'demo', mode: 'test', paymentRef: 'pi_1', amount, currency: 'EUR', reason: 'requested_by_customer', note: null, idempotencyKey: `staff-${attemptId}-${amount}`, requestedBy: owner, source: 'staff' } as never, w.clock.now);
+      await w.meta.db.updateTable('adminium_payment_attempts').set({ state: 'recorded', refundCommitted: committed, takenAmount: '190.00', takenCurrency: 'EUR' }).where('id', '=', attemptId).execute();
+    };
+    const charge = async (one: Membership) => (await w.repo().periodsOf(one.id)).find((each) => each.startsAt === RENEWED)!.attemptId!;
+    const sumOf = async (one: Membership) => noticeSum(w.meta, await w.repo().periodsOf(one.id), endOf(6, 10), ZONE);
+
+    // Of 190.00, 137.42 is for the days after the notice.
+    it.each([['20.00', '137.42'], ['52.58', '137.42'], ['70.00', '120.00'], ['190.00', null]] as const)('tells the sum it gives, %s given back before for something else', async (before, back) => {
+      const held = await renewed();
+      await byStaff(await charge(held), before);
+      expect(await sumOf(held), 'told before').toBe(back);
+      await leave(held, MAY10);
+      w.clock.now = endOf(6, 10) + HOUR;
+      await run();
+      expect(asked.map((ask) => ask.amount)).toEqual(back === null ? [] : [back]);
+      expect((await paymentAttemptsRepo(w.meta).byId(await charge(held)))!.problem).toBeNull();
+    });
+
+    it('counts an upgrade’s difference with it, a charge in dispute not, and nothing without a notice', async () => {
+      const held = await renewed();
+      await w.repo().addPeriod({ membershipId: held.id, kind: 'difference', state: 'paid', amount: '100.00', currency: 'EUR', startsAt: Date.UTC(2026, 3, 1, 10), endsAt: PAID, attemptId: await w.attempt('membership_periods', '901', '100.00'), periodKey: null, providerRef: null }, RENEWED);
+      const periods = await w.repo().periodsOf(held.id);
+      expect(await noticeSum(w.meta, periods, endOf(6, 10), ZONE)).toBe('216.46');
+      expect(await noticeSum(w.meta, periods.map((one) => ({ ...one, state: 'disputed' as const })), endOf(6, 10), ZONE), 'the bank holds it').toBeNull();
+      expect(await noticeSum(w.meta, periods, null, ZONE)).toBeNull();
+    });
+
+    it('tells the member and the payment managers the new sum, once, when staff refund before the day', async () => {
+      const joined = await renewed();
+      await seedBuiltinEmailTemplates(w.meta);
+      await mailReady(w.meta);
+      configureEmailRuntime({ secret: TEST_SECRET });
+      const held = await leave(joined, MAY10);
+      w.clock.now = MAY10 + HOUR;
+      await run();
+      const mails = async () => (await mailOf(w.meta)).filter((one) => one.to === 'mia@example.com' && one.text.includes('refund we told you'));
+      expect(await mails()).toEqual([]);
+      w.clock.now = MAY10 + 24 * HOUR;
+      await byStaff(await charge(held), '70.00');
+      w.clock.now += HOUR;
+      await run();
+      await run();
+      const first = await mails();
+      expect(first).toHaveLength(1);
+      expect(JSON.stringify(first[0])).toMatch(/120[.,]00/);
+      const notes = await told();
+      expect(notes).toHaveLength(1);
+      expect(JSON.stringify(notes[0])).toMatch(/137[.,]42/);
+      expect(JSON.stringify(notes[0])).toMatch(/120[.,]00/);
+      // Right before the day, seen by the run that ends it: nothing is left.
+      w.clock.now = endOf(6, 10) - 60_000;
+      await byStaff(await charge(held), '120.00', '190.00');
+      w.clock.now = endOf(6, 10) + HOUR;
+      await run();
+      await run();
+      expect(await w.get(held.id)).toMatchObject({ status: 'ended', withdrawal: 'notice' });
+      const second = await mails();
+      expect(second).toHaveLength(2);
+      expect(JSON.stringify(second)).toContain('nothing more is refunded');
+      expect(asked).toEqual([]);
+    });
+
+    it('is not told again for a refund that changes nothing of it', async () => {
+      const held = await leave(await renewed(), MAY10);
+      w.clock.now = MAY10 + 24 * HOUR;
+      await byStaff(await charge(held), '20.00');
+      w.clock.now += HOUR;
+      await run();
+      expect(await told()).toEqual([]);
+      w.clock.now = endOf(6, 10) + HOUR;
+      await run();
+      expect(asked.map((ask) => ask.amount)).toEqual(['137.42']);
+    });
+
+    it('waits while the bank holds the charge, and gives it back once the dispute is won', async () => {
+      const held = await leave(await renewed(), MAY10);
+      const id = await charge(held);
+      const dispute = (state: 'open' | 'closed', outcome: 'won' | null) => w.meta.db.updateTable('adminium_payment_attempts').set({ state: 'recorded', disputeState: state, disputeOutcome: outcome, disputedAt: MAY10 }).where('id', '=', id).execute();
+      await dispute('open', null);
+      w.clock.now = endOf(6, 10) + HOUR;
+      await run();
+      expect(await w.get(held.id)).toMatchObject({ status: 'ended', withdrawal: 'notice' });
+      expect(asked).toEqual([]);
+      expect((await paymentAttemptsRepo(w.meta).byId(id))!.problem, 'nobody is asked to pay it by hand').toBeNull();
+      expect(await told()).toEqual([]);
+      await dispute('closed', 'won');
+      expect(await withdrawnChargePaid(money(), id)).toBe('asked');
+      expect(asked.map((ask) => ask.amount)).toEqual(['137.42']);
+    });
+
+    it('sees to every notice’s money, however many ended and however long the server was away', async () => {
+      const one = await leave(await renewed(), MAY10);
+      const end = endOf(6, 10);
+      await w.repo().move(one.id, one.version, { status: 'ended', withdrawal: 'notice', paidThrough: end, cancelAtPeriodEnd: false, renewsOn: null }, end + HOUR);
+      // Three hundred ended since, all seen to.
+      const row = (await w.meta.db.selectFrom('adminium_memberships').selectAll().where('id', '=', one.id).executeTakeFirstOrThrow()) as Record<string, unknown>;
+      const others = Array.from({ length: 300 }, (_, i) => ({ ...row, id: `x${String(i).padStart(4, '0')}${w.connectionId}`.slice(0, 26), subscriptionRef: null, signupRef: null, memberKey: `m${String(i)}`, endedAt: end + (i + 2) * HOUR }));
+      for (let i = 0; i < others.length; i += 50) await w.meta.db.insertInto('adminium_memberships').values(others.slice(i, i + 50) as never).execute();
+      for (const other of others) await w.repo().takeNotice(other.id, 'notice-refund', end, end + HOUR);
+      w.clock.now = end + 100 * 24 * HOUR;
+      await run();
+      expect(asked.map((ask) => ask.amount)).toEqual(['137.42']);
     });
   });
 }

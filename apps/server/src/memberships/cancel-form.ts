@@ -74,7 +74,8 @@ import { readPlan } from './link.js';
 import { membersInDatabase } from './privacy.js';
 import { dayText, momentText } from './moments.js';
 import type { MembershipPlan } from './plans.js';
-import { cancelEnds, givesBack } from './notice-end.js';
+import { markNoticeTold, noticeSum } from './give-back.js';
+import { cancelEnds } from './notice-end.js';
 import { entryOf } from './settle.js';
 import { cappedByNotice, endingOf, noticeEndOf } from './states.js';
 import { moneyText } from './uk.js';
@@ -230,7 +231,7 @@ export async function noticeBack(meta: MetaDb, membershipId: string, zone: strin
   const membership = await repo.get(membershipId);
   const end = membership === null ? null : noticeEndOf(membership);
   if (membership === null || end === null) return null;
-  const amount = givesBack(await repo.periodsOf(membership.id), end, zone);
+  const amount = await noticeSum(meta, await repo.periodsOf(membership.id), end, zone);
   return amount === null ? null : { amount, currency: membership.currency };
 }
 
@@ -264,6 +265,7 @@ export async function cancelDeclared(
     // A pay link renews until the period that reaches the day asked is paid, then ends there (`daily.ts`).
     const moved = await repo.move(membership.id, membership.version, { endsOn: later, noticeEnd, ...mark }, now);
     if (moved === null) return { outcome: 'look', endsAt: null };
+    if (noticeEnd !== null) await markNoticeTold(actions.meta, membership.id, noticeEnd, now);
     await mirrorMember(actions, entry, moved);
     return { outcome: 'cancelled', endsAt: endingOf(moved), final: false };
   }

@@ -33,12 +33,13 @@ import { planOf, quantityTimes, type MembershipPlan } from './plans.js';
 import { entryOf, paidThroughOf } from './settle.js';
 import { servedOut } from './served.js';
 import { DAY_MS, RENEW_DAYS_DEFAULT } from './states.js';
+import { endTurnedAway, tellTurnedAway, turnsAway } from './turned-away.js';
 
 export const MEMBERSHIPS_PERIOD_PAID_JOB = 'memberships.period-paid';
 /** How long before the end a renewal is written, when the admin set nothing. */
 export { RENEW_DAYS_DEFAULT } from './states.js';
 
-export type LinkDeps = MirrorDeps & { now?: () => number };
+export type LinkDeps = MirrorDeps & { now?: () => number; /** An app's name as staff know it. */ appName?: ((connectionId: string, appKey: string) => Promise<string>) | undefined };
 
 /** A plan as the app's plans table holds it now, or null when its row does not read whole. */
 export async function readPlan(deps: LinkDeps, entry: MembershipEntry, membership: Pick<Membership, 'connectionId' | 'currency'>, key: string): Promise<MembershipPlan | null> {
@@ -197,6 +198,12 @@ export async function linkPeriodPaid(deps: LinkDeps, attemptId: string): Promise
   const found = await periodOfPayable(deps, attempt);
   if (found === null) return 'not-ours';
   if (attempt.subscription === true) return serviceChargeWritten(deps, found, attempt);
+  // A checkout opened while they were let in, paid after they were not: ended with its page closed, and what comes next finds the payment and gives it back (`turned-away.ts`, `give-back.ts`).
+  if (found.period.state === 'due' && (await turnsAway(deps, found.entry, found.membership, at, true))) {
+    await tellTurnedAway(deps, found.membership, true);
+    await endTurnedAway(deps, found.entry, found.membership, at);
+    return 'moved';
+  }
   return periodPaid(deps, found.entry, found.membership, found.period, attempt.id, at);
 }
 

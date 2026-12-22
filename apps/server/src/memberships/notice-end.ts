@@ -16,13 +16,14 @@
  * are counted from it to the period's last, so the hour somebody pressed the
  * button never changes the sum.
  *
+ * What a charge still holds of those days is asked in `give-back.ts` (`noticeSum`).
  * What a membership's own `noticeEnd` says of it now is read in `states.ts`.
  */
 import { addInterval } from '@adminium/add-on-contracts';
 import type { Membership, MembershipPeriod } from '@adminium/meta';
 
 import { localDate } from '../payments/record.js';
-import { amountPlus, type MembershipPlan } from './plans.js';
+import type { MembershipPlan } from './plans.js';
 import { cancelTakesAt, endOfDay, minimumTermEndsOn } from './terms.js';
 
 const DAY_MS = 86_400_000;
@@ -78,12 +79,4 @@ export function pastNotice(period: Pick<MembershipPeriod, 'kind' | 'amount' | 's
   const left = period.kind === 'period' || period.kind === 'difference' ? Math.min(span, Math.max(0, last - dayNumber(end, zone))) : 0;
   const text = ((minor * BigInt(left)) / BigInt(span)).toString().padStart(fraction.length + 1, '0');
   return fraction.length === 0 ? text : `${text.slice(0, -fraction.length)}.${text.slice(-fraction.length)}`;
-}
-
-/** What a notice ending then gives back of all that is paid; null for nothing. A charge in dispute is the bank's to decide. */
-export function givesBack(periods: readonly Pick<MembershipPeriod, 'kind' | 'state' | 'amount' | 'startsAt' | 'endsAt'>[], end: number | null, zone: string): string | null {
-  if (end === null) return null;
-  let sum = '0';
-  for (const period of periods) if (period.state === 'paid') sum = amountPlus(sum, pastNotice(period, end, zone));
-  return /^0+(\.0+)?$/.test(sum) ? null : sum;
 }

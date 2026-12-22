@@ -12,7 +12,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import type { Doc } from '../../../packages/manifest/test/memberships-fixture.js';
 import { dsnCryptoFromSecret } from '../src/connections/crypto.js';
-import { givesBack } from '../src/memberships/notice-end.js';
+import { noticeSum } from '../src/memberships/give-back.js';
 import { recordLetter } from '../src/memberships/requests.js';
 import { entryOf } from '../src/memberships/settle.js';
 import { createPayableSources } from '../src/payments/payables.js';
@@ -74,7 +74,7 @@ describe.each(LEGS)('a month’s notice, as its member reads it — %s', (dialec
     const asUtc = Date.UTC(year, month, Math.min(day, last) + 1) - 1;
     const there = Date.parse(`${new Date(asUtc).toLocaleString('sv-SE', { timeZone: ZONE }).replace(' ', 'T')}.999Z`);
     const endsAt = asUtc - (there - asUtc);
-    return { endsAt: new Date(endsAt).toISOString(), back: { amount: givesBack(await f.repo().periodsOf(one.id), endsAt, ZONE)!, currency: 'EUR' } };
+    return { endsAt: new Date(endsAt).toISOString(), back: { amount: (await noticeSum(f.h.meta, await f.repo().periodsOf(one.id), endsAt, ZONE))!, currency: 'EUR' } };
   };
 
   beforeAll(async () => {
@@ -167,6 +167,6 @@ describe.each(LEGS)('a month’s notice, as its member reads it — %s', (dialec
     const gone = (await f.repo().get(late.id))!;
     expect(gone).toMatchObject({ status: 'ended', withdrawal: 'notice' });
     expect(gone.noticeEnd!).toBeLessThan(Date.now());
-    expect(asked).toEqual([givesBack(await f.repo().periodsOf(late.id), gone.noticeEnd, ZONE)]);
+    expect(asked).toEqual([await noticeSum(f.h.meta, await f.repo().periodsOf(late.id), gone.noticeEnd, ZONE)]);
   });
 });

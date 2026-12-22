@@ -560,7 +560,10 @@ export async function followRecord(deps: FollowDeps, attemptId: string): Promise
   } else if (!writesShop(attempt)) outcome = 'kept-only';
   else outcome = await writeTableRefund(deps, attempt, key, total, elsewhere);
   // A payment owed a refund (a move nobody who may refund made) that is now refunded for what it owes owes nothing more.
-  if (attempt.problem?.code === 'REFUND_OWED' && attempt.takenAmount !== null && compareAmounts(sumAmounts(rows.filter((row) => row.state !== 'failed' && row.state !== 'cancelled').map((row) => row.amount)), attempt.problem.amount ?? attempt.takenAmount) !== -1) {
+  // Where a part is owed, what was given back before it was owed was for something else.
+  const { problem, flaggedAt } = attempt;
+  const towards = rows.filter((row) => row.state !== 'failed' && row.state !== 'cancelled' && (problem?.amount === undefined || flaggedAt === null || row.createdAt >= flaggedAt));
+  if (problem?.code === 'REFUND_OWED' && attempt.takenAmount !== null && compareAmounts(sumAmounts(towards.map((row) => row.amount)), problem.amount ?? attempt.takenAmount) !== -1) {
     await attempts.flagRecorded(attempt.id, null, at, 'REFUND_OWED');
   }
   if (outcome === 'written' || outcome === 'kept-only') {

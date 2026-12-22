@@ -49,7 +49,8 @@ import { audited, auditExempt } from '../../audit/coverage.js';
 import type { Row } from '../../crud/mask.js';
 import { canTakeBack, cancelAtEnd, CANCELLABLE_STATUSES, changePlan, manageCard, previewUpgrade, servicePriceRef, undoCancel, withdraw, withdrawalEnded, type ActionAnswer, type ActionDeps } from '../../memberships/actions.js';
 import { mayPayPeriod } from '../../memberships/admitted.js';
-import { cancelEnds, givesBack } from '../../memberships/notice-end.js';
+import { noticeSum } from '../../memberships/give-back.js';
+import { cancelEnds } from '../../memberships/notice-end.js';
 import { planOf, renewalNoticeDays, type MembershipPlan } from '../../memberships/plans.js';
 import { COOLING_OFF_DAYS, coolingOffPeriod, minimumTotal, UK_RULES_FROM, ukRulesOn } from '../../memberships/uk.js';
 import { acceptPrice, openOffer } from '../../memberships/price-consent.js';
@@ -682,7 +683,7 @@ export function registerMembershipsPublic(app: FastifyInstance, deps: Membership
       for (const { one, actions } of lines) {
         const ends = actions.includes('cancel') ? cancelEnds(one, plans?.find((plan) => plan.key === one.planKey) ?? null, { receivedAt: at, zone }) : null;
         const early = pays(one) ? (ends?.noticeEnd ?? noticeEndOf(one)) : null;
-        const sum = early === null ? null : givesBack(await repo.periodsOf(one.id), early, zone);
+        const sum = early === null ? null : await noticeSum(meta, await repo.periodsOf(one.id), early, zone);
         leaving.set(one.id, { takesAt: ends?.endsAt ?? null, cancelBack: ends === null ? null : sum, back: ends === null ? sum : null });
       }
       const money = (one: Membership, amount: string | null) => (amount === null ? null : { amount, currency: one.currency });

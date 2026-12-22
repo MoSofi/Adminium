@@ -3015,7 +3015,11 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     if (forgotten > 0) app.log.info({ forgotten }, 'forgotten memberships sweep');
   });
   // A refund or a dispute on a membership period's charge: its membership settles again (`memberships/money.ts`).
-  const periodMoneyHeard = (attempt: PaymentAttempt) => periodMoneyMoved({ meta, enqueue: (job) => jobs.enqueue(job) }, attempt);
+  const periodMoneyHeard = async (attempt: PaymentAttempt) => {
+    await periodMoneyMoved({ meta, enqueue: (job) => jobs.enqueue(job) }, attempt);
+    // A pay link's charge has no membership of a service to settle: once its dispute is decided, what a withdrawal owes of it is asked again.
+    if (!attempt.subscription && attempt.payable.kind === 'profile' && attempt.dispute?.state === 'closed' && attempt.dispute.outcome !== 'lost') await jobs.enqueue(periodPaidJob(attempt));
+  };
   // A recorded live payment emails its receipt once, to the record's customer.
   registerPaymentsRecordHandler(jobs.registry, {
     meta,
@@ -3137,6 +3141,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   };
   const membershipDeps = {
     changes: membershipChanges,
+    appName: withdrawalMoney.appName,
     withdrawnCharge: async (attemptId: string): Promise<unknown> => await withdrawnChargePaid({ meta, sources: paymentSources, writes: recordWrites, app, ...withdrawalMoney }, attemptId),
     meta,
     sources: paymentSources,

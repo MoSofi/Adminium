@@ -54,7 +54,7 @@ import type { MirrorDeps } from './mirror.js';
 import { isYearly, quantityTimes, renewalNoticeDays, type MembershipPlan } from './plans.js';
 import { servedOut } from './served.js';
 import { DAY_MS, endingOf, noticeEndOf, RENEW_DAYS_DEFAULT } from './states.js';
-import { givesBack } from './notice-end.js';
+import { noticeSum } from './give-back.js';
 import { appZone, minimumTermEndsOn, termStart } from './terms.js';
 
 export { remindsBefore, UK_RULES_FROM, ukCovers, ukHoldsAppMail, ukRulesOn } from './uk-hold.js';
@@ -383,7 +383,7 @@ export async function ukNoticesOf(deps: UkNoticeDeps, entry: MembershipEntry, se
   let sent = 0;
   const end = endingOf(membership);
   // Ending by a notice: with what is given back on that day.
-  const back = end === null || noticeEndOf(membership) !== end ? null : givesBack(await membershipsRepo(deps.meta).periodsOf(membership.id), end, await appZone(deps.meta, membership.connectionId));
+  const back = end === null || noticeEndOf(membership) !== end ? null : await noticeSum(deps.meta, await membershipsRepo(deps.meta).periodsOf(membership.id), end, await appZone(deps.meta, membership.connectionId));
   if (end !== null && (await sendEndingNotice(deps, entry, settings, membership, { endsAt: end, refunded: back })) === 'sent') sent += 1;
   if ((await sendTrialReminder(deps, entry, settings, membership, now)) === 'sent') sent += 1;
   if ((await sendRenewalReminder(deps, entry, settings, membership, now)) === 'sent') sent += 1;
