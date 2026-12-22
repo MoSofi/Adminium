@@ -103,7 +103,8 @@ export async function childrenOf(deps: { meta: MetaDb; manager: Pick<ConnectionM
         table: one.people.id,
         key: rowKeyOf(one.people, child),
         app: one.app,
-        name: one.name === null || blank(child[one.name]) ? null : String(child[one.name]),
+        // A people table whose reading is logged shows no name here: the download, which logs it, does.
+        name: one.name === null || one.people.table.readLog !== undefined || blank(child[one.name]) ? null : String(child[one.name]),
         link: state === one.spec.state.active ? 'active' : state === one.spec.state.ended ? 'ended' : 'waiting',
       };
       const key = JSON.stringify([found.connectionId, found.table, found.key]);
