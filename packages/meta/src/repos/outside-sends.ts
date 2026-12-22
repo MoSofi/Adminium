@@ -539,6 +539,14 @@ export function outsideSendsRepo(meta: MetaDb) {
     endPassingHold,
 
     /**
+     * This store was copied from another server, which may go on: every line
+     * waits until a person says which of the two sends.
+     */
+    async copiedHere(at: number): Promise<void> {
+      await db.updateTable('adminium_outside_channels').set({ instanceId: 'copied', updatedAt: at }).execute();
+    },
+
+    /**
      * A person says: go on. Only a hold that is about which server this is
      * makes it this one, and forgets how long it stood still. The end of a
      * pause says nothing of either, so both are still found out after it. A
@@ -896,7 +904,8 @@ export function outsideSendsRepo(meta: MetaDb) {
     /**
      * WRITTEN BEFORE THE CREATE IS ASKED FOR. From here on nobody may say
      * "nothing was created" without having looked. False: the claim is gone,
-     * or there is a document already, and no create may follow. `lookAt`: when
+     * there is a document already, or the line was closed or held for a person
+     * a moment ago, and no create may follow. `lookAt`: when
      * a create asked for now has surely landed or not. It is written here, for
      * whoever finds this send after a crash knows the service's time no more.
      */
@@ -909,6 +918,13 @@ export function outsideSendsRepo(meta: MetaDb) {
         .where('claim', '=', token)
         .where('claimUntil', '>', at)
         .where('remoteId', 'is', null)
+        .where('channelId', 'in', (eb) =>
+          eb
+            .selectFrom('adminium_outside_channels')
+            .select('id')
+            .where('state', '=', 'open')
+            .where((or) => or.or([or('hold', 'is', null), or('hold', 'in', [...OUTSIDE_PASSING_HOLDS])])),
+        )
         .executeTakeFirst();
       return affected(done.numUpdatedRows) === 1;
     },

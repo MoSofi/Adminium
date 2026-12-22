@@ -486,6 +486,25 @@ for (const dialect of TEST_DIALECTS) {
       expect(await repo.openChannel(PLACE, T0 + 11)).toMatchObject({ state: 'open', tickedAt: null });
     });
 
+    it('lets no create begin on a line that was held for a person or closed a moment ago', async () => {
+      const id = await made('1');
+      const start = () => repo.startPut(id, 'me', figures, T0, T0 + MIN, T0 + MIN);
+      await claimed();
+      await repo.hold(channel.id, 'paused', T0);
+      expect(await start()).toBe(false);
+      await repo.release(channel.id, 'paused', { instanceId: 'one', origin: null }, T0);
+      await repo.closeChannel(channel.id, T0);
+      expect(await start()).toBe(false);
+      await repo.openChannel(PLACE, T0);
+      await repo.hold(channel.id, 'sign-in', T0);
+      expect(await start()).toBe(true);
+    });
+
+    it('marks every line of a store that was copied from another server', async () => {
+      await repo.copiedHere(T0 + 1);
+      expect(await repo.channel(channel.id)).toMatchObject({ instanceId: 'copied', hold: null, mark: channel.mark });
+    });
+
     it('says which marks it has a document for, or has asked for without an answer', async () => {
       const marks = ['MARK0001', 'MARK0002', 'MARK0003', 'MARK0004'];
       const ids: string[] = [];
