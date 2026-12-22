@@ -11,7 +11,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { hashRow } from '../src/apps/sample-data.js';
+import { hashRow } from '../src/apps/sample-ledger.js';
 import type { ResolvedTable } from '../src/crud/identifiers.js';
 
 const table = (flag: Record<string, unknown>): ResolvedTable =>

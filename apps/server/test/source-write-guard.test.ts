@@ -71,6 +71,8 @@ const ALLOWED: Record<string, string> = {
     "a starting row's link to a later starting row, filled once both are in: the rows themselves were written through the write service inside the same transaction, and the link is the value the file names, not anything a person typed",
   'apps/retired-columns.ts':
     "an app update's one-time link of the rows a retired column names: only the empty link column, set to the row the old value names, by key, in one transaction of the app's database, as the derived fill writes its columns; nobody changed the row, so no stamp moves, no rule is told and no hook or live frame is owed",
+  'apps/sample-ledger.ts':
+    "an app's sample-data ledger, kept in step: Adminium's own list of the sample rows, never the rows themselves — a row it made of sample rows entered, a hash recorded again after its own write",
   'apps/sample-data.ts':
     "an app's sample-data ledger: Adminium's own list of the rows it added; the sample rows themselves go through the write service (and what a sample fills in a row already there, `@fillEmpty`, is written and emptied again as that list says)",
   'consent/apply-column.ts':

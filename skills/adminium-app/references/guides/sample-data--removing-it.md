@@ -9,7 +9,17 @@
   - a sample record one of your own records uses is **always** kept, with the records it points at
     in turn. Removing it would break your record;
   - a sample record you edited since it was added is kept while **Keep the ones I changed** is
-    ticked, which it is by default. The preview names them. Untick the box to remove them too.
+    ticked, which it is by default. The preview names them. Untick the box to remove them too,
+    whatever state they are in.
+
+What Adminium does by itself while the sample is in is not an edit of yours: a class that ends and
+is marked taught, a total that moves, a membership's next period, a pay line. The rows it makes from
+sample records alone (a mark for a sample booking) are sample records too, and go with the rest. A
+row it makes for one of your own records is yours.
+
+A real record keeps the sample record it uses: a member's booking keeps its class, the class's room
+and teacher, and the weekly slot it came from. The class counts its bookings again without the
+sample's. A slot that stays goes on making classes: switch it off when you do not want them.
 
 **Remove** then deletes the rest in one transaction. If the database refuses a delete because
 something still points at a sample record, **nothing** is removed and the message names the table.

@@ -389,6 +389,8 @@ export interface PostedOutcome {
   lines: string[];
   notes: { line: string; note: string; item?: string | undefined }[];
   written: { table: ResolvedTable; row: Row; before: Row | null }[];
+  /** The receipts this call wrote. */
+  receipts?: { table: ResolvedTable; pk: Row }[] | undefined;
   /** Each amount Adminium decided, and the column of the source row it was written to. */
   decided: { line: string; input: string; column: string; value: string }[];
   /**
@@ -1233,7 +1235,9 @@ export function createLedgerWriter(kit: LedgerKit) {
           await kit.updateRaw(receiptsTarget, { state, rows, add_on_version: ledger.version }, { [receiptKey(ledger)]: entry.pending.id });
           return entry.pending.id;
         }
-        return (await writeReceipt(receiptsTarget, ledger, receiptFor(entry, state, rows)))[receiptKey(ledger)];
+        const key = (await writeReceipt(receiptsTarget, ledger, receiptFor(entry, state, rows)))[receiptKey(ledger)];
+        outcome.receipts = [...(outcome.receipts ?? []), { table: ledger.receipts, pk: { [receiptKey(ledger)]: key } }];
+        return key;
       };
       /**
        * A payment given back while it was still only kept until a time: the

@@ -38,7 +38,7 @@ import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
 import type { Row } from '../crud/mask.js';
 import { booleanOf } from '../crud/write-values.js';
 import { rowKeyOf } from '../payments/payables.js';
-import { canonicalJson } from './sample-data.js';
+import { canonicalJson } from './sample-ledger.js';
 
 type Db = Kysely<SourceDatabase>;
 

@@ -17,7 +17,7 @@ import { LEGAL_EDIT_GRANT, LEGAL_FLOOR } from './legal.js';
 import { LEAVE_MIN, LEAVE_TEAM_MIN } from './leave-shape.js';
 import { DESK_MIN } from './desk-shape.js';
 import { MEMBERSHIPS_MIN, MEMBERSHIP_PEOPLE_FLOOR } from './memberships.js';
-import { BEFORE_LEAD_MAX_EARLIER, OUTBOX_PRODUCERS_BEFORE, OUTBOX_PRODUCERS_EARLIER } from './outbox.js';
+import { BEFORE_LEAD_MAX_EARLIER, OUTBOX_PRODUCERS_BEFORE, OUTBOX_PRODUCERS_EARLIER, OUTBOX_PRODUCERS_LATER } from './outbox.js';
 import { placeholdersIn } from './placeholders.js';
 import { SPECIAL_FLOOR } from './special.js';
 
@@ -946,6 +946,8 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'formula.shortName',
   // Plan 92's mail asks (LEARNING_MAIL_FLOOR): more than 32 outbox producers.
   'outbox.moreProducers',
+  // …and more than 64, up to 96.
+  'outbox.mostProducers',
   // One message to each of many on a reminder or by the clock, and a producer by the clock (daily, or weekly).
   'outbox.eachByClock',
   'outbox.every',
@@ -1506,6 +1508,7 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'rules.linkBy': LEARNING_NEXT_FLOOR,
   'formula.shortName': LEARNING_NEXT_FLOOR,
   'outbox.moreProducers': LEARNING_MAIL_FLOOR,
+  'outbox.mostProducers': TIMETABLE_FLOOR,
   'outbox.eachByClock': LEARNING_MAIL_FLOOR,
   'outbox.every': LEARNING_MAIL_FLOOR,
   'outbox.staff': LEARNING_MAIL_FLOOR,
@@ -2112,6 +2115,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
   if (isDoc(outbox['recipient']) && outbox['recipient']['bounced'] !== undefined) out.push({ word: 'outbox.recipient.bounced', path: 'outbox.recipient.bounced' });
   if (isDoc(outbox['recipient']) && isDoc(outbox['recipient']['fallback']) && outbox['recipient']['fallback']['phone'] !== undefined) out.push({ word: 'outbox.recipient.phone', path: 'outbox.recipient.fallback.phone' });
   if (list(outbox['producers']).length > OUTBOX_PRODUCERS_BEFORE) out.push({ word: 'outbox.manyProducers', path: 'outbox.producers' });
+  if (list(outbox['producers']).length > OUTBOX_PRODUCERS_LATER) out.push({ word: 'outbox.mostProducers', path: 'outbox.producers' });
   if (list(outbox['producers']).length > OUTBOX_PRODUCERS_EARLIER) out.push({ word: 'outbox.moreProducers', path: 'outbox.producers' });
   list(outbox['producers']).forEach((producer, p) => {
     if (isDoc(producer) && producer['payments'] !== undefined) out.push({ word: 'outbox.producerPayments', path: `outbox.producers.${String(p)}.payments` });

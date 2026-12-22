@@ -17,6 +17,7 @@ import type { WriteServiceOptions } from './write-service.js';
 import { installedCustomerKey } from '../public-api/customer-key.js';
 import { createFileColumnJudge } from '../files/column-judge.js';
 import { assertListedCanOpen } from './row-writes.js';
+import { sampleWritesOf } from '../apps/sample-ledger.js';
 import { peopleTablesOf } from '../people/tables-of.js';
 import { paymentRowsOf } from './payment-rows.js';
 import { paymentInFlight } from '../payments/in-flight.js';
@@ -53,7 +54,7 @@ function defaultIn(document: unknown, setting: string): unknown {
 
 export function writeStores(
   meta: MetaDb,
-): Pick<WriteServiceOptions, 'sequences' | 'timezoneOf' | 'settings' | 'rolesOf' | 'customerKey' | 'files' | 'fileFacts' | 'listings' | 'people' | 'paymentRows' | 'paymentInFlight' | 'reviewPublish' | 'secondFactorOf'> {
+): Pick<WriteServiceOptions, 'sequences' | 'timezoneOf' | 'settings' | 'rolesOf' | 'customerKey' | 'files' | 'fileFacts' | 'listings' | 'people' | 'paymentRows' | 'samples' | 'paymentInFlight' | 'reviewPublish' | 'secondFactorOf'> {
   return {
     // Whether a staff member has a second factor: yes or no, read from their account (`crud/second-factor.ts`).
     secondFactorOf: async (userId) => (await usersRepo(meta).findById(userId))?.totpEnabled === true,
@@ -67,6 +68,8 @@ export function writeStores(
     },
     // A payment taken online is written by the payment alone and changed only by a refund, whoever writes (`payment-rows.ts`).
     paymentRows: paymentRowsOf(meta),
+    // What Adminium itself did to a sample row, or made of one, is no change of the owner's: the sample's list follows.
+    samples: sampleWritesOf(meta),
     // The people an app declares: a table's opt-out mark is set by no trigger of its own, whoever writes (`decide.ts`).
     people: { tableOf: (target) => peopleTablesOf(meta).of(target.connectionId, target.view?.model, target.table.id) },
     // A row that lists somebody against rows of other tables lists only somebody who can open them, whoever writes it.

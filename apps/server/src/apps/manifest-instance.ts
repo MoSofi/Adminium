@@ -62,7 +62,7 @@ import { ForbiddenError } from '../errors.js';
 import type { FileStore } from '../files/store.js';
 import { PERMISSIONS } from '../rbac/permissions.js';
 import { sniffLogo } from '../routes/branding/index.js';
-import { canonicalJson } from './sample-data.js';
+import { canonicalJson } from './sample-ledger.js';
 
 /** The realtime events the screens repaint on (`branding/service.ts` BRANDING_UPDATED, `routes/i18n` I18N_CHANGED). */
 export const INSTANCE_EVENTS = { branding: 'settings.branding.updated', i18n: 'i18n.changed' } as const;

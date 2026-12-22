@@ -31,7 +31,7 @@ import type { AfterInstallItem } from './after-install.js';
 import { isSavedFile } from './saved-file.js';
 import { ownsBlocks } from './owns-blocks.js';
 import { mapTableRefs } from './real-refs.js';
-import { canonicalJson } from './sample-data.js';
+import { canonicalJson } from './sample-ledger.js';
 import { installTextTemplates, removeTextTemplates, type TextTemplatesResult } from './manifest-text-templates.js';
 
 type AppManifest = Extract<Manifest, { kind: 'app' }>;

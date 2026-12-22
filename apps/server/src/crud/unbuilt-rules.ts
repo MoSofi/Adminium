@@ -746,6 +746,7 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'formula.shortName',
   // Plan 92's mail asks: past 32 producers (outbox/producers.ts reads any number the manifest allows).
   'outbox.moreProducers',
+  'outbox.mostProducers',
   // `each` on a reminder and a producer by the clock (outbox/producers.ts reminders, everyTime).
   'outbox.eachByClock',
   'outbox.every',

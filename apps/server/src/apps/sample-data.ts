@@ -35,18 +35,18 @@
  * A preview first: how many per table; which sample rows the operator's own
  * records still point at (kept, with the rows they point at in turn and the
  * rows their lock ties to them — a document's lines stay with it); which
- * the operator changed since (kept when they ask). Then, in ONE transaction,
- * the rest are deleted in reverse order, then their ledger entries: a row
+ * the operator changed since (kept when they ask; what Adminium itself did as
+ * time passed is no change of theirs, `sample-ledger.ts`). Then, in ONE
+ * transaction, the rest are deleted, whatever state they are in, each before
+ * the rows it names, then their ledger entries: a row
  * that stays is the operator's from then on — their records use it, or they
  * changed it — so the app reads "not loaded". Its entry stays as `@kept:`, the
  * one thing that lets the next add take it back rather than copy it. A
  * reference the scan missed makes the database refuse, and nothing is removed.
  */
-import { isKeptLeaveTable } from '../leave/rule.js';
-import { isDeskTable } from '../desk/rule.js';
 import { addOnTablesFor } from './add-on-tables.js';
 import { keptSampleFile, SampleFileRefused } from './sample-files.js';
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { basename } from 'node:path';
 
 import { sql, type Kysely } from 'kysely';
@@ -96,7 +96,8 @@ import {
 
 import { createAppFiles, type AppFiles } from './app-files.js';
 import { roleSlugFor } from './manifest-roles.js';
-import { defaultSchemaOf, recordIsTable, tableOfReal } from '../installs/table-id.js';
+import { tableOfReal } from '../installs/table-id.js';
+import { asDb, canonicalJson, entryKey, hashRow, keyIdOf, LEDGER_DATES_AS_DAYS, normaliseValue, REF_WIDTH, rehashSampleRow, safeJson, type LedgerRow } from './sample-ledger.js';
 import type { AppStore } from './store.js';
 import { applyOverrides, type EffectiveModel } from '../connections/effective-schema.js';
 import { runIntrospection } from '../connections/introspect.js';
@@ -104,7 +105,8 @@ import type { ConnectionManager, DataHandle, SourceDatabase } from '../connectio
 import { SnapshotView, type ResolvedTable } from '../crud/identifiers.js';
 import { settingsRow } from '../crud/settings-row.js';
 import { literalDefault, tableRulesFor } from '../crud/column-rules.js';
-import { countersPastTheTable, isUniqueViolation } from '../crud/decided-columns.js';
+import { countersPastTheTable, isUniqueViolation, ruleDecidedColumns } from '../crud/decided-columns.js';
+import { RECEIPT_LINK } from '../crud/ledger-write.js';
 import { labelColumnFor } from '../crud/labels.js';
 import { renderNow } from '../crud/instants.js';
 import { isMintedKey } from '../add-ons/install-ddl.js';
@@ -243,129 +245,8 @@ const TEAM_REF = '@team';
 const KEPT_PREFIX = '@kept:';
 /** Columns a sample filled in a row that was already there (`@fillEmpty`): the entry holds what it wrote, by column. */
 const FILLED_PREFIX = '@filled:';
-/** The ledger's `table_ref` width. */
-const REF_WIDTH = 64;
 
 // ── pure helpers ──────────────────────────────────────────────────────────
-
-/** JSON with every object's keys sorted: one spelling for one value. */
-export function canonicalJson(value: unknown): string {
-  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
-  if (value !== null && typeof value === 'object' && !(value instanceof Date)) {
-    const entries = Object.entries(value as Record<string, unknown>)
-      .filter(([, v]) => v !== undefined)
-      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-    return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${canonicalJson(v)}`).join(',')}}`;
-  }
-  if (value instanceof Date) return JSON.stringify(value.toISOString());
-  if (typeof value === 'bigint') return JSON.stringify(value.toString());
-  return JSON.stringify(value ?? null);
-}
-
-/**
- * One value, spelled the same whatever the engine handed back: a decimal
- * without trailing zeros, a boolean as true/false, a timestamp as a UTC
- * instant, a JSON document with sorted keys.
- */
-export function normaliseValue(value: unknown, logicalType: string): string | null {
-  if (value === null || value === undefined) return null;
-  switch (logicalType) {
-    case 'integer':
-    case 'bigint':
-      return typeof value === 'number' ? String(Math.trunc(value)) : String(value).trim();
-    case 'decimal':
-    case 'float': {
-      const text = typeof value === 'number' ? String(value) : String(value).trim();
-      if (!/^-?\d+(\.\d+)?$/.test(text)) return text;
-      const [whole, fraction = ''] = text.split('.');
-      const trimmed = fraction.replace(/0+$/, '');
-      return trimmed === '' ? String(BigInt(whole!)) : `${String(BigInt(whole!))}.${trimmed}`;
-    }
-    case 'boolean':
-      return value === true || value === 1 || value === '1' || value === 't' || value === 'true' ? 'true' : 'false';
-    case 'date': {
-      if (value instanceof Date) return value.toISOString().slice(0, 10);
-      return String(value).slice(0, 10);
-    }
-    case 'timestamp':
-    case 'timestamptz': {
-      if (value instanceof Date) return value.toISOString();
-      // A zone-less spelling is the server's own wall clock, which is how the
-      // write path stores a naive timestamp (`crud/write-values.ts`).
-      const time = Date.parse(String(value).trim().replace(' ', 'T'));
-      return Number.isNaN(time) ? String(value) : new Date(time).toISOString();
-    }
-    case 'json':
-      return canonicalJson(typeof value === 'string' ? safeJson(value) : value);
-    default:
-      if (Buffer.isBuffer(value)) return value.toString('hex');
-      return String(value);
-  }
-}
-
-function safeJson(text: string): unknown {
-  try {
-    return JSON.parse(text);
-  } catch {
-    return text;
-  }
-}
-
-const yesNoAsStored = (column: { logicalType: string; storedAsNumber?: true }): boolean =>
-  column.logicalType === 'boolean' && column.storedAsNumber === true;
-
-/** A SQLite yes/no as its row keeps it — `1` or `0` — whichever way it was read. */
-function storedYesNo(value: unknown): string | null {
-  if (value === null || value === undefined) return null;
-  if (typeof value === 'boolean') return value ? '1' : '0';
-  return normaliseValue(value, 'integer');
-}
-
-const sha256 = (text: string): string => createHash('sha256').update(text, 'utf8').digest('hex');
-
-/**
- * A key in a ledger row's column hashes, beside the columns: the row was
- * recorded since a date reads as its `YYYY-MM-DD` day on every engine. A row
- * without it, on Postgres or MySQL, was recorded when the driver handed a
- * date back as a JavaScript date at this server's local midnight, and its
- * date columns were hashed as that instant's UTC day — the day before, east
- * of UTC. It is measured the same way, or every such row would read as
- * changed and stay when the sample is removed.
- */
-export const LEDGER_DATES_AS_DAYS = '@dates-as-days';
-
-/** The day a Postgres or MySQL date was hashed as before it read as text: the UTC day of its local midnight. */
-function localMidnightDay(day: string | null): string | null {
-  const parts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day ?? '');
-  if (parts === null) return day;
-  const at = new Date(0);
-  at.setFullYear(Number(parts[1]), Number(parts[2]) - 1, Number(parts[3]));
-  at.setHours(0, 0, 0, 0);
-  return Number.isNaN(at.getTime()) ? day : at.toISOString().slice(0, 10);
-}
-
-/**
- * The row's hash and each column's, as read back — what a later change is
- * measured against. `datesAtLocalMidnight` measures a ledger row recorded
- * before dates read as days ({@link LEDGER_DATES_AS_DAYS}).
- */
-export function hashRow(
-  row: Row,
-  table: ResolvedTable,
-  datesAtLocalMidnight = false,
-): { rowHash: string; colHashes: Record<string, string> } {
-  const normal: Record<string, string | null> = {};
-  for (const column of table.table.columns) {
-    if (!(column.name in row)) continue;
-    // A SQLite yes/no is hashed as the number it is stored as: the rows recorded
-    // before the column was marked a yes/no hashed `1`, and must not read as changed.
-    const value = yesNoAsStored(column) ? storedYesNo(row[column.name]) : normaliseValue(row[column.name], column.logicalType);
-    normal[column.name] = datesAtLocalMidnight && column.logicalType === 'date' ? localMidnightDay(value) : value;
-  }
-  const colHashes: Record<string, string> = {};
-  for (const [name, value] of Object.entries(normal)) colHashes[name] = sha256(JSON.stringify(value)).slice(0, 16);
-  return { rowHash: sha256(canonicalJson(normal)), colHashes };
-}
 
 /** The UTC instant of a wall-clock time in `timeZone`. */
 export function zonedWallTime(date: { y: number; m: number; d: number }, time: string, timeZone: string): Date {
@@ -850,46 +731,8 @@ export function ledgerNameFor(manifest: Manifest): string {
   return `${prefix}sample_data`;
 }
 
-interface LedgerRow {
-  seq: number;
-  table_ref: string;
-  pk: string;
-  label: string | null;
-  row_hash: string;
-  col_hashes: string;
-  created_at: number | string;
-}
-
 /** An entry for a sample row now: not a file, not a row a removal kept. */
 const isSampleRow = (row: LedgerRow): boolean => !row.table_ref.startsWith('@');
-
-/**
- * A row's key as one string, the same whichever ledger it was read from and
- * whichever engine handed it back (a number, a string of digits, a bigint):
- * what tells that two apps' ledgers list the same row. Null for a key that
- * does not read as one.
- */
-function keyIdOf(table: ResolvedTable, key: Row | null): string | null {
-  if (key === null || table.primaryKey.length === 0) return null;
-  const normal: Record<string, string | null> = {};
-  for (const column of table.primaryKey) {
-    if (key[column] === undefined || key[column] === null) return null;
-    const logicalType = table.columns.get(column)?.logicalType ?? 'text';
-    const value = normaliseValue(key[column], logicalType);
-    normal[column] = logicalType === 'uuid' ? (value?.toLowerCase() ?? null) : value;
-  }
-  return canonicalJson(normal);
-}
-
-/** A ledger entry's key, read; null when it does not parse. */
-function entryKey(entry: LedgerRow): Row | null {
-  try {
-    const key: unknown = JSON.parse(entry.pk);
-    return typeof key === 'object' && key !== null ? (key as Row) : null;
-  } catch {
-    return null;
-  }
-}
 
 /**
  * Whether the row in the table holds what a bundle row would write: every
@@ -990,171 +833,6 @@ function unchangedSince(entry: LedgerRow, now: Row, table: ResolvedTable, dialec
   if (recorded.length === 0) return false;
   const { colHashes } = hashRow(now, table, dialect !== 'sqlite' && !recordedAsDays);
   return recorded.every((column) => colHashes[column] === before[column]);
-}
-
-function asDb(db: unknown): Kysely<SourceDatabase> {
-  return db as Kysely<SourceDatabase>;
-}
-
-/**
- * Every sample list that names one stored row, across owners: the list's
- * table, the entry's place in it and what it recorded. A row is named in its
- * maker's own list by the maker's short name for the table, and in any other
- * owner's list as `<maker>:<short name>` (an app's rows for an add-on).
- */
-export async function ledgersListing(
-  meta: MetaDb,
-  db: Kysely<SourceDatabase>,
-  connectionId: string,
-  table: { schema: string; name: string },
-  pk: Row,
-): Promise<{ ledger: string; seq: number; colHashes: string }[]> {
-  const records = await appTablesRepo(meta).forConnection(connectionId);
-  // Its own records only: `sales.orders`'s rows are never `public.orders`'s samples.
-  const defaultSchema = await defaultSchemaOf(meta, connectionId);
-  const holders = records.filter((record) => record.role === 'app' && recordIsTable(record, table, defaultSchema) && record.state !== 'dropped' && record.state !== 'pending');
-  const out: { ledger: string; seq: number; colHashes: string }[] = [];
-  for (const ledger of records.filter((record) => record.role === 'sample-ledger' && record.state === 'created')) {
-    const refs = [...new Set(holders.map((holder) => (holder.appKey === ledger.appKey ? holder.ref : `${holder.appKey}:${holder.ref}`)))];
-    if (refs.length === 0) continue;
-    const found = await sql<LedgerRow>`SELECT * FROM ${sql.table(ledger.tableName)} WHERE table_ref IN (${sql.join(refs)}) AND pk = ${canonicalJson(pk)}`.execute(db).catch(() => ({ rows: [] as LedgerRow[] }));
-    for (const row of found.rows) out.push({ ledger: ledger.tableName, seq: Number(row.seq), colHashes: row.col_hashes });
-  }
-  return out;
-}
-
-/** A sample list that names a stored row: its table, and the app or add-on whose list it is. */
-export interface SampleList {
-  ledger: string;
-  owner: string;
-}
-
-/**
- * Every sample list that names a stored row as one of its sample rows (never
- * a row a removal kept: that one is the operator's). The key is compared as
- * one spelling, whatever the engine handed back (`keyIdOf`): a rule's run
- * holds the key as its event carried it.
- */
-export async function sampleListsNaming(meta: MetaDb, db: Kysely<SourceDatabase>, connectionId: string, table: ResolvedTable, pk: Row): Promise<SampleList[]> {
-  const wanted = keyIdOf(table, pk);
-  if (wanted === null) return [];
-  const records = await appTablesRepo(meta).forConnection(connectionId);
-  const defaultSchema = await defaultSchemaOf(meta, connectionId);
-  const holders = records.filter((record) => record.role === 'app' && recordIsTable(record, table, defaultSchema) && record.state !== 'dropped' && record.state !== 'pending');
-  if (holders.length === 0) return [];
-  const out: SampleList[] = [];
-  for (const ledger of records.filter((record) => record.role === 'sample-ledger' && record.state === 'created')) {
-    const refs = [...new Set(holders.map((holder) => (holder.appKey === ledger.appKey ? holder.ref : `${holder.appKey}:${holder.ref}`)))];
-    const found = await sql<Pick<LedgerRow, 'pk'>>`SELECT pk FROM ${sql.table(ledger.tableName)} WHERE table_ref IN (${sql.join(refs)})`.execute(db).catch(() => ({ rows: [] as Pick<LedgerRow, 'pk'>[] }));
-    if (found.rows.some((row) => keyIdOf(table, entryKey(row as LedgerRow)) === wanted)) out.push({ ledger: ledger.tableName, owner: ledger.appKey });
-  }
-  return out;
-}
-
-/**
- * Every sample row of one table, each key as one string ({@link sampleKeyOf}):
- * what a read of a whole table (a campaign to its people, its breakdown, the
- * first send's review) leaves out, read once rather than asked row by row.
- */
-export async function sampleKeysOf(meta: MetaDb, db: Kysely<SourceDatabase>, connectionId: string, table: ResolvedTable): Promise<Set<string>> {
-  const out = new Set<string>();
-  const records = await appTablesRepo(meta).forConnection(connectionId);
-  const defaultSchema = await defaultSchemaOf(meta, connectionId);
-  const holders = records.filter((record) => record.role === 'app' && recordIsTable(record, table, defaultSchema) && record.state !== 'dropped' && record.state !== 'pending');
-  if (holders.length === 0) return out;
-  for (const ledger of records.filter((record) => record.role === 'sample-ledger' && record.state === 'created')) {
-    const refs = [...new Set(holders.map((holder) => (holder.appKey === ledger.appKey ? holder.ref : `${holder.appKey}:${holder.ref}`)))];
-    const found = await sql<Pick<LedgerRow, 'pk'>>`SELECT pk FROM ${sql.table(ledger.tableName)} WHERE table_ref IN (${sql.join(refs)})`.execute(db).catch(() => ({ rows: [] as Pick<LedgerRow, 'pk'>[] }));
-    for (const row of found.rows) {
-      const key = keyIdOf(table, entryKey(row as LedgerRow));
-      if (key !== null) out.add(key);
-    }
-  }
-  return out;
-}
-
-/** A row's key as {@link sampleKeysOf} keeps it; null for a row with no whole key. */
-export function sampleKeyOf(table: ResolvedTable, row: Row): string | null {
-  return keyIdOf(table, row);
-}
-
-/**
- * A row a rule made from a sample row, entered in each list that names that
- * sample row, as a sample row of its own: "Remove sample data" then takes it
- * with the rest (the follow-up a sample job's sign-off booked), and the
- * sample row it hangs off no longer reads as one the operator's records use.
- * It is recorded as it stands now, so a change somebody makes to it later
- * keeps it like any changed sample row; a row a real person wrote under it is
- * theirs, and keeps it. A table no installed manifest holds cannot be named
- * in a list, and its row is left out.
- */
-export async function listRuleMadeRow(
-  meta: MetaDb,
-  target: { connectionId: string; db: Kysely<SourceDatabase>; dialect: string; table: ResolvedTable },
-  pk: Row,
-  lists: readonly SampleList[],
-  at: number,
-): Promise<number> {
-  if (lists.length === 0) return 0;
-  const db = asDb(target.db);
-  const row = await fetchByPk(db, target.table, pk);
-  if (row === undefined) return 0;
-  const key = Object.fromEntries(target.table.primaryKey.map((column) => [column, row[column]]));
-  const records = await appTablesRepo(meta).forConnection(target.connectionId);
-  const defaultSchema = await defaultSchemaOf(meta, target.connectionId);
-  const holders = records.filter((record) => record.role === 'app' && recordIsTable(record, target.table, defaultSchema) && record.state !== 'dropped' && record.state !== 'pending');
-  const maker = holders.find((holder) => holder.owned) ?? holders[0];
-  const { rowHash, colHashes } = hashRow(row, target.table);
-  let listed = 0;
-  for (const list of lists) {
-    const own = holders.find((holder) => holder.appKey === list.owner);
-    const ref = own !== undefined ? own.ref : maker === undefined ? null : `${maker.appKey}:${maker.ref}`;
-    if (ref === null || ref.length > REF_WIDTH) continue;
-    // The next place in the list; two runs that take the same one at once: the second takes the one after.
-    for (let attempt = 0; attempt < 5; attempt += 1) {
-      const top = await sql<{ top: number | string | null }>`SELECT MAX(seq) AS top FROM ${sql.table(list.ledger)}`.execute(db);
-      const seq = Number(top.rows[0]?.top ?? 0) + 1;
-      try {
-        await db
-          .insertInto(list.ledger as never)
-          .values({ seq, table_ref: ref, pk: canonicalJson(key), label: null, row_hash: rowHash, col_hashes: JSON.stringify({ ...colHashes, [LEDGER_DATES_AS_DAYS]: '1' }), created_at: at } as never)
-          .execute();
-        listed += 1;
-        break;
-      } catch (error) {
-        if (!isUniqueViolation(error) || attempt === 4) throw error;
-      }
-    }
-  }
-  return listed;
-}
-
-/**
- * A sample row a write of Adminium's own moved (a timed move: a held sample
- * order expired; a total another owner's sample row fed) recorded again as
- * it now stands — in EVERY list that names it — so "Remove sample data" still
- * takes it for a sample row rather than a row somebody changed. A row no
- * sample brought in is left alone.
- */
-export async function rehashSampleRow(
-  meta: MetaDb,
-  target: { connectionId: string; db: Kysely<SourceDatabase>; dialect: string; table: ResolvedTable },
-  pk: Row,
-): Promise<void> {
-  const db = asDb(target.db);
-  const listed = await ledgersListing(meta, db, target.connectionId, target.table, pk);
-  if (listed.length === 0) return;
-  const now = await fetchByPk(db, target.table, pk);
-  if (now === undefined) return;
-  for (const entry of listed) {
-    const recordedAsDays = Object.prototype.hasOwnProperty.call(JSON.parse(entry.colHashes) as object, LEDGER_DATES_AS_DAYS);
-    const { rowHash, colHashes } = hashRow(now, target.table, target.dialect !== 'sqlite' && !recordedAsDays);
-    await db
-      .updateTable(entry.ledger as never)
-      .set({ row_hash: rowHash, col_hashes: JSON.stringify(recordedAsDays ? { ...colHashes, [LEDGER_DATES_AS_DAYS]: '1' } : colHashes) } as never)
-      .where('seq' as never, '=', entry.seq as never)
-      .execute();
-  }
 }
 
 export function createSampleDataService(deps: SampleDataDeps) {
@@ -3001,10 +2679,17 @@ export function createSampleDataService(deps: SampleDataDeps) {
       /** The rows this removal deleted, for whoever must hear of it once it is done. */
       const gone: { table: ResolvedTable; pk: Row }[] = [];
       const goneForms: { addOn: string; table: ResolvedTable; pk: Row }[] = [];
+      /** The rows this removal takes, as `<table id>\u0000<key>`. */
+      const leaves = new Set(
+        rows.flatMap((row) => {
+          const table = view.table(names[row.table_ref] ?? row.table_ref);
+          return analysis.keep.has(row.seq) || table.primaryKey.length !== 1 ? [] : [`${table.id}\u0000${String((JSON.parse(row.pk) as Row)[table.primaryKey[0]!])}`];
+        }),
+      );
 
       await handle.db.transaction().execute(async (trx) => {
         const db = asDb(trx);
-        for (const row of [...rows].reverse()) {
+        for (const row of childrenFirst(view, names, rows, analysis.current)) {
           // Kept: the operator's now, remembered below so the next add takes it back.
           if (analysis.keep.has(row.seq)) {
             kept.push(row);
@@ -3014,24 +2699,10 @@ export function createSampleDataService(deps: SampleDataDeps) {
           if (!analysis.gone.has(row.seq)) {
             const table = view.table(names[row.table_ref] ?? row.table_ref);
             const pk = JSON.parse(row.pk) as Row;
-            /*
-             * The sample's own rows go as they came: they were never real, a
-             * numbered or sent sample document included. A row the operator
-             * has changed since is theirs, and its delete is judged like any
-             * other — a sent invoice they moved on stays.
-             */
-            const judged = analysis.changed.has(row.seq)
-              ? await (async () => {
-                  const target = { connectionId, view, table, db, dialect: handle.dialect };
-                  // A sample row of a leave or desk table leaves as it came: no person's write reaches one.
-                  const doorRow = table.table?.leave !== undefined || isKeptLeaveTable(view, table.id) || isDeskTable(table, view);
-                  const person: WriteContext = { origin: doorRow ? 'import' : 'dashboard', hops: 0, actor: { kind: 'user', id: opts.userId, label: opts.userLabel }, request: null };
-                  const [prepared] = await createWriteService(writeStores(deps.meta)).beforeEach('delete', target, person, [{ match: pk, values: {} }]);
-                  return prepared === undefined ? undefined : { dialect: handle.dialect, prepared: prepared.values };
-                })()
-              : undefined;
             try {
-              await deleteRows(db, table, pk, undefined, judged);
+              // Unjudged, one the operator changed included: they said not to keep it, and none of it was ever a real
+              // record — a class they marked taught, a sample invoice they moved on. What is real keeps what it names.
+              await deleteRows(db, table, pk);
             } catch (error) {
               const code = (error as { code?: unknown }).code;
               if (code === 'DELETE_REFUSED' || code === 'RECORD_LOCKED') throw error;
@@ -3046,23 +2717,27 @@ export function createSampleDataService(deps: SampleDataDeps) {
             // A sample quiz's key leaves with its form (plan 92, CF22): the add-on is the ref's maker, or the owner itself.
             if (table.table.formsPart?.part === 'forms') goneForms.push({ addOn: row.table_ref.includes(':') ? row.table_ref.slice(0, row.table_ref.indexOf(':')) : app.key, table, pk });
             const was = analysis.current.get(row.seq);
-            // A row an app shipped for an add-on (`<addOn>:<ref>`), or any row of a removal narrowed to one section.
-            if ((only !== undefined || row.table_ref.includes(':')) && was !== undefined && was !== null && (tableRulesFor({ view, table })?.rollupsInto?.length ?? 0) > 0) fed.push({ table, record: was });
+            // What keeps a total of it may stay: an add-on's own item, or a sample class a real member is booked into.
+            if (was !== undefined && was !== null && (tableRulesFor({ view, table })?.rollupsInto ?? []).some((rollup) => was[rollup.via] !== null && was[rollup.via] !== undefined && !leaves.has(`${rollup.parent}\u0000${String(was[rollup.via])}`))) fed.push({ table, record: was });
           }
         }
         /*
-         * Rows an app shipped for an add-on left, and the rows that keep their
-         * totals may stay (the add-on's own items): those totals are worked
-         * out again, and the keepers recorded again in every list that names
-         * them. An owner's own rows need none of this: what kept a total
-         * leaves with them.
+         * Rows left, and a row that keeps a total of them stays (an add-on's
+         * own item, a class somebody real is booked into): the total is worked
+         * out again, and the keeper recorded again in every list that names
+         * it, over the figures that moved alone.
          */
         for (const { table, record } of fed) {
-          await createWriteService(writeStores(deps.meta)).settle('delete', { connectionId, view, table, db, dialect: handle.dialect }, [{ record, before: null }]);
+          const keepers: { parent: ResolvedTable; pk: Row; before: Row }[] = [];
           for (const rollup of tableRulesFor({ view, table })?.rollupsInto ?? []) {
             const parent = safeTable(view, rollup.parent);
-            const kept = parent === null || record[rollup.via] === null || record[rollup.via] === undefined ? undefined : await fetchByPk(db, parent, { [rollup.parentKey]: record[rollup.via] });
-            if (parent !== null && kept !== undefined) await rehashSampleRow(deps.meta, { connectionId, db, dialect: handle.dialect, table: parent }, { [rollup.parentKey]: kept[rollup.parentKey] });
+            const before = parent === null || record[rollup.via] === null || record[rollup.via] === undefined ? undefined : await fetchByPk(db, parent, { [rollup.parentKey]: record[rollup.via] });
+            if (parent !== null && before !== undefined) keepers.push({ parent, pk: { [rollup.parentKey]: before[rollup.parentKey] }, before });
+          }
+          await createWriteService(writeStores(deps.meta)).settle('delete', { connectionId, view, table, db, dialect: handle.dialect }, [{ record, before: null }]);
+          for (const { parent, pk, before } of keepers) {
+            const after = await fetchByPk(db, parent, pk);
+            if (after !== undefined) await rehashSampleRow(deps.meta, { connectionId, db, dialect: handle.dialect, table: parent }, pk, { before, after });
           }
         }
         // What the sample filled in a row that was the owner's before it (`@fillEmpty`): emptied again, column by column,
@@ -3200,6 +2875,13 @@ async function analyse(
 
   const gone = new Set(rows.filter((row) => current.get(row.seq) === null).map((row) => row.seq));
   const changed = new Map<number, string[]>();
+  /** The columns only Adminium writes, by table: whatever moved one, no person did. */
+  const decided = new Map<string, ReadonlySet<string> | 'all'>();
+  const decidedIn = (table: ResolvedTable): ReadonlySet<string> | 'all' => {
+    let found = decided.get(table.id);
+    if (found === undefined) decided.set(table.id, (found = isReceipts(table) ? 'all' : decidedByAdminium(view, table)));
+    return found;
+  };
   for (const row of rows) {
     const now = current.get(row.seq);
     if (now === null || now === undefined) continue;
@@ -3215,10 +2897,12 @@ async function analyse(
      * Only a value somebody put there since is a change; hashed against
      * nothing, it would read as one in every sample row of the table.
      */
-    const columns = Object.keys(colHashes).filter((column) =>
-      Object.prototype.hasOwnProperty.call(before, column)
-        ? before[column] !== colHashes[column]
-        : !asAdded(now[column], table, column),
+    const adminiums = decidedIn(table);
+    if (adminiums === 'all') continue;
+    const columns = Object.keys(colHashes).filter(
+      (column) =>
+        !adminiums.has(column) &&
+        (Object.prototype.hasOwnProperty.call(before, column) ? before[column] !== colHashes[column] : !asAdded(now[column], table, column)),
     );
     if (columns.length > 0) changed.set(row.seq, columns);
   }
@@ -3301,10 +2985,8 @@ async function analyse(
   if (storedRef !== undefined) {
     for (const table of view.model.tables) {
       if (table.system || table.excluded === true) continue;
-      const named = (name: string) => table.columns.find((column) => column.name === name);
-      if (named('source_table')?.tableRef !== true || named('line_table')?.tableRef !== true || named('source_row') === undefined || named('source_line') === undefined) continue;
       const receipts = safeTable(view, table.id);
-      if (receipts === null) continue;
+      if (receipts === null || !isReceipts(receipts)) continue;
       for (const [tableId, targets] of byTable) {
         if (targets.size === 0) continue;
         const ref = storedRef(tableId);
@@ -3336,10 +3018,24 @@ async function analyse(
    * options their price counts), and the next add wrote them again under it.
    */
   const partsOf = new Map<string, { seq: number; ofParts: boolean }[]>();
+  /** A table by the name a receipt keeps of it. */
+  const byStoredRef = new Map(storedRef === undefined ? [] : [...byTable.keys()].map((id) => [storedRef(id), id] as const));
   for (const row of rows) {
     const values = current.get(row.seq);
     if (values === null || values === undefined) continue;
-    for (const link of partLinks(view, tableOf(row))) {
+    const table = tableOf(row);
+    // Beside a document's lines: what Adminium keeps of a row, which means nothing without it and it nothing without them —
+    // the receipt of what was posted for it, the rows written on that receipt, and a membership's periods and pauses.
+    const kept = [
+      ...(isReceipts(table) ? [{ parent: byStoredRef.get(String(values['source_table'])) ?? '', via: 'source_row', ofParts: false }] : []),
+      ...table.table.columns.flatMap((column) => {
+        const to = column.references === null ? null : safeTable(view, column.references.tableId);
+        const receipt = column.name === RECEIPT_LINK && to !== null && isReceipts(to);
+        const member = table.table.membership !== undefined && table.table.membership.role !== 'members' && to?.table.membership?.role === 'members';
+        return to !== null && (receipt || member) ? [{ parent: to.id, via: column.name, ofParts: false }] : [];
+      }),
+    ];
+    for (const link of [...partLinks(view, table), ...kept]) {
       const key = values[link.via];
       if (key === null || key === undefined) continue;
       const at = `${link.parent}\u0000${String(key)}`;
@@ -3387,6 +3083,69 @@ async function analyse(
     for (const value of Object.values(current.get(seq) ?? {})) if (typeof value === 'string') keptValues.push(value);
   }
   return { used, changed, gone, keep, keptValues, current };
+}
+
+/** Whether a table holds a ledger's receipts: a source and a line, each by the table's stored name and the row's key. */
+function isReceipts(table: ResolvedTable): boolean {
+  const named = (name: string) => table.table.columns.find((column) => column.name === name);
+  return named('source_table')?.tableRef === true && named('line_table')?.tableRef === true && named('source_row') !== undefined && named('source_line') !== undefined;
+}
+
+/**
+ * The columns of a table that Adminium alone writes: totals, balances,
+ * formulas, copies kept in step, a timetable's moments, a membership's mirror.
+ * They move when another row does — a real booking counted on a sample class —
+ * and nobody typed them. A leave request's are not among them: a person
+ * decides it; nor is a stamp a person may type over (a due date).
+ */
+function decidedByAdminium(view: SnapshotView, table: ResolvedTable): ReadonlySet<string> {
+  const rules = tableRulesFor({ view, table });
+  const { leave: _leave, ...rest } = table.table;
+  return new Set([
+    ...ruleDecidedColumns(rest, view.model),
+    ...(rules?.readOnly ?? []),
+    ...table.table.columns.filter((column) => column.copy?.mode === 'always').map((column) => column.name),
+    ...[...(rules?.bands ?? []), ...(rules?.linkBys ?? []), ...(rules?.lastFours ?? []), ...(rules?.secondFactors ?? []), ...(rules?.stamps ?? []).filter((stamp) => stamp.strict === true)].map((rule) => rule.column),
+  ]);
+}
+
+/**
+ * The rows, each before the rows it names: a class before its room, whichever
+ * was written first (a rule may have linked a row to one made after it). Rows
+ * that name each other in a ring go newest first, as all of them did.
+ */
+function childrenFirst(view: SnapshotView, names: Readonly<Record<string, string>>, rows: readonly LedgerRow[], current: ReadonlyMap<number, Row | null>): LedgerRow[] {
+  const at = new Map<string, LedgerRow>();
+  const tableOf = (row: LedgerRow): ResolvedTable => view.table(names[row.table_ref] ?? row.table_ref);
+  for (const row of rows) {
+    const table = tableOf(row);
+    if (table.primaryKey.length === 1) at.set(`${table.id}\u0000${String((JSON.parse(row.pk) as Row)[table.primaryKey[0]!])}`, row);
+  }
+  const out: LedgerRow[] = [];
+  const seen = new Set<number>();
+  // Parents first by a walk up from the oldest row, then the whole turned round.
+  const visit = (start: LedgerRow): void => {
+    const stack: { row: LedgerRow; parents: LedgerRow[] }[] = [];
+    const enter = (row: LedgerRow): void => {
+      if (seen.has(row.seq)) return;
+      seen.add(row.seq);
+      const values = current.get(row.seq) ?? null;
+      const parents = values === null ? [] : tableOf(row).table.columns.flatMap((column) => (column.references === null || values[column.name] === null ? [] : (at.get(`${column.references.tableId}\u0000${String(values[column.name])}`) ?? [])));
+      stack.push({ row, parents });
+    };
+    enter(start);
+    while (stack.length > 0) {
+      const top = stack[stack.length - 1]!;
+      const next = top.parents.pop();
+      if (next !== undefined) enter(next);
+      else {
+        out.push(top.row);
+        stack.pop();
+      }
+    }
+  };
+  for (const row of [...rows].sort((a, b) => a.seq - b.seq)) visit(row);
+  return out.reverse();
 }
 
 /** Whether a column added after the row was written still holds what it was added with: nothing, or its default. */

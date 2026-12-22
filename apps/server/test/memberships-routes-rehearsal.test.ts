@@ -20,7 +20,8 @@ import { membershipsRepo, payableProfilesRepo, paymentAttemptsRepo, paymentLinks
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { app as studio } from '../../../packages/manifest/test/memberships-fixture.js';
-import { createSampleDataService, findSampleApp, sampleListsNaming } from '../src/apps/sample-data.js';
+import { createSampleDataService, findSampleApp } from '../src/apps/sample-data.js';
+import { sampleListsNaming } from '../src/apps/sample-ledger.js';
 import { installMemberships } from '../src/memberships/install.js';
 import { linkPeriodPaid } from '../src/memberships/link.js';
 import { endRemovedTestMembers } from '../src/memberships/sample.js';

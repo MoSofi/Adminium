@@ -30,7 +30,7 @@ import { RECORDS_EXPIRING_KIND, type OutboxProducer } from '@adminium/manifest';
 import { appTablesRepo, connectionTenantConfig, manifestsRepo, permissionsRepo, readLogRepo, rolesRepo, SYSTEM_ACTOR_LABEL, usersRepo, type EnqueueJobInput, type MetaDb, type ReadLogOpen } from '@adminium/meta';
 import type { Kysely } from 'kysely';
 
-import { sampleKeyOf, sampleKeysOf } from '../apps/sample-data.js';
+import { sampleKeyOf, sampleKeysOf } from '../apps/sample-ledger.js';
 import type { SourceDatabase } from '../connections/manager.js';
 import type { SnapshotView, ResolvedTable } from '../crud/identifiers.js';
 import { readDay } from '../crud/moments.js';

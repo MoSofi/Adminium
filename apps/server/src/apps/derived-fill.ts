@@ -53,7 +53,7 @@ import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
 import { numberRowsWithout } from '../crud/gapless.js';
 import { settleBalances, settleParent, storableValues } from '../crud/write-service.js';
 import { sameValue } from '../crud/write-values.js';
-import { canonicalJson } from './sample-data.js';
+import { canonicalJson } from './sample-ledger.js';
 import { tableOfReal } from '../installs/table-id.js';
 
 type Db = Kysely<SourceDatabase>;

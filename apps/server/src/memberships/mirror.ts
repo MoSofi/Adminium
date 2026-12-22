@@ -31,7 +31,7 @@ import type { WriteActor, WriteContext } from '../crud/write-context.js';
 import { createWriteService, type RecordWriteService } from '../crud/write-service.js';
 import { writeStores } from '../crud/write-stores.js';
 import { normalizeWriteValue } from '../crud/write-values.js';
-import { listRuleMadeRow, rehashSampleRow, sampleListsNaming } from '../apps/sample-data.js';
+import { listRuleMadeRow, sampleListsNaming } from '../apps/sample-ledger.js';
 import { pkOfRowKey, rowKeyOf, type PayableSources } from '../payments/payables.js';
 import { localDate } from '../payments/record.js';
 import { noteRehearsalRow, rehearsalRowOwner } from '../payments/rehearsal-state.js';
@@ -161,11 +161,6 @@ async function listTestPeriod(deps: MirrorDeps, members: Found, memberPk: Row, a
   if (owner !== null) await noteRehearsalRow(deps.meta, connectionId, at.table.id, pk, owner);
 }
 
-/** A sample row the engine changed, recorded again as it now stands: "Remove sample data" does not take it for a person's edit. */
-async function rehashed(deps: MirrorDeps, at: Found, pk: Row): Promise<void> {
-  await rehashSampleRow(deps.meta, at.target, pk).catch(warned(deps, 'memberships: a sample row could not be recorded again'));
-}
-
 /** Brings the member row in step with the engine's record: `written` when it differed, `missing` when the row is gone. */
 export async function mirrorMember(deps: MirrorDeps, entry: MembershipEntry, membership: Membership, how: { withdrawn?: boolean } = {}): Promise<'same' | 'written' | 'missing'> {
   // Every move of a membership comes through here: what ended or will pause is told, whatever becomes of the row. One not told now is told by the hourly run.
@@ -182,7 +177,6 @@ export async function mirrorMember(deps: MirrorDeps, entry: MembershipEntry, mem
   if (Object.entries(values).every(([column, value]) => sameStored(value, before[column]))) return 'same';
   const writes = deps.writes ?? createWriteService(writeStores(deps.meta));
   await writes.update({ target, pk, values, before, context: context(), announce: async (outcome) => (outcome.count === 0 ? undefined : announced(deps, at, 'update', pk, outcome.before ?? before, outcome.after)) });
-  if (membership.mode === 'test') await rehashed(deps, at, pk);
   return 'written';
 }
 
@@ -299,7 +293,6 @@ export async function mirrorPause(deps: MirrorDeps, entry: MembershipEntry, paus
   if (Object.entries(values).every(([column, value]) => sameStored(value, before[column]))) return true;
   const writes = deps.writes ?? createWriteService(writeStores(deps.meta));
   await writes.update({ target, pk, values, before, context: context(), announce: async (outcome) => (outcome.count === 0 ? undefined : announced(deps, at, 'update', pk, outcome.before ?? before, outcome.after)) });
-  await rehashed(deps, at, pk);
   return true;
 }
 
@@ -368,6 +361,5 @@ export async function mirrorPeriodState(deps: MirrorDeps, entry: MembershipEntry
   if (from !== undefined && now !== entry.periods.state[from]) return false;
   const writes = deps.writes ?? createWriteService(writeStores(deps.meta));
   await writes.update({ target, pk, values: prepared(table, { [entry.periods.state.column]: value }), before, context: context(), announce: async (outcome) => (outcome.count === 0 ? undefined : announced(deps, at, 'update', pk, outcome.before ?? before, outcome.after)) });
-  await rehashed(deps, at, pk);
   return true;
 }

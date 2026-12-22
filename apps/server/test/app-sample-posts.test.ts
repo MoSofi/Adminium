@@ -21,8 +21,10 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { loadDecider } from '../src/add-ons/decide.js';
 import { createSampleDataService, findSampleApp, type SampleApp } from '../src/apps/sample-data.js';
 import { keepAddOnInstalls } from '../src/apps/table-ref.js';
+import { fetchByPk } from '../src/crud/records.js';
 import { createWriteService } from '../src/crud/write-service.js';
 import { writeStores } from '../src/crud/write-stores.js';
+import { loadSnapshotView } from '../src/data-io/snapshot-view.js';
 import { createLedgerRuntime } from '../src/ledgers/registry.js';
 import { addOnHarness, type Harness } from './app-add-ons.helpers.js';
 import { LEDGER_KIT_SERVER, ledgerKitFiles, ledgerKitManifest } from './fixtures/ledger-kit/index.js';
@@ -132,8 +134,25 @@ describe.each(LEGS)("an app's sample rows post into an add-on's ledger where it 
     await installs.fresh();
     const writes = createWriteService({ ...writeStores(harness.meta), ledgers });
     const warned: string[] = [];
-    const service = createSampleDataService({ ...harness.sampleData, ...(input.noWrites === true ? {} : { writes: () => writes }), warn: (_fields, message) => warned.push(message) });
-    return { harness, service, warned, app: (await findSampleApp(harness.meta, 'shop'))! as SampleApp };
+    const service = createSampleDataService({ ...harness.sampleData, storedRefs: async (connectionId) => (tableId) => installs.current()!.refOf(connectionId, tableId), ...(input.noWrites === true ? {} : { writes: () => writes }), warn: (_fields, message) => warned.push(message) });
+    /** A sale moved to `counted`, which posts it: by the clock, or by a person. */
+    const counts = async (note: string, who: 'clock' | 'person') => {
+      const view = await loadSnapshotView(harness.meta, harness.connectionId);
+      const handle = await harness.manager.data(harness.connectionId);
+      const table = view.table([...view.model.tables].find((one) => one.name === 'sales')!.id);
+      const [sale] = await harness.rows(`SELECT id FROM sales WHERE note = '${note}'`);
+      const outcome = await writes.update({
+        target: { connectionId: harness.connectionId, view, table, db: handle.db, dialect: handle.dialect },
+        pk: { id: sale!['id'] },
+        values: { note: 'counted' },
+        load: async () => (await fetchByPk(handle.db, table, { id: sale!['id'] })) ?? null,
+        context: { origin: who === 'clock' ? 'automation' : 'dashboard', hops: 0, actor: { kind: who === 'clock' ? 'system' : 'user', id: null, label: who }, request: null },
+        announce: async () => {},
+      });
+      expect(outcome.postings).toHaveLength(1);
+      return Number(sale!['id']);
+    };
+    return { harness, service, warned, counts, app: (await findSampleApp(harness.meta, 'shop'))! as SampleApp };
   }
   const count = async (harness: Harness, table: string, where = '1 = 1') => Number((await harness.rows(`SELECT COUNT(*) AS n FROM ${table} WHERE ${where}`))[0]!['n']);
   const there = async (harness: Harness) => ({
@@ -202,6 +221,42 @@ describe.each(LEGS)("an app's sample rows post into an add-on's ledger where it 
     h = w.harness;
     await w.service.add(w.app, OPTS);
     expect(await there(h)).toEqual({ sales: 3, accounts: 1, entries: 0, receipts: 0 });
+  });
+
+  it.runIf(available)('what a sale posts as time passes is the sample\'s too, and leaves with it', async () => {
+    const w = await world({ reserve: true });
+    h = w.harness;
+    await w.service.add(w.app, OPTS);
+    await w.counts('Beans 0', 'clock');
+    await w.counts('Beans 1', 'clock');
+    expect(await there(h)).toEqual({ sales: 3, accounts: 1, entries: 2, receipts: 2 });
+    expect(await beans(h)).toEqual([10, 5, 5]);
+    const plan = await w.service.removePreview(w.app);
+    expect([plan.kept, plan.changed, plan.total]).toEqual([[], [], 8]);
+    expect(await w.service.remove(w.app, KEEP)).toMatchObject({ removed: 8, kept: 0 });
+    expect(await there(h)).toEqual({ sales: 0, accounts: 0, entries: 0, receipts: 0 });
+  });
+
+  it.runIf(available)('a sale a person moved stays with what was posted for it when they keep their changes, and goes with it when they do not', async () => {
+    const w = await world({ reserve: true });
+    h = w.harness;
+    await w.service.add(w.app, OPTS);
+    const mine = await w.counts('Beans 0', 'person');
+    await w.counts('Beans 1', 'clock');
+    expect((await w.service.removePreview(w.app)).changed).toMatchObject([{ ref: 'sales', columns: ['note'] }]);
+    // The sale, its receipt, its entry and the account it counts off — which counts the other one no more.
+    expect(await w.service.remove(w.app, KEEP)).toMatchObject({ kept: 4 });
+    expect(await there(h)).toEqual({ sales: 1, accounts: 1, entries: 1, receipts: 1 });
+    expect(Number((await h.rows('SELECT id FROM sales'))[0]!['id'])).toBe(mine);
+    expect(await beans(h)).toEqual([10, 3, 7]);
+    await h.close();
+
+    const again = await world({ reserve: true });
+    h = again.harness;
+    await again.service.add(again.app, OPTS);
+    await again.counts('Beans 0', 'person');
+    expect(await again.service.remove(again.app, { ...KEEP, keepChanged: false })).toMatchObject({ kept: 0 });
+    expect(await there(h)).toEqual({ sales: 0, accounts: 0, entries: 0, receipts: 0 });
   });
 
   it.runIf(available)("a posting the add-on refuses leaves nothing of the add-on's file, and says why", async () => {

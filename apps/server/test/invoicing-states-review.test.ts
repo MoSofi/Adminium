@@ -313,7 +313,7 @@ const BUNDLE = {
 
 for (const [dialect, available] of LEGS) {
   describe.skipIf(!available)(`removing sample rows on ${dialect}`, () => {
-    it('removes the sample’s own sent documents, and judges one the operator changed', async () => {
+    it('removes the sample’s own sent documents, and keeps one the operator changed when they ask', async () => {
       const manifest = { ...reviewManifest(), sampleData: { file: 'seeds/studio.sample.json' } };
       const { h, w } = await harness(dialect, manifest, { 'seeds/studio.sample.json': JSON.stringify(BUNDLE) });
       const service = createSampleDataService({ meta: h.meta, manager: h.manager, store: createAppStore({ dataDir: h.dataDir }), files: memoryFiles });
@@ -322,11 +322,23 @@ for (const [dialect, available] of LEGS) {
       const [kept] = await h.rows(`select id from ${h.real('invoices')} where number = 'INV-S1'`);
       // The operator moves the due date of one sent sample invoice: it is theirs now.
       await w.update('invoices', kept!['id'], { due_on: day(3) });
-      await expect(service.remove(app, { keepChanged: false, userId: null, userLabel: 'test' })).rejects.toMatchObject({ code: 'DELETE_REFUSED' });
-      expect((await h.rows(`select number from ${h.real('invoices')} order by number`)).map((r) => r['number'])).toEqual(['INV-S1', 'INV-S2']);
+      expect((await service.removePreview(app)).changed).toMatchObject([{ ref: 'invoices', columns: ['due_on'] }]);
       // Kept as changed: the rest of the sample goes, sent as it was.
       await service.remove(app, { keepChanged: true, userId: null, userLabel: 'test' });
       expect((await h.rows(`select number from ${h.real('invoices')} order by number`)).map((r) => r['number'])).toEqual(['INV-S1']);
+    });
+
+    it('takes a sent sample document the operator changed too, when they do not keep it: none of it was ever real', async () => {
+      const manifest = { ...reviewManifest(), sampleData: { file: 'seeds/studio.sample.json' } };
+      const { h, w } = await harness(dialect, manifest, { 'seeds/studio.sample.json': JSON.stringify(BUNDLE) });
+      const service = createSampleDataService({ meta: h.meta, manager: h.manager, store: createAppStore({ dataDir: h.dataDir }), files: memoryFiles });
+      const app = (await findSampleApp(h.meta, 'studio'))!;
+      await service.add(app, { locale: 'en-US', userId: null, userLabel: 'test', now: Date.now() });
+      const [kept] = await h.rows(`select id from ${h.real('invoices')} where number = 'INV-S1'`);
+      await w.update('invoices', kept!['id'], { due_on: day(3) });
+      await service.remove(app, { keepChanged: false, userId: null, userLabel: 'test' });
+      expect(await h.rows(`select number from ${h.real('invoices')}`)).toEqual([]);
+      expect(await h.rows(`select id from ${h.real('invoice_lines')}`)).toEqual([]);
     });
   });
 }

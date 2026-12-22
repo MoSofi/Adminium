@@ -76,7 +76,6 @@ import { AppError, isConnectionWideError } from '../errors.js';
 import { paymentInFlight } from '../payments/in-flight.js';
 import type { JobRegistry } from '../jobs/registry.js';
 import { createPublicViews } from '../public-api/runtime.js';
-import { rehashSampleRow } from '../apps/sample-data.js';
 import { heldDue, receiptsOfSource, roundOf, type Receipt } from '../crud/ledger-receipts.js';
 import type { PostedOutcome } from '../crud/ledger-write.js';
 import type { LedgerRuntime } from '../ledgers/registry.js';
@@ -510,13 +509,6 @@ async function moveOne(deps: TimedMovesDeps, writes: RecordWriteService, one: Du
     },
   });
   if (outcome.count === 0) return false;
-  // A sample row moved stays the app's own to take away — and so does a sample row its move moved too.
-  const moved = [{ table: target.table, pk: one.pk }, ...(outcome.effects ?? []).map((effect) => ({ table: target.view.table(effect.table), pk: effect.pk }))];
-  for (const row of moved) {
-    await rehashSampleRow(deps.meta, { ...target, table: row.table }, row.pk).catch((error: unknown) => {
-      deps.log?.warn({ err: error, table: row.table.id, pk: row.pk }, 'sample row not re-recorded after a timed move');
-    });
-  }
   return true;
 }
 

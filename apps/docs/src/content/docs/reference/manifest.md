@@ -4639,7 +4639,7 @@ there for the same kind and source is what stops a second send.
 | `purposes` | no | Each kind's consent purpose, `newsletter` or `surveys`; see [A kind's purpose](#a-kinds-purpose). Needs Adminium 0.3.40. |
 | `surveyLinks` | no | The kinds whose template prints `{{survey_link}}`: a forms add-on's survey invitations; see [A survey's link](#a-surveys-link). Needs Adminium 0.3.40. |
 | `reviewLinks` | no | `{ "kinds", "link", "page" }`: the kinds whose template prints `{{reviewLink}}`, a link that reviews one row; see [Bookings in a calendar](/guides/apps/booking-calendars/). Needs Adminium 0.3.71. |
-| `producers` | no | Up to 64 rules that queue rows by themselves (more than 24 needs Adminium 0.3.62, more than 32 needs 0.4.0-rc.19). See below. |
+| `producers` | no | Up to 96 rules that queue rows by themselves (more than 24 needs Adminium 0.3.62, more than 32 needs 0.4.0-rc.19, more than 64 needs 0.4.9). See below. |
 | `channels` | no | `{ "<kind>": "sms" }`: the kinds sent as [texts](#texts). A kind not named is email. Needs Adminium 0.3.76. |
 | `waiting` | no | The text kinds a customer is waiting for right now, which may go outside the sending hours; see [Text kinds in the outbox](#text-kinds-in-the-outbox). Needs Adminium 0.3.76. |
 

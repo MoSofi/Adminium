@@ -20,7 +20,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { sha512Integrity } from '../src/add-ons/store.js';
 import { mapTableRefs } from '../src/apps/real-refs.js';
-import { canonicalJson } from '../src/apps/sample-data.js';
+import { canonicalJson } from '../src/apps/sample-ledger.js';
 import { applyOverrides } from '../src/connections/effective-schema.js';
 import { parseDefinition, printDefinition } from '../src/public-api/endpoint.js';
 import { packageTarball } from './app-bundle-helpers.js';

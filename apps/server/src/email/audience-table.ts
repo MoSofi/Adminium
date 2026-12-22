@@ -58,7 +58,7 @@ import {
 import type { Kysely } from 'kysely';
 import type { Dialect } from '@adminium/engine';
 
-import { sampleKeyOf, sampleKeysOf } from '../apps/sample-data.js';
+import { sampleKeyOf, sampleKeysOf } from '../apps/sample-ledger.js';
 import { looksLikeAddress, type ConsentService, type StaffMember } from '../consent/index.js';
 import type { ConnectionManager, SourceDatabase } from '../connections/manager.js';
 import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';

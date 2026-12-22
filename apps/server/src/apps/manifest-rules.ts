@@ -74,7 +74,7 @@ import {
 import { isMintedKey } from '../add-ons/install-ddl.js';
 import { installedShapes } from '../documents/app-profiles.js';
 import { ownsBlocks } from './owns-blocks.js';
-import { canonicalJson } from './sample-data.js';
+import { canonicalJson } from './sample-ledger.js';
 import { FROM_TEMPLATE_TABLE_KEYS, deskValue, leaveValue, mapTableRefs } from './real-refs.js';
 import { fromTemplateRuleIssue } from '../crud/from-template.js';
 import { expiryNoticeRuleIssue } from '../privacy/records-expiring.js';

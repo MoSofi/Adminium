@@ -6,19 +6,8 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import {
-  canonicalJson,
-  ledgerNameFor,
-  normaliseValue,
-  onVenueGrid,
-  pickText,
-  releaseSlots,
-  resolveSampleRow,
-  slotKey,
-  sampleFileOf,
-  zonedMonthDay,
-  zonedWallTime,
-} from '../src/apps/sample-data.js';
+import { ledgerNameFor, onVenueGrid, pickText, releaseSlots, resolveSampleRow, slotKey, sampleFileOf, zonedMonthDay, zonedWallTime } from '../src/apps/sample-data.js';
+import { canonicalJson, normaliseValue } from '../src/apps/sample-ledger.js';
 import type { Manifest } from '@adminium/manifest';
 
 describe('a value, spelled one way for its hash', () => {

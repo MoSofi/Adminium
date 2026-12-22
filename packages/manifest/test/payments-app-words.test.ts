@@ -143,8 +143,8 @@ describe("an app's payments, said to its own rules", () => {
     expect(issues(app({ producers: [{ kind: 'unpaid', link: 'order_id', onCreate: { table: 'orders' }, payments: 'sometimes' }] }))).not.toBe('');
   });
 
-  it('take up to 64 producers, more than 24 from Adminium 0.3.62 and more than 32 from 0.4.0-rc.19', () => {
-    expect(OUTBOX_PRODUCERS_MAX).toBe(64);
+  it('take up to 96 producers, more than 24 from Adminium 0.3.62, more than 32 from 0.4.0-rc.19 and more than 64 from 0.4.9', () => {
+    expect(OUTBOX_PRODUCERS_MAX).toBe(96);
     const many = (count: number) => Array.from({ length: count }, () => ({ kind: 'received', link: 'order_id', onChange: { table: 'orders', column: 'status', to: 'placed' } }));
     expect(issues(app({ producers: many(32) }))).toBe('');
     expect(installFloorWords(app({ producers: many(25) })).map((found) => found.word)).toContain('outbox.manyProducers');
@@ -153,7 +153,10 @@ describe("an app's payments, said to its own rules", () => {
     expect(installFloorWords(app({ producers: many(33) })).map((found) => found.word)).toContain('outbox.moreProducers');
     expect(issues({ ...app({ producers: many(64) }), compatibility: { minAdminiumVersion: WORD_FLOORS['outbox.moreProducers'] } })).toBe('');
     expect(issues(app({ producers: many(33) }))).toContain('"outbox.moreProducers" is read by Adminium 0.4.0-rc.19 and later');
-    expect(issues({ ...app({ producers: many(65) }), compatibility: { minAdminiumVersion: WORD_FLOORS['outbox.moreProducers'] } })).not.toBe('');
+    expect(installFloorWords(app({ producers: many(64) })).map((found) => found.word)).not.toContain('outbox.mostProducers');
+    expect(issues({ ...app({ producers: many(65) }), compatibility: { minAdminiumVersion: WORD_FLOORS['outbox.moreProducers'] } })).toContain('"outbox.mostProducers" is read by Adminium 0.4.9 and later');
+    expect(issues({ ...app({ producers: many(96) }), compatibility: { minAdminiumVersion: WORD_FLOORS['outbox.mostProducers'] } })).toBe('');
+    expect(issues({ ...app({ producers: many(97) }), compatibility: { minAdminiumVersion: WORD_FLOORS['outbox.mostProducers'] } })).not.toBe('');
     expect(issues({ ...app({ producers: many(25) }), compatibility: { minAdminiumVersion: '0.3.61' } })).toContain('"outbox.manyProducers" is read by Adminium 0.3.62 and later');
   });
 

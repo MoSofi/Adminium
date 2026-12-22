@@ -16,7 +16,7 @@
  */
 import type { User } from '@adminium/meta';
 
-import { listRuleMadeRow, sampleListsNaming, type SampleList } from '../apps/sample-data.js';
+import { listRuleMadeRow, sampleListsNaming, type SampleList } from '../apps/sample-ledger.js';
 import type { ResolvedTable } from '../crud/identifiers.js';
 import type { Row } from '../crud/mask.js';
 import type { ActionContext } from './actions/types.js';

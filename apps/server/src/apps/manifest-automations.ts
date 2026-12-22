@@ -55,7 +55,7 @@ import { emailLinks } from '../email/link-hosts.js';
 import { installTemplateKey, type InstallAddress } from '../installs/resolve.js';
 import type { AfterInstallItem } from './after-install.js';
 import { roleSlugFor } from './manifest-roles.js';
-import { canonicalJson } from './sample-data.js';
+import { canonicalJson } from './sample-ledger.js';
 
 export interface AutomationsResult {
   /** Rules written: made new, or rewritten because nobody had changed them. */

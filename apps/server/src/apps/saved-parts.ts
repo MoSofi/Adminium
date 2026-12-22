@@ -71,7 +71,7 @@ import { summaryOf as reportSummaryOf } from '../report-documents/summary.js';
 import { PAY_PAGE_DOC, payPageSchema } from '../routes/payments/ways.js';
 import { nextRunAtOf } from '../schedule/next-run.js';
 import type { AfterInstallItem } from './after-install.js';
-import { canonicalJson } from './sample-data.js';
+import { canonicalJson } from './sample-ledger.js';
 
 type SavedParts = Pick<Extract<Manifest, { kind: 'app' }>, 'reports' | 'invoiceLayouts' | 'scheduledReports' | 'payments'>;
 const partsOf = (manifest: Manifest): SavedParts => (manifest.kind === 'app' ? manifest : {});

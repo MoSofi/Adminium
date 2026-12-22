@@ -48,8 +48,10 @@ import {
   type TableIndex,
 } from './refs.js';
 
-/** The most producers an outbox declares: as many as an app may have templates. */
-export const OUTBOX_PRODUCERS_MAX = 64;
+/** The most producers an outbox declares: more than an app has templates, since several may queue one kind. */
+export const OUTBOX_PRODUCERS_MAX = 96;
+/** The most an Adminium before 0.4.9 reads (`outbox.mostProducers`). */
+export const OUTBOX_PRODUCERS_LATER = 64;
 /** The most an Adminium before 0.4.0-rc.19 reads (`outbox.moreProducers`). */
 export const OUTBOX_PRODUCERS_EARLIER = 32;
 /** The most an Adminium before 0.3.62 reads (`outbox.manyProducers`). */
@@ -613,11 +615,12 @@ export const outboxSchema = z
       .strict()
       .optional(),
     /**
-     * At most {@link OUTBOX_PRODUCERS_MAX}, as many as an app has templates:
+     * At most {@link OUTBOX_PRODUCERS_MAX}:
      * a sanity bound, not a cost — each producer is one more check on a
      * write of its table and, for a reminder, one bounded query a minute.
      * More than {@link OUTBOX_PRODUCERS_BEFORE} needs Adminium 0.3.62, more than
-     * {@link OUTBOX_PRODUCERS_EARLIER} 0.4.0-rc.19.
+     * {@link OUTBOX_PRODUCERS_EARLIER} 0.4.0-rc.19, and more than
+     * {@link OUTBOX_PRODUCERS_LATER} 0.4.9.
      */
     producers: z.array(outboxProducerSchema).max(OUTBOX_PRODUCERS_MAX).optional(),
   })

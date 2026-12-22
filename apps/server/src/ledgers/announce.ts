@@ -22,7 +22,6 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { auditRepo, type AutomationOrigin, type MetaDb } from '@adminium/meta';
 
-import { rehashSampleRow } from '../apps/sample-data.js';
 import type { ConnectionManager } from '../connections/manager.js';
 import { emitRecordEvent, invalidateWidgetData, publishChildWrite } from '../crud/after-record-write.js';
 import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
@@ -94,8 +93,6 @@ export async function announcePostings(app: FastifyInstance, input: PostingsAnno
         if (row.moved !== null || (await heard(row.table.id))) {
           await emitRecordEvent(app, { ...event, table: row.table, action, entity: { connectionId, table: row.table.id, pk: row.pk, label: pkLabel(row.table, row.pk) }, before: row.before, after });
         }
-        // A sample row a posting changed stays the sample's own to take away.
-        if (row.before !== null) await rehashSampleRow(input.meta, { ...(await handle()), table: row.table }, row.pk);
       });
       continue;
     }
@@ -110,7 +107,6 @@ export async function announcePostings(app: FastifyInstance, input: PostingsAnno
       invalidateWidgetData(app, connectionId, row.table.id);
       publishChildWrite(app, { connectionId, table: row.table, action: 'update', pk: row.pk, row: after });
       await emitRecordEvent(app, { ...event, table: row.table, action: 'update', entity: { connectionId, table: row.table.id, pk: row.pk, label: pkLabel(row.table, row.pk) }, before: { ...after, ...was }, after, cause: 'settled' });
-      await rehashSampleRow(input.meta, { ...at, table: row.table }, row.pk);
     });
   }
 }

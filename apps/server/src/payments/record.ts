@@ -54,7 +54,7 @@ import { normalizeWriteValue } from '../crud/write-values.js';
 import { AppError } from '../errors.js';
 import type { JobRegistry } from '../jobs/registry.js';
 import { pkOfRowKey, resolvePayable, rowKeyOf, type ResolvedPayable } from './payables.js';
-import { listRuleMadeRow, rehashSampleRow, sampleListsNaming, type SampleList } from '../apps/sample-data.js';
+import { listRuleMadeRow, rehashSampleRow, sampleListsNaming, type SampleList } from '../apps/sample-ledger.js';
 import { followDocumentStatus } from './document-status.js';
 import type { RecordDeps } from './record-deps.js';
 import { followRefundsOnRecord } from './refunds.js';

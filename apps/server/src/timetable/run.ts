@@ -40,7 +40,7 @@ import { connectionTenantConfig, timetableRunsRepo } from '@adminium/meta';
 import { sql } from 'kysely';
 import { z } from 'zod';
 
-import { rehashSampleRow, listRuleMadeRow, sampleListsNaming } from '../apps/sample-data.js';
+import { listRuleMadeRow, sampleListsNaming } from '../apps/sample-ledger.js';
 import type { ConnectionManager } from '../connections/manager.js';
 import { afterRecordWrite, lettingGoFiles, type RecordWriteEvent } from '../crud/after-record-write.js';
 import { isUniqueViolation } from '../crud/decided-columns.js';
@@ -288,7 +288,6 @@ async function changeRow(deps: TimetableDeps, target: TimetableTarget, step: Ext
     announce: async (moved) => announce(deps, target, table, 'update', moved.before, moved.after, moved),
   });
   if (outcome.count === 0) return false;
-  await rehashSampleRow(deps.meta, target, pk).catch((error: unknown) => deps.log?.warn({ err: error, table: table.id, pk }, 'timetable: a sample row was not recorded again'));
   return true;
 }
 
@@ -315,7 +314,6 @@ async function removeRow(deps: TimetableDeps, target: TimetableTarget, row: Row)
     refine: empty as never,
     announce: async (moved) => announce(deps, target, table, 'update', moved.before, moved.after, moved),
   });
-  if (outcome.count > 0) await rehashSampleRow(deps.meta, target, pk).catch(() => undefined);
   return outcome.count > 0;
 }
 
@@ -417,7 +415,6 @@ async function writeRefusals(deps: TimetableDeps, target: TimetableTarget, facts
     // Another thing is in the way now: it is news again.
     if (spec.seen !== undefined && isYes(row[spec.seen])) values[spec.seen] = false;
     await attempt(() => deps.writes.update({ target: writeTarget(target, table), pk, values, before: row, context: contextOf(), skipIfNone: true, announce: async (moved) => announce(deps, target, table, 'update', moved.before, moved.after, moved) }));
-    await rehashSampleRow(deps.meta, { ...target, table }, pk).catch(() => undefined);
   }
   for (const one of wanted.values()) {
     const values: Row = { [spec.link]: one.slot[slotKey], [spec.day]: one.day, [spec.reason]: one.reason, ...(spec.detail === undefined ? {} : { [spec.detail]: cut(one.detail) }) };

@@ -77,6 +77,7 @@
 
 import { withDeciders } from '../add-ons/decide.js';
 import { postingScope } from './ledger-points.js';
+import type { SampleWrite } from '../apps/sample-ledger.js';
 import { createLedgerWriter, type PostedOutcome, type TreeRowIn, type UsesFor } from './ledger-write.js';
 import type { CustomerKeyOf } from '../public-api/customer-key.js';
 import { couldBeKey, inertLinkWritten, softLinkIssues } from './soft-links.js';
@@ -2050,6 +2051,11 @@ export interface WriteServiceOptions {
    */
   addressProofs?: AddressProofs | undefined;
   settled?: ((input: { connectionId: string; view: SnapshotView | undefined; moves: readonly SettledMove[]; context: WriteContext }) => Promise<void>) | undefined;
+  /**
+   * Told of each write once it has committed (`apps/sample-ledger.ts`): what Adminium itself moved on a sample row, or
+   * made of one, stays the sample's. A failure there never fails the write: the row then reads as the owner's, and stays.
+   */
+  samples?: { written(write: SampleWrite): Promise<void> } | undefined;
   /** Read on every write, so a reload swaps the hooks for the next one. */
   hooks?: (() => RecordHooks) | undefined;
   /**
@@ -2829,6 +2835,12 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
     if (moves === undefined || moves.length === 0) return;
     SETTLED.delete(context);
     await opts.settled?.({ connectionId: target.connectionId, view: target.view, moves, context });
+  };
+
+  /** A committed write, told to the sample lists — before anybody else hears of it, so a mail or a rule knows a sample row for one. */
+  const tellSamples = async (target: WriteTarget, context: WriteContext, done: Pick<SampleWrite, 'created' | 'changed' | 'effects' | 'postings'>): Promise<void> => {
+    if (opts.samples === undefined || target.view === undefined) return;
+    await opts.samples.written({ connectionId: target.connectionId, view: target.view, db: target.db, dialect: target.dialect, context, ...done }).catch(() => undefined);
   };
 
   const daysAfterFormulas = async (rules: TableRules | null, action: WriteAction, target: WriteTarget, context: WriteContext, values: Row, before: Row | null, clock: WriteClock, zone: string | undefined): Promise<Row> =>
@@ -5154,6 +5166,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
         return save(posting);
       });
       (leaveAfter as (() => void) | null)?.();
+      await tellSamples(target, context, { created: [{ table: target.table, row }], effects: guardOf(checked)?.effected, postings: posted });
       await input.announce(row, written, posted, adjusted);
       await tellSettled(target, context);
       await toldPeople('create', target, context, row, null);
@@ -5701,6 +5714,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
 
       // (A replay returned above: the first save told everybody.)
       (leaveAfter as (() => void) | null)?.();
+      await tellSamples(rootRow.target, context, { created: outcome.rows.map((row) => ({ table: row.node.target.table, row: row.record })), effects: outcome.effects, postings: outcome.postings });
       // After the commit, root first, then each level in request order: announced, then the after hooks.
       for (const row of outcome.rows) {
         await input.announce(row);
@@ -6149,6 +6163,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       (leaveAfter as (() => void) | null)?.();
       const effects = guardOf(checkedValues)?.effected;
       const outcome: UpdateOutcome = { before, after, values, count, ...(effects === undefined || effects.length === 0 ? {} : { effects }), ...(posted.length === 0 ? {} : { postings: posted }), ...(adjusted.length === 0 ? {} : { adjusted }) };
+      if (count > 0) await tellSamples(target, context, { changed: [{ table: target.table, pk, before, after, set: new Set(Object.keys(values)) }], effects, postings: posted });
       await input.announce(outcome);
       await tellSettled(target, context);
       if (count > 0) await toldPeople('update', target, context, after, before);
@@ -6261,7 +6276,10 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
               ),
             input.mapError,
           );
-      if (posted.length > 0 && stored !== null) await input.announce(stored, posted);
+      if (posted.length > 0 && stored !== null) {
+        await tellSamples(target, context, { postings: posted });
+        await input.announce(stored, posted);
+      }
       return posted;
     },
 
