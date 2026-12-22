@@ -2,6 +2,14 @@
 
 # Manifest spec: requiredSchema — Column rules
 
+A stamp writes a value when a row is created, or when another column changes to one of a list of
+values: the time a patient checked in, who took a payment.
+
+```json
+{ "ref": "checked_in_at", "type": "timestamptz", "nullable": true,
+  "rules": { "stamp": { "set": "now", "on": { "column": "status", "values": ["checked_in"] } } } }
+```
+
 | Field | Rule |
 |---|---|
 | `set` | What is written; see the table below. |

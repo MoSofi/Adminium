@@ -26,10 +26,11 @@ import type { Dialect } from '@adminium/engine';
 import { ConflictError } from '../errors.js';
 import type { SourceDatabase } from '../connections/manager.js';
 import { tableRulesFor, type FollowOut, type RollupInto, type TableRules } from './column-rules.js';
-import { followedStamps } from './decide.js';
+import { followedMomentColumns, followedMoments, followedStamps } from './decide.js';
 import { evaluateAll, touchedFormulas } from './formulas.js';
 import type { ResolvedTable, SnapshotView } from './identifiers.js';
 import type { Row } from './mask.js';
+import { momentSettings } from './moments.js';
 import { sameValue } from './write-values.js';
 
 type Db = Kysely<SourceDatabase>;
@@ -73,6 +74,8 @@ export function followColumns(view: SnapshotView, rules: TableRules | null): Map
     const copied = follows.map((follow) => follow.column);
     // And the dates worked out again from a copied one (`stamp.follows`).
     const stamped = (childRules?.stamps ?? []).filter((stamp) => stamp.follows !== undefined && typeof stamp.set === 'object' && 'addDays' in stamp.set && copied.includes(stamp.set.addDays.date)).map((stamp) => stamp.column);
+    // And the moments counted from one (the evening before the doors).
+    stamped.push(...followedMomentColumns(childRules, copied));
     const formulas = touchedFormulas(childRules?.formulas ?? [], [...copied, ...stamped]).map((formula) => formula.column);
     out.set(child, [...new Set([...copied, ...stamped, ...formulas])]);
   }
@@ -175,6 +178,8 @@ export async function followChanged(input: {
   after: Row;
   /** The connection's currency, for a formula at a currency's places. */
   currency: () => Promise<string | null>;
+  /** The venue's time zone, for a child table's moments counted from a copied column. Absent, they stay as they are. */
+  zone?: (rules: TableRules | null) => Promise<string | undefined>;
   /** False for a quote: it reads the rows as they are, and holds none. */
   hold?: boolean;
   /** The most rows it moves before it refuses; a write whose rows were counted before they were written moves them all. */
@@ -220,6 +225,7 @@ export async function followChanged(input: {
     const links = (childRules?.rollupsInto ?? []).map((rollup) => rollup.via);
     const kept = (row: Row): Row => (input.hold === false ? row : Object.fromEntries(links.map((column) => [column, row[column]])));
     let currency: string | null | undefined;
+    const timed = input.zone === undefined || followedMomentColumns(childRules, follows.map((follow) => follow.column)).length === 0 ? null : { db, zone: (await input.zone(childRules)) ?? 'UTC', settings: momentSettings(db) };
     for (let at = 0; at < keys.length; at += FOLLOW_CHUNK) {
       const rows = await rowsOf(db, table, keys.slice(at, at + FOLLOW_CHUNK), { column: via, key }, hold && dialect === 'mysql');
       // Rows that take the same values take them in one statement: one show's door time is the same on each of its tickets.
@@ -232,6 +238,7 @@ export async function followChanged(input: {
         if (Object.keys(next).length === 0) continue;
         // A date counted from a copied one, worked out again when the stamp says so (`stamp.follows`); none without the word.
         Object.assign(next, followedStamps(childRules, table, row, { ...row, ...next }, Object.keys(next)));
+        if (timed !== null) Object.assign(next, await followedMoments(childRules, table, row, next, timed));
         const formulas = touchedFormulas(childRules?.formulas ?? [], Object.keys(next));
         if (formulas.length > 0) {
           if (currency === undefined) currency = formulas.some((formula) => formula.scale === 'currency') ? await input.currency() : null;
@@ -272,7 +279,7 @@ export async function followNow(input: {
    * The table written and its row as stored (null for a create): a date counted from a copy read again here is
    * worked out again too when its stamp says so (`stamp.follows`). Absent, only the copies and formulas move.
    */
-  stamps?: { table: ResolvedTable; stored: Row | null } | undefined;
+  stamps?: { table: ResolvedTable; stored: Row | null; zone: () => Promise<string | undefined> } | undefined;
 }): Promise<Row> {
   const { db, dialect, rules, values } = input;
   const copies = (rules?.copies ?? []).filter(
@@ -297,7 +304,11 @@ export async function followNow(input: {
     for (const copy of group) if (!sameValue(values[copy.column], parent[copy.from])) next[copy.column] = parent[copy.from] ?? null;
   }
   if (Object.keys(next).length === 0) return values;
-  if (input.stamps !== undefined) Object.assign(next, followedStamps(rules, input.stamps.table, input.stamps.stored ?? {}, { ...values, ...next }, Object.keys(next)));
+  if (input.stamps !== undefined) {
+    const { table, stored, zone } = input.stamps;
+    Object.assign(next, followedStamps(rules, table, stored ?? {}, { ...values, ...next }, Object.keys(next)));
+    if (followedMomentColumns(rules, Object.keys(next)).length > 0) Object.assign(next, await followedMoments(rules, table, values, next, { db, zone: (await zone()) ?? 'UTC', settings: momentSettings(db) }));
+  }
   const formulas = touchedFormulas(rules?.formulas ?? [], Object.keys(next));
   if (formulas.length > 0) {
     const currency = formulas.some((formula) => formula.scale === 'currency') ? await input.currency() : null;

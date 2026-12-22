@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: MIT
 /**
  * A show with thousands of tickets changes its door time: every ticket takes
- * it in the one save — or none does. On
+ * it, with what is worked out from it, in the one save — or none does. On
  * SQLite, Postgres and MySQL, through an app installed by the real installer.
  *
  *  - More rows than are written at a time follow, each once; the total they
  *    add up to is right; rows of another show stay.
+ *  - The moment counted from the copied time (the evening before the doors)
+ *    moves with it, so a reminder goes out before the new day, not the old.
  *  - A save that fails after its rows were written leaves none of them moved.
  *  - Two changes at once end with every ticket on the show's own time.
  */
@@ -55,6 +57,7 @@ function gigs(): Record<string, unknown> {
             { ref: 'places', type: 'int', default: 1 },
             { ref: 'note', type: 'text', maxLength: 40, nullable: true },
             { ref: 'doors_at', type: 'timestamptz', nullable: true, ...follows('doors_at') },
+            { ref: 'eve_at', type: 'timestamptz', nullable: true, rules: { stamp: { set: { moment: { column: 'doors_at', minus: { days: 1 } } }, on: { columns: ['doors_at'] } } } },
             { ref: 'price', type: 'decimal', nullable: true, ...follows('price') },
             { ref: 'due', type: 'decimal', nullable: true, rules: { formula: { mul: ['price', 'places'] } } },
           ],
@@ -88,19 +91,23 @@ for (const [dialect, reachable] of LEGS) {
       await s?.close();
     });
 
-    it('brings every one into step in the one save, and leaves another show’s alone', async () => {
+    it('brings every one into step in the one save, with the evening before it, and leaves another show’s alone', async () => {
       expect(said(await s.change('owner', 'shows', 1, { doors_at: '2027-05-10T18:00:00.000Z' }))).toBe('ok');
       expect(await spread('doors_at')).toEqual([MANY]);
+      expect(await spread('eve_at')).toEqual([MANY]);
       for (const key of [1, FOLLOW_CHUNK, FOLLOW_CHUNK + 1, MANY]) {
-        expect(at((await ticket(key))['doors_at'])).toBe('2027-05-10T18:00:00.000Z');
+        const row = await ticket(key);
+        expect([at(row['doors_at']), at(row['eve_at'])]).toEqual(['2027-05-10T18:00:00.000Z', '2027-05-09T18:00:00.000Z']);
       }
+      // Moved to another day: the evening before moves too.
       expect(said(await s.change('owner', 'shows', 1, { doors_at: '2027-06-20T17:00:00.000Z' }))).toBe('ok');
+      expect(at((await ticket(MANY))['eve_at'])).toBe('2027-06-19T17:00:00.000Z');
       const other = await ticket(9001);
-      expect(other['doors_at']).toBeNull();
+      expect([other['doors_at'], other['eve_at']]).toEqual([null, null]);
       // And the same as a ticket sold afterwards says.
       const sold = await s.make('owner', 'tickets', { id: 9002, show_id: 1 });
       expect(said(sold)).toBe('ok');
-      expect(at((await ticket(9002))['doors_at'])).toBe('2027-06-20T17:00:00.000Z');
+      expect(at((await ticket(9002))['eve_at'])).toBe('2027-06-19T17:00:00.000Z');
       await s.rows('DELETE FROM gig_tickets WHERE id = 9002');
     });
 
@@ -137,6 +144,7 @@ for (const [dialect, reachable] of LEGS) {
       ]);
       expect([said(first), said(second), said(sold)]).toEqual(['ok', 'ok', 'ok']);
       expect(await spread('doors_at')).toEqual([MANY + 1]);
+      expect(await spread('eve_at')).toEqual([MANY + 1]);
       const show = ((await s.send('owner', 'GET', `/api/v1/data/${s.connectionId}/${s.t('shows')}/1`)).json() as { data: Record<string, unknown> }).data;
       expect((await ticket(9003))['doors_at']).toEqual(show['doors_at']);
     });
