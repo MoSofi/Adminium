@@ -22,7 +22,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { isWriteConflict, readDbRefusal } from '../src/crud/db-errors.js';
+import { isStatementCutOff, isWriteConflict, readDbRefusal } from '../src/crud/db-errors.js';
 import { ConflictError } from '../src/errors.js';
 import { mapDbError } from '../src/routes/data/index.js';
 import type { ResolvedColumn, ResolvedTable } from '../src/crud/identifiers.js';
@@ -255,6 +255,28 @@ function mapped(error: unknown, table?: ResolvedTable): unknown {
   }
   return expect.unreachable('mapDbError must throw');
 }
+
+describe('a write cut off for its time → 409 WRITE_CONFLICT, and no lost race', () => {
+  // As the drivers send them: a statement past `statement_timeout`, and a locking read past `max_execution_time`.
+  const cutOff = [
+    { code: '57014', message: 'canceling statement due to statement timeout', severity: 'ERROR' },
+    { code: 'ER_QUERY_TIMEOUT', errno: 3024, sqlState: 'HY000', message: 'Query execution was interrupted, maximum statement execution time exceeded' },
+  ];
+
+  it.each(cutOff)('$code may be sent again, in words that blame nobody', (error) => {
+    expect(isStatementCutOff(error)).toBe(true);
+    // Never one: whoever repeats a lost race by itself would run the slow statement again and again.
+    expect(isWriteConflict(error)).toBe(false);
+    let told: unknown;
+    try {
+      mapDbError(error, patients);
+    } catch (caught) {
+      told = caught;
+    }
+    expect(told).toBeInstanceOf(ConflictError);
+    expect(told).toMatchObject({ statusCode: 409, code: 'WRITE_CONFLICT', details: { retry: true }, message: 'The database was too busy, so nothing was saved. Try again in a moment.' });
+  });
+});
 
 describe('lock conflicts → 409 WRITE_CONFLICT', () => {
   it.each(EVERY_LOCK)('%s is a write conflict', (_, error) => {

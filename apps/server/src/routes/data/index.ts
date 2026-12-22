@@ -80,7 +80,7 @@ import {
   referenceCounts,
   type ReferenceCount,
 } from '../../crud/records.js';
-import { isWriteConflict, readDbRefusal, writeConflict } from '../../crud/db-errors.js';
+import { isStatementCutOff, isWriteConflict, readDbRefusal, writeConflict, writeOutOfTime } from '../../crud/db-errors.js';
 import { optOutContext } from './opt-out.js';
 import { labelColumnFor } from '../../crud/labels.js';
 import { numbersWithoutGaps, tableRulesFor } from '../../crud/column-rules.js';
@@ -362,6 +362,7 @@ export function uniqueColumnsOf(dbError: { constraint?: string; message?: string
 
 export function mapDbError(error: unknown, table?: ResolvedTable): never {
   if (isWriteConflict(error)) throw writeConflict();
+  if (isStatementCutOff(error)) throw writeOutOfTime();
   const dbError = error as { code?: string; detail?: string; constraint?: string; message?: string };
   const message = typeof dbError.message === 'string' ? dbError.message : '';
   if (

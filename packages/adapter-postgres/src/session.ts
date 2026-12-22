@@ -103,6 +103,26 @@ export function isTimeZoneRefusal(error: unknown): boolean {
   return false;
 }
 
+/** The longest a data session's statement waits for a lock another writer holds. */
+const DATA_LOCK_TIMEOUT_MS = 10_000;
+
+/**
+ * How long a statement on a data session waits for a lock, under a statement
+ * budget: always less than the budget, so a writer who waits for another is
+ * given up as one who waited (`55P03`), which can be tried again. With the
+ * budget alone the wait ends as a statement cut off (`57014`), which says
+ * nothing about why. A budget of 0 is none.
+ */
+export function dataLockTimeoutMs(statementTimeoutMs: number): number {
+  if (statementTimeoutMs <= 0) return DATA_LOCK_TIMEOUT_MS;
+  return Math.max(1, Math.min(DATA_LOCK_TIMEOUT_MS, Math.floor((statementTimeoutMs * 2) / 3)));
+}
+
+/** Whether the DSN's own `options` already say how long to wait for a lock: the operator's word stands. */
+export function optionsNameLockTimeout(options: string | null): boolean {
+  return options !== null && /(?:^|\s)(?:-c\s*|--)lock[_-]timeout\s*=/i.test(options);
+}
+
 /**
  * The session settings, in both shapes: the startup-packet form (zero round
  * trips, preferred) and the `SET LOCAL` prelude used when a pooler refuses
@@ -113,10 +133,14 @@ export function buildSessionSettings(
   statementTimeoutMs: number,
   introspect: boolean,
   timeZone: string | null = null,
+  /** A data session's longest wait for a lock ({@link dataLockTimeoutMs}); null leaves the server's own. */
+  lockTimeoutMs: number | null = null,
 ): { startupOptions: string; prelude: string } {
   const pairs: [string, string][] = [['statement_timeout', String(statementTimeoutMs)]];
   if (introspect) {
     pairs.push(['lock_timeout', '2s'], ['idle_in_transaction_session_timeout', '10s']);
+  } else if (lockTimeoutMs !== null) {
+    pairs.push(['lock_timeout', String(lockTimeoutMs)]);
   }
   if (timeZone !== null) pairs.push(['TimeZone', timeZone]);
   return {

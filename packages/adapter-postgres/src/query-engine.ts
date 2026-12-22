@@ -18,7 +18,7 @@ import {
   quoteIdentifier,
 } from './serialization.js';
 import { endpointOf, pgEndpointConfig, type PgEndpointConfig } from './client-config.js';
-import { buildSessionSettings, DATES_AS_TEXT, isPoolerStartupRejection, isTimeZoneRefusal, optionsNameTimeZone, processTimeZone } from './session.js';
+import { buildSessionSettings, dataLockTimeoutMs, DATES_AS_TEXT, isPoolerStartupRejection, isTimeZoneRefusal, optionsNameLockTimeout, optionsNameTimeZone, processTimeZone } from './session.js';
 
 const DEFAULT_DATA_POOL_MAX = 10;
 const DEFAULT_STATEMENT_TIMEOUT_MS = 15_000;
@@ -65,10 +65,12 @@ export function createQueryEngine(config: DataConnectionConfig | string): QueryE
   const compose = (ours: string): string =>
     [dsnOptions, ours === '' ? null : ours].filter((part) => part !== null).join(' ');
 
+  // A wait for a lock ends before the statement's budget does, so it is told apart from a slow statement.
+  const lockTimeoutMs = optionsNameLockTimeout(dsnOptions) ? null : dataLockTimeoutMs(statementTimeoutMs);
   // The session keeps this process's clock (`processTimeZone`): what a column's own `now` default fills, and how a zone-less time is read.
   // A zone the DSN's own options name is the operator's word, and stands.
   let zone = optionsNameTimeZone(dsnOptions) ? null : processTimeZone();
-  let ourOptions = buildSessionSettings(statementTimeoutMs, false, zone).startupOptions;
+  let ourOptions = buildSessionSettings(statementTimeoutMs, false, zone, lockTimeoutMs).startupOptions;
   let pool = buildDataPool(base, compose(ourOptions));
 
   /**
@@ -102,7 +104,7 @@ export function createQueryEngine(config: DataConnectionConfig | string): QueryE
           }
           const stale = pool;
           zone = null;
-          ourOptions = buildSessionSettings(statementTimeoutMs, false, zone).startupOptions;
+          ourOptions = buildSessionSettings(statementTimeoutMs, false, zone, lockTimeoutMs).startupOptions;
           pool = buildDataPool(base, compose(ourOptions));
           downgrade = stale.end().catch(() => undefined);
           await downgrade;

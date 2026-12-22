@@ -119,7 +119,7 @@ import {
 import { publicConfigOf, type CompiledResource, type CompiledScope, type PublicAction, type ScopeChild } from '../../public-api/scope.js';
 import { appDoor, type ViewCounter } from '../../views/counter.js';
 import { foreignKeyOf, judgeAgrees, judgeCounts, judgeReadable, judgeSumMax, TreeCheckRefused } from '../../public-api/tree-checks.js';
-import { isWriteConflict, readDbRefusal, writeConflict } from '../../crud/db-errors.js';
+import { isStatementCutOff, isWriteConflict, readDbRefusal, writeConflict, writeOutOfTime } from '../../crud/db-errors.js';
 import type { TreeNode, TreeOutcome, TreePath, TreeReplay, TreeWritten } from '../../crud/write-tree.js';
 import { priceAnswer, type AppliedReply, type PriceAnswer } from '../../crud/adjust/replies.js';
 import { DesignRefused } from '../../crud/check/step.js';
@@ -975,8 +975,8 @@ function namedIn(fields: unknown, told: Told): { column: string; reason: string;
 }
 
 const refuseWrite = (error?: unknown, told?: Told): never => {
-  // The engine giving a writer up in a lock race (a deadlock, a lock wait run out): a moment's wait, never a refusal.
-  if (isWriteConflict(error)) throw new PublicSlotRefused('PUBLIC_SLOT_BUSY');
+  // The engine giving a writer up in a lock race (a deadlock, a lock wait run out) or out of time: a moment's wait, never a refusal.
+  if (isWriteConflict(error) || isStatementCutOff(error)) throw new PublicSlotRefused('PUBLIC_SLOT_BUSY');
   // A code's uses all taken: told on the column the guest typed it into.
   const usedUp = error instanceof AppError && error.code === 'CAPACITY_FULL' && told !== undefined ? namedIn((error.details as { fields?: unknown } | undefined)?.fields, told) : null;
   asCard(usedUp, told?.cards);
@@ -1023,7 +1023,7 @@ const refuseWrite = (error?: unknown, told?: Told): never => {
 /** A value left out, or sent empty: a quote may come before it is typed. */
 const blankValue = (value: unknown): boolean => value === null || value === undefined || (typeof value === 'string' && value.trim() === '');
 
-const lostRace = (error: unknown): boolean => isWriteConflict(error) || (error instanceof AppError && error.code === 'WRITE_CONFLICT');
+const lostRace = (error: unknown): boolean => isWriteConflict(error) || isStatementCutOff(error) || (error instanceof AppError && error.code === 'WRITE_CONFLICT');
 
 /** A named lock another writer held past the wait (the outbox's, a new link's own). */
 const heldBusy = (error: unknown): boolean => error instanceof AppError && error.code === 'CAPACITY_BUSY';
@@ -3902,6 +3902,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
           throw new PublicWriteRefused();
         }
         if (isWriteConflict(error)) error = writeConflict();
+        else if (isStatementCutOff(error)) error = writeOutOfTime();
         const where = placeOf(at);
         if (error instanceof TreeCheckRefused) {
           const r = error.refused;

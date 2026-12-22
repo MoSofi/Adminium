@@ -3,7 +3,9 @@
  * The engine giving a write up in a lock race, on demand: the next statement
  * that matches a pattern fails as each driver fails one (Postgres 40P01,
  * MySQL 1213, SQLite SQLITE_BUSY), once. For the tests of how each door tells
- * a lost race: a moment's wait, never a refusal.
+ * a lost race: a moment's wait, never a refusal. `time`: the statement was cut
+ * off for running too long instead (Postgres 57014, MySQL 3024; SQLite has no
+ * such limit).
  */
 import { createRequire } from 'node:module';
 
@@ -19,7 +21,12 @@ const mysqlBase = Object.getPrototypeOf(mysql.Connection.prototype) as { query: 
 const mysqlQuery = mysqlBase.query;
 
 /** The engine giving this write up in a lock race, once, at the statement that matches `pattern`. */
-export function loseRaceAt(dialect: string, pattern: RegExp): () => void {
+export function loseRaceAt(dialect: string, pattern: RegExp, how: 'race' | 'time' = 'race'): () => void {
+  const pgError = how === 'race' ? Object.assign(new Error('deadlock detected'), { code: '40P01' }) : Object.assign(new Error('canceling statement due to statement timeout'), { code: '57014' });
+  const mysqlError =
+    how === 'race'
+      ? Object.assign(new Error('Deadlock found when trying to get lock'), { code: 'ER_LOCK_DEADLOCK', errno: 1213 })
+      : Object.assign(new Error('Query execution was interrupted, maximum statement execution time exceeded'), { code: 'ER_QUERY_TIMEOUT', errno: 3024 });
   let fired = false;
   const hit = (sql: unknown) => !fired && typeof sql === 'string' && pattern.test(sql) && (fired = true);
   if (dialect === 'sqlite') {
@@ -32,7 +39,7 @@ export function loseRaceAt(dialect: string, pattern: RegExp): () => void {
   if (dialect === 'postgres') {
     const spy = vi.spyOn(pg.Client.prototype, 'query').mockImplementation(function (this: pg.Client, ...args: unknown[]) {
       const sql = typeof args[0] === 'string' ? args[0] : (args[0] as { text?: unknown } | undefined)?.text;
-      if (hit(sql)) return Promise.reject(Object.assign(new Error('deadlock detected'), { code: '40P01' }));
+      if (hit(sql)) return Promise.reject(pgError);
       return (pgQuery as (...a: unknown[]) => unknown).apply(this, args);
     } as never);
     return () => spy.mockRestore();
@@ -41,7 +48,7 @@ export function loseRaceAt(dialect: string, pattern: RegExp): () => void {
     const sql = typeof args[0] === 'string' ? args[0] : (args[0] as { sql?: unknown } | undefined)?.sql;
     const done = args.find((arg) => typeof arg === 'function') as ((error: unknown) => void) | undefined;
     if (hit(sql) && done !== undefined) {
-      process.nextTick(() => done(Object.assign(new Error('Deadlock found when trying to get lock'), { code: 'ER_LOCK_DEADLOCK', errno: 1213 })));
+      process.nextTick(() => done(mysqlError));
       return undefined;
     }
     return mysqlQuery.apply(this, args);

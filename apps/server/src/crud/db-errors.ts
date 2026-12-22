@@ -247,8 +247,8 @@ export function readDbRefusal(error: unknown, table: ResolvedTable): DbRefusal |
  * send them (fixtures captured in `test/crud-db-errors.test.ts`):
  *
  *   · Postgres: `40001` serialization_failure, `40P01` deadlock_detected, and
- *     `55P03` lock_not_available — what a `lock_timeout` a DBA set on the role
- *     raises when a `FOR UPDATE` waited too long.
+ *     `55P03` lock_not_available — a write that waited for another writer's
+ *     lock as long as a data session waits (`dataLockTimeoutMs`).
  *   · MySQL: `ER_LOCK_DEADLOCK` (1213) and `ER_LOCK_WAIT_TIMEOUT` (1205). The
  *     errno is read too: the symbol is mysql2's, the number is the server's.
  *   · SQLite: `SQLITE_BUSY` and its extended codes (`SQLITE_BUSY_SNAPSHOT`,
@@ -270,6 +270,24 @@ export function isWriteConflict(error: unknown): boolean {
     (typeof driver.errno === 'number' && MYSQL_CONFLICT_ERRNOS.has(driver.errno)) ||
     /^SQLITE_BUSY(?:_|$)/.test(code)
   );
+}
+
+/**
+ * Whether the database cut a statement off for running too long: Postgres
+ * `57014` (the data session's statement budget), MySQL `3024` (a limit an
+ * operator set on the server).
+ *
+ * Kept apart from {@link isWriteConflict} on purpose. A write cut off is
+ * rolled back whole and may be sent again, so the paths that write answer it
+ * as {@link writeOutOfTime}. A read cut off is a slow read, not a clash, and
+ * whoever runs one says so itself; and work that repeats a lost race by
+ * itself must not repeat a statement that ran its whole time.
+ */
+export function isStatementCutOff(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null) return false;
+  const driver = error as DriverError;
+  const code = textOf(driver.code);
+  return code === '57014' || code === 'ER_QUERY_TIMEOUT' || driver.errno === 3024;
 }
 
 /**
@@ -308,6 +326,17 @@ export async function retryLockRace<T>(
  */
 export function writeConflict(): ConflictError {
   return new ConflictError('Someone else changed this at the same moment. Try again.', 'WRITE_CONFLICT', {
+    retry: true,
+  });
+}
+
+/**
+ * The answer to a write the database cut off ({@link isStatementCutOff}): the
+ * same code and `retry` as a lost race, so whoever sends such a write again
+ * does so here too, and words that blame nobody.
+ */
+export function writeOutOfTime(): ConflictError {
+  return new ConflictError('The database was too busy, so nothing was saved. Try again in a moment.', 'WRITE_CONFLICT', {
     retry: true,
   });
 }

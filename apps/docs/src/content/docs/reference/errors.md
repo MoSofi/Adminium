@@ -130,7 +130,8 @@ said for every race a guest's write can lose:
 - another booking of the same slot or day was being written (`CAPACITY_BUSY`, `BOOKING_BUSY`);
 - another row was taking the next number of the same series (`NUMBER_BUSY`);
 - two writers changed the same rows at once, a row moved while it was judged, or the database gave
-  this write up in a deadlock, a serialization failure or a lock wait (`WRITE_CONFLICT`);
+  this write up in a deadlock, a serialization failure, a lock wait or by running out of time
+  (`WRITE_CONFLICT`);
 - two creates made the same new person by address at once, twice running.
 
 The same request a moment later goes through or gets its real answer. With a retry key
@@ -370,7 +371,7 @@ role-bound key answers with the staff envelope:
 | `BOOKING_TOO_LATE` | 409 | A guest's move or cancellation inside a booking rule's window. | `column` |
 | `BALANCE_EXCEEDED` | 409 | A payment or a change that takes a balance kept at zero or above below zero. | `column`, `balance` (what it was) |
 | `CONFLICT` | 409 | A write of many rows that must be made one at a time: `details.reason` is `CAPACITY_ONE_AT_A_TIME` (rows that take from a limit) or `BALANCE_ONE_AT_A_TIME` (rows that move a balance). | `reason` |
-| `WRITE_CONFLICT` | 409 | Two writers at once, a row that moved between being found and being held, or the database giving this write up (a deadlock, a serialization failure, a busy SQLite file). The same write a moment later goes through. | `retry: true`, and `column` or `table` when known |
+| `WRITE_CONFLICT` | 409 | Two writers at once, a row that moved between being found and being held, or the database giving this write up (a deadlock, a serialization failure, a lock another writer held longer than a writer waits, a statement out of time, a busy SQLite file). Nothing was saved, and the same write a moment later goes through. | `retry: true`, and `column` or `table` when known |
 | `STATE_MOVE_REFUSED` | 409 | A move the table's [states](/reference/manifest/#states) do not allow now. | See [below](#states) |
 | `STATE_UNCHANGED` | 409 | The write names the state a strict row already holds. | `column`, `state`, `at`, `by`, the `show` columns |
 | `STATE_TOO_LATE` | 409 | A [late move](/reference/manifest/#late-moves) in mode `refuse`, inside its window. | `column`, `at` |

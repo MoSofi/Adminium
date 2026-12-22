@@ -115,6 +115,15 @@ for (const [dialect, available] of SOURCE_LEGS.filter(([name]) => name !== 'sqli
     }, 30_000);
 
     if (dialect === 'postgres') {
+      it("waits for a lock as long as the figure may take, and leaves the session's shorter wait as it was", async () => {
+        const lockWait = async (): Promise<string> => String((await sql<{ v: string }>`select current_setting('lock_timeout') as v`.execute(db)).rows[0]?.v);
+        const session = await lockWait();
+        expect(session).toBe('10s');
+        const inside = await withFigureLimit(db, 5_000, async (run) => (await run(db.selectNoFrom(sql<string>`current_setting('lock_timeout')`.as('v'))))[0]?.v);
+        expect(inside).toBe('0');
+        expect(await lockWait()).toBe(session);
+      }, 30_000);
+
       it('reads in a transaction that writes nothing', async () => {
         const refused = await withFigureLimit(db, 5_000, (run) => run(db.insertInto('t' as never).values({ x: 2 } as never))).catch((caught: unknown) => caught);
         expect(isStatementTimeout(refused)).toBe(false);

@@ -107,7 +107,7 @@ import { decideRow, hasStampsAfterFormulas, needsStored, stampFires, stampYields
 import { judgeChangeGuards } from './change-guards.js';
 import { renewedColumns, withRenewRetry } from './code-renew.js';
 import { isLookupIssue, lookupIssue, reservedIssue, type LookupMiss } from './code-lookup.js';
-import { isWriteConflict } from './db-errors.js';
+import { isStatementCutOff, isWriteConflict } from './db-errors.js';
 import { renderNow } from './instants.js';
 import {
   attachRequiredGuards,
@@ -4493,15 +4493,16 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
   /**
    * A whole write, locks and commit included. A lock conflict can surface
    * where no `statement` is watching — the `FOR UPDATE` on a parent's
-   * balance, a named lock, the COMMIT itself — so ONLY a lock conflict is
-   * handed to the caller's `mapError` here (`db-errors.ts` rule 5). Anything
-   * else has already been through it, or never should be.
+   * balance, a named lock, the COMMIT itself — so ONLY a lock conflict, and
+   * a statement cut off for its time, are handed to the caller's `mapError`
+   * here (`db-errors.ts` rule 5). Anything else has already been through it,
+   * or never should be.
    */
   async function conflicted<T>(run: () => Promise<T>, mapError: ((error: unknown) => never) | undefined): Promise<T> {
     try {
       return await run();
     } catch (error) {
-      if (mapError !== undefined && isWriteConflict(error)) mapError(error);
+      if (mapError !== undefined && (isWriteConflict(error) || isStatementCutOff(error))) mapError(error);
       throw error;
     }
   }

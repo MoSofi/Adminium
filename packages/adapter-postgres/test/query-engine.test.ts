@@ -63,7 +63,7 @@ async function acquireVia(engine: { dialect: unknown }): Promise<unknown> {
 vi.mock('pg', () => ({ default: { Pool: FakePool } }));
 
 const { createQueryEngine } = await import('../src/query-engine.js');
-const { processTimeZone } = await import('../src/session.js');
+const { dataLockTimeoutMs, processTimeZone } = await import('../src/session.js');
 
 /** Our startup options as the pool gets them: each session in this process's zone, after the budget. */
 const ZONE = processTimeZone();
@@ -127,18 +127,18 @@ describe('createQueryEngine pool error contract', () => {
     // M3, so a runaway CRUD query had no server-side bound at all.
     it('sends the data role’s session settings', () => {
       createQueryEngine({ role: 'data', dsn: DSN } as never);
-      expect(pools.at(0)!.options.options).toBe(ours('-c statement_timeout=15000'));
+      expect(pools.at(0)!.options.options).toBe(ours('-c statement_timeout=15000 -c lock_timeout=10000'));
     });
 
     it('honours an explicit statementTimeoutMs, floored', () => {
       createQueryEngine({ role: 'data', dsn: DSN, statementTimeoutMs: 2500.9 } as never);
-      expect(pools.at(0)!.options.options).toBe(ours('-c statement_timeout=2500'));
+      expect(pools.at(0)!.options.options).toBe(ours('-c statement_timeout=2500 -c lock_timeout=1666'));
     });
 
     it('carries no introspect-only limits — it is a data connection', () => {
       createQueryEngine(DSN);
       const options = String(pools.at(0)!.options.options);
-      expect(options).not.toContain('lock_timeout');
+      expect(options).not.toContain('lock_timeout=2s');
       expect(options).not.toContain('idle_in_transaction_session_timeout');
     });
 
@@ -148,8 +148,25 @@ describe('createQueryEngine pool error contract', () => {
       expect(pools.at(0)!.options.connectionString).toBeUndefined();
       expect(pools.at(0)!.options).toMatchObject({ host: '127.0.0.1', database: 'db' });
       expect(pools.at(0)!.options.options).toBe(
-        ours('-c search_path=reporting -c statement_timeout=15000'),
+        ours('-c search_path=reporting -c statement_timeout=15000 -c lock_timeout=10000'),
       );
+    });
+  });
+
+  describe('the wait for a lock', () => {
+    it.each(['-c lock_timeout=3s', '--lock-timeout=500 -c search_path=reporting', '-clock_timeout=0'])("keeps a wait the DSN's own options name (%s), and adds none over it", (own) => {
+      createQueryEngine(`${DSN}?options=${encodeURIComponent(own)}`);
+      const options = String(pools.at(0)!.options.options);
+      expect(options.startsWith(own)).toBe(true);
+      expect(options.match(/lock[_-]timeout/g)).toHaveLength(1);
+      expect(options).toContain('-c statement_timeout=15000');
+    });
+
+    it('is always shorter than the statement budget', () => {
+      for (const budget of [1, 2, 900, 5_000, 15_000, 300_000]) expect(dataLockTimeoutMs(budget)).toBeLessThanOrEqual(Math.max(1, budget - 1));
+      expect(dataLockTimeoutMs(300_000)).toBe(10_000);
+      // No budget at all: the wait still ends.
+      expect(dataLockTimeoutMs(0)).toBe(10_000);
     });
   });
 
@@ -181,7 +198,7 @@ describe('createQueryEngine pool error contract', () => {
 
       expect(pools).toHaveLength(2);
       expect(pools.at(0)!.ended).toBe(true);
-      expect(pools.at(1)!.options.options).toBe('-c statement_timeout=15000');
+      expect(pools.at(1)!.options.options).toBe('-c statement_timeout=15000 -c lock_timeout=10000');
     });
   });
 
