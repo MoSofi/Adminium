@@ -33911,6 +33911,54 @@
                             "additionalProperties": false
                           }
                         },
+                        "children": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "name"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "block": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "until": {
+                                  "type": "string"
+                                },
+                                "marks": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                }
+                              },
+                              "required": [
+                                "until",
+                                "marks"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
                         "may": {
                           "type": "array",
                           "items": {
@@ -33938,6 +33986,8 @@
                         "buys",
                         "person",
                         "payers",
+                        "children",
+                        "block",
                         "may"
                       ],
                       "additionalProperties": false
