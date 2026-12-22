@@ -35,7 +35,22 @@ the entry gives: `readable` needs `read`, `writable` needs `update`, `creatable`
 The grant is live while the add-on is connected to the app; the add-on's table and column names
 are checked then. An add-on's own roles grant its tables through `permissions`, not `tables`.
 
-A reach on an add-on's table may go **through the app's own rows** (`host`): the rows the app's rows
+`limit.rows` holds the role to some of the rows. Where the add-on says whose a row is
+([`belongs`](https://docs.adminium.dev/reference/manifest/#whose-a-row-is)), `reach` may be `own` or `team`, with `unowned`, `while`, and `by` or `notBy`
+naming one of the table's staff columns the add-on lets an app read:
+
+```json
+{ "addOn": "deliveries", "table": "stops", "actions": ["read", "update"],
+  "limit": { "rows": { "read": { "reach": "own" }, "update": { "reach": "own" } } } }
+```
+
+A driver of the app then reads the stops of their own runs, on every door, whatever way the add-on says a
+stop is somebody's. `via`, `notThrough` and `listedWhile` name a link or a listing inside the add-on and are
+taken only in the add-on's own roles. An add-on that does not say whose its rows are gives such an entry
+nothing: the role holds no row of the table, never all of them, and the install check says so
+(`skipped: "no-people"`). Needs Adminium 0.4.10.
+
+A reach on an add-on's table may also go **through the app's own rows** (`host`): the rows the app's rows
 link to, of those the person reaches. `host.table` is one of the app's tables and `host.column` its
 link to the add-on's table (`rules.addOnLink`), or, with `via`, to the add-on table this table's
 `via` column links to. The reach is judged on the app's rows, and nothing else goes beside it:
@@ -59,5 +74,5 @@ action or a column past it is left out, and an entry that asks for every column 
 add-on's columns, never all of them. Nothing past it is ever written. The install check lists each
 role's hold with its columns, and says what was asked for and not given. An update whose roles
 would hold more than the running version's (a new action, a new column, a column list that becomes
-every column) is refused with `ROLE_TABLES_WIDER` until the update is sent with
+every column, more rows) is refused with `ROLE_TABLES_WIDER` until the update is sent with
 `"roleTables": true`. The update's check in Admin shows what is new, and pressing Update sends it.

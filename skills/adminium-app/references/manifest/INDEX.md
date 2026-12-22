@@ -66,14 +66,14 @@
 | `references/manifest/pages--a-page-kept-off-the-sidebar.md` | Pages — A page kept off the sidebar | 1236 |
 | `references/manifest/pages--navlinks.md` | Pages — navLinks | 2645 |
 | `references/manifest/frontends.md` | Frontends | 6600 |
-| `references/manifest/whose-a-row-is.md` | Whose a row is | 7717 |
-| `references/manifest/whose-a-row-is-2.md` | Whose a row is (part 2) | 7367 |
+| `references/manifest/whose-a-row-is.md` | Whose a row is | 7740 |
+| `references/manifest/whose-a-row-is-2.md` | Whose a row is (part 2) | 7760 |
 | `references/manifest/whose-a-row-is-3.md` | Whose a row is (part 3) | 5688 |
 | `references/manifest/whose-a-row-is--special-data.md` | Whose a row is — Special data | 3943 |
 | `references/manifest/roles.md` | Roles | 7640 |
 | `references/manifest/roles-2.md` | Roles (part 2) | 5033 |
 | `references/manifest/roles--a-role-that-needs-a-second-factor.md` | Roles — A role that needs a second factor | 1340 |
-| `references/manifest/roles--a-role-on-an-add-on-s-tables.md` | Roles — A role on an add-on's tables | 4460 |
+| `references/manifest/roles--a-role-on-an-add-on-s-tables.md` | Roles — A role on an add-on's tables | 5423 |
 | `references/manifest/settings.md` | Settings | 1211 |
 | `references/manifest/add-ons.md` | Add-ons | 5863 |
 | `references/manifest/documents.md` | Documents | 7662 |

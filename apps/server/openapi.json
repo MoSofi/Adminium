@@ -202270,6 +202270,7 @@
                                       "enum": [
                                         "unknown-table",
                                         "unknown-column",
+                                        "no-people",
                                         "ledger-table",
                                         "not-offered",
                                         "ceiling"
@@ -206384,6 +206385,7 @@
                                 "enum": [
                                   "unknown-table",
                                   "unknown-column",
+                                  "no-people",
                                   "ledger-table",
                                   "not-offered",
                                   "ceiling"
@@ -207389,6 +207391,7 @@
                                     "enum": [
                                       "unknown-table",
                                       "unknown-column",
+                                      "no-people",
                                       "ledger-table",
                                       "not-offered",
                                       "ceiling"
@@ -208564,6 +208567,7 @@
                                     "enum": [
                                       "unknown-table",
                                       "unknown-column",
+                                      "no-people",
                                       "ledger-table",
                                       "not-offered",
                                       "ceiling"

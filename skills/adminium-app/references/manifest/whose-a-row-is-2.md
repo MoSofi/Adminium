@@ -2,6 +2,16 @@
 
 # Manifest spec: Whose a row is
 
+`by` narrows a reach of `own` or `team` to the rows a staff column of the table names the person
+in (with `team`, somebody they lead). It is for a table reached through a parent, where everybody
+on the parent reads every row and each changes only their own:
+
+```json
+"limits": { "notes": { "rows": {
+  "read":   { "reach": "own" },
+  "update": { "reach": "own", "by": "author_id" } } } }
+```
+
 A rep reads every note of the deals they reach, and changes the ones `author_id` names them in.
 The column must be a staff column (`rules.staff`).
 

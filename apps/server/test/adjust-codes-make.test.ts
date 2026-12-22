@@ -66,6 +66,10 @@ describe.each(LEGS)('a discount code, before it is saved — %s', (dialect, avai
     await person('eager', { price_kit_codes: { read: true, create: true } });
     // Makes codes and reads none.
     await person('maker', { price_kit_codes: { create: true } });
+    // Makes codes, and is held to some of the rows: of the codes, or of the offers they belong to.
+    const none = { reach: 'all', while: { column: 'id', in: ['0'] } };
+    await person('own', { price_kit_codes: { read: true, create: true, rowLimit: { read: none } }, price_kit_offers: { read: true } });
+    await person('half', { price_kit_codes: { read: true, create: true }, price_kit_offers: { read: true, rowLimit: { read: none } } });
   }, 240_000);
   afterAll(async () => {
     await served?.close();
@@ -139,6 +143,9 @@ describe.each(LEGS)('a discount code, before it is saved — %s', (dialect, avai
     // Makes codes and reads none: told whether the word is free, never which stored codes read like it.
     expect(await made({ word: 'AUTUMNS' }, 'maker')).toEqual({ code: 'AUTUMNS', taken: false, lookAlikes: [] });
     expect(await made({ word: 'AUTUMN5' }, 'maker')).toEqual({ code: 'AUTUMN5', taken: true, lookAlikes: [] });
+    // Held to some rows of either table: told of no code, and of no offer's name, that is out of their reach.
+    expect(await made({ word: 'AUTUMNS' }, 'own')).toEqual({ code: 'AUTUMNS', taken: false, lookAlikes: [] });
+    expect(await made({ word: 'AUTUMNS' }, 'half')).toEqual({ code: 'AUTUMNS', taken: false, lookAlikes: [{ code: 'AUTUMN5', name: '' }] });
     expect((await make({}, 'boss', 'no-such')).statusCode).toBe(404);
     await w.h.meta.db.updateTable('adminium_manifests').set({ status: 'disabled' } as never).where('manifestKey', '=', PRICE_KIT).execute();
     const off = await make({});

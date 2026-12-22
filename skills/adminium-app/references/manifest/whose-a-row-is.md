@@ -55,6 +55,11 @@ for. Each staff column a way names, and each link a `via` follows, should be fir
 table's [`indexes`](https://docs.adminium.dev/reference/manifest/#tables): a limited list is as fast as an unlimited one with the index, and
 several times slower without it.
 
+**On an add-on's table** the same words are read from Adminium 0.4.10 (`compatibility.minAdminiumVersion`):
+a staff column, `belongs` with every way above, and `rows` in the add-on's own roles. A way names the
+add-on's own tables and nothing of an app's; `private`, `access` and `readLog` stay an app's. See
+[Rows that are somebody's](https://docs.adminium.dev/guides/add-ons-with-tables/#rows-that-are-somebodys).
+
 **`private`**, on a table, with a `belongs` of plain staff columns only (no `via`, `through` or
 `person`): its rows are read by their own people and by nothing else. No other table's rows are
 reached through a private table but by those same people (below), nothing is copied out of it,
@@ -93,13 +98,3 @@ and `all` is written only with a `while`. An action left out reaches every row. 
 declare `belongs`. A manifest is refused when a role holds a limit on a table of which another
 table keeps a stored total (a [`rollup`](https://docs.adminium.dev/reference/manifest/#column-rules)), unless that table is reached `via` the
 very link the total adds up by.
-
-`by` narrows a reach of `own` or `team` to the rows a staff column of the table names the person
-in (with `team`, somebody they lead). It is for a table reached through a parent, where everybody
-on the parent reads every row and each changes only their own:
-
-```json
-"limits": { "notes": { "rows": {
-  "read":   { "reach": "own" },
-  "update": { "reach": "own", "by": "author_id" } } } }
-```

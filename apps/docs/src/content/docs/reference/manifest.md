@@ -3758,6 +3758,11 @@ for. Each staff column a way names, and each link a `via` follows, should be fir
 table's [`indexes`](#tables): a limited list is as fast as an unlimited one with the index, and
 several times slower without it.
 
+**On an add-on's table** the same words are read from Adminium 0.4.10 (`compatibility.minAdminiumVersion`):
+a staff column, `belongs` with every way above, and `rows` in the add-on's own roles. A way names the
+add-on's own tables and nothing of an app's; `private`, `access` and `readLog` stay an app's. See
+[Rows that are somebody's](/guides/add-ons-with-tables/#rows-that-are-somebodys).
+
 **`private`**, on a table, with a `belongs` of plain staff columns only (no `via`, `through` or
 `person`): its rows are read by their own people and by nothing else. No other table's rows are
 reached through a private table but by those same people (below), nothing is copied out of it,
@@ -4258,7 +4263,22 @@ the entry gives: `readable` needs `read`, `writable` needs `update`, `creatable`
 The grant is live while the add-on is connected to the app; the add-on's table and column names
 are checked then. An add-on's own roles grant its tables through `permissions`, not `tables`.
 
-A reach on an add-on's table may go **through the app's own rows** (`host`): the rows the app's rows
+`limit.rows` holds the role to some of the rows. Where the add-on says whose a row is
+([`belongs`](#whose-a-row-is)), `reach` may be `own` or `team`, with `unowned`, `while`, and `by` or `notBy`
+naming one of the table's staff columns the add-on lets an app read:
+
+```json
+{ "addOn": "deliveries", "table": "stops", "actions": ["read", "update"],
+  "limit": { "rows": { "read": { "reach": "own" }, "update": { "reach": "own" } } } }
+```
+
+A driver of the app then reads the stops of their own runs, on every door, whatever way the add-on says a
+stop is somebody's. `via`, `notThrough` and `listedWhile` name a link or a listing inside the add-on and are
+taken only in the add-on's own roles. An add-on that does not say whose its rows are gives such an entry
+nothing: the role holds no row of the table, never all of them, and the install check says so
+(`skipped: "no-people"`). Needs Adminium 0.4.10.
+
+A reach on an add-on's table may also go **through the app's own rows** (`host`): the rows the app's rows
 link to, of those the person reaches. `host.table` is one of the app's tables and `host.column` its
 link to the add-on's table (`rules.addOnLink`), or, with `via`, to the add-on table this table's
 `via` column links to. The reach is judged on the app's rows, and nothing else goes beside it:
@@ -4282,7 +4302,7 @@ action or a column past it is left out, and an entry that asks for every column 
 add-on's columns, never all of them. Nothing past it is ever written. The install check lists each
 role's hold with its columns, and says what was asked for and not given. An update whose roles
 would hold more than the running version's (a new action, a new column, a column list that becomes
-every column) is refused with `ROLE_TABLES_WIDER` until the update is sent with
+every column, more rows) is refused with `ROLE_TABLES_WIDER` until the update is sent with
 `"roleTables": true`. The update's check in Admin shows what is new, and pressing Update sends it.
 
 ## Settings
@@ -8265,12 +8285,13 @@ roles. Each column named must be one of the table's.
 An app's entry is cut to it when it is written, and again whenever the add-on is installed,
 updated, connected or switched back on. Whatever is cut is named: in the install check, and in the
 reply as `narrowed` with `skipped: "ceiling"`, or `skipped: "not-offered"` for a table given to no
-app. A grant on such a table always carries its column lists. The key is read with any read; a
+app. `skipped: "no-people"` is an entry held to the person's own rows of a table that does not say whose
+its rows are. A grant on such a table always carries its column lists. The key is read with any read; a
 link to another row only when `readable` lists it, as with every read limit.
 
 **A release that widens `appGrants` asks first.** When an add-on's new version would let an app's
-role hold more of its tables than the running version did (an action, a column, or every column
-where before it was some), the update's check lists each such grant (`roleTables`: the app, the
+role hold more of its tables than the running version did (an action, a column, every column
+where before it was some, or more rows, said as `(rows)`), the update's check lists each such grant (`roleTables`: the app, the
 role, the table and what is new), and the update is refused with 422 `ROLE_TABLES_WIDER` until it
 is sent with `"roleTables": true`. Both doors take it: `POST /add-ons/{key}/update` and the old
 `POST /add-ons/{key}/upgrade`. An app's install or update that brings such a release along asks the

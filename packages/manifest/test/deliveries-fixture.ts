@@ -13,7 +13,7 @@ export const DELIVERY_TABLES: readonly Doc[] = [
   { ref: 'runs', columns: [id, { ref: 'day', type: 'date' }, staff('driver_id'), staff('planned_by')], belongs: [{ column: 'driver_id' }] },
   {
     ref: 'stops',
-    columns: [id, fk('run_id', 'runs'), { ref: 'state', type: 'enum', enum: ['planned', 'out', 'done'] }, { ref: 'address', type: 'text', maxLength: 120 }, { ref: 'margin', type: 'int', nullable: true }],
+    columns: [id, fk('run_id', 'runs'), { ref: 'state', type: 'enum', enum: ['planned', 'out', 'done'] }, { ref: 'label', type: 'text', maxLength: 120 }, { ref: 'margin', type: 'int', nullable: true }],
     belongs: [{ via: 'run_id' }],
   },
   { ref: 'proofs', columns: [id, fk('stop_id', 'stops'), { ref: 'note', type: 'text', maxLength: 80 }], belongs: [{ via: 'stop_id' }] },
