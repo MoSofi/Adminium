@@ -40,7 +40,7 @@
  *    ({@link isWriteConflict}), never a 422 and never a 500.
  */
 
-import { ConflictError } from '../errors.js';
+import { AppError, ConflictError } from '../errors.js';
 import type { ResolvedTable } from './identifiers.js';
 import type { IssueCode } from './column-rules.js';
 
@@ -275,7 +275,7 @@ export function isWriteConflict(error: unknown): boolean {
 /**
  * Whether the database cut a statement off for running too long: Postgres
  * `57014` (the data session's statement budget), MySQL `3024` (a limit an
- * operator set on the server).
+ * operator set on the server), MariaDB `1969` (its own, which covers writes).
  *
  * Kept apart from {@link isWriteConflict} on purpose. A write cut off is
  * rolled back whole and may be sent again, so the paths that write answer it
@@ -287,7 +287,7 @@ export function isStatementCutOff(error: unknown): boolean {
   if (typeof error !== 'object' || error === null) return false;
   const driver = error as DriverError;
   const code = textOf(driver.code);
-  return code === '57014' || code === 'ER_QUERY_TIMEOUT' || driver.errno === 3024;
+  return code === '57014' || code === 'ER_QUERY_TIMEOUT' || code === 'ER_STATEMENT_TIMEOUT' || driver.errno === 3024 || driver.errno === 1969;
 }
 
 /**
@@ -332,11 +332,28 @@ export function writeConflict(): ConflictError {
 
 /**
  * The answer to a write the database cut off ({@link isStatementCutOff}): the
- * same code and `retry` as a lost race, so whoever sends such a write again
- * does so here too, and words that blame nobody.
+ * same code as a lost race, for nothing was saved here either, and words that
+ * blame nobody. No `retry: true`: a change of too many rows is cut off every
+ * time, and whoever repeats what may be repeated would never stop.
  */
 export function writeOutOfTime(): ConflictError {
-  return new ConflictError('The database was too busy, so nothing was saved. Try again in a moment.', 'WRITE_CONFLICT', {
-    retry: true,
+  return new ConflictError('The database did not finish this in time, so nothing was saved. Try again in a moment, or change fewer rows at once.', 'WRITE_CONFLICT', {
+    reason: 'OUT_OF_TIME',
   });
+}
+
+/** Whether what a write answered says the database cut it off for its time, however it was wrapped on the way. */
+export function ranOutOfTime(error: unknown): boolean {
+  if (isStatementCutOff(error)) return true;
+  if (!(error instanceof Error)) return false;
+  return isStatementCutOff(error.cause) || (error as { details?: { reason?: unknown } }).details?.reason === 'OUT_OF_TIME';
+}
+
+/**
+ * The answer to a read that waited for a lock as long as a data session waits
+ * (a table being changed, a SQLite file being written): nothing was written,
+ * so nobody else "changed this", and the same read a moment later goes through.
+ */
+export function readHeldUp(): AppError {
+  return new AppError(503, 'READ_BUSY', 'This is being changed at this moment. Look again shortly.', { retry: true });
 }

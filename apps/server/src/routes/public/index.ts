@@ -119,7 +119,7 @@ import {
 import { publicConfigOf, type CompiledResource, type CompiledScope, type PublicAction, type ScopeChild } from '../../public-api/scope.js';
 import { appDoor, type ViewCounter } from '../../views/counter.js';
 import { foreignKeyOf, judgeAgrees, judgeCounts, judgeReadable, judgeSumMax, TreeCheckRefused } from '../../public-api/tree-checks.js';
-import { isStatementCutOff, isWriteConflict, readDbRefusal, writeConflict, writeOutOfTime } from '../../crud/db-errors.js';
+import { isStatementCutOff, isWriteConflict, ranOutOfTime, readDbRefusal, writeConflict, writeOutOfTime } from '../../crud/db-errors.js';
 import type { TreeNode, TreeOutcome, TreePath, TreeReplay, TreeWritten } from '../../crud/write-tree.js';
 import { priceAnswer, type AppliedReply, type PriceAnswer } from '../../crud/adjust/replies.js';
 import { DesignRefused } from '../../crud/check/step.js';
@@ -573,6 +573,8 @@ const SEAT_REFUSALS: Record<SeatRefusal, string> = {
 
 /** How often a withdrawal that met somebody else's save is made again before the person is asked to. */
 const WITHDRAW_ROUNDS = 4;
+/** …and how long after it began a withdrawal is begun again: a wait for a lock that ran out has used it up. */
+const WITHDRAW_ROUNDS_MS = 5_000;
 
 /** A seats entry's purchase and holders, as the scope and the snapshot have them; null when either is gone. */
 function seatPlaceOf(scope: CompiledScope, view: SnapshotView, resource: CompiledResource): SeatPlace | null {
@@ -978,7 +980,7 @@ function namedIn(fields: unknown, told: Told): { column: string; reason: string;
 
 const refuseWrite = (error?: unknown, told?: Told): never => {
   // The engine giving a writer up in a lock race (a deadlock, a lock wait run out) or out of time: a moment's wait, never a refusal.
-  if (isWriteConflict(error) || isStatementCutOff(error)) throw new PublicSlotRefused('PUBLIC_SLOT_BUSY');
+  if (isWriteConflict(error) || isStatementCutOff(error)) throw Object.assign(new PublicSlotRefused('PUBLIC_SLOT_BUSY'), { cause: error });
   // A code's uses all taken: told on the column the guest typed it into.
   const usedUp = error instanceof AppError && error.code === 'CAPACITY_FULL' && told !== undefined ? namedIn((error.details as { fields?: unknown } | undefined)?.fields, told) : null;
   asCard(usedUp, told?.cards);
@@ -9186,15 +9188,17 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
           return reply.status(201).send({ data: { withdrawal: wallTimesAsInstants(shown, withdrawals.columns, found.dialect), refund } });
         };
         if (!app.hasDecorator('bookKeep')) return withdraw(null);
-        /** Somebody else wrote the same rows at that moment: nothing is wrong with the withdrawal itself. */
-        const passing = (error: unknown): boolean => isWriteConflict(error) || (error instanceof AppError && (error.code === 'CAPACITY_BUSY' || error.code === 'WRITE_CONFLICT')) || (error instanceof PublicSlotRefused && error.code === 'PUBLIC_SLOT_BUSY');
+        /** Somebody else wrote the same rows at that moment: nothing is wrong with the withdrawal itself. Never one the database cut off for its time: it would run as long again. */
+        const passing = (error: unknown): boolean => !ranOutOfTime(error) && (isWriteConflict(error) || (error instanceof AppError && (error.code === 'CAPACITY_BUSY' || error.code === 'WRITE_CONFLICT')) || (error instanceof PublicSlotRefused && error.code === 'PUBLIC_SLOT_BUSY'));
+        const started = Date.now();
         const held = async (sale: HeldSale | null) => {
           // Made again from the look at it, as often as it may take: what was done already is found done.
           for (let round = 1; sale !== null && round < WITHDRAW_ROUNDS; round += 1) {
             try {
               return await withdraw(sale);
             } catch (error) {
-              if (!passing(error)) throw error;
+              // Whoever waits for this buyer's purchases waits all the while: no round begins late.
+              if (!passing(error) || Date.now() - started > WITHDRAW_ROUNDS_MS) throw error;
               await new Promise((resolve) => setTimeout(resolve, 50 * round));
             }
           }
@@ -9203,7 +9207,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         try {
           return await app.bookKeep.holdSale({ connectionId: ok.key.connectionId, view: found.view, db: found.db, dialect: found.dialect, zone: ok.key.scope.timezone, table: found.table, key: String(key) }, held);
         } catch (error) {
-          if (!passing(error)) throw error;
+          if (!passing(error) && !ranOutOfTime(error)) throw error;
           return fail(reply, 409, 'PUBLIC_SLOT_BUSY', 'This purchase is being used at this moment. Try again.');
         }
       },

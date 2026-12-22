@@ -80,7 +80,7 @@ import {
   referenceCounts,
   type ReferenceCount,
 } from '../../crud/records.js';
-import { isStatementCutOff, isWriteConflict, readDbRefusal, writeConflict, writeOutOfTime } from '../../crud/db-errors.js';
+import { isStatementCutOff, isWriteConflict, ranOutOfTime, readDbRefusal, writeConflict, writeOutOfTime } from '../../crud/db-errors.js';
 import { optOutContext } from './opt-out.js';
 import { labelColumnFor } from '../../crud/labels.js';
 import { numbersWithoutGaps, tableRulesFor } from '../../crud/column-rules.js';
@@ -359,6 +359,9 @@ export function uniqueColumnsOf(dbError: { constraint?: string; message?: string
   if (sqlite !== null) return own(sqlite[1]!.split(',').map((part) => part.trim().split('.').at(-1)!));
   return null;
 }
+
+/** The refusals of a write that met another at that moment: nothing of it was saved. */
+const GIVEN_UP: ReadonlySet<string> = new Set(['WRITE_CONFLICT', 'CAPACITY_BUSY', 'NUMBER_BUSY', 'BOOKING_BUSY']);
 
 export function mapDbError(error: unknown, table?: ResolvedTable): never {
   if (isWriteConflict(error)) throw writeConflict();
@@ -2111,6 +2114,17 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
         const spend = (): void => {
           if (!undoStore.take(token, entry)) throw new NotFoundError('Unknown or already-used undo token.', {});
         };
+        /** The undo's own writes: given up by the database, nothing is written, and the token is there for another try. */
+        const tried = async <T>(write: () => Promise<T>): Promise<T> => {
+          try {
+            return await write();
+          } catch (error) {
+            const cutOff = ranOutOfTime(error);
+            if (cutOff || isWriteConflict(error) || (error instanceof AppError && GIVEN_UP.has(error.code))) undoStore.giveBack(token, entry);
+            if (cutOff) throw writeOutOfTime();
+            throw isWriteConflict(error) ? writeConflict() : error;
+          }
+        };
         const view = await viewFor(entry.connectionId);
         const table = view.table(entry.tableId);
         const { db, dialect } = await manager.data(entry.connectionId);
@@ -2141,7 +2155,8 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
         // A status move the app lists an undo for is taken back by that move: judged, stamped and told like any.
         if (entry.moveBack !== undefined) {
           spend();
-          return undoByMove(request, undone, entry, entry.moveBack);
+          const back = entry.moveBack;
+          return tried(() => undoByMove(request, undone, entry, back));
         }
         // A token issued before the table kept states: the rule decides now.
         if (takesStateBack(undone, entry.children, entry.links)) {
@@ -2157,10 +2172,10 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
          * the row was written must not stop it coming back, or a validation
          * becomes a data loss. The named escape is `uncheckedForUndo`.
          */
-        const prepared = await writes.beforeEach(hookAction, target, context, undoRows(entry), {
-          rules: false,
+        const { restored: restoredIds, written, changed, children: undoneChildren } = await tried(async () => {
+          const prepared = await writes.beforeEach(hookAction, target, context, undoRows(entry), { rules: false });
+          return executeUndo(target, entry, prepared, context, undone.rows);
         });
-        const { restored: restoredIds, written, changed, children: undoneChildren } = await executeUndo(target, entry, prepared, context, undone.rows);
         invalidateWidgetData(app, entry.connectionId, entry.tableId);
         /*
          * The removed rows of a table that keeps them (`crud/removals.ts`): a

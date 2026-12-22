@@ -12,6 +12,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 /** Every pool the module under test constructs, in construction order. */
 const pools: FakePool[] = [];
 
+/** The startup options a pooler refuses, and what the server says of its `lock_timeout` on a session we set none on. */
+let refuse: RegExp | null = null;
+let lockWait: { setting: string; source: string } | null = null;
+
 class FakePool extends EventEmitter {
   ended = false;
   connects = 0;
@@ -23,12 +27,13 @@ class FakePool extends EventEmitter {
   }
   async connect(): Promise<unknown> {
     this.connects += 1;
+    if (refuse?.test(this.options.options ?? '') === true) throw poolerRefusal();
     const failure = this.failNextConnect;
     if (failure !== null) {
       this.failNextConnect = null;
       throw failure;
     }
-    return { query: async () => ({ rows: [] }), release: () => undefined };
+    return { query: async () => ({ rows: lockWait === null ? [] : [lockWait] }), release: () => undefined };
   }
   async end(): Promise<void> {
     this.ended = true;
@@ -74,6 +79,7 @@ const DSN = 'postgres://user:pw@127.0.0.1:5432/db';
 describe('createQueryEngine pool error contract', () => {
   beforeEach(() => {
     pools.length = 0;
+    lockWait = { setting: '0', source: 'default' };
   });
 
   /**
@@ -125,41 +131,84 @@ describe('createQueryEngine pool error contract', () => {
   describe('the statement budget on the pool that reads rows', () => {
     // This pool was built bare while the adapter's carried rails since
     // M3, so a runaway CRUD query had no server-side bound at all.
-    it('sends the data role’s session settings', () => {
-      createQueryEngine({ role: 'data', dsn: DSN } as never);
-      expect(pools.at(0)!.options.options).toBe(ours('-c statement_timeout=15000 -c lock_timeout=10000'));
+    it('sends the data role’s session settings', async () => {
+      await acquireVia(createQueryEngine({ role: 'data', dsn: DSN } as never));
+      expect(pools.at(-1)!.options.options).toBe(ours('-c statement_timeout=15000 -c lock_timeout=10000'));
     });
 
-    it('honours an explicit statementTimeoutMs, floored', () => {
-      createQueryEngine({ role: 'data', dsn: DSN, statementTimeoutMs: 2500.9 } as never);
-      expect(pools.at(0)!.options.options).toBe(ours('-c statement_timeout=2500 -c lock_timeout=1666'));
+    it('honours an explicit statementTimeoutMs, floored', async () => {
+      await acquireVia(createQueryEngine({ role: 'data', dsn: DSN, statementTimeoutMs: 2500.9 } as never));
+      expect(pools.at(-1)!.options.options).toBe(ours('-c statement_timeout=2500 -c lock_timeout=1666'));
     });
 
-    it('carries no introspect-only limits — it is a data connection', () => {
-      createQueryEngine(DSN);
-      const options = String(pools.at(0)!.options.options);
+    it('carries no introspect-only limits — it is a data connection', async () => {
+      await acquireVia(createQueryEngine(DSN));
+      const options = String(pools.at(-1)!.options.options);
       expect(options).not.toContain('lock_timeout=2s');
       expect(options).not.toContain('idle_in_transaction_session_timeout');
     });
 
-    it('appends ours after an `options=` in the DSN, and strips it from the string', () => {
+    it('appends ours after an `options=` in the DSN, and strips it from the string', async () => {
       const dsn = `${DSN}?options=${encodeURIComponent('-c search_path=reporting')}`;
-      createQueryEngine({ role: 'data', dsn } as never);
-      expect(pools.at(0)!.options.connectionString).toBeUndefined();
-      expect(pools.at(0)!.options).toMatchObject({ host: '127.0.0.1', database: 'db' });
-      expect(pools.at(0)!.options.options).toBe(
+      await acquireVia(createQueryEngine({ role: 'data', dsn } as never));
+      expect(pools.at(-1)!.options.connectionString).toBeUndefined();
+      expect(pools.at(-1)!.options).toMatchObject({ host: '127.0.0.1', database: 'db' });
+      expect(pools.at(-1)!.options.options).toBe(
         ours('-c search_path=reporting -c statement_timeout=15000 -c lock_timeout=10000'),
       );
     });
   });
 
   describe('the wait for a lock', () => {
-    it.each(['-c lock_timeout=3s', '--lock-timeout=500 -c search_path=reporting', '-clock_timeout=0'])("keeps a wait the DSN's own options name (%s), and adds none over it", (own) => {
-      createQueryEngine(`${DSN}?options=${encodeURIComponent(own)}`);
+    it.each(['-c lock_timeout=3s', '--lock-timeout=500 -c search_path=reporting', '-clock_timeout=0'])("keeps a wait the DSN's own options name (%s), and adds none over it", async (own) => {
+      await acquireVia(createQueryEngine(`${DSN}?options=${encodeURIComponent(own)}`));
+      // Known from the DSN: the server is not asked.
+      expect(pools).toHaveLength(1);
       const options = String(pools.at(0)!.options.options);
       expect(options.startsWith(own)).toBe(true);
       expect(options.match(/lock[_-]timeout/g)).toHaveLength(1);
       expect(options).toContain('-c statement_timeout=15000');
+    });
+
+    it.each([
+      ['the role', { setting: '2000', source: 'user' }],
+      ['the database', { setting: '2000', source: 'database' }],
+      ['the role, to wait as long as it takes', { setting: '0', source: 'user' }],
+      ['the server', { setting: '4000', source: 'configuration file' }],
+    ])('keeps a wait the owner set on %s', async (_where, row) => {
+      lockWait = row;
+      await acquireVia(createQueryEngine(DSN));
+      expect(pools).toHaveLength(1);
+      expect(String(pools.at(0)!.options.options)).not.toContain('lock_timeout');
+    });
+
+    it.each([
+      ['nobody set one', { setting: '0', source: 'default' }],
+      ['the server only writes its default out', { setting: '0', source: 'configuration file' }],
+      ['the server does not say', null],
+    ])('sets its own where %s, asking once for all connections', async (_when, row) => {
+      lockWait = row;
+      const engine = createQueryEngine(DSN);
+      await Promise.all([acquireVia(engine), acquireVia(engine)]);
+      await acquireVia(engine);
+      expect(pools).toHaveLength(2);
+      expect(pools.at(0)!).toMatchObject({ connects: 1, ended: true });
+      expect(pools.at(1)!.options.options).toBe(ours('-c statement_timeout=15000 -c lock_timeout=10000'));
+    });
+
+    it('asks again when the first connection could not be made', async () => {
+      const engine = createQueryEngine(DSN);
+      pools.at(0)!.failNextConnect = Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNREFUSED' });
+      await expect(acquireVia(engine)).rejects.toThrow(/ECONNREFUSED/);
+      await acquireVia(engine);
+      expect(String(pools.at(-1)!.options.options)).toContain('lock_timeout=10000');
+    });
+
+    it('is the first to go where a pooler refuses it, and the budget and the zone stay', async () => {
+      refuse = /lock_timeout/;
+      await acquireVia(createQueryEngine(DSN));
+      refuse = null;
+      expect(pools.at(-1)!.options.options).toBe(ours('-c statement_timeout=15000'));
     });
 
     it('is always shorter than the statement budget', () => {
@@ -196,9 +245,10 @@ describe('createQueryEngine pool error contract', () => {
 
       await expect(acquireVia(engine)).resolves.toBeDefined();
 
-      expect(pools).toHaveLength(2);
       expect(pools.at(0)!.ended).toBe(true);
-      expect(pools.at(1)!.options.options).toBe('-c statement_timeout=15000 -c lock_timeout=10000');
+      expect(pools.at(1)!.options.options).toBe('-c statement_timeout=15000');
+      // Asked then, the wait for a lock joins it, and the zone stays away.
+      expect(pools.at(-1)!.options.options).toBe('-c statement_timeout=15000 -c lock_timeout=10000');
     });
   });
 

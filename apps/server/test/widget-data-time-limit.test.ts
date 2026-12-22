@@ -51,14 +51,15 @@ for (const [dialect, available] of SOURCE_LEGS.filter(([name]) => name !== 'sqli
     let db: Kysely<Record<string, never>>;
     let t: DataTestContext;
     let before: string;
+    let dsn = '';
 
     beforeAll(async () => {
       dir = await mkdtemp(join(tmpdir(), 'time-limit-'));
       const fresh = await freshSourceDatabase(dialect, dir, 'adminium_limit');
-      drop = fresh.drop;
+      ({ drop, dsn } = fresh);
       t = await buildDataTestApp();
       // A pool of ONE connection: whatever a figure leaves on it, the next statement sees.
-      const engine = await t.manager.provider(dialect).createQueryEngine({ role: 'data', dsn: fresh.dsn, poolMax: 1 });
+      const engine = await t.manager.provider(dialect).createQueryEngine({ role: 'data', dsn, poolMax: 1 });
       db = new Kysely<Record<string, never>>({ dialect: engine.dialect as KyselyDialect });
       await sql`create table t (x integer not null)`.execute(db);
       await sql`insert into t (x) values (1)`.execute(db);
@@ -115,13 +116,24 @@ for (const [dialect, available] of SOURCE_LEGS.filter(([name]) => name !== 'sqli
     }, 30_000);
 
     if (dialect === 'postgres') {
-      it("waits for a lock as long as the figure may take, and leaves the session's shorter wait as it was", async () => {
-        const lockWait = async (): Promise<string> => String((await sql<{ v: string }>`select current_setting('lock_timeout') as v`.execute(db)).rows[0]?.v);
-        const session = await lockWait();
-        expect(session).toBe('10s');
-        const inside = await withFigureLimit(db, 5_000, async (run) => (await run(db.selectNoFrom(sql<string>`current_setting('lock_timeout')`.as('v'))))[0]?.v);
-        expect(inside).toBe('0');
-        expect(await lockWait()).toBe(session);
+      it("takes too long when it waits for a table being changed, in the session's own wait for a lock", async () => {
+        const other = await t.manager.provider(dialect).createQueryEngine({ role: 'data', dsn, poolMax: 1 });
+        const owner = new Kysely<Record<string, never>>({ dialect: other.dialect as KyselyDialect });
+        try {
+          await sql`set lock_timeout = '300ms'`.execute(db);
+          await owner.transaction().execute(async (trx) => {
+            await sql`lock table t in access exclusive mode`.execute(trx);
+            const started = Date.now();
+            const error = await withFigureLimit(db, 10_000, (run) => run(db.selectFrom('t' as never).select(sql<number>`x`.as('x')))).catch((caught: unknown) => caught);
+            expect(error).toBeInstanceOf(FigureTooSlowError);
+            // The wait somebody set is the one that counts, not the figure's limit.
+            expect(Date.now() - started).toBeLessThan(5_000);
+          });
+          expect(String((await sql<{ v: string }>`select current_setting('lock_timeout') as v`.execute(db)).rows[0]?.v)).toBe('300ms');
+        } finally {
+          await sql`reset lock_timeout`.execute(db);
+          await owner.destroy();
+        }
       }, 30_000);
 
       it('reads in a transaction that writes nothing', async () => {

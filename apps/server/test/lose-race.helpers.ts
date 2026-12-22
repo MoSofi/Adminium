@@ -5,7 +5,7 @@
  * MySQL 1213, SQLite SQLITE_BUSY), once. For the tests of how each door tells
  * a lost race: a moment's wait, never a refusal. `time`: the statement was cut
  * off for running too long instead (Postgres 57014, MySQL 3024; SQLite has no
- * such limit).
+ * such limit). `afterMs`: the statement fails only then, as one that waited.
  */
 import { createRequire } from 'node:module';
 
@@ -21,7 +21,7 @@ const mysqlBase = Object.getPrototypeOf(mysql.Connection.prototype) as { query: 
 const mysqlQuery = mysqlBase.query;
 
 /** The engine giving this write up in a lock race, once, at the statement that matches `pattern`. */
-export function loseRaceAt(dialect: string, pattern: RegExp, how: 'race' | 'time' = 'race'): () => void {
+export function loseRaceAt(dialect: string, pattern: RegExp, how: 'race' | 'time' = 'race', afterMs = 0): () => void {
   const pgError = how === 'race' ? Object.assign(new Error('deadlock detected'), { code: '40P01' }) : Object.assign(new Error('canceling statement due to statement timeout'), { code: '57014' });
   const mysqlError =
     how === 'race'
@@ -39,7 +39,7 @@ export function loseRaceAt(dialect: string, pattern: RegExp, how: 'race' | 'time
   if (dialect === 'postgres') {
     const spy = vi.spyOn(pg.Client.prototype, 'query').mockImplementation(function (this: pg.Client, ...args: unknown[]) {
       const sql = typeof args[0] === 'string' ? args[0] : (args[0] as { text?: unknown } | undefined)?.text;
-      if (hit(sql)) return Promise.reject(pgError);
+      if (hit(sql)) return new Promise((_resolve, reject) => setTimeout(() => reject(pgError), afterMs));
       return (pgQuery as (...a: unknown[]) => unknown).apply(this, args);
     } as never);
     return () => spy.mockRestore();
@@ -48,7 +48,7 @@ export function loseRaceAt(dialect: string, pattern: RegExp, how: 'race' | 'time
     const sql = typeof args[0] === 'string' ? args[0] : (args[0] as { sql?: unknown } | undefined)?.sql;
     const done = args.find((arg) => typeof arg === 'function') as ((error: unknown) => void) | undefined;
     if (hit(sql) && done !== undefined) {
-      process.nextTick(() => done(mysqlError));
+      setTimeout(() => done(mysqlError), afterMs);
       return undefined;
     }
     return mysqlQuery.apply(this, args);

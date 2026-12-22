@@ -6,11 +6,14 @@
  * row held longer ended the write as a statement cut off: a 500. The wait now
  * has its own, shorter limit, and a write cut off all the same (Postgres's
  * budget, a limit an operator set on MySQL) answers as a lost race does: 409
- * `WRITE_CONFLICT`, `retry: true`, nothing written, and the same write goes
- * through once the row is free.
+ * `WRITE_CONFLICT`, nothing written, and the same write goes through once the
+ * row is free. Only a lost race says `retry: true`: a statement that needs more
+ * than its time would be cut off again.
  *
- * A slow read is no clash and keeps its own answer. The shorter wait is the
- * data sessions' own: a table change sets its two limits for itself, and a
+ * A read is no clash: a slow one keeps its own answer, one that met a table
+ * being changed has words of its own. An undo that was given up can be tried
+ * again. A wait the owner set on the database stays theirs. The shorter wait is
+ * the data sessions' own: a table change sets its two limits for itself, and a
  * connection goes back to the pool as it came.
  */
 import { sql } from 'kysely';
@@ -18,6 +21,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { runIntrospection } from '../src/connections/introspect.js';
 import { sessionRails } from '../src/schema-ddl/compile.js';
+import { loseRaceAt } from './lose-race.helpers.js';
 import { LEGS, said, wholeServer, type Reply, type WholeServer } from './whole-server.helpers.js';
 
 vi.mock('../src/version.js', () => ({ APP_VERSION: '0.3.28' }));
@@ -57,14 +61,13 @@ function till(): Record<string, unknown> {
   };
 }
 
-const errorOf = (res: Reply): { code?: string; message?: string; details?: { retry?: boolean } } => (res.json() as { error?: Record<string, never> }).error ?? {};
+const errorOf = (res: Reply): { code?: string; message?: string; details?: { retry?: boolean; reason?: string } } => (res.json() as { error?: Record<string, never> }).error ?? {};
 
-/** Another writer: a connection of its own that holds the sale until it is let go. */
-async function holdSale(s: WholeServer): Promise<() => Promise<void>> {
+/** Another writer: a connection of its own that holds the sale (or what `statement` holds) until it is let go. */
+async function holdSale(s: WholeServer, statement = 'select * from till_sales where id = 1 for update'): Promise<() => Promise<void>> {
   const named = await s.rows(`select ${s.dialect === 'postgres' ? 'current_database()' : 'database()'} as name`);
   const dsn = new URL((s.dialect === 'postgres' ? process.env.TEST_POSTGRES_URL : process.env.TEST_MYSQL_URL) as string);
   dsn.pathname = `/${String(named[0]!['name'])}`;
-  const statement = 'select * from till_sales where id = 1 for update';
   if (s.dialect === 'postgres') {
     const { Client } = await import('pg');
     const other = new Client({ connectionString: dsn.toString() });
@@ -96,7 +99,8 @@ for (const [dialect, reachable] of LEGS.filter(([name]) => name !== 'sqlite')) {
 
     beforeAll(async () => {
       s = await wholeServer(dialect, till());
-      await s.rows(`insert into till_sales (id, title, total, paid, due) values (1, 'Lamp', 100, 0, 100)`);
+      // The first row, so number 1.
+      await s.rows(`insert into till_sales (title, total, paid, due) values ('Lamp', 100, 0, 100)`);
     }, 180_000);
     afterAll(async () => {
       await s?.close();
@@ -110,6 +114,25 @@ for (const [dialect, reachable] of LEGS.filter(([name]) => name !== 'sqlite')) {
       expect(Number((await s.rows('select due from till_sales where id = 1'))[0]!['due'])).toBe(90);
     };
 
+    it.each(['race', 'time'] as const)('gives an undo that was given up back (%s): the row can still be put back', async (how) => {
+      const made = await s.make('owner', 'sales', { title: 'Shelf' });
+      const key = String((made.json() as { data: { id: unknown } }).data.id);
+      const gone = await s.send('owner', 'DELETE', `${url('sales')}/${key}`);
+      expect(said(gone), gone.body).toBe('ok');
+      const token = (gone.json() as { undoToken?: string; data?: { undoToken?: string } }).undoToken ?? (gone.json() as { data: { undoToken: string } }).data.undoToken;
+      const undo = () => s.send('owner', 'POST', `/api/v1/data/undo/${token}`);
+      const restore = loseRaceAt(dialect, /insert into \S*till_sales/i, how);
+      const lost = await undo();
+      restore();
+      expect(said(lost), lost.body).toBe('409 WRITE_CONFLICT');
+      expect(errorOf(lost).details).toEqual(how === 'race' ? { retry: true } : { reason: 'OUT_OF_TIME' });
+      const again = await undo();
+      expect(said(again), again.body).toBe('ok');
+      expect(await s.rows(`select title from till_sales where id = ${key}`)).toEqual([{ title: 'Shelf' }]);
+      // Used now, and gone.
+      expect((await undo()).statusCode).toBe(404);
+    });
+
     if (dialect === 'postgres') {
       it('ends the wait before the statement is cut off, says so, and writes nothing', async () => {
         const free = await holdSale(s);
@@ -118,11 +141,12 @@ for (const [dialect, reachable] of LEGS.filter(([name]) => name !== 'sqlite')) {
           const alone = await pay();
           expect(Date.now() - started).toBeLessThan(14_500);
           expect(errorOf(alone).message).toBe('Someone else changed this at the same moment. Try again.');
-          // Several at once wait in line, one wait after another: the last may be cut off for its time, and is told the same.
+          // Several at once wait in line, one wait after another: the last may be cut off for its time, and is told so.
           for (const res of [alone, ...(await Promise.all([pay(), payWithTheSale(), s.change('owner', 'sales', 1, { title: 'Lamps' })]))]) {
             expect(said(res), res.body).toBe('409 WRITE_CONFLICT');
-            expect(errorOf(res).details?.retry).toBe(true);
+            expect([{ retry: true }, { reason: 'OUT_OF_TIME' }]).toContainEqual(errorOf(res).details);
           }
+          expect(errorOf(alone).details?.retry).toBe(true);
         } finally {
           await free();
         }
@@ -138,10 +162,40 @@ for (const [dialect, reachable] of LEGS.filter(([name]) => name !== 'sqlite')) {
         await runIntrospection({ manager: s.manager, meta: s.meta, connectionId: s.connectionId });
         const [written, read] = await Promise.all([s.make('owner', 'sales', { title: 'Slow' }), s.get('owner', `/api/v1/data/${s.connectionId}/public.slow_sales`)]);
         expect(said(written), written.body).toBe('409 WRITE_CONFLICT');
-        expect(errorOf(written)).toMatchObject({ message: 'The database was too busy, so nothing was saved. Try again in a moment.', details: { retry: true } });
+        expect(errorOf(written)).toMatchObject({ message: 'The database did not finish this in time, so nothing was saved. Try again in a moment, or change fewer rows at once.', details: { reason: 'OUT_OF_TIME' } });
         // As before: a read that took too long is not a clash with somebody.
         expect(read.statusCode, read.body).toBeGreaterThanOrEqual(500);
         expect(errorOf(read).code).not.toBe('WRITE_CONFLICT');
+      }, 60_000);
+
+      it('tells a read that met a table being changed so, and never that somebody changed the same thing', async () => {
+        const free = await holdSale(s, 'lock table till_sales in access exclusive mode');
+        try {
+          for (const res of await Promise.all([s.get('owner', url('sales')), s.get('owner', `${url('sales')}/1`)])) {
+            expect(said(res), res.body).toBe('503 READ_BUSY');
+            expect(errorOf(res)).toMatchObject({ message: 'This is being changed at this moment. Look again shortly.', details: { retry: true } });
+          }
+        } finally {
+          await free();
+        }
+        expect(said(await s.get('owner', url('sales')))).toBe('ok');
+      }, 60_000);
+
+      it('leaves a wait the owner set on the database as it is', async () => {
+        const [{ name } = { name: '' }] = await s.rows('select current_database() as name');
+        await s.rows(`alter database ${String(name)} set lock_timeout = '1500ms'`);
+        await s.manager.disposeAll();
+        const free = await holdSale(s);
+        try {
+          expect((await s.rows(`select current_setting('lock_timeout') as wait`))[0]!['wait']).toBe('1500ms');
+          const started = Date.now();
+          expect(said(await pay())).toBe('409 WRITE_CONFLICT');
+          expect(Date.now() - started).toBeLessThan(8_000);
+        } finally {
+          await free();
+          await s.rows(`alter database ${String(name)} reset lock_timeout`);
+          await s.manager.disposeAll();
+        }
       }, 60_000);
 
       it('keeps the shorter wait to itself: a table change has its own limits, and the connection comes back as it was', async () => {
@@ -180,7 +234,7 @@ for (const [dialect, reachable] of LEGS.filter(([name]) => name !== 'sqlite')) {
           // MySQL limits reads alone: here the read that takes the sale's row before its balance moves.
           const res = await pay();
           expect(said(res), res.body).toBe('409 WRITE_CONFLICT');
-          expect(errorOf(res).details?.retry).toBe(true);
+          expect(errorOf(res).details).toEqual({ reason: 'OUT_OF_TIME' });
         } finally {
           clearTimeout(late);
           await free().catch(() => undefined);

@@ -261,9 +261,10 @@ describe('a write cut off for its time → 409 WRITE_CONFLICT, and no lost race'
   const cutOff = [
     { code: '57014', message: 'canceling statement due to statement timeout', severity: 'ERROR' },
     { code: 'ER_QUERY_TIMEOUT', errno: 3024, sqlState: 'HY000', message: 'Query execution was interrupted, maximum statement execution time exceeded' },
+    { code: 'ER_STATEMENT_TIMEOUT', errno: 1969, sqlState: '70100', message: 'Query execution was interrupted (max_statement_time exceeded)' },
   ];
 
-  it.each(cutOff)('$code may be sent again, in words that blame nobody', (error) => {
+  it.each(cutOff)('$code is told in words that blame nobody, and asks nobody to repeat it', (error) => {
     expect(isStatementCutOff(error)).toBe(true);
     // Never one: whoever repeats a lost race by itself would run the slow statement again and again.
     expect(isWriteConflict(error)).toBe(false);
@@ -274,7 +275,8 @@ describe('a write cut off for its time → 409 WRITE_CONFLICT, and no lost race'
       told = caught;
     }
     expect(told).toBeInstanceOf(ConflictError);
-    expect(told).toMatchObject({ statusCode: 409, code: 'WRITE_CONFLICT', details: { retry: true }, message: 'The database was too busy, so nothing was saved. Try again in a moment.' });
+    expect(told).toMatchObject({ statusCode: 409, code: 'WRITE_CONFLICT', message: 'The database did not finish this in time, so nothing was saved. Try again in a moment, or change fewer rows at once.' });
+    expect((told as ConflictError).details).toEqual({ reason: 'OUT_OF_TIME' });
   });
 });
 

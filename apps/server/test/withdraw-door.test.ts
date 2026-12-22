@@ -15,6 +15,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { school } from '../../../packages/manifest/test/courses-fixture.js';
 import { installInvoicing, LEGS, type InvoicingHarness } from './invoicing-install.helpers.js';
+import { loseRaceAt } from './lose-race.helpers.js';
 import { guest, mailReady } from './person-fixture.js';
 import { servePublic, type Served } from './public-lane.helpers.js';
 
@@ -187,4 +188,30 @@ describe.each(LEGS)('a buyer withdraws from their purchase — %s', (dialect, av
     expect((await withdrawals()).map((row) => row[0])).toEqual([1, 2]);
     expect((await h.rows(`select status from purchases where id = 5`))[0]!['status']).toBe('paid');
   });
+
+  it.skipIf(!available)('is made again after a lost race, and never after a write that used its time up', async () => {
+    const more = (id: number) => h.rows(`insert into purchases (id, person_id, course_id, kind, total, balance, status, paid_at, start_now_at, sessions, sessions_had, kept, refund) select ${String(id)}, person_id, course_id, kind, total, balance, 'paid', paid_at, start_now_at, sessions, sessions_had, kept, total from purchases where id = 6`);
+    const written = async (id: number) => (await withdrawals()).some((row) => row[0] === id);
+    const withLoss = async (id: number, how: 'race' | 'time', afterMs = 0) => {
+      // A purchase that bought credits is held while it is withdrawn; this one bought none, so the hold is played.
+      const hold = vi.spyOn(shop.composed.app.bookKeep, 'holdSale').mockImplementation((_place, held) => held({ settle: async () => undefined, clear: async () => undefined } as never));
+      const restore = loseRaceAt(dialect, /insert into \S*withdrawals/i, how, afterMs);
+      const res = await withdraw(id);
+      restore();
+      hold.mockRestore();
+      return reason(res);
+    };
+    await more(7);
+    expect(await withLoss(7, 'race')).toMatch(/^201/);
+    // SQLite cuts nothing off, and its driver waits before it says so.
+    if (dialect === 'sqlite') return;
+    await more(8);
+    // Cut off for its time: it would run as long again.
+    expect(await withLoss(8, 'time')).toBe('409 PUBLIC_SLOT_BUSY');
+    expect(await written(8)).toBe(false);
+    // A wait that ran out: no second one while everybody else waits for this purchase.
+    expect(await withLoss(8, 'race', 5_200)).toBe('409 PUBLIC_SLOT_BUSY');
+    expect(await written(8)).toBe(false);
+    expect((await withdraw(8)).statusCode).toBe(201);
+  }, 60_000);
 });

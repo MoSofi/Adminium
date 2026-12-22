@@ -256,7 +256,7 @@ export async function wholeServer(
     manager,
     connectionId: connection.id,
     t,
-    rows: async (statement) => (await sql.raw<Record<string, unknown>>(statement).execute(handle.db)).rows,
+    rows: async (statement) => (await sql.raw<Record<string, unknown>>(statement).execute((await manager.data(connection.id)).db)).rows,
     cookie,
     ids,
     get,

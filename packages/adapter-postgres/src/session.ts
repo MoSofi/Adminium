@@ -123,6 +123,20 @@ export function optionsNameLockTimeout(options: string | null): boolean {
   return options !== null && /(?:^|\s)(?:-c\s*|--)lock[_-]timeout\s*=/i.test(options);
 }
 
+/** Where a setting comes from when somebody set it for this role or database, or on the way in. */
+const SET_FOR_US: ReadonlySet<string> = new Set(['database', 'user', 'database user', 'client']);
+
+/**
+ * Whether a session's `lock_timeout` (its row of `pg_settings`, read on a
+ * session we set none on) is the owner's word: set for the role or the
+ * database, a 0 there included ("wait as long as it takes"), or any wait at
+ * all in the server's own configuration, where a 0 is only its default
+ * written out.
+ */
+export function isOwnersLockWait(row: { setting: string; source: string } | undefined): boolean {
+  return row !== undefined && (SET_FOR_US.has(row.source) || row.setting !== '0');
+}
+
 /**
  * The session settings, in both shapes: the startup-packet form (zero round
  * trips, preferred) and the `SET LOCAL` prelude used when a pooler refuses
