@@ -40,6 +40,21 @@ export function workshopWithStages(change: (doc: Doc) => void = () => undefined)
   doc['statusPages'][0].lines.show.push({ column: 'stage', label: { 'en-US': 'State', 'de-DE': 'Stand' } });
   // The page closes by a moment it does not show, which not everybody may read.
   delete doc['statusPages'][0].steps.path[3].at;
+  // Three bikes brought at once: one page of the visit, a line for each bike with steps of its own.
+  const { steps } = doc['statusPages'][0];
+  doc['requiredSchema'].tables.splice(1, 0, { ref: 'visits', keyField: 'id', columns: [{ ref: 'id', type: 'int', role: 'pk' }, { ref: 'customer_id', type: 'fk', references: 'customers', nullable: true }, { ref: 'total', type: 'money', scale: 2, nullable: true }, { ref: 'collected_at', type: 'timestamptz', nullable: true }] });
+  doc['requiredSchema'].tables.find((table: Doc) => table['ref'] === 'jobs').columns.push({ ref: 'visit_id', type: 'fk', references: 'visits', nullable: true });
+  doc['roles'][0].permissions.push('table:@visits:read', 'table:@visits:update');
+  doc['roles'][1].permissions.push('table:@visits:read');
+  doc['statusPages'].push({
+    id: 'visit',
+    table: 'visits',
+    title: { 'en-US': 'Your visit', 'de-DE': 'Ihr Besuch' },
+    show: [{ column: 'total', label: { 'en-US': 'Total', 'de-DE': 'Summe' } }],
+    lines: { table: 'jobs', via: 'visit_id', steps: structuredClone(steps), show: [{ column: 'bike', label: { 'en-US': 'Bike', 'de-DE': 'Fahrrad' } }, { column: 'total', label: { 'en-US': 'Price', 'de-DE': 'Preis' } }] },
+    person: 'customer_id',
+    until: { after: 'collected_at' },
+  });
   doc['modules'] = [{ id: 'parts-list', label: { 'en-US': 'Parts' }, default: 'on' }];
   parts.module = 'parts-list';
   doc['roles'].push({ key: 'greeter', name: 'Greeter', permissions: ['table:@jobs:read', 'table:@parts:read', 'page:@workshop-jobs:view'], limits: { jobs: { readable: doc['requiredSchema'].tables.find((table: Doc) => table['ref'] === 'jobs').columns.map((column: Doc) => String(column['ref'])).filter((ref: string) => ref !== 'total') } } });

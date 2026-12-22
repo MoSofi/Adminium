@@ -22,6 +22,7 @@ const TYPES: Readonly<Record<string, string>> = { '.js': 'text/javascript', '.cs
 const LIVE = 'a'.repeat(32);
 const STOPPED = 'b'.repeat(32);
 const DEAD = 'c'.repeat(32);
+const VISIT = 'd'.repeat(32);
 const BUSINESS = { name: 'Spoke & Wrench', legalName: 'Spoke & Wrench Ltd', email: 'hello@bikes.example', privacyNotice: null, hasLogo: false };
 
 const say = (ar: boolean, en: string, arabic: string): string => (ar ? arabic : en);
@@ -31,6 +32,7 @@ function answer(token: string, language: string): { status: number; json: unknow
   if (token === DEAD) return { status: 404, json: { error: 'unavailable' } };
   const ar = language === 'ar-EG';
   const booked = { label: say(ar, 'Booked in', 'تم التسجيل'), state: 'done', at: { kind: 'moment', value: '2026-11-02T08:10:00.000Z' } };
+  if (token === VISIT) return { status: 200, json: visit(ar, language, booked) };
   return {
     status: 200,
     json: {
@@ -63,6 +65,32 @@ function answer(token: string, language: string): { status: number; json: unknow
           ],
           more: false,
         },
+      },
+    },
+  };
+}
+
+/** Two bikes under one link, each with steps of its own. */
+function visit(ar: boolean, language: string, booked: unknown): unknown {
+  const own = (label: string, at: string | null) => [booked, { label, state: 'now', at: at === null ? null : { kind: 'moment', value: at } }, { label: say(ar, 'Collected', 'تم الاستلام'), state: 'next', at: null }];
+  return {
+    business: BUSINESS,
+    accent: 'teal',
+    language,
+    languages: ['en-US', 'ar-EG'],
+    zone: 'Europe/Berlin',
+    status: {
+      title: say(ar, 'Your visit', 'زيارتك'),
+      steps: [],
+      show: [{ label: say(ar, 'Total', 'الإجمالي'), value: { kind: 'money', value: '205', currency: 'EUR' } }],
+      lines: {
+        labels: [say(ar, 'Bike', 'الدراجة'), say(ar, 'Number', 'الرقم'), say(ar, 'Price', 'السعر')],
+        rows: [
+          [text(say(ar, 'Black cargo bike', 'دراجة شحن سوداء')), text('R-1036'), { kind: 'money', value: '163', currency: 'EUR' }],
+          [text('Zweispurlastenfahrradsonderanfertigung'), text('R-1037'), { kind: 'money', value: '42', currency: 'EUR' }],
+        ],
+        steps: [own(say(ar, 'Waiting for a part', 'في انتظار قطعة'), null), own(say(ar, 'Ready to collect', 'جاهز للاستلام'), '2026-11-04T15:30:00.000Z')],
+        more: false,
       },
     },
   };
@@ -128,11 +156,13 @@ test('a row’s status page, its cancelled one and a dead link: light and dark, 
         const asked: string[] = [];
         await serve(page, asked);
         const at = `${colorScheme}, ${String(viewport.width)}, ${lang}`;
-        for (const [name, token] of [['repair', LIVE], ['cancelled', STOPPED], ['dead', DEAD]] as const) {
+        for (const [name, token] of [['repair', LIVE], ['cancelled', STOPPED], ['visit', VISIT], ['dead', DEAD]] as const) {
           // Another fragment alone is no new page: leave first.
           await page.goto('about:blank');
           await page.goto(`${ORIGIN}/x/status?lang=${lang}#${token}`);
           await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+          // One bike opened, the other not.
+          if (token === VISIT) await page.locator('.x-status-lines summary').first().click();
           if (token !== DEAD) {
             await expect(page.locator('html')).toHaveAttribute('dir', lang === 'ar-EG' ? 'rtl' : 'ltr');
             // Told on the business's clock, wherever the reader is, and said so.
@@ -156,11 +186,11 @@ test('a row’s status page, its cancelled one and a dead link: light and dark, 
           if (SHOTS !== '') await page.screenshot({ path: join(SHOTS, `status-${name}-${at.replace(/[ ,]+/g, '-')}.png`), fullPage: true });
         }
         // The token is behind the #: no request's address ever holds one.
-        for (const url of asked) for (const token of [LIVE, STOPPED, DEAD]) expect(new URL(url).pathname + new URL(url).search).not.toContain(token);
+        for (const url of asked) for (const token of [LIVE, STOPPED, VISIT, DEAD]) expect(new URL(url).pathname + new URL(url).search).not.toContain(token);
         await context.close();
       }
     }
   }
-  expect(states).toBe(2 * 2 * 2 * 3);
+  expect(states).toBe(2 * 2 * 2 * 4);
   expect(failures.join('\n\n')).toBe('');
 });

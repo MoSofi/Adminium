@@ -10,6 +10,7 @@
  */
 export default {
   "steps": "Průběh",
+  "allSteps": "Všechny kroky",
   "state": {
     "done": "Hotovo",
     "now": "Nyní",

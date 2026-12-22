@@ -10,6 +10,7 @@
  */
 export default {
   "steps": "سير العمل",
+  "allSteps": "كل المراحل",
   "state": {
     "done": "تم",
     "now": "الآن",

@@ -51,6 +51,17 @@ const stepSchema = z
   })
   .strict();
 
+const stepsSchema = z
+  .object({
+    column: refSchema,
+    /** The way of a row that goes well, in order. */
+    path: z.array(stepSchema).min(1).max(10),
+    /** Where it ends otherwise: cancelled, not delivered. */
+    stopped: z.array(stepSchema).min(1).max(6).optional(),
+  })
+  .strict();
+export type StatusSteps = z.infer<typeof stepsSchema>;
+
 const shownSchema = z
   .object({
     column: refSchema,
@@ -69,18 +80,11 @@ export const statusPageSchema = z
     /** The table one row of which a link opens. */
     table: refSchema,
     title: labelsSchema,
-    steps: z
-      .object({
-        column: refSchema,
-        /** The way of a row that goes well, in order. */
-        path: z.array(stepSchema).min(1).max(10),
-        /** Where it ends otherwise: cancelled, not delivered. */
-        stopped: z.array(stepSchema).min(1).max(6).optional(),
-      })
-      .strict(),
+    /** How far the row is. Left out where its lines say it, each of itself: a visit with three bikes. */
+    steps: stepsSchema.optional(),
     show: z.array(shownSchema).min(1).max(16).optional(),
-    /** Rows of a child table under it: the parcels, the parts. */
-    lines: z.object({ table: refSchema, via: refSchema, show: z.array(shownSchema).min(1).max(5) }).strict().optional(),
+    /** Rows of a child table under it: the parcels, the parts, each with its own `steps` where it has any. */
+    lines: z.object({ table: refSchema, via: refSchema, steps: stepsSchema.optional(), show: z.array(shownSchema).min(1).max(5) }).strict().optional(),
     /** The column holding the reader's language. */
     language: refSchema.optional(),
     /** Whose row it is: a link of the row. Named, a link stops as soon as the row is somebody else's. */
@@ -141,11 +145,15 @@ function personalHere(table: StatusTable, ref: string): boolean {
 export function statusPageColumns(page: StatusPage): { table: string; column: string }[] {
   const shown = (table: string, entries: readonly StatusShown[]) => entries.flatMap((entry) => [entry.column, ...(entry.to === undefined ? [] : [entry.to])].map((column) => ({ table, column })));
   return [
-    { table: page.table, column: page.steps.column },
-    ...[...page.steps.path, ...(page.steps.stopped ?? [])].flatMap((step) => (step.at === undefined ? [] : [{ table: page.table, column: step.at }])),
+    ...stepColumns(page.steps).map((column) => ({ table: page.table, column })),
     ...shown(page.table, page.show ?? []),
-    ...(page.lines === undefined ? [] : shown(page.lines.table, page.lines.show)),
+    ...(page.lines === undefined ? [] : [...stepColumns(page.lines.steps).map((column) => ({ table: page.lines!.table, column })), ...shown(page.lines.table, page.lines.show)]),
   ];
+}
+
+/** The columns steps are read from: the choice, and when each was reached. */
+export function stepColumns(steps: StatusSteps | undefined): string[] {
+  return steps === undefined ? [] : [steps.column, ...[...steps.path, ...(steps.stopped ?? [])].flatMap((step) => (step.at === undefined ? [] : [step.at]))];
 }
 
 /** The personal columns the pages of a manifest show to whoever holds a link, by page: what the owner is told before an install or an update. */
@@ -203,23 +211,29 @@ export function statusPageIssues(m: StatusManifest, index: TableIndex): Referenc
         if (from !== undefined && to !== undefined && (from.type !== to.type || !window(from.type))) issue([...path, i, 'to'], `a window runs between two times, two days or two moments: "${entry.column}" is ${from.type} and "${entry.to}" is ${to.type}`);
       });
 
+    const stepped = (table: string, steps: StatusSteps, path: (string | number)[]) => {
+      const choice = column(table, steps.column, [...path, 'column'], (c) => c.type === 'enum', 'a choice of states');
+      if (choice !== undefined && personalHere(tables.get(table)!, steps.column)) issue([...path, 'column'], `"${table}.${steps.column}" holds personal data: it is no step of a page anyone with the link reads`);
+      const taken = new Set<string>();
+      for (const part of ['path', 'stopped'] as const) {
+        (steps[part] ?? []).forEach((step, s) => {
+          for (const value of step.in) {
+            if (choice?.type === 'enum' && !(choice.enum ?? []).includes(value)) issue([...path, part, s, 'in'], `"${value}" is not one of "${steps.column}"'s values`);
+            if (taken.has(value)) issue([...path, part, s, 'in'], `"${value}" is a step already`);
+            taken.add(value);
+          }
+          if (step.at !== undefined && column(table, step.at, [...path, part, s, 'at'], moment, 'a day or a moment') !== undefined) readable(table, step.at, [...path, part, s, 'at'], false);
+        });
+      }
+    };
+
     if (closed(page.table, ['table'])) return;
-    const steps = column(page.table, page.steps.column, ['steps', 'column'], (c) => c.type === 'enum', 'a choice of states');
-    if (steps !== undefined && personalHere(tables.get(page.table)!, page.steps.column)) issue(['steps', 'column'], `"${page.table}.${page.steps.column}" holds personal data: it is no step of a page anyone with the link reads`);
-    const taken = new Set<string>();
-    for (const part of ['path', 'stopped'] as const) {
-      (page.steps[part] ?? []).forEach((step, s) => {
-        for (const value of step.in) {
-          if (steps?.type === 'enum' && !(steps.enum ?? []).includes(value)) issue(['steps', part, s, 'in'], `"${value}" is not one of "${page.steps.column}"'s values`);
-          if (taken.has(value)) issue(['steps', part, s, 'in'], `"${value}" is a step already`);
-          taken.add(value);
-        }
-        if (step.at !== undefined && column(page.table, step.at, ['steps', part, s, 'at'], moment, 'a day or a moment') !== undefined) readable(page.table, step.at, ['steps', part, s, 'at'], false);
-      });
-    }
+    if (page.steps !== undefined) stepped(page.table, page.steps, ['steps']);
+    else if (page.lines?.steps === undefined) issue(['steps'], 'a status page says how far something is: give the row "steps", or its lines');
     shown(page.table, page.show ?? [], ['show']);
     if (page.lines !== undefined && !closed(page.lines.table, ['lines', 'table'])) {
       column(page.lines.table, page.lines.via, ['lines', 'via'], (c) => c.type === 'fk' && c.references === page.table, `a link to "${page.table}"`);
+      if (page.lines.steps !== undefined) stepped(page.lines.table, page.lines.steps, ['lines', 'steps']);
       shown(page.lines.table, page.lines.show, ['lines', 'show']);
     }
     if (page.language !== undefined) column(page.table, page.language, ['language'], (c) => c.type === 'text' || c.type === 'enum', 'a text or a choice');

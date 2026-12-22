@@ -173,14 +173,14 @@ li[data-state="next"] .x-status-label {
   color: var(--fg-muted);
 }
 
-.x-status-lines li {
+.x-status-lines > li {
   display: grid;
-  grid-template: "name price" auto "about beside" auto "foot foot" auto / minmax(0, 1fr) auto;
+  grid-template: "name price" auto "about beside" auto "steps steps" auto "foot foot" auto / minmax(0, 1fr) auto;
   padding-block: 12px;
   border-block-start: 1px solid var(--border);
 }
 
-.x-status-lines li:last-child {
+.x-status-lines > li:last-child {
   padding-block-end: 0;
 }
 
@@ -221,6 +221,60 @@ li[data-state="next"] .x-status-label {
 .x-status-line-about dd {
   margin: 0;
   overflow-wrap: anywhere;
+}
+
+.x-status-line-steps {
+  grid-area: steps;
+  margin-block-start: 8px;
+}
+
+.x-status-line-steps > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  list-style: none;
+  cursor: pointer;
+}
+
+.x-status-line-steps > summary::-webkit-details-marker {
+  display: none;
+}
+
+.x-status-line-now {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding-inline-start: 10px;
+  border-inline-start: 3px solid var(--accent);
+}
+
+.x-status-line-now[data-state="stopped"] {
+  border-color: var(--fg-muted);
+}
+
+.x-status-line-now .x-status-label {
+  font-weight: 700;
+}
+
+.x-status-line-all {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  font-size: var(--status-small);
+  color: var(--fg-muted);
+  text-decoration: underline;
+}
+
+.x-status-line-steps[open] .x-icon.lucide-chevron-down {
+  transform: rotate(180deg);
+}
+
+.x-status-line-steps > .x-status-steps {
+  margin-block-start: 10px;
 }
 
 .x-status-note {

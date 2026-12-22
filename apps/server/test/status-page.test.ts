@@ -90,6 +90,38 @@ describe.each(LEGS)('a status page by private link — %s', (dialect, available)
     await w.set('jobs', 1, { lang: null });
   });
 
+  it.skipIf(!available)('is one page for a visit with several bikes: each with its own steps and price, and no other visit\'s', async () => {
+    const visits = await w.id('visits');
+    const ask = (who: Parameters<StatusWorld['call']>[0], visit: number) => w.call(who, 'POST', 'status-links', { connection: w.h.connectionId, table: visits, row: String(visit) });
+    await w.insert('visits', { id: 1, customer_id: 1, total: '120.50' });
+    await w.insert('visits', { id: 2, customer_id: 2, total: '15.00' });
+    const red = await job({ visit_id: 1, bike: 'Red one', state: 'ready', ready_at: '2026-11-04T15:30:00Z', total: '80.50' });
+    await job({ visit_id: 1, bike: 'Blue one', state: 'working', total: '40.00' });
+    await job({ visit_id: 1, bike: 'Old one', state: 'cancelled', total: null });
+    await job({ visit_id: 2, customer_id: 2, bike: 'Ben\'s own', state: 'waiting', total: '15.00' });
+    const res = await ask('desk', 1);
+    expect(res.statusCode, res.body).toBe(200);
+    const token = tokenIn(res.json().data.link);
+    const drawn = (await w.open(token)).json().status;
+    expect(drawn.steps).toEqual([]);
+    expect(Number(drawn.show[0].value.value)).toBe(120.5);
+    expect(drawn.lines.rows.map((row: { value: string }[]) => row[0]!.value)).toEqual(['Red one', 'Blue one', 'Old one']);
+    expect(Number(drawn.lines.rows[0][1].value)).toBe(80.5);
+    expect(drawn.lines.steps[0].map((step: { state: string }) => step.state)).toEqual(['done', 'done', 'now', 'next']);
+    expect(drawn.lines.steps[0][2]).toEqual({ label: 'Ready to collect', state: 'now', at: { kind: 'moment', value: '2026-11-04T15:30:00.000Z' } });
+    expect(drawn.lines.steps[1][1]).toEqual({ label: 'On the stand', state: 'now', at: null });
+    expect(drawn.lines.steps[2]).toEqual([{ label: 'Cancelled', state: 'stopped', at: null }]);
+    expect((await w.open(token, { language: 'de-DE' })).json().status.lines.steps[1][1].label).toBe('In Arbeit');
+    expect((await w.open(token)).body).not.toMatch(/Ben|J-\d|mechanic/);
+    // Moved to another visit, it leaves this page at once.
+    await w.set('jobs', red, { visit_id: 2 });
+    expect((await w.open(token)).body).not.toContain('Red one');
+    await w.set('jobs', red, { visit_id: 1 });
+    // A mechanic who does not reach every bike of it hands out no link: Nora has none of these.
+    expect((await ask('nora', 1)).statusCode).toBe(403);
+    expect((await ask('mike', 1)).statusCode).toBe(200);
+  });
+
   it.skipIf(!available)('draws no step for a state the page does not name, and the stop of one that ended', async () => {
     const id = await job({ state: 'draft' });
     const token = await w.copy(id);

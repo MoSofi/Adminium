@@ -12,7 +12,7 @@
  */
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useI18n, useT } from '@adminium/i18n/react';
-import { Ban, Check, Link2Off, RotateCcw, TriangleAlert } from 'lucide-react';
+import { Ban, Check, ChevronDown, Link2Off, RotateCcw, TriangleAlert } from 'lucide-react';
 
 import { Icon } from '../FormBody.js';
 import { XFooter, XHeader } from '../Shell.js';
@@ -125,7 +125,10 @@ export function StatusApp({ lang }: { lang: string | null }): ReactNode {
   const words = { yes: t('xStatus:yes', 'Yes'), no: t('xStatus:no', 'No') };
   const say = (value: StatusValue): string => said(value, language, zone, words);
   const choices = xLanguages().filter((one) => languages.includes(one.tag));
-  const elsewhere = Intl.DateTimeFormat().resolvedOptions().timeZone !== zone && [...status.steps.map((step) => step.at), ...status.show.map((entry) => entry.value), ...(status.lines?.rows.flat() ?? [])].some((value) => value?.kind === 'moment');
+  // One thing only, and the row says nothing of its own: how far it is is what the page is about.
+  const only = status.steps.length === 0 && status.lines?.rows.length === 1 ? (status.lines.steps?.[0] ?? []) : [];
+  const steps = status.steps.length > 0 ? status.steps : only;
+  const elsewhere = Intl.DateTimeFormat().resolvedOptions().timeZone !== zone && [...[...status.steps, ...(status.lines?.steps?.flat() ?? [])].map((step) => step.at), ...status.show.map((entry) => entry.value), ...(status.lines?.rows.flat() ?? [])].some((value) => value?.kind === 'moment');
   return (
     <div className="x-page x-status">
       <XHeader business={business}>
@@ -141,13 +144,9 @@ export function StatusApp({ lang }: { lang: string | null }): ReactNode {
       </XHeader>
       <main className="x-main x-status-page">
         <h1 className="x-h1 x-status-h1">{status.title}</h1>
-        {status.steps.length === 0 ? null : (
+        {steps.length === 0 ? null : (
           <section className="x-card" aria-label={t('xStatus:steps', 'Progress')}>
-            <ol className="x-status-steps">
-              {status.steps.map((step, index) => (
-                <Step key={index} step={step} at={step.at === null ? null : say(step.at)} />
-              ))}
-            </ol>
+            <Steps steps={steps} say={say} />
           </section>
         )}
         {status.show.length === 0 ? null : (
@@ -169,7 +168,7 @@ export function StatusApp({ lang }: { lang: string | null }): ReactNode {
             </h2>
             <ul className="x-status-lines" aria-labelledby="x-status-lines">
               {status.lines.rows.map((row, index) => (
-                <Line key={index} labels={status.lines?.labels ?? []} row={row} say={say} />
+                <Line key={index} labels={status.lines?.labels ?? []} row={row} steps={only.length > 0 ? [] : (status.lines?.steps?.[index] ?? [])} say={say} />
               ))}
             </ul>
             {status.lines.more ? <p className="x-status-note">{t('xStatus:more', 'There are more than are shown here.')}</p> : null}
@@ -185,8 +184,14 @@ export function StatusApp({ lang }: { lang: string | null }): ReactNode {
   );
 }
 
-/** One line: its first value names it, an amount of money stands at the end beside the name, the rest is listed below. */
-function Line({ labels, row, say }: { labels: readonly string[]; row: readonly (StatusValue | null)[]; say: (value: StatusValue) => string }): ReactNode {
+/**
+ * One line: its first value names it, an amount of money stands at the end
+ * beside the name, the rest is listed below. How far it is stands under that:
+ * the step it is at, and every step once that is opened.
+ */
+function Line({ labels, row, steps, say }: { labels: readonly string[]; row: readonly (StatusValue | null)[]; steps: readonly StatusStep[]; say: (value: StatusValue) => string }): ReactNode {
+  const t = useT();
+  const at = steps.find((step) => step.state === 'now' || step.state === 'stopped');
   const name = row[0] ?? null;
   const price = row.map((value, at) => at > 0 && value?.kind === 'money').lastIndexOf(true);
   const about = row.flatMap((value, at) => (at === 0 || at === price || value === null ? [] : [{ label: labels[at] ?? '', value }]));
@@ -200,8 +205,8 @@ function Line({ labels, row, say }: { labels: readonly string[]; row: readonly (
       )}
       {about.length === 0 ? null : (
         <dl className="x-status-line-about">
-          {about.map((entry, at) => (
-            <div key={at}>
+          {about.map((entry, index) => (
+            <div key={index}>
               <dt>{entry.label}</dt>
               <dd>
                 <bdi>{say(entry.value)}</bdi>
@@ -210,7 +215,31 @@ function Line({ labels, row, say }: { labels: readonly string[]; row: readonly (
           ))}
         </dl>
       )}
+      {at === undefined ? null : (
+        <details className="x-status-line-steps">
+          <summary>
+            <span className="x-status-line-now" data-state={at.state}>
+              <span className="x-status-label">{at.label}</span>
+              {at.at === null ? null : <bdi className="x-status-at">{say(at.at)}</bdi>}
+            </span>
+            <span className="x-status-line-all">
+              {t('xStatus:allSteps', 'All steps')} <Icon of={ChevronDown} size={16} />
+            </span>
+          </summary>
+          <Steps steps={steps} say={say} />
+        </details>
+      )}
     </li>
+  );
+}
+
+function Steps({ steps, say }: { steps: readonly StatusStep[]; say: (value: StatusValue) => string }): ReactNode {
+  return (
+    <ol className="x-status-steps">
+      {steps.map((step, index) => (
+        <Step key={index} step={step} at={step.at === null ? null : say(step.at)} />
+      ))}
+    </ol>
   );
 }
 

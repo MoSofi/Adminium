@@ -31,7 +31,8 @@ export interface StatusOpened {
     title: string;
     steps: StatusStep[];
     show: { label: string; value: StatusValue }[];
-    lines: { labels: string[]; rows: (StatusValue | null)[][]; more: boolean } | null;
+    /** `steps`: how far each line is, in the order of `rows`. */
+    lines: { labels: string[]; rows: (StatusValue | null)[][]; steps?: StatusStep[][]; more: boolean } | null;
   };
   i18n?: ServerWords;
 }

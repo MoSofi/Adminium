@@ -282,7 +282,8 @@ export function withoutModules<T>(manifest: T, gone: readonly string[]): T {
 
   // A page of a table that is not made goes, and so do the lines of one: a link is never left to half a page.
   if (Array.isArray(out['statusPages'])) {
-    const kept = list(out['statusPages']).filter((page) => !(isDoc(page) && (onGoneTable(page['table']) || (typeof page['person'] === 'string' && lostColumns.get(text(page['table']) ?? '')?.has(page['person']) === true))));
+    // One whose lines alone say how far it is goes with them.
+    const kept = list(out['statusPages']).filter((page) => !(isDoc(page) && (onGoneTable(page['table']) || (page['steps'] === undefined && isDoc(page['lines']) && onGoneTable(page['lines']['table'])) || (typeof page['person'] === 'string' && lostColumns.get(text(page['table']) ?? '')?.has(page['person']) === true))));
     for (const page of kept) if (isDoc(page) && isDoc(page['lines']) && onGoneTable(page['lines']['table'])) delete page['lines'];
     if (kept.length === 0) delete out['statusPages'];
     else out['statusPages'] = kept;

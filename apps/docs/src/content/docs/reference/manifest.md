@@ -5381,11 +5381,11 @@ with the links. It needs `"compatibility": { "minAdminiumVersion": "0.4.11" }`.
 | `id` | The page's name in this manifest, kebab-case |
 | `table` | The table one row of which a link opens. Not one that is private, read by the people it names, read-logged or special |
 | `title` | The page's heading, one text a language |
-| `steps.column` | The choice column that says how far the row is |
+| `steps.column` | The choice column that says how far the row is. `steps` may be left out where `lines.steps` says it |
 | `steps.path` | One to ten steps in order: `in` (the values that mean this step), `label`, and `at` (a day or a moment column: when it was reached) |
 | `steps.stopped` | Up to six ways it ends otherwise, spelled the same: cancelled, not delivered |
 | `show` | Up to 16 values: `column`, `label`, `to` (the end of a window that starts in `column`), and `personal: true` for a column that holds personal data |
-| `lines` | Rows of a child table under it: `table`, `via` (its link to the page's table), and `show`, up to five columns. At most 100 rows are drawn |
+| `lines` | Rows of a child table under it: `table`, `via` (its link to the page's table), and `show`, up to five columns. `steps`, spelled as the page's own on columns of that table, says how far each line is. At most 100 rows are drawn |
 | `language` | The column that holds the reader's language |
 | `person` | The link to whose row it is. The page's link stops when the row becomes somebody else's |
 | `until` | `after`: a day or moment column that may be empty. The link works until `days` days (1 to 365, 30 when left out) after it is filled, and never for more than a year from when it was made |

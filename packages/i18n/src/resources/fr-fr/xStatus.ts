@@ -10,6 +10,7 @@
  */
 export default {
   "steps": "Avancement",
+  "allSteps": "Toutes les étapes",
   "state": {
     "done": "Terminé",
     "now": "En cours",

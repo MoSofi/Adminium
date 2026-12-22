@@ -10,7 +10,7 @@
  * staff member, a file and a place, whatever the manifest says. A state with
  * no step draws no steps, and never the state's own name.
  */
-import { STATUS_LINES_MAX, type StatusPage, type StatusShown } from '@adminium/manifest';
+import { STATUS_LINES_MAX, type StatusPage, type StatusShown, type StatusSteps } from '@adminium/manifest';
 
 import type { ResolvedTable } from '../crud/identifiers.js';
 import type { Row } from '../crud/mask.js';
@@ -39,7 +39,8 @@ export interface DrawnStatus {
   title: string;
   steps: StatusStep[];
   show: { label: string; value: StatusValue }[];
-  lines: { labels: string[]; rows: (StatusValue | null)[][]; more: boolean } | null;
+  /** `steps`: how far each line is, in the order of `rows`; left out where the page's lines have none. */
+  lines: { labels: string[]; rows: (StatusValue | null)[][]; steps?: StatusStep[][]; more: boolean } | null;
 }
 
 /** The longest text a page shows of one column. */
@@ -106,8 +107,9 @@ function shownOf(table: ResolvedTable, row: Row, entry: StatusShown, facts: Fact
   return to !== null && to.kind === from.kind ? { ...from, to: to.value } : from;
 }
 
-function stepsOf(page: StatusPage, table: ResolvedTable, row: Row, language: string, facts: Facts): StatusStep[] {
-  const { column, path, stopped = [] } = page.steps;
+function stepsOf(steps: StatusSteps | undefined, table: ResolvedTable, row: Row, language: string, facts: Facts): StatusStep[] {
+  if (steps === undefined) return [];
+  const { column, path, stopped = [] } = steps;
   const state = openColumn(table, column, false) ? String(row[column] ?? '') : '';
   const at = (step: { at?: string | undefined }) => (step.at === undefined ? null : valueOf(table, row, step.at, false, facts));
   const end = stopped.find((step) => step.in.includes(state));
@@ -134,7 +136,7 @@ export function drawStatus(input: { page: StatusPage; table: ResolvedTable; row:
   const columns = lines === null ? [] : (page.lines?.show ?? []).filter((entry) => openColumn(lines.table, entry.column, entry.personal === true));
   return {
     title: say(page.title, language),
-    steps: stepsOf(page, table, row, language, facts),
+    steps: stepsOf(page.steps, table, row, language, facts),
     show,
     lines:
       lines === null || columns.length === 0 || lines.rows.length === 0
@@ -142,6 +144,7 @@ export function drawStatus(input: { page: StatusPage; table: ResolvedTable; row:
         : {
             labels: columns.map((entry) => say(entry.label, language)),
             rows: lines.rows.slice(0, STATUS_LINES_MAX).map((line) => columns.map((entry) => shownOf(lines.table, line, entry, facts))),
+            ...(page.lines?.steps === undefined ? {} : { steps: lines.rows.slice(0, STATUS_LINES_MAX).map((line) => stepsOf(page.lines!.steps, lines.table, line, language, facts)) }),
             more: lines.rows.length > STATUS_LINES_MAX,
           },
   };

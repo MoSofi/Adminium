@@ -42,5 +42,38 @@ values, and the lines. A value that is empty is left out. A state no step names 
 step as reached. A choice is shown by its label in the reader's language, on the row and in a line
 alike.
 
+### Several things under one link
+
+A customer who brings three bikes gets one link, not three. The page is then of the visit, and each
+bike is one of its lines with `steps` of its own:
+
+```json
+{
+  "id": "visit",
+  "table": "visits",
+  "title": { "en-US": "Your visit" },
+  "show": [{ "column": "total", "label": { "en-US": "Total" } }],
+  "lines": {
+    "table": "jobs", "via": "visit_id",
+    "steps": {
+      "column": "state",
+      "path": [
+        { "in": ["waiting"], "label": { "en-US": "Received" }, "at": "received_at" },
+        { "in": ["ready"], "label": { "en-US": "Ready" }, "at": "ready_at" }
+      ]
+    },
+    "show": [{ "column": "bike", "label": { "en-US": "Bike" } }, { "column": "price", "label": { "en-US": "Price" } }]
+  },
+  "person": "customer_id",
+  "until": { "after": "collected_at" }
+}
+```
+
+Each line shows the step it is at and when it got there; the reader opens it to see every step. With
+one line only, its steps are drawn in full at the top. The page's own `steps` may be left out, as
+here, or say how far the visit as a whole is. A `money` column is written as an amount, on the row and
+on a line. A line is on the page while it is linked to the row: moved to another visit, it is on that
+one's page from then on.
+
 The reader sees the page in the language the row's `language` column names, or else in their
 browser's, and can change it. Times are on the business's clock.

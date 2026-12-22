@@ -106,6 +106,29 @@ describe('a status page', () => {
     expect(changed((doc) => (table(doc, 'parts')['private'] = true))).toContain('"parts" is private: nobody reads it through a link');
   });
 
+  it('says how far each line is where the lines have steps, and then needs none of its own', () => {
+    const lines = { table: 'jobs', via: 'visit_id', steps: structuredClone(page(workshop())['steps']), show: [{ column: 'bike', label: en('Bike') }] };
+    const visits = (change: (doc: Doc, visit: Doc) => void = () => undefined) =>
+      changed((doc) => {
+        doc['requiredSchema'].tables.splice(1, 0, { ref: 'visits', keyField: 'id', columns: [{ ref: 'id', type: 'int', role: 'pk' }, { ref: 'collected_at', type: 'timestamptz', nullable: true }] });
+        table(doc, 'jobs')['columns'].push({ ref: 'visit_id', type: 'fk', references: 'visits', nullable: true });
+        const visit: Doc = { id: 'visit', table: 'visits', title: en('Your visit'), lines: structuredClone(lines), until: { after: 'collected_at' } };
+        doc['statusPages'].push(visit);
+        change(doc, visit);
+      });
+    expect(visits()).toBe('');
+    expect(visits((_, visit) => delete visit['lines'].steps)).toContain('a status page says how far something is: give the row "steps", or its lines');
+    expect(visits((_, visit) => (visit['lines'].steps.column = 'bike'))).toContain('statusPages.1.lines.steps.column: "jobs.bike" is not a choice of states');
+    expect(visits((_, visit) => (visit['lines'].steps.path[0].at = 'collected_on'))).toContain('"jobs.collected_on" is not a column');
+    expect(visits((doc) => (table(doc, 'jobs')['private'] = true))).toContain('"jobs" is private');
+    expect(statusPageColumns({ ...page(workshop()), table: 'visits', steps: undefined, show: undefined, lines } as never).map((one) => `${one.table}.${one.column}`)).toEqual(['jobs.state', 'jobs.ready_at', 'jobs.collected_at', 'jobs.bike']);
+    // Its lines gone with a part, nothing is left to say.
+    const doc = workshop();
+    doc['statusPages'] = [{ id: 'visit', table: 'customers', title: en('Your visit'), lines: { ...lines, via: 'customer_id' }, until: { after: 'collected_at' } }];
+    table(doc, 'jobs')['module'] = 'stock';
+    expect(withoutModules(doc, ['stock'])['statusPages']).toBeUndefined();
+  });
+
   it('draws a window between two of one kind, and lines through their link', () => {
     expect(changed((doc) => (page(doc)['show'][3].to = 'due_on'))).toContain('a window runs between two times, two days or two moments');
     expect(changed((doc) => (page(doc)['show'][0].to = 'bike'))).toContain('a window runs between');

@@ -7,7 +7,7 @@
  * the door says one sentence for all of them. Nothing is written, not even
  * that the page was opened.
  */
-import { STATUS_LINES_MAX, STATUS_LINK_DAYS_MAX } from '@adminium/manifest';
+import { STATUS_LINES_MAX, STATUS_LINK_DAYS_MAX, stepColumns } from '@adminium/manifest';
 import { connectionTenantConfig, optionListsRepo, statusLinksRepo } from '@adminium/meta';
 import { localeFromTag } from '@adminium/i18n';
 import type { Kysely } from 'kysely';
@@ -57,7 +57,7 @@ export async function openStatusLink(deps: StatusReadDeps, token: unknown): Prom
 async function linesOf(live: LiveStatusPage, row: Row, db: Kysely<SourceDatabase>): Promise<Row[]> {
   const { lines, page, table } = live;
   if (lines === null || page.lines === undefined || lines.columns.get(page.lines.via) === undefined) return [];
-  const columns = [...new Set(page.lines.show.flatMap((entry) => [entry.column, ...(entry.to === undefined ? [] : [entry.to])]))].filter((column) => lines.columns.has(column));
+  const columns = [...new Set([...stepColumns(page.lines.steps), ...page.lines.show.flatMap((entry) => [entry.column, ...(entry.to === undefined ? [] : [entry.to])])])].filter((column) => lines.columns.has(column));
   if (lines.columns.has('currency') && openColumn(lines, 'currency', false)) columns.push('currency');
   if (columns.length === 0) return [];
   return (await db

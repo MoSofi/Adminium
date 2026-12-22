@@ -10,6 +10,7 @@
  */
 export default {
   "steps": "進度",
+  "allSteps": "全部步驟",
   "state": {
     "done": "已完成",
     "now": "目前",

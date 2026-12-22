@@ -402,6 +402,7 @@ export {
   statusPageColumns,
   statusPageSchema,
   statusPagesSchema,
+  stepColumns,
   statusPersonal,
   type StatusPage,
   type StatusShown,

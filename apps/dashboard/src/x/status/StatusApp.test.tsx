@@ -101,6 +101,25 @@ describe('the page', () => {
     expect(window.location.hash).toBe(`#${TOKEN}`);
   });
 
+  it('draws each line\'s own steps: the one it is at, every one when opened, and a single line\'s in full', async () => {
+    const own = (label: string) => [{ label: 'Received', state: 'done', at: null }, { label, state: 'now', at: { kind: 'moment', value: '2026-11-04T15:30:00.000Z' } }, { label: 'Collected', state: 'next', at: null }];
+    const visit = { labels: ['Bike', 'Price'], rows: [[{ kind: 'text', value: 'Red one' }, { kind: 'money', value: '80.5', currency: 'EUR' }], [{ kind: 'text', value: 'Blue one' }, null]], steps: [own('Ready'), own('On the stand')], more: false };
+    replies = [{ status: 200, body: { ...OPEN, status: { ...OPEN.status, steps: [], lines: visit } } }];
+    await draw(`/x/status#${TOKEN}`);
+    const bikes = await screen.findByRole('list', { name: 'Bike' });
+    const [red, blue] = [...bikes.children] as HTMLElement[];
+    expect(red!.querySelector('summary')!.textContent).toMatch(/^ReadyNov 4, 2026.*All steps/);
+    expect(blue!.querySelector('summary')!.textContent).toContain('On the stand');
+    expect(screen.queryByRole('region', { name: 'Progress' })).toBeNull();
+    expect([...red!.querySelectorAll('details .x-status-label')].map((one) => one.textContent)).toEqual(['Ready', 'Received', 'Ready', 'Collected']);
+    cleanup();
+    replies = [{ status: 200, body: { ...OPEN, status: { ...OPEN.status, steps: [], lines: { ...visit, rows: visit.rows.slice(0, 1), steps: visit.steps.slice(0, 1) } } } }];
+    await draw(`/x/status#${TOKEN}`);
+    const progress = await screen.findByRole('region', { name: 'Progress' });
+    expect(within(progress).getAllByRole('listitem').map((step) => step.getAttribute('data-state'))).toEqual(['done', 'now', 'next']);
+    expect(document.querySelector('details')).toBeNull();
+  });
+
   it('is redrawn in the language the reader picks', async () => {
     replies = [{ status: 200, body: OPEN }];
     await draw(`/x/status#${TOKEN}`);

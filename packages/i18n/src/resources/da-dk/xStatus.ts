@@ -10,6 +10,7 @@
  */
 export default {
   "steps": "Forløb",
+  "allSteps": "Alle trin",
   "state": {
     "done": "Færdig",
     "now": "Nu",
